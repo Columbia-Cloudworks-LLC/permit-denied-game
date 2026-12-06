@@ -205,7 +205,7 @@ function drawEastWindows(
     const cell = b.grid[span.floor]![span.gx0]![gy]!;
     if (!cell.windowE) continue;
     const y0 = b.y + gy * cs;
-    const glass = cell.state === "cracked" ? PAL.glass : PAL.glassLit;
+    const glass = cell.state === "cracked" ? PAL.glass : b.powerOut ? PAL.glassDead : PAL.glassLit;
     drawFaceWindow(g, x1, y0, x1, y0 + cs, z0, z1, 0.28, 0.72, 0.28, 0.72, glass, alpha);
   }
 }
@@ -241,7 +241,7 @@ function drawSouthCell(bay: SouthBay, b: Building, span: WallSpan, cell: Cell): 
     return;
   }
   if (southWindowed(b, cell)) {
-    drawSouthWindow(bay, b, span.floor, cell.state === "cracked" ? PAL.glass : PAL.glassLit);
+    drawSouthWindow(bay, b, span.floor, cell.state === "cracked" ? PAL.glass : b.powerOut ? PAL.glassDead : PAL.glassLit);
   }
   if (span.material === "brick" || b.theme === "colonial" || b.theme === "corner") {
     bayRect(bay, 0, 1, 0.46, 0.54, wallTone(b, span.facadeMaterial, "south"), bay.alpha * 0.22);
@@ -256,7 +256,7 @@ function drawDoorBay(bay: SouthBay, b: Building, cell: Cell): void {
     bayRect(bay, 0.1, 0.9, 0.1, 0.82, PAL.woodDark, alpha);
   } else if (b.theme === "storefront" || b.theme === "corner") {
     bayFrame(bay, PAL.glass, 0.08, 0.88);
-    bayRect(bay, 0.12, 0.88, 0.05, 0.72, PAL.glassLit, alpha * 0.9);
+    bayRect(bay, 0.12, 0.88, 0.05, 0.72, b.powerOut ? PAL.glassDead : PAL.glassLit, alpha * 0.9);
   } else if (b.theme === "civic") {
     bayFrame(bay, PAL.concreteDark, 0.1, 0.85);
     bayRect(bay, 0.15, 0.85, 0.05, 0.7, PAL.concrete, alpha);

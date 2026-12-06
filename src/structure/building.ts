@@ -4,7 +4,7 @@ import { initializeElevatedTank, stepElevatedTank } from './elevatedTank';
 import { initializeMonument, stepMonument, type MonumentImpact } from './monument';
 import { siloAt, siloSupports, stepSilos } from './silos';
 import { initializeFacadeDetails } from './facadeDetails';
-import { CELL } from "../game/constants";
+import { CELL, FIRE } from "../game/constants";
 import { cashFor } from "./cellCash";
 import { validateConstruction, validateLayout, roomAt, openingCell, type LayoutDef, type OpeningDef, type ConstructionDef } from "./construction";
 import { debrisKind, ParticlePool } from "../fx/particles";
@@ -526,6 +526,8 @@ export function applyCellDamage(
 ): number {
   if (amount <= 0) return 0;
   if (cell.state === "gone" || cell.state === "falling") return 0;
+  // Timber on fire has half its resistance.
+  if (cell.burning) amount *= FIRE.weakness;
   if (cell.cladding && cell.cladding.hp > 0) {
     amount = strikeCladding(building, cell, cell.cladding, amount, particles);
     if (amount === 0) return 0;
@@ -713,6 +715,8 @@ export interface StructureStepResult {
   coreImpacts: CoreImpact[];
   /** Statues that came down this step. */
   monumentImpacts: MonumentImpact[];
+  /** Contents let go this step: a grain bin's dust, a water tank's flood (`sim/hazards.ts`). */
+  ruptures: { kind: "silo" | "water"; x: number; y: number; dirX: number; dirY: number; radius: number }[];
   cash: number;
   rubbleSpawns: {
     x: number;
@@ -750,7 +754,7 @@ export function stepStructures(
   events: WorldEvent[],
   stats?: StructureStepStats,
 ): StructureStepResult {
-  const result: StructureStepResult = { cash: 0, rubbleSpawns: [], leans: [], fixtureFrags: [], coreImpacts: [], monumentImpacts: [] };
+  const result: StructureStepResult = { cash: 0, rubbleSpawns: [], leans: [], fixtureFrags: [], coreImpacts: [], monumentImpacts: [], ruptures: [] };
   const scratch: boolean[] = [];
   let stepped = 0;
   let skipped = 0;

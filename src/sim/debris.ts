@@ -223,6 +223,8 @@ function markSize(kind: GroundKind, rng: { range: (a: number, b: number) => numb
       return { w: rng.range(0.08, 0.22), d: rng.range(0.06, 0.16), alpha: 0.7 };
     case "season-track":
       return { w: rng.range(0.42, 0.7), d: rng.range(0.12, 0.2), alpha: 0.5 };
+    case "scorch":
+      return { w: rng.range(0.8, 1.6), d: rng.range(0.8, 1.6), alpha: 0.7 };
     default: {
       const _never: never = kind;
       return _never;
@@ -1577,7 +1579,7 @@ function recordDebrisStats(town: Town, contactPairs: number): void {
 
 export function depositSettledParticles(town: Town, particles: ParticlePool): void {
   for (const p of particles.items) {
-    if (!p.alive || !p.settled || p.kind === "dust" || p.kind === "crop" || p.kind === "spark" || p.kind === "arc" || isVapor(p.kind)) continue;
+    if (!p.alive || !p.settled || p.kind === "dust" || p.kind === "crop" || p.kind === "spark" || p.kind === "arc" || p.kind === "flame" || isVapor(p.kind)) continue;
     if (p.life > 0.4) continue;
     const kind: GroundKind = p.kind === "glass" ? "glass" : p.kind === "wood" ? "splinter" : "chip";
     const material: Material = p.kind;

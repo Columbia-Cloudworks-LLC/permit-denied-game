@@ -235,6 +235,7 @@ const MARK_COLORS: Record<Exclude<GroundKind, "chip" | "splinter" | "season-trac
   crack: PAL.crack,
   dust: PAL.lotDark,
   glass: 0x8aa4b0,
+  scorch: 0x15110d,
 };
 const CHIP_MARK_COLORS: Partial<Record<Material, number>> = { wood: PAL.woodDark, brick: PAL.brickDark, metal: PAL.metalDark };
 
@@ -246,8 +247,28 @@ function markColor(mark: GroundMark, season: SeasonId = "summer"): number {
   return MARK_COLORS[mark.kind];
 }
 
+/** A burn: a ragged soot stain, `w` across, with a blacker heart. The ragged edge comes from the mark's seed. */
+function drawScorch(g: Graphics, mark: GroundMark, color: number): void {
+  for (const [scale, alpha] of [[1, 0.5], [0.58, 0.75]] as const) {
+    const pts: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = mark.heading + (i / 12) * Math.PI * 2;
+      const jag = 0.78 + (((mark.seed * (i + 3) * 2654435761) >>> 0) % 1000) / 1000 * 0.38;
+      const r = mark.w * 0.5 * scale * jag;
+      const s = worldToScreen(mark.x + Math.cos(a) * r, mark.y + Math.sin(a) * r, 0);
+      pts.push(s.x, s.y);
+    }
+    g.poly(pts);
+    g.fill({ color, alpha: mark.alpha * alpha });
+  }
+}
+
 export function drawGroundMark(g: Graphics, mark: GroundMark, season: SeasonId = "summer"): void {
   const color = markColor(mark, season);
+  if (mark.kind === "scorch") {
+    drawScorch(g, mark, color);
+    return;
+  }
   g.poly(groundQuad(mark.x, mark.y, mark.heading, mark.w, mark.d));
   g.fill({ color, alpha: mark.alpha });
   if (mark.kind === "tire" || mark.kind === "season-track") drawTreadGrooves(g, mark, color);

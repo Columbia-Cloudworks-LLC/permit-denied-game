@@ -67,6 +67,20 @@ function multiplyTint(a: number, b: number): number {
   return mul(16) | mul(8) | mul(0);
 }
 
+/** The light thrown over the whole view: warm for a fuel fireball, blue-white for an electrical arc. */
+const FLASH_COLOR = { fire: 0xffc27a, arc: 0xd4e6ff };
+const FLASH_ALPHA = 0.3;
+
+/**
+ * Screen wash for a fireball at brightness `level` (1 at detonation, fading to 0). Kept gentle,
+ * halved under reduced effects and absent with effects off.
+ */
+export function blastFlash(level: number, detail: "on" | "reduced" | "off", tint: keyof typeof FLASH_COLOR = "fire"): { color: number; alpha: number } | null {
+  const strength = detail === "off" ? 0 : detail === "reduced" ? 0.5 : 1;
+  const alpha = Math.round(Math.max(0, Math.min(1, level)) ** 1.5 * FLASH_ALPHA * strength * 100) / 100;
+  return alpha > 0 ? { color: FLASH_COLOR[tint], alpha } : null;
+}
+
 let active = NEUTRAL_SUN;
 
 /** The renderer sets the town's sun before drawing; every face and shadow colour below reads it. */

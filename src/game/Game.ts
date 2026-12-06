@@ -80,6 +80,7 @@ import {
   SIM_MAX_STEPS,
   SIM_STEP_BUDGET_MS,
   TITLE,
+  FIREBALL,
 } from "./constants";
 import { Input } from "./input";
 import { lerp } from "./math";
@@ -1298,6 +1299,19 @@ class Game {
       this.audio.impact(e.mag);
       // Shaped charges carry a collapse-weight boom on top of the impact.
       if (e.mag >= 2) this.audio.collapse(e.mag * 0.55);
+    },
+    fuse: () => this.audio.fuseHiss(FIREBALL.fuse),
+    blackout: (e) => {
+      this.shake.punch(e.mag * 0.6);
+      this.audio.gridDown();
+      this.fieldNotice = "TRANSFORMER DOWN · GRID DARK";
+      this.fieldNoticeUntil = FIELD_NOTICE_SECONDS;
+    },
+    fireball: (e) => {
+      // The fireball heaves the camera the way it vents.
+      const dir = worldToScreen(e.dirX ?? 0, e.dirY ?? 0);
+      this.shake.punch(e.mag, dir.x, dir.y, 1.5);
+      this.audio.fireball(e.mag);
     },
     spark: (e) => this.audio.clatter(e.mag * 0.6, "metal"),
     "machine-break": (e) => {

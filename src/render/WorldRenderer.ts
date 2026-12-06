@@ -28,7 +28,7 @@ import { interiorCmds, roofCommandDepth } from "./interiorDraw";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawShadow, drawWorldPoly, PAL } from "./drawIso";
 import { hazeVeil, presentationTint, SeasonWeather } from "../fx/seasonWeather";
 import { groundTone } from "./coverPalette";
-import { setSunlight, sunlightFor } from "./lighting";
+import { blastFlash, setSunlight, sunlightFor } from "./lighting";
 import {
   drawBuildingFootprintShadow,
   drawFallingCell,
@@ -142,6 +142,9 @@ export class WorldRenderer {
   readonly hudOverlay = new Container();
   /** Screen-space haze for fog and storms. Presentation only, never touches simulation. */
   private readonly hazeVeil = new Graphics();
+  /** Screen wash of a fuel fireball. Reads the sim's flash level, never writes it. */
+  private readonly flashVeil = new Graphics();
+  private flashKey = "";
   private readonly landmarkPin = new Graphics();
   private readonly landmarkArrow = new Graphics();
   private readonly hqPin = new Graphics();
@@ -185,7 +188,7 @@ export class WorldRenderer {
     this.nhood.addChild(this.nhoodGfx);
     this.root.addChild(this.terrainLayer, this.ground, this.sites, this.marks.root, this.pileHints.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
     this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
-    this.hudOverlay.addChild(this.hazeVeil, this.landmarkArrow, this.hqArrow);
+    this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
   }
 
@@ -293,6 +296,16 @@ export class WorldRenderer {
   }
 
   /** Shared draw-frame state: camera caches, counters, and the current debug view. */
+  private drawFlash(town: Town): void {
+    const flash = blastFlash(town.hazards?.flash ?? 0, town.weatherDetail, town.hazards?.flashTint);
+    this.flashVeil.visible = !!flash;
+    if (!flash) return;
+    this.flashVeil.alpha = flash.alpha;
+    const key = `${this.viewW}x${this.viewH}:${flash.color}`;
+    if (key === this.flashKey) return;
+    this.flashKey = key;
+    this.flashVeil.clear().rect(0, 0, this.viewW, this.viewH).fill(flash.color);
+  }
   private weatherTown?: Town;
   private sunKey = "";
 
@@ -309,6 +322,7 @@ export class WorldRenderer {
     setSunlight(sun);
     this.root.tint = presentationTint(sun.tint, town.weatherDetail);
     this.drawHaze(town, dozer);
+    this.drawFlash(town);
     this.fades.begin();
     const view = this.debug;
     this.sites.visible = view.sites;
@@ -867,7 +881,7 @@ export class WorldRenderer {
       frame.visible++;
       this.cmds.push({
         key: 'prop:' + p.id,
-        version: [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, JSON.stringify(p.pose)].join(':'),
+        version: [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose)].join(':'),
         depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4),
         run: (g) => drawCatalogProp(g, p, town.look),
       });

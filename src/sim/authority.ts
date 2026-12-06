@@ -147,6 +147,7 @@ function fortify(town: Town, state: AuthorityState, hq: Building): void {
     const sideX = side < 0 ? box.x - 1.3 : box.x + box.w + 1.3;
     for (let i = 0; i < 2; i++) placeBarrier(town, state, kit.side, sideX, box.y + box.d * (0.3 + i * 0.45), true, hq);
   }
+  motorPool(town, state, hq, box);
   if (!state.profile.spotter) return;
   const pad = { w: 3.2, d: 2.4 };
   const spots = [
@@ -160,8 +161,33 @@ function fortify(town: Town, state: AuthorityState, hq: Building): void {
     town.props.push(station);
     state.station = station;
     state.propsAdded = true;
+    // The helicopter's fuel bladder sits beside its pad.
+    placeFuel(town, state, 'fuel-bladder', [{ x: at.x + pad.w / 2, y: at.y - 1.3 }, { x: at.x + pad.w / 2, y: at.y + pad.d + 1.3 }], hq);
     return;
   }
+}
+
+/** Set a fuel prop down at the first of the spots that is clear and off the road. */
+function placeFuel(town: Town, state: AuthorityState, assetId: string, spots: readonly { x: number; y: number; alongY?: boolean }[], hq: Building): Prop | null {
+  for (const spot of spots) {
+    if (roadSurfaceAt(town.network, spot.x, spot.y).on) continue;
+    const prop = placeBarrier(town, state, assetId, spot.x, spot.y, !!spot.alongY, hq);
+    if (prop) return prop;
+  }
+  return null;
+}
+
+/**
+ * The motor pool's fuel trailer, parked hard against the HQ: behind it by choice, else along a
+ * flank. Close enough that its fireball takes the wall with it.
+ */
+function motorPool(town: Town, state: AuthorityState, hq: Building, box: Box): void {
+  const midX = box.x + box.w / 2, midY = box.y + box.d / 2;
+  placeFuel(town, state, 'fuel-bowser', [
+    { x: midX, y: box.y - 1.1 }, { x: box.x + box.w * 0.25, y: box.y - 1.1 }, { x: box.x + box.w * 0.75, y: box.y - 1.1 },
+    { x: box.x - 2.6, y: midY, alongY: true }, { x: box.x + box.w + 2.6, y: midY, alongY: true },
+    { x: midX, y: box.y - 2.4 },
+  ], hq);
 }
 
 interface RoadPoint { x: number; y: number; heading: number; width: number }

@@ -34,7 +34,8 @@ export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer
       bareDrawn = true;
       continue;
     }
-    drawPropBox(g, pose, box, deciduous && canopy);
+    // A dead streetlight: the lamp head goes dark.
+    drawPropBox(g, pose, p.dark && box.z >= 2.4 ? { ...box, top: 0x3a3d40, left: 0x1c1e20, right: 0x2a2c2e } : box, deciduous && canopy);
   }
   if (pose.pine && season === "winter") {
     drawOrientedIsoBox(g, pose.cx, pose.cy, pose.heading, p.w * 0.35, p.d * 0.35, pose.z0 + 2.2, 0.12, 0xe4eef4, 0xb7c6d0, 0xd0dce6, 1);

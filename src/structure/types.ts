@@ -151,6 +151,8 @@ export interface Cell {
   windowW: boolean;
   doorS: boolean;
   loadingS: boolean;
+  /** On fire (`sim/hazards.ts`): damage to the cell is multiplied while this is set. */
+  burning?: boolean;
 }
 
 export interface RoofVertex {
@@ -231,6 +233,8 @@ export interface InteriorFixture {
 }
 
 export interface Building {
+  /** The grid is down here: windows draw unlit. Setting it must bump `visualRevision`. */
+  powerOut?: boolean;
   silos?: import('./silos').SiloState[];
   openDecks?: boolean;
   canopy?: boolean;
@@ -339,7 +343,7 @@ export interface CollapsedSite {
 export type DebrisLayer = "remnant" | "fragment";
 export type DebrisShape = "chunk" | "beam" | "panel";
 export type DebrisSkin = "default" | "roofing";
-export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track";
+export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
   yardOwner?: string;
@@ -444,6 +448,8 @@ export interface Prop {
   heading: number;
   elev: number;
   broken: boolean;
+  /** A streetlight with no power (`sim/fuse.ts` blackout). */
+  dark?: boolean;
   material: Material;
   pose: PropPose;
   vx: number;
@@ -516,7 +522,7 @@ export interface Bird {
   life: number;
 }
 
-export type ParticleKind = "brick" | "concrete" | "wood" | "glass" | "metal" | "dust" | "crop" | "spark" | "steam" | "soot" | "arc";
+export type ParticleKind = "brick" | "concrete" | "wood" | "glass" | "metal" | "dust" | "crop" | "spark" | "steam" | "soot" | "arc" | "flame";
 
 export interface Particle {
   yardOwner?: string;
@@ -538,7 +544,7 @@ export interface Particle {
 }
 
 export interface WorldEvent {
-  kind: "bowling-strike" | "chip" | "breach" | "collapse" | "impact" | "cash" | "snap" | "bird" | "scrape" | "crush" | "spark" | "blast" | "blade-drop" | "track-bind" | "machine-break";
+  kind: "bowling-strike" | "chip" | "breach" | "collapse" | "impact" | "cash" | "snap" | "bird" | "scrape" | "crush" | "spark" | "blast" | "fuse" | "fireball" | "blackout" | "blade-drop" | "track-bind" | "machine-break";
   x: number;
   y: number;
   z: number;

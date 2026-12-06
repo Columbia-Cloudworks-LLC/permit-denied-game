@@ -26,7 +26,11 @@ export function stepSilos(b:Building,dt:number,result:StructureStepResult,partic
 }
 function stepSilo(b:Building,s:SiloState,dt:number,result:StructureStepResult,particles:ParticlePool) {
   const cells=siloCells(b,s);
-  if(s.phase==='standing' && cells.filter(cellPresent).length<s.definition.minimumSupports) toppleSilo(b,s,cells);
+  if(s.phase==='standing' && cells.filter(cellPresent).length<s.definition.minimumSupports) {
+    toppleSilo(b,s,cells);
+    // The bin splits as it goes and its grain dust flashes over.
+    const p=siloPose(b,s);result.ruptures.push({kind:'silo',x:p.x,y:p.y,dirX:s.dx,dirY:s.dy,radius:p.radius});
+  }
   if(s.phase!=='falling')return;
   s.progress=Math.min(1,s.progress+dt/2.4);b.visualRevision++;
   if(s.progress<1)return;
