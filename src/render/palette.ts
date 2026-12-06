@@ -49,6 +49,8 @@ export const PAL = {
   frame: 0x4a4038,
   glass: 0x2a3a48,
   glassLit: 0x3e5868,
+  /** Windows of a building with no power. */
+  glassDead: 0x1d2327,
   crack: 0x2a1c14,
   dozer: 0xf0c83a,
   dozerDark: 0xa68618,

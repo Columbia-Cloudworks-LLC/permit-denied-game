@@ -1,4 +1,5 @@
 import { CAMPAIGN_LEVEL_IDS, type CampaignLevelId } from "../game/campaign";
+import { BLACKOUT } from "../game/constants";
 import type { AssetDef, DebrisRecipe, RenderBox } from "./catalog";
 
 /** Occupancy service-yard props: what stands behind and beside a building because of what it does. */
@@ -103,7 +104,7 @@ export const SERVICE_YARD_ASSETS: readonly AssetDef[] = [
     ],
     zones: ["commercial", "frontage", "yard"], roadsideOk: false, minClear: 0.35, sparks: false, birdGag: false,
     // One cage is a smaller charge than the bulk tank: it rattles its neighbours rather than levelling them.
-    explodeRadius: 3, explodeImpulse: 5, explodeDamage: 20, yawResist: 0.2,
+    explodeRadius: 3, explodeImpulse: 5, explodeDamage: 20, yawResist: 0.2, fireball: "cage",
     campaign: { levels: GAS_LEVELS },
   },
   {
@@ -135,7 +136,7 @@ export const SERVICE_YARD_ASSETS: readonly AssetDef[] = [
       ...[-0.44, 0.44].map(along => box(along, 0.4, 0, 0.09, 0.09, 0.7, SAFETY)),
     ],
     zones: ["commercial", "industrial", "utility", "yard"], minClear: 0.3, sparks: true, yawResist: 0.6,
-    salvage: "copper", campaign: { levels: EVERY_LEVEL },
+    salvage: "copper", breakFx: "arc", blackout: BLACKOUT.padRadius, campaign: { levels: EVERY_LEVEL },
   },
   {
     ...INERT, id: "bollard", family: "commercial", tags: ["commercial", "utility"],

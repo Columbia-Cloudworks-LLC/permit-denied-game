@@ -63,6 +63,8 @@ function landTank(b: Building, result: StructureStepResult, particles: ParticleP
   const p=tankPose(b);s.phase='gone';
   particles.radialDust(p.x,p.y,def.radius,22);
   events.push({kind:'snap',x:p.x,y:p.y,z:0,mag:2,material:'metal'});
+  // What it held floods the ground where it lands.
+  result.ruptures.push({kind:'water',x:p.x,y:p.y,dirX:s.dx,dirY:s.dy,radius:def.radius});
   for(let i=0;i<12;i++) {
     const angle=i/12*Math.PI*2;
     result.rubbleSpawns.push({x:p.x+Math.cos(angle)*def.radius*.65,y:p.y+Math.sin(angle)*def.radius*.65,

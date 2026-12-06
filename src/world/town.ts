@@ -81,6 +81,8 @@ export interface Town {
   traffic?: TrafficState | null;
   /** The county's authority response; set by the session with the traffic. */
   authority?: import('../sim/authority').AuthorityState | null;
+  /** Lit fuses and fires; created by the first fuel prop that goes up. */
+  hazards?: import('../sim/fuse').HazardState;
   /** Camera/road-demo reference only; simulation membership is vehicles. */
   roadCar: VehicleState | null;
   spawnX: number;

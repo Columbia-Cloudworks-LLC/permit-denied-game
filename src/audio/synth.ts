@@ -250,6 +250,64 @@ export class AudioBus {
     this.blip(120, 0.07, Math.min(0.06, 0.03 + mag * 0.02), "sawtooth");
   }
 
+  /** The grid dropping out: a hard crack, then a mains hum that sags away to nothing. */
+  gridDown(): void {
+    if (!this.ctx || !this.master || this.muted) return;
+    const ctx = this.ctx, now = ctx.currentTime, dur = 0.9;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(120, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + dur);
+    g.gain.setValueAtTime(0.09, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+    this.noiseBurst(0.05, 0.22, 7000);
+    this.blip(2400, 0.05, 0.05, "square");
+  }
+
+  /** A lit fuel wreck: a hiss that climbs for as long as the fuse burns, over a dry crackle. */
+  fuseHiss(seconds: number): void {
+    if (!this.ctx || !this.master || this.muted || !this.noiseBuf) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    filter.type = "bandpass";
+    filter.Q.value = 1.4;
+    filter.frequency.setValueAtTime(2200, now);
+    filter.frequency.exponentialRampToValueAtTime(6800, now + seconds);
+    g.gain.setValueAtTime(0.012, now);
+    g.gain.exponentialRampToValueAtTime(0.09, now + seconds);
+    g.gain.exponentialRampToValueAtTime(0.001, now + seconds + 0.05);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(this.master);
+    src.start(now);
+    src.stop(now + seconds + 0.08);
+    this.blip(1900, 0.04, 0.03, "square");
+  }
+
+  /** A fuel fireball: a sub thump that falls away, a wide roar, and a crack on top. */
+  fireball(mag: number): void {
+    if (!this.ctx || !this.master || this.muted) return;
+    const ctx = this.ctx, now = ctx.currentTime, dur = 0.5 + mag * 0.12;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(96, now);
+    osc.frequency.exponentialRampToValueAtTime(30, now + dur);
+    g.gain.setValueAtTime(Math.min(0.42, 0.2 + mag * 0.07), now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+    this.noiseBurst(0.7 + mag * 0.15, Math.min(0.34, 0.16 + mag * 0.05), 520);
+    this.noiseBurst(0.06, 0.2, 5200);
+  }
+
   crunch(mag: number): void {
     this.noiseBurst(0.12, 0.1 + mag * 0.06, 220);
     this.blip(70, 0.08, 0.06, "sine");

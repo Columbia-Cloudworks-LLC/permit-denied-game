@@ -62,6 +62,10 @@ export function drawParticleSpeck(g: Graphics, p: Particle): void {
     drawVapor(g, p, fade, 0.6);
     return;
   }
+  if (p.kind === "flame") {
+    drawFlame(g, p, fade, 0.6);
+    return;
+  }
   const c = worldToScreen(p.x, p.y, p.z);
   const { color, len, wid } = particleChip(p);
   const s = (len + wid) * ISO_W * 0.5;
@@ -88,6 +92,9 @@ const CONCRETE_CHIP = { color: PAL.concrete, dark: PAL.concreteDark };
 const SPARK_CORE = 0xfffbe8;
 const SPARK_GLOW = 0xffa630;
 const ARC_GLOW = 0x5aa2ff;
+const FLAME_BODY = 0xff8a1e;
+const FLAME_EMBER = 0xd9461a;
+const FLAME_HEART = 0xffe27a;
 const VAPOR = { steam: { color: 0xf1f6f7, alpha: 0.5 }, soot: { color: 0x2a2521, alpha: 0.58 } } as const;
 
 function particleChip(p: Particle): { color: number; dark: number; len: number; wid: number } {
@@ -117,11 +124,27 @@ function drawVapor(g: Graphics, p: Particle, fade: number, scale = 1): void {
   const c = worldToScreen(p.x, p.y, p.z);
   const r = (5 + p.size * 16) * (1 + (1 - fade) * 1.3) * scale;
   g.poly([c.x - r, c.y, c.x - r * 0.5, c.y - r * 0.7, c.x + r * 0.5, c.y - r * 0.7, c.x + r, c.y, c.x + r * 0.5, c.y + r * 0.6, c.x - r * 0.5, c.y + r * 0.6]);
-  g.fill({ color, alpha: alpha * fade });
+  g.fill({ color: p.tint ?? color, alpha: alpha * fade });
+}
+
+/** A tongue of flame: an orange body with a yellow heart that shrinks and reddens as it burns out. */
+function drawFlame(g: Graphics, p: Particle, fade: number, scale = 1): void {
+  const c = worldToScreen(p.x, p.y, p.z);
+  const r = (4 + p.size * 15) * (0.45 + fade * 0.75) * scale;
+  g.poly([c.x - r * 0.75, c.y + r * 0.35, c.x - r * 0.45, c.y - r * 0.5, c.x, c.y - r * 1.35, c.x + r * 0.45, c.y - r * 0.5, c.x + r * 0.75, c.y + r * 0.35, c.x, c.y + r * 0.7]);
+  g.fill({ color: fade > 0.45 ? FLAME_BODY : FLAME_EMBER, alpha: 0.82 * Math.min(1, fade * 1.6) });
+  if (fade < 0.3) return;
+  const h = r * 0.5;
+  g.poly([c.x - h * 0.7, c.y + h * 0.5, c.x, c.y - h * 1.2, c.x + h * 0.7, c.y + h * 0.5]);
+  g.fill({ color: FLAME_HEART, alpha: 0.9 * fade });
 }
 
 export function drawParticle(g: Graphics, p: Particle): void {
   const fade = Math.min(1, p.life / p.maxLife);
+  if (p.kind === "flame") {
+    drawFlame(g, p, fade);
+    return;
+  }
   if (p.kind === "spark" || p.kind === "arc") {
     drawSpark(g, p, fade);
     return;

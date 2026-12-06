@@ -1,6 +1,7 @@
 import { CONTENT_ASSETS } from "./contents";
 import { SERVICE_YARD_ASSETS } from "./serviceYardAssets";
 import { CAMPAIGN_LEVEL_IDS, type CampaignLevelId } from "../game/campaign";
+import { BLACKOUT, type FireballKind } from "../game/constants";
 import type { CampaignPlacement } from "./campaignPlacement";
 import type {
   AssetFamily,
@@ -69,6 +70,10 @@ export interface AssetDef {
   salvage?: SalvageKind;
   /** Burst and sound when the asset breaks: venting refrigerant, exhaust soot, or an electrical arc. */
   breakFx?: MachineFx;
+  /** A fuel prop: breaking it lights a fuse, then this fireball goes off (`sim/hazards.ts`). */
+  fireball?: FireballKind;
+  /** A transformer: breaking it darkens streetlights and buildings within this radius. */
+  blackout?: number;
   /** Fixed scenery such as a house-sized boulder: hits never wear it down, so it stays a solid obstacle. */
   immovable?: boolean;
   campaign?: CampaignPlacement;
@@ -319,6 +324,8 @@ const LANDSCAPE_ASSETS: readonly AssetDef[] = [
 ];
 
 const OLIVE = { t: 0x6b7448, l: 0x353a24, r: 0x525a36 };
+const FUEL_BAND = { t: 0xd8a02c, l: 0x7a5a12, r: 0xb48420 };
+const BLADDER = { t: 0x4c5238, l: 0x25281a, r: 0x3a3f2a };
 const SANDBAG = { t: 0xc2ad84, l: 0x74654a, r: 0xa08c66 };
 const MESH = { t: 0xaab2b4, l: 0x5a6264, r: 0x868e90 };
 const DOT_ORANGE = { t: 0xe88a2a, l: 0x7a4210, r: 0xcc7420 };
@@ -363,6 +370,28 @@ const AUTHORITY_ASSETS: readonly AssetDef[] = [
       box(-0.9, 0.1, 1.25, 0.6, 0.6, 0.3, GALV.t, GALV.l, GALV.r),
     ]),
     tags: ["roadside", "tall"], breakFx: "arc",
+  },
+  // Motor-pool fuel: a towed tank trailer parked against the Command HQ.
+  {
+    ...barrier("fuel-bowser", 2.6, 1.1, 1.5, "metal", 34, 3.2, 140, "explosive", [
+      box(0, 0, 0.32, 2.5, 0.16, 0.12, DARK.t, DARK.l, DARK.r),
+      box(-0.75, 0, 0, 0.5, 1.05, 0.5, DARK.t, DARK.l, DARK.r),
+      box(1.15, 0, 0.2, 0.5, 0.1, 0.1, MET.t, MET.l, MET.r),
+      box(-0.1, 0, 0.44, 2.1, 0.9, 0.85, OLIVE.t, OLIVE.l, OLIVE.r),
+      box(-0.1, 0, 1.29, 0.5, 0.4, 0.14, GALV.t, GALV.l, GALV.r),
+      box(-0.1, 0, 0.78, 2.12, 0.92, 0.12, FUEL_BAND.t, FUEL_BAND.l, FUEL_BAND.r),
+    ]),
+    tags: ["roadside", "explosive"], fireball: "bowser", explodeRadius: 5.8, explodeImpulse: 6.5, explodeDamage: 60,
+  },
+  // Helipad fuel: a collapsible bladder in a sandbag berm.
+  {
+    ...barrier("fuel-bladder", 2.2, 1.6, 0.6, "metal", 22, 2.2, 90, "explosive", [
+      box(0, 0, 0, 2.2, 1.6, 0.14, SANDBAG.t, SANDBAG.l, SANDBAG.r),
+      box(0, 0, 0.14, 1.8, 1.2, 0.34, BLADDER.t, BLADDER.l, BLADDER.r),
+      box(0, 0, 0.48, 1.2, 0.8, 0.1, BLADDER.t, BLADDER.l, BLADDER.r),
+      box(0.7, 0.45, 0.48, 0.16, 0.16, 0.14, FUEL_BAND.t, FUEL_BAND.l, FUEL_BAND.r),
+    ]),
+    tags: ["roadside", "explosive"], fireball: "bladder", explodeRadius: 4.4, explodeImpulse: 6.5, explodeDamage: 60,
   },
 ];
 
@@ -1059,6 +1088,7 @@ export const ASSET_CATALOG: readonly AssetDef[] = [
     minClear: 0.4,
     sparks: false,
     birdGag: false,
+    fireball: "pump",
     explodeRadius: 3.2,
     explodeImpulse: 5.4,
     explodeDamage: 20,
@@ -1178,6 +1208,7 @@ export const ASSET_CATALOG: readonly AssetDef[] = [
     minClear: 0.35,
     sparks: false,
     birdGag: false,
+    fireball: "propane",
     explodeRadius: 3.5,
     explodeImpulse: 5.8,
     explodeDamage: 24,
@@ -1298,6 +1329,7 @@ export const ASSET_CATALOG: readonly AssetDef[] = [
     yawResist: 0.2,
     salvage: "copper",
     breakFx: "arc",
+    blackout: BLACKOUT.radius,
   }),
   asset({
     id: "guardrail",

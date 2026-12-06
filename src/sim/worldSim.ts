@@ -23,6 +23,9 @@ import { bladePoints, clampDozer, dozerForward, dozerSpeed, resolveCircleSolid, 
 import { stepRoadVehicle } from "../vehicle/roadVehicle";
 import { settleTraffic, stepTraffic } from "../vehicle/traffic";
 import { stepAuthority } from './authority';
+import { douse, stepHazards } from './hazards';
+import { armFuse } from './fuse';
+import { DOUSE_RADIUS, FIREBALL } from '../game/constants';
 import type { Town } from "../world/town";
 import { applyAssetHit, destroyProp, trackFromAsset } from "./assets";
 import { addDebrisBody, depositSettledParticles, spawnCollapseDebris, stepDebris } from "./debris";
@@ -226,6 +229,7 @@ export function stepWorld(
   for (const ref of nearby) cash += bodyContact(contact, ref);
   for (const pt of pts) cash = bladePointContacts(contact, pt, cash);
   cash = clearDestroyedProps(contact, birds, cash);
+  cash += stepHazards(town, dozer, particles, events, dt);
 
   const structStats: StructureStepStats = { stepped: 0, skipped: 0 };
   cash = settleStructures(town, dozer, particles, events, dt, structStats, cash);
@@ -303,6 +307,10 @@ function settleStructures(town: Town, dozer: Dozer, particles: ParticlePool, eve
     spawnCollapseDebris(town, spawn, spawn.aggregate ? DEBRIS.activeCap : bodyLimit);
   }
   spawnFixtureFrags(town, struct.fixtureFrags, bodyLimit);
+  for (const r of struct.ruptures) {
+    if (r.kind === 'water') douse(town, r.x, r.y, DOUSE_RADIUS, particles);
+    else Object.assign(armFuse(town, r.x, r.y, 'silo', r.dirX, r.dirY, true), { t: FIREBALL.siloDelay, rim: r.radius });
+  }
 
   ensureBuildingHash(town);
   for (const lean of struct.leans) {

@@ -136,6 +136,29 @@ export class ParticlePool {
     this.spawn("soot", x, y, z, Math.min(14, 5 + Math.floor(mag * 6)), 0.9 + mag * 0.5, 1.6 + mag);
   }
 
+  /** Open flame: a few buoyant tongues that rise and gutter out. */
+  flames(x: number, y: number, z: number, count: number, spread = 0.5): void {
+    this.spawn("flame", x, y, z, count, spread, 1.4);
+  }
+
+  /** Sheet metal thrown high: big tumbling plates that sail up and clatter back down. */
+  sheets(x: number, y: number, z: number, count: number, up: number): void {
+    let n = 0;
+    for (const p of this.items) {
+      if (n >= count) return;
+      if (p.alive && !p.settled) continue;
+      this.launch(p, "metal", x, y, z, 3.2, up);
+      p.size = this.rng.range(2, 3.4);
+      p.maxLife = p.life = this.rng.range(2.6, 3.4);
+      n++;
+    }
+  }
+
+  /** A rolling cloud in a colour of its own: grain dust, say. */
+  cloud(x: number, y: number, z: number, count: number, speed: number, tint: number): void {
+    this.spawn("steam", x, y, z, count, speed, 2.4, undefined, tint);
+  }
+
   /** A live conductor shorting: a brief crackle of blue-white sparks. */
   arcSparks(x: number, y: number, z: number, mag: number): void {
     this.spawn("arc", x, y, z, Math.min(14, 6 + Math.floor(mag * 6)), 3 + mag * 2, 3.4);
@@ -162,12 +185,14 @@ function particleLife(kind: ParticleKind, rng: Rng): number {
   if (kind === "arc") return rng.range(0.08, 0.24);
   if (kind === "steam") return rng.range(0.5, 1.1);
   if (kind === "soot") return rng.range(0.9, 1.8);
+  if (kind === "flame") return rng.range(0.3, 0.62);
   return kind === "dust" || kind === "crop" ? rng.range(0.28, 0.7) : rng.range(0.9, 2.4);
 }
 
 function particleSize(kind: ParticleKind, rng: Rng): number {
   if (kind === "dust") return rng.range(0.18, 0.45);
   if (kind === "steam" || kind === "soot") return rng.range(0.22, 0.5);
+  if (kind === "flame") return rng.range(0.2, 0.46);
   return kind === "crop" ? rng.range(0.06, 0.14) : rng.range(0.08, 0.22);
 }
 
@@ -177,18 +202,21 @@ const floats = (p: Particle) => p.kind === "dust" || p.kind === "crop";
 /** Steam and soot are buoyant: they slow, lift and fade in the air and never settle. */
 export const isVapor = (kind: ParticleKind): kind is "steam" | "soot" => kind === "steam" || kind === "soot";
 
+/** How fast each buoyant kind settles into its rise. */
+const RISE: Partial<Record<ParticleKind, number>> = { steam: 1.5, soot: 0.9, flame: 2.6 };
+
 function flyVapor(p: Particle, dt: number): void {
   const drag = 1 - 2.6 * dt;
   p.vx *= drag;
   p.vy *= drag;
-  p.vz += ((p.kind === "steam" ? 1.5 : 0.9) - p.vz) * Math.min(1, 3 * dt);
+  p.vz += ((RISE[p.kind] ?? 0.9) - p.vz) * Math.min(1, 3 * dt);
   p.x += p.vx * dt;
   p.y += p.vy * dt;
   p.z = Math.max(0.05, p.z + p.vz * dt);
 }
 
 function flyParticle(p: Particle, dt: number): void {
-  if (isVapor(p.kind)) {
+  if (isVapor(p.kind) || p.kind === "flame") {
     flyVapor(p, dt);
     return;
   }

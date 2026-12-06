@@ -8,6 +8,7 @@ import { getAsset, type AssetDef } from "../world/catalog";
 import type { Town } from "../world/town";
 import { addDebrisBody } from "./debris";
 import { machineBreak } from "../structure/rooftop";
+import { armFuse, blackout } from "./fuse";
 
 export function applyAssetHit(prop: Prop, amount: number, nx: number, ny: number): void {
   hitObject(prop, getAsset(prop.assetId), amount, nx, ny);
@@ -35,16 +36,26 @@ export function destroyProp(
     particles.burst("metal", cx, cy, 1.1, 0.8);
   }
   if (def.breakFx) machineBreak(particles, events, def.breakFx, cx, cy, 0.4 + def.footprint.h * 0.6, 0.8);
+  if (def.blackout) {
+    blackout(town, cx, cy, def.blackout);
+    particles.arcSparks(cx, cy, 1, 2);
+    events.push({ kind: "blackout", x: cx, y: cy, z: 1, mag: 1.2 });
+  }
   let cash = def.cash;
   if (def.birdGag) {
     events.push({ kind: "bird", x: cx, y: cy, z: 2.2, mag: 0.4, cash });
+  } else if (def.fireball) {
+    // Fuel does not go at once: the wreck hisses on a fuse, then the fireball vents the way it was pushed.
+    events.push({ kind: "snap", x: cx, y: cy, z: 0.8, mag: 0.5, cash, salvage: def.salvage });
+    armFuse(town, cx, cy, def.fireball, nx, ny, generation > 0);
+    if (generation === 0) events.push({ kind: "fuse", x: cx, y: cy, z: 0.6, mag: 1 });
   } else if (def.destruction === "explosive") {
     events.push({ kind: "blast", x: cx, y: cy, z: 0.9, mag: 1.4, cash, material: def.material, salvage: def.salvage });
   } else {
     events.push({ kind: "snap", x: cx, y: cy, z: 0.8, mag: 0.5, cash, salvage: def.salvage });
   }
   spawnFromRecipe(town, prop, def, nx, ny);
-  if (def.destruction === "explosive" && generation <= EXPLODE.maxGeneration) {
+  if (def.destruction === "explosive" && !def.fireball && generation <= EXPLODE.maxGeneration) {
     cash += applyExplosion(town, cx, cy, def, particles, events, generation);
   }
   return cash;

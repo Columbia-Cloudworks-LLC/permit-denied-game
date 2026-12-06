@@ -97,6 +97,75 @@ export const EXPLODE = {
   impulse: 5.2,
 } as const;
 
+/**
+ * Fuel fireballs. A crushed fuel prop hisses on a fuse, then vents a fireball biased along the
+ * way it was pushed. `power` scales wall damage; `pool` is the radius of the ground fire it leaves.
+ */
+export interface FireballSpec {
+  radius: number;
+  power: number;
+  /** Radius of the burning fuel it leaves; 0 leaves none. */
+  pool: number;
+  /** Pressurised gas keeps feeding its fire: the pool burns the full fifteen seconds. */
+  sustained?: boolean;
+  /** A dust explosion: a concussion and a cloud, little flame, and it throws the roof. */
+  dust?: boolean;
+}
+
+export const FIREBALL = {
+  fuse: 1.5,
+  /** A fuel prop cooked off by another fireball goes sooner, staggered by this much more at random. */
+  chainFuse: 0.3,
+  chainJitter: 0.35,
+  /** Seconds after the first pump goes that a canopy's underground tank follows. */
+  tankDelay: 0.9,
+  /** How far a pump may stand from a canopy and still sit over its tank. */
+  tankReach: 4.5,
+  /** Extra reach along the push direction, and the same share lost behind it. */
+  bias: 0.35,
+  /** Share of a cell's health one full-strength blast takes, by what the cell is made of. */
+  share: { wood: 3.2, glass: 4, brick: 2.3, metal: 1.8, concrete: 1.5 },
+  propDamage: 60,
+  impulse: 6.5,
+  /** Engine heat for a dozer at the centre of a full-power blast. */
+  dozerHeat: 26,
+  /** Seconds between a grain bin losing its footing and its dust going up. */
+  siloDelay: 0.5,
+  kinds: {
+    silo: { radius: 5.4, power: 1.15, pool: 0, dust: true },
+    propane: { radius: 4.2, power: 1.1, pool: 2.5, sustained: true },
+    cage: { radius: 3.2, power: 0.8, pool: 1.6, sustained: true },
+    pump: { radius: 3.6, power: 1, pool: 1.5 },
+    tank: { radius: 5.6, power: 1.5, pool: 2.6 },
+    bladder: { radius: 4.4, power: 1.2, pool: 2.2 },
+    bowser: { radius: 5.8, power: 1.7, pool: 2.4 },
+  } satisfies Record<string, FireballSpec>,
+} as const;
+export type FireballKind = keyof typeof FIREBALL.kinds;
+
+/** A blown transformer darkens streetlights and buildings this far out: two blocks for a street unit, one for a service pad. */
+export const BLACKOUT = { radius: 26, padRadius: 13 } as const;
+
+/** A water tower coming down floods this far round where the tank lands, putting out what burns there. */
+export const DOUSE_RADIUS = 7;
+
+/** Fire is local and short: a blaze lasts 8 to 15 seconds from ignition, spread included. */
+export const FIRE = {
+  minSeconds: 8,
+  maxSeconds: 15,
+  /** Health a burning cell loses each second, before the burning-cell weakness doubles it. */
+  dps: 1.3,
+  /** Any damage to a burning cell is multiplied by this: timber on fire has half its resistance. */
+  weakness: 2,
+  spreadSeconds: 1.3,
+  maxCells: 96,
+  /** Engine heat per second for a dozer in a ground fire or against a burning cell. */
+  dozerHeat: 17,
+  dozerReach: 1.25,
+  /** Flame particles the whole town may emit per step. */
+  flameBudget: 3,
+} as const;
+
 export const ROAD = {
   mass: 1.35,
   radius: 0.7,

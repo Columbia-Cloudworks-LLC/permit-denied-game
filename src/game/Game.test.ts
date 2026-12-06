@@ -124,7 +124,7 @@ describe('sandbox play', () => {
   });
 
   it('shakes and plays sound for each kind of world event', () => {
-    for (const kind of ['bowling-strike', 'impact', 'breach', 'collapse', 'cash', 'chip', 'crush', 'blast', 'spark'])
+    for (const kind of ['bowling-strike', 'impact', 'breach', 'collapse', 'cash', 'chip', 'crush', 'blast', 'fuse', 'fireball', 'blackout', 'spark'])
       expect(() => internal.react([{ kind, mag: 1.2 }])).not.toThrow();
     internal.react([{ kind: 'scrape', mag: 1, material: 'metal' }, { kind: 'scrape', mag: 1, material: 'concrete' }]);
   });
