@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { authorityProfile, RELIEF_MAX_ACTIVE, RUN_SECONDS, type AuthorityContext } from '../game/authority';
 import { CAMPAIGN_LEVELS } from '../game/campaign';
 import { DOZER, SIM_DT } from '../game/constants';
@@ -33,6 +33,9 @@ function level(town: Town): void {
   for (const cell of hq.cells) cell.state = 'gone';
   hq.fullyDown = true;
 }
+
+// These tests are long synchronous simulations: yield between them so the worker can answer the runner.
+afterEach(() => new Promise<void>(resolve => setTimeout(resolve, 0)));
 
 const units = (town: Town) => town.vehicles.filter(v => v.traffic?.role === 'police');
 
