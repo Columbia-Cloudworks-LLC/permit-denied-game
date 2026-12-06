@@ -1,3 +1,4 @@
+import { AUTHORITY_UNITS, PIN_WEDGE, RUN_SECONDS, RUN_SPEED, STALL_TRACK, WEDGE_MAX } from '../game/authority';
 import { DOZER, POLICE_CRUISE } from '../game/constants';
 import { clamp, wrapAngle } from '../game/math';
 import { Rng } from '../game/rng';
@@ -11,25 +12,23 @@ import type { Town } from '../world/town';
 import { dozerSpeed, type Dozer } from './dozer';
 import { vehicleDefinition } from './definitions';
 import { countVehicleHit, createVehicle } from './runtime';
-import type { TrafficAgent, TrafficRole, VehicleState } from './types';
+import type { TrafficAgent, TrafficPost, TrafficRole, VehicleState } from './types';
 
 /**
  * Through traffic and police. Civilians enter at a map-edge exit, drive lanes to another exit
  * and leave; they keep their following distance and slow for corners. They ignore the dozer
  * until it is in the road just ahead or right beside them: then they brake, steer around it if
  * the road has room, and otherwise turn back. Civilians never leave the road.
- * Police ignore speed and lane rules, pass traffic, and ram the dozer until three hits wreck them.
+ * Police ignore speed and lane rules, pass traffic, and ram the dozer until their counted hits wreck them.
+ * A unit given a post drives to it, lies across the approach and braces; the rest hunt, the heavier
+ * ones from the dozer's flank or rear.
+ * Which units arrive, and when, is the authority director's call (`sim/authority.ts`): it queues
+ * each wave here and this module brings the units in at the map edge.
  */
 
 export interface TrafficConfig {
   /** Most civilian cars on the map at once. */
   civilians: number;
-  /** Most Code Enforcement cruisers at once; zero turns dispatch off. */
-  police: number;
-  /** Seconds from an enforcement alert to its cruiser reaching the map edge. */
-  policeDelay: number;
-  /** Seconds between a police car going down and the next one arriving. */
-  policeCooldown: number;
   /** Buses join the mix on city streets. */
   city: boolean;
 }
@@ -41,11 +40,12 @@ export interface TrafficState {
   rng: Rng;
   time: number;
   spawnT: number;
-  policeT: number;
-  /** Code Enforcement alert: cruisers dispatch wants on the map (0 until the run earns one). */
-  alert: number;
-  /** Police requested by the sandbox key, waiting for a clear entrance. */
+  /** Units dispatched (a wave, or the sandbox key) and waiting for a clear entrance. */
   policeQueued: number;
+  /** What dispatch sends: vehicle ids and their weights. */
+  dispatch: readonly (readonly [string, number])[];
+  /** Units ordered by id (a truck for an open line slot); they enter ahead of the wave mix. */
+  ordered: string[];
   exits: Exit[];
   laneBlocked: Set<string>;
   blockT: number;
@@ -53,6 +53,13 @@ export interface TrafficState {
   roadProps: Town['props'];
   /** Junction node and the civilians crossing it now; several may hold it when their movements do not cross. */
   junctions: Map<string, JunctionHold[]>;
+  /** Braced units knocked off their line so far, and steps the dozer has spent stalled against one: the director voices both. */
+  breaches: number;
+  stalls: number;
+  /** The dozer was stopped by a holding line this step, so Ballast does not hand the speed back. */
+  stalled: boolean;
+  /** Seconds of run-up the dozer has behind it, up to `RUN_SECONDS`: it builds at speed and bleeds off fast when slow. */
+  runUp: number;
 }
 
 type Point = { x: number; y: number };
@@ -65,7 +72,6 @@ const CRUISE: Record<RoadSegment['roadClass'], number> = {
   highway: 15, arterial: 12.5, commercial: 10.5, rural: 12, residential: 9.5, service: 7, ramp: 9, driveway: 4,
 };
 const POLICE_RAM = 13;
-const POLICE_HITS = 3;
 const RAM_HEAT = 10;
 const RAM_TRACK = 7;
 /** The driver's view: a cone out of the front bumper. Buildings block it. */
@@ -99,10 +105,10 @@ const DENSITY: Record<CampaignLevelId, number> = {
 };
 const DISTRICT_DENSITY: Record<DistrictId, number> = { classic: 4, d10: 6, d30: 12, d100: 24 };
 
-export function trafficConfigFor(town: Pick<Town, 'campaignLevel' | 'district'>, police: boolean): TrafficConfig {
+export function trafficConfigFor(town: Pick<Town, 'campaignLevel' | 'district'>): TrafficConfig {
   const civilians = town.campaignLevel ? DENSITY[town.campaignLevel] : DISTRICT_DENSITY[town.district];
   const city = town.campaignLevel === 'city-borough' || town.campaignLevel === 'city-downtown' || town.district === 'd100';
-  return { civilians, police: police ? 2 : 0, policeDelay: 4, policeCooldown: 14, city };
+  return { civilians, city };
 }
 
 /** Traffic for a generated town; null when it has no road out to the edge. */
@@ -110,23 +116,50 @@ export function createTraffic(town: Town, config: TrafficConfig): TrafficState |
   const exits = findExits(town);
   if (!exits.length) return null;
   const state: TrafficState = {
-    config, rng: new Rng(town.seed ^ 0x7af1c), time: 0, spawnT: 1, policeT: config.policeDelay, alert: 0,
-    policeQueued: 0, exits, laneBlocked: new Set(), blockT: 0, roadProps: [], junctions: new Map(),
+    config, rng: new Rng(town.seed ^ 0x7af1c), time: 0, spawnT: 1,
+    policeQueued: 0, dispatch: [['police-cruiser', 1]], ordered: [], exits, laneBlocked: new Set(), blockT: 0, roadProps: [], junctions: new Map(), breaches: 0, stalls: 0, stalled: false, runUp: 0,
   };
   seedTraffic(town, state);
   return state;
 }
 
-/**
- * Raise the Code Enforcement alert (1: one cruiser, 2: two), capped by the config. It never
- * lowers; returns whether this call escalated.
- */
-export function raiseEnforcement(state: TrafficState, level: number): boolean {
-  const next = Math.min(state.config.police, level);
-  if (next <= state.alert) return false;
-  state.alert = next;
-  state.policeT = Math.min(state.policeT, state.config.policeDelay);
-  return true;
+/** Authority units on the map, running and hunting. A unit on a line post is garrison, not part of a wave. */
+export function policeActive(town: Pick<Town, 'vehicles'>): number {
+  let n = 0;
+  for (const v of town.vehicles) if (v.traffic?.role === 'police' && v.status === 'operational' && !v.traffic.post) n++;
+  return n;
+}
+
+/** Send a unit to a line slot, or (no post) back to the hunt. */
+export function postUnit(v: VehicleState, post?: TrafficPost): void {
+  const a = v.traffic;
+  if (!a || a.role !== 'police') return;
+  a.post = post;
+  a.braced = false;
+  a.mode = post ? 'post' : 'pursue';
+  a.modeT = 0;
+  a.repathAt = 0;
+  a.stuckT = 0;
+  a.waitT = 0;
+}
+
+/** Stand a unit on a line slot from the start, already braced. Null when the spot is taken. */
+export function garrisonUnit(town: Town, state: TrafficState, id: string, post: TrafficPost): VehicleState | null {
+  if (!spotClear(town, post.x, post.y, 2.2)) return null;
+  const v = createVehicle(id, post.x, post.y, post.heading, state.rng.int(0, 1));
+  const lane = laneNearest(town.network, post.x, post.y, new Map(town.network.lanes.map(l => [l.id, 0])));
+  const a = newAgent('police', lane ?? state.exits[0]?.inbound ?? '', POLICE_CRUISE);
+  a.post = post;
+  a.mode = 'hold';
+  a.braced = true;
+  v.traffic = a;
+  v.autonomous = true;
+  v.sleeping = false;
+  v.routeStatus = 'driving';
+  v.wreckAfterHits = unitOf(v).hits;
+  v.hits = 0;
+  town.vehicles.push(v);
+  return v;
 }
 
 /** Rubble heaped between a cruiser and the dozer is cover: no straight charge across it. */
@@ -137,8 +170,14 @@ export function rubbleBetween(town: Pick<Town, 'pile'>, x0: number, y0: number, 
   return false;
 }
 
-/** Ask for one police car at an edge, now or as soon as an entrance is clear. */
-export function requestPolice(state: TrafficState): void {
+/** Ask for police units at an edge, now or as soon as an entrance is clear. */
+export function requestPolice(state: TrafficState, count = 1): void {
+  state.policeQueued += count;
+}
+
+/** Order one unit of a given kind; it enters at the next clear edge. */
+export function orderUnit(state: TrafficState, id: string): void {
+  state.ordered.push(id);
   state.policeQueued++;
 }
 
@@ -366,11 +405,19 @@ function pickCivilian(state: TrafficState): string {
   return 'car';
 }
 
+function pickUnit(state: TrafficState): string {
+  let roll = state.rng.next() * state.dispatch.reduce((n, [, w]) => n + w, 0);
+  for (const [id, w] of state.dispatch) if ((roll -= w) <= 0) return id;
+  return state.dispatch[0]?.[0] ?? 'police-cruiser';
+}
+
+const unitOf = (v: VehicleState) => AUTHORITY_UNITS[v.definitionId] ?? AUTHORITY_UNITS['police-cruiser']!;
+
 function newAgent(role: TrafficRole, exitLane: string, cruise: number): TrafficAgent {
   return {
     role, mode: role === 'police' ? 'pursue' : 'cruise', lanes: [], path: [], pathIndex: 0, exitLane, cruise,
     modeT: 0, turnStartHeading: 0, sawX: 0, sawY: 0, sawAt: -Infinity, repathAt: 0, stuckT: 0, jamT: 0, hitCd: 0,
-    dozerContact: 0, bladeContact: 0, ramContact: 0, ramAfter: 0, ramFails: 0, swerve: 0,
+    dozerContact: 0, bladeContact: 0, ramContact: 0, ramAfter: 0, ramFails: 0, pinT: 0, braced: false, breached: false, flank: 0, swerve: 0,
     pass: 0, passKey: '', passX: 0, passY: 0, passR: 0, waitT: 0, blockedBy: '', pushT: 0, pushKey: '', backoffs: 0, turnAt: 0,
   };
 }
@@ -398,8 +445,10 @@ function placeOnLane(town: Town, state: TrafficState, id: string, role: TrafficR
   v.vx = Math.cos(heading) * cruise * 0.6;
   v.vy = Math.sin(heading) * cruise * 0.6;
   if (role === 'police') {
-    v.wreckAfterHits = POLICE_HITS;
+    v.wreckAfterHits = unitOf(v).hits;
     v.hits = 0;
+    // Flankers split left, right and rear by turns, so a pack closes a box instead of queueing at the blade.
+    if (unitOf(v).flanks) a.flank = FLANKS[v.id % FLANKS.length]!;
   }
   town.vehicles.push(v);
   replan(town, state, v, a, laneId);
@@ -417,8 +466,10 @@ function spawnAtEdge(town: Town, state: TrafficState, dozer: Dozer, role: Traffi
       const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy);
       return d < 6 || (d < EXIT_CLEAR && dx * Math.cos(o.heading) + dy * Math.sin(o.heading) > 0.85 * d);
     })) continue;
-    const v = placeOnLane(town, state, role === 'police' ? 'police-cruiser' : pickCivilian(state), role, e.inbound, 2);
+    const ordered = role === 'police' ? state.ordered[0] : undefined;
+    const v = placeOnLane(town, state, ordered ?? (role === 'police' ? pickUnit(state) : pickCivilian(state)), role, e.inbound, 2);
     if (v) {
+      if (ordered) state.ordered.shift();
       if (role === 'civilian') {
         const others = state.exits.filter(o => o !== e);
         if (others.length) { v.traffic!.exitLane = state.rng.pick(others).outbound; replan(town, state, v, v.traffic!); }
@@ -444,7 +495,6 @@ function seedTraffic(town: Town, state: TrafficState): void {
 
 const isAgent = (v: VehicleState, role?: TrafficRole) => !!v.traffic && v.status === 'operational' && (!role || v.traffic.role === role);
 const civilians = (town: Town) => town.vehicles.filter(v => isAgent(v, 'civilian')).length;
-const police = (town: Town) => town.vehicles.filter(v => isAgent(v, 'police')).length;
 
 function stepSpawns(town: Town, state: TrafficState, dozer: Dozer, dt: number): void {
   state.spawnT -= dt;
@@ -452,15 +502,7 @@ function stepSpawns(town: Town, state: TrafficState, dozer: Dozer, dt: number): 
     state.spawnT = (26 / Math.max(1, state.config.civilians)) * state.rng.range(0.6, 1.4);
     if (civilians(town) < state.config.civilians) spawnAtEdge(town, state, dozer, 'civilian');
   }
-  const active = police(town);
   if (state.policeQueued > 0 && spawnAtEdge(town, state, dozer, 'police')) state.policeQueued--;
-  if (!state.alert) return;
-  if (active >= state.alert) {
-    state.policeT = Math.max(state.policeT, state.config.policeCooldown);
-    return;
-  }
-  state.policeT -= dt;
-  if (state.policeT <= 0 && spawnAtEdge(town, state, dozer, 'police')) state.policeT = state.config.policeCooldown;
 }
 
 // ---------------------------------------------------------------- perception
@@ -1004,6 +1046,68 @@ function finishTurn(town: Town, state: TrafficState, v: VehicleState, a: Traffic
 }
 
 /** Closing speed when the police nose meets the dozer's full footprint, blade included. */
+/** Where flankers come in from, off the dozer's heading: either rear quarter, or dead astern. */
+const FLANKS = [2.1, -2.1, Math.PI, 1.3, -1.3] as const;
+/** A flanker steers for a point this far out on its side until it is this close, then turns in. */
+const FLANK_OUT = 4.5;
+const FLANK_TURN_IN = 7;
+/** Inside this range of its post a unit leaves the lanes and drives straight for the slot. */
+const POST_DIRECT = 12;
+/** Parked on the post: how far off it may sit, how far off its heading, and how fast it swings round. */
+const POST_REACH = 1.5;
+/** Seconds a unit tries for its slot before it settles for where it has got to. */
+const POST_GIVE_UP = 16;
+const POST_ALIGNED = 0.3;
+const POST_SWING = 1.3;
+
+/** Signed angle to lie along `heading`, either way round: a truck broadside is broadside nose-left or nose-right. */
+function broadside(heading: number, want: number): number {
+  let diff = wrapAngle(want - heading);
+  if (diff > Math.PI / 2) diff -= Math.PI;
+  else if (diff < -Math.PI / 2) diff += Math.PI;
+  return diff;
+}
+
+/**
+ * Hold a line slot: drive the lanes toward it, cut across to it round the structure it guards,
+ * swing broadside and brace. Returns false when the unit should follow lanes this step.
+ */
+function stepPost(v: VehicleState, a: TrafficAgent, post: TrafficPost, speedNow: number, dt: number): boolean {
+  const dx = post.x - v.x, dy = post.y - v.y, d = Math.hypot(dx, dy);
+  if (a.mode === 'hold') {
+    // Shoved off the slot (or the line moved): drive back to it.
+    if (d > POST_REACH * 2.2) { a.mode = 'post'; a.braced = false; a.modeT = 0; return stepPost(v, a, post, speedNow, dt); }
+    const swing = broadside(v.heading, post.heading);
+    if (!a.braced && Math.abs(swing) > POST_ALIGNED) v.heading = wrapAngle(v.heading + clamp(swing, -POST_SWING * dt, POST_SWING * dt));
+    else if (Math.abs(speedNow) < 0.6) a.braced = true;
+    drive(v, 0, 0);
+    return true;
+  }
+  a.braced = false;
+  a.waitT += dt;
+  const out = Math.hypot(v.x - post.cx, v.y - post.cy);
+  // Cannot get onto the slot (rubble, a wreck, a wall): dig in here, as long as here is still by the structure.
+  if (a.waitT > POST_GIVE_UP && d > POST_REACH && out < post.r + POST_DIRECT) { post.x = v.x; post.y = v.y; }
+  if (d < POST_REACH || (post.x === v.x && post.y === v.y)) { a.mode = 'hold'; a.modeT = 0; a.waitT = 0; drive(v, 0, 0); return true; }
+  // Far from the structure the roads are quicker; near it, the unit works round the perimeter.
+  if (d > POST_DIRECT && out > post.r + POST_DIRECT) return false;
+  // Round the building, never through it: step along the ring until the slot is in the clear.
+  const here = Math.atan2(v.y - post.cy, v.x - post.cx), there = Math.atan2(post.y - post.cy, post.x - post.cx);
+  const round = wrapAngle(there - here);
+  let tx = post.x, ty = post.y;
+  if (Math.abs(round) > 0.7) {
+    const at = here + Math.sign(round) * 0.7;
+    tx = post.cx + Math.cos(at) * (post.r + 1.5);
+    ty = post.cy + Math.sin(at) * (post.r + 1.5);
+  }
+  const alpha = wrapAngle(Math.atan2(ty - v.y, tx - v.x) - v.heading);
+  if (Math.abs(alpha) > 2.2) drive(v, -3, -Math.sign(alpha) * 0.65);
+  else drive(v, Math.min(7, 2 + d * 0.8) * Math.max(0.4, 1 - Math.abs(alpha) / 2), clamp(alpha * 1.4, -0.65, 0.65));
+  a.stuckT = Math.abs(speedNow) < 0.4 ? a.stuckT + dt : 0;
+  if (a.stuckT > 1.5) { a.stuckT = 0; a.mode = 'recoil'; a.modeT = 0; }
+  return true;
+}
+
 function noseStrike(v: VehicleState, a: TrafficAgent, dozer: Dozer): void {
   const d = vehicleDefinition(v.definitionId), f = Math.cos(v.heading), g = Math.sin(v.heading);
   const nose = d.length * v.scale * 0.5;
@@ -1019,18 +1123,23 @@ function noseStrike(v: VehicleState, a: TrafficAgent, dozer: Dozer): void {
 
 function stepPolice(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, dozer: Dozer, obs: readonly Obstacle[], dt: number): void {
   a.modeT += dt;
-  // Dispatch radios the dozer's position; police always know where it is.
-  a.sawX = dozer.x;
-  a.sawY = dozer.y;
+  // Dispatch radios the dozer's position; police always know where it is. A unit with a post routes to that instead.
+  const post = a.post;
+  a.sawX = post ? post.x : dozer.x;
+  a.sawY = post ? post.y : dozer.y;
   const dist = Math.hypot(dozer.x - v.x, dozer.y - v.y);
-  const speedNow = forwardSpeed(v);
+  const unit = unitOf(v), speedNow = forwardSpeed(v), pace = unit.pace;
+  a.pinT = Math.max(0, a.pinT - dt);
   if (a.mode === 'recoil') {
     drive(v, -5, 0);
-    if (a.modeT > 0.9) { a.mode = dist < 20 ? 'ram' : 'pursue'; a.modeT = 0; }
+    if (a.modeT > unit.recoil) { a.mode = post ? 'post' : dist < 20 ? 'ram' : 'pursue'; a.modeT = 0; }
     return;
   }
+  if (post) {
+    if (stepPost(v, a, post, speedNow, dt)) return;
+  } else if (a.mode === 'post' || a.mode === 'hold') { a.mode = 'pursue'; a.braced = false; }
   // Lanes first; the cruiser leaves the road only at close range with a clear line to the dozer.
-  if (a.mode === 'pursue' && policeMayLeaveRoad({
+  if (!post && a.mode === 'pursue' && policeMayLeaveRoad({
     dozerNearby: dist < 22, pursuitAllowed: state.time >= a.ramAfter,
     offRoadBlocked: (dist >= 9 && !seesDozer(town, v, dozer)) || rubbleBetween(town, v.x, v.y, dozer.x, dozer.y) || rockBetween(town.surface, v.x, v.y, dozer.x, dozer.y),
   })) { a.mode = 'ram'; a.modeT = 0; }
@@ -1039,12 +1148,18 @@ function stepPolice(town: Town, state: TrafficState, v: VehicleState, a: Traffic
     if (dist > 28) { a.mode = 'pursue'; a.repathAt = 0; }
     else {
       const lead = Math.min(0.5, dist / 20);
-      const tx = dozer.x + dozer.vx * lead, ty = dozer.y + dozer.vy * lead;
+      let tx = dozer.x + dozer.vx * lead, ty = dozer.y + dozer.vy * lead;
+      // A flanker heads for its side of the dozer first and turns in from there.
+      if (a.flank && dist > FLANK_TURN_IN) {
+        tx += Math.cos(dozer.heading + a.flank) * FLANK_OUT;
+        ty += Math.sin(dozer.heading + a.flank) * FLANK_OUT;
+      }
       const alpha = wrapAngle(Math.atan2(ty - v.y, tx - v.x) - v.heading);
       // Facing away: reverse-steer around instead of circling wide.
       if (Math.abs(alpha) > 2.2 && dist < 8) drive(v, -4, -Math.sign(alpha) * 0.65);
-      else drive(v, POLICE_RAM * Math.max(0.45, 1 - Math.abs(alpha) / 2), clamp(alpha * 1.4, -0.65, 0.65));
-      a.stuckT = Math.abs(speedNow) < 0.4 ? a.stuckT + dt : 0;
+      else drive(v, POLICE_RAM * pace * Math.max(0.45, 1 - Math.abs(alpha) / 2), clamp(alpha * 1.4, -0.65, 0.65));
+      // Wedged against the tracks is where a pinning unit wants to be, not stuck.
+      a.stuckT = Math.abs(speedNow) < 0.4 && a.pinT <= 0 ? a.stuckT + dt : 0;
       if (a.stuckT > 1.5) {
         a.stuckT = 0;
         // Twice wedged short of the dozer: take the roads round for a while.
@@ -1059,7 +1174,7 @@ function stepPolice(town: Town, state: TrafficState, v: VehicleState, a: Traffic
     replan(town, state, v, a);
   }
   const { steer, turnAhead } = pursue(v, a, speedNow);
-  let target = POLICE_CRUISE * Math.max(0.45, 1 - turnAhead / 1.9);
+  let target = POLICE_CRUISE * pace * Math.max(0.45, 1 - turnAhead / 1.9);
   const { gap, blocker } = pathGap(v, a, obs, Math.min(20, 3 + Math.max(0, speedNow) * 0.9));
   // Go around traffic instead of queueing behind it.
   const wantSwerve = blocker && !blocker.dozer && gap < 9 ? 1.7 : 0;
@@ -1095,6 +1210,8 @@ export function stepTraffic(town: Town, dozer: Dozer, dt: number): void {
   const state = town.traffic;
   if (!state) return;
   state.time += dt;
+  state.stalled = false;
+  state.runUp = dozerSpeed(dozer) >= DOZER.maxSpeed * RUN_SPEED ? Math.min(RUN_SECONDS, state.runUp + dt) : Math.max(0, state.runUp - dt * 3);
   state.blockT -= dt;
   if (state.blockT <= 0) { state.blockT = 1; refreshBlocked(town, state); }
   stepSpawns(town, state, dozer, dt);
@@ -1115,10 +1232,30 @@ export function stepTraffic(town: Town, dozer: Dozer, dt: number): void {
   }
 }
 
-/** Read this step's dozer contacts: every police collision is one of its three hits, and a ram hurts the dozer. */
-export function settleTraffic(town: Town, dozer: Dozer, events: WorldEvent[]): void {
+/**
+ * Read this step's dozer contacts: every police collision is one of the unit's counted hits, a ram
+ * hurts the dozer, and units pressed against the tracks drag its speed down.
+ */
+/**
+ * A pursuit ram bullies the dozer off its line. It takes `shove` of the forward speed, and the part
+ * of the hit that lands across the hull comes back as sideways drift, so the speed is diverted
+ * rather than lost. A hit on a front or rear corner also swings the heading by up to `twist`
+ * radians; dead ahead, dead astern and square on the side it does not turn the machine at all.
+ * (`hx`, `hy`) points from the unit to the dozer. Ballast & Torque steadies the swing.
+ */
+export function bullyRam(dozer: Dozer, hx: number, hy: number, shove: number, twist: number, weight = 1): void {
+  const fx = Math.cos(dozer.heading), fy = Math.sin(dozer.heading);
+  const across = hx * -fy + hy * fx, lever = -(hx * fx + hy * fy);
+  const bleed = (dozer.vx * fx + dozer.vy * fy) * shove * weight;
+  dozer.vx += -fx * bleed + -fy * across * Math.abs(bleed);
+  dozer.vy += -fy * bleed + fx * across * Math.abs(bleed);
+  dozer.heading = wrapAngle(dozer.heading + 2 * lever * across * twist * weight / (1 + 2 * (dozer.resistanceCut ?? 0)));
+}
+
+export function settleTraffic(town: Town, dozer: Dozer, events: WorldEvent[], dt = 0): void {
   if (!town.traffic) return;
   const moving = dozerSpeed(dozer);
+  let wedge = 0;
   for (const v of town.vehicles) {
     const a = v.traffic;
     if (!a) continue;
@@ -1127,8 +1264,13 @@ export function settleTraffic(town: Town, dozer: Dozer, events: WorldEvent[]): v
     a.bladeContact = 0;
     a.ramContact = 0;
     if (a.role !== 'police' || v.status !== 'operational') continue;
-    // Any touch while charging ends the charge: back off and come again.
-    if (ram > 0 && a.mode === 'ram') { a.mode = 'recoil'; a.modeT = 0; a.ramFails = 0; }
+    const unit = unitOf(v), pins = unit.wedge >= PIN_WEDGE;
+    if (contact > 0 || ram > 0) {
+      wedge += unit.wedge;
+      if (pins) a.pinT = 0.3;
+    }
+    // Any touch while charging ends the charge: back off and come again. A pinning unit stays on.
+    if (ram > 0 && a.mode === 'ram' && !pins) { a.mode = 'recoil'; a.modeT = 0; a.ramFails = 0; }
     if (a.hitCd > 0) continue;
     const rammed = ram > 2, struck = contact > 2 || (blade > 0 && moving > 2);
     if (!rammed && !struck) continue;
@@ -1138,14 +1280,26 @@ export function settleTraffic(town: Town, dozer: Dozer, events: WorldEvent[]): v
     events.push({ kind: 'impact', x: v.x, y: v.y, z: 0.6, mag: Math.min(1, force / 8), material: 'metal' as WorldEvent['material'] });
     if (rammed) {
       // Heat and track wear cool off quickly, so one cruiser stings and two at once hurt.
-      dozer.heat = Math.min(100, dozer.heat + RAM_HEAT + force * 1.1);
-      dozer.track = Math.min(100, dozer.track + RAM_TRACK + force * 0.8);
+      dozer.heat = Math.min(100, dozer.heat + (RAM_HEAT + force * 1.1) * unit.ram);
+      dozer.track = Math.min(100, dozer.track + (RAM_TRACK + force * 0.8) * unit.ram);
       // A jolt, not a shove: the heavier the dozer is set to push, the less it moves.
       const dx = dozer.x - v.x, dy = dozer.y - v.y, l = Math.hypot(dx, dy) || 1;
       const kick = force * vehicleDefinition(v.definitionId).mass / (vehicleDefinition(v.definitionId).mass + 24);
       dozer.vx += dx / l * kick;
       dozer.vy += dy / l * kick;
+      if (unit.shove > 0) bullyRam(dozer, dx / l, dy / l, unit.shove, unit.twist, Math.min(1, force / 8));
     }
     if (v.status === 'operational') { a.mode = 'recoil'; a.modeT = 0; }
+  }
+  // Grinding against a line that will not move chews the tracks.
+  if (town.traffic.stalled && dt > 0) {
+    dozer.track = Math.min(100, dozer.track + STALL_TRACK * dt);
+    town.traffic.stalls++;
+  }
+  if (wedge > 0 && dt > 0) {
+    // Drag, not a wall: Ballast & Torque gives its share back in `shrugOffDrag`.
+    const keep = Math.max(0, 1 - Math.min(WEDGE_MAX, wedge) * dt);
+    dozer.vx *= keep;
+    dozer.vy *= keep;
   }
 }

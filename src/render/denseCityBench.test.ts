@@ -17,7 +17,7 @@ describe("dense-city render bench", () => {
   it("keeps downtown density and measures intact, demolition, and overview frames", { timeout: 120_000 }, () => {
     const town = createDenseCityTown();
     const level = campaignLevelById(DENSE_CITY_LEVEL);
-    expect(town.buildings.length).toBe(level.generation.buildingCount);
+    expect(town.buildings.length).toBe(level.generation.buildingCount + 1);
     const composition = evaluateCampaignComposition(town.buildings, level, ARCHETYPES);
     expect(composition.ok, composition.issues.join("; ")).toBe(true);
     const tall = town.buildings.filter((building) => building.floors >= 20).length;
@@ -43,7 +43,7 @@ describe("dense-city render bench", () => {
     expect(pixi, pixi.join("\n")).toEqual([]);
     expect(samples).toHaveLength(DENSE_CITY_SCENES.length);
     for (const sample of samples) {
-      expect(sample.buildings).toBe(level.generation.buildingCount);
+      expect(sample.buildings).toBe(level.generation.buildingCount + 1);
       expect(sample.commands).toBeGreaterThan(0);
       expect(sample.drawMs.mean).toBeGreaterThan(0);
     }

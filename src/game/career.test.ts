@@ -96,6 +96,17 @@ describe('settlement', () => {
     expect(replay.payout).toBe(Math.floor(first.payout * 0.5));
   });
 
+  it('pays the Guard relief bonus on a capitol win that beat the clock, and never in Sandbox or on a loss', () => {
+    const base = { mode: 'challenge', outcome: 'win', escrow: 1000, timeRemaining: 0, replay: false, capitolFirstClear: false } as const;
+    const beat = settleRun({ ...base, guardRelief: true });
+    expect(beat.relief).toBeGreaterThan(0);
+    expect(beat.payout).toBe(settleRun(base).payout + beat.relief);
+    expect(beat.label).toContain('Guard relief beaten');
+    expect(settleRun({ ...base, guardRelief: true, replay: true }).payout).toBe(Math.floor(beat.payout * 0.5));
+    expect(settleRun({ ...base, mode: 'sandbox', guardRelief: true }).relief).toBe(0);
+    expect(settleRun({ ...base, outcome: 'fail', guardRelief: true }).relief).toBe(0);
+  });
+
   it('adds the capitol bounty once, and never halves it', () => {
     const capitol = settleRun({ mode: 'challenge', outcome: 'win', escrow: 1000, timeRemaining: 0, replay: false, capitolFirstClear: true });
     expect(capitol.payout).toBe(1000 + CAPITOL_BOUNTY);

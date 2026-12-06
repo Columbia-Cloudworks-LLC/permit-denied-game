@@ -63,7 +63,7 @@ import { drawRooftopFixture, rooftopHeight, rooftopVisibleAt } from "./rooftopDr
 import { rooftopCells, rooftopClearance, rooftopPose } from "../structure/rooftop";
 import {
   debrisVersion,
-  drawBird,
+  drawBird, drawSpotter,
   drawDebris,
   drawParticle,
   drawParticleSpeck,
@@ -135,11 +135,17 @@ export class WorldRenderer {
   readonly debug = defaultDebugView();
   jobTarget?: Building;
   landmarkTarget?: Building;
+  /** The county's authority Command HQ: pinned and pointed at in red while it stands. */
+  commandHq?: Building;
+  /** The spotter helicopter, flown by the session; presentation only. */
+  spotter?: { x: number; y: number; z: number; heading: number; rotor: number };
   readonly hudOverlay = new Container();
   /** Screen-space haze for fog and storms. Presentation only, never touches simulation. */
   private readonly hazeVeil = new Graphics();
   private readonly landmarkPin = new Graphics();
   private readonly landmarkArrow = new Graphics();
+  private readonly hqPin = new Graphics();
+  private readonly hqArrow = new Graphics();
   private readonly fades = new VisibilityFades();
   private readonly debugOverlay = new Graphics();
   get showNhood(): boolean { return this.debug.overview; }
@@ -178,8 +184,8 @@ export class WorldRenderer {
   constructor() {
     this.nhood.addChild(this.nhoodGfx);
     this.root.addChild(this.terrainLayer, this.ground, this.sites, this.marks.root, this.pileHints.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
-    this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin);
-    this.hudOverlay.addChild(this.hazeVeil, this.landmarkArrow);
+    this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
+    this.hudOverlay.addChild(this.hazeVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
   }
 
@@ -1053,6 +1059,9 @@ export class WorldRenderer {
     for (const bird of view.effects ? birds : []) {
       this.pushFx(frame, bird.x - 0.4, bird.y - 0.4, 0.8, 0.8, bird.z, bird.z + 0.2, depthKey(bird.x, bird.y, bird.z), (g) => drawBird(g, bird));
     }
+    const spotter = this.spotter;
+    // Sorted over everything: it flies above the roofs.
+    if (spotter) this.pushFx(frame, spotter.x - 3, spotter.y - 3, 6, 6, 0, spotter.z + 1, depthKey(spotter.x, spotter.y, spotter.z) + 3000, (g) => drawSpotter(g, spotter));
   }
 
   /** One airborne effect in the shared fx batch, culled against its box. */
@@ -1122,17 +1131,22 @@ export class WorldRenderer {
   }
 
   private drawLandmarkMarkers(): void {
-    this.landmarkPin.clear();
-    this.landmarkArrow.clear();
-    const target = this.landmarkTarget;
+    this.drawMarker(this.landmarkPin, this.landmarkArrow, this.landmarkTarget, 0xf0c14b);
+    this.drawMarker(this.hqPin, this.hqArrow, this.commandHq, 0xe0553a);
+  }
+
+  /** A pin over a building while it stands, and an arrow on the screen edge toward it once it is out of view. */
+  private drawMarker(pin: Graphics, arrow: Graphics, target: Building | undefined, color: number): void {
+    pin.clear();
+    arrow.clear();
     if (!target || target.fullyDown) return;
     const cx = target.x + target.w * target.cellSize * 0.5;
     const cy = target.y + target.d * target.cellSize * 0.5;
     const top = target.floors * FLOOR_Z + 1.2;
     const peak = worldToScreen(cx, cy, top);
-    this.landmarkPin.circle(peak.x, peak.y - 10, 7).fill({ color: 0xf0c14b, alpha: 0.95 });
-    this.landmarkPin.circle(peak.x, peak.y - 10, 3).fill(0x1b211f);
-    this.landmarkPin.moveTo(peak.x, peak.y - 3).lineTo(peak.x - 5, peak.y + 6).lineTo(peak.x + 5, peak.y + 6).fill({ color: 0xf0c14b, alpha: 0.95 });
+    pin.circle(peak.x, peak.y - 10, 7).fill({ color, alpha: 0.95 });
+    pin.circle(peak.x, peak.y - 10, 3).fill(0x1b211f);
+    pin.moveTo(peak.x, peak.y - 3).lineTo(peak.x - 5, peak.y + 6).lineTo(peak.x + 5, peak.y + 6).fill({ color, alpha: 0.95 });
     const screenX = peak.x * this.zoom - this.camX + this.viewW / 2;
     const screenY = peak.y * this.zoom - this.camY + this.viewH / 2;
     const pad = 36;
@@ -1141,9 +1155,9 @@ export class WorldRenderer {
     const x = Math.max(pad, Math.min(this.viewW - pad, screenX));
     const y = Math.max(pad, Math.min(this.viewH - 140, screenY));
     const angle = Math.atan2(screenY - y, screenX - x);
-    this.landmarkArrow.position.set(x, y);
-    this.landmarkArrow.rotation = angle;
-    this.landmarkArrow.moveTo(12, 0).lineTo(-8, -7).lineTo(-8, 7).fill({ color: 0xf0c14b, alpha: 0.92 });
+    arrow.position.set(x, y);
+    arrow.rotation = angle;
+    arrow.moveTo(12, 0).lineTo(-8, -7).lineTo(-8, 7).fill({ color, alpha: 0.92 });
   }
 }
 

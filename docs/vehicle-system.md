@@ -6,6 +6,11 @@ forklift, tracked skid steer, tracked excavator, tractor with farm trailer, and 
 heavier police cruiser (a sedan body with `"lightbar": true`). Through traffic and
 police driving are described in [traffic.md](traffic.md).
 
+Five more belong to the authority response ([campaign.md](campaign.md#authority-response)):
+`state-interceptor`, `tactical-van`, `guard-humvee`, `guard-troop-truck` and the parked
+`dot-dump-truck` that anchors a roadblock. Their hit ratings, ram and wedge live in
+`AUTHORITY_UNITS` (`src/game/authority.ts`), not in the vehicle package.
+
 Three more are rolling stock (`freight-locomotive`, `boxcar`, `tank-car`, family `rail`): an
 underframe on two trucks with a body, plate steel at three times a road vehicle's part strength,
 with no driver. A city plan parks them on a rail line, where the dozer can shove them off the

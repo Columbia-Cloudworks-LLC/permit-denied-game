@@ -270,6 +270,20 @@ function drawGlassDebris(g: Graphics, r: Rubble, rng: Rng): void {
   }
 }
 
+/** The spotter helicopter: a hull, a tail boom and a rotor disc, with its shadow on the ground under it. */
+export function drawSpotter(g: Graphics, s: { x: number; y: number; z: number; heading: number; rotor: number }): void {
+  const c = worldToScreen(s.x, s.y, s.z), shade = worldToScreen(s.x, s.y, 0);
+  const nose = worldToScreen(s.x + Math.cos(s.heading), s.y + Math.sin(s.heading), s.z);
+  const dx = nose.x - c.x, dy = nose.y - c.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+  g.ellipse(shade.x, shade.y, 16, 7).fill({ color: 0x000000, alpha: 0.2 });
+  g.moveTo(c.x - ux * 6, c.y - uy * 6).lineTo(c.x - ux * 26, c.y - uy * 26 - 3).stroke({ color: 0x263026, width: 3 });
+  g.ellipse(c.x, c.y, 12, 6.5).fill(0x34402f);
+  g.ellipse(c.x + ux * 6, c.y + uy * 6 - 1, 5, 3.4).fill(0x9fc4d0);
+  g.ellipse(c.x, c.y - 8, 24, 9).fill({ color: 0xdfe6e0, alpha: 0.16 });
+  const bx = Math.cos(s.rotor) * 24, by = Math.sin(s.rotor) * 9;
+  g.moveTo(c.x - bx, c.y - 8 - by).lineTo(c.x + bx, c.y - 8 + by).stroke({ color: 0x1b211f, width: 2, alpha: 0.75 });
+}
+
 export function drawBird(g: Graphics, bird: Bird): void {
   const c = worldToScreen(bird.x, bird.y, bird.z);
   g.poly([c.x, c.y, c.x + 6, c.y - 2, c.x + 2, c.y + 1]);

@@ -5,13 +5,13 @@ import { ParticlePool } from '../fx/particles';
 import { stepWorld } from '../sim/worldSim';
 import { createTown } from '../world/town';
 import { createDozer, type Dozer } from './dozer';
-import { createTraffic, raiseEnforcement, requestPolice, rubbleBetween, seesDozer, sightBlocked, trafficConfigFor, type TrafficConfig } from './traffic';
+import { bullyRam, createTraffic, requestPolice, rubbleBetween, seesDozer, sightBlocked, trafficConfigFor, type TrafficConfig } from './traffic';
 import type { VehicleState } from './types';
 
 
-function trafficTown(level: Parameters<typeof campaignLevelById>[0], config?: Partial<TrafficConfig>, police = false) {
+function trafficTown(level: Parameters<typeof campaignLevelById>[0], config?: Partial<TrafficConfig>) {
   const town = createTown({ district: 'd30', seed: 19, campaign: campaignLevelById(level) });
-  town.traffic = createTraffic(town, { ...trafficConfigFor(town, police), ...config });
+  town.traffic = createTraffic(town, { ...trafficConfigFor(town), ...config });
   // Park the dozer in a far corner so it stays out of the way.
   const dozer = createDozer(town.minX + 1, town.minY + 1, 0);
   return { town, dozer, particles: new ParticlePool() };
@@ -27,16 +27,59 @@ function run(t: ReturnType<typeof trafficTown>, seconds: number, each?: (time: n
 const agents = (vehicles: VehicleState[], role?: 'civilian' | 'police') =>
   vehicles.filter(v => v.traffic && v.status === 'operational' && (!role || v.traffic.role === role));
 
+describe('pursuit ram', () => {
+  const moving = (heading = 0, speed = 8) => Object.assign(createDozer(0, 0, heading), { vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed });
+
+  it('takes a share of the forward speed on a head-on hit and leaves the heading alone', () => {
+    const d = moving();
+    bullyRam(d, -1, 0, 0.4, 0.06);
+    expect(d.vx).toBeCloseTo(8 * 0.6, 5);
+    expect(d.vy).toBeCloseTo(0, 5);
+    expect(d.heading).toBe(0);
+  });
+
+  it('diverts the speed sideways on a side hit without turning the machine', () => {
+    const d = moving();
+    bullyRam(d, 0, 1, 0.4, 0.06);
+    expect(d.vx).toBeCloseTo(8 * 0.6, 5);
+    expect(d.vy).toBeCloseTo(8 * 0.4, 5);
+    expect(d.heading).toBeCloseTo(0, 9);
+  });
+
+  it('swings the nose away from a front-corner hit and the tail away from a rear-corner one, a few degrees at most', () => {
+    const s = Math.SQRT1_2;
+    const front = moving(), rear = moving();
+    bullyRam(front, -s, s, 0.4, 0.06);
+    bullyRam(rear, s, s, 0.4, 0.06);
+    expect(front.heading).toBeCloseTo(0.06, 5);
+    expect(rear.heading).toBeCloseTo(-0.06, 5);
+    expect(front.vy).toBeGreaterThan(0);
+    for (let a = 0; a < 6.3; a += 0.1) {
+      const d = moving();
+      bullyRam(d, Math.cos(a), Math.sin(a), 0.4, 0.06);
+      expect(Math.abs(d.heading)).toBeLessThanOrEqual(0.06 + 1e-9);
+    }
+  });
+
+  it('turns a ballasted dozer less, and a soft hit less again', () => {
+    const s = Math.SQRT1_2;
+    const stock = moving(), heavy = Object.assign(moving(), { resistanceCut: 0.5 }), soft = moving();
+    bullyRam(stock, -s, s, 0.4, 0.06);
+    bullyRam(heavy, -s, s, 0.4, 0.06);
+    bullyRam(soft, -s, s, 0.4, 0.06, 0.5);
+    expect(heavy.heading).toBeCloseTo(stock.heading / 2, 5);
+    expect(soft.heading).toBeCloseTo(stock.heading / 2, 5);
+    expect(soft.vx).toBeGreaterThan(stock.vx);
+  });
+});
+
 describe('traffic', () => {
   it('scales density with the kind of map', () => {
-    const county = trafficConfigFor({ campaignLevel: 'county', district: 'd30' }, true);
-    const downtown = trafficConfigFor({ campaignLevel: 'city-downtown', district: 'd30' }, true);
-    const township = trafficConfigFor({ campaignLevel: 'township', district: 'd30' }, true);
+    const county = trafficConfigFor({ campaignLevel: 'county', district: 'd30' });
+    const downtown = trafficConfigFor({ campaignLevel: 'city-downtown', district: 'd30' });
+    const township = trafficConfigFor({ campaignLevel: 'township', district: 'd30' });
     expect(downtown.civilians).toBeGreaterThan(township.civilians);
     expect(township.civilians).toBeGreaterThan(county.civilians);
-    // Code Enforcement caps at two cruisers on every Time Challenge map; the run's alert decides how many roll.
-    expect([county.police, downtown.police]).toEqual([2, 2]);
-    expect(trafficConfigFor({ campaignLevel: 'county', district: 'd30' }, false).police).toBe(0);
   });
 
   it('drives cars through town and out of the exits without crashing into each other', () => {
@@ -146,8 +189,8 @@ describe('traffic', () => {
   });
 
   it('sends police that chase the dozer and wreck after three hits', () => {
-    const t = trafficTown('county', { civilians: 0, policeDelay: 1 }, true);
-    raiseEnforcement(t.town.traffic!, 1);
+    const t = trafficTown('county', { civilians: 0 });
+    requestPolice(t.town.traffic!);
     t.town.vehicles = t.town.vehicles.filter(v => !v.traffic);
     t.dozer = createDozer((t.town.minX + t.town.maxX) / 2, (t.town.minY + t.town.maxY) / 2, 0);
     let closest = Infinity, hits = 0;
@@ -165,33 +208,38 @@ describe('traffic', () => {
     for (const w of wrecks) expect(w.hits).toBe(3);
   });
 
-  it('holds Code Enforcement back until the run raises an alert, then escalates to two cruisers and never stands down', () => {
-    const t = trafficTown('county', { civilians: 0, policeDelay: 1, policeCooldown: 1 }, true);
+  it('sends nobody until dispatch queues a wave, then brings in every unit of it', () => {
+    const t = trafficTown('county', { civilians: 0 });
     t.town.vehicles = t.town.vehicles.filter(v => !v.traffic);
     t.dozer = createDozer((t.town.minX + t.town.maxX) / 2, (t.town.minY + t.town.maxY) / 2, 0);
-    const cruisers = () => t.town.vehicles.filter(v => v.traffic?.role === 'police').length;
+    const units = () => t.town.vehicles.filter(v => v.traffic?.role === 'police').length;
     run(t, 12);
-    expect(cruisers()).toBe(0);
-    expect(raiseEnforcement(t.town.traffic!, 1)).toBe(true);
-    expect(raiseEnforcement(t.town.traffic!, 1)).toBe(false);
-    run(t, 4);
-    expect(cruisers()).toBe(1);
-    expect(raiseEnforcement(t.town.traffic!, 5)).toBe(true);
-    expect(t.town.traffic!.alert).toBe(2);
+    expect(units()).toBe(0);
+    requestPolice(t.town.traffic!, 3);
     run(t, 6);
-    expect(cruisers()).toBeGreaterThanOrEqual(2);
-    expect(raiseEnforcement(t.town.traffic!, 0)).toBe(false);
-    expect(t.town.traffic!.alert).toBe(2);
+    expect(units()).toBe(3);
+    expect(t.town.traffic!.policeQueued).toBe(0);
+  });
+
+  it('sends the units dispatch names, each with its own hit rating', () => {
+    const t = trafficTown('county', { civilians: 0 });
+    t.town.vehicles = t.town.vehicles.filter(v => !v.traffic);
+    t.town.traffic!.dispatch = [['tactical-van', 1]];
+    requestPolice(t.town.traffic!);
+    run(t, 2);
+    const [van] = t.town.vehicles.filter(v => v.traffic?.role === 'police');
+    expect(van?.definitionId).toBe('tactical-van');
+    expect(van?.wreckAfterHits).toBe(6);
   });
 
   it('runs the same pursuit twice from the same seed and alert times (replay determinism)', () => {
     const play = () => {
-      const t = trafficTown('township', { policeDelay: 1, policeCooldown: 2 }, true);
+      const t = trafficTown('township');
       t.dozer = createDozer((t.town.minX + t.town.maxX) / 2, (t.town.minY + t.town.maxY) / 2, 0);
       run(t, 3);
-      raiseEnforcement(t.town.traffic!, 1);
+      requestPolice(t.town.traffic!);
       run(t, 6);
-      raiseEnforcement(t.town.traffic!, 2);
+      requestPolice(t.town.traffic!, 2);
       run(t, 10);
       return JSON.stringify([t.dozer.x, t.dozer.y, t.dozer.heat, t.dozer.track,
         t.town.vehicles.map(v => [v.id, v.definitionId, v.status, v.x, v.y, v.heading, v.traffic?.role, v.traffic?.mode])]);
@@ -199,15 +247,8 @@ describe('traffic', () => {
     expect(play()).toBe(play());
   });
 
-  it('never dispatches Code Enforcement where the cap is zero (Sandbox)', () => {
-    const t = trafficTown('county', { civilians: 0 }, false);
-    expect(raiseEnforcement(t.town.traffic!, 2)).toBe(false);
-    run(t, 8);
-    expect(agents(t.town.vehicles, 'police')).toHaveLength(0);
-  });
-
   it('treats rubble heaped between cruiser and dozer as cover, but not the dozer\'s own work face', () => {
-    const t = trafficTown('county', { civilians: 0 }, true);
+    const t = trafficTown('county', { civilians: 0 });
     const x = (t.town.minX + t.town.maxX) / 2, y = (t.town.minY + t.town.maxY) / 2;
     const heights = new Map<string, number>();
     const pile = { heightAt: (px: number, py: number) => heights.get(`${Math.round(px)},${Math.round(py)}`) ?? 0 };
@@ -221,8 +262,7 @@ describe('traffic', () => {
   });
 
   it('queues a sandbox police car on request', () => {
-    const t = trafficTown('county', { civilians: 0 }, false);
-    expect(t.town.traffic!.config.police).toBe(0);
+    const t = trafficTown('county', { civilians: 0 });
     requestPolice(t.town.traffic!);
     run(t, 1);
     expect(agents(t.town.vehicles, 'police')).toHaveLength(1);

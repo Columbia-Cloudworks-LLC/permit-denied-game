@@ -1,0 +1,38 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "dispatch-floor",
+      "kind": "production",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "dispatch-floor-0",
+          "kind": "office-desk",
+          "x": 0.12,
+          "y": 0.15,
+          "w": 0.22,
+          "d": 0.2,
+          "h": 0.75,
+          "rotation": 0
+        },
+        {
+          "id": "dispatch-floor-1",
+          "kind": "office-desk",
+          "x": 0.55,
+          "y": 0.5,
+          "w": 0.22,
+          "d": 0.2,
+          "h": 0.75,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

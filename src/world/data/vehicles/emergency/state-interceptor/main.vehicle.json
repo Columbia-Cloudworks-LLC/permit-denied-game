@@ -1,0 +1,18 @@
+{
+  "id": "state-interceptor",
+  "name": "State Interceptor",
+  "family": "passenger",
+  "body": "sedan",
+  "length": 2.55,
+  "width": 1.18,
+  "height": 1.1,
+  "mass": 5,
+  "cash": 50,
+  "paints": [
+    1780298,
+    13225169
+  ],
+  "speed": 9,
+  "steering": "front",
+  "lightbar": true
+}

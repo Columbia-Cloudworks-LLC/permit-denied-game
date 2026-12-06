@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "id": "sheriff-substation",
+  "label": "COUNTY SHERIFF SUBSTATION",
+  "w": 9,
+  "d": 6,
+  "floors": 2,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "command-hq"
+    ],
+    "form": [
+      "bay-block"
+    ],
+    "style": [
+      "civic"
+    ],
+    "scale": [
+      "county"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "county": 1,
+      "village": 1
+    },
+    "landmarkOnly": true,
+    "urbanBands": [
+      "rural",
+      "village-main-street"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "bays",
+      "role": "vehicle-bay",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "d": 6,
+      "floor": 0,
+      "floors": 1,
+      "layout": "bay.layout.json"
+    },
+    {
+      "id": "ops",
+      "role": "offices",
+      "x": 4,
+      "y": 1,
+      "w": 5,
+      "d": 3,
+      "floor": 1,
+      "floors": 1,
+      "layout": "ops.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.17,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.72,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "bay-0",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 0,
+      "gy": 5,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "sign",
+      "kind": "signboard",
+      "floor": 1,
+      "gx": 5,
+      "gy": 3,
+      "side": "south",
+      "width": 3,
+      "text": "DISPATCH"
+    }
+  ]
+}

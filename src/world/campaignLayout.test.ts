@@ -108,7 +108,9 @@ describe('campaign generation', () => {
         expect(a.buildings.map(building => `${building.archetypeId}:${building.x}:${building.y}`))
           .toEqual(b.buildings.map(building => `${building.archetypeId}:${building.x}:${building.y}`));
         expect(a.buildings.filter(building => building.campaignLandmark)).toHaveLength(1);
-        expect(a.buildings).toHaveLength(level.generation.buildingCount);
+        // The level's count, plus its Command HQ.
+        expect(a.buildings).toHaveLength(level.generation.buildingCount + 1);
+        expect(a.buildings.filter(building => building.commandHq)).toHaveLength(1);
         const report = evaluateCampaignComposition(a.buildings, level, ARCHETYPES);
         expect(report.ok, `${id} seed ${seed}: ${report.issues.join('; ')}`).toBe(true);
         expect(report.ordinary).toBe(level.generation.buildingCount - 1);

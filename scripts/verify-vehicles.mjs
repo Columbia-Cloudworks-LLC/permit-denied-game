@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
+import { privacyTestSetup } from './privacy-test-setup.mjs';
 
 const base=process.env.VEHICLE_TEST_URL||'http://127.0.0.1:5178';
 const output=process.argv.includes('--controls-only')?'artifacts/debug-binder/vehicle-controls':'artifacts/vehicle-verification';
@@ -10,12 +11,12 @@ const browser=await chromium.launch({headless:true,args:['--enable-precise-memor
 const report={hardware:{cpu:os.cpus()[0]?.model,logicalCpus:os.cpus().length,ramGB:Math.round(os.totalmem()/2**30),platform:os.platform(),browser:browser.version()},errors:[],layouts:[],performance:null,heap:[]};
 try{
   for(const [name,width,height,mobile] of [['desktop',1440,1000,false],['portrait',390,844,true],['landscape',844,390,true]]){
-    const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile});page.on('pageerror',e=>report.errors.push(e.message));
+    const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile});page.on('pageerror',e=>report.errors.push(e.message));await privacyTestSetup(page);
     await page.goto(base+'/?yard=1'+(mobile?'&controls=1':''));await page.waitForFunction(()=>window.__pd?.version===1);
     await page.locator('#debug-panel').waitFor({state:'visible'});
     await page.getByRole('tab',{name:'Assets',exact:true}).click();
     await page.locator('[data-category]').selectOption('vehicle');
-    assert.equal(await page.locator('[data-assets] option').count(),12);
+    assert.equal(await page.locator('[data-assets] option').count(),23);
     await page.locator('[data-assets]').selectOption('vehicle:tractor');
     await page.locator('[data-run]').click();
     assert.equal(await page.evaluate(()=>window.__pd.yardInspect().vehicles.find(v=>v.definitionId==='tractor')?.autonomous),true);
@@ -23,10 +24,10 @@ try{
     assert.ok(await page.evaluate(()=>window.__pd.yardInspect().vehicles.find(v=>v.definitionId==='tractor')?.damaged));
     await page.locator('[data-overhead]').click();assert.equal(await page.evaluate(()=>window.__pd.yardInspect().loads),1);
     await page.locator('[data-restore]').click();assert.equal(await page.evaluate(()=>window.__pd.yardInspect().vehicles.find(v=>v.definitionId==='tractor')?.status),'operational');
-    await page.locator('[data-fleet]').click();assert.equal(await page.evaluate(()=>window.__pd.yardInspect().autonomousCount),12);
+    await page.locator('[data-fleet]').click();assert.equal(await page.evaluate(()=>window.__pd.yardInspect().autonomousCount),23);
     await page.locator('[data-follow]').click();assert.equal(await page.evaluate(()=>window.__pd.yardInspect().followRoadCamera),true);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-    await page.screenshot({path:`${output}/${name}-controls.png`});report.layouts.push({name,width,height,vehicles:12,controls:'pass'});
+    await page.screenshot({path:`${output}/${name}-controls.png`});report.layouts.push({name,width,height,vehicles:23,controls:'pass'});
     if(name==='desktop' && !process.argv.includes('--controls-only')){
       report.performance=await page.evaluate(()=>window.__pd.runVehiclePerfHarness());
       assert.equal(report.performance.vehicles,132);assert.ok(report.performance.stats.detached<=72);

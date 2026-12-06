@@ -5,6 +5,7 @@ import { REGIONS, regionById } from '../world/regions';
 import type { SeasonId, WeatherConditionId, WeatherDetail } from '../world/season';
 import { PanZoom, type View } from './atlasPanZoom';
 import {
+  FRONT_STATES, regionFront,
   atlasMacroHtml,
   atlasSheetHtml,
   coverHtml,
@@ -120,6 +121,8 @@ export class AtlasView {
       if (title) title.textContent = label;
       path.classList.toggle('started', cleared > 0 && cleared < 7);
       path.classList.toggle('done', cleared === 7);
+      const front = regionFront(id, s.progress);
+      for (const state of FRONT_STATES) path.classList.toggle(`front-${state}`, state === front);
     }
     this.scribble('.atlas-macro', regionScribble(s.atlas, id));
     const bar = this.body.querySelector('[data-atlas-bar="macro"]');

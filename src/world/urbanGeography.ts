@@ -381,6 +381,8 @@ export function evaluateUrbanFabric(
   segments: readonly RoadSegment[],
   nodes: readonly RoadNode[],
 ): UrbanFabricReport {
+  // The authority Command HQ is an extra on top of the fabric the thresholds describe.
+  buildings = buildings.filter(building => !building.commandHq);
   const issues: string[] = [];
   const city = level.id === 'city-borough' || level.id === 'city-downtown';
   const thresholds: FabricThresholds | undefined = level.id === 'city-borough' || level.id === 'city-downtown'
@@ -388,7 +390,7 @@ export function evaluateUrbanFabric(
     : undefined;
   const lotById = new Map(lots.map(lot => [lot.id, lot]));
   const infoById = new Map(geography.lots.map(info => [info.lotId, info]));
-  const ordinary = buildings.filter(building => !building.campaignLandmark);
+  const ordinary = buildings.filter(building => !building.campaignLandmark && !building.commandHq);
 
   if (thresholds && buildings.length !== thresholds.exactBuildings) {
     issues.push(`${level.id}: ${buildings.length} buildings, need ${thresholds.exactBuildings}`);

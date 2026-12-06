@@ -260,6 +260,8 @@ export interface Building {
   layout: import("./construction").LayoutDef;
   lotId: string | null;
   campaignLandmark?: boolean;
+  /** The county's authority Command HQ (`game/authority.ts`): never the objective, never ordinary fill. */
+  commandHq?: boolean;
   /** A city plan's pinned landmark other than the objective: never counted as ordinary fill. */
   cityLandmark?: boolean;
   /** Regional signature label; pays SIGNATURE_BONUS on top of the collapse bonus. */

@@ -3,9 +3,11 @@ import type { SessionKind } from '../game/session';
 import type { AtlasData, AtlasRegion } from '../world/atlas';
 import { CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, regionCounties, type CountyDef } from '../world/counties';
 import { hazardPayLabel, weatherRisk } from '../game/weatherRisk';
+import { authorityProfile, FRONT_LABEL, frontState, type FrontState } from '../game/authority';
 import { brandsForRegion, REGIONAL_FLAVORS } from '../world/regionalCatalog';
 import type { RegionDef } from '../world/regions';
 import { legalConditions } from '../world/climate';
+import { cityPlanFor } from '../world/cityPlans';
 import { countyClimate } from '../world/regionClimate';
 import { MENU_ICONS, WEATHER_ICONS } from './menuIcons';
 import { weatherBadge, type WeatherBadge } from './weatherBadge';
@@ -76,6 +78,8 @@ const ICO = {
   lock: ico('<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   weather: ico('<path d="M7 18.5a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.2a4.7 4.7 0 0 1 .4 9.3z"/>'),
   effects: ico('<path d="M8 4v5M16 4v5M12 9.5v5M8 15v5M16 15v5"/>'),
+  shield: ico('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'),
+  mast: ico('<path d="M12 21V9M8 21h8M7 5a7 7 0 0 1 10 0M9.5 7.5a3.5 3.5 0 0 1 5 0"/>'),
   target: ico('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
   cash: ico('<path d="M15.5 8.2C15 6.9 13.7 6 12 6c-2 0-3.5 1.1-3.5 2.8 0 4 7.2 2 7.2 6.2 0 1.8-1.6 3-3.7 3-1.8 0-3.3-.8-3.9-2.3M12 4v16"/>'),
   clock: ico('<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>'),
@@ -228,8 +232,21 @@ function scribbleSvg(d: string, width: number): string {
 const LOCK_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.5" width="8" height="5.5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke-width="1.4"/></svg>';
 const CAPITOL_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="none" stroke-width="1.2"/><circle cx="6" cy="6" r="2.6" fill="none" stroke-width="1.2"/><circle cx="6" cy="6" r=".9"/></svg>';
 
+/** The Demolition Front in a region: how far the clears have pushed toward its capitol. */
+export function regionFront(regionId: string, progress: CountyProgress): FrontState {
+  let outer = 0;
+  for (let index = 1; index < CAPITOL_COUNTY_INDEX; index++) if (progress.isCleared(regionId, index)) outer++;
+  return frontState(outer, progress.isCleared(regionId, CAPITOL_COUNTY_INDEX));
+}
+
+export const FRONT_STATES: readonly FrontState[] = ['untouched', 'contested', 'holdout', 'cleared'];
+
+function frontChip(front: FrontState): string {
+  return `<span class="front-chip front-${front}">${FRONT_LABEL[front]}</span>`;
+}
+
 export function regionLabel(region: RegionDef, progress: CountyProgress): string {
-  return `${region.name}, ${progress.clearedCount(region.id)} of ${COUNTIES_PER_REGION} counties cleared`;
+  return `${region.name}, ${progress.clearedCount(region.id)} of ${COUNTIES_PER_REGION} counties cleared, ${FRONT_LABEL[regionFront(region.id, progress)]}`;
 }
 
 /** The continental atlas. `selected` gets a grease-pencil circle scrawled around it. */
@@ -247,7 +264,7 @@ export function atlasMacroSvg(atlas: AtlasData, regions: readonly RegionDef[], p
     const cleared = progress.clearedCount(region.id);
     const state = cleared === COUNTIES_PER_REGION ? ' done' : cleared > 0 ? ' started' : '';
     const label = escapeHtml(regionLabel(region, progress));
-    return `<path class="atlas-region tint-${shape.tint}${state}${region.id === selected ? ' selected' : ''}" id="atlas-region-${region.id}" data-region-id="${region.id}" role="button" tabindex="0" aria-pressed="${region.id === selected}" aria-label="${label}" d="${shape.d}"><title>${label}</title></path>`;
+    return `<path class="atlas-region tint-${shape.tint}${state} front-${regionFront(region.id, progress)}${region.id === selected ? ' selected' : ''}" id="atlas-region-${region.id}" data-region-id="${region.id}" role="button" tabindex="0" aria-pressed="${region.id === selected}" aria-label="${label}" d="${shape.d}"><title>${label}</title></path>`;
   }).join('');
   const labels = regions.map(region => {
     const shape = atlas.regions[region.id]!;
@@ -303,7 +320,7 @@ const GO_ARROW = `<span class="atlas-go-arrow">${ICO.go}</span>`;
 export function macroBarHtml(region: RegionDef | undefined, progress: CountyProgress): string {
   const kind: SessionKind = 'challenge';
   const center = region
-    ? `<p class="atlas-bar-title">${escapeHtml(region.name)}</p>${countyBadgesHtml(region, progress, kind)}`
+    ? `<p class="atlas-bar-title">${escapeHtml(region.name)}</p>${frontChip(regionFront(region.id, progress))}${countyBadgesHtml(region, progress, kind)}`
     : '<p class="atlas-bar-hint sr-only">Pick a state or province. Scroll or pinch to zoom; drag to pan. Double-click to open one.</p>';
   const go = region
     ? `<button type="button" class="primary atlas-go" data-menu-action="open-region">Go to ${escapeHtml(region.name)}${GO_ARROW}</button>`
@@ -314,7 +331,7 @@ export function macroBarHtml(region: RegionDef | undefined, progress: CountyProg
 export function atlasMacroHtml(atlas: AtlasData, regions: readonly RegionDef[], progress: CountyProgress, season: MapSeason, selected?: RegionDef): string {
   const fallback = atlas.schematic ? '<p class="atlas-note">Road atlas unavailable offline: showing the schematic map.</p>' : '';
   return `<div class="atlas-macro${atlas.schematic ? ' schematic' : ''}">
-<div class="atlas-paper"><div class="atlas-cartouche"><p class="atlas-title">North America</p><p class="atlas-subtitle">Official Road Atlas · States, Provinces &amp; Territories</p>${seasonPickerHtml(season)}${fallback}</div>
+<div class="atlas-paper"><div class="atlas-cartouche"><p class="atlas-title">North America</p><p class="atlas-subtitle">Official Road Atlas · States, Provinces &amp; Territories</p>${seasonPickerHtml(season)}<p class="atlas-front-key"><span class="atlas-legend">Demolition Front</span>${FRONT_STATES.map(frontChip).join('')}</p>${fallback}</div>
 <div class="atlas-viewport" data-pan-zoom="macro">${atlasMacroSvg(atlas, regions, progress, selected?.id)}${ZOOM_CONTROLS}</div></div>
 <div class="atlas-bar" data-atlas-bar="macro">${macroBarHtml(selected, progress)}</div>
 </div>`;
@@ -424,6 +441,9 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
       + fact(ICO.cash, 'Earn', `$${level.dollarTarget.toLocaleString('en-US')}`)
       + fact(ICO.clock, 'County clock', clock(level.timeLimit))
     : fact(ICO.target, 'Landmark', escapeHtml(level.landmark.label));
+  const response = authorityProfile(county.index, { metro: !!cityPlanFor(region.id, county.index), challenge: view.kind === 'challenge' });
+  // The capitol is the region's last stand once the six counties around it are down.
+  const holdout = county.index === CAPITOL_COUNTY_INDEX && status === 'open' && regionFront(region.id, progress) === 'holdout';
   const lockNote = status === 'locked'
     ? `<p class="caution" id="county-lock-note">${ICO.lock}Clear Counties 1–6 in ${escapeHtml(region.name)} to open the capitol.</p>`
     : '';
@@ -432,12 +452,14 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
     : run.replacing && status !== 'locked' ? `<p class="caution" id="deploy-replace-note">${ICO.caution}Deploying ends your current county run.</p>` : '';
   // Phones start with the facts folded so the dossier does not cover the county map.
   const open = typeof matchMedia !== 'function' || !matchMedia('(max-width: 760px)').matches;
-  return `<section class="county-card dossier ${status}" aria-labelledby="county-card-title">
+  return `<section class="county-card dossier ${status}${holdout ? ' holdout' : ''}" aria-labelledby="county-card-title">
 <h3 id="county-card-title">${escapeHtml(county.name)}</h3>
-<p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(county.archetype.label)}${sr(' · ')}<strong>${STATUS_TEXT[status]}</strong></p>
+<p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(county.archetype.label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
 <details class="dossier-facts"${open ? ' open' : ''}><summary>County intel</summary>
 <dl class="credits-list county-facts">
 ${objective}
+${fact(ICO.shield, 'Threat tier', escapeHtml(response.tierLabel))}
+${fact(ICO.mast, 'Command HQ', escapeHtml(response.hq.label))}
 ${fact(ICO.pin, 'Region', escapeHtml(flavor.label))}
 ${fact(ICO.weather, 'Climate', escapeHtml(countyClimate(region.id, county.index).label))}
 ${fact(ICO.eye, 'Watch for', `<ul class="watch-list">${signatures}</ul>`)}
@@ -485,7 +507,7 @@ export function sheetBarHtml(region: RegionDef, progress: CountyProgress, view: 
 export function atlasSheetHtml(atlas: AtlasData, region: RegionDef, regions: readonly RegionDef[], progress: CountyProgress, view: CountyViewState, effects: WeatherDetail, run: CountyCardRun): string {
   const title = `${region.name} — Capitol: ${region.capitol}`;
   return `<section class="atlas-sheet" role="region" aria-labelledby="atlas-sheet-title" data-region-sheet="${region.id}">
-<div class="atlas-paper"><header class="atlas-sheet-head"><h2 id="atlas-sheet-title">${escapeHtml(title)}</h2><p class="region-summary" title="Counties cleared">${sr(`${escapeHtml(region.id)} · `)}${progress.clearedCount(region.id)}/7${sr(' counties cleared')}</p><p class="map-chips"><span>${seasonIco(view.season, regionCounties(region).some(county => countyClimate(region.id, county.index).allowsSnow))}${seasonLabel(view.season)}</span></p></header>
+<div class="atlas-paper"><header class="atlas-sheet-head"><h2 id="atlas-sheet-title">${escapeHtml(title)}</h2><p class="region-summary" title="Counties cleared">${sr(`${escapeHtml(region.id)} · `)}${progress.clearedCount(region.id)}/7${sr(' counties cleared')}</p>${frontChip(regionFront(region.id, progress))}<p class="map-chips"><span>${seasonIco(view.season, regionCounties(region).some(county => countyClimate(region.id, county.index).allowsSnow))}${seasonLabel(view.season)}</span></p></header>
 <div class="atlas-sheet-body"><div class="atlas-viewport" data-pan-zoom="sheet">${sheetSvg(atlas, region, regions, progress, view)}${ZOOM_CONTROLS}</div>
 <div class="county-card-host">${countyCardHtml(region, progress, view, run)}</div>${modePickerHtml(view.kind)}</div></div>
 <div class="atlas-bar" data-atlas-bar="sheet">${sheetBarHtml(region, progress, view, run, effects)}</div>

@@ -103,7 +103,7 @@ export function stampRegionalBrands(buildings: readonly Building[], brands: read
   const rng = new Rng((seed ^ BRAND_SALT) >>> 0);
   const used = new Map<string, number>();
   const stamped: Building[] = [];
-  const open = (b: Building) => !b.campaignLandmark && !b.brandId;
+  const open = (b: Building) => !b.campaignLandmark && !b.commandHq && !b.brandId;
   const apply = (b: Building, brand: BrandSpec): boolean => {
     if (!stampBrand(b, brand)) return false;
     used.set(brand.id, (used.get(brand.id) ?? 0) + 1);

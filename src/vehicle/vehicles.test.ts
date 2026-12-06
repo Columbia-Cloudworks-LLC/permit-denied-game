@@ -36,8 +36,8 @@ describe('modular vehicle contract', () => {
         for(let i=0;i<90;i++)stepVehicleWorld(t,createDozer(2,2,0),pool,[],SIM_DT);
         expect(moving.x).toBeLessThan(wreck.x-1);expect(wreck.x).toBeGreaterThan(14);
     });
-    it('discovers eighteen configurations with two paints and validated mass budgets', () => {
-        expect(VEHICLES).toHaveLength(18);
+    it('discovers twenty-three configurations with two paints and validated mass budgets', () => {
+        expect(VEHICLES).toHaveLength(23);
         for (const d of VEHICLES) {
             expect(() => validateVehicle(d)).not.toThrow();
             expect(d.paints).toHaveLength(2);
@@ -210,16 +210,20 @@ describe('modular vehicle contract', () => {
         expect(t.vehicles).toContain(neighbor);
         expect(b.vehicle!.status).toBe('operational');
     });
-    it('runs all twelve in their production yard bays without self damage', () => {
+    it('runs the whole fleet in their production yard bays without self damage', () => {
         const t = createTown({ yard: true }), fleet = t.yard!.bays.flatMap(b => b.vehicle ? [b.vehicle] : []), starts = fleet.map(v => ({ x: v.x, y: v.y }));
         runYardFleet(t);
         const pool = new ParticlePool();
         // Each bay starts half a second after the one before it; the last of the fleet needs its turn too.
-        for (let i = 0; i < 660; i++)
+        // The route is a loop back to the bay, so measure the farthest each one got rather than where it ended.
+        const reach = fleet.map(() => 0);
+        for (let i = 0; i < 360 + fleet.length * 30; i++) {
             stepVehicleWorld(t, createDozer(2, 2, 0), pool, [], SIM_DT);
+            for (let n = 0; n < fleet.length; n++) reach[n] = Math.max(reach[n]!, Math.hypot(fleet[n]!.x - starts[n]!.x, fleet[n]!.y - starts[n]!.y));
+        }
         for (let i = 0; i < fleet.length; i++) {
             expect(fleet[i]!.status, fleet[i]!.definitionId).toBe('operational');
-            expect(Math.hypot(fleet[i]!.x - starts[i]!.x, fleet[i]!.y - starts[i]!.y), fleet[i]!.definitionId).toBeGreaterThan(3);
+            expect(reach[i], fleet[i]!.definitionId).toBeGreaterThan(3);
         }
     });
     it('bounds a 120-wreck yard with twelve active vehicles', () => {

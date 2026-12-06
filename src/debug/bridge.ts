@@ -166,6 +166,12 @@ export interface DebugBridge {
   reset(kind?: "same" | "new"): void;
   setDozerPose(pose: Partial<DozerPose>): void;
   spawnRoadVehicle(): void;
+  /** The county's authority response: HQ, response level, waves and the relief clock; null off campaign maps. */
+  authoritySnapshot(): {
+    tier: string; hq: { id: string; x: number; y: number } | null; hqProgress: number; level: string;
+    waves: number; waveT: number; roadblocksLeft: number; spotterUp: boolean; relief: string; reliefT: number;
+    lines: { target: string; bearing: number; slots: number; held: number }[];
+  } | null;
   /** Sandbox: queue one police cruiser at a map edge. */
   spawnPolice(): void;
   trafficSnapshot(): TrafficSnapshot;
