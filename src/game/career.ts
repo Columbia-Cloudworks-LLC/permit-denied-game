@@ -212,6 +212,8 @@ export interface SettlementInput {
   capitolFirstClear: boolean;
   /** Time Challenge weather bonus on escrow, e.g. 0.2 for a storm. */
   hazardPay?: number;
+  /** The capitol's Guard FOB was leveled before the relief clock ran out. */
+  guardRelief?: boolean;
 }
 
 export interface Settlement {
@@ -221,6 +223,8 @@ export interface Settlement {
   bounty: number;
   /** Weather Hazard Pay, already folded into `escrow`. */
   hazard: number;
+  /** Bonus for beating the Guard relief clock at the capitol. */
+  relief: number;
   rate: number;
   replayMul: number;
   label: string;
@@ -228,11 +232,12 @@ export interface Settlement {
 
 export const TIME_BONUS_PER_SECOND = price(250);
 export const CAPITOL_BOUNTY = price(35000);
+export const GUARD_RELIEF_BONUS = price(15000);
 
 export function settleRun(input: SettlementInput): Settlement {
   const base = Math.max(0, Math.floor(input.escrow));
   if (input.mode === 'sandbox') {
-    return { payout: Math.floor(0.25 * base), escrow: base, timeBonus: 0, bounty: 0, hazard: 0, rate: 0.25, replayMul: 1, label: 'Sandbox salvage (25%)' };
+    return { payout: Math.floor(0.25 * base), escrow: base, timeBonus: 0, bounty: 0, hazard: 0, relief: 0, rate: 0.25, replayMul: 1, label: 'Sandbox salvage (25%)' };
   }
   const hazard = Math.floor(base * Math.max(0, input.hazardPay ?? 0));
   const escrow = base + hazard;
@@ -241,10 +246,12 @@ export function settleRun(input: SettlementInput): Settlement {
   if (input.outcome === 'win') {
     const timeBonus = Math.floor(TIME_BONUS_PER_SECOND * Math.max(0, input.timeRemaining));
     const bounty = input.capitolFirstClear ? CAPITOL_BOUNTY : 0;
-    const payout = Math.floor((escrow + timeBonus) * replayMul) + bounty;
-    return { payout, escrow, timeBonus, bounty, hazard, rate: 1, replayMul, label: (input.replay ? 'Contract settled (replay ×0.5)' : 'Contract settled') + pay };
+    const relief = input.guardRelief ? GUARD_RELIEF_BONUS : 0;
+    const payout = Math.floor((escrow + timeBonus + relief) * replayMul) + bounty;
+    const beat = relief ? ' · Guard relief beaten +$' + relief.toLocaleString('en-US') : '';
+    return { payout, escrow, timeBonus, bounty, hazard, relief, rate: 1, replayMul, label: (input.replay ? 'Contract settled (replay ×0.5)' : 'Contract settled') + pay + beat };
   }
-  return { payout: Math.floor(0.2 * escrow * replayMul), escrow, timeBonus: 0, bounty: 0, hazard, rate: 0.2, replayMul,
+  return { payout: Math.floor(0.2 * escrow * replayMul), escrow, timeBonus: 0, bounty: 0, hazard, relief: 0, rate: 0.2, replayMul,
     label: (input.outcome === 'bailout' ? 'Bailout salvage (20%)' : 'Failed contract salvage (20%)') + pay };
 }
 

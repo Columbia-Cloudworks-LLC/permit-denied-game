@@ -1,0 +1,18 @@
+{
+  "id": "guard-humvee",
+  "name": "Guard Humvee",
+  "family": "truck",
+  "body": "humvee",
+  "length": 3,
+  "width": 1.7,
+  "height": 1.3,
+  "mass": 6,
+  "cash": 200,
+  "paints": [
+    4936480,
+    6253100
+  ],
+  "speed": 7,
+  "steering": "front",
+  "crushable": true
+}

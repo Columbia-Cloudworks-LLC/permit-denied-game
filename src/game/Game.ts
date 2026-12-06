@@ -31,7 +31,9 @@ import { stepWorld } from "../sim/worldSim";
 import type { Bird, WorldEvent } from "../structure/types";
 import { createDozer, dozerForward, dozerSpeed, stepDozer } from "../vehicle/dozer";
 import { createRoadVehicle, replaceRoadVehicle } from "../vehicle/roadVehicle";
-import { createTraffic, raiseEnforcement, requestPolice, trafficConfigFor } from "../vehicle/traffic";
+import { createTraffic, requestPolice, trafficConfigFor } from "../vehicle/traffic";
+import { createAuthority, towAuthorityWrecks } from "../sim/authority";
+import { AUTHORITY_NOTICE_SECONDS, authorityNotice, authorityProfile, authorityReadout } from "./authority";
 import { roadSurfaceAt } from "../world/roads";
 import { weatherRisk, type WeatherRisk } from "./weatherRisk";
 import { pickVerificationRoute } from "../world/routing";
@@ -74,8 +76,6 @@ import {
   CRUISER_BOUNTY,
   DOZER,
   MATCH_SECONDS,
-  SPREE_BACKUP,
-  SPREE_DRAIN,
   SIM_DT,
   SIM_MAX_STEPS,
   SIM_STEP_BUDGET_MS,
@@ -187,8 +187,7 @@ class Game {
   private runCells = 0;
   /** Code Enforcement cruisers wrecked this run; each paid `CRUISER_BOUNTY` into escrow. */
   private runCruisers = 0;
-  /** Recent demolition, in cells, draining at `SPREE_DRAIN` a second: a spike calls for backup. */
-  private spree = 0;
+  private spotterOrbit = 0;
   /** Weather stakes for a Time Challenge county whose weather was set on the state sheet. */
   private risk: WeatherRisk | null = null;
   private runCountyCleared = false;
@@ -567,10 +566,28 @@ class Game {
     return advanceCampaignLevel(campaign, next.seed, { levelIndex: next.level.index - 1, county: { ...county, index: next.index, weather } });
   }
 
-  /** Through traffic on real maps; police dispatch only when the county clock is running. */
+/**
+   * Through traffic on real maps, and on campaign maps the county's authority response. Both
+   * modes field the same response; only Time Challenge runs the Guard relief clock at the capitol.
+   */
   private attachTraffic(): void {
     if (this.rules.testMap || this.rules.towerTest || this.rules.demo || this.rules.job || this.rules.home) return;
-    this.town.traffic = createTraffic(this.town, trafficConfigFor(this.town, this.rules.kind === "challenge"));
+    this.town.traffic = createTraffic(this.town, trafficConfigFor(this.town));
+    const level = CAMPAIGN_LEVELS.find(entry => entry.id === this.town.campaignLevel);
+    if (!level) return;
+    const profile = authorityProfile(level.index, { metro: !!this.town.cityDecor, challenge: this.rules.kind === "challenge" });
+    this.town.authority = createAuthority(this.town, profile);
+  }
+
+  /** Dispatch's radio traffic becomes the advisory line and a squelch. */
+  private consumeAuthorityCues(): void {
+    const authority = this.town.authority;
+    if (!authority) return;
+    for (const cue of authority.cues.splice(0)) {
+      this.fieldNotice = authorityNotice(cue, authority.profile);
+      this.fieldNoticeUntil = AUTHORITY_NOTICE_SECONDS;
+      this.audio.radio(cue === "offline" || cue === "spotter-down" || cue === "relief-beaten" || cue === "line-breach" ? "clear" : cue === "wave" || cue === "roadblock" ? "dispatch" : "alert");
+    }
   }
 
   /** Cash, clock, job and landmark for a fresh run. */
@@ -592,6 +609,8 @@ class Game {
     this.renderer.landmarkTarget = campaign
       ? this.town.buildings.find(building => building.campaignLandmark)
       : undefined;
+    this.renderer.commandHq = this.town.authority?.hq ?? undefined;
+    this.renderer.spotter = undefined;
     this.acc = 0;
     this.grindAud = 0;
     this.scrapeCd = 0;
@@ -605,7 +624,6 @@ class Game {
     this.escrow = 0;
     this.runCells = 0;
     this.runCruisers = 0;
-    this.spree = 0;
     this.risk = this.rules.weather && showCampaignHud(this.rules, campaign) ? weatherRisk(this.town.season, this.rules.weather, this.town.climate) : null;
     this.settled = false;
     this.replayRun = false;
@@ -672,6 +690,7 @@ class Game {
       replay: this.runCountyCleared,
       capitolFirstClear: outcome === "win" && !!county && county.index === CAPITOL_INDEX && !this.runCountyCleared,
       hazardPay: this.risk?.hazardPay,
+      guardRelief: this.town.authority?.relief === "beaten",
     });
     this.settlement = settlement;
     this.bankedUntil = performance.now() + 6000;
@@ -1051,9 +1070,9 @@ class Game {
       this.runCruisers += cruisers;
       cash += cruisers * CRUISER_BOUNTY;
     }
+    towAuthorityWrecks(this.town, this.dozer);
     let cells = 0;
     for (const e of events) if (e.kind === "breach") cells++;
-    this.spree = Math.max(0, this.spree - SPREE_DRAIN * dt) + cells;
     if (rig && kit) kit.stepRig(rig, dt, { cellsDestroyed: cells, vehiclesWrecked: Math.max(0, this.wreckCount() - wrecksBefore) });
     this.combo.hit(cells, this.loadout.comboWindow);
     this.combo.step(dt);
@@ -1063,6 +1082,7 @@ class Game {
     this.react(events);
     this.consumeRigCues();
     this.syncFieldNotice(dt);
+    this.consumeAuthorityCues();
     this.stepBirds(birds, dt);
     this.elapsed += dt;
     this.timeLeft -= dt;
@@ -1179,16 +1199,6 @@ class Game {
       expired: campaign.expired,
       alreadyComplete: campaign.complete,
     });
-    // Code Enforcement: the first landmark breach or half the dollar target brings one cruiser;
-    // a fallen landmark or a demolition spree brings a second. Time Challenge only (the cap is 0 elsewhere).
-    const traffic = this.town.traffic;
-    if (traffic?.config.police) {
-      const want = landmark.progress >= 1 || this.spree > SPREE_BACKUP ? 2 : landmark.progress > 0 || campaign.levelEarned >= level.dollarTarget / 2 ? 1 : 0;
-      if (raiseEnforcement(traffic, want)) {
-        this.fieldNotice = want > 1 ? "CODE ENFORCEMENT · BACKUP EN ROUTE" : "CODE ENFORCEMENT DISPATCHED";
-        this.fieldNoticeUntil = FIELD_NOTICE_SECONDS;
-      }
-    }
     const death = applyCampaignOutcome(campaign, outcome);
     if (outcome === 'win' && campaign.county) this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index);
     if (outcome !== 'continue') this.finish(death ?? '', outcome === 'win');
@@ -1561,12 +1571,36 @@ class Game {
     // feeding the temporary dock offset back into camera-follow interpolation.
     this.renderer.camX += dock / 2;
     this.renderer.layout(this.app.renderer.width, this.app.renderer.height, shake.x, shake.y);
+    this.flySpotter(this.mode === "play" ? dt : 0);
     this.renderer.draw(this.town, this.dozer, this.particles, this.birds, dt);
     this.renderer.camX -= dock / 2;
     this.yardPanel?.tick(dt);
     this.hud.render(this.hudState());
     this.careerStrip?.update(this.careerStripState());
     this.playthroughPanel?.render(this.playthrough.status());
+  }
+
+/**
+   * The spotter helicopter circles the dozer while its ground station stands, and flies off the map
+   * once it is crushed. Drawn only: nothing in the simulation reads where it is.
+   */
+  private flySpotter(dt: number): void {
+    const up = !!this.town.authority?.spotterUp, town = this.town;
+    let s = this.renderer.spotter;
+    if (!s) {
+      if (!up) return;
+      s = this.renderer.spotter = { x: town.minX - 14, y: town.minY - 14, z: 9, heading: 0, rotor: 0 };
+    }
+    this.spotterOrbit += dt * 0.7;
+    const tx = up ? this.dozer.x + Math.cos(this.spotterOrbit) * 6 : town.minX - 40;
+    const ty = up ? this.dozer.y + Math.sin(this.spotterOrbit) * 6 : town.minY - 40;
+    const k = 1 - Math.exp(-dt * (up ? 1.4 : 0.5));
+    const dx = (tx - s.x) * k, dy = (ty - s.y) * k;
+    if (Math.hypot(dx, dy) > 1e-4) s.heading = Math.atan2(dy, dx);
+    s.x += dx;
+    s.y += dy;
+    s.rotor += dt * 28;
+    if (!up && s.x < town.minX - 24) this.renderer.spotter = undefined;
   }
 
   /** Tower test overview, a framed yard bay, the followed road car, the town overview, or the dozer. */
@@ -1607,6 +1641,15 @@ class Game {
     this.renderer.camY += (focus.y * zoom - this.renderer.camY) * k;
   }
 
+private authorityHud(): HudState["authority"] {
+    const authority = this.town.authority;
+    if (!authority) return undefined;
+    return {
+      level: authority.level,
+      text: authorityReadout(authority.profile, authority.level, authority.relief === "pending" ? authority.reliefT : undefined),
+    };
+  }
+
   private hudState(): HudState {
     return {
       resubmitted: this.resubmission.used,
@@ -1630,6 +1673,7 @@ class Game {
       death: this.death,
       won: this.mode === "results" && (this.campaign ? this.campaign.complete : this.cash >= CASH_TARGET && !this.death),
       fieldNotice: this.fieldNotice,
+      authority: this.authorityHud(),
       season: this.town.season,
       climateId: this.town.climate.id,
       weatherDetail: this.town.weatherDetail,
@@ -1907,6 +1951,14 @@ class Game {
       },
       spawnRoadVehicle: () => this.spawnRoadVehicle(),
       spawnPolice: () => this.spawnPolice(),
+authoritySnapshot: () => {
+        const a = this.town.authority;
+        return a ? {
+          tier: a.profile.tier, hq: a.hq ? { id: a.hq.archetypeId, x: a.hq.x, y: a.hq.y } : null, hqProgress: a.hqProgress, level: a.level,
+          waves: a.waves, waveT: a.waveT, roadblocksLeft: a.roadblocksLeft, spotterUp: a.spotterUp, relief: a.relief, reliefT: a.reliefT,
+          lines: a.lines.map(line => ({ target: line.target.archetypeId, bearing: line.bearing, slots: line.slots.length, held: line.slots.filter(slot => slot.unit).length })),
+        } : null;
+      },
       trafficSnapshot: () => ({
         exits: this.town.traffic?.exits.map(e => ({ x: e.x, y: e.y })) ?? [],
         vehicles: this.town.vehicles.filter(v => v.traffic).map(v => ({

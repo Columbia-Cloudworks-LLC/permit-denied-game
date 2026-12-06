@@ -3,7 +3,7 @@ interface Source {
     id: string;
     name: string;
     family: 'passenger' | 'truck' | 'tractor' | 'machine' | 'rail' | 'boat';
-    body: 'sedan' | 'hatchback' | 'pickup' | 'van' | 'box' | 'bus' | 'tractor' | 'combine' | 'forklift' | 'skid' | 'excavator' | 'trailer' | 'locomotive' | 'boxcar' | 'tanker' | 'monorail' | 'ferry';
+    body: 'sedan' | 'hatchback' | 'pickup' | 'humvee' | 'van' | 'box' | 'bus' | 'tractor' | 'combine' | 'forklift' | 'skid' | 'excavator' | 'trailer' | 'locomotive' | 'boxcar' | 'tanker' | 'monorail' | 'ferry';
     length: number;
     width: number;
     height: number;
@@ -58,12 +58,12 @@ function buildVehicle(s: Source): VehicleDefinition {
     const { length: l, width: w, height: h } = s;
     const list = new PartList();
     const tracked = s.steering === 'tracks', tractor = s.body === 'tractor' || s.body === 'trailer';
-    const passenger = s.family === 'passenger';
+    const passenger = s.family === 'passenger', humvee = s.body === 'humvee';
     list.add('frame', 'frame', 0, 0, .22, l * .86, w * .64, .22, '', 'box', 'steel');
-    list.add('engine', 'engine', tractor || passenger ? .22 * l : -.26 * l, 0, passenger ? .28 : .4, l * .26, w * .53, passenger ? .24 : h * .25, 'frame', 'box', 'dark');
+    list.add('engine', 'engine', tractor || passenger || humvee ? (humvee ? .3 : .22) * l : -.26 * l, 0, passenger ? .28 : .4, l * .26, w * .53, passenger ? .24 : h * .25, 'frame', 'box', 'dark');
     const enclosed = s.body === 'bus' || s.body === 'van';
     const c: Chassis = { s, l, w, h, tracked, tractor, cabX: cabOffset(s, tractor) * l,
-        cabL: l * (enclosed ? .88 : .34), cabW: w * (enclosed ? .76 : .68), cabH: h - .58 };
+        cabL: l * (enclosed ? .88 : humvee ? .36 : .34), cabW: w * (enclosed ? .76 : humvee ? .84 : .68), cabH: h - .58 };
     addRunningGear(list, c);
     addCab(list, c, enclosed);
     for (const attach of BODY_ATTACHMENTS)
@@ -178,6 +178,8 @@ function cabOffset(s: Source, tractor: boolean): number {
         return -.04;
     if (tractor)
         return -.2;
+    if (s.body === 'humvee')
+        return -.07;
     if (s.family === 'truck')
         return .27;
     return s.body === 'combine' ? .18 : -.05;
@@ -189,10 +191,12 @@ function addRunningGear(list: PartList, { s, l, w, h, tracked, tractor }: Chassi
             list.add(`track-${side}`, 'track', 0, side * w * .37, 0, l * .86, w * .25, .48, 'frame', 'track', 'dark');
         return;
     }
+    // A Humvee's wheels sit out at the corners.
+    const reach = s.body === 'humvee' ? .36 : .32;
     for (const end of [-1, 1]) {
         const diameter = wheelDiameter(s, tractor, h, end);
         for (const side of [-1, 1])
-            list.add(`wheel-${end}-${side}`, 'wheel', end * l * .32, side * w * .43, 0, diameter, w * .16, diameter, 'frame', 'wheel', 'dark');
+            list.add(`wheel-${end}-${side}`, 'wheel', end * l * reach, side * w * .43, 0, diameter, w * .16, diameter, 'frame', 'wheel', 'dark');
     }
 }
 /** Tractors ride big rear wheels, combines big front ones; others scale with height. */
@@ -201,6 +205,8 @@ function wheelDiameter(s: Source, tractor: boolean, h: number, end: number): num
         return end < 0 ? .96 : .58;
     if (s.body === 'combine')
         return end > 0 ? 1 : .65;
+    if (s.body === 'humvee')
+        return .66;
     return Math.min(.7, h * .36);
 }
 function addCab(list: PartList, { h, cabX, cabL, cabW, cabH }: Chassis, enclosed: boolean): void {
@@ -300,6 +306,18 @@ function addPassengerShell({ s, l, w }: Chassis, list: PartList): void {
     list.add('body-shell','panel',0,0,.24,l*.92,w*.76,.3);
     list.add('rear-deck','panel',-.34*l,0,.52,l*.25,w*.72,s.body==='hatchback'?.25:.13);
 }
+/** Wide and low: a flat hood, a squat cabin set back, a stepped slant-back and a roof hatch. */
+function addHumvee({ s, l, w, h, cabX, cabL, cabW, cabH }: Chassis, list: PartList): void {
+    if (s.body !== 'humvee')
+        return;
+    list.add('tub', 'panel', 0, 0, .3, l * .96, w * .92, .2);
+    list.add('hood', 'panel', .31 * l, 0, .5, l * .36, w * .84, .3);
+    list.add('grille', 'equipment', .49 * l, 0, .44, .06, w * .6, .3, 'hood', 'box', 'dark');
+    list.add('slant-back', 'equipment', -.33 * l, 0, .5, l * .3, w * .84, cabH * .62);
+    for (const side of [-1, 1])
+        list.add(`windows-${side}`, 'glass', cabX, side * (cabW / 2 + .012), .48 + cabH * .46, cabL * .8, .02, cabH * .4, 'cab', 'box', 'glass').surface = side < 0 ? 'left' : 'right';
+    list.add('hatch', 'equipment', cabX - .04, 0, h, .5, .5, .1, 'roof', 'box', 'dark');
+}
 function addLightbar({ s, cabX, cabW, h }: Chassis, list: PartList): void {
     if (!s.lightbar)
         return;
@@ -308,7 +326,7 @@ function addLightbar({ s, cabX, cabW, h }: Chassis, list: PartList): void {
 }
 /** Body-plan attachments, in the order their parts are numbered. */
 const BODY_ATTACHMENTS: ((c: Chassis, list: PartList) => void)[] = [
-    addHood, addCargo, addSideSkins, addCombine, addForklift, addArm, addTrailer, addExcavatorBucket, raiseTractorFenders, addPassengerShell, addLightbar,
+    addHood, addCargo, addSideSkins, addCombine, addForklift, addArm, addTrailer, addExcavatorBucket, raiseTractorFenders, addPassengerShell, addHumvee, addLightbar,
 ];
 export function validateVehicle(d: VehicleDefinition): void {
     const fail = (reason: string): never => { throw new Error(`Vehicle ${d.id}: ${reason}`); };

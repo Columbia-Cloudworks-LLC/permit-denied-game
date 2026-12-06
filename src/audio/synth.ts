@@ -282,6 +282,15 @@ export class AudioBus {
     this.noiseBurst(0.018, 0.035, 1600);
   }
 
+/** Dispatch on the radio: a squelch of static and a two-tone chirp. `clear` is the falling pair of a channel going quiet. */
+  radio(kind: "dispatch" | "alert" | "clear"): void {
+    if (this.muted || this.ctx?.state !== 'running') return;
+    const [a, b] = kind === "dispatch" ? [980, 1320] : kind === "alert" ? [620, 930] : [520, 390];
+    this.noiseBurst(kind === "clear" ? 0.16 : 0.09, 0.1, 2600);
+    this.blip(a, 0.07, 0.06, "square");
+    this.blip(b, kind === "clear" ? 0.22 : 0.12, 0.045, "square");
+  }
+
   permitStamp(): void {
     if (this.muted || this.ctx?.state !== 'running') return;
     this.blip(85, 0.11, 0.25, "sine");

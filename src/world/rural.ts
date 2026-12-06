@@ -1,3 +1,4 @@
+import { authorityProfile } from "../game/authority";
 import { campaignPaintsOpenFields, type CampaignLevelDef } from "../game/campaign";
 import { DRESSING } from "../game/constants";
 import { aabbOverlap, convexOverlap, len } from "../game/math";
@@ -200,7 +201,8 @@ function generateRuralLayoutInner(
 ): RuralLayout {
   const plan = campaign ? environment?.regional?.cityPlan : undefined;
   // A plan's level counts its fill and the objective; its other pinned landmarks stand on top of that.
-  const count = (campaign?.generation.buildingCount ?? DISTRICT_COUNTS[id]) + (plan ? plan.landmarks.length - 1 : 0);
+  // Every campaign map also stands one authority Command HQ on top of its objective and fill.
+  const count = (campaign?.generation.buildingCount ?? DISTRICT_COUNTS[id]) + (plan ? plan.landmarks.length - 1 : 0) + (campaign ? 1 : 0);
   const rng = new Rng(seed);
   const topology = (campaign && campaign.generation.topology !== 'estate'
     ? campaign.generation.topology
@@ -356,6 +358,7 @@ function ruralLotPool(run: RuralPlacement, seed: number): { pool: Lot[]; urban: 
 function placeRuralBuildings(run: RuralPlacement, pool: Lot[], seed: number): void {
   const { campaign, count, kept } = run;
   if (campaign && !run.plan) placeCampaignLandmark(run, campaign, pool);
+  if (campaign) placeCommandHq(run, campaign, pool);
   const { lots, assignedId } = planOrdinaryLots(run, pool);
   placeOrdinaryLots(run, lots, assignedId, pool);
   if (kept.length < count && !run.plan) placeExtraFrontage(run, seed);
@@ -1365,6 +1368,35 @@ function placeCampaignLandmark(run: RuralPlacement, campaign: CampaignLevelDef, 
     building.name = campaign.landmark.label.toUpperCase();
     return;
   }
+}
+
+/**
+ * Stand the county's authority Command HQ on the lot farthest from the objective, so going for
+ * dispatch first is a real detour. Without a lot for it the map plays one building short.
+ */
+function placeCommandHq(run: RuralPlacement, campaign: CampaignLevelDef, pool: Lot[]): void {
+  const hq = authorityProfile(campaign.index).hq;
+  const landmark = run.buildings.find(building => building.campaignLandmark);
+  const lx = landmark ? landmark.x + landmark.w * landmark.cellSize * 0.5 : 0;
+  const ly = landmark ? landmark.y + landmark.d * landmark.cellSize * 0.5 : 0;
+  const away = (lot: Lot) => Math.hypot(lot.x + lot.w * 0.5 - lx, lot.y + lot.d * 0.5 - ly);
+  const ranked = pool
+    .filter(lot => !lot.openSpaceName && !run.kept.some(kept => kept.id === lot.id))
+    .sort((a, c) => away(c) - away(a) || a.id.localeCompare(c.id));
+  const archetype = archetypeById(hq.buildingId);
+  for (const lot of ranked) {
+    const zone = lot.zone, identity = lot.identity;
+    const building = landmarkOnLot(run, archetype, lot, pool);
+    if (!building) {
+      lot.zone = zone;
+      lot.identity = identity;
+      continue;
+    }
+    building.commandHq = true;
+    building.name = hq.short;
+    return;
+  }
+  run.count -= 1;
 }
 
 /** Try the landmark on one lot, growing the lot (and evicting pool lots) when it is too small. */

@@ -62,7 +62,8 @@ describe.each(Object.keys(CITY_PLANS))('city plan %s', regionId => {
   });
 
   it('fills the rest with a legal downtown mix', () => {
-    expect(town.buildings).toHaveLength(plan.fillCount + plan.landmarks.length);
+    expect(town.buildings).toHaveLength(plan.fillCount + plan.landmarks.length + 1);
+    expect(town.buildings.filter(building => building.commandHq)).toHaveLength(1);
     expect(evaluateCampaignComposition(town.buildings, county.level, ARCHETYPES).issues).toEqual([]);
   });
 

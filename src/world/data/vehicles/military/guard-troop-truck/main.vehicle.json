@@ -1,0 +1,18 @@
+{
+  "id": "guard-troop-truck",
+  "name": "Guard Troop Truck",
+  "family": "truck",
+  "body": "box",
+  "length": 4,
+  "width": 1.55,
+  "height": 1.9,
+  "mass": 9,
+  "cash": 300,
+  "paints": [
+    4936480,
+    6253100
+  ],
+  "speed": 5,
+  "steering": "front",
+  "crushable": true
+}

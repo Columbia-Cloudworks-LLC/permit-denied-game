@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "id": "guard-fob",
+  "label": "NATIONAL GUARD FOB",
+  "w": 12,
+  "d": 7,
+  "floors": 2,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "command-hq"
+    ],
+    "form": [
+      "bay-block"
+    ],
+    "style": [
+      "civic"
+    ],
+    "scale": [
+      "state"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "governors-mansion": 1
+    },
+    "landmarkOnly": true,
+    "urbanBands": [
+      "estate"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "bays",
+      "role": "vehicle-bay",
+      "x": 0,
+      "y": 0,
+      "w": 12,
+      "d": 7,
+      "floor": 0,
+      "floors": 1,
+      "layout": "bay.layout.json"
+    },
+    {
+      "id": "ops",
+      "role": "offices",
+      "x": 3,
+      "y": 1,
+      "w": 6,
+      "d": 4,
+      "floor": 1,
+      "floors": 1,
+      "layout": "ops.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.13,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.38,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.88,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.63,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "bay-0",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 0,
+      "gy": 6,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "bay-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 3,
+      "gy": 6,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "bay-2",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 9,
+      "gy": 6,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "sign",
+      "kind": "signboard",
+      "floor": 1,
+      "gx": 4,
+      "gy": 4,
+      "side": "south",
+      "width": 4,
+      "text": "GUARD FOB"
+    }
+  ]
+}

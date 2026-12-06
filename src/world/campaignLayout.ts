@@ -1,3 +1,4 @@
+import { authorityProfile } from '../game/authority';
 import { clamp } from '../game/math';
 import type { CampaignLevelDef } from '../game/campaign';
 import { createBuildingFromArchetype } from '../structure/building';
@@ -103,6 +104,7 @@ function generateEstateLayout(level: CampaignLevelDef, seed: number, environment
     lots.push(lot);
   }
   placeEstateOutbuildings(b, level.generation.buildingCount, { left, top, right, bottom }, buildings, lots);
+  placeEstateFob(b, level, right + 5, top + 44, buildings, lots);
 
   const bounds = estateBounds(buildings, { minX: left - 4, minY: top - 4, maxX: right + 4, maxY: bottom + 20 });
   addEdgeRoads(b, bounds, [...lots, ...buildings.flatMap(buildingOccupy)]);
@@ -220,6 +222,19 @@ function placeEstateOutbuildings(b: RoadBuilder, buildingCount: number, edge: { 
     buildings.push(building);
     lots.push(lot);
   }
+}
+
+/** The Guard's forward operating base stands just outside the estate loop, east of the mansion grounds. */
+function placeEstateFob(b: RoadBuilder, level: CampaignLevelDef, x: number, y: number, buildings: Building[], lots: Lot[]): void {
+  const hq = authorityProfile(level.index).hq;
+  const fob = createBuildingFromArchetype(hq.buildingId, hq.short, x, y);
+  if (buildings.some(other => buildingsCrowd(fob, other))) return;
+  const lot = estateLotFor(fob, lots.length);
+  if (!attachEstateAccess(b, lot, fob, lots)) return;
+  fob.lotId = lot.id;
+  fob.commandHq = true;
+  buildings.push(fob);
+  lots.push(lot);
 }
 
 /** Footprints closer than 1.2 world units on both axes. */

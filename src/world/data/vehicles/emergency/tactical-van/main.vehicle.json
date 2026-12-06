@@ -1,0 +1,19 @@
+{
+  "id": "tactical-van",
+  "name": "Tactical Van",
+  "family": "truck",
+  "body": "van",
+  "length": 3.3,
+  "width": 1.45,
+  "height": 1.75,
+  "mass": 7,
+  "cash": 150,
+  "paints": [
+    1974822,
+    2830392
+  ],
+  "speed": 6,
+  "steering": "front",
+  "lightbar": true,
+  "crushable": true
+}

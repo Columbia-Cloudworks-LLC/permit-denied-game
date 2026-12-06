@@ -1,3 +1,4 @@
+import { AUTHORITY_UNITS, BREACH_KEEP, RUN_SECONDS, chargeForce } from '../game/authority';
 import { clamp } from '../game/math';
 import { DEBRIS, DOZER } from '../game/constants';
 import type { Town } from '../world/town';
@@ -406,6 +407,36 @@ function collideVehicles(ctx: SubstepContext, v: VehicleState, a: VehicleBox, ot
     queueContact(ctx, v, { x, y, z, nx: -hit.nx, ny: -hit.ny, nz: 0, impulse: j * .5, source: `vehicle:${other.id}` });
     queueContact(ctx, other, { x, y, z, nx: hit.nx, ny: hit.ny, nz: 0, impulse: j * .5, source: `vehicle:${v.id}` });
 }
+/**
+ * A braced unit on a defensive line meets the dozer. Short of the unit's brace the dozer stops dead
+ * against it; at or past it the unit is knocked loose for good and the dozer pays some of its speed.
+ * Returns whether the line held.
+ */
+function lineHolds(ctx: SubstepContext, v: VehicleState, nx: number, ny: number): boolean {
+    const a = v.traffic, unit = AUTHORITY_UNITS[v.definitionId];
+    if (!a?.braced || !unit || v.status !== 'operational')
+        return false;
+    const { dozer, town } = ctx;
+    const closing = dozer.vx * nx + dozer.vy * ny;
+    const force = chargeForce(dozerPushMass(dozer, ctx.engineMul, ctx.bladeMul), closing, dozer.bladeDown, dozer.resistanceCut ?? 0, DOZER.maxSpeed, (town.traffic?.runUp ?? 0) / RUN_SECONDS);
+    if (force >= unit.brace) {
+        a.braced = false;
+        a.breached = true;
+        a.post = undefined;
+        a.mode = 'pursue';
+        a.modeT = 0;
+        dozer.vx *= BREACH_KEEP;
+        dozer.vy *= BREACH_KEEP;
+        if (town.traffic) town.traffic.breaches++;
+        return false;
+    }
+    if (closing > 0) {
+        dozer.vx -= nx * closing;
+        dozer.vy -= ny * closing;
+        if (town.traffic) town.traffic.stalled = true;
+    }
+    return true;
+}
 /** The dozer body shoves a part above its deck; the lighter side gives way more. A dozer that is not driving at the part is only a wall to it. */
 function dozerContact(ctx: SubstepContext, v: VehicleState, a: VehicleBox): void {
     const { dozer, town } = ctx;
@@ -413,7 +444,16 @@ function dozerContact(ctx: SubstepContext, v: VehicleState, a: VehicleBox): void
     const hit = boxContact(dozerBox, a);
     if (!hit || a.z + a.h <= dozerBox.z + .25)
         return;
-    const root = detachedRoot(v, a.part!), body = contactBody(v, root), mass = pushMass(v, root);
+    const root = detachedRoot(v, a.part!), body = contactBody(v, root);
+    const unit = root === undefined && v.traffic?.role === 'police' ? AUTHORITY_UNITS[v.definitionId] : undefined;
+    if (unit && lineHolds(ctx, v, hit.nx, hit.ny)) {
+        // The unit does not give at all: the dozer backs out of the overlap, and it is no counted hit.
+        dozer.x -= hit.nx * Math.min(.08, hit.depth);
+        dozer.y -= hit.ny * Math.min(.08, hit.depth);
+        v.traffic!.dozerContact = Math.max(v.traffic!.dozerContact, .01);
+        return;
+    }
+    const mass = pushMass(v, root) * (unit?.heft ?? 1);
     const speed = Math.max(0, (dozer.vx - body.vx) * hit.nx + (dozer.vy - body.vy) * hit.ny);
     const push = dozerPushMass(dozer, ctx.engineMul, ctx.bladeMul), give = mass / (mass + push);
     dozer.x -= hit.nx * Math.min(.08, hit.depth) * give;
@@ -421,7 +461,7 @@ function dozerContact(ctx: SubstepContext, v: VehicleState, a: VehicleBox): void
     body.x += hit.nx * Math.min(.12, hit.depth) * (1 - give);
     body.y += hit.ny * Math.min(.12, hit.depth) * (1 - give);
     if (root === undefined && v.traffic)
-        v.traffic.dozerContact = Math.max(v.traffic.dozerContact, speed);
+        v.traffic.dozerContact = Math.max(v.traffic.dozerContact, speed, .01);
     queueContact(ctx, v, { x: a.x - hit.nx * a.w * .4, y: a.y - hit.ny * a.d * .4, z: a.z + .2, nx: hit.nx, ny: hit.ny, nz: 0, impulse: speed * 1.4, source: dozer.vx * hit.nx + dozer.vy * hit.ny > .3 ? 'dozer' : 'solid' });
 }
 /** How hard the dozer is to shove: engine, a lowered blade and speed all add heft. */
@@ -441,6 +481,9 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
         const point: VehicleBox = { x: pt.x, y: pt.y, w: .16, d: .16, z: dozer.bladeDown ? .05 : .4, h: .5, heading: dozer.heading };
         if (!boxContact(point, a))
             continue;
+        // The blade reaches a braced unit before the tracks do: it holds or breaks here.
+        if (v.traffic?.braced && detachedRoot(v, a.part!) === undefined && lineHolds(ctx, v, fx, fy))
+            return;
         if (v.traffic && detachedRoot(v, a.part!) === undefined)
             v.traffic.bladeContact += ctx.sub;
         queueContact(ctx, v, { x: pt.x, y: pt.y, z: point.z + .22, nx: Math.cos(dozer.heading), ny: Math.sin(dozer.heading), nz: 0, impulse: 0, load: 24 * ctx.bladeMul * press, dt: ctx.sub, source: 'blade' });

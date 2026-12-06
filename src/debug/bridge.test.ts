@@ -48,6 +48,7 @@ function host(overrides: Partial<DebugHost> = {}): DebugHost {
     setDozerPose: () => undefined,
     spawnRoadVehicle: () => undefined,
     spawnPolice: () => undefined,
+    authoritySnapshot: () => null,
     trafficSnapshot: () => ({ exits: [], vehicles: [] }),
     jumpCampaignLevel: () => undefined,
     analyticsStep: () => undefined,

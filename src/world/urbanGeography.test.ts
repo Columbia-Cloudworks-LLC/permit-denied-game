@@ -58,7 +58,7 @@ describe('campaign urban geography', () => {
           .toEqual(b.buildings.map(building => `${building.archetypeId}:${building.x}:${building.y}`));
         expect(a.lots.map(lot => `${lot.id}:${lot.urbanBand}:${lot.districtRole}`))
           .toEqual(b.lots.map(lot => `${lot.id}:${lot.urbanBand}:${lot.districtRole}`));
-        expect(a.buildings).toHaveLength(level.generation.buildingCount);
+        expect(a.buildings).toHaveLength(level.generation.buildingCount + 1);
         expect(a.buildings.filter(building => building.campaignLandmark)).toHaveLength(1);
         expect(a.urban, `${id} seed ${seed}`).toBeTruthy();
         expect(a.lots.every(lot => lot.urbanBand && lot.districtRole), `${id} seed ${seed} unclassified lot`).toBe(true);
@@ -98,7 +98,7 @@ describe('campaign urban geography', () => {
     for (const seed of PLAY_SEEDS) {
       for (const level of CAMPAIGN_LEVELS) {
         const layout = generateCampaignLayout(level, seed);
-        expect(layout.buildings).toHaveLength(level.generation.buildingCount);
+        expect(layout.buildings).toHaveLength(level.generation.buildingCount + 1);
         expect(layout.lots.every(lot => lot.urbanBand && lot.districtRole), `${level.id} ${seed}`).toBe(true);
         if (level.id === 'county') {
           expect(layout.lots.every(lot => lot.districtRole === 'rural' || lot.districtRole === 'scattered')).toBe(true);

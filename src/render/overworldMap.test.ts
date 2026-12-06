@@ -159,3 +159,71 @@ describe('county climate parity', () => {
     expect(countyConditions('US-AZ', 2, 'winter', 'clear')).toEqual(countyConditions('US-AZ', 2, 'winter'));
   });
 });
+
+describe('demolition front', () => {
+  const load = async () => {
+    const map = await import('./overworldMap');
+    const { REGIONS, regionById } = await import('../world/regions');
+    const { CountyProgress } = await import('../game/countyProgress');
+    const { schematicAtlas } = await import('../world/atlas');
+    const data = new Map<string, string>();
+    const progress = new CountyProgress({ getItem: key => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value) });
+    return { ...map, REGIONS, region: regionById('US-CO')!, progress, atlas: schematicAtlas(REGIONS) };
+  };
+  const view = (selected: number, kind: 'challenge' | 'sandbox' = 'challenge') =>
+    ({ kind, season: 'summer' as const, selected, weather: () => 'clear' as const });
+
+  it('moves a region from Untouched through Active Front and Capitol Holdout Ready to Cleared', async () => {
+    const { regionFront, regionLabel, atlasMacroSvg, atlas, REGIONS, region, progress } = await load();
+    const drawn = () => atlasMacroSvg(atlas, REGIONS, progress).match(/class="([^"]*)" id="atlas-region-US-CO"/)![1]!;
+    expect(regionFront(region.id, progress)).toBe('untouched');
+    expect(drawn()).toContain('front-untouched');
+    progress.markCleared(region.id, 2);
+    expect(regionFront(region.id, progress)).toBe('contested');
+    expect(regionLabel(region, progress)).toBe('Colorado, 1 of 7 counties cleared, Active Front');
+    expect(drawn()).toContain('front-contested');
+    for (let index = 1; index <= 6; index++) progress.markCleared(region.id, index);
+    expect(regionFront(region.id, progress)).toBe('holdout');
+    expect(drawn()).toContain('front-holdout');
+    progress.markCleared(region.id, 7);
+    expect(regionFront(region.id, progress)).toBe('cleared');
+    expect(drawn()).toContain('front-cleared');
+    // The neighbours were never touched.
+    expect(regionFront('US-UT', progress)).toBe('untouched');
+  });
+
+  it('keys the four front states on the atlas and names the selected region\'s', async () => {
+    const { atlasMacroHtml, macroBarHtml, atlas, REGIONS, region, progress } = await load();
+    const html = atlasMacroHtml(atlas, REGIONS, progress, { season: 'summer', locked: false });
+    for (const label of ['Demolition Front', 'Untouched', 'Active Front', 'Capitol Holdout Ready', 'Cleared']) expect(html).toContain(label);
+    progress.markCleared(region.id, 1);
+    expect(macroBarHtml(region, progress)).toContain('front-chip front-contested');
+  });
+
+  it('puts the threat tier and Command HQ on every county card', async () => {
+    const { countyCardHtml, region, progress } = await load();
+    const tiers = [1, 2, 3, 4, 5, 6, 7].map(index => {
+      const card = countyCardHtml(region, progress, view(index, 'sandbox'));
+      return [/Local Law Enforcement|State Troopers &amp; DOT|Tactical Response|National Guard/.exec(card)?.[0], /Sheriff Substation|State Patrol Barracks|Incident Command Post|National Guard FOB/.exec(card)?.[0]];
+    });
+    expect(tiers).toEqual([
+      ['Local Law Enforcement', 'Sheriff Substation'], ['Local Law Enforcement', 'Sheriff Substation'],
+      ['State Troopers &amp; DOT', 'State Patrol Barracks'], ['State Troopers &amp; DOT', 'State Patrol Barracks'],
+      ['Tactical Response', 'Incident Command Post'], ['Tactical Response', 'Incident Command Post'],
+      ['National Guard', 'National Guard FOB'],
+    ]);
+  });
+
+  it('offers the capitol as the Final Holdout only once the six counties around it are cleared', async () => {
+    const { countyCardHtml, region, progress } = await load();
+    expect(countyCardHtml(region, progress, view(7))).toContain('Locked');
+    expect(countyCardHtml(region, progress, view(7))).not.toContain('Final Holdout');
+    for (let index = 1; index <= 6; index++) progress.markCleared(region.id, index);
+    const card = countyCardHtml(region, progress, view(7));
+    expect(card).toContain('Final Holdout');
+    expect(card).toContain('county-card dossier open holdout');
+    expect(countyCardHtml(region, progress, view(3))).not.toContain('Final Holdout');
+    progress.markCleared(region.id, 7);
+    expect(countyCardHtml(region, progress, view(7))).not.toContain('Final Holdout');
+  });
+});

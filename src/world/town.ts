@@ -79,6 +79,8 @@ export interface Town {
   vehicles: VehicleState[];
   /** Through traffic and police; set by the session, absent in tests, yards and captures. */
   traffic?: TrafficState | null;
+  /** The county's authority response; set by the session with the traffic. */
+  authority?: import('../sim/authority').AuthorityState | null;
   /** Camera/road-demo reference only; simulation membership is vehicles. */
   roadCar: VehicleState | null;
   spawnX: number;

@@ -3,6 +3,7 @@ import type { BiomeId } from '../world/biomes';
 import { selectCampaignBiome } from '../world/biomes';
 import { climateHazard, defaultClimate, waterFrozen, type ClimateEnvelope, type HazardId } from '../world/climate';
 import { resolveSeason, seasonLabel, weatherConditionLabel, type SeasonId, type WeatherConditionId } from '../world/season';
+import { authorityProfile } from './authority';
 import { COPY } from './constants';
 import {
   CAMPAIGN_LEVEL_COUNT,
@@ -192,6 +193,7 @@ export function campaignBriefingText(level: CampaignLevelDef, season: SeasonId =
   const minutes = Math.floor(level.timeLimit / 60);
   const seconds = level.timeLimit % 60;
   const clock = seconds ? `${minutes}:${String(seconds).padStart(2, '0')}` : `${minutes}:00`;
+  const response = authorityProfile(level.index);
   const lines = [
     county ? `County ${level.index} · ${county.name}` : `Level ${level.index} · ${level.name}`,
     `Season: ${seasonLabel(season)}. Locked for this run.`,
@@ -199,6 +201,7 @@ export function campaignBriefingText(level: CampaignLevelDef, season: SeasonId =
     `Landmark: ${level.landmark.label}`,
     `Earn $${level.dollarTarget.toLocaleString('en-US')} and demolish the landmark.`,
     `County clock: ${clock}.`,
+    `Response: ${response.tierLabel}. Level the ${response.hq.short} to ${response.hqDown.maxActive ? 'thin dispatch to stragglers' : 'take dispatch offline'}.`,
   ];
   const hazard = climateHazard(climate, season, county?.weather);
   if (hazard) lines.push(HAZARD_BRIEFINGS[hazard]);

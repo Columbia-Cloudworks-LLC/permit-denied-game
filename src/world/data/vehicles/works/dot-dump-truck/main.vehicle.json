@@ -1,0 +1,17 @@
+{
+  "id": "dot-dump-truck",
+  "name": "DOT Dump Truck",
+  "family": "truck",
+  "body": "box",
+  "length": 3.9,
+  "width": 1.6,
+  "height": 1.9,
+  "mass": 10,
+  "cash": 60,
+  "paints": [
+    14711578,
+    14263582
+  ],
+  "speed": 4,
+  "steering": "front"
+}

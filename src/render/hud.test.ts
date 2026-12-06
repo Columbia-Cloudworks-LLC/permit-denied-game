@@ -39,6 +39,21 @@ beforeEach(() => {
 });
 
 describe('play readouts', () => {
+  it('shows the Authority Response Level while a county has dispatch, and hides it otherwise', () => {
+    hud.render(state());
+    expect(hidden('#hud-authority')).toBe(true);
+    expect(hidden('#mobile-authority')).toBe(true);
+    hud.render(state({ authority: { level: 'full-alert', text: 'SHERIFF SUBSTATION · FULL ALERT' } }));
+    expect(text('#hud-authority')).toBe('SHERIFF SUBSTATION · FULL ALERT');
+    expect(text('#mobile-authority')).toBe('SHERIFF SUBSTATION · FULL ALERT');
+    expect(root.querySelector<HTMLElement>('#hud-authority')!.dataset.level).toBe('full-alert');
+    hud.render(state({ authority: { level: 'offline', text: 'SHERIFF SUBSTATION · OFFLINE' } }));
+    expect(root.querySelector<HTMLElement>('#hud-authority')!.dataset.level).toBe('offline');
+    expect(root.querySelector<HTMLElement>('#mobile-authority')!.dataset.level).toBe('offline');
+    hud.render(state());
+    expect(hidden('#hud-authority')).toBe(true);
+  });
+
   it('shows the challenge target, county clock and the most urgent advisory', () => {
     hud.render(state({ cash: 1234, heat: 80, track: 90 }));
     expect(text('#cash-target')).toBe(`Target $${CASH_TARGET.toLocaleString('en-US')}`);

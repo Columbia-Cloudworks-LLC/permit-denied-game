@@ -163,7 +163,12 @@ export interface VehicleControl {
     accel: number;
 }
 export type TrafficRole = 'civilian' | 'police';
-export type TrafficMode = 'cruise' | 'pass' | 'turn-forward' | 'turn-reverse' | 'pursue' | 'ram' | 'recoil';
+export type TrafficMode = 'cruise' | 'pass' | 'turn-forward' | 'turn-reverse' | 'pursue' | 'ram' | 'recoil' | 'post' | 'hold';
+/**
+ * A slot in a defensive line: where to park and which way to lie, on a ring of radius `r` round
+ * the structure at (`cx`, `cy`), so a unit driving to it goes round the building, not through it.
+ */
+export interface TrafficPost { x: number; y: number; heading: number; cx: number; cy: number; r: number }
 export interface TrafficAgent {
     role: TrafficRole;
     mode: TrafficMode;
@@ -194,6 +199,16 @@ export interface TrafficAgent {
     /** Police: no direct charge before this time, after getting stuck on the way in. */
     ramAfter: number;
     ramFails: number;
+    /** Police: seconds left of counting as wedged against the dozer's tracks. */
+    pinT: number;
+    /** Police: the line slot it is driving to or holding; absent, it hunts the dozer. */
+    post?: TrafficPost;
+    /** Police: parked on its post and set, so only a hard enough charge moves it. */
+    braced: boolean;
+    /** Police: knocked off a line once; it hunts from then on. */
+    breached: boolean;
+    /** Police: the side of the dozer it comes in on, radians off the dozer's heading; 0 is straight at it. */
+    flank: number;
     /** Sideways offset from the lane the driver is steering at now; eases toward `pass`. */
     swerve: number;
     /** Civilians going around something: the offset wanted, what is being passed, where it is and its half length. */

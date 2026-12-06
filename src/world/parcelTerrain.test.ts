@@ -160,7 +160,7 @@ describe("parcel placement vs original water", () => {
     const again = createTown({ district: "d30", seed: 19, campaign: level });
     expect(validateTown(town).ok).toBe(true);
     expect(town.buildings.some((b) => b.campaignLandmark)).toBe(true);
-    expect(town.buildings.length).toBe(level.generation.buildingCount);
+    expect(town.buildings.length).toBe(level.generation.buildingCount + 1);
     expect(town.surface.surface.length).toBe(again.surface.surface.length);
     expect(Array.from(town.surface.surface)).toEqual(Array.from(again.surface.surface));
   });

@@ -5,6 +5,7 @@ import { EquipmentClock } from './equipmentClock';
 import { MENU_LABELS as L, MODE_LABELS, BRICK_DESCRIPTION } from '../game/menuLabels';
 import { MENU_ICONS, WEATHER_ICONS } from './menuIcons';
 import { COPY, CASH_TARGET, MATCH_SECONDS } from "../game/constants";
+import type { ResponseLevel } from "../game/authority";
 import { type CampaignLevelId } from "../game/campaign";
 import { campaignLevelButtons, debugMapLabel, debugSessionFacts, debugSessionPanels } from "../game/debugSession";
 import { PermitLogo } from './permitLogo';
@@ -71,6 +72,8 @@ export interface HudState {
   won: boolean;
   campaign?: CampaignHud;
   fieldNotice?: string;
+  /** The county's authority response: which Command HQ, and whether dispatch is still up. */
+  authority?: { level: ResponseLevel; text: string };
   season?: SeasonId;
   /** Climate zone of the running map: decides how its sky is named and drawn. */
   climateId?: ClimateId;
@@ -158,7 +161,7 @@ export class Hud {
         <div class="stat clock-stat"><span class="instrument-label" id="hud-clock-label">County Clock</span><div id="hud-time"></div></div>
         <div class="hud-actions"><button type="button" id="debug-toggle" class="hud-icon-btn" aria-label="${L.debug}" title="${L.debug}" aria-expanded="false" aria-controls="debug-panel">${MENU_ICONS.wrench}</button><button type="button" id="hud-menu" class="hud-icon-btn" aria-label="${L.pause}" title="${L.pause} (Esc)">${MENU_ICONS.pause}</button></div>
       </div>
-      <div class="mobile-hud"><div class="mobile-readouts"><div><strong id="mobile-cash"></strong><small id="mobile-target"></small></div><div><strong id="mobile-clock"></strong><small id="mobile-clock-label"></small></div><button type="button" id="mobile-debug" aria-label="Debug" aria-expanded="false" aria-controls="debug-panel">${MENU_ICONS.wrench}</button><button type="button" id="mobile-pause" aria-label="Pause">${MENU_ICONS.pause}</button></div><div class="mobile-meters">${['heat', 'track'].map(id => `<div id="mobile-${id}" role="meter" aria-label="${id === 'heat' ? 'Engine heat' : 'Track stress'}" aria-valuemin="0" aria-valuemax="100"><span>${id === 'heat' ? 'Heat' : 'Track'} <output>0%</output></span><i></i></div>`).join('')}</div><div class="mobile-notices"><div id="mobile-warning" role="status" hidden></div><div id="mobile-job" hidden></div></div></div>
+      <div class="mobile-hud"><div class="mobile-readouts"><div><strong id="mobile-cash"></strong><small id="mobile-target"></small></div><div><strong id="mobile-clock"></strong><small id="mobile-clock-label"></small></div><button type="button" id="mobile-debug" aria-label="Debug" aria-expanded="false" aria-controls="debug-panel">${MENU_ICONS.wrench}</button><button type="button" id="mobile-pause" aria-label="Pause">${MENU_ICONS.pause}</button></div><div class="mobile-meters">${['heat', 'track'].map(id => `<div id="mobile-${id}" role="meter" aria-label="${id === 'heat' ? 'Engine heat' : 'Track stress'}" aria-valuemin="0" aria-valuemax="100"><span>${id === 'heat' ? 'Heat' : 'Track'} <output>0%</output></span><i></i></div>`).join('')}</div><div class="mobile-notices"><div id="mobile-warning" role="status" hidden></div><div id="mobile-authority" hidden></div><div id="mobile-job" hidden></div></div></div>
       <div id="simulation-frozen" role="status" hidden><span>Simulation frozen</span><button type="button" id="resume-simulation">Resume</button></div>
       <div class="session" id="hud-session"></div>
       <div id="hud-job" class="job" hidden></div>
@@ -191,7 +194,7 @@ export class Hud {
       <div class="instrument-deck">
         ${gauge('heat', 'ENGINE HEAT')}
         ${gauge('track', 'TRACK STRESS')}
-        <div class="blade-module"><div class="blade" id="hud-blade"></div><p id="hud-advisory" role="status"></p></div>
+        <div class="blade-module"><div class="blade" id="hud-blade"></div><p id="hud-advisory" role="status"></p><p id="hud-authority" hidden></p></div>
       </div>
       <div class="overlay" id="hud-overlay" role="dialog" aria-modal="true" aria-labelledby="result-heading"><div class="panel" id="hud-panel" tabindex="-1"></div></div>
     `;
@@ -292,6 +295,7 @@ export class Hud {
     this.renderMobileMeter('heat', s.heat);
     this.renderMobileMeter('track', s.track);
     this.setNotice('#mobile-warning', advisory);
+    this.renderAuthority('#mobile-authority', s);
     this.setNotice('#mobile-job', mobileJob(s));
     const blade = this.root.querySelector<HTMLButtonElement>('.touch-blade');
     if (blade) {
@@ -503,6 +507,7 @@ export class Hud {
     this.renderGauge('track', s.track);
     const advisory = hudAdvisory(s);
     this.setNotice('#hud-advisory', advisory);
+    this.renderAuthority('#hud-authority', s);
     this.root.querySelector('#hud-clock-label')!.textContent = elapsedClock ? 'Elapsed' : 'County Clock';
     const modal = s.overlay !== 'none';
     this.binderBlocked = modal; this.syncBinder();
@@ -591,6 +596,14 @@ export class Hud {
   private setText(selector: string, value: string): void {
     const el = this.root.querySelector<HTMLElement>(selector);
     if (el && el.textContent !== value) el.textContent = value;
+  }
+
+/** The standing dispatch readout, coloured by response level. */
+  private renderAuthority(selector: string, s: HudState): void {
+    this.setNotice(selector, s.authority?.text ?? '');
+    const el = this.root.querySelector<HTMLElement>(selector)!;
+    const level = s.authority?.level ?? '';
+    if (el.dataset.level !== level) el.dataset.level = level;
   }
 
   /** A status line that hides while it has nothing to say. */

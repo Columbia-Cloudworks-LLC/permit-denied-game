@@ -37,7 +37,7 @@ export interface CompositionReport {
 }
 
 function ordinaryBuildings(buildings: readonly Building[]): Building[] {
-  return buildings.filter(building => !building.campaignLandmark && !building.cityLandmark);
+  return buildings.filter(building => !building.campaignLandmark && !building.cityLandmark && !building.commandHq);
 }
 
 type CompositionRules = NonNullable<CampaignLevelDef['composition']>;

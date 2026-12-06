@@ -318,6 +318,54 @@ const LANDSCAPE_ASSETS: readonly AssetDef[] = [
   ]),
 ];
 
+const OLIVE = { t: 0x6b7448, l: 0x353a24, r: 0x525a36 };
+const SANDBAG = { t: 0xc2ad84, l: 0x74654a, r: 0xa08c66 };
+const MESH = { t: 0xaab2b4, l: 0x5a6264, r: 0x868e90 };
+const DOT_ORANGE = { t: 0xe88a2a, l: 0x7a4210, r: 0xcc7420 };
+
+/** A line obstacle the authority response sets across a road or around a compound; placed by `sim/authority.ts`, never by dressing. */
+function barrier(id: string, w: number, d: number, h: number, material: Material, hp: number, mass: number, cash: number, destruction: DestructionProfile, boxes: AssetDef["boxes"], trackHazard = 0): AssetDef {
+  return {
+    id, family: "roadside", tags: ["roadside"], footprint: { w, d, h }, collision: { w, d }, material, hp, mass,
+    resistance: mass * 0.5, bladeMul: 1, trackHazard, cash, destruction,
+    debris: debris(1, material === "concrete" ? 3 : 1, 6, 0.75, material === "concrete" ? 0.9 : 0.25, material === "concrete" ? "chunk" : "beam"),
+    variants: 1, boxes, zones: ["utility"], roadsideOk: true, minClear: 0.2, sparks: material === "metal",
+    birdGag: false, explodeRadius: 0, explodeImpulse: 0, explodeDamage: 0, yawResist: material === "concrete" ? 0.8 : 0.1,
+  };
+}
+
+/** Checkpoints, roadblocks, perimeters and the spotter's ground station. */
+const AUTHORITY_ASSETS: readonly AssetDef[] = [
+  barrier("sawhorse", 1.5, 0.3, 0.9, "wood", 10, 0.6, 8, "brittle", [
+    box(0, 0, 0.55, 1.5, 0.1, 0.22, DOT_ORANGE.t, DOT_ORANGE.l, DOT_ORANGE.r),
+    box(-0.6, 0, 0, 0.1, 0.3, 0.6, WOOD.t, WOOD.l, WOOD.r),
+    box(0.6, 0, 0, 0.1, 0.3, 0.6, WOOD.t, WOOD.l, WOOD.r),
+  ]),
+  barrier("chain-link-gate", 2.4, 0.16, 1.5, "metal", 16, 0.9, 14, "bend-snap", [
+    box(0, 0, 0.12, 2.3, 0.06, 1.2, MESH.t, MESH.l, MESH.r),
+    box(-1.15, 0, 0, 0.12, 0.14, 1.5, MET.t, MET.l, MET.r),
+    box(1.15, 0, 0, 0.12, 0.14, 1.5, MET.t, MET.l, MET.r),
+  ]),
+  barrier("sandbag-wall", 2, 0.6, 0.75, "concrete", 40, 2.6, 16, "crush", [
+    box(0, 0, 0, 2, 0.6, 0.4, SANDBAG.r, SANDBAG.l, SANDBAG.r),
+    box(0, 0, 0.4, 1.8, 0.46, 0.35, SANDBAG.t, SANDBAG.l, SANDBAG.r),
+  ]),
+  barrier("jersey-barrier", 2.2, 0.55, 0.85, "concrete", 90, 4.5, 24, "crush", [
+    box(0, 0, 0, 2.2, 0.55, 0.3, CONCRETE.r, CONCRETE.l, CONCRETE.r),
+    box(0, 0, 0.3, 2.2, 0.26, 0.55, CONCRETE.t, CONCRETE.l, CONCRETE.r),
+  ], 0.12),
+  {
+    ...barrier("spotter-station", 3.2, 2.4, 3.4, "metal", 60, 3.5, 180, "crush", [
+      box(0, 0, 0, 3.2, 2.4, 0.1, CONCRETE.t, CONCRETE.l, CONCRETE.r),
+      box(-0.5, 0.1, 0.1, 1.9, 1.1, 1.15, OLIVE.t, OLIVE.l, OLIVE.r),
+      box(1.1, -0.6, 0.1, 0.14, 0.14, 3.3, MET.t, MET.l, MET.r),
+      box(1.1, -0.6, 2.7, 0.7, 0.5, 0.14, GALV.t, GALV.l, GALV.r),
+      box(-0.9, 0.1, 1.25, 0.6, 0.6, 0.3, GALV.t, GALV.l, GALV.r),
+    ]),
+    tags: ["roadside", "tall"], breakFx: "arc",
+  },
+];
+
 export const ASSET_CATALOG: readonly AssetDef[] = [
   ...CONTENT_ASSETS,
   ...SERVICE_YARD_ASSETS,
@@ -1656,6 +1704,7 @@ export const ASSET_CATALOG: readonly AssetDef[] = [
     yawResist: 0,
   }),
   ...LANDSCAPE_ASSETS,
+  ...AUTHORITY_ASSETS,
 ];
 
 const BY_ID = new Map(ASSET_CATALOG.map((a) => [a.id, a]));

@@ -53,7 +53,7 @@ export const ROOFTOP_KINDS: Record<RooftopKind, RooftopKindDef> = {
   "solar-array": { heavy: false, mass: 0.6, span: 2, w: 0.78, l: 0.8, h: 0.42, pitched: true, debris: "glass" },
 };
 
-export type RooftopKit = "food" | "cold" | "retail" | "office" | "walkup" | "service";
+export type RooftopKit = "food" | "cold" | "retail" | "office" | "walkup" | "service" | "command";
 
 const KIT_BY_ID: Readonly<Record<string, RooftopKit>> = {
   "roadside-diner": "food", "corner-taproom": "food", "brick-brewpub": "food", bakery: "food", "bakery-walkup": "food", "mega-beaver-travel-plaza": "food",
@@ -64,6 +64,7 @@ const KIT_BY_ID: Readonly<Record<string, RooftopKit>> = {
   "residence-tower": "office", "crown-apartments": "office", "city-hall": "office", "police-headquarters": "office",
   walkup: "walkup", "walkup-block": "walkup", "avenue-apartments": "walkup", "corner-apartments": "walkup",
   "courtyard-apartment": "walkup", "motel-room-block": "walkup", "rowhouse-unit": "walkup",
+  "sheriff-substation": "command", "state-patrol-barracks": "command", "incident-command-post": "command", "guard-fob": "command",
   "auto-repair-shop": "walkup", "printing-works": "walkup", "contractor-workshop": "walkup",
 };
 
@@ -124,6 +125,9 @@ function kitWants(kit: RooftopKit, building: Building, area: number, penthouse: 
         ...many("split-condenser", clampInt(area / 10, 1, 4)), ...many("flue-stack", 1),
         ...many("turbine-vent", area >= 12 ? 2 : 1), ...many("gooseneck-vent", area >= 20 ? 2 : 1),
       ];
+    case "command":
+      // An authority Command HQ reads from across the map by its antenna farm.
+      return [...many("comms-mast", area >= 40 ? 3 : 2), ...many("rtu", 1), ...many("roof-hatch", 1), ...many("vent-stack", 2)];
     case "service":
       return [...many("roof-hatch", area >= 9 ? 1 : 0), ...many("turbine-vent", area >= 12 ? 1 : 0), ...many("gooseneck-vent", 1)];
     default: {
