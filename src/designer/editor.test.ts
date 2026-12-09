@@ -4,7 +4,7 @@ import { bayBuildings } from '../world/yardCatalog';
 import { ALL_BUILDING_FILES, listCatalog, openCatalogItem, searchCatalog } from './catalog';
 import { applyDamageStage, lotStatus } from './damage';
 import { authoringSnippet, exportManifest, repoDirectory } from './exporter';
-import { canonicalFiles, cloneDraft, draftFromFiles, parseDraft, type Subject } from './package';
+import { addConstructionFile, canonicalFiles, cloneDraft, draftFromFiles, parseDraft, type Subject } from './package';
 import { canonicalJson, fitFootprint, toggleFootprintCell } from './schema';
 import { createSmash, createSubjectLot, stepSmash } from './smash';
 
@@ -61,6 +61,17 @@ describe('asset editor drafts', () => {
     const script = authoringSnippet(draft);
     expect(script).toContain("'main.building.json': {");
     expect(script).toContain('JSON.stringify(value, null, 2)');
+  });
+
+  it('gives a cloned custom material palette its own construction id', () => {
+    const custom = addConstructionFile(cloneDraft(openCatalogItem(item('porch-house')), 'draft-a'), 'timber-house', ALL_BUILDING_FILES);
+    const copy = cloneDraft(custom, 'draft-b');
+    const ids = (draft: typeof copy) => draft.files.filter(file => file.name.endsWith('.construction.json')).map(file => (JSON.parse(file.text) as { id: string }).id);
+    expect(ids(custom)).toEqual(['draft-a-construction']);
+    expect(ids(copy)).toEqual(['draft-b-construction']);
+    expect(copy.files.some(file => file.name === 'draft-b-construction.construction.json')).toBe(true);
+    const result = parseDraft(copy, ALL_BUILDING_FILES);
+    expect(result.ok && result.subject.kind === 'building' && result.subject.definition.construction.id).toBe('draft-b-construction');
   });
 
   it('reports each problem of an invalid draft instead of throwing', () => {

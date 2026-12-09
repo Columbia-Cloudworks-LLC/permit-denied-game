@@ -83,7 +83,26 @@ function fieldRow(key: string, field: Field, path: string, owner: Record<string,
   return row;
 }
 
+/** Whether a value has the shape its structured control walks. Anything else is edited as JSON. */
+function fits(field: Field, value: unknown): boolean {
+  const strings = (list: unknown): boolean => Array.isArray(list) && list.every(item => typeof item === 'string');
+  switch (field.type) {
+    case 'object': return !!value && typeof value === 'object' && !Array.isArray(value);
+    case 'list': return Array.isArray(value);
+    case 'tags': return value === undefined || strings(value);
+    case 'footprint': return Array.isArray(value) && value.length > 0 && value.every(strings);
+    default: return true;
+  }
+}
+
+// A file can be valid JSON and still hold the wrong kind of value (a null where a list belongs).
+// The validation list reports it; this keeps the form drawable and the value correctable in place.
 function control(field: Field, path: string, get: Getter, set: Setter, ctx: FormContext): HTMLElement {
+  const shown: Field = fits(field, get()) ? field : { label: field.label, structural: true, type: 'json' };
+  return typedControl(shown, path, get, set, ctx);
+}
+
+function typedControl(field: Field, path: string, get: Getter, set: Setter, ctx: FormContext): HTMLElement {
   const done = () => ctx.commit(!!field.structural);
   switch (field.type) {
     case 'string': {
@@ -158,7 +177,7 @@ function control(field: Field, path: string, get: Getter, set: Setter, ctx: Form
       const area = el('textarea', 'fjson');
       area.spellcheck = false;
       area.rows = 5;
-      area.value = JSON.stringify(get(), null, 2);
+      area.value = JSON.stringify(get(), null, 2) ?? '';
       area.onchange = () => {
         try { set(JSON.parse(area.value)); area.removeAttribute('aria-invalid'); done(); }
         catch { area.setAttribute('aria-invalid', 'true'); }

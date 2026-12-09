@@ -87,15 +87,28 @@ export function primaryFile(draft: DraftPackage): DraftFile {
 export function cloneDraft(source: DraftPackage, id: string, label?: string): DraftPackage {
   const dir = `${source.kind === 'vehicle' ? VEHICLE_DRAFT_DIR : DRAFT_DIR}/${id}`;
   const primary = primaryFile(source);
+  // A construction file the package carries is copied under its own id: two packages exporting one
+  // construction id would make the game refuse to load its buildings.
+  const renamed = new Map<string, string>();
   const files = source.files.map(file => {
     const moved = { name: file.name, path: `${dir}/${file.name}`, text: file.text };
-    if (file !== primary) return moved;
-    const entry = JSON.parse(file.text) as Record<string, unknown>;
-    entry.id = id;
-    if (label) entry[source.kind === 'vehicle' ? 'name' : 'label'] = label;
-    delete entry.generationOrder;
-    return { ...moved, text: pretty(entry) };
+    if (fileKind(file.name) !== 'construction') return moved;
+    try {
+      const entry = JSON.parse(file.text) as Record<string, unknown>;
+      const next = renamed.size ? `${id}-construction-${renamed.size + 1}` : `${id}-construction`;
+      renamed.set(String(entry.id), next);
+      const name = `${next}.construction.json`;
+      return { name, path: `${dir}/${name}`, text: pretty({ ...entry, id: next }) };
+    } catch { return moved; }
   });
+  const at = source.files.indexOf(primary);
+  const entry = JSON.parse(primary.text) as Record<string, unknown>;
+  entry.id = id;
+  if (label) entry[source.kind === 'vehicle' ? 'name' : 'label'] = label;
+  delete entry.generationOrder;
+  const construction = renamed.get(String(entry.construction));
+  if (construction) entry.construction = construction;
+  files[at] = { ...files[at]!, text: pretty(entry) };
   return { id, kind: source.kind, files };
 }
 
