@@ -150,7 +150,8 @@ function renderFormPanel(): void {
   const ctx: FormContext = {
     root, memory,
     options: path => path === 'construction' ? constructionIds(owner) : undefined,
-    resolvedFootprint: subject?.kind === 'building' && fileKind(file.name) === 'building' ? subject.definition.footprint : undefined,
+    // Read on every draw, so a redraw after a section edit shows the freshly compiled plan.
+    get resolvedFootprint() { return subject?.kind === 'building' && fileKind(file.name) === 'building' ? subject.definition.footprint : undefined; },
     commit(structural) {
       normalizeFile(file.name, root);
       file.text = pretty(root);
@@ -178,7 +179,17 @@ function renderFormPanel(): void {
   }
   host.replaceChildren(tools, body);
   renderForm(body, schema, ctx);
+  shownFootprint = JSON.stringify(ctx.resolvedFootprint);
+  refreshFootprint = () => {
+    if (JSON.stringify(ctx.resolvedFootprint) === shownFootprint) return;
+    shownFootprint = JSON.stringify(ctx.resolvedFootprint);
+    renderForm(body, schema, ctx);
+  };
 }
+
+/** Set by the open Properties form: redraws it when a parse changed the compiled footprint. */
+let refreshFootprint: (() => void) | undefined;
+let shownFootprint: string | undefined;
 
 /** The draft follows the id typed into its primary file, so the parse finds it. */
 function syncDraftId(): void {
@@ -225,6 +236,7 @@ async function applyParse(): Promise<void> {
   status.dataset.state = 'ok';
   showIssues([]);
   syncSubjectControls();
+  if (tab === 'form') refreshFootprint?.();
   try {
     viewport ??= await bootViewport();
     viewport.setSubject(subject, reframe);
