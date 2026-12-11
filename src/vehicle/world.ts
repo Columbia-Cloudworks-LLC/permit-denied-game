@@ -1,5 +1,5 @@
 import { AUTHORITY_UNITS, BREACH_KEEP, RUN_SECONDS, chargeForce } from '../game/authority';
-import { clamp } from '../game/math';
+import { clamp, distToSegment } from '../game/math';
 import { DEBRIS, DOZER } from '../game/constants';
 import type { Town } from '../world/town';
 import { terrainHeightAt, roadSurfaceAt } from '../world/roads';
@@ -94,6 +94,18 @@ export function vehicleLoad(town: Town, x: number, y: number, z: number, radius:
         for (let i = 0; i < v.parts.length; i++) {
             const p = partPose(v, i);
             if (Math.hypot(p.x - x, p.y - y) <= radius)
+                c.push({ x: p.x, y: p.y, z: Math.min(z, p.z + p.height), nx: 0, ny: 0, nz: -1, impulse, source: `${source}:${i}` });
+        }
+        hitVehicle(v, c);
+    }
+}
+/** `vehicleLoad` along a line: loads every vehicle part within `radius` of the segment from (x0, y0) to (x1, y1). */
+export function vehicleLoadAlong(town: Town, x0: number, y0: number, x1: number, y1: number, z: number, radius: number, impulse: number, source: string): void {
+    for (const v of town.vehicles) {
+        const c: VehicleContact[] = [];
+        for (let i = 0; i < v.parts.length; i++) {
+            const p = partPose(v, i);
+            if (distToSegment(p.x, p.y, x0, y0, x1, y1) <= radius)
                 c.push({ x: p.x, y: p.y, z: Math.min(z, p.z + p.height), nx: 0, ny: 0, nz: -1, impulse, source: `${source}:${i}` });
         }
         hitVehicle(v, c);

@@ -4,7 +4,7 @@ import { applyCellDamage } from '../structure/building';
 import type { MonumentImpact } from '../structure/monument';
 import { cellPresent, type WorldEvent } from '../structure/types';
 import type { Dozer } from '../vehicle/dozer';
-import { vehicleLoad } from '../vehicle/world';
+import { vehicleLoad, vehicleLoadAlong } from '../vehicle/world';
 import type { Town } from '../world/town';
 import { destroyProp } from './assets';
 
@@ -64,7 +64,7 @@ export function applyMonumentCrush(town: Town, impact: MonumentImpact, particles
       cash += applyCellDamage(other, cell, damage, nx, ny, particles, events);
     }
   }
-  vehicleLoad(town, (x0 + x1) / 2, (y0 + y1) / 2, 3, length / 2, 5, `topple:${source.id}`);
+  vehicleLoadAlong(town, x0, y0, x1, y1, 3, radius, 5, `topple:${source.id}`);
   return cash;
 }
 
