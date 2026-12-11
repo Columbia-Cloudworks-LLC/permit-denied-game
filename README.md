@@ -20,7 +20,7 @@ In VS Code, **Terminal → Run Task** offers **Dev server: start**, **stop**, an
 
 Separate Vite entries, not imported by the game:
 
-- `/designer/` — building JSON preview only. File tabs, isolate-lot Pixi view, export/copy. Drafts are never added to the town.
+- `/designer/` — dev-only asset editor (`npm run designer`), a separate Vite entry the game never imports. Open any building, landmark, monument or vehicle package from the catalog as a working copy, edit it through schema forms or raw JSON, and watch it on an isolated lot drawn by the game renderer: roof and floor cutaway, damage stages, climate and season. **Test Smash** drives the dozer into the draft; **Export** writes canonical JSON, an `author-*.mjs` script and a thumbnail. Drafts are validated by the game's own package parsers and are never added to the town.
 
 Sandbox and campaign levels can be opened directly:
 

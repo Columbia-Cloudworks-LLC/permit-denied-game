@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "designer": "vite --open /designer/",
     "build": "tsc --noEmit && npm run build:dist",
     "build:dist": "vite build && node scripts/analyze-bundle.mjs",
     "preview": "vite preview",

@@ -1,5 +1,5 @@
 import type { PartRole, VehicleDefinition, VehiclePart } from './types';
-interface Source {
+export interface VehicleSource {
     id: string;
     name: string;
     family: 'passenger' | 'truck' | 'tractor' | 'machine' | 'rail' | 'boat';
@@ -48,9 +48,9 @@ class PartList {
     }
 }
 /** Shared proportions every body plan builds from. */
-interface Chassis { s: Source; l: number; w: number; h: number; tracked: boolean; tractor: boolean; cabX: number; cabL: number; cabW: number; cabH: number }
+interface Chassis { s: VehicleSource; l: number; w: number; h: number; tracked: boolean; tractor: boolean; cabX: number; cabL: number; cabW: number; cabH: number }
 /** Assemblies use local +X forward. Children are placed in vehicle space, then inherit parent displacement. */
-function buildVehicle(s: Source): VehicleDefinition {
+export function buildVehicle(s: VehicleSource): VehicleDefinition {
     if (s.family === 'rail')
         return buildRailCar(s);
     if (s.family === 'boat')
@@ -87,7 +87,7 @@ const RAIL_STRENGTH = 3;
  * rail line and rolls along it until it is shoved off (`rail.ts`). The second part is the centre
  * sill, in the engine slot every vehicle has.
  */
-function buildRailCar(s: Source): VehicleDefinition {
+function buildRailCar(s: VehicleSource): VehicleDefinition {
     const { length: l, width: w, height: h } = s;
     const list = new PartList(), deck = .62;
     list.add('frame', 'frame', 0, 0, .4, l * .96, w * .78, .22, '', 'box', 'steel');
@@ -145,7 +145,7 @@ function buildRailCar(s: Source): VehicleDefinition {
  * a wheelhouse at either end and a funnel amidships. It has no driver; it lies moored on a city
  * plan's water until it is rammed loose (`ferry.ts`). Plate steel, like rolling stock.
  */
-function buildFerry(s: Source): VehicleDefinition {
+function buildFerry(s: VehicleSource): VehicleDefinition {
     const { length: l, width: w, height: h } = s;
     const list = new PartList(), deck = .5, cabin = 1.05, top = 1.85;
     list.add('frame', 'frame', 0, 0, 0, l * .9, w * .86, deck, '', 'box', 'dark');
@@ -173,7 +173,7 @@ function buildFerry(s: Source): VehicleDefinition {
     return def;
 }
 /** Cab center along the length, as a fraction of it. */
-function cabOffset(s: Source, tractor: boolean): number {
+function cabOffset(s: VehicleSource, tractor: boolean): number {
     if (s.body === 'bus' || s.body === 'van')
         return -.04;
     if (tractor)
@@ -200,7 +200,7 @@ function addRunningGear(list: PartList, { s, l, w, h, tracked, tractor }: Chassi
     }
 }
 /** Tractors ride big rear wheels, combines big front ones; others scale with height. */
-function wheelDiameter(s: Source, tractor: boolean, h: number, end: number): number {
+function wheelDiameter(s: VehicleSource, tractor: boolean, h: number, end: number): number {
     if (tractor)
         return end < 0 ? .96 : .58;
     if (s.body === 'combine')
@@ -362,7 +362,7 @@ function validatePart(d: VehicleDefinition, p: VehiclePart, fail: (reason: strin
         parent = q!.parent;
     }
 }
-const sources = import.meta.glob<Source>('../world/data/vehicles/**/*.vehicle.json', { eager: true, import: 'default' });
+const sources = import.meta.glob<VehicleSource>('../world/data/vehicles/**/*.vehicle.json', { eager: true, import: 'default' });
 export const VEHICLES = Object.entries(sources).sort(([a], [b]) => a.localeCompare(b)).map(([path, s]) => {
     try {
         return buildVehicle(s);

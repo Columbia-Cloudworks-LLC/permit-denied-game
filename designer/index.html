@@ -4,68 +4,91 @@
   <meta charset="UTF-8">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Building designer · PERMIT DENIED</title>
-  <meta name="description" content="Preview building package JSON for PERMIT DENIED. Export only — this page does not add drafts to the town.">
-  <meta name="theme-color" content="#222a23">
+  <title>Asset editor · PERMIT DENIED</title>
+  <meta name="description" content="Author, inspect and test-smash building, monument and vehicle packages for PERMIT DENIED. Export only — this page does not add drafts to the town.">
+  <meta name="theme-color" content="#161b18">
   <link rel="icon" type="image/x-icon" href="/brand/favicon.ico">
-  <meta property="og:title" content="Building designer · PERMIT DENIED">
-  <meta property="og:description" content="Live isolate-lot preview of building JSON. The County Said No.">
+  <meta property="og:title" content="Asset editor · PERMIT DENIED">
+  <meta property="og:description" content="Live isolated-lot editor for building, monument and vehicle packages. The County Said No.">
   <meta property="og:image" content="/brand/PermitDenied-Logo_521x521.png">
 </head>
-<body class="site-page">
-  <header id="site-header" class="site-header">
-    <div class="site-brand" data-site-permit></div>
-    <div class="site-titles">
-      <p class="site-eyebrow">COUNTY ARCHIVE</p>
-      <h1>PERMIT DENIED</h1>
-      <p class="tagline">The County Said No.</p>
+<body class="designer-app">
+  <header class="de-top">
+    <a class="de-brand" href="/" title="Back to the game">PERMIT DENIED</a>
+    <span class="de-product">ASSET EDITOR</span>
+    <div class="de-modes" role="tablist" aria-label="Mode">
+      <button type="button" id="mode-edit" role="tab" aria-selected="true">EDIT</button>
+      <button type="button" id="mode-smash" role="tab" aria-selected="false" title="Spawn this asset on an isolated lot with the dozer">TEST SMASH</button>
     </div>
-    <nav class="site-nav" aria-label="Site">
-      <a href="/">Play</a>
-      <a href="/designer/" aria-current="page">Designer</a>
-    </nav>
+    <p id="draft-title" class="de-draft">No package open</p>
+    <div class="de-actions">
+      <label class="de-inline">new id <input id="clone-id" type="text" spellcheck="false" autocapitalize="off" size="18"></label>
+      <button type="button" id="clone-draft" title="Copy the open package under the new id">CLONE</button>
+      <button type="button" id="load-files" title="Open .building.json with its .layout.json files, or a .vehicle.json">LOAD FILES…</button>
+      <input id="file-input" type="file" accept=".json,application/json" multiple hidden>
+    </div>
   </header>
-  <main class="designer-work">
-    <section class="preview-pane" aria-label="Isolate lot preview">
-      <div class="preview-toolbar">
-        <label>View
-          <select id="preview-view">
-            <option value="intact">Intact model</option>
-            <option value="cutaway">Cutaway / reveal</option>
-          </select>
-        </label>
-        <label>Climate
-          <select id="preview-climate" aria-label="Climate preset"></select>
-        </label>
-        <label>Season
-          <select id="preview-season" aria-label="Preview season"></select>
-        </label>
-        <label class="check"><input id="preview-gear" type="checkbox" checked> Rooftop gear</label>
-        <p class="fine">Preview only. Nothing here is added to the town.</p>
+  <main class="de-main">
+    <aside class="de-catalog" aria-label="Asset catalog">
+      <div id="catalog-groups" class="de-tabs" role="tablist" aria-label="Asset category"></div>
+      <input id="catalog-search" type="search" placeholder="Search id, label, trait…" spellcheck="false" aria-label="Search the catalog">
+      <p id="catalog-count" class="de-dim"></p>
+      <ul id="catalog-list" class="de-list"></ul>
+    </aside>
+    <section class="de-stage" aria-label="Isolated lot viewport">
+      <div class="de-toolbar" id="toolbar-edit">
+        <span class="de-tool-group" aria-label="Camera">
+          <button type="button" id="view-fit" title="Frame the asset (double-click the view)">FIT</button>
+          <button type="button" id="view-zoom-out" title="Zoom out">−</button>
+          <button type="button" id="view-zoom-in" title="Zoom in">+</button>
+          <button type="button" id="view-turn-left" title="Turn a quarter left">⟲</button>
+          <output id="view-facing" class="de-readout" title="Facing">E</output>
+          <button type="button" id="view-turn-right" title="Turn a quarter right">⟳</button>
+        </span>
+        <span class="de-tool-group" aria-label="Cutaway">
+          <label class="de-check"><input id="view-roofs" type="checkbox" checked> roof</label>
+          <label class="de-check"><input id="view-reveal" type="checkbox"> reveal interior</label>
+          <label class="de-inline">floors ≤ <select id="view-floor" aria-label="Highest floor shown"></select></label>
+        </span>
+        <details class="de-pop">
+          <summary>LAYERS</summary>
+          <div id="view-layers" class="de-pop-body"></div>
+        </details>
+        <span class="de-tool-group" aria-label="Dress">
+          <label class="de-inline">climate <select id="preview-climate" aria-label="Climate preset"></select></label>
+          <label class="de-inline">season <select id="preview-season" aria-label="Preview season"></select></label>
+          <label class="de-inline" id="variant-wrap">paint <select id="view-variant" aria-label="Paint variant"><option value="0">0</option><option value="1">1</option></select></label>
+        </span>
+        <span class="de-tool-group de-damage" aria-label="Damage preview">
+          <label class="de-inline">damage <input id="view-damage" type="range" min="0" max="5" step="1" value="0" aria-label="Damage state"></label>
+          <output id="view-damage-label" class="de-readout">Intact</output>
+          <button type="button" id="view-advance" title="Run the simulation on by half a second">+0.5 s</button>
+          <output id="view-time" class="de-readout">t+0.0</output>
+        </span>
       </div>
-      <div id="preview-host" aria-label="Building preview"></div>
-      <p id="preview-status">Opening porch-house draft…</p>
-    </section>
-    <section class="editor-pane" aria-label="Building package files">
-      <div class="editor-toolbar">
-        <label>Open
-          <select id="open-package"></select>
-        </label>
-        <label>New from
-          <select id="new-template">
-            <option value="porch-house">porch-house</option>
-            <option value="box">1-story box</option>
-          </select>
-        </label>
-        <button type="button" id="new-package">New from template</button>
-        <button type="button" id="download-files">Download files</button>
-        <button type="button" id="copy-package">Copy package</button>
+      <div class="de-toolbar" id="toolbar-smash" hidden>
+        <button type="button" id="smash-reset" class="primary" title="Rebuild the lot (R)">RESET LOT</button>
+        <button type="button" id="smash-exit" title="Back to editing (Esc)">BACK TO EDIT</button>
+        <span class="de-dim">W/S drive · A/D steer · SPACE blade down · wheel zooms · R reset · Esc edit</span>
+        <output id="smash-hud" class="de-readout de-hud"></output>
       </div>
-      <div id="file-tabs" class="file-tabs" role="tablist" aria-label="Package files"></div>
-      <label class="fine" for="file-editor">Package JSON</label>
-      <textarea id="file-editor" spellcheck="false" autocapitalize="off"></textarea>
-      <p id="parse-errors" hidden></p>
+      <div id="preview-host" aria-label="Asset preview"></div>
+      <div class="de-status">
+        <p id="preview-status">Opening…</p>
+        <p id="lot-status" class="de-dim"></p>
+      </div>
     </section>
+    <aside class="de-inspector" aria-label="Inspector">
+      <div id="inspector-tabs" class="de-tabs" role="tablist" aria-label="Inspector"></div>
+      <div id="file-tabs" class="de-tabs de-files" role="tablist" aria-label="Package files"></div>
+      <div id="panel-form" class="de-panel"></div>
+      <div id="panel-json" class="de-panel" hidden>
+        <textarea id="file-editor" spellcheck="false" autocapitalize="off" aria-label="Package JSON"></textarea>
+      </div>
+      <div id="panel-derived" class="de-panel" hidden></div>
+      <div id="panel-export" class="de-panel" hidden></div>
+      <ul id="parse-errors" class="de-issues" hidden></ul>
+    </aside>
   </main>
   <footer id="site-footer" class="nameplate"></footer>
   <script type="module" src="/src/designer/main.ts"></script>
