@@ -51,7 +51,8 @@ describe.each(Object.keys(CITY_PLANS))('city plan %s', regionId => {
   it('stands every landmark exactly where the plan pins it', () => {
     expect(town.diagnostic.issues).toEqual([]);
     for (const [index, pin] of plan.landmarks.entries()) {
-      const building = town.buildings.find(entry => entry.archetypeId === pin.buildingId);
+      // A plan may pin one package more than once (Austin's moonlight towers): match the one at this pin.
+      const building = town.buildings.find(entry => entry.archetypeId === pin.buildingId && Math.abs(entry.x - pin.x) < 1e-3 && Math.abs(entry.y - pin.y) < 1e-3);
       expect(building, pin.buildingId).toBeDefined();
       expect(building!.x).toBeCloseTo(pin.x, 5);
       expect(building!.y).toBeCloseTo(pin.y, 5);

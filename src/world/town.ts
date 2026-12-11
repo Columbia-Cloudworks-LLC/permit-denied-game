@@ -40,6 +40,7 @@ import type { TopologyFamily } from "./rural";
 import { placeRailCars } from "../vehicle/rail";
 import { placeFerries } from "../vehicle/ferry";
 import { buildMonorail, type MonorailState } from "../sim/monorail";
+import { buildRoadBridge, roadBridgeProps, type RoadBridgeState } from "../sim/roadBridge";
 import { deriveTerrainFeatures, type TerrainFeature } from "./terrainFeatures";
 import {
   emptyGrassGrid,
@@ -128,6 +129,8 @@ export interface Town {
   cityDecor?: import('./cityPlan').CityDecor;
   /** An authored city's beamways: which beams still stand and which cars still ride them. */
   monorails?: MonorailState[];
+  /** An authored city's road bridges that can fall: which spans still carry the street. */
+  roadBridges?: RoadBridgeState[];
 }
 
 export interface TownOptions {
@@ -187,6 +190,8 @@ function createTownLayout(options: TownOptions = {}): Town {
   regional?.finish?.(layout, seed);
   const monorails = (layout.cityDecor?.monorails ?? []).map(buildMonorail);
   for (const state of monorails) layout.props.push(...state.pylons);
+  const roadBridges = (layout.cityDecor?.bridges ?? []).map(bridge => buildRoadBridge(bridge, layout.network));
+  layout.props.push(...roadBridgeProps(roadBridges));
   const pileW = layout.maxX - layout.minX + 4;
   const pileD = layout.maxY - layout.minY + 4;
   return {
@@ -196,6 +201,7 @@ function createTownLayout(options: TownOptions = {}): Town {
     pile: new PileField(layout.minX - 2, layout.minY - 2, pileW, pileD),
     vehicles: [...placeRailCars(layout.cityDecor?.rails ?? []), ...placeFerries(layout.cityDecor?.ferries ?? [])],
     ...(monorails.length ? { monorails } : {}),
+    ...(roadBridges.length ? { roadBridges } : {}),
     roadCar: null,
     visualRevision: 1,
     collapsedSites: [],

@@ -67,8 +67,8 @@ const REGION_GEOGRAPHY: Readonly<Record<string, RegionGeography>> = {
   'US-SC': row([33.8, 100, 0.2, 0.4, 'alluvium'], { 2: [32.8, 5, 0.15, 0.6, 'alluvium'] }),
   'US-SD': row([44.2, 500, 0.5, 0, 'limestone'], { 2: [43.8, 1000, 0.6, 0, 'granite'] }),
   'US-TN': row([36, 200, 0.22, 0.2, 'limestone']),
-  // Central Texas heartland; South Texas brush, the Trans-Pecos desert and the Gulf coast get their own counties.
-  'US-TX': row([30.6, 180, 0.4, 0.3, 'limestone'], { 1: [27.6, 60, 0.55, 0.45, 'alluvium'], 2: [31.2, 1100, 0.86, 0.05, 'limestone'], 3: [29.6, 10, 0.15, 0.7, 'alluvium'], 6: [32.8, 150, 0.35, 0.2, 'limestone'] }),
+  // Central Texas heartland, and Austin on the Balcones limestone for its Downtown; South Texas brush, the Trans-Pecos desert and the Gulf coast get their own counties.
+  'US-TX': row([30.6, 180, 0.4, 0.3, 'limestone'], { 1: [27.6, 60, 0.55, 0.45, 'alluvium'], 2: [31.2, 1100, 0.86, 0.05, 'limestone'], 3: [29.6, 10, 0.15, 0.7, 'alluvium'], 6: [30.3, 150, 0.4, 0.3, 'limestone'] }),
   // Wasatch Front heartland; the rural and roadside counties are red-rock canyon country.
   'US-UT': row([40.7, 1500, 0.6, 0, 'granite'], { 1: [38.4, 1250, 0.85, 0, 'sandstone'], 2: [37.3, 1300, 0.85, 0, 'sandstone'] }),
   'US-VT': row([44.2, 300, 0.25, 0.25, 'granite']),

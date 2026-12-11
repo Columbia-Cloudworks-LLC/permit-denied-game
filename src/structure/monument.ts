@@ -9,7 +9,7 @@ import type { StructureStepResult } from './building';
  * walls is whole, then leans toward the missing side and comes down the way its `fall` says:
  * it topples like a felled tree, crumbles where it stands, or breaks loose and rolls.
  */
-export const MONUMENT_FIGURES = ['liberty', 'lattice-tower', 'wheel', 'sign', 'sphere', 'sphinx', 'sunshade-wings', 'fan-roof', 'cable-stay', 'space-needle', 'arches'] as const;
+export const MONUMENT_FIGURES = ['liberty', 'lattice-tower', 'wheel', 'sign', 'sphere', 'sphinx', 'sunshade-wings', 'fan-roof', 'cable-stay', 'space-needle', 'arches', 'moonlight-tower'] as const;
 export type MonumentFigure = typeof MONUMENT_FIGURES[number];
 /**
  * How the figure comes down. `topple`: over like a felled tree, striking the line it lands on.
@@ -54,6 +54,11 @@ export interface MonumentDef {
    * tall thin figure (a needle on legs) sets it low and comes down as struts, not as slabs.
    */
   girth?: number;
+  /**
+   * Damage a toppled figure does to every ground-floor wall cell of another building under the line
+   * it lands on, where it also flattens the props; absent, only the dozer is struck.
+   */
+  crush?: number;
   /** A deck the figure carries; only the `cable-stay` figure draws one. */
   span?: MonumentSpan;
 }
@@ -91,6 +96,8 @@ export interface MonumentImpact {
   radius: number;
   /** A figure still rolling: sent every step it is on the ground, and it hits the dozer once. */
   rolling?: boolean;
+  /** Wall damage along the line, from the figure's `crush`. */
+  crush?: number;
 }
 
 /** The figure's rigid pose: feet, lean from upright toward (`dx`, `dy`), and how far it has rolled or sunk. */
@@ -152,6 +159,15 @@ export function spanFall(s: MonumentState): { landing: number; piers: number[]; 
     piers: span.piers.map((_, k) => share((k + 1) * span.interval)),
     decks: [share(0), ...span.piers.map((_, k) => share((k + 1) * span.interval))],
   };
+}
+
+/** A moonlight tower floods the ground this far round its foot while it stands. */
+export const MOONLIGHT = { figure: 'moonlight-tower', radius: 9 } as const;
+
+/** A moonlight tower whose lamps are still up: standing, or leaning before it goes. */
+export function moonlightLit(b: Pick<Building, 'monument'>): boolean {
+  const s = b.monument;
+  return !!s && s.definition.figure === MOONLIGHT.figure && (s.phase === 'standing' || s.phase === 'warning');
 }
 
 export function initializeMonument(b: Building, definition: MonumentDef): void {
@@ -375,5 +391,5 @@ function land(b: Building, result: StructureStepResult, particles: ParticlePool,
   events.push({ kind: 'snap', x: tipX, y: tipY, z: 0, mag: 2.2, material: 'metal' });
   result.cash += def.bonus;
   events.push({ kind: 'cash', x: (pose.x + tipX) / 2, y: (pose.y + tipY) / 2, z: 2, mag: 2.6, cash: def.bonus });
-  result.monumentImpacts.push({ building: b, x0: pose.x, y0: pose.y, x1: tipX, y1: tipY, radius: foot * 0.8 + 0.8 });
+  result.monumentImpacts.push({ building: b, x0: pose.x, y0: pose.y, x1: tipX, y1: tipY, radius: foot * 0.8 + 0.8, crush: def.crush });
 }

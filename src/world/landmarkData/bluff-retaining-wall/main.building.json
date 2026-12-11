@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "campaign": {"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "bluff-retaining-wall",
+  "label": "BLUFF RETAINING WALL",
+  "w": 16,
+  "d": 2,
+  "floors": 2,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 0,
+  "wallColor": 14274488,
+  "traits": {"use":["retaining-wall","landmark"],"form":["battered-wall"],"style":["limestone-masonry"],"scale":["riverfront"]},
+  "sections": [
+    {"id":"footing","role":"footing","x":0,"y":0,"w":16,"d":2,"floor":0,"floors":1,"layout":"shell.layout.json"},
+    {"id":"coping","role":"coping","x":0,"y":0,"w":16,"d":2,"floor":1,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}]
+}

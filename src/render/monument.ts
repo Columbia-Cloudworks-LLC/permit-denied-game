@@ -584,6 +584,36 @@ function archesFigure(add: Add, height: number, white: number): void {
   }
 }
 
+const LAMP = 0xf4f7ff;
+
+/**
+ * Moonlight tower: a short iron post, a slender triangular lattice mast braced by four guy wires,
+ * and a ring of six arc lamps at the head. Everything is the figure, so mast, guys and lamps go
+ * over together.
+ */
+function moonlightTowerFigure(add: Add, height: number, iron: number): void {
+  const at = (share: number) => height * share;
+  const dark = shade(iron, 0.7), pale = shade(iron, 1.3);
+  const chord = Math.max(0.07, height * 0.004), brace = Math.max(0.04, height * 0.0022);
+  const foot = height * 0.016, waist = height * 0.02, head = height * 0.012;
+  // Guy wires first, so the mast paints over them: from two-thirds up to stakes well out from the foot.
+  const stake = height * 0.2;
+  for (const [sx, sy] of SQUARE) ribbon(layer(add, 0), w(sx * stake, sy * stake, 0), w(0, 0, at(0.66)), brace * 0.7, sx + sy > 0 ? pale : dark);
+  tube(layer(add, 1), { up: 0, r: foot * 1.6 }, { up: at(0.07), r: foot }, dark, 6);
+  const mast = layer(add, 2);
+  pylon(mast, { x: 0, y: 0, half: waist, up: at(0.07) }, { x: 0, y: 0, half: waist * 0.9, up: at(0.5) }, 7, chord, brace, iron);
+  pylon(mast, { x: 0, y: 0, half: waist * 0.9, up: at(0.5) }, { x: 0, y: 0, half: head, up: at(0.93) }, 7, chord * 0.9, brace, iron);
+  // The lamp ring: a hoop on spokes, six lamps hung from it, and a finial.
+  const ring = layer(add, 3), hoop = height * 0.045;
+  tube(ring, { up: at(0.93), r: hoop }, { up: at(0.94), r: hoop }, dark, 6);
+  cap(ring, { up: at(0.94), r: hoop }, pale, 6);
+  for (let lamp = 0; lamp < 6; lamp++) {
+    const a = lamp / 6 * Math.PI * 2, side = Math.cos(a) * hoop, front = Math.sin(a) * hoop;
+    disc(layer(add, 4), side, at(0.925), front, height * 0.012, LAMP, 6);
+  }
+  tube(layer(add, 5), { up: at(0.94), r: head * 0.6 }, { up: height, r: head * 0.1 }, pale, 4);
+}
+
 const FIGURES: Readonly<Record<MonumentFigure, (add: Add, height: number, color: number, scene?: FigureScene) => void>> = {
   'sunshade-wings': sunshadeWingsFigure,
   'fan-roof': fanRoofFigure,
@@ -596,4 +626,5 @@ const FIGURES: Readonly<Record<MonumentFigure, (add: Add, height: number, color:
   'cable-stay': cableStayFigure,
   'space-needle': spaceNeedleFigure,
   arches: archesFigure,
+  'moonlight-tower': moonlightTowerFigure,
 };

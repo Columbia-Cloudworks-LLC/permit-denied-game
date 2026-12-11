@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLES, vehicleDefinition, validateVehicle } from './definitions';
 import { assemblyMass, createVehicle, CRUSH, detachedRoot, hitVehicle, parkVehicle, partPose, pushMass, runVehicle, stepDetached, stepVehicle } from './runtime';
-import { boxContact, stepVehicleWorld, vehicleLoad, vehicleStats } from './world';
+import { boxContact, stepVehicleWorld, vehicleLoad, vehicleLoadAlong, vehicleLoadBox, vehicleStats } from './world';
 import { createTown } from '../world/town';
 import { createDozer, stepDozer } from './dozer';
 import { ParticlePool } from '../fx/particles';
@@ -184,6 +184,26 @@ describe('modular vehicle contract', () => {
         expect(v.routeStatus).toBe('blocked');
         expect(v.autonomous).toBe(false);
         expect(Math.hypot(v.x - 10, v.y - 10)).toBeLessThan(6);
+    });
+    it('loads only the vehicles along a line, not those beside its midpoint', () => {
+        const t = empty(), onLine = createVehicle('car', 20, 10), beside = createVehicle('car', 15, 18);
+        t.vehicles.push(onLine, beside);
+        for (let i = 0; i < 8; i++)
+            vehicleLoadAlong(t, 10, 10, 30, 10, 20, 1.6, 30, 'mast');
+        const pool = new ParticlePool();
+        for (let i = 0; i < 60; i++) stepVehicleWorld(t, createDozer(2, 2, 0), pool, [], SIM_DT);
+        expect(onLine.status).toBe('wreck');
+        expect(beside.status).not.toBe('wreck');
+    });
+    it('loads only the vehicles inside a box, not those just past its end', () => {
+        const t = empty(), inside = createVehicle('car', 20, 10), past = createVehicle('car', 28, 10);
+        t.vehicles.push(inside, past);
+        for (let i = 0; i < 8; i++)
+            vehicleLoadBox(t, { x: 16, y: 7, w: 8, d: 6 }, 20, 30, 'span');
+        const pool = new ParticlePool();
+        for (let i = 0; i < 60; i++) stepVehicleWorld(t, createDozer(2, 2, 0), pool, [], SIM_DT);
+        expect(inside.status).toBe('wreck');
+        expect(past.status).not.toBe('wreck');
     });
     it('routes downward loads through production damage and retains the wreck', () => {
         const t = empty(), v = createVehicle('car', 10, 10);

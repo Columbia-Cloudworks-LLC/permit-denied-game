@@ -8,6 +8,7 @@ A city plan makes one region's Downtown county (County 6) a real place in miniat
 | `US-NE` | Omaha | `src/world/cityPlans/omaha.ts` | First National Tower (objective), WoodmenLife Tower, Union Station, Joslyn Art Museum, Saint Cecilia Cathedral, the Bob Kerrey Pedestrian Bridge, a riverfront grain elevator |
 | `US-NV` | Las Vegas | `src/world/cityPlans/lasVegas.ts` | The Strat (objective), the Sphere, the Venetian, Caesars Palace, the Bellagio and its fountain lake, the Eiffel Tower, the High Roller, the Luxor pyramid and its sphinx, the Welcome sign |
 | `US-NY` | New York City | `src/world/cityPlans/newYorkCity.ts` | Empire State Tower (objective), Chrysler Spire Tower, One World Tower, Flatiron Wedge, Statue of Liberty |
+| `US-TX` | Austin | `src/world/cityPlans/austin.ts` | Texas State Capitol (objective), UT Tower, Frost Bank Tower, Seaholm Power Plant, the Lady Bird Lake retaining wall, four moonlight towers, and the Congress Avenue bridge with its bats |
 | `US-WA` | Seattle | `src/world/cityPlans/seattle.ts` | Space Needle (objective), Smith Tower, Pike Place Market, the Seattle Great Wheel, the Pacific Science Center arches, the Garden and Glass house, Colman Dock, the aquarium on Pier 59, Pier 54 |
 | `US-WI` | Milwaukee | `src/world/cityPlans/milwaukee.ts` | Milwaukee Art Museum and its wings (objective), Saint Josaphat Basilica, Milwaukee Public Library, Brewers Stadium (an open ballpark on its own superblock, with a diamond and a fan roof), Pabst Theater |
 
@@ -30,6 +31,8 @@ Play one with `?mode=sandbox&region=US-NY&county=6` (or `mode=challenge`). Add `
 | `ballfields` | A baseball diamond painted on the ground as cover patches: a square with home plate in the `home` corner. It goes in the open middle of a ballpark package. |
 | `rails` | Freight lines: a straight track along `y = at` or `x = at`, with `consists` of rail cars parked on it. See [Rail lines](#rail-lines). |
 | `monorails` | Elevated beamways on pylons the dozer can break, each with a train parked on it. See [Monorails](#monorails). |
+| `bridges` | Road bridges the dozer can drop: a stretch of one of the plan's streets over water, with `piers` along it. `bats: true` roosts a colony under the deck. See [Road bridges](#road-bridges). |
+| `bluffs` | Rock bluffs: whole-unit boxes of standing rock in `tiers` terraces, with a talus foot. See [Bluffs](#bluffs). |
 | `ferries` | Ferries moored on the plan's water, each lying along `axis` with its middle at (`x`, `y`). See [Ferries](#ferries). |
 | `canopies` | A vaulted canopy over one stretch of a street. Drawn only: nothing collides with it, and it thins out over the dozer. |
 | `cores` | Circles that are `downtown-core`. Roles fall off with distance from the nearest core, to `borough-edge` at worst. |
@@ -74,9 +77,29 @@ Berth a ferry with one rail half a unit over the edge of a pier the dozer can dr
 
 The world has no elevation. Seattle's hills are likewise told by its low blocks north of Denny Way and east of 7th Avenue. Omaha's climb from the river to the cathedral is told by its bands of streets and what stands in them, not by height.
 
+## Road bridges
+
+A street that crosses water is already a bridge, and an ordinary one cannot be broken. A plan's `bridges` name the ones that can: each takes the street on `at` between `from` and `to` and stands a pier at every entry of `piers`, which cuts the deck into one more span than there are piers. A pier is two `bridge-pier` props (90 hp), one at each kerb half a unit off the pavement, so traffic and the dozer cross freely and the blade reaches a head by grinding along the parapet.
+
+Break either head and the whole pier goes. The span on each side of it lets go: its pavement comes off the road map at once, so traffic stops routing over it, and the deck hangs for 0.9 seconds and then lands. A landed span pays $350 and its cells become open water for good. Props on it are destroyed, vehicles on it are lost at $150 each, lanes over the gap are blocked, and a dozer that rode it down is hauled back onto the nearer standing end at a cost of 18 heat and 24 track. A pier between two fallen spans goes with them. The plan's other crossings are untouched, so the far bank stays reachable.
+
+With `bats`, the first span to let go puts 56 bats to flight from under the whole deck (they weave up and away east, drawn as dark flickering birds) and startles every vehicle within 24 units into a recoil. They fly once.
+
+Austin's Congress Avenue bridge has four piers and five spans. Keep `from` and `to` on the water's edge and on whole units. Tuning is `ROAD_BRIDGE` in `src/sim/roadBridge.ts`; the bats are `src/fx/bats.ts`; parapets and falling decks are drawn by `bridgePieces` (`src/render/cityDecor.ts`); `src/world/austin.test.ts` covers it on the real map.
+
+## Bluffs
+
+A plan's `bluffs` put standing rock on the map: each box becomes a mesa landform of the county's bedrock, `tiers` terraces high (default 2) at 1.1 units a tier, stepping in one cell per tier from a one-cell talus foot. The rock cells are `rock` on the surface grid and block the dozer; the talus is drivable. No lot is cut over a bluff, so keep streets, parks and pins off them, and keep the box on whole units. Austin has three: Shoal Creek and Zilker facing each other across the lake on the west side, and Travis Heights in the south-east.
+
+The world has no elevation, so a bluff is an obstacle and a silhouette, not a slope. Austin's lakefront retaining wall (`bluff-retaining-wall`) is an ordinary two-floor limestone building pinned along the north shore: grinding it down drops its masonry on the lakefront street as rubble.
+
+## Moonlight towers
+
+The `moonlight-tower` package is a [monument](monument-authoring.md): a 24-unit lattice mast on a two-cell footing. While the mast stands (`moonlightLit`), the renderer lays a pool of light 9 units across the ground round it, faint in clear weather and strong under overcast, fog, rain or a storm (`moonlightStrength`), with a flicker once the footing starts to go. Take out 40% of the footing and the lamp goes dark as the mast topples toward the lost wall; it pays $900 on landing, and its `crush` (180) is dealt to every prop, vehicle and ground-floor cell along the line it lands on. A plan may pin the package any number of times; Austin pins four.
+
 ## Landmark packages
 
-City landmarks are ordinary landmark packages in `src/world/landmarkData/`, loaded with the lazy overworld chunk (`landmarkPack.ts`). They are `landmarkOnly`, carry zero zone weights, and list `city-downtown` in `campaign.levels`. A package may set `wallColor` to give the whole building one wall colour in place of the regional paint (the statue's copper green, the Willis Tower's black steel). Tapered and stepped towers are stacked `sections`; a mast or spire is a one-cell section. A section marked `cantilever` may project past the floor below it (the Strat's pod); see [construction authoring](construction-authoring.md#flat-layouts-and-sections). Shapes that cells cannot make are [monuments](monument-authoring.md): a drawn figure on a destructible foundation that comes down when half the foundation's wall is gone. The Statue of Liberty, the Eiffel Tower, the High Roller, the Welcome sign, the Milwaukee Art Museum's wings, the Space Needle, the Great Wheel and the Science Center arches topple; the Bob Kerrey bridge's mast topples and its span then drops into the river pier by pier; the sphinx crumbles, and so does the fan roof of Brewers Stadium; the Sphere rolls.
+City landmarks are ordinary landmark packages in `src/world/landmarkData/`, loaded with the lazy overworld chunk (`landmarkPack.ts`). They are `landmarkOnly`, carry zero zone weights, and list `city-downtown` in `campaign.levels`. A package may set `wallColor` to give the whole building one wall colour in place of the regional paint (the statue's copper green, the Willis Tower's black steel). Tapered and stepped towers are stacked `sections`; a mast or spire is a one-cell section. A section marked `cantilever` may project past the floor below it (the Strat's pod); see [construction authoring](construction-authoring.md#flat-layouts-and-sections). Shapes that cells cannot make are [monuments](monument-authoring.md): a drawn figure on a destructible foundation that comes down when half the foundation's wall is gone. The Statue of Liberty, the Eiffel Tower, the High Roller, the Welcome sign, the Milwaukee Art Museum's wings, the Space Needle, the Great Wheel, the Science Center arches and Austin's moonlight towers topple; the Bob Kerrey bridge's mast topples and its span then drops into the river pier by pier; the sphinx crumbles, and so does the fan roof of Brewers Stadium; the Sphere rolls.
 
 Names are descriptive rather than trademarks where the real one is a brand (`willis-bundle-tower`, `one-world-tower`).
 

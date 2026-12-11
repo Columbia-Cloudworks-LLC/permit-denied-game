@@ -4,7 +4,7 @@ import { applyCellDamage } from '../structure/building';
 import type { MonumentImpact } from '../structure/monument';
 import { cellPresent, type WorldEvent } from '../structure/types';
 import type { Dozer } from '../vehicle/dozer';
-import { vehicleLoad } from '../vehicle/world';
+import { vehicleLoad, vehicleLoadAlong } from '../vehicle/world';
 import type { Town } from '../world/town';
 import { destroyProp } from './assets';
 
@@ -39,6 +39,33 @@ export function applyMonumentImpact(dozer: Dozer, impact: Pick<MonumentImpact, '
   dozer.lastImpact = 0.4;
   events.push({ kind: 'collapse', x: dozer.x, y: dozer.y, z: 0, mag: 1.2 + strength });
   return true;
+}
+
+/**
+ * A toppled figure with a `crush` breaks what it lands across: the props under the line, and the
+ * ground-floor walls of any other building it reaches. Returns the cash those wrecks pay.
+ */
+export function applyMonumentCrush(town: Town, impact: MonumentImpact, particles: ParticlePool, events: WorldEvent[]): number {
+  const { x0, y0, x1, y1, radius } = impact, damage = impact.crush ?? 0, source = impact.building;
+  const length = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (x1 - x0) / length, ny = (y1 - y0) / length;
+  let cash = 0;
+  for (const prop of town.props) {
+    if (prop.broken || distToSegment(prop.x + prop.w / 2, prop.y + prop.d / 2, x0, y0, x1, y1) > radius) continue;
+    cash += destroyProp(town, prop, particles, events, x0, y0);
+  }
+  const minX = Math.min(x0, x1) - radius, maxX = Math.max(x0, x1) + radius, minY = Math.min(y0, y1) - radius, maxY = Math.max(y0, y1) + radius;
+  for (const other of town.buildings) {
+    if (other === source || other.retired) continue;
+    if (maxX < other.x || maxY < other.y || minX > other.x + other.w * other.cellSize || minY > other.y + other.d * other.cellSize) continue;
+    for (const cell of other.cells) {
+      if (cell.floor > 0 || !cellPresent(cell)) continue;
+      const cx = other.x + (cell.gx + 0.5) * other.cellSize, cy = other.y + (cell.gy + 0.5) * other.cellSize;
+      if (distToSegment(cx, cy, x0, y0, x1, y1) > radius) continue;
+      cash += applyCellDamage(other, cell, damage, nx, ny, particles, events);
+    }
+  }
+  vehicleLoadAlong(town, x0, y0, x1, y1, 3, radius, 5, `topple:${source.id}`);
+  return cash;
 }
 
 /**

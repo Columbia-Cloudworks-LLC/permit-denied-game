@@ -1,6 +1,8 @@
 import type { Graphics } from 'pixi.js';
 import { ISO_W, ISO_Z } from '../game/constants';
 import { MONORAIL, monorailPoint, monorailSpanEnds, type MonorailState } from '../sim/monorail';
+import { bridgePoint, ROAD_BRIDGE, type RoadBridgeState } from '../sim/roadBridge';
+import type { WeatherConditionId } from '../world/season';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { ferryLeadingSide } from '../vehicle/ferry';
 import { FERRY } from '../vehicle/runtime';
@@ -167,6 +169,99 @@ export function monorailPieces(state: MonorailState, near: (x: number, y: number
       },
     } });
   }
+  return pieces;
+}
+
+const MOONLIGHT_COLOR = 0xd6e6ff;
+const MOONLIGHT_RINGS = 4;
+
+/**
+ * How strongly a moonlight tower's pool shows on the ground, 0..1. There is no night: the lamps
+ * read as a faint wash under a clear sky and come up as the weather takes the daylight away.
+ */
+export function moonlightStrength(condition: WeatherConditionId): number {
+  switch (condition) {
+    case 'clear': return 0.4;
+    case 'heat': return 0.3;
+    case 'overcast': return 0.65;
+    case 'precip': return 0.75;
+    case 'dust': return 0.85;
+    case 'fog': return 0.9;
+    case 'storm': return 1;
+    default: { const _never: never = condition; return _never; }
+  }
+}
+
+/**
+ * The pool of light a standing moonlight tower throws: flat rings on the ground, brightest at the
+ * foot. `flicker` (0..1) is how far the lamps are into going out, while the tower leans.
+ */
+export function moonlightCommand(x: number, y: number, radius: number, strength: number, flicker: number, time: number): Cmd {
+  const gutter = flicker > 0 ? 0.55 + 0.45 * Math.sin(time * 37) * Math.sin(time * 11) : 1;
+  const alpha = 0.085 * strength * (1 - 0.5 * flicker) * Math.max(0.15, gutter);
+  return {
+    // On the ground and behind everything standing in it.
+    depth: depthKey(x - radius, y - radius, 0),
+    run: g => {
+      for (let k = 0; k < MOONLIGHT_RINGS; k++) drawWorldPoly(g, ring(x, y, 0.025 + k * 0.001, radius * (1 - k / (MOONLIGHT_RINGS + 0.5)), 24), MOONLIGHT_COLOR, alpha);
+    },
+  };
+}
+
+const DECK_CONCRETE = 0xcbc6b8;
+const DECK_ASPHALT = 0x3a3a3c;
+const ARCH_SHADE = 0x4f4b45;
+const PARAPET = { height: 0.6, width: 0.3, chunk: 2.2 } as const;
+
+/**
+ * A road bridge's concrete: a parapet along each kerb of every span that still stands, with the
+ * arch it springs from painted on the face toward the camera, and the deck of a span that has let
+ * go, tipping off its lost pier and going under. A span that is down draws nothing: the water is there.
+ */
+export function bridgePieces(state: RoadBridgeState): DecorPiece[] {
+  const { bridge, half } = state, pieces: DecorPiece[] = [];
+  const p = (along: number, across: number, z: number): Point => ({ ...bridgePoint(bridge, along, across), z });
+  const corners = (a0: number, a1: number, c0: number, c1: number, z0: number, z1: number): [Point, Point, Point, Point] =>
+    bridge.axis === 'x' ? [p(a0, c0, z0), p(a1, c0, z1), p(a1, c1, z1), p(a0, c1, z0)] : [p(a0, c0, z0), p(a0, c1, z0), p(a1, c1, z1), p(a1, c0, z1)];
+  const box = (a0: number, a1: number, c0: number, c1: number) => {
+    const at = bridgePoint(bridge, a0, c0);
+    return bridge.axis === 'x' ? { x: at.x, y: at.y, w: a1 - a0, d: c1 - c0 } : { x: at.x, y: at.y, w: c1 - c0, d: a1 - a0 };
+  };
+  state.spans.forEach((span, k) => {
+    if (span.phase === 'down') return;
+    const length = span.to - span.from;
+    const fall = span.phase === 'falling' ? Math.min(1, span.t / ROAD_BRIDGE.fall) : 0;
+    // The end over the broken pier leads; an end span hinges on its abutment.
+    const lowLost = k > 0 && (k === state.spans.length - 1 || state.piers[k - 1]!.some(head => head.broken)) && state.spans[k - 1]!.phase !== 'up';
+    const highLost = k < state.spans.length - 1 && state.spans[k + 1]!.phase !== 'up';
+    const drop = (lost: boolean) => fall === 0 ? 0 : (lost ? fall * fall : Math.max(0, fall - 0.35) / 0.65);
+    const lift = (share: number) => 1 - (drop(lowLost) + (drop(highLost) - drop(lowLost)) * share);
+    const count = Math.max(1, Math.ceil(length / PARAPET.chunk)), step = length / count;
+    for (let i = 0; i < count; i++) {
+      const a0 = span.from + i * step, a1 = a0 + step, h0 = lift(i / count), h1 = lift((i + 1) / count);
+      if (fall > 0) {
+        // The deck itself, going under: it thins and darkens toward the water as it sinks.
+        const quad = corners(a0, a1, -half, half, 0.32 * h0 + 0.03, 0.32 * h1 + 0.03), far = quad[2];
+        const sunk = 1 - (h0 + h1) / 2;
+        pieces.push({ ...box(a0, a1, -half, half), h: 0.6, cmd: { depth: depthKey(far.x, far.y, 0.3), run: g => slab(g, quad, 0.3 * (1 - sunk), shade(DECK_ASPHALT, 1 - 0.35 * sunk), 1 - 0.55 * sunk * sunk) } });
+      }
+      for (const side of [-1, 1]) {
+        const c0 = side < 0 ? -half - PARAPET.width : half, c1 = c0 + PARAPET.width;
+        const quad = corners(a0, a1, c0, c1, PARAPET.height * h0 + 0.03, PARAPET.height * h1 + 0.03), far = quad[2];
+        const alpha = fall > 0 ? 1 - 0.55 * fall * fall : 1;
+        pieces.push({ ...box(a0, a1, c0, c1), h: PARAPET.height, cmd: {
+          depth: depthKey(far.x, far.y, PARAPET.height) + (side > 0 ? 1 : 0),
+          run: g => {
+            slab(g, quad, PARAPET.height * Math.min(h0, h1), DECK_CONCRETE, alpha);
+            if (side < 0 || fall > 0) return;
+            // The arch under this length of deck, as a dark crescent on the outer face.
+            const rise = (t: number) => PARAPET.height * (0.12 + 0.62 * Math.sin(((a0 - span.from) + step * t) / length * Math.PI));
+            drawWorldPoly(g, [p(a0, c1 + 0.01, 0.03), p(a0, c1 + 0.01, rise(0)), p((a0 + a1) / 2, c1 + 0.01, rise(0.5)), p(a1, c1 + 0.01, rise(1)), p(a1, c1 + 0.01, 0.03)], ARCH_SHADE, 0.85);
+          },
+        } });
+      }
+    }
+  });
   return pieces;
 }
 
