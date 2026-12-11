@@ -111,6 +111,18 @@ export function vehicleLoadAlong(town: Town, x0: number, y0: number, x1: number,
         hitVehicle(v, c);
     }
 }
+/** `vehicleLoad` over a ground box: loads every vehicle part whose position lies inside it. */
+export function vehicleLoadBox(town: Town, box: { x: number; y: number; w: number; d: number }, z: number, impulse: number, source: string): void {
+    for (const v of town.vehicles) {
+        const c: VehicleContact[] = [];
+        for (let i = 0; i < v.parts.length; i++) {
+            const p = partPose(v, i);
+            if (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.d)
+                c.push({ x: p.x, y: p.y, z: Math.min(z, p.z + p.height), nx: 0, ny: 0, nz: -1, impulse, source: `${source}:${i}` });
+        }
+        hitVehicle(v, c);
+    }
+}
 export const vehicleStats = { active: 0, sleeping: 0, detached: 0, contacts: 0 };
 const staticCache = new WeakMap<Town, {
     /** What the hash was built from: site revision, then id, retired and the ground solid counts per building, then id, broken and position per prop. */

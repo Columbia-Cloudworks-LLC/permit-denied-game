@@ -2,7 +2,7 @@ import type { ParticlePool } from '../fx/particles';
 import type { BirdFlush, Prop, WorldEvent } from '../structure/types';
 import type { Dozer } from '../vehicle/dozer';
 import { startleTraffic } from '../vehicle/traffic';
-import { vehicleLoad } from '../vehicle/world';
+import { vehicleLoadBox } from '../vehicle/world';
 import { spawnAsset } from '../world/catalog';
 import { bridgeSpans, type CityPlanBridge } from '../world/cityPlan';
 import type { RoadMeshQuad, RoadNetwork } from '../world/roads';
@@ -169,7 +169,7 @@ function landSpan(town: Town, dozer: Dozer, state: RoadBridgeState, span: RoadBr
     if (state.spans[k]!.phase !== 'down' || state.spans[k + 1]!.phase !== 'down') return;
     for (const head of pair) head.broken = true;
   });
-  vehicleLoad(town, mid.x, mid.y, 1.5, Math.hypot(box.w, box.d) / 2, 8, `bridge:${span.from}`);
+  vehicleLoadBox(town, box, 1.5, 8, `bridge:${span.from}`);
   const sunk = town.vehicles.filter(v => !v.afloat && v !== town.roadCar && inBox(box, v.x, v.y));
   if (sunk.length) {
     const gone = new Set(sunk);
