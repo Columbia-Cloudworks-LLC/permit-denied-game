@@ -56,6 +56,12 @@ export function cropLabel(crop: FieldCropId): string {
       return "WHEAT";
     case "soy":
       return "SOY";
+    case "pineapple":
+      return "PINEAPPLE";
+    case "sugarcane":
+      return "SUGARCANE";
+    case "taro":
+      return "TARO";
     default: {
       const _never: never = crop;
       return _never;
@@ -71,6 +77,12 @@ export function cropFragmentColor(crop: FieldCropId): number {
       return 0xe2c456;
     case "soy":
       return 0x4a8a38;
+    case "pineapple":
+      return 0xe0b23a;
+    case "sugarcane":
+      return 0x8fbf4a;
+    case "taro":
+      return 0x3f8f4a;
     default: {
       const _never: never = crop;
       return _never;

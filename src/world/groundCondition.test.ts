@@ -40,7 +40,7 @@ describe("town season state", () => {
 
 describe("ground state and traction", () => {
   it("covers both kinds of zone", () => {
-    expect(WARM.map((climate) => climate.id)).toEqual(expect.arrayContaining(["sonoran-desert", "mojave-desert", "gulf-subtropical", "tropical", "mediterranean-coast"]));
+    expect(WARM.map((climate) => climate.id)).toEqual(expect.arrayContaining(["sonoran-desert", "mojave-desert", "gulf-subtropical", "tropical-island", "mediterranean-coast"]));
     expect(COLD.map((climate) => climate.id)).toEqual(expect.arrayContaining(["temperate", "great-plains", "alpine", "boreal", "subarctic", "canyonlands"]));
   });
 

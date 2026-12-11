@@ -27,6 +27,8 @@ const MESA_ROCK: Readonly<Record<Bedrock, RockPalette>> = {
   granite: { bands: [0xb09a80, 0xa48c72, 0xbfa98c, 0x988268, 0xb4a086], cap: 0xc8b89c, scree: 0xa8947a },
   limestone: { bands: [0xcabf9e, 0xb8ac8a, 0xd6ccb0, 0xa89c7c], cap: 0xdcd4b8, scree: 0xb8ac90 },
   volcanic: { bands: [0x6a524a, 0x7a6058, 0x58443e, 0x86685c], cap: 0x8a7468, scree: 0x70594e },
+  // Hawaiian basalt: near-black flows with a rusty weathered band.
+  basalt: { bands: [0x3c3836, 0x4a4541, 0x2e2b2a, 0x5a4840, 0x423d3a], cap: 0x56504a, scree: 0x4a4440 },
   alluvium: { bands: [0xc2a57c, 0xb4966c, 0xcdb38c, 0xa88a62], cap: 0xd2bc98, scree: 0xb09a76 },
 };
 const OUTCROP_ROCK: Readonly<Record<Bedrock, RockPalette>> = {

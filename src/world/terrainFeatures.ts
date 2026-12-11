@@ -1,7 +1,8 @@
 import { aabbOverlap, distToSegment, len, orientedRect, pointBounds, pointInAabb, pointInPoly } from "../game/math";
-import { Rng } from "../game/rng";
+import { mixSeed, Rng } from "../game/rng";
 import type { Building, GroundPatch, Lot, Prop } from "../structure/types";
-import type { FieldCropId, FieldState, BiomeProfile } from "./biomes";
+import { TROPICAL_CROPS, type FieldCropId, type FieldState, type BiomeProfile } from "./biomes";
+import type { CityPlanFarm } from "./cityPlan";
 import { permittedFieldStates, standingCrop, type SeasonId } from "./season";
 import { getAsset, spawnAsset } from "./catalog";
 import {
@@ -18,7 +19,7 @@ import {
 import { derivedRoadBoxes, pointOnRoad, type RoadNetwork } from "./roads";
 import { neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
 import { aridLandscape, climateForBiome, type Bedrock, type ClimateEnvelope } from "./climate";
-import { aridLandUse, landformIssues, mesaTierAt, placeLandforms } from "./landforms";
+import { aridLandUse, islandOrchardTree, landformIssues, mesaTierAt, placeLandforms, plantOrchard } from "./landforms";
 
 const FIELD_SALT = 0xf1e1d;
 const EDGE_SALT = 0xed9e;
@@ -130,6 +131,8 @@ export interface FeatureContext {
   climate?: ClimateEnvelope;
   /** Named parks and plazas: landforms stay out of them as they do out of lots. */
   reserved?: readonly { x: number; y: number; w: number; d: number }[];
+  /** Farm blocks a city plan drew: the field ground inside each grows what the plan says. */
+  farms?: readonly CityPlanFarm[];
 }
 
 const LOT_MARGIN = 1.6;
@@ -437,15 +440,42 @@ function featureSurfaceGroup(id: number): readonly number[] | undefined {
   return undefined;
 }
 
-/** A flooded blob becomes water, a field, a wash, or a forest by the surface it started on. Desert field ground is put to dry-country use instead of row crops. */
+/**
+ * A flooded blob becomes water, a field, a wash, or a forest by the surface it started on. Desert
+ * field ground is put to dry-country use instead of row crops, and a tropical island's is planted
+ * to pineapple, cane or taro, or to an orchard of fruit trees.
+ */
 function featureFromBlob(grid: SurfaceGrid, id: number, cells: number[], ctx: FeatureContext, n: number, climate: ClimateEnvelope): TerrainFeature | undefined {
   if (id === SURFACE_ID.water) return waterFromBlob(grid, cells, n);
   if (id === SURFACE_ID.wash) return washFromBlob(grid, cells, n);
   if (id !== SURFACE_ID.field) return forestFromBlob(grid, cells, n);
-  if (!aridLandscape(climate)) return fieldFromBlob(grid, cells, ctx, n);
-  aridLandUse(ctx, climate, cells, openFieldCells(grid, cells, ctx), n);
-  return undefined;
+  if (aridLandscape(climate)) {
+    aridLandUse(ctx, climate, cells, openFieldCells(grid, cells, ctx), n);
+    return undefined;
+  }
+  const farm = planFarmOf(grid, cells, ctx);
+  if (!farm && climate.landscape !== "tropical-island") return fieldFromBlob(grid, cells, ctx, n, climate);
+  const tree = farm ? farm.orchard : islandOrchardTree(ctx, n);
+  if (tree && plantOrchard(ctx, cells, openFieldCells(grid, cells, ctx), n, tree, !!farm)) return undefined;
+  return fieldFromBlob(grid, cells, ctx, n, climate, farm);
 }
+
+/** The plan's farm block a blob of field ground lies in. */
+function planFarmOf(grid: SurfaceGrid, cells: readonly number[], ctx: FeatureContext): CityPlanFarm | undefined {
+  if (!ctx.farms?.length || !cells.length) return undefined;
+  const x = grid.ox + (cells[0]! % grid.cols) + 0.5, y = grid.oy + ((cells[0]! / grid.cols) | 0) + 0.5;
+  return ctx.farms.find((farm) => x >= farm.x && x <= farm.x + farm.w && y >= farm.y && y <= farm.y + farm.d);
+}
+
+/** Tropical crops grow only under the tropical-island climate, and nothing temperate grows there. */
+export function cropsFor(biome: BiomeProfile, climate: Pick<ClimateEnvelope, "landscape">): readonly FieldCropId[] {
+  if (climate.landscape === "tropical-island") return TROPICAL_CROPS;
+  const temperate = biome.crops.filter((crop) => !TROPICAL_CROPS.includes(crop));
+  return temperate.length ? temperate : ["soy"];
+}
+
+/** A tropical field has no winter: it is always young or grown, whatever the calendar says. */
+const TROPICAL_FIELD_STATES: readonly FieldState[] = ["short", "mature", "mature"];
 
 function washFromBlob(grid: SurfaceGrid, cells: number[], n: number): WashFeature | undefined {
   if (cells.length < 8) return undefined;
@@ -552,7 +582,7 @@ function openFieldCells(grid: SurfaceGrid, cells: readonly number[], ctx: Featur
   return open;
 }
 
-function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, n: number): FieldFeature | undefined {
+function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, n: number, climate: ClimateEnvelope, farm?: CityPlanFarm): FieldFeature | undefined {
   if (cells.length < 16) return undefined;
   const open = openFieldCells(grid, cells, ctx);
   if (open.length < 16) return undefined;
@@ -568,7 +598,10 @@ function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, 
   const w = heading === 0 ? width : height;
   const d = heading === 0 ? height : width;
   const rng = new Rng(ctx.seed ^ FIELD_SALT ^ (n * 13));
-  const feature = makeField(cx - w * 0.5, cy - d * 0.5, w, d, heading, rng, ctx.biome, seasonOf(ctx), `field-${n}`);
+  const feature = makeField(cx - w * 0.5, cy - d * 0.5, w, d, heading, rng, ctx.biome, climate, seasonOf(ctx), `field-${n}`);
+  // The field stream's first roll barely moves between neighbouring seeds, so an island draws its crop from a mixed one.
+  if (climate.landscape === "tropical-island") feature.crop = new Rng(mixSeed((ctx.seed ^ FIELD_SALT ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0)).pick(TROPICAL_CROPS);
+  if (farm?.crop) feature.crop = farm.crop;
   feature.mask = fieldMask(grid, ctx, feature, open, { cx, cy, w, d, heading });
   feature.valid = fieldValidCount(feature);
   if (feature.valid < 24) return undefined;
@@ -576,7 +609,8 @@ function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, 
   feature.primary = isPrimaryField(feature);
   const farms = ctx.lots.filter((lot) => lot.identity === "farm");
   const bestLot = nearestFarm(farms, { x: minX, y: minY, w: width, d: height });
-  if (farms.length && !bestLot) return undefined;
+  // A field the plan drew stands wherever it was drawn; a generated one needs a farm within reach.
+  if (farms.length && !bestLot && !farm) return undefined;
   if (bestLot) feature.lotId = bestLot.id;
   if (ctx.biome.id === "agricultural-plain" && feature.primary) seedPrimaryCrop(feature, ctx, rng);
   syncFieldPay(feature);
@@ -692,6 +726,7 @@ function makeField(
   heading: number,
   rng: Rng,
   biome: BiomeProfile,
+  climate: ClimateEnvelope,
   season: SeasonId,
   id: string,
   lotId?: string,
@@ -707,8 +742,8 @@ function makeField(
     w,
     d,
     heading,
-    crop: rng.pick(biome.crops),
-    state: rng.pick(permittedFieldStates(season)),
+    crop: rng.pick(cropsFor(biome, climate)),
+    state: rng.pick(climate.landscape === "tropical-island" ? TROPICAL_FIELD_STATES : permittedFieldStates(season)),
     seed: rng.int(1, 1_000_000),
     lotId,
     cell,

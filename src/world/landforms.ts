@@ -43,6 +43,8 @@ const PLANS: Readonly<Record<Landscape, LandformPlan | undefined>> = {
   prairie: { form: "outcrop", density: 0.9, min: 1, max: 3, maxTier: 1, tierHeight: 0.5, radius: [1.5, 2.4], clusters: 0.4, loners: 1.2, flora: 0 },
   alpine: { form: "outcrop", density: 2.2, min: 2, max: 5, maxTier: 2, tierHeight: 0.85, radius: [1.8, 3.2], clusters: 3.5, loners: 4, flora: 0 },
   subtropical: { form: "outcrop", density: 0, min: 0, max: 0, maxTier: 1, tierHeight: 0.5, radius: [1, 1], clusters: 0, loners: 0, flora: 8 },
+  // Basalt crags and loose lava rock under a thick cover of palms, banyans and flowering shrubs.
+  "tropical-island": { form: "outcrop", density: 1.4, min: 1, max: 4, maxTier: 2, tierHeight: 0.9, radius: [1.8, 3], clusters: 1.6, loners: 2.4, flora: 22 },
   forest: undefined,
   boreal: undefined,
 };
@@ -59,7 +61,11 @@ const ARID_FLORA: Partial<Record<ClimateId, Weighted>> = {
 };
 const ARID_FALLBACK: Weighted = [["creosote-bush", 3], ["sagebrush", 3]];
 const COAST_FLORA: Weighted = [["sabal-palm", 3], ["palmetto-scrub", 4], ["desert-palm", 1]];
-const TALL_FLORA = new Set(["saguaro-cactus", "joshua-tree", "sabal-palm", "desert-palm", "mesquite"]);
+/** A volcanic island: coconut palms and flowering shrubs everywhere, the odd banyan. */
+const ISLAND_FLORA: Weighted = [["coconut-palm", 5], ["hibiscus", 3], ["ti-plant", 3], ["plumeria", 2], ["naupaka", 2], ["banyan", 0.6]];
+/** What stands on an island's beaches and verges: boards, canoes, torches and stands. */
+const ISLAND_DRESS: Weighted = [["surfboard-rack", 3], ["outrigger-canoe", 2], ["tiki-torch", 3], ["shave-ice-stand", 1], ["fruit-stand", 1.4]];
+const TALL_FLORA = new Set(["saguaro-cactus", "joshua-tree", "sabal-palm", "desert-palm", "mesquite", "coconut-palm", "banyan", "plumeria", "surfboard-rack", "outrigger-canoe", "shave-ice-stand", "fruit-stand"]);
 
 type LandUse = "rangeland" | "orchard" | "solar";
 const LAND_USE: Partial<Record<ClimateId, Readonly<Record<LandUse, number>>>> = {
@@ -70,6 +76,26 @@ const LAND_USE: Partial<Record<ClimateId, Readonly<Record<LandUse, number>>>> = 
   "great-basin": { rangeland: 5, orchard: 0, solar: 2 },
 };
 const LAND_USE_FALLBACK: Readonly<Record<LandUse, number>> = { rangeland: 3, orchard: 1, solar: 2 };
+
+const ORCHARD_SALT = 0x0c4a2d;
+/** What a tropical island's farm blocks are planted to when they are orchards, one kind to a block. */
+const ISLAND_ORCHARDS: Weighted = [["banana-plant", 3], ["papaya-tree", 3], ["coffee-shrub", 2], ["mango-tree", 2], ["macadamia-tree", 1.5]];
+export const ISLAND_ORCHARD_TREES: readonly string[] = ISLAND_ORCHARDS.map(([id]) => id);
+/** Share of an island's farm blocks planted to fruit trees; the rest grow pineapple, cane or taro. */
+const ISLAND_ORCHARD_SHARE = 0.4;
+/** Spacing of each orchard tree, in the row and between rows. */
+const ORCHARD_PITCH: Readonly<Record<string, readonly [number, number]>> = {
+  "banana-plant": [2.2, 2.8],
+  "papaya-tree": [2.2, 2.8],
+  "coffee-shrub": [1.7, 2.4],
+  "mango-tree": [3.4, 3.6],
+  "macadamia-tree": [3, 3.2],
+};
+const ORCHARD_PITCH_DEFAULT: readonly [number, number] = [2.6, 2.8];
+/** Bare ground kept between an orchard's outer trees and the edge of its block. */
+const ORCHARD_HEADLAND = 1.2;
+/** Trees in one generated orchard block, and in one a city plan draws. */
+const ORCHARD_TREES = { generated: 24, authored: 40 } as const;
 
 /** Ground a landform may never cover, nor crowd. */
 const BLOCKING: ReadonlySet<number> = new Set([
@@ -363,7 +389,8 @@ function randomPoint(land: Land): { x: number; y: number } {
 /** Boulder clusters (one fixed boulder with loose rock around it) and scattered loners. */
 function scatterRocks(land: Land, plan: LandformPlan, climate: ClimateEnvelope, area: number): void {
   const { rng } = land;
-  const stone = climate.geography.bedrock === "sandstone" ? "sandstone" : "granite";
+  const bedrock = climate.geography.bedrock;
+  const stone = bedrock === "sandstone" ? "sandstone" : bedrock === "basalt" ? "basalt" : "granite";
   const clusters = Math.round(area * plan.clusters);
   for (let n = 0, tries = 0; n < clusters && tries < clusters * 8; tries++) {
     const at = randomPoint(land);
@@ -450,7 +477,38 @@ export function placeLandforms(ctx: FeatureContext, features: TerrainFeature[], 
     scatterFlora(land, ARID_FLORA[climate.id] ?? ARID_FALLBACK, Math.round(area * plan.flora));
   } else if (climate.landscape === "subtropical") {
     scatterFlora(land, COAST_FLORA, Math.round(area * plan.flora));
+  } else if (climate.landscape === "tropical-island") {
+    scatterFlora(land, ISLAND_FLORA, Math.round(area * plan.flora));
+    scatterFlora(land, ISLAND_DRESS, Math.round(area * 3));
+    plantPalmGroves(land, area);
   }
+}
+
+/** Coconut groves: per 10,000 cells, palms in each, how far they spread, and the most one map stands. */
+export const PALM_GROVES = { density: 40, palms: [3, 7], spread: 4.2, cap: 420 } as const;
+
+/**
+ * An island is palms before it is anything else: loose groves on every piece of open ground, on top of
+ * the scattered flora. They are the island's skyline, so they stand outside the dressing budget, as an
+ * authored orchard does.
+ */
+function plantPalmGroves(land: Land, area: number): void {
+  const { rng, ctx } = land;
+  if (!speciesCompatible(ctx.biome, "coconut-palm")) return;
+  const spare = land.budget, before = ctx.props.length, groves = Math.round(area * PALM_GROVES.density);
+  land.budget = PALM_GROVES.cap;
+  for (let n = 0, tries = 0; n < groves && tries < groves * 6 && land.budget > 0; tries++) {
+    const at = randomPoint(land);
+    if (!plant(land, "coconut-palm", at.x, at.y, 2)) continue;
+    n++;
+    for (let k = rng.int(PALM_GROVES.palms[0], PALM_GROVES.palms[1]) - 1; k > 0; k--) {
+      const angle = rng.range(0, 6.28), out = rng.range(1.5, PALM_GROVES.spread);
+      // The grove's own palms may stand a cell nearer a street or a wall than its first.
+      plant(land, "coconut-palm", at.x + Math.cos(angle) * out, at.y + Math.sin(angle) * out, 1);
+    }
+  }
+  ctx.propBudget += ctx.props.length - before;
+  land.budget = spare;
 }
 
 type Point = { x: number; y: number };
@@ -527,6 +585,78 @@ export function aridLandUse(ctx: FeatureContext, climate: ClimateEnvelope, cells
 /** The irrigation furrow run beside one orchard row. */
 function furrow(first: Point, last: Point, seed: number): GroundPatch {
   return { x: first.x - 1, y: first.y + 0.95, w: last.x - first.x + 2, d: 0.5, heading: 0, cover: "field-tilled", seed, z: 0.014 };
+}
+
+/** The orchard tree an island farm block is planted to, by seed, or undefined when the block grows a row crop. */
+export function islandOrchardTree(ctx: FeatureContext, n: number): string | undefined {
+  const rng = new Rng(mixSeed((ctx.seed ^ ORCHARD_SALT ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0));
+  return rng.chance(ISLAND_ORCHARD_SHARE) ? pickWeighted(ISLAND_ORCHARDS, rng) : undefined;
+}
+
+/**
+ * Plant one block of field ground as an orchard of a single kind of tree: straight rows down the
+ * block's long side at the tree's own spacing, centred so the bare headland is even all round, and
+ * a mulched drip line under every row. The block's ground turns to bare soil. `authored` is a
+ * block a city plan drew: it is planted in full, on top of the map's dressing budget.
+ * Returns false, having changed nothing, where fewer than four trees fit.
+ */
+export function plantOrchard(ctx: FeatureContext, cells: readonly number[], open: readonly Point[], n: number, tree: string, authored = false): boolean {
+  if (open.length < 24) return false;
+  const grid = ctx.surface;
+  const rng = new Rng(mixSeed((ctx.seed ^ ORCHARD_SALT ^ Math.imul(n + 7, 0x85ebca6b)) >>> 0));
+  const def = getAsset(tree);
+  const occupied = new Set(open.map((p) => `${Math.floor(p.x)}:${Math.floor(p.y)}`));
+  const inBlock = (x: number, y: number): boolean => occupied.has(`${Math.floor(x)}:${Math.floor(y)}`);
+  // A hair inside the headland, so a row standing exactly on it is kept.
+  const edge = ORCHARD_HEADLAND - 0.05;
+  const fits = (x: number, y: number): boolean =>
+    inBlock(x, y) && inBlock(x - edge, y) && inBlock(x + edge, y) && inBlock(x, y - edge) && inBlock(x, y + edge) &&
+    len(x - ctx.spawnX, y - ctx.spawnY) > SPAWN_KEEP && len(x - ctx.roadSpawnX, y - ctx.roadSpawnY) > SPAWN_KEEP &&
+    !ctx.props.some((p) => aabbOverlap(x - def.footprint.w * 0.5, y - def.footprint.d * 0.5, def.footprint.w, def.footprint.d, p.x, p.y, p.w, p.d));
+  const x0 = Math.min(...open.map((p) => p.x)) - 0.5, x1 = Math.max(...open.map((p) => p.x)) + 0.5;
+  const y0 = Math.min(...open.map((p) => p.y)) - 0.5, y1 = Math.max(...open.map((p) => p.y)) + 0.5;
+  // Rows run down the long side; `at` turns (along the row, across the rows) into a world point.
+  const upright = y1 - y0 > x1 - x0;
+  const long = upright ? y1 - y0 : x1 - x0, short = upright ? x1 - x0 : y1 - y0;
+  const at = (along: number, across: number): Point => (upright ? { x: x0 + across, y: y0 + along } : { x: x0 + along, y: y0 + across });
+  const layout = (scale: number): Point[][] => {
+    const [inRow, between] = (ORCHARD_PITCH[tree] ?? ORCHARD_PITCH_DEFAULT).map((pitch) => pitch * scale) as [number, number];
+    const perRow = Math.floor((long - ORCHARD_HEADLAND * 2) / inRow) + 1;
+    const rowCount = Math.floor((short - ORCHARD_HEADLAND * 2) / between) + 1;
+    const rows: Point[][] = [];
+    for (let r = 0; r < rowCount; r++) {
+      const row: Point[] = [];
+      for (let k = 0; k < perRow; k++) {
+        const site = at((long - (perRow - 1) * inRow) * 0.5 + k * inRow, (short - (rowCount - 1) * between) * 0.5 + r * between);
+        if (fits(site.x, site.y)) row.push(site);
+      }
+      if (row.length) rows.push(row);
+    }
+    return rows;
+  };
+  const cap = authored ? ORCHARD_TREES.authored : Math.min(ORCHARD_TREES.generated, Math.floor((ctx.propBudget - ctx.props.length) * 0.5));
+  let rows = layout(1);
+  // Too many trees for the block's share: open the whole grid out evenly instead of stopping part-way down it.
+  for (let pass = 0; pass < 3 && rows.flat().length > cap && cap >= 4; pass++) rows = layout(Math.sqrt(rows.flat().length / cap) * (1 + pass * 0.12));
+  if (cap < 4 || rows.flat().length < 4) return false;
+  for (const i of cells) if (grid.surface[i] === SURFACE_ID.field) grid.surface[i] = SURFACE_ID.dirt;
+  let planted = 0;
+  for (const row of rows) {
+    const kept = row.slice(0, cap - planted);
+    for (const site of kept) ctx.props.push(spawnAsset(tree, site.x - def.footprint.w * 0.5, site.y - def.footprint.d * 0.5, rng.range(-0.3, 0.3), rng.int(0, def.variants - 1)));
+    planted += kept.length;
+    if (kept.length >= 2) ctx.ground.push(dripLine(kept[0]!, kept[kept.length - 1]!, upright, rng.int(1, 1_000_000)));
+  }
+  if (authored) ctx.propBudget += planted;
+  return true;
+}
+
+/** The mulched strip and drip line under one orchard row, from its first tree to its last. */
+function dripLine(first: Point, last: Point, upright: boolean, seed: number): GroundPatch {
+  const half = 0.36, over = 0.7;
+  const x = upright ? first.x - half : first.x - over, y = upright ? first.y - over : first.y - half;
+  const w = upright ? half * 2 : last.x - first.x + over * 2, d = upright ? last.y - first.y + over * 2 : half * 2;
+  return { x, y, w, d, heading: 0, cover: "field-tilled", seed, z: 0.014, poly: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + d }, { x, y: y + d }] };
 }
 
 /**

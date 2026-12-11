@@ -33,8 +33,9 @@ export function generateCampaignLayout(level: CampaignLevelDef, seed: number, en
     climate: environment?.climate,
     regional: environment?.regional,
   };
-  if (level.generation.topology === 'estate') return generateEstateLayout(level, seed, resolved);
-  return generateRuralLayout('d30', seed, level.generation.topology, level, resolved);
+  // An authored capitol district stands its own mansion where its plan pins it; the estate site is the generic one.
+  if (level.generation.topology === 'estate' && !resolved.regional?.cityPlan) return generateEstateLayout(level, seed, resolved);
+  return generateRuralLayout('d30', seed, level.generation.topology === 'estate' ? 'loop' : level.generation.topology, level, resolved);
 }
 
 function generateEstateLayout(level: CampaignLevelDef, seed: number, environment: LayoutEnvironment): RuralLayout {

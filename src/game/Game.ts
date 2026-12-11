@@ -577,7 +577,7 @@ class Game {
     this.town.traffic = createTraffic(this.town, trafficConfigFor(this.town));
     const level = CAMPAIGN_LEVELS.find(entry => entry.id === this.town.campaignLevel);
     if (!level) return;
-    const profile = authorityProfile(level.index, { metro: !!this.town.cityDecor, challenge: this.rules.kind === "challenge" });
+    const profile = authorityProfile(level.index, { metro: !!this.town.cityDecor && level.id === "city-downtown", challenge: this.rules.kind === "challenge" });
     this.town.authority = createAuthority(this.town, profile);
   }
 

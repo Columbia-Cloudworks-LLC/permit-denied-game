@@ -1,6 +1,6 @@
 # City plans
 
-A city plan makes one region's Downtown county (County 6) a real place in miniature. The plan is authored geography: coastline, street grid, parks, and where each landmark stands. The town generator does everything else. It cuts lots along the plan's streets, fills them with the ordinary City Downtown buildings under the usual composition rules, and dresses them. The same county always builds the same city.
+A city plan makes one region's Downtown county (County 6) a real place in miniature; a region can also author a plan for each of its seven counties. The plan is authored geography: coastline, street grid, parks, and where each landmark stands. The town generator does everything else. It cuts lots along the plan's streets, fills them with the ordinary City Downtown buildings under the usual composition rules, and dresses them. The same county always builds the same city.
 
 | Region | City | Plan | Landmarks |
 | --- | --- | --- | --- |
@@ -33,6 +33,8 @@ Play one with `?mode=sandbox&region=US-NY&county=6` (or `mode=challenge`). Add `
 | `monorails` | Elevated beamways on pylons the dozer can break, each with a train parked on it. See [Monorails](#monorails). |
 | `bridges` | Road bridges the dozer can drop: a stretch of one of the plan's streets over water, with `piers` along it. `bats: true` roosts a colony under the deck. See [Road bridges](#road-bridges). |
 | `bluffs` | Rock bluffs: whole-unit boxes of standing rock in `tiers` terraces, with a talus foot. See [Bluffs](#bluffs). |
+| `woods` | Stands of woods: whole-unit boxes of forest ground, drawn in the biome's canopy (jungle on a tropical island). The outer ring is open understory and the rest is forest core, which nothing drives through. Parks, bluffs, water and rail beds inside a box keep their own ground, and the generator clears the trees back from streets, kept lots and buildings. Keep props and set pieces out of them. |
+| `farms` | Farmed blocks of the open ground. Each grows one row crop the dozer mows for cash (`crop`: `pineapple`, `sugarcane` or `taro` on a tropical island) or an orchard of one catalog tree in rows (`orchard`: `banana-plant`, `papaya-tree`, `mango-tree`, `coffee-shrub`, `macadamia-tree`). A block is stamped after the streets and lots, on ground that is still open, so it never moves a building; parks, woods, bluffs, sand, water and rail beds inside it keep their own ground. Orchard trees stand on top of the dressing budget, up to 40 a block. Keep blocks two units apart and off the plan's props. |
 | `ferries` | Ferries moored on the plan's water, each lying along `axis` with its middle at (`x`, `y`). See [Ferries](#ferries). |
 | `canopies` | A vaulted canopy over one stretch of a street. Drawn only: nothing collides with it, and it thins out over the dozer. |
 | `cores` | Circles that are `downtown-core`. Roles fall off with distance from the nearest core, to `borough-edge` at worst. |
@@ -93,6 +95,38 @@ A plan's `bluffs` put standing rock on the map: each box becomes a mesa landform
 
 The world has no elevation, so a bluff is an obstacle and a silhouette, not a slope. Austin's lakefront retaining wall (`bluff-retaining-wall`) is an ordinary two-floor limestone building pinned along the north shore: grinding it down drops its masonry on the lakefront street as rubble.
 
+## County plans
+
+`COUNTY_PLANS` in `cityPlans/index.ts` maps a region to a plan per county index, and `cityPlanFor` reads it before `CITY_PLANS`. Hawaiʻi authors all seven (`cityPlans/hawaii.ts`):
+
+| County | Level | Place | Set pieces |
+| --- | --- | --- | --- |
+| 1 | County | Hanalei Valley, Kauaʻi | Loʻi dike gates flood Loʻi Lane with mud; the Hanalei Bridge (a road bridge) cuts the valley crossing |
+| 2 | Village | Kalapana, Hawaiʻi Island | Lava crusts and basalt crags vent steam and drop boulders on the coast road |
+| 3 | Township | Kahului Harbor & Puʻunēnē Mill, Maui | The mill stack (a monument) topples; molasses tanks slick the yard and street; fuel tanks explode |
+| 4 | Suburb | Kailua & Lanikai, Oʻahu | Deep beach sand drags off the pavement; a fallen pavilion scatters burning torches |
+| 5 | City Borough | Waikīkī & Diamond Head, Oʻahu | The Ala Wai canal wall and a pool deck flood two avenues; the crater-rim station drops scree |
+| 6 | City Downtown | Honolulu, Oʻahu | Aloha Tower (a monument) topples; a broken mooring sends the barge into the seawall |
+| 7 | Governor's Mansion | Washington Place & ʻIolani Palace | The Capitol's reflecting pools flood the mall; Washington Place's roof rides on its lanai columns |
+
+A county plan plays on that county's own campaign level: lots take the level's parcel sizes and roles, the fill is the level's ordinary buildings, and pinned lots and parks take the level's civic band (`PLAN_HEART` in `rural.ts`). A capitol with a plan goes through the same generator as the others in place of the estate site, so its first landmark is the mansion. The county is named for its plan; the capitol's atlas button keeps the capitol city's name. Only a Downtown plan counts as a metropolis for the authority response (`metroPlanFor`). Landmark packages for a county plan list that county's level in `campaign.levels`.
+
+## Plan props
+
+`props` stands catalog assets at fixed points (the point is the prop's centre): beach racks, canoes, cranes, a fuel farm, a seawall. The town adds them after generation, so they are not subject to the lot dressing budget, and lots stay `1.2` units off each one (`boxOnPlanFixture`). Keep them off the pavement and out of the water.
+
+## Set pieces
+
+`gimmicks` are one-shot set pieces (`CityPlanGimmick`, `src/sim/planGimmick.ts`). Each fires the first time any of its `triggers` (plan props stood for it) is broken, or when the pinned landmark at index `landmark` comes down, and pays `PLAN_GIMMICK.bonus`. Its effects, each optional:
+
+- `flood`: a fluid (`mud`, `water`, `molasses`) spreads over a box of ground in `PLAN_GIMMICK.rise` seconds and stays. It adds drag to the dozer and to every ground vehicle in it (`PLAN_GIMMICK.drag`, per second at full depth), so it slows response units as well. The renderer draws it as a sheet on the ground (`floodCommand`).
+- `boulders`: a `lava-boulder` lands at each point, breaks the props under it, and stays as an obstacle.
+- `fires`: burning fuel on the ground at each point (`lightGroundFire`), which lights timber like any other pool fire.
+- `steam`: a vent at the trigger, with a short fire and engine heat for a dozer within `PLAN_GIMMICK.scald`.
+- `castOff`: parts the lines of the plan's ferry at that index and sends it along a direction, to ground on whatever shore is that way.
+
+The same module holds ground drag for a beach biome's deep sand: `BiomeProfile.softSand` (0 to 1) times `PLAN_GIMMICK.sand`, on `sand` cells off the pavement. `talus` is a plan ground: drivable dark rock, used for lava fields and black sand.
+
 ## Moonlight towers
 
 The `moonlight-tower` package is a [monument](monument-authoring.md): a 24-unit lattice mast on a two-cell footing. While the mast stands (`moonlightLit`), the renderer lays a pool of light 9 units across the ground round it, faint in clear weather and strong under overcast, fog, rain or a storm (`moonlightStrength`), with a flicker once the footing starts to go. Take out 40% of the footing and the lamp goes dark as the mast topples toward the lost wall; it pays $900 on landing, and its `crush` (180) is dealt to every prop, vehicle and ground-floor cell along the line it lands on. A plan may pin the package any number of times; Austin pins four.
@@ -111,4 +145,4 @@ Names are descriptive rather than trademarks where the real one is a brand (`wil
 4. Run `npx vitest run src/world/cityPlan.test.ts src/world/landmarkPack.test.ts src/world/atlas.test.ts`. The city test builds every planned county and checks that each landmark stands exactly where pinned, the fill is a legal Downtown mix, nothing stands in water, on a street or in a park, and the spawn can reach every street.
 5. Play it. A map that reads half empty needs a higher `fillCount` or less land; a generation error naming the composition needs a lower one or more street frontage. Downtown fill runs to twenty floors and more, so a landmark hotel shorter than that disappears among it, and a drawn figure with fill on its south-east side is hidden from the camera: give it `clear`, and `view` if the fill is across a street.
 
-One city per region, and only County 6. Counties 1 to 5 and the capitol are unchanged.
+One city per region in `CITY_PLANS`, on County 6. A region that authors more than its Downtown lists a plan per county index in `COUNTY_PLANS` (see [County plans](#county-plans)); every other region's Counties 1 to 5 and capitol are unchanged.

@@ -17,6 +17,7 @@ import {
   FIELD_TRACK_RADIUS,
   FIELD_TRACK_SEP,
   FIELD_VALUE_CAP,
+  cropFragmentColor,
   cropLabel,
   fieldCellWorld,
   fieldChurnSpan,
@@ -28,10 +29,11 @@ import {
   payFieldDamage,
   undevelopedFieldShare,
 } from "./fields";
-import { churnFieldAt, type FieldFeature } from "./terrainFeatures";
+import { churnFieldAt, cropsFor, type FieldFeature } from "./terrainFeatures";
+import { ISLAND_ORCHARD_TREES } from "./landforms";
 import { SURFACE_ID, surfaceAt } from "./terrain";
 import { campaignLevelById } from "../game/campaign";
-import { BIOME_PROFILES } from "./biomes";
+import { BIOME_PROFILES, TROPICAL_CROPS } from "./biomes";
 import { CLIMATES } from "./climate";
 import type { TopologyFamily } from "./rural";
 import type { Lot } from "../structure/types";
@@ -245,11 +247,49 @@ describe("climate-gated farmland", () => {
     }
   });
 
+  it("grows pineapple, cane and taro only under the tropical-island climate, and nothing temperate there", () => {
+    for (const biome of Object.values(BIOME_PROFILES)) {
+      for (const climate of Object.values(CLIMATES)) {
+        const crops = cropsFor(biome, climate);
+        expect(crops.length).toBeGreaterThan(0);
+        expect(crops.every((crop) => TROPICAL_CROPS.includes(crop)), `${biome.id} in ${climate.label}`).toBe(climate.landscape === "tropical-island");
+      }
+    }
+    expect(Object.values(CLIMATES).filter((climate) => climate.landscape === "tropical-island").map((climate) => climate.biome)).toEqual(["tropical-island"]);
+    expect([...TROPICAL_CROPS]).toEqual(["pineapple", "sugarcane", "taro"]);
+    expect(TROPICAL_CROPS.map(cropLabel)).toEqual(["PINEAPPLE", "SUGARCANE", "TARO"]);
+    expect(new Set(TROPICAL_CROPS.map(cropFragmentColor)).size).toBe(3);
+
+    const seen = new Set<string>();
+    let trees = 0;
+    for (const seed of [3, 19, 42, 77]) {
+      for (const season of ["summer", "winter"] as const) {
+        const town = createTown({ district: "d30", seed, season, campaign: campaignLevelById("county"), biome: BIOME_PROFILES["tropical-island"], climate: CLIMATES["tropical-island"] });
+        for (const field of town.features.filter((f): f is FieldFeature => f.kind === "field")) {
+          expect(TROPICAL_CROPS).toContain(field.crop);
+          // No winter on the island: every field stands, and standing crop pays.
+          expect(["short", "mature"]).toContain(field.state);
+          expect(field.value).toBeGreaterThan(0);
+          seen.add(field.crop);
+          const cell = firstCropCell(field);
+          const mown = churnFieldAt(field, cell.x, cell.y, 1.2, CHURN_SWATH);
+          expect(mown).toBeGreaterThan(0);
+          payFieldDamage(field, mown);
+          expect(field.paid).toBeGreaterThan(0);
+        }
+        trees += town.props.filter((p) => ISLAND_ORCHARD_TREES.includes(p.assetId)).length;
+        expect(town.props.some((p) => p.assetId === "citrus-tree" || p.assetId === "solar-panel" || p.assetId === "windpump")).toBe(false);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(0);
+    expect(trees).toBeGreaterThan(0);
+  });
+
   it("keeps corn, wheat and soy on the plains", () => {
     const town = createTown({ district: "d30", seed: 19, campaign: campaignLevelById("county"), biome: BIOME_PROFILES["agricultural-plain"] });
     const fields = town.features.filter((f): f is FieldFeature => f.kind === "field");
     expect(fields.length).toBeGreaterThan(0);
     for (const field of fields) expect(["corn", "wheat", "soy"]).toContain(field.crop);
-    expect(town.props.some((p) => p.assetId === "solar-panel" || p.assetId === "windpump" || p.assetId === "citrus-tree")).toBe(false);
+    expect(town.props.some((p) => p.assetId === "solar-panel" || p.assetId === "windpump" || p.assetId === "citrus-tree" || ISLAND_ORCHARD_TREES.includes(p.assetId))).toBe(false);
   });
 });

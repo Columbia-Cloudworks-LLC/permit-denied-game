@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "valley-rice-mill",
+  "label": "HARAGUCHI RICE MILL",
+  "w": 10,
+  "d": 7,
+  "floors": 2,
+  "kind": "industrial",
+  "construction": "timber-house",
+  "roof": "gable",
+  "theme": "warehouse",
+  "windowStride": 2,
+  "wallColor": 8163179,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["rice-mill","landmark"],"form":["plantation-mill","single-wall"],"construction":["timber","corrugated-roof"],"style":["plantation-vernacular"],"scale":["farmstead"]},
+  "campaign": {"levels":{"county":1},"landmarkOnly":true,"urbanBands":["rural","village-main-street","suburban"]},
+  "partitions": false,
+  "connections": [],
+  "roofAxis": "x",
+  "sections": [
+    {"id":"mill","role":"mill-floor","x":0,"y":0,"w":10,"d":7,"floor":0,"floors":1,"layout":"works.layout.json"},
+    {"id":"loft","role":"loft","x":0,"y":0,"w":10,"d":7,"floor":1,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"loading"}
+  ],
+  "facadeDetails": [
+    {"id":"mill-door","kind":"roll-up-door","floor":0,"gx":4,"gy":6,"side":"south","width":2},
+    {"id":"name","kind":"signboard","floor":1,"gx":3,"gy":6,"side":"south","width":4,"text":"RICE MILL","faceColor":7028526,"trimColor":4860960,"textColor":15327172}
+  ]
+}

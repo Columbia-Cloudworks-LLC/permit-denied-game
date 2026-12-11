@@ -126,11 +126,17 @@ export function drawTerrainFeatures(g: Graphics, features: readonly TerrainFeatu
   }
 }
 
-interface CropRowStyle { top: number; left: number; right: number; h: number; thick: number }
+interface CropRowStyle { top: number; left: number; right: number; h: number; thick: number; soil?: number; fruit?: CropPalette["fruit"] }
 /** Growth stage as rows read on screen; autumn turns a mature crop to its harvest colour. */
 type CropStage = "harvest" | "mature" | "short" | "bare";
 /** Side colours and thickness come in [grown, young] pairs; a harvest crop counts as grown. */
-interface CropPalette { top: Record<CropStage, number>; h: Record<CropStage, number>; left: [number, number]; right: [number, number]; thick: [number, number] }
+interface CropPalette {
+  top: Record<CropStage, number>; h: Record<CropStage, number>; left: [number, number]; right: [number, number]; thick: [number, number];
+  /** Bare soil showing between the rows, laid under each one. */
+  soil?: number;
+  /** Fruit standing out of a grown row, one every `pitch` along it. */
+  fruit?: { top: number; left: number; right: number; size: number; h: number; pitch: number };
+}
 
 const CROP_PALETTES: Record<FieldCropId, CropPalette> = {
   corn: {
@@ -148,6 +154,27 @@ const CROP_PALETTES: Record<FieldCropId, CropPalette> = {
     h: { harvest: 0.24, mature: 0.18, short: 0.1, bare: 0.04 },
     left: [0x1e401c, 0x303016], right: [0x2e5a28, 0x3e3c1c], thick: [0.18, 0.14],
   },
+  // Low spiky grey-green rosettes in beds on red volcanic soil, a golden fruit on each grown plant.
+  pineapple: {
+    top: { harvest: 0x93a877, mature: 0x86a07c, short: 0x7c9a74, bare: 0x8a4a30 },
+    h: { harvest: 0.16, mature: 0.15, short: 0.09, bare: 0.04 },
+    left: [0x46584a, 0x3e4c3c], right: [0x627a62, 0x56684e], thick: [0.36, 0.26],
+    soil: 0x8c3f26,
+    fruit: { top: 0xe8b83a, left: 0x9a6a14, right: 0xc8922a, size: 0.17, h: 0.2, pitch: 1.1 },
+  },
+  // Dense cane, taller than corn, pale tassels over it when it is ready to cut.
+  sugarcane: {
+    top: { harvest: 0xbfc98a, mature: 0x7fbf4a, short: 0x6aa844, bare: 0x7a5430 },
+    h: { harvest: 0.66, mature: 0.6, short: 0.26, bare: 0.04 },
+    left: [0x3a6a24, 0x345a22], right: [0x57903a, 0x4a7a30], thick: [0.5, 0.3],
+  },
+  // Dryland kalo: broad heart-shaped leaves, low and deep green.
+  taro: {
+    top: { harvest: 0x4c9a56, mature: 0x3f8f4a, short: 0x4a9a52, bare: 0x5a4028 },
+    h: { harvest: 0.22, mature: 0.22, short: 0.12, bare: 0.04 },
+    left: [0x1c4a26, 0x224c28], right: [0x2c6c38, 0x306a38], thick: [0.46, 0.3],
+    soil: 0x4e3826,
+  },
 };
 
 const WINTER_ROW_HEIGHT: Record<FieldFeature["state"], number> = { mature: 0.12, stubble: 0.12, short: 0.08, tilled: 0.04 };
@@ -159,7 +186,10 @@ function cropRowStyle(feature: FieldFeature, condition: GroundCondition, season:
   const stage = cropStage(feature, season);
   const palette = CROP_PALETTES[feature.crop];
   const grown = stage === "harvest" || stage === "mature" ? 0 : 1;
-  return { top: palette.top[stage], left: palette.left[grown], right: palette.right[grown], h: palette.h[stage], thick: palette.thick[grown] };
+  return {
+    top: palette.top[stage], left: palette.left[grown], right: palette.right[grown], h: palette.h[stage], thick: palette.thick[grown],
+    soil: palette.soil, fruit: grown === 0 ? palette.fruit : undefined,
+  };
 }
 
 function cropStage(feature: FieldFeature, season: SeasonId): CropStage {
@@ -173,6 +203,11 @@ function drawFieldCrops(g: Graphics, feature: FieldFeature, condition: GroundCon
   const gap = Math.max(0.9, Math.min(1.2, feature.cell * 1.4));
   const stride = feature.rows > 7 ? 2 : 1;
   const live = (i: number): boolean => (!feature.mask || !!feature.mask[i]) && !feature.churn[i];
+  const width = Math.min(style.thick, gap * 0.72);
+  const fx = Math.cos(feature.heading), fy = Math.sin(feature.heading);
+  const soil = style.soil;
+  // Every bed first, so no bed is painted over the row standing in front of it.
+  if (soil !== undefined) forEachFieldRun(feature, stride, live, (_run, _row, span, center) => drawOrientedGround(g, center.x, center.y, feature.heading, span, feature.cell * stride, soil, 0.9, 0.015));
   forEachFieldRun(feature, stride, live, (_run, _row, span, center) => {
     drawOrientedIsoBox(
       g,
@@ -180,7 +215,7 @@ function drawFieldCrops(g: Graphics, feature: FieldFeature, condition: GroundCon
       center.y,
       feature.heading,
       span,
-      Math.min(style.thick, gap * 0.72),
+      width,
       0.012,
       style.h,
       style.top,
@@ -188,6 +223,13 @@ function drawFieldCrops(g: Graphics, feature: FieldFeature, condition: GroundCon
       style.right,
       feature.state === "stubble" ? 0.7 : 1,
     );
+    const fruit = style.fruit;
+    if (!fruit) return;
+    const count = Math.floor(span / fruit.pitch);
+    for (let k = 0; k < count; k++) {
+      const along = (k + 0.5 - count * 0.5) * fruit.pitch;
+      drawOrientedIsoBox(g, center.x + fx * along, center.y + fy * along, feature.heading, fruit.size, fruit.size, 0.012 + style.h, fruit.h, fruit.top, fruit.left, fruit.right);
+    }
   });
 }
 

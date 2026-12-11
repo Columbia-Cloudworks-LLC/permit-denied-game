@@ -17,6 +17,8 @@ The Statue of Liberty package (`src/world/landmarkData/liberty-statue/`) is the 
 | `space-needle` | `saucer-needle-tower` | topple |
 | `arches` | `science-center-arches` | topple |
 | `moonlight-tower` | `moonlight-tower` | topple, with `crush`; lights the ground while it stands |
+| `smokestack` | `mill-smokestack` | topple, with `crush` |
+| `clock-tower` | `aloha-tower` | topple, with `crush` |
 | `sphinx` | `luxor-sphinx` | crumble |
 | `fan-roof` | `fan-roof-ballpark` | crumble |
 | `sphere` | `desert-orb-arena` | roll |

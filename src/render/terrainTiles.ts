@@ -12,7 +12,7 @@ import type { GroundCondition } from "../world/groundCondition";
 import type { SeasonId } from "../world/season";
 import { ICE_COLOR, ICE_CRACK } from "../world/season";
 import { BLOB47_MASKS } from "./blobMask";
-import type { GroundTone } from "./coverPalette";
+import { ISLAND, type GroundTone } from "./coverPalette";
 import { shade } from "./palette";
 
 const BLOB47_INDEX = (() => {
@@ -207,6 +207,7 @@ export function buildTerrainChunks(
     }
   }
   if (arid) paintSoilWash(parent, grid, tone.soil.verge);
+  if (tone?.island && condition !== "snow") paintIslandWash(parent, grid, tone.soil.verge);
   if (tone ? tone.frozen : condition === "snow") paintFrozenWater(parent, grid);
   return chunksX * chunksY;
 }
@@ -237,6 +238,76 @@ function paintSoilWash(parent: Container, grid: SurfaceGrid, color: number): voi
         { x: x0, y: y0 + 1, z: 0.005 },
       ], color, SOIL_WASH_ALPHA);
       run = -1;
+    }
+  }
+  parent.addChild(g);
+}
+
+const ISLAND_LUSH: ReadonlySet<number> = new Set(
+  (["grass", "scrub", "prairie", "leaf-litter", "duff", "forest-floor", "forest-core", "field", "wet-edge"] as const).map((surface) => SURFACE_ID[surface]),
+);
+/** How many cells out from the shore the shallows run; the first is surf. */
+const SHALLOWS = 4;
+
+/** Cells of open water from the nearest land, 1 at the shore, capped one past the shallows. */
+function shoreDistance(grid: SurfaceGrid): Uint8Array {
+  const far = SHALLOWS + 1, dist = new Uint8Array(grid.cols * grid.rows).fill(far);
+  let frontier: number[] = [];
+  for (let i = 0; i < dist.length; i++) if (grid.surface[i] !== SURFACE_ID.water) { dist[i] = 0; frontier.push(i); }
+  for (let d = 1; d < far && frontier.length; d++) {
+    const next: number[] = [];
+    for (const i of frontier) {
+      const ix = i % grid.cols, iy = (i - ix) / grid.cols;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const jx = ix + dx, jy = iy + dy;
+        if (jx < 0 || jy < 0 || jx >= grid.cols || jy >= grid.rows) continue;
+        const j = jy * grid.cols + jx;
+        if (dist[j]! <= d) continue;
+        dist[j] = d;
+        next.push(j);
+      }
+    }
+    frontier = next;
+  }
+  return dist;
+}
+
+/**
+ * A tropical island's ground, as translucent washes over the tile sheet in row runs: emerald over
+ * everything that grows, the red volcanic soil over bare dirt, coral over sand, near-black basalt
+ * over rock and talus, and water that pales to turquoise toward the shore and breaks white on it.
+ */
+function paintIslandWash(parent: Container, grid: SurfaceGrid, soil: number): void {
+  const g = new Graphics();
+  const shore = shoreDistance(grid);
+  const washOf = (i: number): readonly [color: number, alpha: number] | undefined => {
+    const id = grid.surface[i]!;
+    if (id === SURFACE_ID.water) {
+      const d = shore[i]!;
+      return d > SHALLOWS ? undefined : d === 1 ? [ISLAND.surf, 0.34] : [ISLAND.shallows, 0.5 - (d - 2) * 0.14];
+    }
+    if (id === SURFACE_ID.dirt) return [soil, 0.6];
+    if (id === SURFACE_ID.sand) return [ISLAND.sand, 0.45];
+    if (id === SURFACE_ID.rock || id === SURFACE_ID.talus) return [ISLAND.basalt, id === SURFACE_ID.rock ? 0.6 : 0.42];
+    return ISLAND_LUSH.has(id) ? [ISLAND.emerald, 0.3] : undefined;
+  };
+  for (let iy = 0; iy < grid.rows; iy++) {
+    let run = -1, wash: readonly [number, number] | undefined;
+    for (let ix = 0; ix <= grid.cols; ix++) {
+      const next = ix < grid.cols ? washOf(iy * grid.cols + ix) : undefined;
+      const same = !!next && !!wash && next[0] === wash[0] && next[1] === wash[1];
+      if (same) continue;
+      if (wash && run >= 0) {
+        const x0 = grid.ox + run, x1 = grid.ox + ix, y0 = grid.oy + iy;
+        drawWorldPoly(g, [
+          { x: x0, y: y0, z: 0.005 },
+          { x: x1, y: y0, z: 0.005 },
+          { x: x1, y: y0 + 1, z: 0.005 },
+          { x: x0, y: y0 + 1, z: 0.005 },
+        ], wash[0], wash[1]);
+      }
+      wash = next;
+      run = next ? ix : -1;
     }
   }
   parent.addChild(g);

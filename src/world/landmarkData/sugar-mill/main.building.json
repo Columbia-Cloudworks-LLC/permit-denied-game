@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "sugar-mill",
+  "label": "PUUNENE SUGAR MILL",
+  "w": 18,
+  "d": 11,
+  "floors": 3,
+  "kind": "industrial",
+  "construction": "steel-hall",
+  "roof": "gable",
+  "theme": "warehouse",
+  "windowStride": 3,
+  "wallColor": 9332304,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["sugar-mill","landmark"],"form":["mill-house","cane-shed"],"construction":["steel-frame","ribbed-metal"],"style":["industrial"],"scale":["works"]},
+  "campaign": {"levels":{"township":1},"landmarkOnly":true,"urbanBands":["village-main-street","suburban","rural","service-industrial"]},
+  "partitions": false,
+  "connections": [],
+  "roofAxis": "x",
+  "sections": [
+    {"id":"mill-floor","role":"mill-house","x":0,"y":0,"w":18,"d":11,"floor":0,"floors":1,"layout":"works.layout.json"},
+    {"id":"boiling-house","role":"boiling-house","x":0,"y":0,"w":18,"d":11,"floor":1,"floors":2,"layout":"shell.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"loading"}
+  ],
+  "facadeDetails": [
+    {"id":"cane-door","kind":"roll-up-door","floor":0,"gx":7,"gy":10,"side":"south","width":3},
+    {"id":"name","kind":"signboard","floor":2,"gx":7,"gy":10,"side":"south","width":4,"text":"PUUNENE SUGAR","faceColor":6052438,"trimColor":3354926,"textColor":15130834}
+  ]
+}

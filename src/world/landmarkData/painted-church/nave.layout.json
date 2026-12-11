@@ -1,0 +1,6 @@
+{
+  "partitions": false,
+  "rooms": [
+    {"id":"nave","kind":"retail","floor":0,"x":0,"y":0,"w":1,"d":1,"finish":"plank","contents":[{"id":"pews-0","kind":"theater-seats","x":0.08,"y":0.3,"w":0.36,"d":0.25,"h":0.9,"rotation":0},{"id":"pews-1","kind":"theater-seats","x":0.56,"y":0.3,"w":0.36,"d":0.25,"h":0.9,"rotation":0},{"id":"pews-2","kind":"theater-seats","x":0.08,"y":0.62,"w":0.36,"d":0.25,"h":0.9,"rotation":0},{"id":"pews-3","kind":"theater-seats","x":0.56,"y":0.62,"w":0.36,"d":0.25,"h":0.9,"rotation":0}]}
+  ]
+}

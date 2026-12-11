@@ -74,6 +74,13 @@ const REGION_SWATCHES: Record<WallRegion, Record<Category, readonly Swatch[]>> =
     concrete: [["cmu", 0xe8d9b0, 2], ["cmu", 0xb8d0e0, 2], ["cmu", 0xbfd8c8, 1.5], ["stucco", 0xf0e8d8, 2], ["cmu", 0xe6b8a0, 1]],
     civic: [["stucco", 0xf0e8d8, 3], ["limestone", LIMESTONE, 2], ["stucco", 0xe8d9b0, 1.5]],
   },
+  // Single-wall plantation board in pastels, lava-rock and coral-stone masonry, and white-trimmed stucco.
+  island: {
+    brick: [["sandstone", 0x4e4a46, 2.5], ["limestone", 0xd9cfb8, 2.5], ["stucco", 0xf2c6a8, 1.5], ["stucco", 0xbfe0d0, 1.5], ["brick", 0xb8604a, 1]],
+    wood: [["clapboard", 0xa9d6b8, 2.5], ["clapboard", 0xf4e7a8, 2.5], ["clapboard", 0xf0f0e2, 2.5], ["clapboard", 0xf2b8b0, 1.5], ["clapboard", 0x9ccbe0, 1.5], ["clapboard", 0x5f8a5c, 1.5]],
+    concrete: [["stucco", 0xf0f0e2, 2.5], ["stucco", 0xf2c6a8, 2], ["cmu", 0xbfe0d0, 1.5], ["stucco", 0xf4e7a8, 1.5], ["cmu", 0x9ccbe0, 1]],
+    civic: [["limestone", 0xd9cfb8, 3], ["stucco", 0xf0f0e2, 2], ["sandstone", 0x57524c, 1.5]],
+  },
   mountain: {
     brick: [["brick", 0x7a3a2a, 2], ["sandstone", 0x8c8070, 2], ["brick", 0x6e3d30, 1.5]],
     wood: [["timber", 0x8a5a30, 3], ["timber", 0x7a4a24, 2], ["timber", 0x6a4a34, 2], ["clapboard", 0x5c6a50, 1], ["timber", 0x9a6a3a, 1.5]],

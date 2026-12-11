@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "crater-rim-bunker",
+  "label": "DIAMOND HEAD FIRE CONTROL STATION",
+  "w": 4,
+  "d": 3,
+  "floors": 1,
+  "kind": "industrial",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "warehouse",
+  "windowStride": 3,
+  "wallColor": 10393220,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["fire-control-station","landmark"],"form":["bunker","observation-slit"],"construction":["reinforced-concrete"],"style":["coastal-defence"],"scale":["outpost"]},
+  "campaign": {"levels":{"city-borough":1},"landmarkOnly":true,"urbanBands":["borough-mixed","downtown-transition","service-industrial"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"bunker","role":"bunker","x":0,"y":0,"w":4,"d":3,"floor":0,"floors":1,"layout":"post.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"door"}
+  ]
+}

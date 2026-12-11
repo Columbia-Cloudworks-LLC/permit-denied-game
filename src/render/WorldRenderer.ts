@@ -24,6 +24,8 @@ import type { Town } from "../world/town";
 import { flatRoofDecks, getBuildingSurfaces, releaseBuildingSurfaces, type FlatDeck, type WallSpan } from "./buildingSurfaces";
 import { wallPaintSpans } from "./wallPaint";
 import { drawCatalogProp } from "./assets";
+import { getAsset } from "../world/catalog";
+import { treeTilt } from "../sim/trees";
 import { interiorCmds, roofCommandDepth } from "./interiorDraw";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawShadow, drawWorldPoly, PAL } from "./drawIso";
 import { hazeVeil, presentationTint, SeasonWeather } from "../fx/seasonWeather";
@@ -38,7 +40,7 @@ import { drawDozer, lookKey } from "./vehicles";
 import { facadeDetailCommand } from './facadeDetails';
 import { elevatedTankCommands } from './elevatedTank';
 import { monumentCommands } from './monument';
-import { bridgePieces, canopyBayCommand, canopyBays, ferryWaterCommands, fountainCommands, monorailPieces, moonlightCommand, moonlightStrength, railChunkCommand, railChunks } from './cityDecor';
+import { bridgePieces, canopyBayCommand, canopyBays, ferryWaterCommands, floodCommand, fountainCommands, monorailPieces, moonlightCommand, moonlightStrength, railChunkCommand, railChunks } from './cityDecor';
 import { MOONLIGHT, moonlightLit, monumentSeat, monumentSweep } from '../structure/monument';
 import { siloCommands } from './silos';
 import { clearNhoodOverlay, drawNhoodOverlay } from "./nhoodOverlay";
@@ -875,13 +877,15 @@ export class WorldRenderer {
   private passProps(frame: RenderFrame): void {
     const { town, view } = frame;
     for (const p of view.props && !frame.hideDressing ? town.props : []) {
-      if (p.broken) continue;
+      // A felled tree is broken but still drawn until it lands.
+      if (p.broken && p.tree?.fall === undefined) continue;
       frame.total++;
-      if (!this.visibleBox(p.x, p.y, p.w, p.d, p.elev, p.elev + 3.2)) continue;
+      const reach = p.tree ? getAsset(p.assetId).footprint.h : 0;
+      if (!this.visibleBox(p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev, p.elev + 3.2 + reach)) continue;
       frame.visible++;
       this.cmds.push({
         key: 'prop:' + p.id,
-        version: [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose)].join(':'),
+        version: [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose), p.tree ? treeTilt(p).toFixed(3) + (p.tree.shed ? 's' : '') : ''].join(':'),
         depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4),
         run: (g) => drawCatalogProp(g, p, town.look),
       });
@@ -958,6 +962,12 @@ export class WorldRenderer {
     this.decorClock += frame.dt;
     this.passMoonlight(frame);
     if (!decor) return;
+    for (const state of town.planGimmicks ?? []) {
+      const flood = state.def.flood, cmd = floodCommand(state, this.decorClock);
+      if (!flood || !cmd) continue;
+      frame.total++;
+      if (this.visibleBox(flood.x, flood.y, flood.w, flood.d, 0, 0.1)) this.pushShown(frame, [cmd]);
+    }
     for (const state of town.roadBridges ?? []) {
       for (const piece of bridgePieces(state)) {
         frame.total++;

@@ -7,7 +7,7 @@ import { authorityProfile, FRONT_LABEL, frontState, type FrontState } from '../g
 import { brandsForRegion, REGIONAL_FLAVORS } from '../world/regionalCatalog';
 import type { RegionDef } from '../world/regions';
 import { legalConditions } from '../world/climate';
-import { cityPlanFor } from '../world/cityPlans';
+import { metroPlanFor } from '../world/cityPlans';
 import { countyClimate } from '../world/regionClimate';
 import { MENU_ICONS, WEATHER_ICONS } from './menuIcons';
 import { weatherBadge, type WeatherBadge } from './weatherBadge';
@@ -441,7 +441,7 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
       + fact(ICO.cash, 'Earn', `$${level.dollarTarget.toLocaleString('en-US')}`)
       + fact(ICO.clock, 'County clock', clock(level.timeLimit))
     : fact(ICO.target, 'Landmark', escapeHtml(level.landmark.label));
-  const response = authorityProfile(county.index, { metro: !!cityPlanFor(region.id, county.index), challenge: view.kind === 'challenge' });
+  const response = authorityProfile(county.index, { metro: metroPlanFor(region.id, county.index), challenge: view.kind === 'challenge' });
   // The capitol is the region's last stand once the six counties around it are down.
   const holdout = county.index === CAPITOL_COUNTY_INDEX && status === 'open' && regionFront(region.id, progress) === 'holdout';
   const lockNote = status === 'locked'

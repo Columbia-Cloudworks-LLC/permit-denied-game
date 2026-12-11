@@ -8,9 +8,12 @@ export type BiomeId =
   | "mixed-woodland"
   | "agricultural-plain"
   | "arid-scrub"
-  | "subtropical-coast";
+  | "subtropical-coast"
+  | "tropical-island";
 
-export type FieldCropId = "corn" | "wheat" | "soy";
+export type FieldCropId = "corn" | "wheat" | "soy" | "pineapple" | "sugarcane" | "taro";
+/** Crops that only a tropical island grows: plantation pineapple and cane, and dryland kalo. They stand all year. */
+export const TROPICAL_CROPS: readonly FieldCropId[] = ["pineapple", "sugarcane", "taro"];
 export type FieldState = "tilled" | "short" | "mature" | "stubble";
 export type BiomeGroundCover = "grass" | "scrub" | "dirt" | "prairie" | "duff" | "leaf-litter";
 
@@ -26,6 +29,11 @@ export interface BiomeProfile {
   forestDensity: number;
   fieldDensity: number;
   groundCover: readonly BiomeGroundCover[];
+  /**
+   * Deep beach sand, 0 to 1: how hard `sand` off the pavement drags on tracks and tyres
+   * (`groundDragAt` in `sim/planGimmick.ts`). Absent, sand drives like any other open ground.
+   */
+  softSand?: number;
 }
 
 export const BIOME_IDS: readonly BiomeId[] = [
@@ -35,9 +43,10 @@ export const BIOME_IDS: readonly BiomeId[] = [
   "agricultural-plain",
   "arid-scrub",
   "subtropical-coast",
+  "tropical-island",
 ];
 
-/** Seed-rolled biomes. Arid scrub and the subtropical coast are only ever assigned by climate, so legacy seeds keep their roll. */
+/** Seed-rolled biomes. Arid scrub, the subtropical coast and the tropical island are only ever assigned by climate, so legacy seeds keep their roll. */
 const ROLLED_BIOMES = BIOME_IDS.slice(0, 4);
 
 const BIOME_SALT = 0xb10be;
@@ -123,11 +132,26 @@ export const BIOME_PROFILES: Record<BiomeId, BiomeProfile> = {
     fieldDensity: 0.25,
     groundCover: ["grass", "scrub", "dirt"],
   },
+  // A volcanic island: coconut palms and banyans over emerald ground cover, red soil where it is bare, coral sand at the water.
+  "tropical-island": {
+    id: "tropical-island",
+    trees: ["coconut-palm", "banyan"],
+    saplings: ["ti-plant", "plumeria"],
+    shrubs: ["hibiscus", "ti-plant"],
+    accents: ["plumeria", "naupaka", "sabal-palm"],
+    crops: TROPICAL_CROPS,
+    waterLikelihood: 0.9,
+    forestDensity: 0.35,
+    fieldDensity: 0.12,
+    groundCover: ["grass", "scrub", "dirt"],
+    softSand: 0.62,
+  },
 };
 
 const SPECIES = new Set([
   "oak", "pine", "oak-sapling", "pine-sapling", "oak-shrub", "pine-shrub", "saguaro-cactus", "yucca-scrub", "desert-palm",
   "prickly-pear", "agave", "creosote-bush", "sagebrush", "joshua-tree", "mesquite", "palmetto-scrub", "sabal-palm",
+  "coconut-palm", "banyan", "ti-plant", "plumeria", "hibiscus", "naupaka",
 ]);
 
 export function speciesCompatible(biome: BiomeProfile, assetId: string): boolean {
@@ -153,6 +177,7 @@ function biomeWeights(district: Exclude<DistrictId, "classic">, topology: Topolo
     "agricultural-plain": 2,
     "arid-scrub": 0,
     "subtropical-coast": 0,
+    "tropical-island": 0,
   };
   switch (topology) {
     case "curve-farm":

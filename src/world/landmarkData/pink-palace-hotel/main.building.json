@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "pink-palace-hotel",
+  "label": "THE PINK PALACE",
+  "w": 17,
+  "d": 10,
+  "floors": 8,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 15243930,
+  "features": {"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["resort-hotel","landmark"],"form":["wings","central-bay","bell-tower"],"construction":["concrete-frame","stucco"],"style":["spanish-moorish"],"scale":["resort"]},
+  "campaign": {"levels":{"city-borough":1},"landmarkOnly":true,"urbanBands":["borough-mixed","downtown-transition","service-industrial"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"lobby","role":"lobby","x":0,"y":0,"w":17,"d":10,"floor":0,"floors":1,"layout":"lobby.layout.json"},
+    {"id":"west-wing","role":"wing","x":0,"y":1,"w":6,"d":8,"floor":1,"floors":5,"layout":"shell.layout.json"},
+    {"id":"centre","role":"central-bay","x":6,"y":0,"w":5,"d":10,"floor":1,"floors":6,"layout":"shell.layout.json"},
+    {"id":"east-wing","role":"wing","x":11,"y":1,"w":6,"d":8,"floor":1,"floors":5,"layout":"shell.layout.json"},
+    {"id":"belfry","role":"bell-tower","x":7,"y":3,"w":3,"d":4,"floor":7,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"door"}
+  ],
+  "facadeDetails": [
+    {"id":"porte-cochere","kind":"porch","floor":0,"gx":7,"gy":9,"side":"south","width":3},
+    {"id":"steps","kind":"entry-steps","floor":0,"gx":7,"gy":9,"side":"south","width":3},
+    {"id":"name","kind":"signboard","floor":6,"gx":7,"gy":9,"side":"south","width":3,"text":"PINK PALACE","faceColor":16181212,"trimColor":12085866,"textColor":11028303}
+  ]
+}

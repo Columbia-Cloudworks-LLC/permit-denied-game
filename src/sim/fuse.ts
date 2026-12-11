@@ -1,4 +1,4 @@
-import { FIREBALL, type FireballKind } from '../game/constants';
+import { FIRE, FIREBALL, type FireballKind } from '../game/constants';
 import { Rng } from '../game/rng';
 import type { Building, Cell } from '../structure/types';
 import type { Town } from '../world/town';
@@ -69,6 +69,11 @@ export function armFuse(town: Town, x: number, y: number, kind: FireballKind, di
   const fuse: Fuse = { x, y, t, kind, dirX, dirY, sparkT: 0 };
   hazards.fuses.push(fuse);
   return fuse;
+}
+
+/** Burning fuel left on the ground at a point: a spilled torch, an ember fall. It lights timber it reaches and burns out like any short blaze. */
+export function lightGroundFire(town: Town, x: number, y: number, radius: number, seconds: number = FIRE.minSeconds): void {
+  hazardsOf(town).pools.push({ x, y, r: radius, t: seconds, igniteT: 0 });
 }
 
 /**

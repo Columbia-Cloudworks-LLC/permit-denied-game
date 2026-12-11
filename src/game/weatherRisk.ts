@@ -19,13 +19,15 @@ type HazardStakes = Omit<WeatherRisk, "slip">;
 /**
  * Stakes of each climate hazard. Dust clogs the air filter (heat) and grits the running gear
  * (track); a monsoon or squall pounds the tracks on washed-out ground; extreme heat cooks the
- * engine well past a clear summer day's 8%. A blizzard is priced as the winter storm it is.
+ * engine well past a clear summer day's 8%. A flash flood is an island's monsoon; vog only fouls the air filter. A blizzard is priced as the winter storm it is.
  */
 const HAZARD_STAKES: Readonly<Record<HazardId, HazardStakes>> = {
   haboob: { track: 0.08, heat: 0.1, hazardPay: 0.2 },
   "blowing-dust": { track: 0.04, heat: 0.05, hazardPay: 0.1 },
   monsoon: { track: 0.12, heat: 0, hazardPay: 0.25 },
   squall: { track: 0.12, heat: 0, hazardPay: 0.2 },
+  "flash-flood": { track: 0.14, heat: 0, hazardPay: 0.25 },
+  vog: { track: 0, heat: 0.06, hazardPay: 0.1 },
   heat: { track: 0, heat: 0.24, hazardPay: 0.15 },
   blizzard: { track: 0.12, heat: 0, hazardPay: 0.2 },
 };

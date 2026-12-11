@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "washington-place",
+  "label": "WASHINGTON PLACE",
+  "w": 13,
+  "d": 9,
+  "floors": 2,
+  "kind": "house",
+  "construction": "steel-hall",
+  "roof": "gable",
+  "theme": "colonial",
+  "windowStride": 2,
+  "wallColor": 16052712,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["governors-mansion","landmark"],"form":["estate-house","two-storey-lanai","column-borne-roof"],"construction":["post-and-beam"],"style":["greek-revival"],"scale":["estate"]},
+  "campaign": {"levels":{"governors-mansion":1},"landmarkOnly":true,"urbanBands":["estate"]},
+  "partitions": false,
+  "connections": [],
+  "roofAxis": "x",
+  "sections": [
+    {"id":"parlor","role":"parlor","x":0,"y":0,"w":13,"d":9,"floor":0,"floors":1,"layout":"parlor.layout.json"},
+    {"id":"chambers","role":"chambers","x":0,"y":0,"w":13,"d":9,"floor":1,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"door"}
+  ],
+  "facadeDetails": [
+    {"id":"lanai-west","kind":"porch","floor":0,"gx":0,"gy":8,"side":"south","width":4},
+    {"id":"lanai-centre","kind":"porch","floor":0,"gx":4,"gy":8,"side":"south","width":4},
+    {"id":"lanai-east","kind":"porch","floor":0,"gx":8,"gy":8,"side":"south","width":4},
+    {"id":"steps","kind":"entry-steps","floor":0,"gx":5,"gy":8,"side":"south","width":3}
+  ]
+}

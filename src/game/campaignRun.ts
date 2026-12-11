@@ -184,6 +184,8 @@ const HAZARD_BRIEFINGS: Readonly<Record<HazardId, string>> = {
   'blowing-dust': 'Blowing dust: grit in the air filter and the running gear.',
   monsoon: 'Monsoon downpour: wet caliche and mud wash are slick off the pavement.',
   squall: 'Coastal squall: driving rain and slick ground off the pavement.',
+  'flash-flood': 'Flash flood: kona rain and red-mud runoff are slick off the pavement.',
+  vog: 'Vog: volcanic haze shortens the view and fouls the air filter.',
   heat: 'Extreme heat: the engine runs hot under load.',
   blizzard: 'Blizzard: heavy snow and slick ground off the pavement.',
 };

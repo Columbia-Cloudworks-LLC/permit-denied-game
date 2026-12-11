@@ -614,7 +614,90 @@ function moonlightTowerFigure(add: Add, height: number, iron: number): void {
   tube(layer(add, 5), { up: at(0.94), r: head * 0.6 }, { up: height, r: head * 0.1 }, pale, 4);
 }
 
+const STACK_SIDES = 12;
+const STACK_COURSES = 8;
+const SOOT = 0x38322e;
+
+/**
+ * Mill smokestack: a round masonry shaft tapering from a flared foot to a corbelled crown with a
+ * sooty mouth, banded in courses and strapped with three iron hoops.
+ */
+function smokestackFigure(add: Add, height: number, brick: number): void {
+  const at = (share: number) => height * share;
+  const dark = shade(brick, 0.62), pale = shade(brick, 1.16);
+  const radius = (share: number) => height * (0.046 - 0.02 * share);
+  tube(layer(add, 0), { up: 0, r: radius(0) * 1.25 }, { up: at(0.06), r: radius(0.06) * 1.08 }, dark, STACK_SIDES);
+  const shaft = layer(add, 1);
+  for (let course = 0; course < STACK_COURSES; course++) {
+    const low = 0.06 + 0.86 * course / STACK_COURSES, high = 0.06 + 0.86 * (course + 1) / STACK_COURSES;
+    tube(shaft, { up: at(low), r: radius(low) }, { up: at(high), r: radius(high) }, course % 2 ? shade(brick, 0.93) : brick, STACK_SIDES);
+  }
+  const hoops = layer(add, 2);
+  for (const share of [0.3, 0.55, 0.78]) tube(hoops, { up: at(share), r: radius(share) * 1.07 }, { up: at(share + 0.012), r: radius(share) * 1.07 }, dark, STACK_SIDES);
+  const crown = layer(add, 3), lip = radius(0.92) * 1.24;
+  tube(crown, { up: at(0.92), r: radius(0.92) }, { up: at(0.955), r: lip }, pale, STACK_SIDES);
+  tube(crown, { up: at(0.955), r: lip }, { up: height, r: radius(1) * 1.14 }, shade(brick, 0.5), STACK_SIDES);
+  cap(layer(add, 4), { up: height, r: radius(1) * 0.9 }, SOOT, STACK_SIDES);
+}
+
+const CLOCK_WINDOW_ROWS = 6;
+const CLOCK_RIM = 12;
+
+/**
+ * Harbour clock tower: a square shaft on the world axes with slit windows, a balcony, a clock
+ * stage with a face on each street side, and a domed cupola carrying a flag mast.
+ */
+function clockTowerFigure(add: Add, height: number, cream: number): void {
+  const at = (share: number) => height * share;
+  const half = height * 0.062, dark = shade(cream, 0.7), pale = shade(cream, 1.1);
+  const ROOF = 0x5f8f86, PANE = 0x46545f, DIAL = 0xf8f4e8, HAND = 0x2a2620, FLAG = 0xc8343a;
+  const square = (h: number): Rect => [-h, -h, h, h];
+  const block = (order: number, h: number, z0: number, z1: number, color: number) => frustum(layer(add, order), square(h), square(h), at(z0), at(z1), color);
+  // A panel on the south face (`east` false) or the east face, `proud` of the wall, between two offsets along it.
+  const panel = (on: Add, east: boolean, proud: number, a0: number, a1: number, z0: number, z1: number, color: number) => {
+    const point = (a: number, z: number): Local => east ? w(proud, -a, z) : w(a, proud, z);
+    on([point(a0, z0), point(a1, z0), point(a1, z1), point(a0, z1)], color);
+  };
+  block(0, half * 1.14, 0, 0.05, dark);
+  block(1, half, 0.05, 0.62, cream);
+  const glazing = layer(add, 2);
+  for (let row = 0; row < CLOCK_WINDOW_ROWS; row++) {
+    const z0 = at(0.1 + 0.085 * row), z1 = z0 + at(0.045);
+    for (const east of [false, true]) for (const side of [-1, 1]) panel(glazing, east, half + 0.02, side * half * 0.5 - half * 0.13, side * half * 0.5 + half * 0.13, z0, z1, PANE);
+  }
+  block(3, half * 1.28, 0.62, 0.64, pale);
+  block(4, half * 0.94, 0.64, 0.8, cream);
+  // A dial on each visible face of the clock stage, with its two hands.
+  const dials = layer(add, 5), stage = half * 0.94 + 0.02, centre = at(0.72), rim = half * 0.66;
+  for (const east of [false, true]) {
+    const point = (a: number, z: number): Local => east ? w(stage, -a, z) : w(a, stage, z);
+    dials(Array.from({ length: CLOCK_RIM }, (_, i) => point(Math.cos(i / CLOCK_RIM * Math.PI * 2) * rim * 1.12, centre + Math.sin(i / CLOCK_RIM * Math.PI * 2) * rim * 1.12)), dark);
+  }
+  const faces = layer(add, 6), hands = layer(add, 7);
+  for (const east of [false, true]) {
+    const proud = stage + 0.02;
+    const point = (a: number, z: number): Local => east ? w(proud, -a, z) : w(a, proud, z);
+    faces(Array.from({ length: CLOCK_RIM }, (_, i) => point(Math.cos(i / CLOCK_RIM * Math.PI * 2) * rim, centre + Math.sin(i / CLOCK_RIM * Math.PI * 2) * rim)), DIAL);
+    panel(hands, east, proud + 0.02, -rim * 0.07, rim * 0.07, centre, centre + rim * 0.78, HAND);
+    panel(hands, east, proud + 0.02, 0, rim * 0.55, centre - rim * 0.07, centre + rim * 0.07, HAND);
+  }
+  block(8, half * 1.1, 0.8, 0.822, pale);
+  // Cupola: a drum, a dome in three courses, a lantern, and the mast with its flag.
+  const cupola = layer(add, 9), drum = half * 0.72;
+  tube(cupola, { up: at(0.822), r: drum }, { up: at(0.86), r: drum }, cream, 8);
+  const dome = layer(add, 10);
+  tube(dome, { up: at(0.86), r: drum * 1.06 }, { up: at(0.895), r: drum * 0.86 }, ROOF, 8);
+  tube(dome, { up: at(0.895), r: drum * 0.86 }, { up: at(0.92), r: drum * 0.5 }, ROOF, 8);
+  tube(dome, { up: at(0.92), r: drum * 0.5 }, { up: at(0.932), r: drum * 0.2 }, shade(ROOF, 1.12), 8);
+  const mast = layer(add, 11);
+  tube(mast, { up: at(0.932), r: drum * 0.2 }, { up: at(0.948), r: drum * 0.16 }, pale, 6);
+  ribbon(mast, { side: 0, front: 0, up: at(0.948) }, { side: 0, front: 0, up: height }, Math.max(0.05, height * 0.004), dark);
+  mast([{ side: 0, front: 0, up: at(0.995) }, { side: height * 0.05, front: 0, up: at(0.988) }, { side: height * 0.05, front: 0, up: at(0.966) }, { side: 0, front: 0, up: at(0.973) }], FLAG);
+}
+
 const FIGURES: Readonly<Record<MonumentFigure, (add: Add, height: number, color: number, scene?: FigureScene) => void>> = {
+  smokestack: smokestackFigure,
+  'clock-tower': clockTowerFigure,
   'sunshade-wings': sunshadeWingsFigure,
   'fan-roof': fanRoofFigure,
   liberty: libertyFigure,

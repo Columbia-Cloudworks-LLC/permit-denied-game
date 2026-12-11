@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "mission-hall",
+  "label": "WAIOLI MISSION HALL",
+  "w": 8,
+  "d": 6,
+  "floors": 1,
+  "kind": "house",
+  "construction": "timber-house",
+  "roof": "gable",
+  "theme": "porch",
+  "windowStride": 2,
+  "wallColor": 14017475,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["mission-hall","landmark"],"form":["hall","lanai"],"construction":["timber"],"style":["mission-vernacular"],"scale":["village"]},
+  "campaign": {"levels":{"county":1},"landmarkOnly":true,"urbanBands":["rural","village-main-street","suburban"]},
+  "partitions": false,
+  "connections": [],
+  "roofAxis": "x",
+  "sections": [
+    {"id":"hall","role":"hall","x":0,"y":0,"w":8,"d":6,"floor":0,"floors":1,"layout":"hall.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"door"}
+  ],
+  "facadeDetails": [
+    {"id":"lanai-west","kind":"porch","floor":0,"gx":0,"gy":5,"side":"south","width":4},
+    {"id":"lanai-east","kind":"porch","floor":0,"gx":4,"gy":5,"side":"south","width":4}
+  ]
+}

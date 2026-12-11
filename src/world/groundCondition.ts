@@ -25,7 +25,7 @@ export function townSeasonState(season: SeasonId, climate: Pick<ClimateEnvelope,
   };
 }
 
-/** What the tracks meet off the pavement. `mud-wash` is monsoon runoff over caliche. */
+/** What the tracks meet off the pavement. `mud-wash` is monsoon runoff over caliche, or a flash flood off an island's slopes. */
 export type Footing = "dry" | "wet" | "mud-wash" | "snow";
 
 export interface GroundState {
@@ -39,6 +39,7 @@ const RAIN_SLIP = 0.09;
 const STORM_SLIP = 0.15;
 const SQUALL_SLIP = 0.18;
 const MUD_WASH_SLIP = 0.24;
+const FLASH_FLOOD_SLIP = 0.22;
 
 /**
  * Ground under a county sky. Snow footing needs snow cover, so a zone that cannot snow never
@@ -48,6 +49,7 @@ export function groundState(season: SeasonId, condition: WeatherConditionId | un
   const cover: GroundCondition = snowOnGround(season, climate) ? "snow" : "clear";
   const hazard = climateHazard(climate, season, condition);
   if (hazard === "monsoon") return { cover, footing: "mud-wash", slip: MUD_WASH_SLIP };
+  if (hazard === "flash-flood") return { cover, footing: "mud-wash", slip: FLASH_FLOOD_SLIP };
   if (hazard === "squall") return { cover, footing: "wet", slip: SQUALL_SLIP };
   const slip = condition === "storm" ? STORM_SLIP : condition === "precip" ? RAIN_SLIP : 0;
   return { cover, footing: cover === "snow" ? "snow" : slip ? "wet" : "dry", slip };

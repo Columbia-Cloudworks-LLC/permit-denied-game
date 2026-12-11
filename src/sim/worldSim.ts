@@ -4,6 +4,8 @@ import { applyMonumentCrush, applyMonumentImpact, applyMonumentRoll } from './mo
 import { applyRailHits } from './railImpact';
 import { stepMonorails } from './monorail';
 import { stepRoadBridges } from './roadBridge';
+import { applyGroundDrag, stepPlanGimmicks } from './planGimmick';
+import { shakeTree, stepTrees } from './trees';
 import { resistCorePile } from './corePileResistance';
 import { retireStructures } from './retirement';
 import { DEBRIS, DOZER } from "../game/constants";
@@ -248,6 +250,13 @@ export function stepWorld(
   cash += applyRailHits(town, particles, events);
   cash += stepMonorails(town, dozer, dt, particles, events);
   cash += stepRoadBridges(town, dozer, dt, particles, events, birds);
+  if (town.planGimmicks) {
+    const pieces = stepPlanGimmicks(town, dozer, dt, particles, events);
+    cash += pieces.cash;
+    if (pieces.added) invalidateWorldCollision();
+  }
+  applyGroundDrag(town, dozer, dt);
+  stepTrees(town, dt, particles, events);
   settleTraffic(town, dozer, events, dt);
   shrugOffDrag(dozer, fwd.x, fwd.y, alongBefore, contact.solid || !!town.traffic?.stalled);
 
@@ -426,6 +435,7 @@ function bumpProp(c: DozerContact, p: Prop | undefined): void {
   if (impact <= 0.25) return;
   if (p.assetId === 'interior-bowling-pins') c.dozerPins.add(p);
   applyAssetHit(p, impact * 6, dozer.x - (p.x + p.w / 2), dozer.y - (p.y + p.d / 2));
+  shakeTree(c.town, p, impact, p.x + p.w / 2 - dozer.x, p.y + p.d / 2 - dozer.y);
   dozer.track += trackFromAsset(p, c.speed) * 0.25;
   const def = getAsset(p.assetId);
   if (def.sparks && p.hp < p.maxHp * 0.7) {
@@ -478,6 +488,7 @@ function grindProp(c: DozerContact, p: Prop | undefined): void {
   if (!p || p.broken) return;
   if (p.assetId === 'interior-bowling-pins') c.dozerPins.add(p);
   applyAssetHit(p, (8 + speed * 4) * c.bladeMul * c.dt, Math.cos(dozer.heading), Math.sin(dozer.heading));
+  shakeTree(c.town, p, (0.6 + speed * 0.2) * c.dt, Math.cos(dozer.heading), Math.sin(dozer.heading));
   const def = getAsset(p.assetId);
   if (def.sparks && p.hp < p.maxHp * 0.75) {
     c.events.push({ kind: "spark", x: p.x + p.w / 2, y: p.y + p.d / 2, z: 0.8, mag: 0.3, material: p.material });

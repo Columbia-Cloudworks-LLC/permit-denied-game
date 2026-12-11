@@ -344,7 +344,7 @@ export function generateSurfaceGrid(opts: GenerateSurfaceOpts): SurfaceGrid {
   const landscape = opts.climate?.landscape ?? "forest";
   const arid = !!opts.climate && aridLandscape(opts.climate);
   classifyBases(grid, opts.biome, seed);
-  if (landscape === "subtropical") paintSand(grid, seed);
+  if (landscape === "subtropical" || landscape === "tropical-island") paintSand(grid, seed);
   reserveWater(grid, opts.biome, seed, opts.spawnBand, arid);
   if (arid) rasterizeWash(grid, seed, opts.spawnBand);
   // Deserts grow no woods and the plains keep theirs to windbreak rows, painted after the smoothing passes.

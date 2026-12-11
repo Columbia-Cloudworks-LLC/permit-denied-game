@@ -75,7 +75,7 @@ describe("climate envelopes", () => {
     expect(countyClimate("US-CA", 1).id).toBe("alpine");
     expect(countyClimate("US-TX", 2).id).toBe("chihuahuan-desert");
     expect(countyClimate("US-TX", 3).id).toBe("gulf-subtropical");
-    expect(countyClimate("US-HI", 1).id).toBe("tropical");
+    expect(countyClimate("US-HI", 1).id).toBe("tropical-island");
   });
 
   it("never rolls or paints snow in a snowless winter, and backfills arid and coastal hazards", () => {
