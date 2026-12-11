@@ -28,7 +28,8 @@ import { WorldRenderer } from "../render/WorldRenderer";
 import { cashAnchor } from "../render/cashPopups";
 import { lastDebrisStats, obstructionAt } from "../sim/debris";
 import { stepWorld } from "../sim/worldSim";
-import type { Bird, WorldEvent } from "../structure/types";
+import type { Bird, BirdFlush, WorldEvent } from "../structure/types";
+import { batFromFlush, weaveBat } from "../fx/bats";
 import { createDozer, dozerForward, dozerSpeed, stepDozer } from "../vehicle/dozer";
 import { createRoadVehicle, replaceRoadVehicle } from "../vehicle/roadVehicle";
 import { createTraffic, requestPolice, trafficConfigFor } from "../vehicle/traffic";
@@ -1049,7 +1050,7 @@ class Game {
     const subSteps = sweepSubsteps(pace, dt, CELL);
     const h = dt / subSteps;
     let cash = 0, debrisLoad = 0;
-    const events: WorldEvent[] = [], birds: { x: number; y: number }[] = [];
+    const events: WorldEvent[] = [], birds: BirdFlush[] = [];
     for (let i = 0; i < subSteps; i++) {
       stepDozer(this.dozer, driveInput, h);
       const out = stepWorld(this.town, this.dozer, this.particles, h, { hitMul: burning && kit ? kit.JATO_HIT_MUL : 1 });
@@ -1142,8 +1143,12 @@ class Game {
   }
 
   /** Birds flushed by demolition fly off up and to the right, then expire. */
-  private stepBirds(flushed: { x: number; y: number }[], dt: number): void {
+  private stepBirds(flushed: BirdFlush[], dt: number): void {
     for (const b of flushed) {
+      if (b.bat !== undefined) {
+        this.birds.push(batFromFlush(b.x, b.y, b.bat));
+        continue;
+      }
       this.birds.push({
         x: b.x,
         y: b.y,
@@ -1158,7 +1163,9 @@ class Game {
       bird.x += bird.vx * dt;
       bird.y += bird.vy * dt;
       bird.z += bird.vz * dt;
-      bird.vz -= 1.2 * dt;
+      // A bat keeps climbing and weaves; a bird arcs over and drops away.
+      if (bird.bat) weaveBat(bird, dt);
+      else bird.vz -= 1.2 * dt;
       bird.life -= dt;
     }
     this.birds = this.birds.filter((b) => b.life > 0);

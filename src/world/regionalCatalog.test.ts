@@ -96,7 +96,7 @@ describe('regional county generation', () => {
   });
 
   it('still meets city composition rules with a regional bias on Main Street and Downtown counties', () => {
-    for (const [regionId, index] of [['US-NY', 5], ['US-TX', 6]] as const) {
+    for (const [regionId, index] of [['US-NY', 5], ['US-CA', 6]] as const) {
       const town = build(regionId, index);
       expect(town.diagnostic.ok, `${regionId}#${index}`).toBe(true);
       expect(town.buildings.some(building => building.campaignLandmark)).toBe(true);

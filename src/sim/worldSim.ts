@@ -1,8 +1,9 @@
 import { stepVehicleWorld, migrateVehicles } from '../vehicle/world';
 import { applyCoreImpact } from './coreImpact';
-import { applyMonumentImpact, applyMonumentRoll } from './monumentImpact';
+import { applyMonumentCrush, applyMonumentImpact, applyMonumentRoll } from './monumentImpact';
 import { applyRailHits } from './railImpact';
 import { stepMonorails } from './monorail';
+import { stepRoadBridges } from './roadBridge';
 import { resistCorePile } from './corePileResistance';
 import { retireStructures } from './retirement';
 import { DEBRIS, DOZER } from "../game/constants";
@@ -17,7 +18,7 @@ import {
   type StructureStepStats,
 } from "../structure/building";
 import { applyFixtureDamage, fixtureSolid, fixtureWorldBox, interiorFloorCoverage, type FixtureFrag } from "../structure/interior";
-import { cellPresent, cellWorldBox, type Building, type Cell, type InteriorFixture, type Prop, type WorldEvent } from "../structure/types";
+import { cellPresent, cellWorldBox, type BirdFlush, type Building, type Cell, type InteriorFixture, type Prop, type WorldEvent } from "../structure/types";
 import { MATERIALS, type Material } from "../structure/materials";
 import { bladePoints, clampDozer, dozerForward, dozerSpeed, resolveCircleSolid, type Dozer } from "../vehicle/dozer";
 import { stepRoadVehicle } from "../vehicle/roadVehicle";
@@ -59,7 +60,7 @@ export interface SimMetrics {
 export interface SimFrame {
   cash: number;
   events: WorldEvent[];
-  birds: { x: number; y: number }[];
+  birds: BirdFlush[];
   debrisLoad: number;
   metrics: SimMetrics;
 }
@@ -206,7 +207,7 @@ export function stepWorld(
   options: WorldStepOptions = {},
 ): SimFrame {
   const events: WorldEvent[] = [];
-  const birds: { x: number; y: number }[] = [];
+  const birds: BirdFlush[] = [];
   let cash = 0;
 
   resistCorePile(town, dozer, dt);
@@ -246,6 +247,7 @@ export function stepWorld(
   cash += stepVehicleWorld(town,dozer,particles,events,dt,bladeMul,engineMul);
   cash += applyRailHits(town, particles, events);
   cash += stepMonorails(town, dozer, dt, particles, events);
+  cash += stepRoadBridges(town, dozer, dt, particles, events, birds);
   settleTraffic(town, dozer, events, dt);
   shrugOffDrag(dozer, fwd.x, fwd.y, alongBefore, contact.solid || !!town.traffic?.stalled);
 
@@ -279,7 +281,7 @@ function bladePointContacts(c: DozerContact, pt: { x: number; y: number }, cash:
 }
 
 /** Props worn to zero hp break apart, pay out, wear the tracks, and may scare up birds. */
-function clearDestroyedProps(c: DozerContact, birds: { x: number; y: number }[], cash: number): number {
+function clearDestroyedProps(c: DozerContact, birds: BirdFlush[], cash: number): number {
   const { town, dozer, particles, events } = c;
   for (const p of town.props) {
     if (p.broken || p.hp > 0) continue;
@@ -299,7 +301,10 @@ function settleStructures(town: Town, dozer: Dozer, particles: ParticlePool, eve
   for (const impact of struct.coreImpacts) applyCoreImpact(town, dozer, particles, impact, events);
   for (const impact of struct.monumentImpacts) {
     if (impact.rolling) cash += applyMonumentRoll(town, dozer, impact, particles, events);
-    else applyMonumentImpact(dozer, impact, events);
+    else {
+      applyMonumentImpact(dozer, impact, events);
+      if (impact.crush) cash += applyMonumentCrush(town, impact, particles, events);
+    }
   }
   const bodyLimit = struct.rubbleSpawns.length + struct.fixtureFrags.length > 32 ? DEBRIS.activeCap : Infinity;
   for (const spawn of struct.rubbleSpawns) {

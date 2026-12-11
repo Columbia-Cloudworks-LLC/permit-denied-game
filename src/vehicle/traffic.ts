@@ -8,6 +8,7 @@ import { cellPresent, cellWorldBox, type WorldEvent } from '../structure/types';
 import { edgeExitNodes } from '../world/edgeRoads';
 import { indexNetwork, offsetPoint, polylineLength, roadSurfaceAt, samplePolyline, type Lane, type RoadNetwork, type RoadSegment } from '../world/roads';
 import { policeMayLeaveRoad, rockBetween } from '../world/routing';
+import { traversalAt } from '../world/terrain';
 import type { Town } from '../world/town';
 import { dozerSpeed, type Dozer } from './dozer';
 import { vehicleDefinition } from './definitions';
@@ -1187,17 +1188,36 @@ function stepPolice(town: Town, state: TrafficState, v: VehicleState, a: Traffic
 
 // ---------------------------------------------------------------- world step
 
-/** Lanes buried under rubble or wrecks; refreshed about once a second. */
+/**
+ * Civilian drivers within `radius` of a fright (a bridge letting go, its bats pouring out) back off
+ * and remember the spot, so they route round it. Returns how many took fright.
+ */
+export function startleTraffic(town: Town, x: number, y: number, radius: number): number {
+  const state = town.traffic;
+  if (!state) return 0;
+  let startled = 0;
+  for (const v of town.vehicles) {
+    const a = v.traffic;
+    if (!a || a.role !== 'civilian' || v.status !== 'operational' || Math.hypot(v.x - x, v.y - y) > radius) continue;
+    a.sawX = x; a.sawY = y; a.sawAt = state.time;
+    a.mode = 'recoil'; a.modeT = 0;
+    startled++;
+  }
+  return startled;
+}
+
+/** Lanes buried under rubble or wrecks, or cut by a fallen bridge span; refreshed about once a second. */
 function refreshBlocked(town: Town, state: TrafficState): void {
   state.laneBlocked.clear();
   state.roadProps = town.props.filter(p => !p.broken && onRoad(town, p.x + p.w / 2, p.y + p.d / 2));
   const wrecks: { x: number; y: number }[] = town.vehicles.filter(v => v.status !== 'operational');
   for (const p of state.roadProps) wrecks.push({ x: p.x + p.w / 2, y: p.y + p.d / 2 });
+  const cut = !!town.roadBridges?.some(bridge => bridge.spans.some(span => span.phase === 'down'));
   for (const lane of town.network.lanes) {
     const pts = lanePoints(town.network, lane.id);
     for (let i = 0; i < pts.length; i += 2) {
       const p = pts[i]!;
-      if (town.pile.heightAt(p.x, p.y) > 0.35 || wrecks.some(w => Math.hypot(w.x - p.x, w.y - p.y) < 1.2)) {
+      if (town.pile.heightAt(p.x, p.y) > 0.35 || (cut && traversalAt(town.surface, p.x, p.y) === 'water') || wrecks.some(w => Math.hypot(w.x - p.x, w.y - p.y) < 1.2)) {
         state.laneBlocked.add(lane.id);
         break;
       }

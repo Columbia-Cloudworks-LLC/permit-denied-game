@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "features": {"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "campaign": {"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "deco-power-plant",
+  "label": "DECO POWER PLANT",
+  "w": 15,
+  "d": 9,
+  "floors": 8,
+  "kind": "industrial",
+  "theme": "warehouse",
+  "windowStride": 3,
+  "wallColor": 14208436,
+  "traits": {"use":["power-plant","landmark"],"form":["turbine-hall","boiler-house","stacks"],"style":["art-deco"],"scale":["riverfront"]},
+  "sections": [
+    {"id":"turbine-hall","role":"turbine-hall","x":0,"y":3,"w":15,"d":6,"floor":0,"floors":3,"layout":"workhouse.layout.json"},
+    {"id":"boiler-house","role":"boiler-house","x":3,"y":0,"w":9,"d":3,"floor":0,"floors":4,"layout":"shell.layout.json"},
+    {"id":"stack-west","role":"stack","x":4,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"},
+    {"id":"stack-mid","role":"stack","x":7,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"},
+    {"id":"stack-east","role":"stack","x":10,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"loading","cell":{"x":7,"y":8}}],
+  "facadeDetails": [
+    {"id":"turbine-door","kind":"roll-up-door","floor":0,"gx":6,"gy":8,"side":"south","width":3},
+    {"id":"name","kind":"signboard","floor":2,"gx":6,"gy":8,"side":"south","width":4,"text":"CITY POWER PLANT","faceColor":14208436,"trimColor":5917242,"textColor":8006170}
+  ]
+}

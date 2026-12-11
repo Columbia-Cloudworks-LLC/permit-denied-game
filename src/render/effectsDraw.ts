@@ -307,8 +307,17 @@ export function drawSpotter(g: Graphics, s: { x: number; y: number; z: number; h
   g.moveTo(c.x - bx, c.y - 8 - by).lineTo(c.x + bx, c.y - 8 + by).stroke({ color: 0x1b211f, width: 2, alpha: 0.75 });
 }
 
+const BAT_COLOR = 0x1c1a22;
+
 export function drawBird(g: Graphics, bird: Bird): void {
   const c = worldToScreen(bird.x, bird.y, bird.z);
+  if (bird.bat) {
+    // Two scalloped wings that beat: up on one half of the stroke, down on the other.
+    const beat = Math.sin(bird.life * 26 + bird.x) * 2.2;
+    g.poly([c.x - 4, c.y - beat, c.x - 1.5, c.y - 0.6, c.x, c.y + 0.4, c.x + 1.5, c.y - 0.6, c.x + 4, c.y - beat, c.x + 1.6, c.y + 1.2, c.x, c.y + 0.9, c.x - 1.6, c.y + 1.2]);
+    g.fill({ color: BAT_COLOR, alpha: Math.min(0.9, bird.life) });
+    return;
+  }
   g.poly([c.x, c.y, c.x + 6, c.y - 2, c.x + 2, c.y + 1]);
   g.fill({ color: PAL.bird, alpha: Math.min(1, bird.life) });
 }

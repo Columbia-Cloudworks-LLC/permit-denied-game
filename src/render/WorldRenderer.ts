@@ -38,8 +38,8 @@ import { drawDozer, lookKey } from "./vehicles";
 import { facadeDetailCommand } from './facadeDetails';
 import { elevatedTankCommands } from './elevatedTank';
 import { monumentCommands } from './monument';
-import { canopyBayCommand, canopyBays, ferryWaterCommands, fountainCommands, monorailPieces, railChunkCommand, railChunks } from './cityDecor';
-import { monumentSweep } from '../structure/monument';
+import { bridgePieces, canopyBayCommand, canopyBays, ferryWaterCommands, fountainCommands, monorailPieces, moonlightCommand, moonlightStrength, railChunkCommand, railChunks } from './cityDecor';
+import { MOONLIGHT, moonlightLit, monumentSeat, monumentSweep } from '../structure/monument';
 import { siloCommands } from './silos';
 import { clearNhoodOverlay, drawNhoodOverlay } from "./nhoodOverlay";
 import { buildingHidesDozer, objectOcclusionFade, pieceHidesDozer, VisibilityFades, wallSpanFadeRuns } from "./occlusion";
@@ -935,12 +935,36 @@ export class WorldRenderer {
 
   private decorClock = 0;
 
+  /** The pool of light under each moonlight tower that still stands; it gutters while the tower leans and is gone when it falls. */
+  private passMoonlight(frame: RenderFrame): void {
+    const { town } = frame;
+    if (frame.hideDressing) return;
+    const strength = moonlightStrength(town.weather.condition);
+    for (const b of town.buildings) {
+      if (b.retired || !moonlightLit(b)) continue;
+      frame.total++;
+      const seat = monumentSeat(b), r = MOONLIGHT.radius;
+      if (!this.visibleBox(seat.x - r, seat.y - r, r * 2, r * 2, 0, 0.1)) continue;
+      const s = b.monument!, flicker = s.phase === 'warning' ? Math.min(1, s.elapsed / s.definition.warningDuration) : 0;
+      this.pushShown(frame, [moonlightCommand(seat.x, seat.y, r, strength, flicker, this.decorClock)]);
+    }
+  }
+
   /** An authored city's fountain jets and street canopies. A frozen lake plays no fountain. */
   private passCityDecor(frame: RenderFrame): void {
     const { town, view, dozer } = frame;
     const decor = town.cityDecor;
-    if (!decor || !view.terrain) return;
+    if (!view.terrain) return;
     this.decorClock += frame.dt;
+    this.passMoonlight(frame);
+    if (!decor) return;
+    for (const state of town.roadBridges ?? []) {
+      for (const piece of bridgePieces(state)) {
+        frame.total++;
+        if (!this.visibleBox(piece.x, piece.y, piece.w, piece.d, 0, piece.h)) continue;
+        this.pushShown(frame, [piece.cmd]);
+      }
+    }
     if (!town.frozen && !frame.hideDressing) for (const fountain of decor.fountains) {
       frame.total += fountain.jets;
       const x = Math.min(fountain.x0, fountain.x1) - 1, y = Math.min(fountain.y0, fountain.y1) - 1;

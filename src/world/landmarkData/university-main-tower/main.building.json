@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "features": {"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "campaign": {"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "university-main-tower",
+  "label": "UNIVERSITY MAIN TOWER",
+  "w": 9,
+  "d": 5,
+  "floors": 27,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 14931640,
+  "traits": {"use":["university","clock-tower","landmark"],"form":["slab-base","campanile"],"style":["beaux-arts"],"scale":["tower"]},
+  "coreCollapse": {"supports":[{"x":3,"y":1,"weight":1},{"x":5,"y":1,"weight":1},{"x":3,"y":3,"weight":1},{"x":5,"y":3,"weight":1},{"x":4,"y":2,"weight":2},{"x":1,"y":2,"weight":1},{"x":7,"y":2,"weight":1}],"capacityThreshold":0.45,"warningDuration":1.2,"duration":6},
+  "sections": [
+    {"id":"base","role":"base","x":0,"y":0,"w":9,"d":5,"floor":0,"floors":1,"layout":"lobby.layout.json"},
+    {"id":"library","role":"library","x":0,"y":0,"w":9,"d":5,"floor":1,"floors":3,"layout":"office.layout.json"},
+    {"id":"shaft","role":"shaft","x":3,"y":1,"w":3,"d":3,"floor":4,"floors":17,"layout":"office.layout.json"},
+    {"id":"belfry","role":"belfry","x":3,"y":1,"w":3,"d":3,"floor":21,"floors":3,"layout":"shell.layout.json"},
+    {"id":"temple","role":"temple","x":4,"y":2,"w":1,"d":1,"floor":24,"floors":3,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "facadeDetails": [
+    {"id":"steps","kind":"entry-steps","floor":0,"gx":3,"gy":4,"side":"south","width":3},
+    {"id":"name","kind":"signboard","floor":1,"gx":3,"gy":4,"side":"south","width":3,"text":"MAIN BUILDING"},
+    {"id":"south-clock","kind":"clock-face","floor":22,"gx":3,"gy":3,"side":"south","width":3},
+    {"id":"east-clock","kind":"clock-face","floor":22,"gx":5,"gy":1,"side":"east","width":3}
+  ]
+}

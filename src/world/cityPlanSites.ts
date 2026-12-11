@@ -9,6 +9,9 @@ export const CITY_SITES: Readonly<Record<string, readonly [lon: number, lat: num
   'US-NE': [-95.9345, 41.2565],
   'US-NV': [-115.14, 36.17],
   'US-NY': [-74.006, 40.7128],
+  // Austin is also the capitol, which seeds County 7 at the city's own point. Two seeds on one spot
+  // leave one county no cell, so Downtown is seeded a little down the Colorado (near La Grange).
+  'US-TX': [-96.88, 29.9],
   'US-WA': [-122.3321, 47.6062],
   'US-WI': [-87.9065, 43.0389],
 };

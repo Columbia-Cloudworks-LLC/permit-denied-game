@@ -1,4 +1,5 @@
 import type { CityPlan } from '../cityPlan';
+import { AUSTIN } from './austin';
 import { CHICAGO } from './chicago';
 import { LAS_VEGAS } from './lasVegas';
 import { MILWAUKEE } from './milwaukee';
@@ -19,6 +20,7 @@ export const CITY_PLANS: Readonly<Record<string, CityPlan>> = {
   'US-NE': OMAHA,
   'US-NV': LAS_VEGAS,
   'US-NY': NEW_YORK_CITY,
+  'US-TX': AUSTIN,
   'US-WA': SEATTLE,
   'US-WI': MILWAUKEE,
 };

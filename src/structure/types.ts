@@ -520,6 +520,15 @@ export interface Bird {
   vy: number;
   vz: number;
   life: number;
+  /** A bat of a bridge colony: drawn small and dark, and it weaves as it climbs. */
+  bat?: boolean;
+}
+
+/** Where the simulation scared something into the air. `bat` is the animal's number in its colony, which spreads the swarm. */
+export interface BirdFlush {
+  x: number;
+  y: number;
+  bat?: number;
 }
 
 export type ParticleKind = "brick" | "concrete" | "wood" | "glass" | "metal" | "dust" | "crop" | "spark" | "steam" | "soot" | "arc" | "flame";

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "features": {"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "campaign": {"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "sunset-granite-capitol",
+  "label": "SUNSET GRANITE CAPITOL",
+  "w": 21,
+  "d": 9,
+  "floors": 13,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 13213838,
+  "traits": {"use":["statehouse","landmark"],"form":["domed-capitol","wings"],"style":["renaissance-revival"],"scale":["capitol"]},
+  "sections": [
+    {"id":"ground","role":"ground","x":0,"y":0,"w":21,"d":9,"floor":0,"floors":1,"layout":"lobby.layout.json"},
+    {"id":"west-wing","role":"wing","x":0,"y":1,"w":7,"d":7,"floor":1,"floors":3,"layout":"shell.layout.json"},
+    {"id":"centre","role":"rotunda","x":7,"y":0,"w":7,"d":9,"floor":1,"floors":4,"layout":"shell.layout.json"},
+    {"id":"east-wing","role":"wing","x":14,"y":1,"w":7,"d":7,"floor":1,"floors":3,"layout":"shell.layout.json"},
+    {"id":"drum","role":"drum","x":8,"y":2,"w":5,"d":5,"floor":5,"floors":4,"layout":"shell.layout.json"},
+    {"id":"dome","role":"dome","x":9,"y":3,"w":3,"d":3,"floor":9,"floors":2,"layout":"shell.layout.json"},
+    {"id":"lantern","role":"lantern","x":10,"y":4,"w":1,"d":1,"floor":11,"floors":2,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "facadeDetails": [
+    {"id":"portico","kind":"porch","floor":0,"gx":9,"gy":8,"side":"south","width":3},
+    {"id":"steps","kind":"entry-steps","floor":0,"gx":9,"gy":8,"side":"south","width":3},
+    {"id":"name","kind":"signboard","floor":1,"gx":9,"gy":8,"side":"south","width":3,"text":"STATE CAPITOL"}
+  ]
+}

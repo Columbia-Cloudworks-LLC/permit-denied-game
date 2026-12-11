@@ -172,6 +172,7 @@ export const BUILDING_SCHEMA: ObjectField = {
         figure: pick(MONUMENT_FIGURES), fall: pick(MONUMENT_FALLS, { optional: true, make: () => 'topple' }),
         height: num(2, 48, 0.5), girth: num(0.02, 0.4, 0.01, { optional: true, make: () => 0.2 }),
         reach: num(4, 80, 1, { optional: true, make: () => 20, help: 'Rolling figures only' }),
+        crush: num(1, 400, 1, { optional: true, make: () => 180, help: 'Toppling figures only: wall damage along the line it lands on' }),
         minimumSupport: num(0.01, 0.99, 0.01), warningDuration: num(0.2, 4, 0.1), fallDuration: num(1, 6, 0.1),
         bonus: int(0, 20000), color: color(),
         span: {

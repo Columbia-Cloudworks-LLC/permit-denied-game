@@ -2,6 +2,8 @@ import { pointInPoly } from '../game/math';
 import type { CoverKind, GroundPatch, RoadClass } from '../structure/types';
 import { linePoints, pt, type RoadBuilder, type RoadNode } from './roads';
 import { groundMixAt, type TerrainSurface } from './terrain';
+import type { Bedrock } from './climate';
+import type { MesaFeature } from './terrainFeatures';
 import type { RailLine } from '../vehicle/rail';
 
 /**
@@ -113,6 +115,37 @@ export interface CityPlanFerry {
   y: number;
 }
 
+/**
+ * A bluff: a terraced block of the county's bedrock that nothing drives over, with a ring of
+ * drivable talus at its foot. The world is flat, so this is how a plan tells a river bank that
+ * climbs. Lots stay off it. Keep `x`, `y`, `w` and `d` on whole units: the surface grid is one unit square.
+ */
+export interface CityPlanBluff {
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  /** Terraces at its highest, 1 to 3; absent is 2. */
+  tiers?: number;
+}
+
+/**
+ * A road bridge the dozer can bring down: the stretch of the street on `at` between `from` and `to`,
+ * which must be over the plan's water. A pier stands at each of `piers` (ascending, strictly between
+ * the two ends) with a pier head the dozer can break at either kerb; a broken pier drops the span
+ * on each side of it into the water (`sim/roadBridge.ts`). `bats` roosts a colony under the deck.
+ */
+export interface CityPlanBridge {
+  name: string;
+  axis: 'x' | 'y';
+  at: number;
+  from: number;
+  to: number;
+  piers: readonly number[];
+  bats?: boolean;
+}
+
 export interface CityPlanLandmark {
   buildingId: string;
   label: string;
@@ -153,6 +186,8 @@ export interface CityPlan {
   rails?: readonly CityPlanRail[];
   monorails?: readonly CityPlanMonorail[];
   ferries?: readonly CityPlanFerry[];
+  bluffs?: readonly CityPlanBluff[];
+  bridges?: readonly CityPlanBridge[];
   streets: readonly CityPlanStreet[];
   parks: readonly CityPlanPark[];
   /** Pinned landmarks. The first is the county's objective; the rest pay as regional signatures. */
@@ -178,11 +213,13 @@ export interface CityDecor {
   monorails: readonly CityPlanMonorail[];
   /** Moored ferries: the town floats one at each berth. */
   ferries: readonly CityPlanFerry[];
+  /** Road bridges that can fall: the town stands their pier heads and keeps which spans are left. */
+  bridges: readonly CityPlanBridge[];
 }
 
 export function planDecor(plan: CityPlan | undefined): CityDecor | undefined {
-  if (!plan?.fountains?.length && !plan?.canopies?.length && !plan?.rails?.length && !plan?.monorails?.length && !plan?.ferries?.length) return undefined;
-  return { fountains: plan.fountains ?? [], canopies: plan.canopies ?? [], rails: plan.rails ?? [], monorails: plan.monorails ?? [], ferries: plan.ferries ?? [] };
+  if (!plan?.fountains?.length && !plan?.canopies?.length && !plan?.rails?.length && !plan?.monorails?.length && !plan?.ferries?.length && !plan?.bridges?.length) return undefined;
+  return { fountains: plan.fountains ?? [], canopies: plan.canopies ?? [], rails: plan.rails ?? [], monorails: plan.monorails ?? [], ferries: plan.ferries ?? [], bridges: plan.bridges ?? [] };
 }
 
 /** A beamway's size: the top of its pylons, the depth of the beam on them, and how far either side of the line lots are kept off it. */
@@ -200,6 +237,45 @@ export function boxUnderPlanMonorail(plan: CityPlan, box: { x: number; y: number
     const under = monorailBox(line, MONORAIL_BEAM.clear);
     return box.x < under.x + under.w && box.x + box.w > under.x && box.y < under.y + under.d && box.y + box.d > under.y;
   });
+}
+
+/** A bluff's terrace height in world units, and how far beyond its box lots are kept. */
+export const BLUFF = { tierHeight: 1.1, clear: 0.6 } as const;
+
+/**
+ * Terrace of a bluff under a world point: 0 off the rock (the talus ring is the outermost unit of
+ * the box), then one step up for every two units in from the rock's edge, to the bluff's `tiers`.
+ */
+export function bluffTierAt(bluff: CityPlanBluff, x: number, y: number): number {
+  const ix = Math.floor(x - bluff.x), iy = Math.floor(y - bluff.y);
+  const edge = Math.min(ix, iy, bluff.w - 1 - ix, bluff.d - 1 - iy);
+  return edge < 1 ? 0 : Math.min(bluff.tiers ?? 2, 1 + Math.floor((edge - 1) / 2));
+}
+
+/** The bluff whose box holds a world point, talus ring included. */
+export function planBluffAt(plan: CityPlan, x: number, y: number): CityPlanBluff | undefined {
+  return (plan.bluffs ?? []).find(bluff => x >= bluff.x && x < bluff.x + bluff.w && y >= bluff.y && y < bluff.y + bluff.d);
+}
+
+/** A box on one of the plan's bluffs or its talus. */
+export function boxOnPlanBluff(plan: CityPlan, box: { x: number; y: number; w: number; d: number }): boolean {
+  const pad = BLUFF.clear;
+  return (plan.bluffs ?? []).some(bluff => box.x < bluff.x + bluff.w + pad && box.x + box.w > bluff.x - pad && box.y < bluff.y + bluff.d + pad && box.y + box.d > bluff.y - pad);
+}
+
+/** The plan's bluffs as standing rock for the renderer and the traversal checks, in the county's bedrock. */
+export function planBluffFeatures(plan: CityPlan, bedrock: Bedrock): MesaFeature[] {
+  return (plan.bluffs ?? []).map((bluff, index) => {
+    const tiers = new Uint8Array(bluff.w * bluff.d);
+    for (let iy = 0; iy < bluff.d; iy++) for (let ix = 0; ix < bluff.w; ix++) tiers[iy * bluff.w + ix] = bluffTierAt(bluff, bluff.x + ix + 0.5, bluff.y + iy + 0.5);
+    return { kind: 'mesa', id: `bluff-${index}`, form: 'mesa', bedrock, x: bluff.x, y: bluff.y, cols: bluff.w, rows: bluff.d, tiers, tierHeight: BLUFF.tierHeight, seed: 4201 + index * 131 };
+  });
+}
+
+/** The spans of a road bridge, low end first: abutment to first pier, pier to pier, last pier to abutment. */
+export function bridgeSpans(bridge: CityPlanBridge): { from: number; to: number }[] {
+  const stops = [bridge.from, ...bridge.piers, bridge.to];
+  return stops.slice(0, -1).map((from, k) => ({ from, to: stops[k + 1]! }));
 }
 
 /** Half the width of a rail line's ballast, and how far either side of the centre line lots are kept off it. */
@@ -273,7 +349,7 @@ export function planBallfieldPatches(plan: CityPlan): GroundPatch[] {
 
 const GROUND_SALT = 0x9d5e7;
 
-/** Surface classifier for the plan: water, park lawn, a rail line's ballast, or the plan's open ground. */
+/** Surface classifier for the plan: water, a bluff's rock and talus, park lawn, a rail line's ballast, or the plan's open ground. */
 export function planSurfaceAt(plan: CityPlan): (x: number, y: number) => TerrainSurface {
   const land = plan.land.map(toPoly);
   const water = (plan.water ?? []).map(toPoly);
@@ -281,6 +357,8 @@ export function planSurfaceAt(plan: CityPlan): (x: number, y: number) => Terrain
   return (x, y) => {
     if (!land.some(ring => pointInPoly(x, y, ring))) return 'water';
     if (water.some(ring => pointInPoly(x, y, ring))) return 'water';
+    const bluff = planBluffAt(plan, x, y);
+    if (bluff) return bluffTierAt(bluff, x, y) > 0 ? 'rock' : 'talus';
     const park = planParkAt(plan, x, y);
     if (park) return park.cover ?? 'grass';
     if (onPlanRailBed(plan, x, y)) return 'gravel';
