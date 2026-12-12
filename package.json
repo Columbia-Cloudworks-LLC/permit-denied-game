@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && npm run build:dist",
     "build:dist": "vite build && node scripts/analyze-bundle.mjs",
     "preview": "vite preview",
+    "perf": "node scripts/perf/run.mjs",
     "check": "tsc --noEmit && tsc -p tsconfig.scripts.json",
     "analyze:bundle": "node scripts/analyze-bundle.mjs",
     "test": "vitest run --project unit",
