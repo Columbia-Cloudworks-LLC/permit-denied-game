@@ -1,0 +1,73 @@
+import type { Graphics } from "pixi.js";
+import { orientedRect } from "../game/math";
+import { worldToScreen } from "../world/iso";
+import { daylight } from "./lighting";
+
+export interface Point { x: number; y: number }
+export interface Rect extends Point { w: number; d: number }
+
+/** Project along the light ray before applying the isometric camera. */
+export function project(x: number, y: number, height: number): Point {
+  const sun = daylight();
+  return { x: x + sun.dx * height, y: y + sun.dy * height };
+}
+
+/** A box sweeps a hexagon between two heights. Work in the box's local axes
+ * so the same winding handles all sun directions and rotating vehicles. */
+export function sweep(cx: number, cy: number, w: number, d: number, heading: number,
+  bottom: number, top: number, leanX = 0, leanY = 0): Point[] {
+  const base = project(cx, cy, bottom);
+  const end = project(cx + leanX, cy + leanY, top);
+  const dx = end.x - base.x, dy = end.y - base.y;
+  const cos = Math.cos(heading), sin = Math.sin(heading);
+  const u = (cos * dx + sin * dy < 0 ? -w : w) / 2;
+  const v = (cos * dy - sin * dx < 0 ? -d : d) / 2;
+  const corner = (p: Point, a: number, b: number) => ({
+    x: p.x + a * cos - b * sin, y: p.y + a * sin + b * cos,
+  });
+  return [corner(base, -u, -v), corner(base, u, -v), corner(end, u, -v),
+    corner(end, u, v), corner(end, -u, v), corner(base, -u, v)];
+}
+
+export function cast(g: Graphics, points: Point[], alpha = 1, z = 0, color = daylight().shade): void {
+  if (points.length < 3) return;
+  const vertices: number[] = [];
+  for (const p of points) {
+    const screen = worldToScreen(p.x, p.y, z);
+    vertices.push(screen.x, screen.y);
+  }
+  g.poly(vertices).fill({ color, alpha });
+}
+
+/** Nested contact patches stay visible in diffuse light. */
+export function contact(g: Graphics, cx: number, cy: number, w: number, d: number, heading: number, strength = 1): void {
+  for (const pad of [.28, .11]) {
+    cast(g, orientedRect(cx, cy, heading, w + pad * 2, d + pad * 2), (pad > .2 ? .1 : .21) * strength, 0, 0x101624);
+  }
+}
+
+export interface Receiver { x0: number; y0: number; x1: number; y1: number; z: number }
+
+/** Sutherland–Hodgman clip in world space. Each surviving deck receives only
+ * its own part of the silhouette, including after a neighbouring bay drops. */
+export function clipToDeck(poly: Point[], deck: Receiver): Point[] {
+  for (const axis of ["x", "y"] as const) {
+    const lo = axis === "x" ? deck.x0 : deck.y0, hi = axis === "x" ? deck.x1 : deck.y1;
+    for (const bound of [lo, hi]) {
+      if (poly.length < 3) return [];
+      const next: Point[] = [];
+      let a = poly[poly.length - 1]!;
+      for (const b of poly) {
+        const inside = bound === lo ? b[axis] >= bound : b[axis] <= bound;
+        if (inside !== (bound === lo ? a[axis] >= bound : a[axis] <= bound)) {
+          const t = (bound - a[axis]) / (b[axis] - a[axis]);
+          next.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+        }
+        if (inside) next.push(b);
+        a = b;
+      }
+      poly = next;
+    }
+  }
+  return poly;
+}

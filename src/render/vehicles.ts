@@ -21,8 +21,6 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
     drawOrientedIsoBox(g, d.x, d.y, h, 0.42, 0.42, 2.55, 1.05, 0xfff1b0, 0xc48a20, 0xffe08a, 1);
   }
 
-  const shadow = headingOffset(d.x, d.y, h, 0.15, 0);
-  drawOrientedIsoBox(g, shadow.x, shadow.y, h, 2.55, 1.72, 0, 0.02, PAL.shadow, PAL.shadow, PAL.shadow, 0.32);
 
   for (const side of [-1, 1]) {
     const track = headingOffset(d.x, d.y, h, -0.08, side * 0.62);
@@ -195,7 +193,7 @@ export function drawCar(g: Graphics, p: Prop): void {
   const dark = CAR_DARK[idx]!;
   const top = CAR_TOP[idx]!;
 
-  drawOrientedIsoBox(g, cx, cy, h, len, wid, 0, 0.02, PAL.shadow, PAL.shadow, PAL.shadow, 0.28);
+
 
   for (const along of [-len * 0.32, len * 0.3]) {
     for (const across of [-wid * 0.42, wid * 0.42]) {

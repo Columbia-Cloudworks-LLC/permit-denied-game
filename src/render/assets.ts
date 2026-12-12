@@ -4,7 +4,7 @@ import { getAsset, treeOf } from "../world/catalog";
 import { treeTilt } from "../sim/trees";
 import type { SeasonId } from "../world/season";
 import { drawCar } from "./vehicles";
-import { drawOrientedIsoBox, drawShadow, PAL } from "./drawIso";
+import { drawOrientedIsoBox, PAL } from "./drawIso";
 import { shade } from "./palette";
 
 export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer"): void {
@@ -20,7 +20,6 @@ export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer
     season,
     pine: def.id.startsWith("pine"),
   };
-  drawShadow(g, p.x, p.y, p.w, p.d, 0.2);
   if (def.id === "car") {
     drawCar(g, p);
     return;

@@ -5,7 +5,7 @@ import { awningStyled, facadeTrimPlan, southWindowed } from "../structure/facade
 import { cellWorldBox, type Building, type Cell } from "../structure/types";
 import type { WallSpan } from "./buildingSurfaces";
 import { southFacadeCells } from "./buildingSurfaces";
-import { drawFaceWindow, drawIsoBox, drawShadow, drawWorldPoly } from "./drawIso";
+import { drawFaceWindow, drawIsoBox, drawWorldPoly } from "./drawIso";
 import { drawThickBrokenWall } from "./interiorDraw";
 import { drawSpanTrim } from "./facadeTrimDraw";
 import { topFaceColor } from "./lighting";
@@ -322,12 +322,4 @@ export function drawFallingCell(g: Graphics, b: Building, cell: Cell, alpha: num
       Math.max(.08, cell.floor * FLOOR_Z * (1 - t)), h * (1 - t * .85),
       topFaceColor(cell.material, true), wallTone(b, cell.material, "south", true), wallTone(b, cell.material, "east", true), alpha);
   }
-}
-
-export function drawBuildingFootprintShadow(
-  g: Graphics,
-  footprint: { x: number; y: number; w: number; d: number },
-  alpha: number,
-): void {
-  drawShadow(g, footprint.x, footprint.y, footprint.w, footprint.d, 0.2 * alpha);
 }

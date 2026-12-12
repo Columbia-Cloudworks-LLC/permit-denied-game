@@ -1,3 +1,4 @@
+import { daylight, illuminate } from "./lighting";
 import type { Graphics } from "pixi.js";
 import { ISO_W } from "../game/constants";
 import { Rng } from "../game/rng";
@@ -77,7 +78,7 @@ function drawDustSpeck(g: Graphics, p: Particle, fade: number): void {
   const c = worldToScreen(p.x, p.y, p.z);
   const r = 5 + p.size * 10;
   g.rect(c.x - r / 2, c.y - r / 2, r, r);
-  g.fill({ color: p.tint ?? PAL.dust, alpha: 0.32 * fade });
+  g.fill({ color: illuminate(p.tint ?? PAL.dust, .7), alpha: 0.32 * fade });
 }
 
 const CHIP_COLORS: Partial<Record<ParticleKind, { color: number; dark: number }>> = {
@@ -196,7 +197,7 @@ export function drawDebris(g: Graphics, r: Rubble): void {
   const rng = new Rng(r.seed);
   const h = Math.max(0.05, r.thickness);
   if (r.material === "glass") return drawGlassDebris(g, r, rng);
-  drawOrientedGround(g, r.x, r.y, r.heading, r.w * 1.1, r.d * 1.1, PAL.shadow, 0.26);
+  if (r.elev < .3) drawOrientedGround(g, r.x, r.y, r.heading, r.w * 1.1, r.d * 1.1, daylight().shade, .23);
   if (r.skin === "roofing") return drawRoofingDebris(g, r, h, rng);
   if (r.skin === "log") return drawLog(g, r, h, rng);
   if (r.skin === "leaf") return drawBough(g, r, h, rng);
