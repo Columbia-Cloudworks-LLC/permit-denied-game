@@ -760,3 +760,25 @@ it('keeps snow and blizzards on a Michigan winter sheet', async () => {
   expect(menu.root.querySelector('.atlas-bar [data-weather="blizzard"]')).not.toBeNull();
   expect(menu.root.querySelector('.atlas-bar .hazard-pay')!.textContent).toBe('+20% HAZARD PAY');
 });
+
+it('keeps traffic demand in Sandbox across county changes and out of Time Challenge', async () => {
+  menu.show('title');
+  await openMap();
+  openRegion('US-IL');
+  tap(county(6));
+  expect(menu.root.querySelector('#county-traffic')).toBeNull();
+  mode('sandbox');
+  const choice = () => menu.root.querySelector<HTMLSelectElement>('#county-traffic')!;
+  expect(choice().options).toHaveLength(6);
+  select('county-traffic', 'gridlock');
+  expect(menu.root.querySelector('#traffic-hint')!.textContent).toContain('frame rate');
+  expect(localStorage.getItem('pd.sandboxTraffic')).toBe('gridlock');
+  tap(county(4));
+  expect(choice().value).toBe('gridlock');
+  go().click();
+  expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'sandbox', traffic: 'gridlock' }));
+  mode('challenge');
+  expect(choice()).toBeNull();
+  go().click();
+  expect(actions.start.mock.calls.at(-1)![0].traffic).toBeUndefined();
+});

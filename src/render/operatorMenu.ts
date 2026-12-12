@@ -1,3 +1,4 @@
+import { isDensity, preferredTraffic, rememberTraffic, TRAFFIC } from '../game/trafficPreference';
 import { TITLE } from '../game/constants';
 import { PermitIntro, permitDocument, type PermitSound } from './permitIntro';
 import { type CountyDeployment, type SessionKind } from '../game/session';
@@ -80,6 +81,7 @@ export class OperatorMenu {
   private page: Page = 'home';
   private session: SessionKind = 'sandbox';
   private season: SeasonId = 'summer';
+  private traffic = preferredTraffic();
   private effects: WeatherDetail = 'on';
   /** One overworld visit: weather is rolled per county on map load; overrides live only here. */
   private mapSeed = 0;
@@ -314,13 +316,14 @@ export class OperatorMenu {
 
   private countyView(): CountyViewState {
     const current = this.runCountyHere();
-    return { kind: this.session, season: this.season, selected: this.countyIndex, current, weather: index => this.countyWeather(index) };
+    return { kind: this.session, traffic: this.traffic, season: this.season, selected: this.countyIndex, current, weather: index => this.countyWeather(index) };
   }
 
   private deploy(): void {
     if (!this.regionId || !this.countyIndex || !this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) return;
     const deployment: CountyDeployment = {
       kind: this.session, season: this.season, regionId: this.regionId, countyIndex: this.countyIndex,
+      ...(this.session === 'sandbox' && this.traffic !== 'normal' ? { traffic: this.traffic } : {}),
       weather: this.countyWeather(this.countyIndex), effects: this.effects, mapSeed: this.mapSeed,
     };
     // The maps slide away and a loading card holds the screen until the level takes over.
@@ -351,6 +354,13 @@ export class OperatorMenu {
     'county-weather': value => {
       if (isWeatherCondition(value) && this.regionId && this.countyIndex && this.legalWeather(this.countyIndex).includes(value)) this.weatherOverrides.set(this.world.countyId(this.regionId, this.countyIndex), value);
       this.refreshSheet('#county-weather');
+    },
+    'county-traffic': value => {
+      if (this.session !== 'sandbox' || !isDensity(value)) return;
+      this.traffic = value;
+      rememberTraffic(value);
+      const note = this.body.querySelector('#traffic-hint');
+      if (note) note.textContent = TRAFFIC[value][2];
     },
     'county-effects': value => { if (isWeatherDetail(value)) this.effects = value; },
   };

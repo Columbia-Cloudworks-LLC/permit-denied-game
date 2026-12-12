@@ -301,6 +301,8 @@ export class AtlasView {
   private syncSelects(s: AtlasState): void {
     const weather = this.body.querySelector<HTMLSelectElement>('#county-weather');
     if (weather && s.view.selected) weather.value = s.view.weather(s.view.selected);
+    const traffic = this.body.querySelector<HTMLSelectElement>('#county-traffic');
+    if (traffic) traffic.value = s.view.traffic ?? 'normal';
     const effects = this.body.querySelector<HTMLSelectElement>('#county-effects');
     if (effects) effects.value = s.effects;
   }
