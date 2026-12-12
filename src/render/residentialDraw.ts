@@ -22,7 +22,7 @@ function yardPen(g: Graphics, p: Prop, season: SeasonId) {
   const cx = p.x + p.w / 2, cy = p.y + p.d / 2;
   const lean = p.pose.lean * .26, squash = 1 - p.pose.crush * .55;
   const v = p.variant, winter = season === "winter";
-  const color = [coral, aqua, yellow][v];
+  const color = [coral, aqua, yellow][v % 3];
   const nx = c + s > 0 ? 1 : -1, ny = c - s > 0 ? 1 : -1;
   function world(x: number, y: number, z: number) {
     return { x: cx + c * x - s * y + lean * z * p.pose.leanX,
@@ -179,6 +179,29 @@ function goal({ winter, line }: Pen) {
   line(post, 2.2, [-.74, .3, 0], [-.74, .3, .96], [.74, .3, .96], [.74, .3, 0]);
 }
 
+/** Upright rims project to slanted ellipses, unlike a tire stack on the ground. */
+function bicycle({ color, box, line, cap, ny }: Pen) {
+  for (const x of [-.32, .32]) {
+    const ring: Point[] = Array.from({ length: 17 }, (_, i) => {
+      const a = Math.PI * i / 8;
+      return [x + .2 * Math.cos(a), 0, .222 + .2 * Math.sin(a)];
+    });
+    for (let i = 0; i < 8; i += 2) line(zinc, .49, ring[i], ring[i + 8]);
+    line(0x272728, 1.95, ...ring);
+    line(zinc, .64, ...ring);
+  }
+  const rear: Point = [-.32, 0, .222], seat: Point = [-.118, 0, .499];
+  const head: Point = [.203, 0, .528], crank: Point = [-.027, 0, .19];
+  line(color, 1.54, rear, seat, head, crank, seat);
+  line(iron, 1.13, rear, crank, [.074, .052 * ny, 0]);
+  line(color, 1.62, [.32, 0, .222], head, [.18, 0, .641]);
+  line(zinc, 1.32, [.143, -.171, .652], [.18, 0, .641], [.143, .171, .652]);
+  line(iron, 1.12, seat, [-.139, 0, .57]);
+  box(cap(iron), -.139, 0, .565, .164, .092, .045);
+  for (const i of sides) box(iron, .143, .15 * i, .628, .058, .078, .054);
+  box(iron, -.026, .048 * ny, .145, .085, .063, .085);
+}
+
 /** The little houses share a gable frame. Doors only appear on the actual
  * front. The potting house shows rows of starts through a translucent shell. */
 function outbuilding({ p, v, color, nx, ny, winter, box, line, face, cap }: Pen) {
@@ -329,13 +352,19 @@ const notices = [
 
 function sign({ g, v, world, ny, box }: Pen) {
   const rows = notices[v], ink = v === 4 || v === 5 ? 0x9f2e1c : 0x173d3e;
-  box(cedar, 0, 0, 0, .114, .13, .58);
-  box(ink, 0, 0, .55, 1.4, .075, .92, true);
+  box(cedar, 0, 0, 0, .114, .13, .37);
+  box(ink, 0, 0, .36, 1.4, .075, 1.11, true);
   // Read the nearer face left-to-right on either street axis.
-  const pen = new DetailPen(g, (u, z) => world((u - .7) * ny, .041 * ny, z), 1, 1.4);
-  pen.rect(.041, .59, 1.318, .84, illuminate(ivory, .39));
-  const step = Math.min(.37, .81 / rows.length);
-  rows.forEach((text, i) => pen.label(text, 1.01 + (rows.length / 2 - i - .91) * step, .84 * step, ink, 0));
+  const signPoint = (u: number, z: number) => world((u - .7) * ny, .041 * ny, z);
+  new DetailPen(g, signPoint, 1, 1.4).rect(.041, .4, 1.318, 1.03, illuminate(ivory, .39));
+  // Account for vertical foreshortening on these very small placards.
+  const step = Math.min(.44, .98 / rows.length);
+  rows.forEach((text, i) => {
+    const h = Math.min(.82 * step, .21 / text.length * 8);
+    const base = .915 + (rows.length / 2 - i - .5) * step - h / 2;
+    const pen = new DetailPen(g, (u, z) => signPoint(u, base + z * 1.32), 1, 1.4);
+    pen.label(text, 0, h / 1.32, ink, 0, 1);
+  });
 }
 
 /** A flat transom and outboard distinguish the trailer from the two pointed
@@ -384,7 +413,43 @@ function watercraft({ p, ny, v, color, box, line, face, cap, winter }: Pen) {
   }
 }
 
-const models: Record<ResidentialId, (pen: Pen) => void> = {
+type ModelId = ResidentialId | "swing-set" | "clothesline" | "woodpile";
+
+const models: Record<ModelId, (pen: Pen) => void> = {
+  "swing-set": ({ box, line, color, cap }) => {
+    for (const x of [-.69, .69]) {
+      line(iron, 2.9, [x, -.29, 0], [x, 0, 1.46], [x, .29, 0]);
+      line(zinc, 1.38, [x, -.29, 0], [x, 0, 1.46], [x, .29, 0]);
+      line(color, 1.66, [x, -.2, .46], [x, .2, .46]);
+    }
+    box(color, 0, 0, 1.42, 1.55, .1, .12, true);
+    for (const x of [-.31, .31]) {
+      for (const i of sides) line(0x3f4240, .92, [x + i * .182, 0, 1.44], [x + i * .156, 0, .39]);
+      box(cap(yellow), x, 0, .35, .37, .18, .062);
+    }
+  },
+  clothesline: ({ line, winter, color, box, face }) => {
+    for (const x of [-.8, .8]) box(zinc, x, 0, 0, .066, .066, 1.42, true);
+    line(ivory, 1, [-.8, 0, 1.38], [0, 0, 1.27], [.8, 0, 1.38]);
+    if (winter) return;
+    for (let i = 0; i < 4; i++) {
+      const x = (i - 1.5) * .36;
+      const a = 1.27 + Math.abs(x - .14) * .1375, b = 1.27 + Math.abs(x + .14) * .1375;
+      const bottom = i % 2 ? .81 : .61;
+      face([ivory, color, 0x76b5d4, ivory][i], [[x - .14, 0, a], [x + .14, 0, b], [x + .14, .06, bottom], [x - .14, .03, bottom]]);
+      for (const j of sides) box(cedar, x + j * .12, 0, (j < 0 ? a : b) - .04, .038, .051, .076);
+    }
+  },
+  woodpile: ({ box, ny, winter }) => {
+    for (let j = 0; j < 3; j++) {
+      const n = 5 - j;
+      for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * .202, z = j * .174;
+        box((i + j) % 2 ? 0x87532d : 0x9b6037, x, 0, z, .19, .5, .169, winter && j === 2);
+        box((i + j) % 2 ? 0xedbd81 : cedar, x, .255 * ny, z + .022, .14, .029, .126);
+      }
+    }
+  },
   "yard-pool": pool,
   "paddling-pool": ({ drum, disc, cap }) => {
     drum(aqua, 0, 0, 0, .749, .15);
@@ -393,19 +458,17 @@ const models: Record<ResidentialId, (pen: Pen) => void> = {
     disc(cap(lake), 0, 0, .4, .59);
     disc(ivory, -.19, .12, .42, .105);
   },
-  "hot-tub": ({ winter, box, disc, line, nx, ny }) => {
+  "hot-tub": ({ box, disc, line, nx, ny }) => {
     box(cedar, 0, 0, 0, 1.8, 1.8, .67);
     for (let i = -.72; i < .8; i += .18) {
       line(soil, .8, [i, .9 * ny, 0], [i, .9 * ny, .67]);
       line(soil, .8, [.9 * nx, i, 0], [.9 * nx, i, .67]);
     }
-    box(winter ? iron : ivory, 0, 0, .67, 1.9, 1.9, .09, true);
-    if (!winter) {
-      box(lake, 0, 0, .76, 1.57, 1.57, .021);
-      for (let i = 0; i < 18; i++) disc(0xbbf1f0, Math.sin(i * 4) * .61, Math.cos(i) * .62, .79, .04 + .016 * (i % 3), .84);
-    }
+    box(ivory, 0, 0, .67, 1.9, 1.9, .09, true);
+    box(lake, 0, 0, .76, 1.57, 1.57, .021);
+    for (let i = 0; i < 18; i++) disc(0xbbf1f0, Math.sin(i * 4) * .61, Math.cos(i) * .62, .79, .04 + .016 * (i % 3), .84);
   },
-  trampoline, hoop, goal, playhouse: outbuilding,
+  trampoline, hoop, goal, bicycle, playhouse: outbuilding,
   sandbox: ({ box, drum, line, winter }) => {
     box(cedar, 0, 0, 0, 1.45, 1.15, .19);
     box(0xeecd8c, 0, 0, .19, 1.25, .95, .037, true);
@@ -466,22 +529,27 @@ const models: Record<ResidentialId, (pen: Pen) => void> = {
     box(0x669842, 0, 0, .23, .62, .62, .47, true);
     box(0x80ad49, 0, 0, .81, .39, .39, .37, true);
   },
-  flamingo: ({ line, box, ny }) => {
+  flamingo: ({ line, box, nx, ny }) => {
     const pink = 0xff669b;
     line(iron, .92, [-.04, 0, 0], [-.04, 0, .49]);
     line(iron, .88, [.04, 0, .48], [.11, 0, .31], [-.112, 0, .274]);
     box(pink, -.045, 0, .433, .279, .154, .181);
     box(0xff9eab, -.083, ny * .067, .486, .194, .081, .118);
-    line(pink, 2.25, [.043, 0, .5], [.115, 0, .626], [.042, 0, .764], [.11, 0, .844]);
-    box(pink, .116, 0, .791, .114, .111, .11);
-    box(iron, .186, 0, .763, .048, .088, .063);
+    const y = nx > 0 ? -.094 * ny : 0;
+    line(pink, 2, [.043, 0, .5], [.113, y, .626], [.022, y, .764], [.11, y, .844]);
+    box(pink, .116, y, .791, .114, .111, .11);
+    box(iron, .186, y, .763, .048, .088, .063);
   },
   gnome: ({ box, face, color, ny, nx }) => {
     box(0x377192, 0, 0, 0, .26, .211, .27);
     box(0xf1ad78, 0, 0, .257, .22, .21, .16);
     face(ivory, [[.12, ny * .124, .32], [-.12, ny * .124, .32], [0, ny * .14, .105]]);
-    face(color, [[-.14 * nx, .14 * ny, .39], [.14 * nx, -.14 * ny, .39], [.08, 0, .63]]);
-    box(color, 0, 0, .37, .27, .257, .052);
+    box(color, 0, 0, .37, .245, .22, .041);
+    const peak: Point = [-.086 * nx, -.054 * ny, .63];
+    const edge: Point = [.061 * nx, .061 * ny, .39];
+    face(shade(color, .78), [[-.14 * nx, .14 * ny, .39], edge, peak]);
+    face(color, [edge, [.14 * nx, -.14 * ny, .39], peak]);
+    box(0xffb787, .086 * nx, .097 * ny, .26, .088, .087, .092);
   },
   "yard-sign": sign,
   "tool-chest": ({ box, v, ny, legs }) => {
@@ -558,7 +626,7 @@ const models: Record<ResidentialId, (pen: Pen) => void> = {
 };
 
 export function drawResidential(g: Graphics, p: Prop, season: SeasonId): boolean {
-  const paint = models[p.assetId as ResidentialId];
+  const paint = models[p.assetId as ModelId];
   if (!paint) return false;
   paint(yardPen(g, p, season));
   return true;

@@ -94,11 +94,11 @@ export class DetailPen {
     this.world([p(u+width,z,out),p(u+width,z,out+depth),p(u+width,z+height,out+depth),p(u+width,z+height,out)],shade(color,.82));
   }
 
-  label(text: string, v: number, height: number, color: number, out: number): void {
+  label(text: string, v: number, height: number, color: number, out: number, fill = .85): void {
     const w = this.w;
     const unit = Math.min((w - .2) / (text.length * 4), height / 5), left = (w - (text.length * 4 - 1) * unit) / 2;
     [...text].forEach((ch, i) => [...LETTERS[ch]!].forEach((bit, j) => {
-      if (bit === '1') this.rect(left + (i * 4 + j % 3) * unit, v + (4 - Math.floor(j / 3)) * unit, unit * .85, unit * .85, color, out);
+      if (bit === '1') this.rect(left + (i * 4 + j % 3) * unit, v + (4 - Math.floor(j / 3)) * unit, unit * fill, unit * fill, color, out);
     }));
   }
 }
