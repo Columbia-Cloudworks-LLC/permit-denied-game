@@ -9,7 +9,9 @@ import { worldToScreen } from "../world/iso";
 import { weatherPresetFor } from "../world/season";
 import { shadowColumns } from "./buildingShade";
 import { daylightPreset, NEUTRAL_SUN, setSunlight, sunlightFor, wallLight, type Daylight } from "./lighting";
-import { clipToDeck, project, sweep } from "./shadowGeometry";
+import { glazing } from "./glazing";
+import { waterLight } from "./landscape";
+import { clipToDeck, contact, project, sweep } from "./shadowGeometry";
 import { ShadowLayer } from "./shadowLayer";
 import { Skyline, shadeFacade } from "./skyline";
 import { getBuildingSurfaces } from "./buildingSurfaces";
@@ -21,6 +23,64 @@ const tower = () => createBuildingFromArchetype("union-tower", "TEST", 0, 0);
 afterEach(() => setSunlight(NEUTRAL_SUN));
 
 describe("daylight", () => {
+  it("holds reflection groups still and drops them on broken or unpowered glazing", () => {
+    const b = tower();
+    setSunlight(light("golden-hour"));
+    const row = (face: "east" | "south") => Array.from({ length: 12 }, (_, x) => glazing(b, face, 8, x));
+    const east = row("east");
+    expect(row("east")).toEqual(east);
+    expect(row("south")).not.toEqual(east);
+    expect(east.slice(0, 4).every(p => p.blind === east[0]!.blind)).toBe(true);
+    expect(new Set(east.map(p => p.base)).size).toBeGreaterThan(3);
+    expect(glazing(b, "east", 8, 2, true).glint).toBe(0);
+    b.powerOut = true;
+    expect(glazing(b, "east", 8, 2)).toMatchObject({ blind: 0, glint: 0 });
+  });
+
+  it("keeps contact in cloud cover with a soft edge and a dense centre", () => {
+    setSunlight(light("overcast"));
+    const g = new Graphics();
+    contact(g, 0, 0, .42, .42, 0, 1.2);
+    const widths = g.context.instructions.map(i => "path" in i.data ? i.data.path.bounds.width : 0);
+    expect(widths).toHaveLength(3);
+    expect(widths[0]).toBeGreaterThan(widths[1]!);
+    expect(widths[1]).toBeGreaterThan(widths[2]!);
+    g.destroy();
+  });
+
+  it("anchors reflection lanes to the world and suppresses them under cloud", () => {
+    const scan = (sky: Daylight) => {
+      setSunlight(light(sky));
+      return Array.from({ length: 64 }, (_, x) => waterLight(x, 51));
+    };
+    const evening = scan("golden-hour");
+    expect(scan("morning")).not.toEqual(evening);
+    expect(scan("golden-hour")).toEqual(evening);
+    expect(Math.max(...scan("overcast"))).toBeLessThan(Math.max(...evening) * .4);
+  });
+
+  it("moves the upper receiver continuously without rebuilding the stationary facade", () => {
+    const b = tower(), core = b.coreCollapse!;
+    const house = createBuildingFromArchetype("cottage", "HOUSE",
+      b.w * b.cellSize / 2 + NEUTRAL_SUN.dx * 16 - 3,
+      b.d * b.cellSize / 2 + NEUTRAL_SUN.dy * 16 - 3);
+    const sky = new Skyline([b, house]);
+    core.phase = "falling";
+    core.drop = b.floors * FLOOR_Z - 16;
+    sky.update(99);
+    const receiver = sky.forBuilding(house)!;
+    expect(receiver.moving).toBe(true);
+    const { key } = receiver, height = receiver.towers[0]!.top;
+    core.drop += .17;
+    sky.update(99);
+    expect(sky.forBuilding(house)!.key).toBe(key);
+    expect(receiver.towers[0]!.top).toBeCloseTo(height - .17);
+    core.phase = "settled";
+    sky.update(99);
+    expect(sky.forBuilding(house)!.moving).toBe(false);
+    expect(receiver.key).not.toBe(key);
+  });
+
   it("keeps the preset in session links without enabling the debug bridge", () => {
     const params = new URLSearchParams();
     carryDebugQuery(new URLSearchParams("daylight=golden-hour"), params);
