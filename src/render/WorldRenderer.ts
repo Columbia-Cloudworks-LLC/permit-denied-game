@@ -428,8 +428,8 @@ export class WorldRenderer {
         );
       } else {
         drawOrientedGround(this.ground, q.x, q.y, q.heading, q.w, q.d, q.color, alpha, q.z);
-        drawRoadFinish(this.ground, q);
       }
+      drawRoadFinish(this.ground, q);
     }
   }
 

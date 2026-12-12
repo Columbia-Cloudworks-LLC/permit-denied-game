@@ -10,7 +10,7 @@ import { PAL } from './drawIso';
 import { drawFaceCracks, drawWallSpan } from './facadeDraw';
 import { facadeDetailCommand } from './facadeDetails';
 import { drawForestMass } from './forestCanopy';
-import { drawGroundMark } from './groundDraw';
+import { drawCover, drawRoadFinish, drawGroundMark } from './groundDraw';
 import { shade } from './palette';
 import { drawRoofBay } from './roofDraw';
 import { siloCommands } from './silos';
@@ -147,5 +147,29 @@ describe('facade fractures', () => {
     drawFaceCracks(once, 2, 7, 0, 0, 2, 0, 0, 2, 1);
     drawFaceCracks(twice, 2, 7, 0, 0, 2, 0, 0, 2, 1);
     expect({ ...once.bounds }).toEqual({ ...twice.bounds });
+  });
+});
+
+describe('environment paint', () => {
+  it('wears short street samples but leaves junctions, deck and lane paint alone', () => {
+    const ribbon = { x: 5, y: 4, w: 2.2, d: 4, z: 0, heading: 0.3, color: 0, kind: 'pavement' } as const;
+    expect(draw(g => drawRoadFinish(g, ribbon)).length).toBeGreaterThanOrEqual(2);
+    for (const kind of ['mark', 'deck'] as const) {
+      expect(draw(g => drawRoadFinish(g, { ...ribbon, kind }))).toEqual([]);
+    }
+    const poly = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }];
+    expect(draw(g => drawRoadFinish(g, { ...ribbon, poly }))).toEqual([]);
+    expect(draw(g => drawRoadFinish(g, { ...ribbon, kind: 'shoulder', poly }))).toEqual([]);
+  });
+
+  it('keeps family chalk and formal plantings distinct, repeatable and buried under snow', () => {
+    const patch = { x: 0, y: 0, w: 14, d: 12, z: 0, heading: 0, seed: 3, cover: 'grass' } as const;
+    const yard = (family: boolean, snow = false) => draw(g => drawCover(g,
+      { ...patch, parcel: { heading: Math.PI / 2, family } }, snow ? 'snow' : 'clear'));
+    expect(yard(true)).toEqual(yard(true));
+    expect(yard(true)).toContain(0xcd7971);
+    expect(yard(false)).toContain(0xeb8990);
+    expect(yard(false)).not.toContain(0xcd7971);
+    expect(yard(true, true)).toEqual(yard(false, true));
   });
 });

@@ -50,7 +50,7 @@ function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean
   if (roof.style === "flat" && !b.canopy && (!snow || roof.material !== "metal")) return flatRoofTone(b, snow);
   if (snow && roof.material !== "metal" && b.roof !== "shed") return { top: PAL.roofSnow, edge: 0x9aa6b0 };
   const covering = roofCovering(b, roof);
-  if (covering === "barrel-tile" || (covering === "metal-seam" && (b.roofForm || b.kind === "house"))) {
+  if (covering === "barrel-tile" || covering === "metal-seam") {
     const [base, dark] = covering === "barrel-tile" ? [PAL.roofTile, PAL.roofTileDark] : b.region?.roofs === "island" ? islandRoofTone(b.region.seed) : [PAL.roofSeamMetal, PAL.roofSeamMetalDark];
     return { top: roofSlopeLight(verts) >= 0 ? base : shade(base, 0.8), edge: dark };
   }
@@ -64,7 +64,7 @@ function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean
 function roofCovering(b: Building, roof: RoofSection) {
   const local = b.kind === "house" && roof.style === "gable" ? b.region?.roofs : undefined;
   return b.roofForm?.covering ?? (local === "southwest" ? "barrel-tile" :
-    local === "subtropical" || local === "island" || roof.material === "metal" || b.roof === "shed" ? "metal-seam" : "shingle");
+    local === "subtropical" || local === "island" ? "metal-seam" : "shingle");
 }
 
 /** Tile courses or standing seams running from ridge to eave on a regional pitched roof. */
@@ -79,7 +79,7 @@ function drawCoveringRibs(g: Graphics, b: Building, roof: RoofSection, verts: Ve
   const straight = near(r0.v, e0.v) + near(r1.v, e1.v) <= near(r0.v, e1.v) + near(r1.v, e0.v);
   const [ea, eb] = straight ? [e0.v, e1.v] : [e1.v, e0.v];
   // Lap courses cross the slope, metal seams run down it.
-  const lap = covering === "shingle";
+  const lap = covering === "shingle" && roof.material !== "metal" && b.roof !== "shed";
   const ribs = Math.min(10, Math.ceil((lap ? near(r0.v, ea) : near(r0.v, r1.v)) / (covering === "metal-seam" ? 0.65 : 0.43)));
   const [a, b1, c, d] = lap ? [r0.v, ea, r1.v, eb] : [r0.v, r1.v, ea, eb];
   for (let n = 1; n <= ribs; n++) {

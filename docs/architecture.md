@@ -226,3 +226,13 @@ Ground marks are drawn in 24-mark buckets by age (`src/render/markLayer.ts`), so
 A frame runs at most `SIM_MAX_STEPS` fixed steps, and after the first step starts no further one once `SIM_STEP_BUDGET_MS` has gone to simulation; time still owed is dropped and shows as `drop` in the overlay.
 
 Enable the performance overlay with `?perf=1` or DEBUG. It reports simulation CPU time, drawing preparation time, live runtime-record counts, retired buildings, retained drawing objects and geometry rebuilds. Browser heap usage is shown only when available; it is a sampled JavaScript heap estimate, not GPU memory. Compare object counts after repeated demolition/restoration and heap trends across garbage-collection cycles, rather than treating a single heap reading as a leak.
+
+## Environmental finishes
+
+The town generator keeps its existing lot templates, prop slots and random stream. The lot cover carries the parcel heading and family-yard flag into the cached ground pass. The patch seed chooses a patio, worn parking strips, border planting or path. Sample the corners in world coordinates before painting on a clipped parcel. Snow hides parcel paint, and xeriscapes use stone in place of turf. These flat marks remain on the ground like paving after demolition.
+
+Road finish follows short mesh ribbons before lane markings. Clipped shoulder pieces retain the original ribbon dimensions, so check the polygon before placing joints. Junction polygons and bridge decks skip the pass. The full ground layer rebuilds only when its existing cache key changes.
+
+Use catalog render boxes for small fittings that should move and break with a prop. Crown boxes follow the tree tilt and winter branch substitution. Roof courses use intact, unsagged planes at detail zoom. Deck drains use the existing clipped strip painter. Neither adds independent bodies or salvage.
+
+After a production build, run `node scripts/capture-environment.mjs` for 1080p spawn views at 1x and 1.8x. The optional filename filter (for example `FL4`) selects a subset. Compare the same filenames under `artifacts/environment/` across builds and check the reported climate, season and weather. Traffic and airborne effects can move between captures.

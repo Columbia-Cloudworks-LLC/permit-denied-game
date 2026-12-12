@@ -1,3 +1,4 @@
+import { pointInPoly } from "../game/math";
 import type { Graphics } from "pixi.js";
 import type { FieldCropId } from "../world/biomes";
 import { CHURN_SWATH, CHURN_TRACK, fieldRunCenter, forEachFieldRun } from "../world/fields";
@@ -348,7 +349,7 @@ function groundQuad(x: number, y: number, heading: number, w: number, d: number)
 /** Paint inside uncut ribbons, before lane paint. No spatial queries or new road nodes. */
 export function drawRoadFinish(g: Graphics, q: import("../world/roads").RoadMeshQuad): void {
   const { x, y, heading, w, d, z, kind } = q;
-  if (q.poly || w < 3 || kind === "mark" || kind === "deck") return;
+  if (w < 1.35 || kind === "mark" || kind === "deck" || (q.poly && kind === "pavement")) return;
   const c = Math.cos(heading), s = Math.sin(heading);
   const key = Math.abs(Math.round(x * 37 + y * 83));
   const ink = 0x191c20;
@@ -357,27 +358,25 @@ export function drawRoadFinish(g: Graphics, q: import("../world/roads").RoadMesh
 
   if (kind === "shoulder") {
     if (d < 0.25) return;
-    const slabs = Math.min(16, Math.floor(w / 1.9));
-    for (let i = 1; i < slabs; i++) paint(w * (i / slabs - 0.5), 0, 0.045, d, ink, 0.52);
+    // Clipped shoulders retain the original ribbon dimensions. Test both ends of the joint.
+    if (!q.poly || [-0.46, 0.46].every(t => pointInPoly(x - s * d * t, y + c * d * t, q.poly!))) {
+      paint(0, 0, 0.055, d * 0.92, ink, 0.54);
+    }
     return;
   }
   if (d < 3) return;
-  // Buffed wheel paths and a darker deposit down the middle of each lane.
-  for (const side of [-1, 1]) {
-    const lane = side * d / 4;
-    paint(0, lane, w, d * 0.14, ink, 0.21);
-    for (const tire of [-1, 1]) paint(0, lane + tire * d * 0.13, w, d * 0.078, 0xb6b6af, 0.075);
-  }
-  const u = (key % 7 - 3) * w / 10;
+  // One band per lane, even on short curve samples. Keep the centre stripe clear.
+  for (const side of [-1, 1]) paint(0, side * d / 4, w, d * 0.21, 0xb6b6af, 0.092);
+  const u = 0;
   const v = (key % 2 ? 1 : -1) * d / 4;
-  if (key % 3 === 0) {
+  if (key % 23 === 0) {
     paint(u, v, 1.16, 0.88, ink, 0.78);
     paint(u, v, 1.06, 0.78, 0x666568, 0.55);
     for (let i = -2; i <= 2; i++) paint(u + i * 0.18, v, 0.085, 0.56, ink, 0.9);
-  } else if (key % 3 === 1 && w > 7) {
-    paint(u, v, 2.5, 1.25, ink, 0.6);
-    paint(u, v, 2.36, 1.12, 0x535359, 0.44);
-    paint(u + 0.45, v + 0.34, 0.92, 0.12, ink, 0.32);
+  } else if (key % 13 === 1 && w > 1.8) {
+    paint(u, v, 1.76, 1.25, ink, 0.6);
+    paint(u, v, 1.62, 1.12, 0x535359, 0.44);
+    paint(u + 0.31, v + 0.34, 0.92, 0.12, ink, 0.32);
   }
 }
 
@@ -406,7 +405,7 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
     }
     // Chalk squares on a family patio, or a timber-edged border with seasonal blooms.
     const u = edge + w * 0.21;
-    if (family) {
+    if (family && seed % 3 === 0) {
       paint(u, side, 2.9, 1.46, 0xc6b997, 0.86);
       for (let i = 0; i < 5; i++) {
         const a = u - 1 + i * 0.5;
@@ -415,7 +414,10 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
           paint(a, side + b, 0.35, 0.35, i % 2 ? 0xcd7971 : 0x639caa, 0.88);
         }
       }
-    } else {
+    } else if (family) {
+      // A pair of wheel-worn strips for the second car.
+      for (const offset of [-0.56, 0.56]) paint(u, side + offset, w * 0.39, 0.36, earth, 0.29);
+    } else if (seed % 5 !== 0) {
       paint(u, side, 3.4, 1.18, 0xe1c593, 0.9);
       paint(u, side, 3.22, 1, earth, 0.87);
       for (let i = -2; i <= 2; i++) {
@@ -425,7 +427,10 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
           season === "autumn" ? 0xe69136 : seed % 3 ? 0xffdb78 : 0xeb8990, 1);
       }
     }
-    for (let i = 0; i < 5; i++) paint(edge + 0.6 + i * 0.78, -side, 0.61, 0.84, 0xc4ba9f, 0.82);
+    if (seed % 3 !== 1) {
+      const steps = Math.min(10, Math.floor(w * 0.43 / 0.78));
+      for (let i = 0; i < steps; i++) paint(edge + 0.6 + i * 0.78, -side * 0.72, 0.61, 0.84, 0xc4ba9f, 0.82);
+    }
   } else if (cover === "parking" || cover === "concrete") {
     for (let i = 1; i < 5; i++) {
       paint(0, (i / 5 - 0.5) * d, w * 0.99, 0.045, earth, 0.44);
