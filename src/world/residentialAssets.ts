@@ -36,7 +36,13 @@ export const privacyFinishes = [0xc99863, 0xaa6742, 0xd7ad7d, 0xe9e8dd];
 
 /** Sizes in the unrotated parcel frame. The long edge of a run is X. */
 export const RESIDENTIAL_ASSETS = [
-  item("yard-pool", 3.5, 3.5, 1.02, 20, 1.8, "metal", "panel-collapse", 3, [block(2.7, 2.7, 1.02)]),
+  item("foundation-bed", 2.4, .76, .65, 4, .34, "wood", "crush", 9),
+  item("rain-barrel", .66, .7, .87, 7, .48, "wood", "crush"),
+  item("garden-bench", 1.48, .58, .94, 10, .72, "wood", "crush", 3),
+  item("condenser", .82, .72, .75, 15, .88, "metal", "crush"),
+  item("yard-sale", 1.92, .82, 1.4, 7, .62, "wood", "crush", 3, [block(1.9, .82, .14, .67)]),
+  item("model-town", 1.92, 1.42, 1.5, 6, .56, "wood", "crush", 1, [block(1.9, 1.42, .14, .67)]),
+  item("yard-pool", 3.5, 3.5, 1.02, 20, 1.8, "metal", "panel-collapse", 4, [block(2.7, 2.7, 1.02)]),
   item("paddling-pool", 1.55, 1.55, .4, 5, .16, "wood", "crush"),
   item("hot-tub", 1.9, 1.9, .76, 23, 2, "wood", "panel-collapse"),
   item("trampoline", 2.65, 2.65, .73, 14, 1, "metal", "bend-snap", 1, [block(2.32, 2.32, .14, .59)]),
@@ -74,7 +80,7 @@ export const RESIDENTIAL_ASSETS = [
   item("topiary", .62, .62, 1.18, 8, .38, "wood", "crush"),
   item("flamingo", .42, .3, .9, 3, .08, "metal", "bend-snap", 1, [block(.38, .2, .35, .43)]),
   item("gnome", .3, .3, .63, 4, .13, "brick", "brittle", 3),
-  item("yard-sign", 1.4, .16, 1.47, 6, .25, "wood", "topple", 8,
+  item("yard-sign", 1.4, .16, 1.47, 6, .25, "wood", "topple", 10,
     [block(1.4, .08, 1.11, .36), block(.1, .12, .36)]),
   item("tool-chest", .85, .5, .9, 15, .84, "metal", "topple", 3),
   item("tires", .65, .65, .78, 9, .54, "metal", "roll"),

@@ -233,6 +233,7 @@ export interface InteriorFixture {
 }
 
 export interface Building {
+  gardenTrim?: { number: number; flowers: boolean; timber: boolean; winter: boolean; bloom: number };
   /** The grid is down here: windows draw unlit. Setting it must bump `visualRevision`. */
   powerOut?: boolean;
   silos?: import('./silos').SiloState[];
@@ -450,6 +451,7 @@ export interface TreeMotion {
 }
 
 export interface Prop {
+  worn?: boolean;
   /** Extra household dressing earns no cash, including reused catalog assets. */
   residential?: boolean;
   /** A braced terminal gate. Sign points from hinges toward the latch along local X. */

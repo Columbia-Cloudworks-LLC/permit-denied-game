@@ -10,7 +10,7 @@ export const HOUSEHOLDS = [
 ] as const;
 export const DISCOVERIES = [
   "flock", "gnome-council", "historic-lawn", "paperwork", "future-shed", "stop-work",
-  "spare-wheels", "cook-off", "temporary", "mercy",
+  "spare-wheels", "cook-off", "temporary", "mercy", "duck-club", "model-town", "legal-shed",
 ] as const;
 export type Interest = typeof HOUSEHOLDS[number];
 export type Discovery = typeof DISCOVERIES[number];

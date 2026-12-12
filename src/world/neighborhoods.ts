@@ -11,6 +11,7 @@ import { centered, overlaps, parcelSurvey, type Point, type Rect } from "./parce
 import { parkHousehold } from "./residentialParking";
 import { residentialAccess } from "./residentialAccess";
 import { dressCanopy } from "./residentialTrees";
+import { plantFoundation } from "./foundation";
 import { fenceRun } from "./boundaries";
 import { indexNetwork, terrainHeightAt } from "./roads";
 import type { Town } from "./town";
@@ -92,6 +93,12 @@ function place(town: Town, lot: Lot, b: Building, space: Space, budget: number, 
   const f = frame(lot, b, town);
   const hand = rng.chance(.5) ? 1 : -1;
   const dry = aridLandscape(town.climate) && town.biome.id === "arid-scrub", winter = town.look === "winter";
+  b.gardenTrim = {
+    number: 10 + seed % 90, winter,
+    flowers: !dry && (kind === "gardener" || care === "tidy" || profile.compact && seed % 3 !== 0),
+    timber: profile.community === "rural" || profile.community === "lakeside" || profile.maintenance === "weathered",
+    bloom: town.look === "autumn" ? 0xff992c : town.look === "spring" ? 0xffa9bd : seed % 2 ? 0xff644b : 0xffcc55,
+  };
   const shrub = () => rng.pick(town.biome.shrubs);
   const vehicleBoxes = parkHousehold(town, lot, kind, region, new Rng(seed ^ 0x53aa), box => space.clear(box, true));
   space.occupied.push(...vehicleBoxes);
@@ -104,11 +111,12 @@ function place(town: Town, lot: Lot, b: Building, space: Space, budget: number, 
   // Preserve the original id and salvage of reused template slots. New pieces have no payout.
   const put = ({ id, box, heading, variant, gate, veteran }: Plan) => {
     const at = old.findIndex(p => p.assetId === id);
-    const p = at < 0 ? spawnAsset(id, box.x, box.y, heading, variant ?? rng.int(0, getAsset(id).variants - 1), box)
+    const p = at < 0 ? spawnAsset(id, box.x, box.y, heading, variant ?? rng.int(0, id === "yard-pool" ? 2 : getAsset(id).variants - 1), box)
       : Object.assign(old.splice(at, 1)[0]!, box, { heading });
     if (at < 0) p.residential = true;
     p.parcelAligned = true;
     if (gate) p.gate = gate;
+    if (profile.maintenance === "weathered" || care === "rough") p.worn = true;
     dressCanopy(p, town, profile, !!veteran);
     p.lotId = lot.id;
     p.elev = terrainHeightAt(town.terrain, p.x + p.w / 2, p.y + p.d / 2);
@@ -182,6 +190,9 @@ function place(town: Town, lot: Lot, b: Building, space: Space, budget: number, 
         case "cook-off": return group("side", [["grill"], ["grill", 0, 1], ["smoker", 0, -1], ["cooler", 0, -1.9]], "patio");
         case "temporary": return notice(7) && one("back", "garden-shed", 2);
         case "mercy": return notice(6);
+        case "model-town": return one("front", "model-town") || one("side", "model-town");
+        case "legal-shed": return one("side", "garden-shed", 2) && notice(8);
+        case "duck-club": return !winter && group("yard", [["yard-pool", 0, 0, 0, 3]], undefined, .34);
       }
     })();
     if (!found) delete profile.discovery;
@@ -268,15 +279,19 @@ function place(town: Town, lot: Lot, b: Building, space: Space, budget: number, 
     if (!budget) return;
     const veteran = green.chance(age === "mature" ? .28 : age === "new" ? .085 : .12);
     const young = !veteran && (age === "new" || (!street && green.chance(.3)));
-    if (dry && (!street || !green.chance(.42))) {
+    if (dry && (!street || !green.chance(.16) || town.props.filter(p => p.assetId === "mesquite" || p.assetId === "desert-palm").length >= 14)) {
       const native = town.climate.id === "sonoran-desert" ? "saguaro-cactus" :
         town.climate.id === "mojave-desert" ? "joshua-tree" : "agave";
       return one("front", green.pick([native, "agave", "prickly-pear", "yucca-scrub"]));
     }
-    const species = dry ? "mesquite" : green.pick(young ? town.biome.saplings : town.biome.trees);
+    const species = dry ? "mesquite" : town.biome.id === "subtropical-coast" && !young &&
+      !veteran && green.chance(.22) ? "citrus-tree" : green.pick(young ? town.biome.saplings : town.biome.trees);
     const id = species === "oak" && (age === "mature" || veteran) ? "mature-tree" : species;
     if (town.campaignLevel && !campaignEligible(getAsset(id).campaign, town.campaignLevel)) return;
+    if (["palmetto-scrub", "ti-plant", "yucca-scrub", "saguaro-cactus"].includes(id)) return one("front", id);
     const stem = id === "banyan" ? 1.2 : /^(mature-tree|oak|pine)$/.test(id) ? .62 : young ? .5 : .52;
+    // Reserve the line of sight to the focal point of an unusual yard.
+    const display = profile.discovery ? town.props.filter(p => p.lotId === lot.id && !p.crown) : [];
     const anchors = street ? [1, -1].map(n => ({
       x: n * hand * (f.width / 2 - green.range(1.23, 2.15)), y: green.range(1.15, 1.94),
     })) : [];
@@ -285,6 +300,10 @@ function place(town: Town, lot: Lot, b: Building, space: Space, budget: number, 
       const pos = f.world(a.x, a.y);
       const box = centered(pos.x, pos.y, stem, stem);
       if (!space.clear(box, false, young ? .23 : .47)) continue;
+      if (display.some(p => {
+        const dx = pos.x - p.x - p.w / 2, dy = pos.y - p.y - p.d / 2;
+        return dx + dy > -.5 && dx + dy < (young ? 8 : 17) && Math.abs(dx - dy) < (young ? 2.1 : 4.5);
+      })) continue;
       if (town.props.some(p => (p.crown || p.assetId === "yard-pool") &&
           Math.hypot(pos.x - p.x - p.w / 2, pos.y - p.y - p.d / 2) < (p.crown ? p.crown.radius + (young ? .8 : 1.25) : 3.65))) continue;
       put({ id, box, veteran, heading: f.axis * quarter });
@@ -293,15 +312,26 @@ function place(town: Town, lot: Lot, b: Building, space: Space, budget: number, 
   };
   if (green.chance(sparse && age === "new" ? .57 : age === "mature" ? 1 : .94)) tree(true);
   if (!sparse && !dry && green.chance(age === "mature" ? .73 : age === "established" ? .42 : .12)) tree(false);
-  if (old.some(p => p.assetId === "mailbox") || rng.chance(.7)) one("curb", "mailbox", -1);
+  const rain = /-(WA|OR|BC)$/.test(region);
+  const beds = !budget || (sparse && green.chance(.48)) ? 0 : Math.min(budget,
+    kind === "gardener" || care === "tidy" || green.chance(.43) ? 2 : 1);
+  plantFoundation(b, profile, space, dry, rain, beds, put);
+  if (profile.collection) one("curb", "recycling-bin");
+  else if (profile.sale && one("front", "yard-sale")) notice(9);
+  if (profile.maintenance === "renovating" && kind !== "renovator") one("drive", green.chance(.5) ? "lumber" : "ladder");
+  const mailbox = old.some(p => p.assetId === "mailbox") || rng.chance(.7);
+  if (mailbox && (!profile.fence || budget > 5)) one("curb", "mailbox", -1);
   if (profile.fence && budget >= 2) {
-    const n = fenceRun(profile, f, space, hand, budget - (budget > 4 ? 1 : 0), put);
+    const n = fenceRun(profile, f, space, hand, budget, put);
     if (!n) delete profile.fence;
   } else delete profile.fence;
+  if (budget && !sparse && (rain || kind === "gardener") && green.chance(.55)) one("door", "rain-barrel");
+  if (budget && (profile.compact || profile.shared || care === "tidy") && green.chance(.6)) one("front", "garden-bench", 2);
+  if (budget && !sparse && green.chance(dry ? .72 : .24)) one("side", "condenser");
   for (const p of [...old]) {
     if (!budget || sparse) break;
     const zone = p.assetId === "trash-can" ? "drive" : p.assetId === "shrub" ? "door" : "side";
-    if (p.assetId === "mailbox" || (winter && p.assetId === "picnic-table")) continue;
+    if (p.assetId.endsWith("sapling") || p.assetId === "mailbox" || (winter && p.assetId === "picnic-table")) continue;
     if (dry && (p.assetId === "sapling" || p.assetId === "shrub")) one(zone, shrub());
     else one(zone, p.assetId);
   }
@@ -334,7 +364,7 @@ export function composeNeighborhoods(town: Town, region: string, study?: Propert
     lot.household = profile;
     const old = originals.filter(p => p.lotId === lot.id);
     const available = Math.floor((cap + groves - town.props.length) / (lots.length - i));
-    const limit = profile.shared ? 8 : profile.interest === "ordinary" ? 10 : DRESSING.perLotMax;
+    const limit = profile.shared ? 8 : profile.interest === "ordinary" && !profile.fence ? 10 : DRESSING.perLotMax;
     place(town, lot, building, survey(lot), Math.max(0, Math.min(available, limit)), old, region);
   }
 }

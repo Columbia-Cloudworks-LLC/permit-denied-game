@@ -5,6 +5,7 @@ import { worldToScreen } from "../world/iso";
 import { privacyFinishes, type ResidentialId } from "../world/residentialAssets";
 import type { SeasonId } from "../world/season";
 import { drawOrientedIsoBox, drawWorldPoly, mixHex } from "./drawIso";
+import { foundation, barrel, bench, condenser, trestle } from "./gardenDraw";
 import { DetailPen } from "./facadeDetails";
 import { daylight, illuminate, roofSlopeLight, sideLight } from "./lighting";
 import { PAL, shade } from "./palette";
@@ -22,7 +23,7 @@ function yardPen(g: Graphics, p: Prop, season: SeasonId) {
   const cx = p.x + p.w / 2, cy = p.y + p.d / 2;
   const lean = p.pose.lean * .26, squash = 1 - p.pose.crush * .55;
   const v = p.variant, winter = season === "winter";
-  const color = [coral, aqua, yellow][v % 3];
+  const color = (p.worn ? [0xbc7161, 0x70a19c, 0xdeb472] : [coral, aqua, yellow])[v % 3];
   const nx = c + s > 0 ? 1 : -1, ny = c - s > 0 ? 1 : -1;
   function world(x: number, y: number, z: number) {
     return { x: cx + c * x - s * y + lean * z * p.pose.leanX,
@@ -79,11 +80,11 @@ function yardPen(g: Graphics, p: Prop, season: SeasonId) {
   return { g, p, winter, season, color, v, nx, ny, world, box, line, disc, drum, face, legs, cap };
 }
 
-type Pen = ReturnType<typeof yardPen>;
+export type Pen = ReturnType<typeof yardPen>;
 
 /** A deep rim, reflected sky, short caustic ripples and one striped ring. */
 function pool({ p, v, nx, ny, winter, drum, disc, box, line }: Pen) {
-  const shell = [0x76aac4, 0x5095b6, 0x7daaaf][v];
+  const shell = [0x76aac4, 0x5095b6, 0x7daaaf, 0x4586af][v];
   drum(shell, 0, 0, 0, 1.48, .93);
   for (let i = 0; i < 16; i++) {
     const x = 1.48 * Math.cos(i * Math.PI / 8), y = 1.48 * Math.sin(i * Math.PI / 8);
@@ -111,6 +112,14 @@ function pool({ p, v, nx, ny, winter, drum, disc, box, line }: Pen) {
   }
   disc(0x287899, x, y, 1.19, .16);
   disc(water, x, y, 1.19, .116);
+  if (v === 3) for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    const dx = Math.cos(a) * 1.033, dy = Math.sin(a) * 1.033;
+    drum(yellow, dx, dy, 1.04, .146, .12);
+    drum(yellow, dx + nx * .08, dy, 1.16, .096, .128);
+    box(0xff6931, dx + nx * .18, dy, 1.184, .088, .098, .052);
+    box(iron, dx + nx * .108, dy + ny * .098, 1.232, .043, .031, .044);
+  }
   if (p.hp < p.maxHp) line(0x21637a, 2, [1.45 * nx, .25 * ny, .94], [1.52 * nx, 0, .51], [1.5 * nx, .09 * ny, .2]);
   for (const a of [-.2, .2]) line(zinc, 1.9, [a, 1.72 * ny, 0], [a, 1.58 * ny, 1.32],
     [a, 1.31 * ny, 1.32], [a, 1.26 * ny, 1.01]);
@@ -209,7 +218,8 @@ function outbuilding({ p, v, color, nx, ny, winter, box, line, face, cap }: Pen)
   const w = toy ? .75 : glass ? 1.15 : 1.175, d = toy ? .625 : glass ? .8 : .9;
   const eave = toy ? 1.04 : 1.55, peak = toy ? 1.45 : glass ? 1.98 : 2.05;
   const paint = glass ? 0x86c2c6 : toy ? [0xf5c55c, 0x74bab5, 0xe87c5b][v] : [0xad5641, 0x729686, 0x7897a4][v];
-  const roof = glass ? 0xb7f1ef : toy ? color : 0x465662, trim = glass ? zinc : ivory;
+  const roof = glass ? 0xb7f1ef : toy ? color : p.worn ? 0x6c6b61 : 0x465662;
+  const trim = glass ? zinc : p.worn ? 0xc8b492 : ivory;
   const front = (d - .08) * ny, end = (w - .09) * nx;
   box(soil, 0, 0, 0, 2 * w - .15, 2 * d - .12, .12);
   if (glass) {
@@ -226,6 +236,10 @@ function outbuilding({ p, v, color, nx, ny, winter, box, line, face, cap }: Pen)
   } else {
     box(paint, 0, 0, .12, w * 2 - .18, d * 2 - .16, eave - .12);
     for (let z = .25; z < eave; z += .19) line(shade(paint, .54), .73, [-end, front, z], [end, front, z], [end, -front, z]);
+    if (!toy && p.worn) for (const i of [-.79, .61, .91]) {
+      const z = .3 + Math.abs(i) * .74;
+      line(0x785335, .95, [i, front, z], [i + .077, front, z + .06], [i + .131, front, z - .12]);
+    }
     if (ny > 0) {
       box(trim, 0, front + .02, .12, w, .055, eave * .8);
       box(toy ? iron : shade(paint, .68), 0, front + .055, .12, w - .126, .045, eave * .75);
@@ -381,6 +395,7 @@ function planting({ p, season, v, box, disc, drum, winter }: Pen) {
 const notices = [
   ["ALL", "NECESSARY", "PERMITS", "OBTAINED"], ["PERMIT", "PENDING", "SINCE 1998"], ["HISTORIC", "LAWN"],
   ["FUTURE", "SITE OF", "A SHED"], ["STOP", "WORK"], ["SOLD"], ["PLEASE", "DO NOT", "DEMOLISH"], ["TEMPORARY", "STRUCTURE"],
+  ["SHED HAS", "RETAINED", "COUNSEL"], ["YARD", "SALE"],
 ];
 
 function sign({ g, v, world, ny, box }: Pen) {
@@ -483,6 +498,8 @@ const models: Record<ModelId, (pen: Pen) => void> = {
       }
     }
   },
+  "foundation-bed": foundation, "rain-barrel": barrel, "garden-bench": bench,
+  "yard-sale": trestle, "model-town": trestle, condenser,
   "yard-pool": pool,
   "paddling-pool": ({ drum, disc, cap }) => {
     drum(aqua, 0, 0, 0, .749, .15);

@@ -58,6 +58,11 @@ export function propShade(g: Graphics, p: Prop, season: SeasonId): void {
     return;
   }
   const crush = 1 - p.pose.crush * .4;
+  if (p.assetId === "foundation-bed") {
+    const h = p.variant === 6 || p.variant === 7 ? .26 : .51;
+    cast(g, sweep(x, y, p.w, p.d, 0, p.elev, p.elev + h * crush), .62);
+    return;
+  }
   if (p.assetId.endsWith("-fence") || p.assetId === "stone-wall") {
     const length = Math.max(p.w, p.d), width = Math.min(p.w, p.d);
     const height = def.footprint.h * crush;
