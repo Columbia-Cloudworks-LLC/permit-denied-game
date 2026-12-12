@@ -39,6 +39,7 @@ export type RenderPassName =
   | "nhood"
   | "buildings"
   | "props"
+  | "ambient"
   | "garnish"
   | "dynamics"
   | "effects"
@@ -54,6 +55,7 @@ export const DRAW_PASSES: readonly RenderPassName[] = [
   "nhood",
   "buildings",
   "props",
+  "ambient",
   "garnish",
   "dynamics",
   "effects",
