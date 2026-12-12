@@ -45,6 +45,17 @@ All buildings have perimeter walls/columns, independent slabs, identifiable room
 
 Collision uses occupied cells only. Porch, awning, parapet, and chimney are decorative boxes and must not invent wall collision.
 
+## Moving through a town
+
+The camera and player still select the visible pieces every frame. Each piece keeps its normal depth and can move between two other pieces. The renderer merges stable runs only after sorting. The version includes the ordered member identities and any exceptional paint versions. A changed middle member must invalidate the run even if both ends are unchanged. Cuts and fades still follow the player. A near building can reuse its command selection only when the camera and dozer match and every fade has settled.
+
+- `DrawCache` keeps live entries separately from an insertion-ordered reserve of detached graphics. Only opted-in, versioned geometry qualifies. A matching key and version restores the same object, including its Pixi context. This also lets two detail versions alternate. The reserve holds at most 900 objects and 24,000 paint instructions for 150 draws. Each of the two shadow reserves holds at most 360 objects and 12,000 instructions for 180 draws. The oldest entries leave first. Both an explicit clear and root destruction release the reserves. Counts bound work and ownership, not driver bytes.
+- Stable world panels with more than 16 instructions use Pixi's separate geometry buffers. This costs draw calls and managed buffers but saves repeated uploads when depth order changes. Moving paint retains automatic batching. A solid projected parallelogram uses an affine unit quad with a per-instruction tint and opacity. A clipped panel or a dent that breaks the parallelogram keeps its polygon. Car orientation, lighting, damage, wheel steering, shadow translation and physical simulation retain their independent inputs.
+- The renderer holds a detail change through a reversal of up to 0.03 zoom. The 17 stable building groups cross between 0.486 and 0.55. Their projected shadows use the same decision. The camera follows input immediately and normal street detail returns by 0.55. Debug overview and the near-building rules still apply.
+- [The lab](performance-lab.md) separates following, isolated panning, scripted damage and fixed-step appearance tests. See the [capacity](capacity.md) and [authority](authority-survey.md) fixtures for the limits of those measurements.
+
+Production retains eager path-based discovery of the authored JSON. The build plugin chooses the first sorted file for each identical compacted string and shares that immutable export. Each path still has its own identity and validation. The game has no new fetch, asynchronous content boundary or service worker dependency.
+
 ## Structural cells vs facade surfaces
 
 `Building.grid` / `Cell` own wall/column HP, support, collapse, debris material, and collision. Every building has `floorTiles` for slabs; an empty structural cell can contain usable floor space and furnishings. Steel columns carry sacrificial cladding with its own HP. Rendering does not draw one isometric box per intact cell.
@@ -189,9 +200,9 @@ Overlay precedence, later wins:
 6. Driveway / parking patches
 7. Road mesh
 
-The playfield uses a single isometric quad with a CPU-painted RGBA texture (`src/render/landscape.ts`). It samples the simulation grid at 4–7 texels per cell, capped at 2048 per axis (16 MiB of RGBA data). The renderer rebuilds it on terrain invalidation, including a bridge stamp change, and frees the texture and buffers on replacement. Panning and zooming reuse it. The terrain counters still report logical grid chunks and cells. The atlas tooling remains available for tile fixtures.
+The playfield uses a single isometric quad with a CPU-painted RGBA texture (`src/render/landscape.ts`). It samples the simulation grid at 4–7 texels per cell, capped at 2048 per axis (16 MiB of RGBA data). A global invalidation replaces it and frees its texture and buffers. A bridge landing updates a bounded water patch above the original surface. [Terrain invalidation](terrain-invalidation.md) describes deck release, road cuts, water depth, shoreline sampling, collision and the fallback for other edits. Panning and zooming reuse it. The terrain counters still report logical grid chunks and cells. The atlas tooling remains available for tile fixtures.
 
-World coordinates drive broad color variation, grain, and sub-cell boundary offsets. Two distance sweeps give water its shallow rim and deeper center. Wet banks are visual only. Ice follows the town freeze flag. One graphics layer moves and fades glints together. Sparse flat plants, stones and reeds sit below roads, lots and damage marks. Additional tree boughs use the existing drawing pose and fall pivot, leaving catalog mass and salvage unchanged.
+World coordinates drive broad color variation, grain, and sub-cell boundary offsets. Two distance sweeps give water its shallow rim and deeper center. Wet banks are visual only. Ice follows the town freeze flag. Three groups fade glints in different phases across the base and patch meshes. Sparse flat plants, stones and reeds sit below roads, lots and damage marks. Additional tree boughs use the existing drawing pose and fall pivot, leaving catalog mass and salvage unchanged.
 
 Density budgets live in `DRESSING`: per-lot caps and per-district maxima (`classic` / `d10` / `d30` / `d100`). New debris uses the existing distance-prioritized cleanup; broken props leave the collision hash.
 
@@ -257,7 +268,7 @@ Debris continuously more than 28 world units from the dozer retires after eight 
 
 Fully demolished buildings retain their identity and one-time reward status. After eight seconds more than 28 units from their footprint, their cells, structural grid, floors, roofs, fixtures and decoration arrays are released. A persistent site and editable pile represent the aftermath. Returning does not respawn the building; restoration constructs a fresh instance.
 
-Building geometry and floor-coverage caches use `visualRevision`. Code that changes visual or structural state must advance that revision; direct state mutation is not an authoring API. The renderer reuses submitted graphics by identity and visual state, preserves painter order, and destroys cached graphics when they leave the submitted view. Interior floor and wall caches are released when a building retires. The body hash rebuilds only when a pose or membership changes. A sleeping fragment keeps its support height until the pile tile under it or the set of remnants changes; fragments churning nearby do not disturb it.
+Building geometry and floor-coverage caches use `visualRevision`. Code that changes visual or structural state must advance that revision; direct state mutation is not an authoring API. The renderer reuses submitted graphics by identity and visual state, preserves painter order and detaches offscreen graphics. See [Moving through a town](#moving-through-a-town) for ownership limits. Interior floor and wall caches are released when a building retires. The body hash rebuilds only when a pose or membership changes. A sleeping fragment keeps its support height until the pile tile under it or the set of remnants changes; fragments churning nearby do not disturb it.
 
 Ground marks are drawn in 24-mark buckets by age (`src/render/markLayer.ts`), so a new chip repaints one bucket. Pile hints are one Graphics per 8-cell pile tile; a tile repaints only when its revision moved and it is on screen, and at most eight repaint per frame, which spreads a tower pulse over a few frames.
 
