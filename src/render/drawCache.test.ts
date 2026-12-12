@@ -55,3 +55,15 @@ it('shifts translate-only geometry without repainting it', () => {
   expect(graphic.y).toBe(0);
   cache.clear();
 });
+
+it('fades foreground yard objects without repainting or leaving a stale alpha', () => {
+  const cache = new DrawCache();
+  const cmd = { key: 'tree', version: 1, run: () => {} };
+  cache.draw([{ ...cmd, alpha: .37 }]);
+  const g = cache.root.children[0]!;
+  expect(g.alpha).toBeCloseTo(.37);
+  cache.draw([cmd]);
+  expect(g.alpha).toBe(1);
+  expect(cache.rebuilt).toBe(0);
+  cache.clear();
+});

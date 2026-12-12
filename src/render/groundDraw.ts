@@ -14,6 +14,7 @@ import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, dra
 import { worldToScreen } from "../world/iso";
 import { drawMesaShadow, drawWash } from "./landformDraw";
 import { shade } from "./palette";
+import { illuminate } from "./lighting";
 
 const SITE_MARK_STYLE: Record<SiteMarkKind, { color: number; alpha: number }> = {
   dirt: { color: PAL.lotDark, alpha: 0.4 },
@@ -36,8 +37,32 @@ export function drawCollapsedSite(g: Graphics, site: CollapsedSite): void {
   }
 }
 
+/** A household's enduring ground works. Furniture and loose items are drawn separately. */
+function drawFinish(g: Graphics, p: GroundPatch, snow: boolean): void {
+  const { x, y, w, d, finish } = p;
+  const fill = (a: number, b: number, width: number, depth: number, color: number, alpha = 1) =>
+    drawGroundPoly(g, x + a, y + b, width, depth, illuminate(color, .42), alpha, p.z);
+  const timber = finish === "deck", mat = finish === "mat";
+  fill(0, 0, w, d, snow ? 0xb2c6d4 : timber ? 0x694631 : mat ? 0x442e24 : 0x817668);
+  if (mat) {
+    fill(.05, .05, w - .1, d - .1, snow ? 0xdce9ed : 0xbc7849);
+    fill(.14, .12, w - .28, .045, 0x693f34);
+    return;
+  }
+  const n = Math.ceil(d / (timber ? .29 : 1.14)), m = timber ? 1 : Math.ceil(w / 1.1);
+  const base = snow ? 0xe2eceb : timber ? 0xc58e5b : finish === "grit" ? 0xae9d84 : 0xc2b9a8;
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    fill(j * w / m + .02, i * d / n + .018, w / m - .04, d / n - .036,
+      shade(base, .91 + ((i * 7 + j + p.seed) % 4) * .03));
+  }
+  if (finish === "oil" && !snow) for (let i = 0; i < 6; i++) {
+    fill(w * .33 + .16 * Math.sin(i * 5), d * .41 + .24 * Math.cos(i), .35, .19, 0x3b342d, .43);
+  }
+}
+
 /** `season` is the paint season (`Town.look`); `tone` carries ice and soil, and absent means snow cover freezes water. */
 export function drawCover(g: Graphics, patch: GroundPatch, condition: GroundCondition, season: SeasonId = "summer", tone?: GroundTone): void {
+  if (patch.finish) return drawFinish(g, patch, condition === "snow");
   const base = coverColor(patch.cover, condition, season, tone);
   const lawn = patch.parcel && patch.cover === "grass" && condition !== "snow";
   // The terrain pass blends lawns into the verge. Keep hard covers and parcel details crisp.
@@ -386,7 +411,7 @@ export function drawRoadFinish(g: Graphics, q: import("../world/roads").RoadMesh
 
 /** Local x runs inward from the street. Keep each stamp inside even clipped lots. */
 function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
-  const { heading, family } = p.parcel!;
+  const { heading, family, care } = p.parcel!;
   const { seed, cover } = p;
   const c = Math.cos(heading), s = Math.sin(heading);
   const x = p.x + p.w / 2, y = p.y + p.d / 2;
@@ -403,7 +428,7 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
   const earth = 0x533a2c;
   if (cover === "grass" || cover === "xeriscape") {
     const turf = cover === "grass";
-    const style = (Math.imul(seed, 2654435761) >>> 27);
+    const style = care === "tidy" ? seed % 12 : care === "rough" ? 26 : Math.imul(seed, 2654435761) >>> 27;
     if (turf && style < 13) {
       const n = 8 + (style % 4) * 2;
       for (let i = 1; i < n; i += 2) {
@@ -418,6 +443,15 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
         paint(a, b, 0.8, 0.46, 0xc99e58, 0.17);
         paint(a, b, 0.31, 0.21, 0x354e20, 0.62);
       }
+    }
+    if (care) {
+      // Keep the authored path and activity areas clear of the old painted furniture.
+      if (care === "rough") for (let i = 1; i <= 14; i++) {
+        const a = edge + w * .64 + Math.sin(i * 13) * w * .18, b = side + Math.cos(i * 5) * .69;
+        paint(a, b, .37, .26, 0x394916, .52);
+        paint(a, b, .11, .2, 0xd4b55e, .71);
+      }
+      return;
     }
     // Chalk squares on a family patio, or a timber-edged border with seasonal blooms.
     const u = edge + w * 0.21;

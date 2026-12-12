@@ -4,6 +4,7 @@ import { boxBounds, vehicleBoxes } from '../vehicle/world';
 import { Resubmission } from './resubmission';
 import { bayBuildings, type YardBay } from '../world/yardCatalog';
 import type { YardPanel } from '../render/yardPanel';
+import { propertyStudy } from "../world/household";
 import { defaultDebugView } from "../debug/view";
 import {
   createDebugBridge,
@@ -462,6 +463,7 @@ class Game {
       weatherDetail: this.rules.weatherDetail,
       weather: this.rules.weather,
       regional: this.placement,
+      study: this.rules.kind === "sandbox" ? propertyStudy(window.location.search) : undefined,
     });
     const ranch = this.rules.demo || this.rules.ranchFocus
       ? this.town.buildings.find((b) => b.archetypeId === (this.rules.demo ?? "ranch"))

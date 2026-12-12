@@ -105,8 +105,9 @@ export class ShadowLayer {
     const key = "p" + p.id;
     this.silhouettes.push({ key, version, run: g => propShade(g, p, season) });
     if (p.elev < .3) this.contacts.push({ key, version, run: g => {
-      const size = p.tree ? .42 : undefined;
-      contact(g, p.x + p.w / 2, p.y + p.d / 2, size ?? p.w, size ?? p.d, p.heading, p.tree ? 1.23 : .92);
+      const round = p.assetId === "yard-pool" || p.assetId === "trampoline" || p.assetId === "paddling-pool";
+      const size = p.tree ? .42 : round ? p.w * .61 : undefined;
+      contact(g, p.x + p.w / 2, p.y + p.d / 2, size ?? p.w, size ?? p.d, p.parcelAligned ? 0 : p.heading, p.tree ? 1.23 : round ? .46 : .92);
     } });
   }
 

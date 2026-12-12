@@ -280,7 +280,7 @@ function staticVehicleHash(town: Town): SpatialHash<VehicleBox> {
             insertBuildingBoxes(fixed, b);
     for (const p of town.props)
         if (!p.broken)
-            insertBox(fixed, { x: p.x + p.w / 2, y: p.y + p.d / 2, w: p.w, d: p.d, z: p.elev, h: 1, heading: p.residential ? 0 : p.heading });
+            insertBox(fixed, { x: p.x + p.w / 2, y: p.y + p.d / 2, w: p.w, d: p.d, z: p.elev, h: 1, heading: p.parcelAligned ? 0 : p.heading });
     for (const box of landformSolids(town.features))
         insertBox(fixed, box);
     staticCache.set(town, { stamp, hash: fixed });

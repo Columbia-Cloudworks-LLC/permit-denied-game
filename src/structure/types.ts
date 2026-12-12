@@ -452,6 +452,8 @@ export interface TreeMotion {
 export interface Prop {
   /** Extra household dressing earns no cash, including reused catalog assets. */
   residential?: boolean;
+  /** The lot planner has already rotated w and d into world axes. */
+  parcelAligned?: boolean;
   lotId: string | null;
   id: number;
   assetId: string;
@@ -493,6 +495,7 @@ export interface LotSetbacks {
 }
 
 export interface Lot {
+  household?: import("../world/household").Household;
   id: string;
   x: number;
   y: number;
@@ -522,7 +525,8 @@ export interface Lot {
 
 export interface GroundPatch {
   /** Paint in the parcel frame, independent of the axis-aligned cover bounds. */
-  parcel?: { heading: number; family: boolean };
+  parcel?: { heading: number; family: boolean; care?: "tidy" | "usual" | "rough" };
+  finish?: "deck" | "patio" | "grit" | "oil" | "mat";
   x: number;
   y: number;
   w: number;

@@ -103,6 +103,7 @@ interface NearBuildingDraw {
 }
 
 interface Cmd {
+  alpha?: number;
   floor?: number;
   key?: string;
   version?: string | number;
@@ -961,6 +962,8 @@ export class WorldRenderer {
       frame.visible++;
       this.cmds.push({
         key: 'prop:' + p.id, version,
+        alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
+          ? .37 : 1,
         depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4),
         run: (g) => drawCatalogProp(g, p, town.look),
       });

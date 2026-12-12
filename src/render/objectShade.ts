@@ -9,7 +9,8 @@ import { getAsset } from "../world/catalog";
 import type { SeasonId } from "../world/season";
 import { headingOffset } from "./drawIso";
 import type { ForestGarnish } from "./forestCanopy";
-import { cast, contact, sweep } from "./shadowGeometry";
+import { roundRadius } from "../sim/yardBreaks";
+import { cast, contact, sweep, project } from "./shadowGeometry";
 
 /** Lobes at different heights leave pools of light between trees. The pivot
  * tracks the same tilt as the trunk, including the last frame before removal. */
@@ -55,15 +56,44 @@ export function propShade(g: Graphics, p: Prop, season: SeasonId): void {
     return;
   }
   const crush = 1 - p.pose.crush * .4;
+  if (p.assetId.endsWith("-fence") || p.assetId === "stone-wall") {
+    const length = Math.max(p.w, p.d), width = Math.min(p.w, p.d);
+    const height = def.footprint.h * crush;
+    const open = p.assetId === "rail-fence";
+    if (!open) cast(g, sweep(x, y, length, width, heading, p.elev, p.elev + height), p.assetId === "picket-fence" ? .76 : 1);
+    else {
+      for (const along of [-1, 1]) {
+        const pos = headingOffset(x, y, heading, along * (length - .12) / 2, 0);
+        cast(g, sweep(pos.x, pos.y, width, width, heading, p.elev, p.elev + height));
+      }
+      for (const rail of [.32, .73]) cast(g, sweep(x, y, length, .1, heading, p.elev + rail, p.elev + rail + .12));
+    }
+    return;
+  }
+  const radius = roundRadius(p);
+  if (radius) {
+    // The mat casts from its frame. Pool walls sweep all the way to the ground.
+    const h = def.footprint.h * crush;
+    const bottom = p.assetId === "trampoline" ? h * .82 : 0;
+    const tip = project(0, 0, 1);
+    const a = Math.atan2(tip.y, tip.x) - Math.PI / 2;
+    cast(g, Array.from({ length: 26 }, (_, i) => {
+      const angle = a + (i > 12 ? i - 1 : i) * Math.PI / 12;
+      return project(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, p.elev + (i > 12 ? bottom : h));
+    }));
+    return;
+  }
   if (!def.boxes.length || def.id === "car") {
-    cast(g, sweep(x, y, p.w, p.d, heading, p.elev, p.elev + def.footprint.h * crush));
+    cast(g, sweep(x, y, p.w, p.d, p.parcelAligned ? p.pose.roll : heading, p.elev, p.elev + def.footprint.h * crush));
     return;
   }
   const lean = p.pose.lean * .35;
   for (const box of def.boxes) {
     const pos = headingOffset(x + p.pose.leanX * lean, y + p.pose.leanY * lean, heading, box.along, box.across);
     const z = Math.max(0, p.elev + box.z - p.pose.crush * .18);
-    cast(g, sweep(pos.x, pos.y, box.len, box.wid, heading, z, z + box.h * crush));
+    if (season === "winter" && def.id === "patio-table" && box.z > 1.5)
+      cast(g, sweep(pos.x, pos.y, .29, .29, heading, p.elev + .86, p.elev + 1.94 * crush));
+    else cast(g, sweep(pos.x, pos.y, box.len, box.wid, heading, z, z + box.h * crush));
   }
 }
 
