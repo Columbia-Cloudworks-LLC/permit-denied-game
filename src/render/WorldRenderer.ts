@@ -1,7 +1,7 @@
 import { Skyline, shadeDeck, shadeFacade } from "./skyline";
 import { ShadowLayer } from "./shadowLayer";
 import { cast, sweep } from "./shadowGeometry";
-import { drawVehicleAssembly, vehicleRenderGroups } from './modularVehicle';
+import { drawVehicleAssembly, vehiclePaint, vehicleRenderGroups } from './modularVehicle';
 import { BowlingStrikes } from './bowlingStrikes';
 import { CashPopups } from './cashPopups';
 import { PileHintLayer } from './pileHints';
@@ -67,6 +67,7 @@ import { drawCollapsedSite, drawRoadFinish, drawCover, drawTerrainFeatures } fro
 import { drawMesaSlice, mesaHeight, planMesaSlices, type MesaSlice } from "./landformDraw";
 import { chimneyWorld, drawChimney, drawRoofBay } from "./roofDraw";
 import { deckHasFrontParapet, drawDeckFrontParapet, drawFlatDeck } from "./roofFinish";
+import { AmbientActivity, type ActivityHost } from "./ambientActivity";
 import { drawRooftopFixture, rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
 import { rooftopCells, rooftopClearance, rooftopPose } from "../structure/rooftop";
 import {
@@ -105,12 +106,14 @@ interface NearBuildingDraw {
 }
 
 interface Cmd {
+  activity?: ActivityHost;
   /** Opacity baked into geometry, independent of display-object alpha. */
   paintAlpha?: number;
   alpha?: number;
   floor?: number;
   key?: string;
   version?: string | number;
+  offsetX?: number;
   offsetY?: number;
   mobile?: boolean;
   movingShade?: boolean;
@@ -123,6 +126,7 @@ interface Cmd {
 export class WorldRenderer {
   readonly root = new Container();
   readonly bowlingStrikes = new BowlingStrikes();
+  readonly ambient = new AmbientActivity();
   readonly cashPopups = new CashPopups();
   yardPreview: YardBay[] = [];
   yardPreviewValid = true;
@@ -219,13 +223,14 @@ export class WorldRenderer {
 
   constructor() {
     this.nhood.addChild(this.nhoodGfx);
-    this.root.addChild(this.terrainLayer, this.ground, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
+    this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
     this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
     this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
   }
 
   invalidate(): void {
+    this.ambient.reset();
     this.drawing.clear();
     this.shadows.clear();
     // Cached receiver functions close over this scene's tower envelopes.
@@ -325,6 +330,7 @@ export class WorldRenderer {
     this.passNhood(frame);
     this.passBuildings(frame);
     this.passProps(frame);
+    this.passAmbient(frame);
     this.passGarnish(frame);
     this.passLandforms(frame);
     this.passCityDecor(frame);
@@ -915,6 +921,7 @@ export class WorldRenderer {
     const cs = b.cellSize, cells = rooftopCells(fixture), last = cells[cells.length - 1]!;
     this.cmds.push({
       key: `building:${b.id}:gear:${fixture.id}`, paintAlpha: alpha,
+      activity: !pose.riding && fixture.state === "mounted" ? { b, fixture, z: pose.z } : undefined,
       // Just past the front corner of the cell it stands on: over its deck, under that deck's near parapet.
       depth: depthKey(b.x + (last.gx + 1) * cs, b.y + (last.gy + 1) * cs, pose.z) + 6,
       cull: { x: box.x, y: box.y, w: box.w, d: box.d, z0: pose.z - .6, z1: top },
@@ -945,7 +952,7 @@ export class WorldRenderer {
     if (!ch) return;
     frame.visible++;
     this.cmds.push({
-      depth: depthKey(ch.x, ch.y, ch.z + 0.4),
+      depth: depthKey(ch.x, ch.y, ch.z + 0.4), activity: { b, z: ch.z + .85 },
       cull: { x: ch.x, y: ch.y, w: 0.32, d: 0.32, z0: ch.z, z1: ch.z + 0.85 },
       run: (g) => drawChimney(g, ch, 1, b),
     });
@@ -1010,12 +1017,18 @@ export class WorldRenderer {
       }
       this.cmds.push({
         key: 'prop:' + p.id, version,
+        activity: p.assetId === "foundation-bed" ? p : undefined,
         alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
           ? .37 : 1,
         depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4),
         run: (g) => drawCatalogProp(g, p, town.look),
       });
     }
+  }
+
+  /** Read the culled hosts before adding movers. Their paint versions stay static. */
+  private passAmbient(frame: RenderFrame): void {
+    this.ambient.draw(frame, this, this.cmds, this.groundOverlays);
   }
 
   /** Forest canopy garnish. */
@@ -1175,18 +1188,19 @@ export class WorldRenderer {
 
     for(const load of town.yard?.loads??[]){const v=load.vehicle;this.cmds.push({key:'yard-load:'+v.id,mobile:true,version:[v.x,v.y,v.heading,load.z].join(':'),depth:depthKey(v.x,v.y,load.z)+3000,run:g=>drawOrientedIsoBox(g,v.x,v.y,v.heading,3.5,2.2,load.z,.25,0x9da5a0,0x565d5a,0x7c8580)});}
     for (const v of view.vehicles ? town.vehicles : []) {
-      let version: string | undefined;
+      let paint: ReturnType<typeof vehiclePaint> | undefined;
       for (const group of vehicleRenderGroups(v)) {
         frame.total++;
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom, 240)) continue;
-        if (version === undefined) {
-          version = [v.revision, v.x, v.y, v.heading, v.elev, v.pitch, v.roll, v.steer, v.scale, v.debugParts].join(':');
-          this.shadows.vehicle(v, version);
+        if (!paint) {
+          paint = vehiclePaint(v, this.zoom, frame.dozer);
+          this.shadows.vehicle(paint.model, paint.version, paint.offsetX, paint.offsetY);
         }
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom)) continue;
         frame.visible++;
-        this.cmds.push({ key: 'vehicle:' + v.id + ':' + group.roots.join(','), mobile: true, version,
-          depth: group.depth, run: g => drawVehicleAssembly(g, v, group.roots) });
+        const { model, version, offsetX, offsetY } = paint;
+        this.cmds.push({ key: 'vehicle:' + v.id + ':' + group.roots.join(','), mobile: true, version, offsetX, offsetY,
+          depth: group.depth, run: g => drawVehicleAssembly(g, model, group.roots, model !== v) });
       }
     }
     if (view.vehicles && frame.showPlayer) this.pushPlayer(frame);
