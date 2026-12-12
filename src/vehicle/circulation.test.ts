@@ -136,12 +136,55 @@ describe('civilian circulation', () => {
       expect(driver.lanes).not.toContain(main.laneIds[0]);
       expect(state.stats.reroutes).toBe(1);
     } else {
-      expect(state.stats.failedRoutes).toBeGreaterThan(0);
+      expect(state.stats.failedRecoveries).toBeGreaterThan(0);
+      expect(state.stats.failures.bridge).toBe(state.stats.failedRoutes);
+      expect(state.stats.examples[0]?.recoveryId).toBe(town.vehicles[0]!.id);
       town.vehicles = [];
       state.spawnT = 0;
       run(1);
       expect(town.vehicles).toHaveLength(0);
     }
+  });
+
+  it('remembers a failed admission until the relevant cut reopens', () => {
+    const { town, state, run, main } = fixture(false);
+    const truck = createVehicle('panel-van', 50, 48, Math.PI / 2);
+    truck.status = 'wreck';
+    town.vehicles = [truck];
+    const attempt = () => { state.spawnT = 0; state.blockT = 0; run(1); };
+    attempt();
+    expect(state.laneBlocked).toEqual(new Set(main.laneIds));
+    expect(state.stats.failedAdmissions).toBe(2);
+    expect(state.stats.failures.blocked).toBe(2);
+    expect(state.stats.failedRecoveries).toBe(0);
+    expect(state.cuts.size).toBe(2);
+    // An unrelated road revision does not make this trip possible.
+    town.featureRevision++;
+    attempt();
+    expect(state.stats.skippedRetries).toBe(2);
+    expect(state.stats.failedRoutes).toBe(2);
+    expect(town.vehicles).toEqual([truck]);
+    truck.y = 28;
+    attempt();
+    expect(state.stats.entries).toBe(2);
+    expect(state.stats.exits).toBe(0);
+    expect(town.vehicles[1]!.traffic!.lanes.some(id => main.laneIds.includes(id))).toBe(true);
+  });
+
+  it('does not seed isolated roads and caches their permanent disconnection', () => {
+    const town = createTown({ populate: t => t, seed: 88 });
+    const b = new RoadBuilder(), a = b.node(0, 24), c = b.node(100, 24);
+    const west = b.node(12, 60), east = b.node(88, 60);
+    b.segment(a, c, linePoints(a, c));
+    const island = b.segment(west, east, linePoints(west, east));
+    Object.assign(town, { network: b.finish(), maxX: 100, maxY: 80 });
+    const state = createTraffic(town, { civilians: 20, city: false })!;
+    expect(state.stats.failures.disconnected).toBe(2);
+    expect(state.stats.skippedRetries).toBeGreaterThan(0);
+    expect(state.stats.failedRoutes).toBe(2);
+    expect(town.vehicles.length).toBeGreaterThan(0);
+    for (const car of town.vehicles) expect(car.traffic!.lanes.some(id => island.laneIds.includes(id))).toBe(false);
+    for (const lane of island.laneIds) expect(state.cuts.get(lane)).toEqual([]);
   });
 
   it('drives the same car around a dropped span and out the opposite gateway', () => {
@@ -187,7 +230,10 @@ describe('civilian circulation', () => {
         stepVehicleWorld(town, dozer, particles, [], SIM_DT);
       }
     };
+    const reasons = new Set<string>();
+    state.onWait = e => reasons.add(e.reason);
     advance(180);
+    expect(reasons).toEqual(new Set(['obstruction']));
     expect(car.x).toBeLessThan(26);
     expect(car.vx).toBeCloseTo(0);
     expect(state.stats.waiting).toBe(1);
@@ -206,18 +252,21 @@ describe('civilian circulation', () => {
 
 /** Exercise the actual decision step with the lead cars held at their stop lines.
  * Limit each admission to two gateways to specify the desired through movement. */
-function crossroads() {
+function crossroads(mixedWidths = false) {
   const town = createTown({ populate: t => t, seed: 82 });
   const b = new RoadBuilder(), centre = b.node(50, 50);
   const ends = [b.node(0, 50), b.node(100, 50), b.node(50, 0), b.node(50, 100)];
-  for (const end of ends) b.segment(end, centre, linePoints(end, centre), { roadClass: 'arterial', width: 5 });
+  for (const end of ends) {
+    const width = mixedWidths ? (end.x === 50 ? 5.6 : 3.4) : 5;
+    b.segment(end, centre, linePoints(end, centre), { roadClass: 'arterial', width });
+  }
   Object.assign(town, { network: b.finish(), maxX: 100, maxY: 100 });
   const state = town.traffic = createTraffic(town, { civilians: 0, city: false })!;
   const all = state.exits;
   const dozer = createDozer(12, 12, 0);
   const step = () => stepTraffic(town, dozer, SIM_DT);
-  const enter = (from: number) => {
-    const start = ends[from]!, end = ends[from ^ 1]!;
+  const enter = (from: number, to = from ^ 1, distance = 4.5) => {
+    const start = ends[from]!, end = ends[to]!;
     const at = (node: RoadNode) => all.find(e => node.x === e.x && node.y === e.y)!;
     state.exits = [at(start), at(end)];
     Object.assign(dozer, { x: end.x + 9, y: end.y + 9 });
@@ -227,13 +276,13 @@ function crossroads() {
     state.spawnT = Infinity;
     state.exits = all;
     const v = town.vehicles.at(-1)!, a = v.traffic!;
-    const i = a.path.findIndex(p => Math.hypot(p.x - 50, p.y - 50) < 4.5);
+    const i = a.path.findIndex(p => Math.hypot(p.x - 50, p.y - 50) < distance);
     Object.assign(v, { x: a.path[i]!.x, y: a.path[i]!.y, vx: 0, vy: 0 });
     a.pathIndex = i;
     return v;
   };
   const owners = () => state.junctions.get(centre.id)?.map(h => h.id) ?? [];
-  return { enter, owners, step, town, state };
+  return { enter, owners, step, town, state, dozer };
 }
 
 describe('intersection right of way', () => {
@@ -242,6 +291,58 @@ describe('intersection right of way', () => {
     const eastbound = enter(0), westbound = enter(1);
     step();
     expect(owners()).toEqual([eastbound.id, westbound.id]);
+  });
+
+  it('separates opposing left turns whose centre lines miss but whose body envelopes overlap', () => {
+    const { enter, owners, step, town, state, dozer } = crossroads(true);
+    const cars = vi.spyOn(state.rng, 'next').mockReturnValue(.15);
+    const eastbound = enter(0, 3, 7), westbound = enter(1, 2, 7);
+    cars.mockRestore();
+    step();
+    expect(owners()).toEqual([eastbound.id]);
+    const particles = new ParticlePool();
+    let served = false;
+    for (let i = 0; i < 900 && town.vehicles.length; i++) {
+      step();
+      expect(owners().length).toBeLessThanOrEqual(1);
+      if (owners().includes(westbound.id)) served = true;
+      stepVehicleWorld(town, dozer, particles, [], SIM_DT);
+    }
+    expect(served).toBe(true);
+    expect(state.stats.maxWait).toBeLessThan(5);
+    expect(state.stats.exits).toBe(2);
+    expect([eastbound.compact.target, westbound.compact.target]).toEqual([0, 0]);
+  });
+
+  it('lets compatible opposing kerb turns proceed together on a narrow street', () => {
+    const { enter, owners, step, state } = crossroads(true);
+    const vans = vi.spyOn(state.rng, 'next').mockReturnValue(.9);
+    const eastbound = enter(0, 2, 7), westbound = enter(1, 3, 7);
+    vans.mockRestore();
+    step();
+    expect(owners()).toEqual([eastbound.id, westbound.id]);
+  });
+
+  it('expires an abandoned reservation and serves an older side road with a clear box', () => {
+    const { enter, owners, step, state } = crossroads();
+    const leader = enter(0, 1, 7), crossing = enter(2);
+    for (let i = 0; i < 80; i++) step();
+    expect(owners()).toEqual([leader.id]);
+    const claim = [...state.junctions.values()][0]![0]!;
+    claim.at = state.time - 10;
+    step();
+    expect(owners()).toEqual([crossing.id]);
+    expect(state.queues.size).toBe(0);
+  });
+
+  it('drops a reservation when the driver backs away short of the junction', () => {
+    const { enter, owners, step } = crossroads();
+    const leader = enter(0, 1, 7), crossing = enter(2);
+    step();
+    expect(owners()).toEqual([leader.id]);
+    Object.assign(leader.traffic!, { mode: 'recoil', modeT: 0 });
+    step();
+    expect(owners()).toEqual([crossing.id]);
   });
 
   it('interrupts a platoon for a waiting side road once the first car clears', () => {

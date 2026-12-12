@@ -39,7 +39,13 @@ The driver follows lane points at a variable look-ahead, keeps toward their own 
 
 `routeCrossings` caches distance and approach geometry by path identity. Replanning replaces the path. The driver updates its own distance to these crossings each tick. A driveway cut on a straight through street no longer forces a junction decision. Sharp two-arm bends give opposing traffic separate turns. Public junctions closer than six units share claims. Movements through a junction can run together if their paths do not conflict. Followers can join from the same road for up to five seconds.
 
-Admission checks downstream room for the vehicle beyond the last of a series of closely spaced junctions. When the line is occupied, the driver stops outside the box. The oldest ready approach waiting at least one second gets priority over newer crossing traffic once existing claims clear. A side road blocked downstream does not reserve priority. Claims end after the vehicle clears the box, stops short of the approach or leaves play. Claims also expire after ten seconds.
+Two opposing drivers turning across the road centre need room to rotate. The clearance test for that pair uses the sum of their scaled body half-diagonals. Each corner lies within this radius throughout a turn. The same test applies when comparing queued movements and active claims. A pair of through movements still uses the 1.2-unit line gap, and widely separated turns can run together. A driver negotiating a close pass retains the existing low-speed manoeuvre and collision checks.
+
+Admission checks downstream room for the vehicle beyond the last of a series of closely spaced junctions. When the line is occupied, the driver stops outside the box. The oldest ready approach waiting at least one second gets priority over newer crossing traffic once existing claims clear. A side road blocked downstream does not reserve priority. Claims end after the vehicle clears the box, stops short of the approach or leaves play. A driver backing away or changing the intended movement relinquishes the old claim when safely outside the box. Claims also expire after ten seconds. An unreserved vehicle still physically occupying the junction blocks crossing paths.
+
+#### Seattle diagnosis
+
+The 120-second 05B replay of WA6, seed 2216384328, recorded a 48.75-second wait at n47 (162, 134). Sedans 4 and 43 entered a tick apart at 21.17 and 21.18 seconds, turning from l148 to l84 and l151 to l555. Both had downstream clearance, yet their turn lines passed only 1.312 units apart. They cleared the old 1.2-unit line test, met nose to nose and physically obstructed the box. Van 14 travelling from l85 to l555 first saw 7.66 units of room where it needed 17. It waited at the line from 24.53 to 73.28 seconds. The two cars remained in the way after reservations expired. In 74 of 97 half-second waiting samples there were no active claims. The revised fixed-step run at Normal recorded 111 completed trips and a maximum wait of 3.88 seconds, compared with 72 completions in that replay.
 
 ## Obstructions and destruction
 
@@ -108,12 +114,52 @@ completed trips. Keep default density independent of the stress multipliers.
 
 ## Reading the counters
 
-`traffic.stats` keeps several bounded counters. `seeded` records initial placements. `entries` and `exits` count subsequent admissions and actual completions. `reroutes` counts changes of the remaining lane sequence. `failedRoutes` includes searches that find no clear destination, including candidate admissions. `recoveries` counts drivers that were delayed for over two seconds and then regained speed above three units per second after their stuck timer drained.
+`traffic.stats` keeps several bounded counters. `seeded` records initial placements. `entries` and `exits` count subsequent admissions and actual completions. `reroutes` counts changes of the remaining lane sequence. `recoveries` counts drivers that were delayed for over two seconds and then regained speed above three units per second after their stuck timer drained.
+
+The original `failedRoutes` counted both rejected starts with no clear trip and unsuccessful replans by existing drivers. These counts include attempts during initial seeding, before a car exists. Now `failedAdmissions` and `failedRecoveries` sum to `failedRoutes`. So do the reason counts in `failures`. Up to eight examples retain the lane, simulation time, driver ID when applicable and up to six lanes at the edge of a blocked search.
+
+| Reason | Interpretation |
+| --- | --- |
+| `deadEnd` | This direction cannot reach any gateway. The reverse direction can. |
+| `disconnected` | Neither direction can reach a gateway on the public lane graph. |
+| `returnOnly` | The only route would leave by the same entrance. |
+| `bridge` | A route exists on intact roads but every obstruction at the search frontier is a closed span. |
+| `blocked` | A route exists on intact roads but at least one lane on the blocked frontier has a non-bridge obstruction. |
+| `invalid`, `unexpected` | Missing lane ID, or a failed search with neither a topological explanation nor an obstructed frontier. Investigate either one. |
+
+Admissions exclude blocked lanes during the search. This lets a long clear detour qualify even when a blocked shortcut would cost less after penalties. Replanning allows soft obstructions and returns to the original entrance. Drivers can still turn back when a hard closure leaves no exit. Congestion adds cost and cannot disconnect a route by itself.
+
+A rejected start on a blocked lane increments `blockedOrigins` without launching a search. A cached negative result increments `skippedRetries` separately. Each town remembers at most one failed admission and one failed recovery per origin lane. A permanent miss lasts for the town's fixed lane graph. A temporary miss records the lanes at the blocked frontier. Reopening any of those lanes allows a fresh search on the next request. Unrelated changes to props or traffic do not flush these results.
 
 `waiting` counts drivers nearly stopped at a junction limit on the current tick. `waits` counts starts of such episodes, including any still in progress. `waitSeconds` is cumulative across those episodes. `maxWait` tracks the longest continuous stop-line wait and `junctionSeconds` groups vehicle-seconds by junction. These counters exclude ordinary following delays further back in the queue. Use the separate stalled-driver samples for those. Vehicle physics contacts count part-level tests that made contact, so repeated touching may produce many contacts without damage.
 
+### Regional fixed-step survey
+
+Run the following from the repository root with dependencies installed.
+
+```sh
+OUT=/tmp/regional.json npx vite-node scripts/perf/circulation.ts
+CODES=WA6,NE6,HI6,CA-ON5 SECONDS_RUN=240 OUT=/tmp/long.json npx vite-node scripts/perf/circulation.ts
+CODES=MN6 MULT=1,1.25,1.5,2,3,4 OUT=/tmp/density.json npx vite-node scripts/perf/circulation.ts
+CODES=MN6,WI4,IL5,CA-ON5,OH4,MN1,NE3 SEEDS=43179,57223 OUT=/tmp/seeds.json npx vite-node scripts/perf/circulation.ts
+```
+
+The default covers all authored plans and nine procedural counties for 120 seconds each. Each run starts fresh at summer, clear weather and an idle player. It runs traffic decisions, vehicle physics and settlement at 60 Hz with the initial garrison. It excludes rendering, structure simulation and additional authority waves. Average population, movement above 0.5 units per second, distance and speed use 4 Hz sampling. `stats.exits` counts actual route completions. `completed` and `removed` independently check whether departing civilians were near an exit.
+
+An optional `onWait` observer receives a record for each stopped tick. Live games need no per-tick history. The survey records seconds by primary reason, reporting downstream queue or physical obstruction first, then older priority, conflicting reservation or an unreserved occupant. For the eight longest waits it saves the first and last denials, initial reservation owners, directions, node and duration. A null clearance gap in JSON denotes no finite obstacle ahead. Junction cluster coordinates refer to the representative network node. The active wait count at the end is `censored`. The independent `stalls` distribution measures consecutive seconds at speed at or below 0.5 for at least one second, including ordinary stops. Both distributions include episodes still underway when sampling ends and use nearest-rank percentiles. The old `stalled` population still samples the driver's five-second stuck timer.
+
+#### Matched observations and remaining limits
+
+The 23 normal regional runs at 120 seconds each had 1,692 completions against 1,663 in the 05B measurements. No civilian disappeared away from an exit. Twenty-one runs had junction P95 below five seconds. The exceptions were the second Hawaiian county (6.02 seconds) and the fifth Ontario county (15.10 seconds). The 240-second Seattle run had 232 completions with a 4.65-second maximum.
+
+The 16 failed searches in those 23 controls were all candidate admissions. Ten initial selections faced down dead ends, including Chicago, Omaha and the first two Hawaiian counties. The six clear-route misses were two in Milwaukee and one each in Las Vegas, Omaha, the fifth Hawaiian county and Ontario. The cache avoided 126 repeat searches. The previous 141 failures included retries. Route and admission choices can change subsequent opportunities, so the totals need not reconcile one to one.
+
+Ontario still has long waits. At 120 seconds, car 42 at the two-arm bend n8 waited 17.25 seconds behind successive claims. An exclusive bend can deny both movements even when the centre lines are far enough apart to bypass the normal queue priority test. The previous maximum there included interrupted episodes. The revised observer counts consecutive stopped ticks and clears the episode on reversal. Both versions completed 64 trips. The separate 240-second run had a 32.37-second wait behind a physical queue at n12.
+
+Minnesota Normal and Busy retained their previous motion and completions. Rush Hour recorded 115 exits against 104. At 3× demand, movement fell from 50.24 to 45.87 and exits from 119 to 117. Car 45 spent 72.45 seconds denied downstream room by queued traffic during a 73.58-second wait. At 4× the same driver was still waiting at the end even though 116 other trips had completed. High aggregate flow does not guarantee every approach drains.
+
 ## Tests
 
-`src/vehicle/circulation.test.ts` checks crossing priority, simultaneous opposing movements, occupied-box recovery, rerouting after a wreck, reopened streets, changed pile tiles, multiple obstructions and failed bridges with and without a detour.
+`src/vehicle/circulation.test.ts` checks crossing priority, compatible through traffic, conflicting turns, expiration, cancellation, cached disconnections and reopened cuts, occupied-box recovery, rerouting after a wreck, reopened streets, changed pile tiles, multiple obstructions and failed bridges with and without a detour.
 
 `src/vehicle/traffic.test.ts` covers density by map, free flow through exits without traffic crashes, a busy suburb draining for 90 s with nobody stuck or wrecked, braking for a parked dozer and going around it or turning back without touching it, ignoring a dozer behind or off to the side, the police sight cone and building occlusion, police pursuit and the three-hit wreck, dispatch queueing a whole wave, per-unit hit ratings, and the sandbox request. `src/sim/authority.test.ts` covers the director: one Command HQ per county, waves under the cap, dispatch halting or thinning when the HQ is leveled, roadblocks, the spotter, the Guard relief clock, Sandbox, and replay determinism. `src/world/edgeRoads.test.ts` checks that every campaign level has at least two exits and that every entrance reaches another exit.
