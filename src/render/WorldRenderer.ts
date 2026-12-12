@@ -17,7 +17,8 @@ import { Container, Graphics, Text } from "pixi.js";
 import { emptyGrassGrid, TERRAIN_GEN_VERSION } from "../world/terrain";
 import { drawForestGarnish, drawForestMass, planForestGarnish, planForestMasses, type ForestGarnish, type ForestMass } from "./forestCanopy";
 import { chunkCount, clearTerrainLayer, paintTerrainSkirt } from "./terrainTiles";
-import { paintLandscape } from "./landscape";
+import { paintLandscape } from "./liveTerrain";
+import { GroundDetails } from "./groundDetails";
 import { DOZER, FLOOR_Z, ISO_Z } from "../game/constants";
 import { depthKey, screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
 import type { ParticlePool } from "../fx/particles";
@@ -32,7 +33,7 @@ import { drawCatalogProp, PropPaintVersions } from "./assets";
 import { getAsset } from "../world/catalog";
 import { crownAlpha, crownPlacement, drawResidentialTree } from "./residentialTrees";
 import { interiorCmds, roofCommandDepth } from "./interiorDraw";
-import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
+import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox } from "./drawIso";
 import { hazeVeil, presentationTint, SeasonWeather } from "../fx/seasonWeather";
 import { groundTone } from "./coverPalette";
 import { blastFlash, daylight, daylightPreset, setSunlight, sunlightFor } from "./lighting";
@@ -62,8 +63,7 @@ import {
   type BuildingLod,
 } from "./buildingLod";
 import type { RenderFrame } from "./renderFrame";
-import { drawResidentialDrive, drawResidentialEntry } from "./residentialAccessDraw";
-import { drawCollapsedSite, drawRoadFinish, drawCover, drawTerrainFeatures } from "./groundDraw";
+import { drawCollapsedSite, drawCover } from "./groundDraw";
 import { drawMesaSlice, mesaHeight, planMesaSlices, type MesaSlice } from "./landformDraw";
 import { chimneyWorld, drawChimney, drawRoofBay } from "./roofDraw";
 import { deckHasFrontParapet, drawDeckFrontParapet, drawFlatDeck } from "./roofFinish";
@@ -133,9 +133,14 @@ export class WorldRenderer {
   private yardLabels: Text[] = [];
   private yardLabelKey = "";
   private readonly terrainLayer = new Container();
-  private glints?: Graphics[];
+  private landscape?: ReturnType<typeof paintLandscape>;
+  private terrainSource?: Town["surface"];
+  private terrainChunksRebuilt = 0;
+  private terrainUploadBytes = 0;
   private waveTime = 0;
   private readonly ground = new Graphics();
+  private readonly groundDetails = new GroundDetails();
+  private featureSource?: Town["features"];
   private readonly sites = new Graphics();
   private readonly marks = new MarkLayer();
   private readonly nhood = new Container();
@@ -216,6 +221,10 @@ export class WorldRenderer {
     terrainChunks: 0,
     terrainCells: 0,
     groundRebuilds: 0,
+    terrainChunksRebuilt: 0,
+    terrainUploadBytes: 0,
+    roadQuadsRebuilt: 0,
+    fieldsRebuilt: 0,
     pileTilesRebuilt: 0,
     markBucketsRebuilt: 0,
   };
@@ -223,7 +232,7 @@ export class WorldRenderer {
 
   constructor() {
     this.nhood.addChild(this.nhoodGfx);
-    this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
+    this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.groundDetails.root, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
     this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
     this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
@@ -238,7 +247,11 @@ export class WorldRenderer {
     this.nearBuildingCmds = new WeakMap();
     this.skyline = undefined;
     this.groundKey = "";
+    this.groundDetails.clear();
+    this.featureSource = undefined;
     this.terrainKey = "";
+    this.terrainSource = undefined;
+    this.landscape = undefined;
     this.garnishKey = "";
     this.garnish = [];
     this.forestMasses = [];
@@ -428,29 +441,41 @@ export class WorldRenderer {
   /** Terrain atlas chunks and forest garnish plan. */
   private passTerrain(frame: RenderFrame): void {
     const { town, view } = frame;
-    const tKey = `${view.terrain}:${TERRAIN_GEN_VERSION}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.stampRevision}:${town.seed}:${frame.condition}:${town.look}:${frame.tone.key}`;
-    if (tKey !== this.terrainKey) {
+    const revision = frame.surface.stampRevision - (frame.surface.bridgeRevision ?? 0);
+    const replaced = this.terrainSource !== town.surface;
+    this.terrainSource = town.surface;
+    this.terrainChunksRebuilt = this.terrainUploadBytes = 0;
+    const tKey = `${view.terrain}:${TERRAIN_GEN_VERSION}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.ox}:${frame.surface.oy}:${revision}:${town.seed}:${frame.condition}:${town.look}:${frame.tone.key}`;
+    if (replaced || tKey !== this.terrainKey) {
       this.terrainLayer.visible = view.terrain;
       clearTerrainLayer(this.terrainLayer);
-      this.glints = undefined;
+      this.landscape = undefined;
       if (view.terrain) {
         paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
-        this.glints = paintLandscape(this.terrainLayer, frame.surface, frame.condition, town.look, frame.tone, town.ground, town.campaignLevel === "city-downtown" || !!town.cityDecor);
+        this.landscape = paintLandscape(this.terrainLayer, frame);
+        this.terrainChunksRebuilt = frame.terrainCounts.chunks;
+        this.terrainUploadBytes = this.landscape.bytes;
       }
       this.terrainKey = tKey;
       frame.groundRebuilds++;
+    } else if (this.landscape) {
+      const update = this.landscape.update();
+      this.terrainChunksRebuilt = update.chunks;
+      this.terrainUploadBytes = update.bytes;
     }
     this.terrainLayer.visible = view.terrain;
-    if (this.glints) {
+    if (this.landscape) {
       this.waveTime += frame.dt;
-      for (let i = 0; i < this.glints.length; i++) {
-        const layer = this.glints[i]!, phase = this.waveTime * (1.53 + i * .23) + i * 2.1;
+      const { glints } = this.landscape;
+      for (let i = 0; i < glints.length; i++) {
+        const group = i % 3;
+        const layer = glints[i]!, phase = this.waveTime * (1.53 + group * .23) + group * 2.1;
         layer.alpha = .43 + .36 * Math.sin(phase);
         layer.x = 2.4 * Math.sin(phase * .74);
       }
     }
-    const garnishKey = `${town.look}:${town.seed}:${town.biome.id}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.stampRevision}`;
-    if (garnishKey !== this.garnishKey) {
+    const garnishKey = `${town.look}:${town.seed}:${town.biome.id}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.cols}x${frame.surface.rows}:${revision}`;
+    if (replaced || garnishKey !== this.garnishKey) {
       this.shadows.clear();
       this.garnish = planForestGarnish(frame.surface, town.biome, town.seed, town.look);
       this.forestMasses = planForestMasses(frame.surface, town.biome, town.seed);
@@ -462,49 +487,17 @@ export class WorldRenderer {
   private passGround(frame: RenderFrame): void {
     const { town, view } = frame;
     const gKey = groundKey(frame);
-    if (gKey === this.groundKey) return;
-    this.ground.clear();
-    frame.groundRebuilds++;
-    if (view.terrain) {
-      for (const patch of groundCovers(town)) {
+    const reset = gKey !== this.groundKey || this.featureSource !== town.features;
+    if (reset) {
+      this.ground.clear();
+      frame.groundRebuilds++;
+      if (view.terrain) for (const patch of groundCovers(town)) {
         if (patch.w !== 6.2 && patch.z !== -0.02) drawCover(this.ground, patch, frame.condition, town.look, frame.tone);
       }
-      drawTerrainFeatures(this.ground, town.features ?? [], frame.condition, town.look);
+      this.featureSource = town.features;
+      this.groundKey = gKey;
     }
-    if (view.roads) this.drawRoads(town);
-    if (view.terrain) for (const lot of town.lots) {
-      if (lot.access) drawResidentialEntry(this.ground, lot, town.groundCondition === "snow");
-    }
-    this.groundKey = gKey;
-  }
-
-  private drawRoads(town: Town): void {
-    const mesh = town.network.mesh;
-    if (!mesh.length) {
-      for (const road of town.roads) drawGroundPoly(this.ground, road.x, road.y, road.w, road.d, PAL.asphalt);
-      return;
-    }
-    const drives = new Map(town.lots.filter(l => l.access).map(l => [l.drivewayId, l]));
-    // RoadMeshQuad x/y are world centers; drawOrientedGround uses the same convention.
-    for (const q of mesh) {
-      const lot = q.drivewayId && drives.get(q.drivewayId);
-      if (lot) {
-        drawResidentialDrive(this.ground, q, lot, town);
-        continue;
-      }
-      const alpha = q.kind === "mark" ? 0.72 : 1;
-      if (q.poly && q.poly.length >= 3) {
-        drawWorldPoly(
-          this.ground,
-          q.poly.map((p) => ({ x: p.x, y: p.y, z: q.z })),
-          q.color,
-          alpha,
-        );
-      } else {
-        drawOrientedGround(this.ground, q.x, q.y, q.heading, q.w, q.d, q.color, alpha, q.z);
-      }
-      drawRoadFinish(this.ground, q);
-    }
+    this.groundDetails.update(frame, reset);
   }
 
   /** Persistent collapsed-site footprints. */
@@ -1338,6 +1331,10 @@ export class WorldRenderer {
       terrainChunks: frame.terrainCounts.chunks,
       terrainCells: frame.terrainCounts.cells,
       groundRebuilds: frame.groundRebuilds,
+      terrainChunksRebuilt: this.terrainChunksRebuilt,
+      terrainUploadBytes: this.terrainUploadBytes,
+      roadQuadsRebuilt: this.groundDetails.roadQuadsRebuilt,
+      fieldsRebuilt: this.groundDetails.fieldsRebuilt,
       pileTilesRebuilt: this.pileHints.rebuilt,
       markBucketsRebuilt: this.marks.rebuilt,
     };
@@ -1432,7 +1429,7 @@ function deckBarriers(b: Building, gx: number, gy: number, x: number, y: number)
 }
 
 function groundKey({ town, view, condition, tone }: RenderFrame): string {
-  return `${view.terrain}:${view.roads}:${town.district}:${town.seed}:${town.lots.length}:${town.network.mesh.length}:${town.ground.length}:${town.features?.length ?? 0}:${town.featureRevision ?? 0}:${condition}:${town.look}:${tone.key}`;
+  return `${view.terrain}:${view.roads}:${town.district}:${town.seed}:${town.lots.length}:${town.ground.length}:${town.features?.length ?? 0}:${condition}:${town.look}:${tone.key}`;
 }
 
 /** Authored ground patches, or a plain lot cover per lot when a town has none. */
