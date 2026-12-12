@@ -1,8 +1,12 @@
 import { captureShots } from "./capture/harness.mjs";
 
 // County seeds and the spawn camera are stable across builds.
-const OUT = "artifacts/environment";
+const OUT = process.env.CAPTURE_OUT ?? "artifacts/environment";
 const counties = [
+  ["WI", 4, "summer"],
+  ["WA", 1, "summer"],
+  ["ME", 4, "autumn"],
+  ["WI", 6, "summer"],
   ["FL", 4, "summer"],
   ["KS", 1, "autumn"],
   ["AZ", 3, "summer"],
