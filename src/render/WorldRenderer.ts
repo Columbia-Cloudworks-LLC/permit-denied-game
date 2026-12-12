@@ -54,7 +54,8 @@ import {
   buildingAnimating,
   buildingIsLive,
   buildingLod,
-  distantView,
+  detailZoom,
+  distantBuilding,
   buildingNeedsDetails,
   buildingNeedsInterior,
   ChunkSplitMemory,
@@ -168,8 +169,8 @@ export class WorldRenderer {
   }
 
   private readonly shadows = new ShadowLayer();
-  private readonly drawing = new DrawCache(1400, 56000);
-  private distant = false;
+  private readonly drawing = new DrawCache(900, 24000, 150, 16);
+  private detail = 1.15;
   private chunkSplits = new ChunkSplitMemory();
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
   private debrisPoses = new Map<number, string>();
@@ -244,7 +245,7 @@ export class WorldRenderer {
   invalidate(): void {
     this.ambient.reset();
     this.drawing.clear();
-    this.distant = this.zoom < .55;
+    this.detail = this.zoom;
     this.shadows.clear();
     // Cached receiver functions close over this scene's tower envelopes.
     this.staticBuildingCmds = new WeakMap();
@@ -377,7 +378,7 @@ export class WorldRenderer {
       this.weather.reset("");
       this.weatherTown = town;
       this.drawing.clear();
-      this.distant = this.zoom < .55;
+      this.detail = this.zoom;
       this.skyline = undefined;
       this.shadows.clear();
     }
@@ -398,7 +399,7 @@ export class WorldRenderer {
     this.drawFlash(town);
     this.fades.begin();
     const view = this.debug;
-    this.distant = distantView(this.zoom, this.distant);
+    this.detail = detailZoom(this.zoom, this.detail);
     this.sites.visible = view.sites;
     this.nhood.visible = view.graph;
     this.world.clear();
@@ -409,7 +410,7 @@ export class WorldRenderer {
     return {
       town, dozer, particles, birds, dt, showPlayer, view,
       total: 0, visible: 0, occluded: false, groundRebuilds: 0, surfaceGeometry: 0,
-      hideDressing: view.overview || this.distant,
+      hideDressing: view.overview || this.detail < .55,
       viewSig: debugViewSignature(view),
       condition: town.groundCondition,
       tone: groundTone(town),
@@ -557,10 +558,11 @@ export class WorldRenderer {
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
     const shadowTop = b.silos?.reduce((h, s) => Math.max(h, s.definition.height), z1) ?? z1;
+    const distant = view.overview || distantBuilding(this.detail, b.id);
     let animating: boolean | undefined;
     if (this.shadows.visible(this, b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, shadowTop)) {
       animating = b.coreCollapse?.phase === "falling" || this.moving(b, frame);
-      this.shadows.structure(b, view, view.details && !frame.hideDressing, animating, frame.town);
+      this.shadows.structure(b, view, view.details && !distant, animating, frame.town);
     }
     if (!this.visibleBox(b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, -0.4, z1)) return;
     if (buildingHidesDozer(dozer, b)) frame.occluded = true;
@@ -573,7 +575,7 @@ export class WorldRenderer {
     // The aggregate mound owns the finished visual; a ground slab must not paint over it.
     if (b.coreCollapse?.phase === 'settled') return;
     if (b.coreCollapse?.phase === 'falling') this.pushCoreCollapse(frame, b, bw, bd);
-    else this.drawStandingBuilding(frame, b, bw, bd, commandStart, animating ?? this.moving(b, frame));
+    else this.drawStandingBuilding(frame, b, bw, bd, commandStart, animating ?? this.moving(b, frame), distant);
   }
 
   private pushShown(frame: RenderFrame, commands: Cmd[]): void {
@@ -599,9 +601,9 @@ export class WorldRenderer {
     }
   }
 
-  private drawStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, commandStart: number, animating: boolean): void {
+  private drawStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, commandStart: number, animating: boolean, distant: boolean): void {
     const { town, dozer } = frame;
-    const plan = this.planStandingBuilding(frame, b, bw, bd, animating);
+    const plan = this.planStandingBuilding(frame, b, bw, bd, animating, distant);
     const lightKey = this.skyline?.forBuilding(b)?.key ?? "";
     const visBefore = frame.visible;
     const buildKey = `${b.visualRevision}:${plan.lod}:${frame.viewSig}:${plan.needsInterior ? 1 : 0}:${plan.needsDetails ? 1 : 0}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
@@ -627,10 +629,10 @@ export class WorldRenderer {
   }
 
   /** Level of detail for one building, plus its ground-layer outline. */
-  private planStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, animating: boolean): BuildingPlan {
+  private planStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, animating: boolean, distant: boolean): BuildingPlan {
     const { dozer, view } = frame;
     const near = dozer.x > b.x - 6 && dozer.x < b.x + bw + 6 && dozer.y > b.y - 6 && dozer.y < b.y + bd + 6;
-    const lod = buildingLod(near, frame.hideDressing);
+    const lod = buildingLod(near, distant);
     // A damaged shell holding still between revisions stays on the static cache.
     const live = buildingIsLive(lod, animating);
     const plan = { lod, animating, live, needsInterior: lod === "near" || (this.settled.get(b)?.needsInterior ?? buildingNeedsInterior(b, view, lod)), needsDetails: buildingNeedsDetails(view, lod) };
@@ -821,9 +823,6 @@ export class WorldRenderer {
         run: (g) => {
           drawWallSpan(g, b, run.span, alpha, needsDetails, view.roofs);
           if (!moving) shadeFacade(g, b, run.span, alpha, receiver);
-          // Recesses and shade bands can push otherwise tiny window runs
-          // past Pixi's auto-batch threshold. Keep modest runs together.
-          g.context.batchMode = g.context.instructions.length <= 88 ? "batch" : "auto";
         },
       });
       if (moving && (s.dir === "south" ? daylight().dy : daylight().dx) < 0) {

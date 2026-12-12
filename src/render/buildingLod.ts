@@ -18,10 +18,17 @@ export function debugViewSignature(view: DebugView): string {
   ].join("");
 }
 
-/** Keep the street detail a little longer on zoom out. Zooming back in
- * always restores full detail at the original threshold. */
-export function distantView(zoom: number, distant: boolean): boolean {
-  return zoom < (distant ? .55 : .52);
+/** A shallow reversal must not invalidate a whole scene. On zoom-in, detail
+ * always catches up at the original street threshold. This only selects art,
+ * never the camera position, simulation or input. */
+export function detailZoom(zoom: number, previous: number): number {
+  return Math.max(zoom, Math.min(previous, zoom + .03));
+}
+
+/** Spread distant changes across the overview band, keeping every building
+ * at least as detailed as it was before. The same lot and shadow switch together. */
+export function distantBuilding(zoom: number, id: number): boolean {
+  return zoom < .55 - (Math.abs(id * 13) % 17) * .004;
 }
 
 export function buildingLod(near: boolean, overview: boolean, zoom = 1): BuildingLod {

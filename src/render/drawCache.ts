@@ -30,7 +30,8 @@ export class DrawCache {
   get retained(): number { return this.spare.size; }
   get retainedPaint(): number { return this.instructions; }
 
-  constructor(private readonly limit = 0, private readonly paintLimit = 0, private readonly lifetime = 180) {
+  constructor(private readonly limit = 0, private readonly paintLimit = 0,
+    private readonly lifetime = 180, private readonly staticBatchLimit = Infinity) {
     this.root.once('destroyed', () => this.trim(true));
   }
   private frame = 0;
@@ -52,6 +53,11 @@ export class DrawCache {
       entry.retain = cmd.retain;
       if (cmd.version === undefined || entry.version !== cmd.version) {
         entry.graphic.clear(); cmd.run(entry.graphic);
+        // Repacking a retained facade into the shared vertex stream every
+        // time a car changes depth costs more than a separate static draw.
+        // Only opt in large stable panels. Leave all moving paint on auto.
+        const context = entry.graphic.context;
+        context.batchMode = cmd.retain && context.instructions.length > this.staticBatchLimit ? 'no-batch' : 'auto';
         entry.version = cmd.version;
         this.rebuilt++;
       }

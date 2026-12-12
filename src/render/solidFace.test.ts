@@ -1,7 +1,7 @@
 import { Graphics, Texture } from "pixi.js";
 import { it, expect } from "vitest";
 import { solidFace, vehiclePanel } from "./solidFace";
-import { distantView } from "./buildingLod";
+import { detailZoom, distantBuilding } from "./buildingLod";
 
 it("uses the projected corners and independent material alpha, including a reflected face", () => {
   const g = new Graphics();
@@ -20,8 +20,15 @@ it("uses the projected corners and independent material alpha, including a refle
 });
 
 it("holds detail on shallow reversals and always returns to street detail by .55", () => {
-  let distant = false;
-  for (const zoom of [.59, .54, .56, .53]) expect(distant = distantView(zoom, distant)).toBe(false);
-  for (const zoom of [.51, .54]) expect(distant = distantView(zoom, distant)).toBe(true);
-  expect(distantView(.55, distant)).toBe(false);
+  let detail = 1;
+  for (const zoom of [.59, .54, .56, .53]) {
+    detail = detailZoom(zoom, detail);
+    expect(detail).toBeGreaterThanOrEqual(.55);
+  }
+  const buildings = Array.from({ length: 17 }, (_, id) => id);
+  const count = (zoom: number) => buildings.filter(id => distantBuilding(zoom, id)).length;
+  expect(count(detailZoom(.45, detail))).toBe(17);
+  expect(count(detailZoom(.51, .45))).toBeGreaterThan(0);
+  expect(count(detailZoom(.51, .45))).toBeLessThan(17);
+  expect(count(detailZoom(.55, .51))).toBe(0);
 });
