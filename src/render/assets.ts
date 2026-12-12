@@ -7,9 +7,11 @@ import { drawCar } from "./vehicles";
 import { drawOrientedIsoBox, mixHex, PAL } from "./drawIso";
 import { daylight } from "./lighting";
 import { shade } from "./palette";
+import { drawResidential } from "./residentialDraw";
 
 export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer"): void {
   const def = getAsset(p.assetId);
+  if (def.family === "residential" && drawResidential(g, p, season)) return;
   const lean = p.pose.lean * 0.35;
   const pose: PropPose = {
     cx: p.x + p.w * 0.5 + p.pose.leanX * lean,

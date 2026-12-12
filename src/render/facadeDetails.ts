@@ -71,7 +71,7 @@ function wallPlaneDepth(b: Building, span: WallSpan): number {
 }
 
 /** World-space drawing on one detail's plane. */
-class DetailPen {
+export class DetailPen {
   constructor(private readonly g: Graphics, readonly point: PlanePoint, private readonly alpha: number, readonly w: number) {}
 
   world(points: Vec3[], color: number): void {
