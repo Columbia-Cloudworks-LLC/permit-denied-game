@@ -4,6 +4,10 @@ Simulation stays in world coordinates. Isometric drawing is render-only.
 
 The introductory [brick demolition job](brick-job.md) uses the showcase town and a separate contract controller. It owns its one-time reward and earned choice; world simulation retains ownership of the existing building bonus. Camera offsets are scaled screen pixels. Local visibility fades and painter-order corrections never alter structural state.
 
+## Residential lots
+
+[Living neighborhoods](living-neighborhoods.md) documents the post-layout household pass, property clearances, parked vehicles, destructible yard assets and reproducible captures.
+
 ## Trees
 
 Any catalog asset that is woody vegetation with the `topple` profile and a trunk as its first box is a tree (`treeOf` in `world/catalog.ts`); nothing is flagged by hand. `src/sim/trees.ts` owns how one behaves:
