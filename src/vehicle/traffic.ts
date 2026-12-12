@@ -479,11 +479,17 @@ function placeOnLane(town: Town, state: TrafficState, id: string, role: TrafficR
   const route = role === 'civilian' ? trip(town.network, state, laneId) : undefined;
   if (role === 'civilian' && !route) return null;
   const heading = Math.atan2(q.y - p.y, q.x - p.x);
-  // Long wheelbases swing into the opposing lane on narrow service roads.
-  if (route && (id === 'bus' || id === 'box-truck')) {
+  // Leave room for the opposing vehicle on both the entry and its continuation.
+  // A pickup and van can wedge nose to nose even on a straight 2.8-unit road.
+  if (route && vehicleDefinition(id).width > 1.2) {
     const idx = indexNetwork(town.network);
-    const width = id === 'bus' ? 4.5 : 3.5;
-    if (route.some(l => idx.segmentById.get(idx.laneById.get(l)!.segmentId)!.width < width)) id = 'panel-van';
+    let narrowest = Infinity;
+    for (const l of route) {
+      const segment = idx.segmentById.get(idx.laneById.get(l)!.segmentId)!;
+      narrowest = Math.min(narrowest, segment.width);
+    }
+    if (narrowest < 3.2) id = 'car';
+    else if ((id === 'bus' && narrowest < 4.5) || (id === 'box-truck' && narrowest < 3.5)) id = 'panel-van';
   }
   const v = createVehicle(id, p.x, p.y, heading, state.rng.int(0, 1));
   const lane = indexNetwork(town.network).laneById.get(laneId)!;

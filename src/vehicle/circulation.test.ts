@@ -37,6 +37,42 @@ function fixture(detour = true) {
 }
 
 describe('civilian circulation', () => {
+  it('admits smaller cars at both ends of a narrow route and lets them pass without damage', () => {
+    const town = createTown({ populate: t => t, seed: 15 });
+    const b = new RoadBuilder();
+    const west = b.node(0, 48), a = b.node(25, 48), c = b.node(75, 48), east = b.node(100, 48);
+    b.segment(west, a, linePoints(west, a), { roadClass: 'residential' });
+    b.segment(a, c, linePoints(a, c), { roadClass: 'service', width: 2.8 });
+    b.segment(c, east, linePoints(c, east), { roadClass: 'residential' });
+    Object.assign(town, { network: b.finish(), maxX: 100, maxY: 80 });
+    const state = town.traffic = createTraffic(town, { civilians: 0, city: false })!;
+    state.config.civilians = 2;
+    const dozer = createDozer(90, 58, 0), particles = new ParticlePool();
+    // Force a pickup and then a panel van in the rural mix. Each would fit on its
+    // wider starting road but the route check must look all the way to the exit.
+    const roll = vi.spyOn(state.rng, 'next').mockReturnValue(0.7);
+    state.spawnT = 0;
+    stepTraffic(town, dozer, SIM_DT);
+    roll.mockReturnValue(0.9);
+    dozer.x = 10;
+    state.spawnT = 0;
+    stepTraffic(town, dozer, SIM_DT);
+    roll.mockRestore();
+    state.spawnT = Infinity;
+    const cars = [...town.vehicles];
+    expect(cars.map(v => v.definitionId)).toEqual(['car', 'car']);
+    expect(cars[0]!.x).toBeLessThan(5);
+    expect(cars[1]!.x).toBeGreaterThan(95);
+    for (let i = 0; i < 900 && town.vehicles.length; i++) {
+      stepTraffic(town, dozer, SIM_DT);
+      stepVehicleWorld(town, dozer, particles, [], SIM_DT);
+    }
+    expect(state.stats.exits).toBe(2);
+    expect(cars.map(v => v.compact.target)).toEqual([0, 0]);
+    expect(cars[0]!.x).toBeGreaterThan(95);
+    expect(cars[1]!.x).toBeLessThan(5);
+  });
+
   it('detours around a new wreck, keeps the original car and destination, then admits the next car down the reopened street', () => {
     const { town, state, car, driver, run, main } = fixture();
     const lane = main.laneIds[0]!;
