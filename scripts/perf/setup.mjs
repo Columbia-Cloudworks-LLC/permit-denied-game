@@ -1,6 +1,6 @@
 // Executed in the isolated game tab. Stress populations and demolition triggers
 // use the real development modules. These imports never enter the game graph.
-export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
+export async function setup({ scene: s, dev, diagnostic, fixed, historical, observe }) {
   const g = window.game;
   const { id } = s;
   if (!dev && (s.traffic || s.towers || s.trees || s.disturbance || s.parked || s.props || id === "damage"))
@@ -72,6 +72,20 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
     trigger = () => g.input.setTouch({ throttle: 1, steer: 0, blade: true });
     restoreAt = 7;
     restore = () => g.input.setTouch({ throttle: 0, steer: 0, blade: false });
+  } else if (s.disturbance === "yard") {
+    const { destroyProp } = await import("/src/sim/assets.ts");
+    const pools = t.props.filter(p => p.assetId === "yard-pool");
+    if (!pools.length) throw Error("Need a residential pool on this seed");
+    const reach = p => t.props.filter(f => !f.broken && /fence|mailbox|grill|patio|chair|shed|swing/.test(f.assetId)
+        && Math.hypot(f.x-p.x,f.y-p.y) < 14);
+    const pool = pools.sort((a,b)=>reach(b).length - reach(a).length)[0];
+    const props = [pool,...reach(pool)];
+    focus = [pool.x + pool.w/2, pool.y + pool.d/2, .6];
+    affected = props.map(p => [p.id,p.assetId]);
+    delay = 3;
+    trigger = () => {
+      for (const p of props) if (!p.broken) destroyProp(t,p,g.particles,[],p.x-1,p.y);
+    };
   } else if (s.disturbance === "parked") {
     const cars = t.vehicles.filter(v => v.residential && v.sleeping);
     const radius = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -173,7 +187,7 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
 
   const start = [player.x, player.y];
   const ctl = window.lab = { trigger, targets, elapsed: 0, start, focus, delay, restoreAt, restore, affected };
-  if (dev && diagnostic) ctl.vehicleStats = (await import("/src/vehicle/world.ts")).vehicleStats;
+  if (dev && (diagnostic || observe)) ctl.vehicleStats = (await import("/src/vehicle/world.ts")).vehicleStats;
   g.aimCamera = () => {
     const a = ctl.elapsed;
     let [x, y, z] = focus ?? [player.x, player.y, .4];

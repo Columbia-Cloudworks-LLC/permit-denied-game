@@ -1,5 +1,5 @@
 // Single browser-side loop. No Playwright round trips, capture or logging in live runs.
-export async function sample({ scene: s, fixed, historical, diagnostic, plain, warmup, seconds, film, stride = 1 }) {
+export async function sample({ scene: s, fixed, historical, diagnostic, plain, warmup, seconds, film, observe, stride = 1 }) {
   const g = window.game, ctl = window.lab;
   const { app, renderer: r, town: t, dozer: d } = g;
   const gl = app.renderer.gl;
@@ -33,6 +33,10 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
       step(dt);
       ticks++;
       row.steps++;
+      if (observe) {
+        row.contacts = (row.contacts || 0) + (ctl.vehicleStats?.contacts || 0);
+        row.checks = (row.checks || 0) + (ctl.vehicleStats?.checks || 0);
+      }
       row.structures += g.lastMetrics.buildingsStepped;
       row.reindexes += g.lastMetrics.collisionRebuilds;
     };
@@ -52,6 +56,12 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
     const live = collection => collection?.items ? Object.values(collection.items).filter(Boolean).length : null;
     const renderer = app.renderer;
     return {
+      activeGraphics: r.drawing.size, shadowEntries: r.shadows.direct.size + r.shadows.ao.size,
+      held: r.drawing.retained, paint: r.drawing.retainedPaint, heldShadows: r.shadows.direct.retained + r.shadows.ao.retained,
+      splitRuns: r.chunkSplits.lastSplit.size, flocks: r.ambient?.flocks?.length,
+      routePoints: t.vehicles.reduce((n,v) => n + (v.traffic?.path?.length || 0), 0),
+      barriers: t.traffic?.barriers?.length, cuts: t.traffic?.cuts?.size, examples: t.traffic?.stats?.examples?.length,
+      locks: t.traffic?.junctions?.size, claims: t.traffic && Array.from(t.traffic.junctions.values()).reduce((v,a)=>v+a.length,0),
       contexts: live(renderer.graphicsContext?._managedContexts), buffers: live(renderer.buffer?._managedBuffers),
       geometry: live(renderer.geometry?._managedGeometries), textures: live(renderer.texture?._managedTextures),
     };
@@ -91,7 +101,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
       ...(t.traffic?.stats ? { junctionWaiters: t.traffic.stats.waiting, exits: t.traffic.stats.exits,
         reroutes: t.traffic.stats.reroutes, queued: t.traffic.queues.size } : {}),
       ...(s.disturbance || s.towers ? { flow, blocked: [...t.traffic.laneBlocked], closed: [...t.traffic.closed] } : {}),
-      ...(s.id === "active" ? { resources: resources() } : {}),
+      ...(s.id === "active" || observe ? { resources: resources() } : {}),
       ...(s.disturbance === "piles" ? {
         pileLanes: [...new Set(t.traffic.samples.filter(p => p.height > .6).map(p => p.lane))],
       } : {}),
@@ -124,6 +134,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
   function paint(dt, interval, measure) {
     row = { steps: 0, structures: 0, reindexes: 0 };
     if (diagnostic) row.calls = 0;
+    if (ctl.timings) for (const k in ctl.timings) ctl.timings[k] = 0;
     if (!s.idle && (measure || historical)) {
       const throttle = ctl.elapsed % 10 < 4 ? 1 : -1;
       g.input.setTouch({ throttle, steer: 0, blade: !!s.blade });
@@ -147,6 +158,13 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
       Object.assign(row, { commands, cached, rebuilt, visible, total, groundRebuilds,
         casters: r.shadows.direct.size, shadowRebuilt: r.shadows.direct.rebuilt + r.shadows.ao.rebuilt });
     }
+    if (observe) {
+      const { terrainChunksRebuilt, terrainUploadBytes, roadQuadsRebuilt, fieldsRebuilt } = r.stats;
+      Object.assign(row, ctl.timings, { terrainChunksRebuilt, terrainUploadBytes, roadQuadsRebuilt, fieldsRebuilt,
+        x: d.x, y: d.y, camX: r.camX, camY: r.camY, zoom: r.zoom,
+        restored: r.drawing.restored, retained: r.drawing.retained, paint: r.drawing.retainedPaint,
+        phase: s.disturbance === "pier" ? t.roadBridges[0].spans.map(x => x.phase).join(",") : undefined });
+    }
     if (!fixed) row.interval = interval;
     frames.push(row);
   }
@@ -156,6 +174,22 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
   if (film && fixed && stride === 2) {
     const advance = g.advance.bind(g);
     g.advance = dt => dt === 1 / 30 ? advance(1 / 60) + advance(1 / 60) : advance(dt);
+  }
+  // Keep a bounded frame working set during long live runs. Store every
+  // interval in a flat vector plus per-window CPU and GPU aggregates.
+  const intervals = [], windows = [];
+  let until = 10;
+  function flush() {
+    if (!frames.length) return;
+    const totals = {};
+    for (const f of frames) {
+      intervals.push(f.interval);
+      for (const k of ["sim","cpu","prep","submit","gpu","steps","checks","contacts","commands","rebuilt","shadowRebuilt"])
+        totals[k] = (totals[k] || 0) + (f[k] ?? 0);
+    }
+    windows.push({ end: ctl.elapsed, frames: frames.length, gpuSamples: frames.filter(f=>f.gpu != null).length, totals });
+    frames.length = 0;
+    until += 10;
   }
   let last, warmMs = 0;
   for (let i = 0; i < warmup; i++) {
@@ -169,6 +203,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
   const startOdo = d.odo, startElapsed = g.elapsed, startDropped = g.droppedSimSec;
   let next = 0, clipped = 0, i = 0;
   function finish() {
+    if (s.endurance) flush();
     for (const [q] of pending) gl.deleteQuery(q);
     const damage = t.buildings.map(b => [b.id, b.coreCollapse?.phase, b.cells.filter(c => c.state !== "intact").length]);
     const state = {
@@ -179,7 +214,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
     };
     return {
       traffic: t.traffic?.stats, bridges: t.roadBridges?.map(b => b.spans.map(s => s.phase)),
-      frames, population, warmMs, ticks: plain ? null : ticks, simulatedSeconds: g.elapsed - startElapsed,
+      ...(s.endurance ? { intervals, windows } : {}), frames, population, warmMs, ticks: plain ? null : ticks, simulatedSeconds: g.elapsed - startElapsed,
       droppedSeconds: g.droppedSimSec - startDropped, clippedSeconds: clipped, distance: d.odo - startOdo,
       beforeHeap, finalHeap: heap(), seen: seen.size, damaged: damage.filter(b => b[2]).length,
       vehicleDamage: t.vehicles.filter(v => v.parts.some(p => p.damage > 0)).length,
@@ -201,6 +236,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
     if (!fixed) clipped += Math.max(0, interval / 1000 - dt);
     paint(dt, interval, true);
     if (ctl.elapsed >= next) { populationSample(); next += diagnostic || fixed ? .1 : .5; }
+    if (s.endurance && ctl.elapsed >= until) flush();
     i++;
   }
   if (film) { window.film = { step, finish }; return; }
