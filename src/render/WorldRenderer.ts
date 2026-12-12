@@ -28,10 +28,9 @@ import type { Town } from "../world/town";
 import { flatRoofDecks, getBuildingSurfaces, releaseBuildingSurfaces, type FlatDeck, type WallSpan } from "./buildingSurfaces";
 import { wallPaintSpans } from "./wallPaint";
 import { drawYardFootprint, drawYardSplash } from "./yardBreakDraw";
-import { drawCatalogProp } from "./assets";
+import { drawCatalogProp, PropPaintVersions } from "./assets";
 import { getAsset } from "../world/catalog";
 import { crownAlpha, crownPlacement, drawResidentialTree } from "./residentialTrees";
-import { treeTilt } from "../sim/trees";
 import { interiorCmds, roofCommandDepth } from "./interiorDraw";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
 import { hazeVeil, presentationTint, SeasonWeather } from "../fx/seasonWeather";
@@ -975,6 +974,8 @@ export class WorldRenderer {
     }
   }
 
+  private readonly propPaint = new PropPaintVersions();
+
   /** Catalog props. */
   private passProps(frame: RenderFrame): void {
     const { town, view } = frame;
@@ -986,10 +987,7 @@ export class WorldRenderer {
       const reach = p.crown ? p.crown.radius * 1.22 + (p.tree ? height : .25) : p.tree ? height : 0;
       const shown = this.visibleBox(p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev, p.elev + Math.max(3.2, height));
       if (!shown && !this.shadows.visible(this, p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev + height)) continue;
-      let version = [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose),
-        p.tree ? treeTilt(p).toFixed(3) + (p.tree.shed ? 's' : '') : ''].join(':');
-      if (p.crown) version += ":" + [p.assetId, p.crown.seed, p.crown.stage, p.crown.form, p.crown.sparse,
-        p.tree?.dirX, p.tree?.dirY].join(":");
+      const version = this.propPaint.version(p, town.look);
       this.shadows.prop(p, town.look, version);
       if (!shown) continue;
       frame.visible++;
@@ -1177,13 +1175,14 @@ export class WorldRenderer {
 
     for(const load of town.yard?.loads??[]){const v=load.vehicle;this.cmds.push({key:'yard-load:'+v.id,mobile:true,version:[v.x,v.y,v.heading,load.z].join(':'),depth:depthKey(v.x,v.y,load.z)+3000,run:g=>drawOrientedIsoBox(g,v.x,v.y,v.heading,3.5,2.2,load.z,.25,0x9da5a0,0x565d5a,0x7c8580)});}
     for (const v of view.vehicles ? town.vehicles : []) {
-      let added = false;
-      const version = [v.revision,v.x,v.y,v.heading,v.elev,v.pitch,v.roll,v.steer,v.debugParts].join(':');
+      let version: string | undefined;
       for (const group of vehicleRenderGroups(v)) {
         frame.total++;
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom, 240)) continue;
-        if (!added) this.shadows.vehicle(v, version);
-        added = true;
+        if (version === undefined) {
+          version = [v.revision, v.x, v.y, v.heading, v.elev, v.pitch, v.roll, v.steer, v.scale, v.debugParts].join(':');
+          this.shadows.vehicle(v, version);
+        }
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom)) continue;
         frame.visible++;
         this.cmds.push({ key: 'vehicle:' + v.id + ':' + group.roots.join(','), mobile: true, version,

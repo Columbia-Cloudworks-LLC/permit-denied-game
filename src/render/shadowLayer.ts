@@ -101,7 +101,7 @@ export class ShadowLayer {
     if (view.walls) this.contacts.push({ key, version, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
   }
 
-  prop(p: Prop, season: SeasonId, version: string): void {
+  prop(p: Prop, season: SeasonId, version: string | number): void {
     const key = "p" + p.id;
     this.silhouettes.push({ key, version, run: g => propShade(g, p, season) });
     if (p.elev < .3) this.contacts.push({ key, version, run: g => {
