@@ -53,11 +53,20 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
     delay = 5;
     affected = [[80, 28], [48, 28]];
     trigger = () => {
+      // Each drop spreads across a 3 × 3 neighborhood of half-unit cells.
+      // A shallow deposit slows the tires without changing a route.
       for (const [x, y] of affected) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++)
-        t.pile.addMass(x + i, y + j, 4, "concrete", "lab-closure");
+        t.pile.addMass(x + i, y + j, 24, "concrete", "lab-closure");
     };
     restoreAt = 17;
-    restore = () => t.pile.removeOwner("lab-closure");
+    restore = () => {
+      // Validate the controller's actual cached road samples, including when
+      // a new town seed or different road geometry moves the crossing.
+      const reached = affected.every(([x, y]) => t.traffic?.samples.some(p =>
+        Math.hypot(p.x - x, p.y - y) < 3 && p.height > .6 && t.traffic.laneBlocked.has(p.lane)));
+      t.pile.removeOwner("lab-closure");
+      if (!reached) throw Error("Expected a braking obstruction at each test junction");
+    };
   } else if (s.disturbance === "dozer") {
     delay = 5;
     trigger = () => g.input.setTouch({ throttle: 1, steer: 0, blade: true });

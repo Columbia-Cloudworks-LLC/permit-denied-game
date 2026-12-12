@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { instrumentBoot } from "./perf/launch.mjs";
 import { summary } from "./perf/metrics.mjs";
 import { scenario } from "./perf/scenes.mjs";
+import { setup } from "./perf/setup.mjs";
 
 test("lab timing distinguishes fixed workloads and real rAF deadlines", () => {
   const frames = [16.67, 33.34, 50, 100, 101].map((interval, i) => ({ interval, cpu: 3, ...(i ? { gpu: 2 } : {}) }));
@@ -53,4 +54,25 @@ test("rush hour uses a real Sandbox link and raw demand tests stay separate", ()
   assert.equal(scenario("bridge").disturbance, "pier");
   assert.equal(scenario("detour").disturbance, "piles");
   assert.equal(scenario("tower").towers, 1);
+});
+
+test("the double closure checks both crossings and only removes its own deposit", async t => {
+  const samples = [{ x: 48, y: 28, lane: "east", height: .85 }, { x: 80, y: 28, lane: "west", height: .2 }];
+  const traffic = { samples, laneBlocked: new Set(["east", "west"]), config: {}, exits: [] };
+  const owners = [];
+  const pile = { addMass() {}, removeOwner(owner) { owners.push(owner); } };
+  const town = { traffic, pile, lots: [], buildings: [], props: [], vehicles: [] };
+  globalThis.window = { game: { town, dozer: { x: 0, y: 0 } } };
+  t.after(() => { delete globalThis.window; });
+  await setup({ scene: scenario("detour"), dev: true });
+  const { trigger, restore, restoreAt } = window.lab;
+  assert.equal(restoreAt, 17);
+  trigger();
+  assert.throws(restore, /each test junction/);
+  samples[1].height = .9;
+  traffic.laneBlocked.delete("west");
+  assert.throws(restore, /each test junction/);
+  traffic.laneBlocked.add("west");
+  restore();
+  assert.deepEqual(owners, ["lab-closure", "lab-closure", "lab-closure"]);
 });

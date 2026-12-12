@@ -92,6 +92,9 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
         reroutes: t.traffic.stats.reroutes, queued: t.traffic.queues.size } : {}),
       ...(s.disturbance || s.towers ? { flow, blocked: [...t.traffic.laneBlocked], closed: [...t.traffic.closed] } : {}),
       ...(s.id === "active" ? { resources: resources() } : {}),
+      ...(s.disturbance === "piles" ? {
+        pileLanes: [...new Set(t.traffic.samples.filter(p => p.height > .6).map(p => p.lane))],
+      } : {}),
       activity: { ...r.ambient?.counts },
       vehicles: t.vehicles.length, active, sleeping: t.vehicles.length - active, parked,
       agents, civilian, moving, slow, jam, waiting, waitSeconds, visibleCenters: visible, speed: civilian ? speed / civilian : null,
