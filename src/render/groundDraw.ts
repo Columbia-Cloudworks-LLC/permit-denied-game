@@ -47,6 +47,7 @@ export function drawCover(g: Graphics, patch: GroundPatch, condition: GroundCond
     return;
   }
   if (patch.cover === "forest-floor") return;
+  if (patch.parcel && condition !== "snow") drawParcel(g, patch, season);
   drawCoverSpeckle(g, patch, coverDark(patch.cover, condition, season, tone));
 }
 
@@ -377,5 +378,66 @@ export function drawRoadFinish(g: Graphics, q: import("../world/roads").RoadMesh
     paint(u, v, 2.5, 1.25, ink, 0.6);
     paint(u, v, 2.36, 1.12, 0x535359, 0.44);
     paint(u + 0.45, v + 0.34, 0.92, 0.12, ink, 0.32);
+  }
+}
+
+
+/** Local x runs inward from the street. Keep each stamp inside even clipped lots. */
+function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
+  const { heading, family } = p.parcel!;
+  const { seed, cover } = p;
+  const c = Math.cos(heading), s = Math.sin(heading);
+  const x = p.x + p.w / 2, y = p.y + p.d / 2;
+  const w = Math.abs(c) * p.w + Math.abs(s) * p.d;
+  const d = Math.abs(s) * p.w + Math.abs(c) * p.d;
+  const paint = (u: number, v: number, a: number, b: number, color: number, alpha: number) => {
+    const cx = x + c * u - s * v, cy = y + s * u + c * v;
+    for (const i of [-a / 2, a / 2]) for (const j of [-b / 2, b / 2]) {
+      if (!groundPatchContains(p, cx + c * i - s * j, cy + s * i + c * j)) return;
+    }
+    drawOrientedGround(g, cx, cy, heading, a, b, color, alpha, p.z);
+  };
+  const edge = -w / 2, side = (seed % 2 ? 1 : -1) * d * 0.31;
+  const earth = 0x533a2c;
+  if (cover === "grass" || cover === "xeriscape") {
+    const turf = cover === "grass";
+    if (turf && !family) {
+      for (let i = 1; i < 12; i += 2) paint(0, (i / 12 - 0.5) * d, w * 0.97, d / 12, 0xe5e69c, 0.115);
+    }
+    // Chalk squares on a family patio, or a timber-edged border with seasonal blooms.
+    const u = edge + w * 0.21;
+    if (family) {
+      paint(u, side, 2.9, 1.46, 0xc6b997, 0.86);
+      for (let i = 0; i < 5; i++) {
+        const a = u - 1 + i * 0.5;
+        for (const b of i % 2 ? [-0.24, 0.24] : [0]) {
+          paint(a, side + b, 0.47, 0.47, 0xfff1ca, 0.9);
+          paint(a, side + b, 0.35, 0.35, i % 2 ? 0xcd7971 : 0x639caa, 0.88);
+        }
+      }
+    } else {
+      paint(u, side, 3.4, 1.18, 0xe1c593, 0.9);
+      paint(u, side, 3.22, 1, earth, 0.87);
+      for (let i = -2; i <= 2; i++) {
+        const a = u + i * 0.59, b = side + i % 2 * 0.12;
+        paint(a, b, 0.5, 0.54, turf ? 0x405329 : 0x94816a, 0.96);
+        paint(a - 0.06, b, 0.27, 0.26, !turf || season === "winter" ? 0xc9b595 :
+          season === "autumn" ? 0xe69136 : seed % 3 ? 0xffdb78 : 0xeb8990, 1);
+      }
+    }
+    for (let i = 0; i < 5; i++) paint(edge + 0.6 + i * 0.78, -side, 0.61, 0.84, 0xc4ba9f, 0.82);
+  } else if (cover === "parking" || cover === "concrete") {
+    for (let i = 1; i < 5; i++) {
+      paint(0, (i / 5 - 0.5) * d, w * 0.99, 0.045, earth, 0.44);
+      paint((i / 5 - 0.5) * w, 0, 0.045, d * 0.99, earth, 0.44);
+    }
+    if (cover === "parking") {
+      for (let i = 0; i < 4; i++) paint(edge + 2.2, Math.sign(side) * (1.6 + i * 2.15), 3.8, 0.105, 0xffedbb, 0.83);
+    }
+  } else if (cover === "gravel" || cover === "dirt" || cover === "caliche") {
+    for (const offset of [-0.6, 0.6]) {
+      paint(0, side + offset, w * 0.96, 0.44, earth, 0.18);
+      paint(0, side + offset, w * 0.92, 0.2, earth, 0.15);
+    }
   }
 }

@@ -518,6 +518,8 @@ export interface Lot {
 }
 
 export interface GroundPatch {
+  /** Paint in the parcel frame, independent of the axis-aligned cover bounds. */
+  parcel?: { heading: number; family: boolean };
   x: number;
   y: number;
   w: number;
