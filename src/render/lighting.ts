@@ -32,6 +32,8 @@ export interface Sunlight {
   x: number;
   y: number;
   elevation: number;
+  /** Ground travel per unit of caster height. */
+  slope: number;
   dx: number;
   dy: number;
   warmth: number;
@@ -85,7 +87,7 @@ export function sunlightFor(climate: Pick<ClimateEnvelope, "sun">, weather: Pick
   const opacity = Math.min(.49, (.36 + amber * .053) * direct * Math.sqrt(shadowStrength));
   return {
     tint, contrast, shadow: sun.shadow, shadowStrength,
-    x, y, elevation, dx: -x * length, dy: -y * length, direct, warmth,
+    x, y, elevation, slope: length, dx: -x * length, dy: -y * length, direct, warmth,
     shade, opacity, highlight: warmth > .55 ? 0xffdc95 : 0xfff3cf,
     key: [tint, contrast, sun.shadow, shadowStrength, preset, look, weather.condition].join(":"),
   };

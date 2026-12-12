@@ -13,7 +13,7 @@ import { DrawCache, type CachedDraw } from "./drawCache";
 import type { ForestGarnish } from "./forestCanopy";
 import { daylight } from "./lighting";
 import { dozerContact, dozerShade, forestShade, propShade, vehicleShade } from "./objectShade";
-import { contact } from "./shadowGeometry";
+import { contact, penumbra } from "./shadowGeometry";
 
 interface Camera { viewW: number; viewH: number; camX: number; camY: number; zoom: number }
 
@@ -60,7 +60,10 @@ export class ShadowLayer {
   /** Screen-space bounds of both ends of the sweep. A tower can be a whole
    * viewport away from the piece of road it darkens. */
   visible(cam: Camera, x: number, y: number, w: number, d: number, height: number): boolean {
-    const b = worldBoundsToScreen(x, y, w, d);
+    // Include the widened sides and the extended tip even at high zoom.
+    const spread = penumbra(height);
+    const b = worldBoundsToScreen(x - spread, y - spread, w + spread * 2, d + spread * 2);
+    height += spread;
     const { dx, dy } = daylight();
     const sx = (dx - dy) * height * ISO_W, sy = (dx + dy) * height * ISO_H;
     b.minX += Math.min(0, sx); b.maxX += Math.max(0, sx);

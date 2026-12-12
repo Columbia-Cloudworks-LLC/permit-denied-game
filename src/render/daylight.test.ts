@@ -7,7 +7,7 @@ import { createBuildingFromArchetype } from "../structure/building";
 import { CLIMATES } from "../world/climate";
 import { worldToScreen } from "../world/iso";
 import { weatherPresetFor } from "../world/season";
-import { shadowColumns } from "./buildingShade";
+import { drawStructureShade, shadowColumns } from "./buildingShade";
 import { daylightPreset, NEUTRAL_SUN, setSunlight, sunlightFor, wallLight, type Daylight } from "./lighting";
 import { glazing } from "./glazing";
 import { waterLight } from "./landscape";
@@ -117,6 +117,34 @@ describe("daylight", () => {
     expect(cut.length).toBeGreaterThan(2);
     expect(cut.every(p => Math.abs(p.x) <= 2 && p.y >= 0 && p.y <= 2)).toBe(true);
     expect(clipToDeck(poly, { ...deck, x0: 9, x1: 10 })).toEqual([]);
+  });
+
+  it("feathers the slit between distant tower casts without closing it at the source", () => {
+    const sun = light("golden-hour");
+    setSunlight(sun);
+    const g = new Graphics(), view = defaultDebugView();
+    view.roofs = false;
+    const walls = [-1, 1].map(x => ({ x: x - .8, y: -.09, w: 1.6, d: .18, lo: 0, hi: 60 }));
+    drawStructureShade(g, tower(), view, false, walls);
+    const shaded = (height: number, offset = 0) =>
+      g.context.containsPoint(worldToScreen(offset + sun.dx * height, sun.dy * height));
+    expect(shaded(0)).toBe(false);
+    expect(shaded(50)).toBe(true);
+    expect(shaded(50, 5)).toBe(false);
+    expect(shaded(60.5, 1)).toBe(true);
+    expect(shaded(64, 1)).toBe(false);
+    g.destroy();
+  });
+
+  it("includes the outer penumbra when only the far tip enters a zoomed viewport", () => {
+    const layer = new ShadowLayer();
+    setSunlight(light("golden-hour"));
+    const tip = project(0, 0, 101.9);
+    const screen = worldToScreen(tip.x, tip.y);
+    const camera = { viewW: 100, viewH: 100, camX: screen.x * 3, camY: screen.y * 3, zoom: 3 };
+    expect(layer.visible(camera, 0, 0, 1, 1, 100)).toBe(true);
+    expect(layer.visible(camera, 0, 0, 1, 1, 95)).toBe(false);
+    layer.root.destroy({ children: true });
   });
 
   it("keeps an offscreen tower in view at its shadow tip at different zooms", () => {

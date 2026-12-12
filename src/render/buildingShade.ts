@@ -11,7 +11,7 @@ import { cellWorldBox, type Building } from "../structure/types";
 import { flatRoofDecks } from "./buildingSurfaces";
 import { rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
 import { daylight } from "./lighting";
-import { cast, contact, project, sweep, type Rect } from "./shadowGeometry";
+import { cast, contact, penumbra, project, spreadSweep, sweep, type Rect } from "./shadowGeometry";
 
 interface Column extends Rect { lo: number; hi: number }
 
@@ -85,10 +85,22 @@ export function drawStructureShade(g: Graphics, b: Building, view: DebugView, de
   const sun = daylight();
   for (const c of columns) {
     const shape = sweep(c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, c.lo, c.hi);
-    // Only the two edges at the far end of the sweep get a translucent
-    // fringe. Adjacent opaque silhouettes still occlude it in the same pass.
-    if (c.hi > 3 && c.hi - c.lo > 1 && (detail || c.hi > 8)) {
-      const width = Math.min(.38, c.hi * .009 * (1 + .4 * (1 - sun.direct)) / Math.sin(sun.elevation));
+    // A distant gap between separate towers transmits only part of the
+    // sun. Feather both long sides as well as the end in the same mask.
+    const high = penumbra(c.hi);
+    const width = c.hi > 3 && c.hi - c.lo > 1 && (detail || c.hi > 8)
+      ? Math.min(.38, c.hi * .009 * (1 + .4 * (1 - sun.direct)) / Math.sin(sun.elevation)) : 0;
+    if (high > 0) {
+      const low = penumbra(c.lo);
+      const tip = Math.max(width, high * sun.slope);
+      // Start at the existing short-shadow profile as a falling tower
+      // crosses the threshold. Only long projections need a third band.
+      cast(g, spreadSweep(shape, low, high, tip), .22);
+      cast(g, spreadSweep(shape, low * .48, high * .48, tip * .48), .44);
+      if (high > .15) {
+        cast(g, spreadSweep(shape, low * .24, high * .24, tip * .24), Math.min(.6, high - .15));
+      }
+    } else if (width) {
       const edge = shape.slice(2, 5);
       const tip = (scale: number) => edge.map(p => ({
         x: p.x - sun.x * width * scale, y: p.y - sun.y * width * scale,

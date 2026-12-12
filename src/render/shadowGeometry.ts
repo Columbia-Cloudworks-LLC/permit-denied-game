@@ -29,6 +29,30 @@ export function sweep(cx: number, cy: number, w: number, d: number, heading: num
     corner(end, u, v), corner(end, -u, v), corner(base, -u, v)];
 }
 
+/** Approximate the angular spread of direct light on long ground casts.
+ * Lateral spread grows with ray travel. At grazing incidence the same
+ * angular change moves the end much farther along the ground. */
+export function penumbra(height: number): number {
+  // Keep short local shadows crisp. Beyond that, allow one unit of
+  // lateral spread per hundred ground units, independent of zoom.
+  return Math.max(0, height * daylight().slope - 32) * .01;
+}
+
+/** Expand a world-aligned sweep from its two support corners. Preserve
+ * the base at ground level, including across stepped tower segments. */
+export function spreadSweep(shape: Point[], low: number, high: number, tip: number): Point[] {
+  const sun = daylight();
+  const x = Math.sign(sun.dx), y = Math.sign(sun.dy);
+  return shape.map((p, i) => {
+    const end = i >= 2 && i <= 4;
+    const radius = end ? high : low;
+    return {
+      x: p.x + radius * (i >= 1 && i <= 3 ? x : -x) - (end ? sun.x * tip : 0),
+      y: p.y + radius * (i >= 3 ? y : -y) - (end ? sun.y * tip : 0),
+    };
+  });
+}
+
 export function cast(g: Graphics, points: Point[], alpha = 1, z = 0, color = daylight().shade): void {
   if (points.length < 3) return;
   const vertices: number[] = [];
