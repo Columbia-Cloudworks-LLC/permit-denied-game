@@ -51,8 +51,13 @@ const frontNormal = vertex(1, 0, 0), topNormal = vertex(0, 0, 1);
 class PartSkin {
     readonly faces: VehicleFace[] = [];
     readonly color: number;
-    constructor(readonly d: VehicleDef, readonly p: PartDef, readonly s: VehicleState['parts'][number], readonly q: ReturnType<typeof partPose>, variant: number) {
-        this.color = p.color === 'paint' ? d.paints[variant]! : PART_COLORS[p.color] ?? 0x778079;
+    readonly snow: boolean;
+    constructor(readonly d: VehicleDef, readonly p: PartDef, readonly s: VehicleState['parts'][number], readonly q: ReturnType<typeof partPose>, v: VehicleState) {
+        const car = v.residential;
+        // A mismatched primer hood or roof marks a project car. A hard knock sheds the snow.
+        const primer = car?.project && (p.id === 'hood' || p.id === 'roof');
+        this.color = p.color === 'paint' ? (primer ? 0x815347 : car?.paint ?? d.paints[v.variant]!) : PART_COLORS[p.color] ?? 0x778079;
+        this.snow = !!car?.snow && !v.revision && (p.id === 'roof' || p.id === 'hood' || p.id === 'bed-floor');
     }
     private transform({ x: a, y: b, z }: Vertex): Vertex {
         // Decoration follows the same deformed surface as its panel.
@@ -87,7 +92,7 @@ function partFaces(v: VehicleState, i: number): VehicleFace[] {
     const d = vehicleDefinition(v.definitionId), p = d.parts[i]!, s = v.parts[i]!;
     if (p.role === 'glass' && s.damage > .7)
         return [];
-    const part = new PartSkin(d, p, s, partPose(v, i), v.variant);
+    const part = new PartSkin(d, p, s, partPose(v, i), v);
     if (p.shape === 'wheel' || p.shape === 'track') {
         drawRunningGear(part, v.odo);
         return part.faces;
@@ -150,7 +155,7 @@ function drawPartBox(part: PartSkin): void {
     const top = corners.map(([a, b]) => part.skin(a! * q.length / 2, b! * q.width / 2, 1));
     const mounted = p.role === 'glass' && p.surface && !s.detached;
     if (!mounted)
-        part.poly(top, illuminate(shade(color, 1.12), .65));
+        part.poly(top, illuminate(part.snow ? 0xdce9ef : shade(color, 1.12), .65));
     for (let k = 0; k < 4; k++) {
         if (mounted && k !== GLASS_SURFACE_SIDE[p.surface!])
             continue;

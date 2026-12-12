@@ -771,7 +771,7 @@ class Game {
 
   private wreckCount(police = false): number {
     let n = 0;
-    for (const v of this.town.vehicles) if (v.status === "wreck" && (!police || v.traffic?.role === "police")) n++;
+    for (const v of this.town.vehicles) if (!v.residential && v.status === "wreck" && (!police || v.traffic?.role === "police")) n++;
     return n;
   }
 
