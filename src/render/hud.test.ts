@@ -39,6 +39,22 @@ beforeEach(() => {
 });
 
 describe('play readouts', () => {
+  it('preserves unchanged instrument nodes while responding to value and modal changes', () => {
+    hud.render(state({ heat: 22 }));
+    const needle = root.querySelector('#gauge-heat output')!.firstChild;
+    const fold = root.querySelector('#debug-collapse .sr-only')!.firstChild;
+    expect(needle?.textContent).toBe('22%');
+    expect(fold).toBeTruthy();
+    hud.render(state({ heat: 22, elapsed: 1 }));
+    expect(root.querySelector('#gauge-heat output')!.firstChild).toBe(needle);
+    expect(root.querySelector('#debug-collapse .sr-only')!.firstChild).toBe(fold);
+    hud.render(state({ heat: 22.4, overlay: 'pause' }));
+    expect(document.querySelector<HTMLElement>('#game-root')!.inert).toBe(true);
+    hud.render(state({ heat: 36 }));
+    expect(text('#gauge-heat output')).toBe('36%');
+    expect(document.querySelector<HTMLElement>('#game-root')!.inert).toBe(false);
+  });
+
   it('shows the Authority Response Level while a county has dispatch, and hides it otherwise', () => {
     hud.render(state());
     expect(hidden('#hud-authority')).toBe(true);

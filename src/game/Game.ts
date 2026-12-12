@@ -120,6 +120,7 @@ type HomeBaseModule = typeof import("./homeBase");
 type AttachmentKit = typeof import("./attachmentKit");
 /** County 7 of every region is its capitol. */
 const CAPITOL_INDEX = 7;
+const SIGNATURE_CASH = "$" + SIGNATURE_BONUS.toLocaleString("en-US");
 
 class Game {
   private readonly analytics = new RunAnalytics();
@@ -1045,7 +1046,7 @@ class Game {
     };
 
     const beforeHeat = this.dozer.heat, beforeTrack = this.dozer.track;
-    const wrecksBefore = this.wreckCount(), cruisersBefore = this.wreckCount(true);
+    const wrecksBefore = rig && kit ? this.wreckCount() : 0, cruisersBefore = this.wreckCount(true);
     // Anti-tunneling: a step that would carry the hull more than 0.45 of a cell is split, so the
     // blade sweep never skips a thin wall at Drivetrain or rocket speed.
     const pace = Math.max(dozerSpeed(this.dozer), driveInput.boost?.speed ?? 0) + this.loadout.accel * dt;
@@ -1248,16 +1249,15 @@ class Game {
   /** Call out a regional signature on its first hit, and its bonus when it comes down. */
   private noticeSignature(building: Town["buildings"][number]): void {
     const label = building.regionalSignature!;
-    const bonus = `$${SIGNATURE_BONUS.toLocaleString("en-US")}`;
     if (building.collapseBonusPaid && building.signatureNoticed !== "down") {
       building.signatureNoticed = "down";
-      this.fieldNotice = `${label.toUpperCase()} DOWN · SIGNATURE BONUS +${bonus}`;
+      this.fieldNotice = `${label.toUpperCase()} DOWN · SIGNATURE BONUS +${SIGNATURE_CASH}`;
       this.fieldNoticeUntil = FIELD_CLEARED_SECONDS;
       return;
     }
     if (!building.signatureNoticed && building.cells.some(cell => cell.state !== "intact")) {
       building.signatureNoticed = "hit";
-      this.fieldNotice = `REGIONAL SIGNATURE · ${label} · +${bonus} when it falls`;
+      this.fieldNotice = `REGIONAL SIGNATURE · ${label} · +${SIGNATURE_CASH} when it falls`;
       this.fieldNoticeUntil = FIELD_NOTICE_SECONDS;
     }
   }
@@ -1588,7 +1588,10 @@ class Game {
 
   private draw(dt: number): void {
     const dock = this.hud.debugDockWidth, viewW = Math.max(160, this.app.renderer.width - dock);
-    if (this.input.axis().throttle || this.input.axis().steer || !this.town.yard?.bays.includes(this.yardFocus!)) this.yardFocus = undefined;
+    if (this.yardFocus) {
+      const axis = this.input.axis();
+      if (axis.throttle || axis.steer || !this.town.yard?.bays.includes(this.yardFocus)) this.yardFocus = undefined;
+    }
     this.aimCamera(dt, viewW);
     const shake = this.mode === "play" ? this.shake.step(dt) : { x: 0, y: 0 };
     // Use the same shifted camera for projection and offscreen culling, without
@@ -1739,7 +1742,7 @@ private authorityHud(): HudState["authority"] {
     const briefingCounty = county && campaign.county ? { name: county.name, weather: campaign.county.weather } : undefined;
     const signatures = this.town.buildings.filter(building => building.regionalSignature).map(building => building.regionalSignature!);
     const signatureLine = signatures.length
-      ? `\nRegional signatures: ${signatures.join(", ")} (+$${SIGNATURE_BONUS.toLocaleString("en-US")} each).`
+      ? `\nRegional signatures: ${signatures.join(", ")} (+${SIGNATURE_CASH} each).`
       : "";
     return {
       levelIndex: level.index,
