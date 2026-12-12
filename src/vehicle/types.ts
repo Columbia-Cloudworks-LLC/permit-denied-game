@@ -172,6 +172,13 @@ export type TrafficMode = 'cruise' | 'pass' | 'turn-forward' | 'turn-reverse' | 
  */
 export interface TrafficPost { x: number; y: number; heading: number; cx: number; cy: number; r: number }
 export interface TrafficAgent {
+    /** Optional civilian finish, independent of the parked household flag. */
+    paint?: number;
+    /** One continuous wait at the stop line, including time spent yielding to a crossing movement. */
+    junctionWait?: number;
+    waitingAt?: string;
+    /** Driver is at a standstill until the obstruction clears. */
+    delayed?: boolean;
     role: TrafficRole;
     mode: TrafficMode;
     /** Lane ids of the current route and the sampled points along them. */
