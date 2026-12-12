@@ -4,6 +4,16 @@ Simulation stays in world coordinates. Isometric drawing is render-only.
 
 The introductory [brick demolition job](brick-job.md) uses the showcase town and a separate contract controller. It owns its one-time reward and earned choice; world simulation retains ownership of the existing building bonus. Camera offsets are scaled screen pixels. Local visibility fades and painter-order corrections never alter structural state.
 
+## Frame cost and resource ownership
+
+Use the [performance laboratory](performance-lab.md) to reproduce a frame, separate submission from preparation, exercise real traffic and compare fixed-step state before changing these paths.
+
+- WorldRenderer still culls with the projected bounds, explicitly includes off-screen shadow casters and sorts in painter order. It caches prepared commands independently from the pixels baked into each Graphics. A moving observer can change cutaway selection without changing the paint on every visible wall. Keys name the actual wall span or fixture. Paint versions include the building visual revision, LOD, detail and interior flags, view, season, light and the piece’s exact baked opacity. Moving shade and structural motion must remain live.
+- A merged group uses its ends to find a reusable Graphics. Its version also includes the ordered identities and paint of the middle pieces. A camera edge or an interleaved truck can change group membership without changing either end. Preserve this when adding chunk types. The cash and strike layers move to the top only if their order changed.
+- PropPaintVersions keeps weak per-prop snapshots shared by the visible drawing and its contact and cast shadows. Extend samePaint when adding mutable appearance fields. Vehicle bounds use numeric pose, scale and revision checks. Damage and detached pose changes must advance the revision. Face classification still uses the same splitting planes and epsilon.
+- The renderer owns generated landscape meshes and private Graphics contexts. Replacing terrain destroys contexts explicitly. Pixi skips its usual owned-context destruction if passed only a children option. Atlas meshes own their geometry, while the atlas texture and Texture.WHITE are shared. Never clear shared textures to retire a town. Once a new town redraws, old draw entries, order references and terrain must be releasable without waiting for a renderer idle timeout.
+- [Vehicle simulation](vehicle-system.md) and [traffic](traffic.md) document stable collision ordering and local update rules. The dozer grid retains prop slots, with broken ones inert. It removes and reinserts dirty building geometry at the original owner rank. A topology edit must still invalidate membership. No authoritative update depends on the camera or the lab.
+
 ## Residential lots
 
 [Living neighborhoods](living-neighborhoods.md) documents the post-layout household pass, property clearances, parked vehicles, destructible yard assets and reproducible captures.
