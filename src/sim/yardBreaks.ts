@@ -47,6 +47,7 @@ export function breakYardAsset(town: Town, prop: Prop, def: AssetDef, nx: number
   const h = def.footprint.h;
   if (!nx && !ny) nx = 1;
   const direction = Math.atan2(ny, nx);
+  const handed = Math.sin(x * 37 + y * 9);
   const fabric = [0xe34c36, 0x26a9ad, 0xffc840][variant];
 
   function footprint(radius: number, life: number) {
@@ -80,12 +81,14 @@ export function breakYardAsset(town: Town, prop: Prop, def: AssetDef, nx: number
       const uncovered = town.look !== "winter" || tub;
       if (uncovered) {
         footprint(radius, big ? 5 : 3.2);
+        town.yardBreaks!.at(-1)!.heading += .34 * handed;
         particles.cloud(x, y, h, big ? 10 : 4, 2.7, 0xbdeff7);
       }
       for (const sign of [-1, 1]) {
-        toss(big && uncovered ? .45 : .5, radius, h * .62, h * .45, tub ? 0xb4764c : big ? 0x76aac4 : 0xffb931,
+        toss(big ? (uncovered ? .41 : .46) : .5, radius, h * .62, h * .45, tub ? 0xb4764c : big ? 0x76aac4 : 0xffb931,
           { side: sign * radius * .58, heading: direction, speed: 1.4 });
       }
+      if (big) toss(.08, 1.31, .49, h, 0xdce3dc, { skin: "ladder", side: .72, up: 3, spin: -4.45, speed: 3 });
       if (big && uncovered) toss(.1, .62, .62, h, 0xff743c, { skin: "float", side: -.32, up: 4.1, speed: 4.5, spin: 6 });
       return uncovered ? "splash" : def.material;
     }
@@ -118,25 +121,44 @@ export function breakYardAsset(town: Town, prop: Prop, def: AssetDef, nx: number
       footprint(0, 9);
       toss(.46, 1.68, 1.1, 1.56, 0x465662, {
         skin: "roofing", material: glass ? "metal" : "wood",
-        heading: heading + Math.PI * .5, spin: -2.7, side: -.45, speed: 3.3,
+        heading: heading + Math.PI * .5, spin: -2.7 + handed, side: -.45, speed: 3.3 + handed,
       });
       toss(.32, 1.46, .94, .83, [0xad5641, 0x729686, 0x7897a4][variant]!, { side: .61 });
-      toss(.13, .49, .35, .45, glass ? 0xd58150 : 0xd74636, { material: glass ? "brick" : "metal", up: 3, spin: 5 });
+      toss(.13, .49, .35, .45, glass ? 0xd58150 : variant === 1 ? 0xffc829 : 0xd74636,
+        { skin: glass ? undefined : "toolbox", material: glass ? "brick" : "metal", up: 3, spin: 5 });
       toss(.09, 1.2, .11, .81, 0xd8b774, { side: -.25, material: "wood", up: 2.8, spin: 6, speed: 4 });
       if (glass) particles.spawn("glass", x, y, 1.5, 9, 3.2, 3);
       return def.material;
     }
+    case "foundation-bed":
+    case "flower-border":
+    case "planter":
+    case "raised-bed": {
+      if (id !== "planter" && (town.yardBreaks?.length ?? 0) < 9) footprint(0, 8);
+      const long = Math.max(prop.w, prop.d);
+      particles.cropFrags(x, y, .36, 7, town.look === "winter" ? 0xdeedf2 : variant === 4 ? 0xdba26a : 0x74a23d);
+      toss(.63, long * .56, .145, .17, id === "planter" ? 0xc97041 : 0x9f734a, { side: -.14, spin: 2.3 });
+      toss(.37, .3, .23, .3, variant === 4 ? 0xd9af80 : 0x53753d, { side: .16, up: 2.7, spin: -5 });
+      return def.material;
+    }
+    case "yard-sale":
+    case "model-town":
+      toss(.61, 1.76, .56, .73, 0xb87e4b, { heading, spin: handed * 4 });
+      for (const side of [-1, 0, 1]) toss(.13, .28, .2, .94,
+        [0xd34628, 0xffb842, 0x465662][1 + side], { side: side * .59, up: 4 + side, spin: side * 5 });
+      return def.material;
     case "trampoline":
       toss(.66, 2.38, 2.38, .62, 0x26a9ad, { skin: "mat", up: 4.7, heading: direction, spin: 2.4 });
       for (const side of [-.8, .8]) toss(.17, .82, .09, .32, 0xa0adb3, { side });
       return def.material;
     case "patio-table":
       toss(.57, 1.17, .86, 1.56, fabric, { skin: "parasol", spin: -5, speed: 3.1 });
-      toss(.43, 1.55, .07, .83, 0xe4ecf2, { side: .43, spin: 4 });
+      toss(.36, 1.55, .07, .83, 0xe4ecf2, { side: .43, spin: 4 });
+      toss(.07, .19, .14, .86, 0xfbcb39, { side: -.27, spin: 7, up: 4.2 });
       return def.material;
     case "patio-chair":
     case "lounger":
-      toss(.68, def.footprint.w * .9, .42, .36, fabric, { spin: -6, speed: 4, up: 3.6 });
+      toss(.68, def.footprint.w * .9, .42, .36, fabric, { side: handed * .35, spin: 6 * handed, speed: 4 + handed, up: 3.6 });
       toss(.32, .53, .18, .65, 0xefd3a6, { side: .3, spin: 4 });
       return def.material;
     case "recycling-bin":

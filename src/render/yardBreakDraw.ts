@@ -12,6 +12,16 @@ export function drawYardFootprint(g: Graphics, e: YardBreak): void {
   const alpha = Math.min(1, life - age);
   if (!radius) {
     const fx = Math.cos(prop.heading), fy = Math.sin(prop.heading);
+    if (["foundation-bed", "flower-border", "raised-bed"].includes(prop.assetId)) {
+      const len = Math.max(prop.w, prop.d), depth = Math.min(prop.w, prop.d);
+      drawOrientedGround(g, x, y, prop.heading, len, depth, 0x513221, alpha * .73);
+      for (let i = -3; i <= 3; i++) {
+        const u = len * .14 * i, v = Math.sin(i * 13) * depth * .52;
+        drawOrientedGround(g, x + fx * u - fy * v, y + fy * u + fx * v, heading + i,
+          .31, .163, i % 2 ? 0x47702d : 0x88643c, alpha);
+      }
+      return;
+    }
     if (prop.assetId.endsWith("-fence")) {
       const offset = -(prop.gate ?? 1) * (Math.max(prop.w, prop.d) / 2 - .06);
       const px = x + offset * fx, py = y + offset * fy;
@@ -26,13 +36,24 @@ export function drawYardFootprint(g: Graphics, e: YardBreak): void {
       drawOrientedGround(g, x + i * .29 * fx, y + i * .29 * fy, prop.heading, .274, 1.48,
         illuminate(i % 2 ? 0xa27c58 : 0xba916c, .32), alpha);
     }
+    if (prop.assetId === "garden-shed") {
+      // A rake and a small stash of things nobody quite got around to returning.
+      drawOrientedGround(g, x, y, prop.heading, 1.36, .079, 0xf6ce79, alpha);
+      drawOrientedGround(g, x + fx * .68, y + fy * .68, prop.heading, .14, .43, 0x324854, alpha);
+      if (prop.variant === 1) for (let i = 0; i < 3; i++) {
+        drawOrientedIsoBox(g, x + .29 * i - .42, y + .43, prop.heading, .19, .18, prop.elev, .15,
+          0xffbd23, 0xcc7915, 0xff9821, alpha);
+        drawOrientedIsoBox(g, x + .29 * i - .36, y + .43, prop.heading, .124, .13, prop.elev + .15,
+          .13, 0xffd544, 0xdb9013, 0xffbd23, alpha);
+      }
+    }
     return;
   }
   // The surge travels farther on the torn side. The darker wet verge lingers.
   const surge = 1 - Math.exp(-age * 3.8);
   const wet = 1 - age / life;
   const ring = Array.from({ length: 32 }, (_, i) => {
-    const a = i * Math.PI / 16, lobe = Math.sin(a * 5) * .16 + Math.cos(a * 9) * .08;
+    const a = i * Math.PI / 16, lobe = Math.sin(a * 5 + heading) * .22 + Math.cos(a * 9 - prop.variant) * .106;
     const r = radius * (.96 + surge * (.78 + lobe - .34 * Math.cos(a)));
     return { x: x + Math.cos(heading + a) * r, y: y + Math.sin(heading + a) * r, z: .025 };
   });
@@ -56,6 +77,15 @@ export function drawYardSplash(g: Graphics, e: YardBreak): void {
   const scale = Math.min(1, radius * .78);
   const foam = 0xe4fcff, water = illuminate(0x51cfe7, .6);
   const at = (a: number, r: number, z: number) => ({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z });
+  if (radius > 1 && age > .31 && age < .79) {
+    const t = (age - .31) / .48;
+    for (let j = -4; j <= 4; j++) {
+      const a = heading + Math.PI + j * .25, reach = radius * (1.38 + .82 * t);
+      const z = Math.sin(Math.PI * t) * (.31 + (j % 2 ? .13 : 0));
+      drawWorldPoly(g, [at(a - .15, reach, 0), at(a + .15, reach, 0), at(a, reach + .16, z)],
+        j % 2 ? water : foam, .77 * (1 - t));
+    }
+  }
   for (let i = 0; i < 16; i++) {
     const a = heading + Math.PI * i / 8;
     const t = Math.min(1, age * (1.63 + .35 * Math.sin(i * 37)));
@@ -87,7 +117,13 @@ export function drawYardSplash(g: Graphics, e: YardBreak): void {
  * outward as its center drops. A loose mat cants up and tumbles sideways. */
 export function drawYardRubble(g: Graphics, r: Rubble): boolean {
   const round = r.skin === "mat" || r.skin === "float" || r.skin === "parasol";
-  if (!round && r.skin !== "wire" && r.skin !== "boards" && r.skin !== "pickets" && r.skin !== "rails") return false;
+  if (r.skin === "toolbox") {
+    const c = r.tint!;
+    drawOrientedIsoBox(g, r.x, r.y, r.heading, r.w, r.d, r.elev, .24, c, shade(c, .57), shade(c, .82));
+    drawOrientedIsoBox(g, r.x, r.y, r.heading, .23, .081, r.elev + .24, .067, 0x444750, 0x23262a, 0x31373a);
+    return true;
+  }
+  if (!round && r.skin !== "ladder" && r.skin !== "wire" && r.skin !== "boards" && r.skin !== "pickets" && r.skin !== "rails") return false;
   const tilt = Math.min(round ? .82 : 1, r.elev * (round ? 1.42 : 2) / r.d);
   const flat = Math.sqrt(1 - tilt * tilt);
   const fx = Math.cos(r.heading), fy = Math.sin(r.heading);
@@ -100,7 +136,7 @@ export function drawYardRubble(g: Graphics, r: Rubble): boolean {
     if (r.skin === "parasol") {
       const peak = point(0, 0);
       peak.z += .18;
-      for (let i = 0; i < 14; i++) drawWorldPoly(g, [peak, rim(i, .52), rim(i + 1, .52)],
+      for (let i = 0; i < 16; i++) drawWorldPoly(g, [peak, rim(i, .52), rim(i + 1, .52)],
         i % 2 ? 0xf2ebd3 : color);
       return true;
     }
@@ -109,6 +145,15 @@ export function drawYardRubble(g: Graphics, r: Rubble): boolean {
     for (let i = 0; i < 16; i++) {
       drawWorldPoly(g, [rim(i, inner), rim(i, outer), rim(i + 1, outer), rim(i + 1, inner)],
         !mat && !(i % 4) ? 0xfff4db : shade(color, i % 2 ? .9 : 1));
+    }
+    return true;
+  }
+  if (r.skin === "ladder") {
+    for (const side of [-.224, .17]) drawWorldPoly(g, [point(-.65, side), point(.65, side),
+      point(.65, side + .054), point(-.65, side + .054)], color);
+    for (let i = -2; i <= 2; i++) {
+      const u = i * .27;
+      drawWorldPoly(g, [point(u, -.184), point(u + .08, -.184), point(u + .08, .19), point(u, .19)], color);
     }
     return true;
   }

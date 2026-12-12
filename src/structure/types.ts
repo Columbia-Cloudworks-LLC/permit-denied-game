@@ -345,7 +345,7 @@ export type DebrisLayer = "remnant" | "fragment";
 export type DebrisShape = "chunk" | "beam" | "panel";
 /** `log`, `leaf` and `fruit` are what a felled tree leaves (`sim/trees.ts`). */
 export type DebrisSkin = "default" | "roofing" | "log" | "leaf" | "fruit"
-  | "wire" | "boards" | "pickets" | "rails" | "float" | "mat" | "parasol";
+  | "ladder" | "toolbox" | "wire" | "boards" | "pickets" | "rails" | "float" | "mat" | "parasol";
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {

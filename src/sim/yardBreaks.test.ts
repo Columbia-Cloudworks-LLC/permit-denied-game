@@ -77,6 +77,7 @@ describe("household demolition", () => {
     lightGroundFire(town, 12, 12, .7);
     lightGroundFire(town, 24, 18, .7);
     destroyProp(town, pool, particles, events, 9, 12);
+    expect(town.rubble.some(r => r.skin === "ladder")).toBe(true);
     expect(town.rubble.some(r => r.skin === "float")).toBe(true);
     expect(events.some(e => e.yardCue === "splash")).toBe(true);
     stepWorld(town, dozer, particles, SIM_DT);
@@ -107,7 +108,8 @@ describe("household demolition", () => {
   });
 
   it.each(["yard-pool", "hot-tub", "paddling-pool", "garden-shed", "greenhouse", "privacy-fence", "picket-fence",
-    "weathered-fence", "rail-fence", "stone-wall", "trampoline", "patio-chair", "patio-table", "lounger", "flamingo", "recycling-bin"])(
+    "weathered-fence", "rail-fence", "stone-wall", "trampoline", "patio-chair", "patio-table", "lounger", "flamingo", "recycling-bin",
+    "flower-border", "planter", "raised-bed", "foundation-bed", "model-town", "yard-sale"])(
     "deterministically splits %s once into a few painted bodies with the original mass", id => {
       function impact() {
         const { town, particles, events } = emptyLot();
