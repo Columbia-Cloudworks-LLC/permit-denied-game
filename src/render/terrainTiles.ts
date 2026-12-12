@@ -183,6 +183,12 @@ export function chunkCount(grid: SurfaceGrid): { chunks: number; cells: number }
   return { chunks: chunksX * chunksY, cells: grid.cols * grid.rows };
 }
 
+/** All Graphics here own their contexts. Pixi skips context disposal with an
+ * options object unless explicitly requested. Atlas textures stay shared. */
+export function clearTerrainLayer(layer: Container): void {
+  for (const child of layer.removeChildren()) child.destroy({ children: true, context: true });
+}
+
 export function buildTerrainChunks(
   parent: Container,
   grid: SurfaceGrid,
@@ -191,9 +197,7 @@ export function buildTerrainChunks(
   season: SeasonId = "summer",
   tone?: GroundTone,
 ): number {
-  parent.removeChildren().forEach((child) => {
-    child.destroy({ children: true });
-  });
+  clearTerrainLayer(parent);
   // Snow buries the desert floor like any other; without it arid ground shows its soil.
   const arid = !!tone?.arid && condition !== "snow";
   paintTerrainSkirt(parent, grid, arid ? tone : undefined);
@@ -433,7 +437,9 @@ function buildChunkMesh(
     indices[io + 5] = vo + 3;
   }
   const geometry = new MeshGeometry({ positions, uvs, indices });
-  return new Mesh({ geometry, texture: atlas.texture });
+  const mesh = new Mesh({ geometry, texture: atlas.texture });
+  mesh.once("destroyed", () => geometry.destroy(true));
+  return mesh;
 }
 
 export function describeCell(

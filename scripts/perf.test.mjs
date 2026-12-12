@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { instrumentBoot } from "./perf/launch.mjs";
+import { summary } from "./perf/metrics.mjs";
+import { scenario } from "./perf/scenes.mjs";
+
+test("lab timing distinguishes fixed workloads and real rAF deadlines", () => {
+  const frames = [16.67, 33.34, 50, 100, 101].map((interval, i) => ({ interval, cpu: 3, ...(i ? { gpu: 2 } : {}) }));
+  const stats = summary({ frames, elapsedMs: 301.01, population: [] });
+  assert.equal(stats.fps, 5000 / 301.01);
+  assert.equal(stats.p50, 50);
+  assert.equal(stats.worst, 101);
+  assert.equal(stats.p99, 101);
+  assert.deepEqual(stats.above, [4, 3, 2, 1]);
+  assert.equal(stats.frame.cpu, 3);
+  assert.equal(stats.frame.gpu, 2);
+  assert.equal(stats.gpuSamples, 4);
+  const fixed = summary({ frames: [{ cpu: 4 }], elapsedMs: null, population: [] });
+  assert.equal(fixed.fps, null);
+  assert.equal(fixed.p95, null);
+  assert.equal(fixed.above, null);
+  assert.equal(fixed.gpuSamples, 0);
+});
+
+test("lab boot interception requires a unique known entry", () => {
+  assert.match(instrumentBoot("void boot()", true), /app.stop/);
+  const boot = 'if(!e)throw new Error("Missing #game-root or #hud-root");const t=new G;return await t.start(i,e),t}';
+  assert.match(instrumentBoot(boot, false), /t\.app\.stop\(\),window.game=t}/);
+  assert.throws(() => instrumentBoot("void reboot()", true));
+  assert.throws(() => instrumentBoot(boot + boot, false));
+});
+
+test("county, seed and route overrides stay isolated across benchmark runs", () => {
+  const a = scenario("canopy", { county: "ON4", country: "CA", seed: 0, zoom: 2.5 });
+  const b = scenario("canopy");
+  const params = new URLSearchParams(a.query);
+  assert.equal(params.get("region"), "CA-ON");
+  assert.equal(params.get("seed"), "0");
+  assert.equal(b.zoom, 1.65);
+  assert.equal(b.county, "WI4");
+  assert.equal(b.seed, undefined);
+  assert.throws(() => scenario("dense", { county: "WI9" }));
+  assert.throws(() => scenario("missing"));
+});

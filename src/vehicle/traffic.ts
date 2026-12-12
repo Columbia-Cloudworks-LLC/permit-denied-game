@@ -1,6 +1,7 @@
 import { AUTHORITY_UNITS, PIN_WEDGE, RUN_SECONDS, RUN_SPEED, STALL_TRACK, WEDGE_MAX } from '../game/authority';
 import { DOZER, POLICE_CRUISE } from '../game/constants';
 import { clamp, wrapAngle } from '../game/math';
+import { SpatialHash } from '../sim/spatial';
 import { Rng } from '../game/rng';
 import type { CampaignLevelId } from '../game/campaign';
 import type { DistrictId } from '../game/session';
@@ -498,7 +499,11 @@ function seedTraffic(town: Town, state: TrafficState): void {
 }
 
 const isAgent = (v: VehicleState, role?: TrafficRole) => !!v.traffic && v.status === 'operational' && (!role || v.traffic.role === role);
-const civilians = (town: Town) => town.vehicles.filter(v => isAgent(v, 'civilian')).length;
+function civilians(town: Town): number {
+  let n = 0;
+  for (const v of town.vehicles) if (isAgent(v, 'civilian')) n++;
+  return n;
+}
 
 function stepSpawns(town: Town, state: TrafficState, dozer: Dozer, dt: number): void {
   state.spawnT -= dt;
@@ -559,8 +564,19 @@ function segmentHitsBox(x0: number, y0: number, x1: number, y1: number, box: { x
 
 interface Obstacle { x: number; y: number; heading: number; hl: number; hw: number; vx: number; vy: number; speed: number; key: string; agent?: TrafficAgent; dozer?: boolean }
 
-function obstacles(town: Town, dozer: Dozer, roadProps: readonly Town['props'][number][]): Obstacle[] {
+interface Obstacles {
+  all: Obstacle[];
+  dozer: Obstacle;
+  live: Set<number>;
+  grid?: SpatialHash<number>;
+  indices: number[];
+  near: Obstacle[];
+}
+
+function obstacles(town: Town, dozer: Dozer, roadProps: readonly Town['props'][number][]): Obstacles {
+  const live = new Set<number>();
   const out: Obstacle[] = town.vehicles.map(v => {
+    if (v.status === 'operational') live.add(v.id);
     const d = vehicleDefinition(v.definitionId);
     return { x: v.x, y: v.y, heading: v.heading, hl: d.length * v.scale * 0.5, hw: d.width * v.scale * 0.5, vx: v.vx, vy: v.vy, speed: Math.hypot(v.vx, v.vy), key: `v${v.id}`, agent: v.traffic && v.status === 'operational' ? v.traffic : undefined };
   });
@@ -568,11 +584,35 @@ function obstacles(town: Town, dozer: Dozer, roadProps: readonly Town['props'][n
   const front = DOZER.bladeReach + DOZER.bladeDepth, mid = (front - DOZER.length * 0.5) * 0.5;
   const bx = dozer.x + Math.cos(dozer.heading) * mid, by = dozer.y + Math.sin(dozer.heading) * mid;
   const body = { heading: dozer.heading, hl: (front + DOZER.length * 0.5) * 0.5, hw: DOZER.bladeHalf * (dozer.bladeWidthMul ?? 1) + 0.15, vx: dozer.vx, vy: dozer.vy, speed: dozerSpeed(dozer), key: 'dozer', dozer: true };
-  out.push({ x: bx, y: by, ...body });
+  const blade = { x: bx, y: by, ...body };
+  out.push(blade);
   // A dozer on the move also blocks the spot it is about to reach.
   if (body.speed > 2) out.push({ x: bx + dozer.vx * DOZER_LEAD, y: by + dozer.vy * DOZER_LEAD, ...body });
   for (const p of roadProps) if (!p.broken) out.push({ x: p.x + p.w / 2, y: p.y + p.d / 2, heading: 0, hl: p.w / 2, hw: p.d / 2, vx: 0, vy: 0, speed: 0, key: `p${p.id}` });
-  return out;
+  // Keep the linear walk for small populations. Large fleets index centres,
+  // the same points tested by pathGap, once per decision step.
+  const grid = out.length >= 96 ? new SpatialHash<number>(16) : undefined;
+  if (grid) for (let i = 0; i < out.length; i++) grid.insert(out[i]!.x, out[i]!.y, 0, 0, i);
+  return { all: out, dozer: blade, live, grid, indices: [], near: [] };
+}
+
+/** The snapshot owns the scratch arrays. A path check returns only its blocker,
+ * so the next driver (or a second check for junction clearance) can reuse them. */
+function nearbyObstacles(obs: Obstacles, v: VehicleState, radius: number, skip: string): Obstacle[] {
+  const { all, grid, indices, near } = obs;
+  near.length = 0;
+  const self = `v${v.id}`;
+  if (grid) {
+    grid.query(v.x - radius, v.y - radius, radius * 2, radius * 2, indices);
+    // Same first blocker on a tie, including current and predicted dozer boxes.
+    indices.sort((a, b) => a - b);
+  }
+  const n = grid ? indices.length : all.length;
+  for (let i = 0; i < n; i++) {
+    const o = all[grid ? indices[i]! : i]!, dx = o.x - v.x, dy = o.y - v.y;
+    if (Math.abs(dx) < radius && Math.abs(dy) < radius && o.key !== self && o.key !== skip && Math.hypot(dx, dy) < radius) near.push(o);
+  }
+  return near;
 }
 
 /** Distance from a point to an obstacle's rectangle. */
@@ -587,10 +627,9 @@ function boxDistance(o: Obstacle, x: number, y: number): number {
  * path sideways (left of travel is positive) and `skip` names an obstacle to leave out: together
  * they test the line a car takes around something.
  */
-function pathGap(v: VehicleState, a: TrafficAgent, obs: readonly Obstacle[], reach: number, shift = 0, skip = ''): { gap: number; blocker?: Obstacle } {
+function pathGap(v: VehicleState, a: TrafficAgent, obs: Obstacles, reach: number, shift = 0, skip = ''): { gap: number; blocker?: Obstacle } {
   const d = vehicleDefinition(v.definitionId), half = d.width * v.scale * 0.5 + 0.1, nose = d.length * v.scale * 0.5;
-  const self = `v${v.id}`;
-  const near = obs.filter(o => o.key !== self && o.key !== skip && Math.hypot(o.x - v.x, o.y - v.y) < reach + nose + 4 + Math.abs(shift));
+  const near = nearbyObstacles(obs, v, reach + nose + 4 + Math.abs(shift), skip);
   if (!near.length) return { gap: Infinity };
   // A car that is off its line (coming out of a turn, say) sweeps the ground between: start from where it
   // meets the line and carry its sideways error forward, fading over the distance it takes to straighten up.
@@ -613,6 +652,8 @@ function pathGap(v: VehicleState, a: TrafficAgent, obs: readonly Obstacle[], rea
       const x = px + (p.x - px) * k / parts + sx + ex * fade, y = py + (p.y - py) * k / parts + sy + ey * fade;
       if (at < nose * 0.5) continue;
       for (const o of near) {
+        const bound = o.hl + o.hw + half;
+        if (Math.abs(x - o.x) > bound || Math.abs(y - o.y) > bound) continue;
         // Traffic coming the other way is in its own lane beside this one: it counts only if the two would touch.
         const oncoming = o.agent && Math.cos(o.heading) * ux + Math.sin(o.heading) * uy < -0.3;
         if (boxDistance(o, x, y) < (oncoming ? half - 0.1 : half)) return { gap: Math.max(0, at - nose - 0.4), blocker: o };
@@ -753,8 +794,8 @@ function flowsTogether(h: JunctionHold, j: Junction, now: number): boolean {
 }
 
 /** Nothing crossing this car's line holds the junction or stands in it. */
-function junctionFree(town: Town, state: TrafficState, v: VehicleState, j: Junction): boolean {
-  const live = (state.junctions.get(j.id) ?? []).filter(h => h.id !== v.id && state.time - h.at < 10 && town.vehicles.some(o => o.id === h.id && o.status === 'operational'));
+function junctionFree(town: Town, state: TrafficState, v: VehicleState, j: Junction, obs: Obstacles): boolean {
+  const live = (state.junctions.get(j.id) ?? []).filter(h => h.id !== v.id && state.time - h.at < 10 && obs.live.has(h.id));
   if (!live.every(h => flowsTogether(h, j, state.time))) return false;
   // Someone standing in the junction with no matching claim closes only the lines that run over them.
   return !town.vehicles.some(o => o !== v && o.traffic && o.status === 'operational' && Math.hypot(o.x - j.x, o.y - j.y) < j.radius &&
@@ -765,7 +806,7 @@ function junctionFree(town: Town, state: TrafficState, v: VehicleState, j: Junct
  * clear of it; otherwise the speed that stops short of it. Junctions too close together to stop
  * between are taken as one, so nobody waits inside a junction for the next.
  */
-function yieldAtJunction(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: readonly Obstacle[], speed: number, skip: string): number {
+function yieldAtJunction(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: Obstacles, speed: number, skip: string): number {
   const half = vehicleDefinition(v.definitionId).length * v.scale * 0.5;
   const reach = 6 + Math.max(0, speed) * speed / 18 + half;
   const ahead = junctionsAhead(town, v, a, reach + 16);
@@ -783,7 +824,7 @@ function yieldAtJunction(town: Town, state: TrafficState, v: VehicleState, a: Tr
     chain.push(next);
   }
   const need = chain.filter((j, i) => !mine(j.id) && chain.findIndex(q => q.id === j.id) === i);
-  let open = need.every(j => junctionFree(town, state, v, j));
+  let open = need.every(j => junctionFree(town, state, v, j, obs));
   if (open) {
     // Don't block the box: something stopped beyond has to leave room to pull clear of the last junction.
     const last = chain[chain.length - 1]!, room = last.along + last.radius + half + 0.3;
@@ -817,7 +858,7 @@ function releaseJunctions(town: Town, state: TrafficState, v: VehicleState, half
  * The sideways offset that takes this car around a stopped obstacle, or undefined when neither
  * side works: the line has to stay on the pavement, clear of everything else, with nobody oncoming.
  */
-function passOffset(town: Town, v: VehicleState, blocker: Obstacle, obs: readonly Obstacle[]): { offset: number; reach: number } | undefined {
+function passOffset(town: Town, v: VehicleState, blocker: Obstacle, obs: Obstacles): { offset: number; reach: number } | undefined {
   const d = vehicleDefinition(v.definitionId), half = d.length * v.scale * 0.5, hw = d.width * v.scale * 0.5;
   const f = Math.cos(v.heading), g = Math.sin(v.heading), self = `v${v.id}`;
   const local = (x: number, y: number) => ({ along: (x - v.x) * f + (y - v.y) * g, lat: -(x - v.x) * g + (y - v.y) * f });
@@ -825,7 +866,7 @@ function passOffset(town: Town, v: VehicleState, blocker: Obstacle, obs: readonl
   const wide = Math.abs(Math.cos(dh)) * blocker.hw + Math.abs(Math.sin(dh)) * blocker.hl;
   const long = Math.abs(Math.cos(dh)) * blocker.hl + Math.abs(Math.sin(dh)) * blocker.hw;
   const end = at.along + long + half + 1.5;
-  const others = obs.filter(o => o.key !== self && o.key !== blocker.key);
+  const others = obs.all.filter(o => o.key !== self && o.key !== blocker.key);
   const sides = [at.lat + wide + hw + PASS_MARGIN, at.lat - wide - hw - PASS_MARGIN].sort((p, q) => Math.abs(p) - Math.abs(q));
   for (const offset of sides) {
     if (Math.abs(offset) > 4.5) continue;
@@ -849,9 +890,9 @@ function passOffset(town: Town, v: VehicleState, blocker: Obstacle, obs: readonl
 }
 
 /** The dozer right beside the car: the sideways lean away from it (0 when the road has no room), else undefined. */
-function dozerBeside(town: Town, v: VehicleState, obs: readonly Obstacle[], half: number, hw: number): number | undefined {
-  const body = obs.find(o => o.dozer);
-  if (!body || boxDistance(body, v.x, v.y) > hw + NEAR) return undefined;
+function dozerBeside(town: Town, v: VehicleState, obs: Obstacles, half: number, hw: number): number | undefined {
+  const body = obs.dozer;
+  if (boxDistance(body, v.x, v.y) > hw + NEAR) return undefined;
   const f = Math.cos(v.heading), g = Math.sin(v.heading), dx = body.x - v.x, dy = body.y - v.y;
   // Already behind the tail: nothing to do but drive on.
   if (dx * f + dy * g < -half) return undefined;
@@ -871,7 +912,7 @@ function endPass(a: TrafficAgent): void {
  * around anything that has stopped, and turn back when there is no way round. True when it took
  * the controls this step.
  */
-function handleBlocker(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: readonly Obstacle[], blocker: Obstacle, gap: number, dt: number): boolean {
+function handleBlocker(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: Obstacles, blocker: Obstacle, gap: number, dt: number): boolean {
   const d = vehicleDefinition(v.definitionId), f = Math.cos(v.heading), g = Math.sin(v.heading);
   const half = d.length * v.scale * 0.5, hw = d.width * v.scale * 0.5, speedNow = forwardSpeed(v);
   if (blocker.dozer) { a.sawX = blocker.x; a.sawY = blocker.y; a.sawAt = state.time; }
@@ -880,7 +921,7 @@ function handleBlocker(town: Town, state: TrafficState, v: VehicleState, a: Traf
     a.waitT += dt;
     if (a.waitT > 1.2) { return startTurn(state, v, a); }
     const tx = v.x - f * (half + 0.9), ty = v.y - g * (half + 0.9), self = `v${v.id}`;
-    const room = onRoad(town, tx, ty) && !obs.some(o => o.key !== self && !o.dozer && boxDistance(o, tx, ty) < hw + 0.3);
+    const room = onRoad(town, tx, ty) && !obs.all.some(o => o.key !== self && !o.dozer && boxDistance(o, tx, ty) < hw + 0.3);
     drive(v, room ? -3.5 : 0, 0);
     return true;
   }
@@ -907,7 +948,7 @@ function handleBlocker(town: Town, state: TrafficState, v: VehicleState, a: Traf
   return false;
 }
 
-function stepCivilian(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, dozer: Dozer, obs: readonly Obstacle[], dt: number): boolean {
+function stepCivilian(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, dozer: Dozer, obs: Obstacles, dt: number): boolean {
   const d = vehicleDefinition(v.definitionId), f = Math.cos(v.heading), g = Math.sin(v.heading);
   const half = d.length * v.scale * 0.5, hw = d.width * v.scale * 0.5, self = `v${v.id}`;
   a.modeT += dt;
@@ -924,7 +965,7 @@ function stepCivilian(town: Town, state: TrafficState, v: VehicleState, a: Traff
   }
   // Going around something: track it, and finish once it is behind the tail or gone.
   if (a.mode === 'pass') {
-    const o = obs.find(o => o.key === a.passKey);
+    const o = obs.all.find(o => o.key === a.passKey);
     if (o) { a.passX = o.x; a.passY = o.y; }
     const behind = (a.passX - v.x) * f + (a.passY - v.y) * g < -(half + a.passR + 0.4);
     if (!o || behind || a.modeT > 9) endPass(a);
@@ -1005,7 +1046,7 @@ function startTurn(state: TrafficState, v: VehicleState, a: TrafficAgent): boole
 }
 
 /** Swing toward the far lane, back up the other way, then drive off on the opposite lane. */
-function threePointTurn(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: readonly Obstacle[], half: number): boolean {
+function threePointTurn(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: Obstacles, half: number): boolean {
   const lane = a.lanes[a.path[a.pathIndex]?.lane ?? 0] ?? a.exitLane;
   const opposite = oppositeLane(town.network, lane);
   const pts = opposite ? lanePoints(town.network, opposite) : [];
@@ -1020,7 +1061,7 @@ function threePointTurn(town: Town, state: TrafficState, v: VehicleState, a: Tra
   if (state.time - a.turnAt > 8) return finishTurn(town, state, v, a, turned > 1.57 ? opposite : undefined);
   // Each swing also stops short of anything in the way.
   const self = `v${v.id}`, hw = vehicleDefinition(v.definitionId).width * v.scale * 0.5;
-  const open = (p: { x: number; y: number }) => !obs.some(o => o.key !== self && boxDistance(o, p.x, p.y) < hw + 0.15);
+  const open = (p: { x: number; y: number }) => !obs.all.some(o => o.key !== self && boxDistance(o, p.x, p.y) < hw + 0.15);
   if (a.mode === 'turn-forward') {
     const nose = { x: v.x + f * (half + 0.6), y: v.y + g * (half + 0.6) };
     drive(v, open(nose) ? 2.6 : 0, 0.65 * side);
@@ -1125,7 +1166,7 @@ function noseStrike(v: VehicleState, a: TrafficAgent, dozer: Dozer): void {
   a.ramContact = Math.max(a.ramContact, closing, 0.01);
 }
 
-function stepPolice(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, dozer: Dozer, obs: readonly Obstacle[], dt: number): void {
+function stepPolice(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, dozer: Dozer, obs: Obstacles, dt: number): void {
   a.modeT += dt;
   // Dispatch radios the dozer's position; police always know where it is. A unit with a post routes to that instead.
   const post = a.post;
@@ -1248,9 +1289,12 @@ export function stepTraffic(town: Town, dozer: Dozer, dt: number): void {
     if (a.role === 'police') stepPolice(town, state, v, a, dozer, obs, dt);
     else if (!stepCivilian(town, state, v, a, dozer, obs, dt)) gone.add(v);
   }
-  if (gone.size) town.vehicles = town.vehicles.filter(v => !gone.has(v));
+  if (gone.size) {
+    for (const v of gone) obs.live.delete(v.id);
+    town.vehicles = town.vehicles.filter(v => !gone.has(v));
+  }
   for (const [id, holds] of state.junctions) {
-    const live = holds.filter(h => state.time - h.at <= 10 && town.vehicles.some(v => v.id === h.id && v.status === 'operational'));
+    const live = holds.filter(h => state.time - h.at <= 10 && obs.live.has(h.id));
     if (live.length) state.junctions.set(id, live); else state.junctions.delete(id);
   }
 }

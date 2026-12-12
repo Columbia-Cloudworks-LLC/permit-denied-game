@@ -105,6 +105,19 @@ describe("building render lod", () => {
     expect(keys([a!, b!, c!, car, d!])).toEqual(["w0", "w1", "w2", "car", "w3"]);
   });
 
+  it("checks the middle of a merged run for a new cutaway fade or cull selection", () => {
+    const [a, b, c] = wall(3);
+    const batch = (middle: ChunkCommand) => coalesceStaticChunks([a!, middle, c!])[0]!;
+    const first = batch(b!);
+    expect(batch({ ...b! }).version).toBe(first.version);
+    const fading = batch({ ...b!, version: "1:0.375" });
+    expect(fading.key).toBe(first.key);
+    expect(fading.version).not.toBe(first.version);
+    const panned = batch({ ...b!, key: "newly-visible" });
+    expect(panned.key).toBe(first.key);
+    expect(panned.version).not.toBe(first.version);
+  });
+
   it("caps merged runs at a fixed segment so one split repaints a bounded run", () => {
     const merged = coalesceStaticChunks(wall(CHUNK_SEGMENT + 6));
     expect(merged.map((cmd) => cmd.key)).toEqual([`chunk:b1:w0:w${CHUNK_SEGMENT - 1}:${CHUNK_SEGMENT}`, `chunk:b1:w${CHUNK_SEGMENT}:w${CHUNK_SEGMENT + 5}:6`]);

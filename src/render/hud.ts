@@ -105,6 +105,8 @@ export class Hud {
   onResubmit?: () => number | null;
   readonly binder = createDebugBinderState();
   private binderBlocked = false;
+  private renderedModal?: boolean;
+  private readonly gauges = { heat: NaN, track: NaN };
   private binderWidth = 0;
   private binderVisible = false;
   private binderWasCollapsed = false;
@@ -501,18 +503,24 @@ export class Hud {
     this.renderCash(s, elapsedClock);
     this.clock.update(elapsedClock ? s.elapsed : s.timeLeft, elapsedClock);
     this.paintSessionBar(s);
-    this.bladeEl.textContent = s.bladeDown ? COPY.bladeDown : COPY.bladeUp;
+    const blade = s.bladeDown ? COPY.bladeDown : COPY.bladeUp;
+    if (this.bladeEl.textContent !== blade) this.bladeEl.textContent = blade;
     this.bladeEl.classList.toggle('engaged', s.bladeDown);
     this.renderGauge('heat', s.heat);
     this.renderGauge('track', s.track);
     const advisory = hudAdvisory(s);
     this.setNotice('#hud-advisory', advisory);
     this.renderAuthority('#hud-authority', s);
-    this.root.querySelector('#hud-clock-label')!.textContent = elapsedClock ? 'Elapsed' : 'County Clock';
+    this.setText('#hud-clock-label', elapsedClock ? 'Elapsed' : 'County Clock');
     const modal = s.overlay !== 'none';
-    this.binderBlocked = modal; this.syncBinder();
+    // Opening, closing and folding the binder already sync it at the event.
+    if (this.renderedModal !== modal) {
+      this.binderBlocked = modal;
+      this.syncBinder();
+      this.setModal(modal);
+      this.renderedModal = modal;
+    }
     this.renderTestControls(s);
-    this.setModal(modal);
     this.menu.show(s.overlay === 'title' || s.overlay === 'pause' ? s.overlay : null, { session: s.session, season: s.season, effects: s.weatherDetail, regionId: s.regionId, countyIndex: s.countyIndex, weather: s.weather, mapSeed: s.mapSeed, home: s.home });
     this.menu.syncMuted(s.muted);
     this.renderMobile(s, elapsedClock, advisory);
@@ -555,6 +563,8 @@ export class Hud {
   }
 
   private renderGauge(id: 'heat' | 'track', value: number): void {
+    if (this.gauges[id] === value) return;
+    this.gauges[id] = value;
     const el = this.root.querySelector<HTMLElement>('#gauge-' + id)!;
     const clamped = Math.max(0, Math.min(100, value));
     el.style.setProperty('--needle', (clamped * 2.4 - 120) + 'deg');
@@ -578,8 +588,9 @@ export class Hud {
     this.setText('#debug-map-name', mapName);
     const resetTest = this.root.querySelector<HTMLButtonElement>('#debug-reset-test')!;
     resetTest.hidden = !s.hasYard;
-    resetTest.textContent = s.focusedTest ? 'Reset Test' : 'Reset Entire Yard';
-    this.root.querySelector<HTMLButtonElement>('[data-act="restart"]')!.textContent = s.hasYard ? resetTest.textContent : L.restart;
+    const label = s.focusedTest ? 'Reset Test' : 'Reset Entire Yard';
+    if (resetTest.textContent !== label) resetTest.textContent = label;
+    this.setText('[data-act="restart"]', s.hasYard ? label : L.restart);
     this.root.querySelector<HTMLElement>('[data-act="newseed"]')!.hidden = s.hasYard || !!s.campaign;
   }
 

@@ -23,6 +23,18 @@ function sample(face: VehicleFace, x: number, y: number): number | undefined {
     return dot(n, subtract(a, o)) / dot(n, view);
 }
 describe('vehicle surface rendering', () => {
+    it('retains parked bounds but recomputes them for every pose input', () => {
+        const v = createVehicle('car', 13, 24);
+        let groups = vehicleRenderGroups(v);
+        for (const field of ['x', 'y', 'heading', 'pitch', 'roll', 'steer', 'elev', 'scale', 'revision'] as const) {
+            expect(vehicleRenderGroups(v)).toBe(groups);
+            v[field] += field === 'revision' ? 1 : .05;
+            const next = vehicleRenderGroups(v);
+            expect(next, field).not.toBe(groups);
+            expect(next).toEqual(vehicleRenderGroups({ ...v }));
+            groups = next;
+        }
+    });
     it('orders an overlapping detached roof with its wreck and releases distant pieces for culling', () => {
         const v=createVehicle('bus',10,10),d=vehicleDefinition(v.definitionId),i=d.parts.findIndex(p=>p.id==='roof');
         const p=partPose(v,i);

@@ -20,8 +20,13 @@ describe("dense-city render bench", () => {
     expect(town.buildings.length).toBe(level.generation.buildingCount + 1);
     const composition = evaluateCampaignComposition(town.buildings, level, ARCHETYPES);
     expect(composition.ok, composition.issues.join("; ")).toBe(true);
-    const tall = town.buildings.filter((building) => building.floors >= 20).length;
-    expect(tall / town.buildings.length).toBeGreaterThanOrEqual(0.22);
+    // The benchmark predates the extra Command HQ. Keep its original 36
+    // generated buildings (including the landmark) and the full 22% floor.
+    // The composition check above separately enforces the ordinary-lot quota.
+    const district = town.buildings.filter(building => !building.commandHq);
+    expect(district).toHaveLength(level.generation.buildingCount);
+    const tall = district.filter(building => building.floors >= 20).length;
+    expect(tall).toBeGreaterThanOrEqual(Math.ceil(level.generation.buildingCount * 0.22));
 
     const first = measureDenseCityScene(DENSE_CITY_SCENES[0]!, { seed: DENSE_CITY_SEED, warmup: 2, frames: 8 });
     const second = measureDenseCityScene(DENSE_CITY_SCENES[0]!, { seed: DENSE_CITY_SEED, warmup: 2, frames: 8 });

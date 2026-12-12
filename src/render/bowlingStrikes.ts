@@ -1,22 +1,23 @@
 import { Container, Graphics, Text } from 'pixi.js';
 
 export const STRIKE_DURATION = 1.7;
+const DESTROY_CARD = { children: true, context: true };
 export class BowlingStrikes {
   readonly root = new Container();
   private cards: { node: Container; pins: Graphics; age: number }[] = [];
   get count(): number { return this.cards.length; }
   add(): void {
-    if (this.cards.length === 8) this.cards.shift()!.node.destroy({ children: true });
+    if (this.cards.length === 8) this.cards.shift()!.node.destroy(DESTROY_CARD);
     const node = new Container(), back = new Graphics(), pins = new Graphics();
     back.roundRect(-78,-21,156,42,10).fill({color:0x172a39,alpha:.95}).stroke({color:0xf5bf56,width:2});
     const label = new Text({text:'STRIKE!',style:{fontFamily:'Arial',fontSize:18,fontWeight:'900',fontStyle:'italic',fill:0xffd66f}});
     label.position.set(-17,-11); node.addChild(back,pins,label); this.root.addChild(node);
     this.cards.push({node,pins,age:0});
   }
-  clear(): void { for (const c of this.cards) c.node.destroy({children:true}); this.cards=[]; }
+  clear(): void { for (const c of this.cards) c.node.destroy(DESTROY_CARD); this.cards=[]; }
   draw(dt: number, x: number, y: number, zoom: number): void {
     for (const c of this.cards) c.age += dt;
-    for (const c of this.cards.filter(c=>c.age>=STRIKE_DURATION)) c.node.destroy({children:true});
+    for (const c of this.cards.filter(c=>c.age>=STRIKE_DURATION)) c.node.destroy(DESTROY_CARD);
     this.cards = this.cards.filter(c=>c.age<STRIKE_DURATION);
     this.root.position.set(x,y); this.root.scale.set(1/zoom);
     this.cards.forEach((c,i)=>{

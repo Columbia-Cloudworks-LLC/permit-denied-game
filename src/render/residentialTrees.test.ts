@@ -15,6 +15,7 @@ import { createTown } from "../world/town";
 import { NEUTRAL_SUN, setSunlight } from "./lighting";
 import { crownAlpha, crownPlacement, drawResidentialTree } from "./residentialTrees";
 import { WorldRenderer } from "./WorldRenderer";
+import { PropPaintVersions } from "./assets";
 
 const home: Household = {
   seed: 42, streetSeed: 0, community: "historic", maintenance: "ordinary",
@@ -37,6 +38,28 @@ function yard(id = "mature-tree", old = true) {
 afterEach(() => setSunlight(NEUTRAL_SUN));
 
 describe("residential trees", () => {
+  it("reuses prop paint only while body, pose, canopy, movement and season match", () => {
+    const { p } = yard();
+    const stamps = new PropPaintVersions();
+    const version = () => stamps.version(p, "summer");
+    let last = version();
+    for (const change of [
+      () => p.x++, () => p.heading += .1, () => p.hp--, () => p.dark = true,
+      () => p.pose.roll += .03, () => p.pose.crush += .05, () => p.pose.leanY += .2,
+      () => p.crown!.radius++, () => p.crown!.sparse = !p.crown!.sparse,
+      () => p.tree = { sway: 0, swayT: 0, dirX: 1, dirY: 0 },
+      () => p.tree!.dirX = -1, () => p.tree!.fall = .3, () => p.tree!.shed = true,
+    ]) {
+      expect(version()).toBe(last);
+      change();
+      const changed = version();
+      expect(changed).not.toBe(last);
+      last = changed;
+    }
+    expect(stamps.version(p, "winter")).not.toBe(last);
+    expect(stamps.version({ ...p }, "summer")).not.toBe(last);
+  });
+
   it("grows independently of the collider and preserves old trees through redevelopment", () => {
     const { town, p } = yard();
     const veteran = p.crown!;

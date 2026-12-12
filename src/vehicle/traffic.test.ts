@@ -5,7 +5,8 @@ import { ParticlePool } from '../fx/particles';
 import { stepWorld } from '../sim/worldSim';
 import { createTown } from '../world/town';
 import { createDozer, type Dozer } from './dozer';
-import { bullyRam, createTraffic, requestPolice, rubbleBetween, seesDozer, sightBlocked, trafficConfigFor, type TrafficConfig } from './traffic';
+import { bullyRam, createTraffic, requestPolice, rubbleBetween, seesDozer, sightBlocked, stepTraffic, trafficConfigFor, type TrafficConfig } from './traffic';
+import { createVehicle } from './runtime';
 import type { VehicleState } from './types';
 
 
@@ -74,6 +75,29 @@ describe('pursuit ram', () => {
 });
 
 describe('traffic', () => {
+  it('keeps the first blocker across a cell boundary when a large parked population enables the index', () => {
+    const { town, dozer } = trafficTown('suburb');
+    const v = agents(town.vehicles, 'civilian')[0]!;
+    const a = v.traffic!;
+    Object.assign(v, { x: 12, y: 16, vx: 5, vy: 0, heading: 0 });
+    a.path = [12, 14, 16, 18, 20, 22, 24].map(x => ({ x, y: 16, lane: 0 }));
+    a.pathIndex = 1;
+    const first = createVehicle('car', 16, 16.1), second = createVehicle('car', 16, 15.9);
+    // The first car is in the later row of the spatial hash. Their path
+    // distances are tied, so array order decides whom the driver follows.
+    town.vehicles = [v, first, second];
+    town.traffic!.spawnT = town.traffic!.blockT = 10;
+    Object.assign(dozer, { x: 70, y: 70 });
+    stepTraffic(town, dozer, SIM_DT);
+    expect(a.blockedBy).toBe(`v${first.id}`);
+    for (let i = 0; i < 100; i++) town.vehicles.push(createVehicle('car', 100 + i, -60));
+    stepTraffic(town, dozer, SIM_DT);
+    expect(a.blockedBy).toBe(`v${first.id}`);
+    first.y += 30;
+    stepTraffic(town, dozer, SIM_DT);
+    expect(a.blockedBy).toBe(`v${second.id}`);
+  });
+
   it('scales density with the kind of map', () => {
     const county = trafficConfigFor({ campaignLevel: 'county', district: 'd30' });
     const downtown = trafficConfigFor({ campaignLevel: 'city-downtown', district: 'd30' });

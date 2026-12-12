@@ -16,7 +16,7 @@ import { drawDebugOverlay } from "./debugOverlay";
 import { Container, Graphics, Text } from "pixi.js";
 import { emptyGrassGrid, TERRAIN_GEN_VERSION } from "../world/terrain";
 import { drawForestGarnish, drawForestMass, planForestGarnish, planForestMasses, type ForestGarnish, type ForestMass } from "./forestCanopy";
-import { chunkCount, paintTerrainSkirt } from "./terrainTiles";
+import { chunkCount, clearTerrainLayer, paintTerrainSkirt } from "./terrainTiles";
 import { paintLandscape } from "./landscape";
 import { DOZER, FLOOR_Z, ISO_Z } from "../game/constants";
 import { depthKey, screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
@@ -28,10 +28,9 @@ import type { Town } from "../world/town";
 import { flatRoofDecks, getBuildingSurfaces, releaseBuildingSurfaces, type FlatDeck, type WallSpan } from "./buildingSurfaces";
 import { wallPaintSpans } from "./wallPaint";
 import { drawYardFootprint, drawYardSplash } from "./yardBreakDraw";
-import { drawCatalogProp } from "./assets";
+import { drawCatalogProp, PropPaintVersions } from "./assets";
 import { getAsset } from "../world/catalog";
 import { crownAlpha, crownPlacement, drawResidentialTree } from "./residentialTrees";
-import { treeTilt } from "../sim/trees";
 import { interiorCmds, roofCommandDepth } from "./interiorDraw";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
 import { hazeVeil, presentationTint, SeasonWeather } from "../fx/seasonWeather";
@@ -58,6 +57,7 @@ import {
   buildingNeedsInterior,
   ChunkSplitMemory,
   coalesceStaticChunks,
+  chunkVersion,
   debugViewSignature,
   type BuildingLod,
 } from "./buildingLod";
@@ -105,6 +105,8 @@ interface NearBuildingDraw {
 }
 
 interface Cmd {
+  /** Opacity baked into geometry, independent of display-object alpha. */
+  paintAlpha?: number;
   alpha?: number;
   floor?: number;
   key?: string;
@@ -300,7 +302,7 @@ export class WorldRenderer {
     const last = decks[decks.length - 1]!;
     return [{
       key: `chunk:${head.chunk ?? "deck"}:${head.depth}:${last.depth}:${decks.length}`,
-      version: head.version,
+      version: chunkVersion(decks),
       chunk: head.chunk,
       depth: Math.max(...decks.map((cmd) => cmd.depth)),
       run: (g) => {
@@ -357,8 +359,11 @@ export class WorldRenderer {
     const strikeAt = worldToScreen(dozer.x, dozer.y);
     this.bowlingStrikes.draw(dt, strikeAt.x, strikeAt.y, this.zoom);
     this.cashPopups.draw(dt, this.zoom);
-    this.root.setChildIndex(this.cashPopups.root, this.root.children.length - 1);
-    this.root.setChildIndex(this.bowlingStrikes.root, this.root.children.length - 1);
+    const children = this.root.children;
+    if (children.at(-2) !== this.cashPopups.root || children.at(-1) !== this.bowlingStrikes.root) {
+      this.root.setChildIndex(this.cashPopups.root, children.length - 1);
+      this.root.setChildIndex(this.bowlingStrikes.root, children.length - 1);
+    }
     const sun = sunlightFor(town.climate, town.weather, town.look, this.preset);
     // Face and shadow colours are baked into cached geometry, so a new sun repaints everything.
     if (sun.key !== this.sunKey) { this.sunKey = sun.key; this.invalidate(); }
@@ -420,7 +425,7 @@ export class WorldRenderer {
     const tKey = `${view.terrain}:${TERRAIN_GEN_VERSION}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.stampRevision}:${town.seed}:${frame.condition}:${town.look}:${frame.tone.key}`;
     if (tKey !== this.terrainKey) {
       this.terrainLayer.visible = view.terrain;
-      for (const child of this.terrainLayer.removeChildren()) child.destroy({ children: true });
+      clearTerrainLayer(this.terrainLayer);
       this.glints = undefined;
       if (view.terrain) {
         paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
@@ -593,7 +598,7 @@ export class WorldRenderer {
     const plan = this.planStandingBuilding(frame, b, bw, bd, animating);
     const lightKey = this.skyline?.forBuilding(b)?.key ?? "";
     const visBefore = frame.visible;
-    const buildKey = `${b.visualRevision}:${frame.viewSig}:${plan.needsInterior ? 1 : 0}:${plan.needsDetails ? 1 : 0}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
+    const buildKey = `${b.visualRevision}:${plan.lod}:${frame.viewSig}:${plan.needsInterior ? 1 : 0}:${plan.needsDetails ? 1 : 0}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
     const cacheKey = plan.live ? "" : buildKey;
     if (cacheKey && this.reuseStaticBuilding(frame, b, cacheKey, visBefore)) return;
     const nearKey = plan.live && !plan.animating ? this.nearBuildingKey(dozer, buildKey) : "";
@@ -602,12 +607,13 @@ export class WorldRenderer {
     frame.occluded = false;
     const visit = this.buildingVisit(frame, b, bw, bd, plan);
     this.pushBuildingPieces(visit);
+    // Moving the dozer can change the selection, split and fade of individual
+    // pieces. It does not change the paint on every other wall in the building.
+    // Falling poses can advance between visual revisions.
+    this.stampBuildingCmds(b, commandStart, plan.animating ? buildKey + ":motion:" + this.chunkSplits.frame : buildKey);
     // Live decks still bake painter order here. Static decks keep per-piece commands
     // so submit-time culling can reveal floors without waiting on a cache rebuild.
     if (b.openDecks && plan.live) this.bakeLiveDecks(commandStart);
-    this.stampBuildingCmds(b, commandStart, plan.live
-      ? [b.visualRevision, dozer.x.toFixed(2), dozer.y.toFixed(2), visit.fades.values.join(","), frame.viewSig, lightKey].join(":")
-      : [b.visualRevision, frame.viewSig, lightKey].join(":"));
     const occluded = frame.occluded;
     frame.occluded = occludedBefore || occluded;
     if (nearKey) this.storeNearBuilding(b, nearKey, visit.fades, commandStart, occluded, frame.visible - visBefore);
@@ -718,7 +724,7 @@ export class WorldRenderer {
       const box = cellWorldBox(b, c);
       const alpha = !live || view.reveal || view.maxFloor === 0 ? 1 : objectOcclusionFade(dozer, box.x, box.y, box.w, box.d, 0, FLOOR_Z);
       this.cmds.push({
-        depth: depthKey(box.x + .3, box.y + .3, .1),
+        paintAlpha: alpha, depth: depthKey(box.x + .3, box.y + .3, .1),
         cull: { x: box.x, y: box.y, w: box.w, d: box.d, z0: 0, z1: FLOOR_Z },
         run: g => drawIsoBox(g, box.x, box.y, box.w, box.d, 0, FLOOR_Z, 0xb6a784, 0x827754, 0x9c8d68, alpha),
       });
@@ -738,9 +744,12 @@ export class WorldRenderer {
         z1: z0 + FLOOR_Z,
       };
       if (live && !this.cullBoxVisible(detailBox)) continue;
-      const command = facadeDetailCommand(b, detail, fadeBox(`detail:${detail.id}`,
-        detailBox.x, detailBox.y, detailBox.w, detailBox.d, detailBox.z0, detailBox.z1));
-      if (command) { frame.visible++; this.cmds.push({ ...command, cull: detailBox }); }
+      const alpha = fadeBox(`detail:${detail.id}`, detailBox.x, detailBox.y, detailBox.w, detailBox.d, detailBox.z0, detailBox.z1);
+      const command = facadeDetailCommand(b, detail, alpha);
+      if (command) {
+        frame.visible++;
+        this.cmds.push({ ...command, key: `building:${b.id}:detail:${detail.id}`, paintAlpha: alpha, cull: detailBox });
+      }
     }
   }
 
@@ -757,7 +766,7 @@ export class WorldRenderer {
       const deckBox = { x: b.x, y: b.y, w: bw, d: bd, z0: c.floor * FLOOR_Z, z1: (c.floor + 1) * FLOOR_Z };
       if (live && !this.cullBoxVisible(deckBox)) continue;
       const box = cellWorldBox(b, c);
-      this.cmds.push({ floor:c.floor, depth: depthKey(box.x + box.w / 2, box.y + box.d / 2, c.floor * FLOOR_Z),
+      this.cmds.push({ key: `building:${b.id}:slab:${c.floor}:${c.gx}:${c.gy}`, floor:c.floor, depth: depthKey(box.x + box.w / 2, box.y + box.d / 2, c.floor * FLOOR_Z),
         cull: deckBox,
         run: g => drawIsoBox(g, box.x, box.y, box.w, box.d, c.floor * FLOOR_Z, FLOOR_Z, 0xb7bab0, 0x697a70, 0x8d9c91) });
     }
@@ -800,8 +809,8 @@ export class WorldRenderer {
       frame.visible++;
       this.cmds.push({
         // Trimmed and bare walls are different drawings of the same run.
-        key: `building:${b.id}:wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}${needsDetails ? ":t" : ""}`,
-        depth: run.span.depth,
+        key: `building:${b.id}:wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}:${s.gx1}:${s.gy1}${needsDetails ? ":t" : ""}`,
+        paintAlpha: alpha, depth: run.span.depth,
         cull: box,
         run: (g) => {
           drawWallSpan(g, b, run.span, alpha, needsDetails, view.roofs);
@@ -824,6 +833,12 @@ export class WorldRenderer {
     const reveal = view.reveal || b.openDecks || b.construction.skin === 'glass' || !view.roofs || !view.walls || view.maxFloor < b.floors - 1;
     const interiors = interiorCmds(b, 1, { fadeBox, reveal, maxFloor: view.maxFloor })
       .filter(c => c.kind === "floor" ? view.floors : c.kind === "fixture" ? view.contents : view.walls);
+    // Interior selection is independent of camera culling. Number its pieces
+    // within this pass so a clipped wall never renumbers all the floor tiles.
+    for (let i = 0; i < interiors.length; i++) {
+      const cmd: Cmd = interiors[i]!;
+      cmd.key = `building:${b.id}:inside:${i}`;
+    }
     this.pushShown(frame, interiors);
   }
 
@@ -877,13 +892,13 @@ export class WorldRenderer {
     const depth = depthKey(deck.x1, deck.y1, deck.z);
     const receiver = this.skyline?.cached(b);
     const moving = receiver?.moving && !b.openDecks;
-    this.cmds.push({ key, depth, cull, run: (g) => {
+    this.cmds.push({ key, depth, cull, paintAlpha: alpha, run: (g) => {
       drawFlatDeck(g, b, deck, options);
       if (!moving) shadeDeck(g, deck, alpha, receiver);
     } });
     if (moving) this.cmds.push({ key: "shade:" + key, depth, cull, movingShade: true,
       run: g => shadeDeck(g, deck, alpha, receiver) });
-    if (deckHasFrontParapet(b, deck)) this.cmds.push({ key: key + ":front", depth: depth + 12, cull, run: (g) => drawDeckFrontParapet(g, b, deck, options) });
+    if (deckHasFrontParapet(b, deck)) this.cmds.push({ key: key + ":front", depth: depth + 12, cull, paintAlpha: alpha, run: (g) => drawDeckFrontParapet(g, b, deck, options) });
   }
 
   /** Rooftop gear rides its roof panel, fades with it, and drops through the floors when it lets go. */
@@ -899,7 +914,7 @@ export class WorldRenderer {
     frame.visible++;
     const cs = b.cellSize, cells = rooftopCells(fixture), last = cells[cells.length - 1]!;
     this.cmds.push({
-      key: `building:${b.id}:gear:${fixture.id}`,
+      key: `building:${b.id}:gear:${fixture.id}`, paintAlpha: alpha,
       // Just past the front corner of the cell it stands on: over its deck, under that deck's near parapet.
       depth: depthKey(b.x + (last.gx + 1) * cs, b.y + (last.gy + 1) * cs, pose.z) + 6,
       cull: { x: box.x, y: box.y, w: box.w, d: box.d, z0: pose.z - .6, z1: top },
@@ -918,7 +933,7 @@ export class WorldRenderer {
     const snow = frame.town.groundCondition === "snow";
     frame.visible++;
     this.cmds.push({
-      key: `building:${b.id}:roof:${roof.id}`,
+      key: `building:${b.id}:roof:${roof.id}`, paintAlpha: alpha,
       depth: roofCommandDepth(b, roof, moved),
       cull: { x: rx, y: ry, w: rw, d: rd, z0: rz0, z1: rz1 },
       run: (g) => drawRoofBay(g, b, roof, alpha, snow, needsDetails),
@@ -938,12 +953,15 @@ export class WorldRenderer {
 
   private bakeLiveDecks(commandStart: number): void {
     const decks = this.cmds.splice(commandStart).sort((a,c)=>(a.floor??-1)-(c.floor??-1)||a.depth-c.depth);
-    if(decks.length) this.cmds.push({depth:Math.max(...decks.map(c=>c.depth)),run:g=>{for(const c of decks)c.run(g);}});
+    if (decks.length) this.cmds.push({
+      key: decks[0]!.chunk + ":deck", version: chunkVersion(decks),
+      depth: Math.max(...decks.map(c => c.depth)), run: g => { for (const c of decks) c.run(g); },
+    });
   }
 
   /**
-   * Every piece shares the building version, so adjacent pieces can share one Graphics
-   * after the painter sort whether the building is live or cached.
+   * Adjacent pieces can share one Graphics after the painter sort. Keep an
+   * exact paint version on each faded piece, including when it stands alone.
    */
   private stampBuildingCmds(b: Building, commandStart: number, version: string): void {
     const chunk = `b${b.id}`;
@@ -951,10 +969,12 @@ export class WorldRenderer {
       const cmd = this.cmds[j]!;
       if (!cmd.key) cmd.key = "building:" + b.id + ":" + (j - commandStart);
       if (cmd.movingShade) continue;
-      cmd.version = version;
+      cmd.version = cmd.paintAlpha === undefined || cmd.paintAlpha === 1 ? version : version + ":" + cmd.paintAlpha;
       cmd.chunk = chunk;
     }
   }
+
+  private readonly propPaint = new PropPaintVersions();
 
   /** Catalog props. */
   private passProps(frame: RenderFrame): void {
@@ -967,10 +987,7 @@ export class WorldRenderer {
       const reach = p.crown ? p.crown.radius * 1.22 + (p.tree ? height : .25) : p.tree ? height : 0;
       const shown = this.visibleBox(p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev, p.elev + Math.max(3.2, height));
       if (!shown && !this.shadows.visible(this, p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev + height)) continue;
-      let version = [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose),
-        p.tree ? treeTilt(p).toFixed(3) + (p.tree.shed ? 's' : '') : ''].join(':');
-      if (p.crown) version += ":" + [p.assetId, p.crown.seed, p.crown.stage, p.crown.form, p.crown.sparse,
-        p.tree?.dirX, p.tree?.dirY].join(":");
+      const version = this.propPaint.version(p, town.look);
       this.shadows.prop(p, town.look, version);
       if (!shown) continue;
       frame.visible++;
@@ -1158,13 +1175,14 @@ export class WorldRenderer {
 
     for(const load of town.yard?.loads??[]){const v=load.vehicle;this.cmds.push({key:'yard-load:'+v.id,mobile:true,version:[v.x,v.y,v.heading,load.z].join(':'),depth:depthKey(v.x,v.y,load.z)+3000,run:g=>drawOrientedIsoBox(g,v.x,v.y,v.heading,3.5,2.2,load.z,.25,0x9da5a0,0x565d5a,0x7c8580)});}
     for (const v of view.vehicles ? town.vehicles : []) {
-      let added = false;
-      const version = [v.revision,v.x,v.y,v.heading,v.elev,v.pitch,v.roll,v.steer,v.debugParts].join(':');
+      let version: string | undefined;
       for (const group of vehicleRenderGroups(v)) {
         frame.total++;
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom, 240)) continue;
-        if (!added) this.shadows.vehicle(v, version);
-        added = true;
+        if (version === undefined) {
+          version = [v.revision, v.x, v.y, v.heading, v.elev, v.pitch, v.roll, v.steer, v.scale, v.debugParts].join(':');
+          this.shadows.vehicle(v, version);
+        }
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom)) continue;
         frame.visible++;
         this.cmds.push({ key: 'vehicle:' + v.id + ':' + group.roots.join(','), mobile: true, version,
@@ -1342,10 +1360,9 @@ export class WorldRenderer {
   }
 }
 
-/** Fades one building samples while it builds, for its near-build reuse and its version. */
+/** Keep the fade keys touched by one near building while its build is reused. */
 class BuildingFades {
   readonly keys: string[] = [];
-  readonly values: number[] = [];
   settled = true;
   constructor(private readonly fades: VisibilityFades, private readonly id: number, private readonly dt: number) {}
 
@@ -1354,7 +1371,6 @@ class BuildingFades {
     const alpha = this.fades.sample(fadeKey, target, this.dt);
     this.keys.push(fadeKey);
     if (alpha !== target) this.settled = false;
-    this.values.push(Math.round(alpha * 1000));
     return alpha;
   }
 }

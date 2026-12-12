@@ -10,6 +10,42 @@ import { daylight } from "./lighting";
 import { shade } from "./palette";
 import { drawResidential } from "./residentialDraw";
 
+interface PropPaint {
+  version: number;
+  season: SeasonId;
+  tilt?: string;
+  previous: Prop;
+}
+
+/** One paint revision for an object's body, silhouette and contact. Props can
+ * be edited in place (including their nested pose), so an identity check on
+ * its own would miss changes. Keep only value snapshots, owned by the renderer. */
+export class PropPaintVersions {
+  private readonly stamps = new WeakMap<Prop, PropPaint>();
+  private revision = 0;
+
+  version(p: Prop, season: SeasonId): number {
+    const hit = this.stamps.get(p);
+    const tilt = p.tree ? treeTilt(p).toFixed(3) : undefined;
+    if (hit && hit.season === season && hit.tilt === tilt && samePaint(hit.previous, p)) return hit.version;
+    const previous = { ...p, pose: { ...p.pose }, tree: p.tree && { ...p.tree }, crown: p.crown && { ...p.crown } };
+    const version = ++this.revision;
+    this.stamps.set(p, { version, season, tilt, previous });
+    return version;
+  }
+}
+
+function samePaint(a: Prop, b: Prop): boolean {
+  const x = a.pose, y = b.pose, c = a.crown, d = b.crown;
+  return a.x === b.x && a.y === b.y && a.w === b.w && a.d === b.d && a.elev === b.elev &&
+    a.heading === b.heading && a.hp === b.hp && a.maxHp === b.maxHp && a.broken === b.broken && a.dark === b.dark &&
+    a.assetId === b.assetId && a.variant === b.variant && a.gate === b.gate && a.worn === b.worn && a.parcelAligned === b.parcelAligned &&
+    x.lean === y.lean && x.leanX === y.leanX && x.leanY === y.leanY && x.crush === y.crush && x.roll === y.roll &&
+    a.tree?.dirX === b.tree?.dirX && a.tree?.dirY === b.tree?.dirY && a.tree?.shed === b.tree?.shed &&
+    (c === d || !!c && !!d && c.seed === d.seed && c.stage === d.stage && c.form === d.form && c.sparse === d.sparse &&
+      c.radius === d.radius && c.girth === d.girth && c.height === d.height && c.bark === d.bark);
+}
+
 export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer"): void {
   if (p.crown) return drawResidentialTree(g, p, season);
   const def = getAsset(p.assetId);

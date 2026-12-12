@@ -9,13 +9,17 @@ function vehicleAssemblies(v: VehicleState): (number | undefined)[] {
     return [undefined, ...v.parts.flatMap((s, i) => s.detached ? [i] : [])];
 }
 interface RenderGroup { roots: (number | undefined)[]; bounds: ScreenAabb; depth: number }
-const groupCache = new WeakMap<VehicleState, { version: string; groups: RenderGroup[] }>();
+type PoseStamp = Pick<VehicleState, 'revision' | 'x' | 'y' | 'heading' | 'elev' | 'pitch' | 'roll' | 'steer' | 'scale'>;
+const groupCache = new WeakMap<VehicleState, PoseStamp & { groups: RenderGroup[] }>();
 /** Nearby detached pieces must share painter order with their wreck. Once their
  * screen bounds separate, they can be culled and sorted independently in the town. */
 export function vehicleRenderGroups(v: VehicleState): RenderGroup[] {
-    const version = [v.revision,v.x,v.y,v.heading,v.elev,v.pitch,v.roll,v.steer].join(':');
+    // Check scalar pose before formatting any keys, even for parked cars
+    // whose body and every detached piece are outside the shadow margin.
     const cached = groupCache.get(v);
-    if(cached?.version === version)return cached.groups;
+    if (cached && cached.revision === v.revision && cached.x === v.x && cached.y === v.y &&
+        cached.heading === v.heading && cached.elev === v.elev && cached.pitch === v.pitch &&
+        cached.roll === v.roll && cached.steer === v.steer && cached.scale === v.scale) return cached.groups;
     const groups: RenderGroup[] = vehicleAssemblies(v).map(root => {
         const bounds = {minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
         const pose = partPose(v,root??0);
@@ -39,7 +43,9 @@ export function vehicleRenderGroups(v: VehicleState): RenderGroup[] {
             groups.splice(j,1);changed=true;break outer;
         }
     }
-    groupCache.set(v,{version,groups});return groups;
+    const { revision, x, y, heading, elev, pitch, roll, steer, scale } = v;
+    groupCache.set(v, { revision, x, y, heading, elev, pitch, roll, steer, scale, groups });
+    return groups;
 }
 const shade = (c: number, m: number) => ((Math.min(255, ((c >> 16) & 255) * m) | 0) << 16) | ((Math.min(255, ((c >> 8) & 255) * m) | 0) << 8) | (Math.min(255, (c & 255) * m) | 0);
 const vertex = (x: number, y: number, z: number): Vertex => ({ x, y, z });
@@ -232,7 +238,14 @@ export function vehicleFaces(v: VehicleState, root?: number | readonly (number |
 }
 export function drawVehicleAssembly(g: Graphics, v: VehicleState, root: number | undefined | readonly (number | undefined)[]): void {
     for (const face of vehicleFaces(v, root)) {
-        g.poly(face.points.flatMap(p => { const t = worldToScreen(p.x, p.y, p.z); return [t.x, t.y]; })).fill(face.color);
+        const points = new Array<number>(face.points.length * 2);
+        let i = 0;
+        for (const p of face.points) {
+            const t = worldToScreen(p.x, p.y, p.z);
+            points[i++] = t.x;
+            points[i++] = t.y;
+        }
+        g.poly(points).fill(face.color);
     }
     if (v.debugParts) {
         const d = vehicleDefinition(v.definitionId);

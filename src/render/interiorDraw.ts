@@ -341,7 +341,7 @@ export function drawRoofFrame(g: Graphics, b: Building, roof: RoofSection, alpha
 }
 
 type InteriorDrawKind = "floor" | "stub" | "fixture" | "partition";
-type InteriorCmd = { floor:number; depth: number; kind: InteriorDrawKind; run: (g: Graphics) => void };
+type InteriorCmd = { paintAlpha?: number; floor:number; depth: number; kind: InteriorDrawKind; run: (g: Graphics) => void };
 type LocalFade = (key: string, x: number, y: number, w: number, d: number, z: number, top: number) => number;
 
 /** One building's interior pass: where commands go, how pieces fade, and how high to draw. */
@@ -395,7 +395,7 @@ function pushBareColumn({ b, cmds, localFade }: InteriorPass, cell: Cell): void 
   const box = cellWorldBox(b, cell);
   const alpha = localFade(`column:${cell.floor}:${cell.gx}:${cell.gy}`, box.x, box.y, box.w, box.d,
     cell.floor * FLOOR_Z, (cell.floor + 1) * FLOOR_Z);
-  cmds.push({ floor:cell.floor, kind: "stub", depth: depthKey(box.x + box.w / 2, box.y + box.d / 2, cell.floor * FLOOR_Z), run: g =>
+  cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(box.x + box.w / 2, box.y + box.d / 2, cell.floor * FLOOR_Z), run: g =>
     drawIsoBox(g, box.x, box.y, box.w, box.d, cell.floor * FLOOR_Z, FLOOR_Z, PAL.metalTop, PAL.metalDark, PAL.metal, alpha) });
 }
 
@@ -406,7 +406,7 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
   const alpha = localFade(`stub:${cell.floor}:${cell.gx}:${cell.gy}`, x, y, w, d,
     cell.floor * FLOOR_Z, (cell.floor + 1) * FLOOR_Z);
   const mat = cell.material;
-  cmds.push({ floor:cell.floor, kind: "stub", depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g =>
+  cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g =>
     drawIsoBox(g, x, y, w, d, cell.floor * FLOOR_Z, FLOOR_Z,
       topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), mat === 'glass' ? alpha * .28 : alpha) });
 }
@@ -426,7 +426,7 @@ function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage }: InteriorPass,
     b.y + span.gy0 * cs, (span.gx1 - span.gx0 + 1) * cs, (span.gy1 - span.gy0 + 1) * cs,
     span.floor * FLOOR_Z, span.floor * FLOOR_Z + FLOOR_H);
   cmds.push({
-    floor:span.floor, kind: "floor",
+    paintAlpha: alpha, floor:span.floor, kind: "floor",
     depth: interiorFloorPainterDepth(b, span),
     run: (g) => { drawInteriorFloorSpan(g, b, span, alpha, coverage.hasFloor); drawBowlingLanes(g, b, span, alpha); },
   });
@@ -440,7 +440,7 @@ function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal }: Interio
   const alpha = localFade(`fixture:${fixture.id}`, fixture.x, fixture.y, fixture.w, fixture.d,
     fixture.floor * FLOOR_Z, fixture.floor * FLOOR_Z + fixture.h);
   cmds.push({
-    floor:fixture.floor, kind: fixture.kind === "partition" ? "partition" : "fixture",
+    paintAlpha: alpha, floor:fixture.floor, kind: fixture.kind === "partition" ? "partition" : "fixture",
     depth: fixtureDepth(fixture),
     run: (g) => drawInteriorFixture(g, b, fixture, alpha, true),
   });

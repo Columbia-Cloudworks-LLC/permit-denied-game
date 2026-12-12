@@ -69,6 +69,7 @@ export interface SimFrame {
 }
 
 interface SolidRef {
+  order: number;
   kind: "cell" | "prop" | "fixture";
   building?: Building;
   cell?: Cell;
@@ -80,71 +81,93 @@ interface SolidRef {
   d: number;
 }
 
-const nearby: SolidRef[] = [];
-const hash = new SpatialHash<SolidRef>(2.4);
-const buildingHash = new SpatialHash<Building>(8);
-const nearbyBuildings: Building[] = [];
-let hashedTown: Town | null = null;
-let hashValid = false;
-let propsBrokenStamp = -1;
-let buildingHashTown: Town | null = null;
+interface WorldCollision {
+  buildings: Building[];
+  props: SolidRef[];
+  hash: SpatialHash<SolidRef>;
+  byBuilding: SolidRef[][];
+  nearby: SolidRef[];
+  buildingHash?: SpatialHash<Building>;
+  nearbyBuildings: Building[];
+}
+let collisionWorlds = new WeakMap<Town, WorldCollision>();
 let cropSoundCredit = 0;
 
-/** Editing changes membership as well as damage; invalidate both broad phases. */
+/** Editing changes membership as well as damage. The next step rebuilds both broad phases. */
 export function invalidateWorldCollision(): void {
-  hashValid = false;
-  buildingHashTown = null;
-  nearby.length = 0;
-  nearbyBuildings.length = 0;
+  collisionWorlds = new WeakMap();
 }
 
-function collisionNeedsRebuild(town: Town): boolean {
-  if (hashedTown !== town || !hashValid) return true;
-  if (town.buildings.some((b) => b.collisionDirty)) return true;
-  let broken = 0;
-  for (const p of town.props) if (p.broken) broken++;
-  return broken !== propsBrokenStamp;
-}
-
-function rebuildHash(town: Town): boolean {
-  if (!collisionNeedsRebuild(town)) return false;
-  hash.clear();
-  for (const b of town.buildings) {
-    if (!b.retired) hashBuilding(b);
-    b.collisionDirty = false;
-  }
-  let broken = 0;
-  for (const p of town.props) {
-    if (p.broken) {
-      broken++;
-      continue;
+/** A broken prop's reference is inert in bumpProp and grindProp. Keeping that
+ * slot preserves contact order on restoration. Only spatial edits rehash a prop.
+ * Building damage can change footprint and interior coverage, so replace just
+ * that owner's ground geometry in the original building/prop order. */
+function syncCollision(town: Town): { world: WorldCollision; rebuilt: boolean } {
+  let world = collisionWorlds.get(town);
+  if (!world || world.buildings.length !== town.buildings.length || world.props.length !== town.props.length) {
+    world = {
+      buildings: [...town.buildings], props: [],
+      hash: new SpatialHash<SolidRef>(2.4), byBuilding: [], nearby: [], nearbyBuildings: [],
+    };
+    collisionWorlds.set(town, world);
+    for (const b of town.buildings) {
+      hashBuilding(world, b, world.byBuilding.length);
+      b.collisionDirty = false;
     }
-    const ref: SolidRef = { kind: "prop", prop: p, x: p.x, y: p.y, w: p.w, d: p.d };
-    hash.insert(p.x, p.y, p.w, p.d, ref);
+    for (let i = 0; i < town.props.length; i++) hashProp(world, town.props[i]!, i);
+    return { world, rebuilt: true };
   }
-  hashedTown = town;
-  hashValid = true;
-  propsBrokenStamp = broken;
-  return true;
+  let rebuilt = false;
+  for (let i = 0; i < town.buildings.length; i++) {
+    const b = town.buildings[i]!;
+    if (!b.collisionDirty && world.buildings[i] === b) continue;
+    if (world.buildings[i] !== b) world.buildingHash = undefined;
+    world.buildings[i] = b;
+    hashBuilding(world, b, i);
+    b.collisionDirty = false;
+    rebuilt = true;
+  }
+  for (let i = 0; i < town.props.length; i++) {
+    const p = town.props[i]!, ref = world.props[i]!;
+    if (ref.prop === p && ref.x === p.x && ref.y === p.y && ref.w === p.w && ref.d === p.d) continue;
+    hashProp(world, p, i);
+    rebuilt = true;
+  }
+  return { world, rebuilt };
+}
+
+function hashProp(world: WorldCollision, p: Prop, i: number): void {
+  const old = world.props[i];
+  if (old) world.hash.remove(old.x, old.y, old.w, old.d, old);
+  const order = world.buildings.length + i;
+  const ref: SolidRef = { kind: "prop", order, prop: p, x: p.x, y: p.y, w: p.w, d: p.d };
+  world.props[i] = ref;
+  world.hash.insert(p.x, p.y, p.w, p.d, ref, old && (other => other.order > order));
 }
 
 /** Solid ground-floor cells and standing ground-floor fixtures. */
-function hashBuilding(b: Building): void {
+function hashBuilding(world: WorldCollision, b: Building, order: number): void {
+  const previous = world.byBuilding[order];
+  if (previous) for (const ref of previous) world.hash.remove(ref.x, ref.y, ref.w, ref.d, ref);
+  const refs: SolidRef[] = [];
+  world.byBuilding[order] = refs;
+  if (b.retired) return;
+  const before = previous && ((other: SolidRef) => other.order > order);
   for (let gx = 0; gx < b.w; gx++) {
     for (let gy = 0; gy < b.d; gy++) {
       if (!footprintSolid(b, gx, gy)) continue;
       const cell = b.grid[0]![gx]![gy]!;
       const box = cellWorldBox(b, cell);
-      const ref: SolidRef = { kind: "cell", building: b, cell, ...box };
-      hash.insert(box.x, box.y, box.w, box.d, ref);
+      refs.push({ kind: "cell", order, building: b, cell, ...box });
     }
   }
   const coverage = b.fixtures.some(f => f.floor === 0 && !f.broken) ? interiorFloorCoverage(b) : undefined;
   for (const fixture of b.fixtures) {
     if (!fixtureSolid(b, fixture, coverage)) continue;
     const box = fixtureWorldBox(fixture);
-    hash.insert(box.x, box.y, box.w, box.d, { kind: "fixture", building: b, fixture, ...box });
+    refs.push({ kind: "fixture", order, building: b, fixture, ...box });
   }
+  for (const ref of refs) world.hash.insert(ref.x, ref.y, ref.w, ref.d, ref, before);
 }
 
 export function spawnFixtureFrags(town: Town, frags: FixtureFrag[], bodyLimit = Infinity): void {
@@ -168,16 +191,6 @@ export function spawnFixtureFrags(town: Town, frags: FixtureFrag[], bodyLimit = 
       vy: frag.vy,
     });
   }
-}
-
-function ensureBuildingHash(town: Town): void {
-  if (buildingHashTown === town) return;
-  buildingHash.clear();
-  for (const b of town.buildings) {
-    if (b.retired) continue;
-    buildingHash.insert(b.x, b.y, b.w * b.cellSize, b.d * b.cellSize, b);
-  }
-  buildingHashTown = town;
 }
 
 /** Per-step dozer contact inputs shared by the contact passes. */
@@ -220,7 +233,8 @@ export function stepWorld(
     town.authority.propsAdded = false;
     invalidateWorldCollision();
   }
-  const rebuilt = rebuildHash(town);
+  const { world, rebuilt } = syncCollision(town);
+  const { hash, nearby } = world;
   hash.query(dozer.x - 3, dozer.y - 3, 6, 6, nearby);
 
   // JATO's collision mass multiplier scales ram, grind and shove alike.
@@ -231,14 +245,14 @@ export function stepWorld(
   const pts = bladePoints(dozer);
 
   for (const ref of nearby) cash += bodyContact(contact, ref);
-  for (const pt of pts) cash = bladePointContacts(contact, pt, cash);
+  for (const pt of pts) cash = bladePointContacts(world, contact, pt, cash);
   cash = clearDestroyedProps(contact, birds, cash);
   cash += stepHazards(town, dozer, particles, events, dt);
 
   const structStats: StructureStepStats = { stepped: 0, skipped: 0 };
-  cash = settleStructures(town, dozer, particles, events, dt, structStats, cash);
+  cash = settleStructures(world, town, dozer, particles, events, dt, structStats, cash);
 
-  if (retireStructures(town, dozer, dt) > 0) buildingHashTown = null;
+  if (retireStructures(town, dozer, dt) > 0) world.buildingHash = undefined;
   roughenOverCollapsedSite(town, dozer, dt);
 
   const debris = stepDebris(town, dozer, particles, events, engineMul, dt);
@@ -293,7 +307,7 @@ function stepYardBreaks(town: Town, particles: ParticlePool, dt: number): void {
 }
 
 /** Blade point contact with every solid it sits inside. */
-function bladePointContacts(c: DozerContact, pt: { x: number; y: number }, cash: number): number {
+function bladePointContacts({ hash, nearby }: WorldCollision, c: DozerContact, pt: { x: number; y: number }, cash: number): number {
   hash.query(pt.x - 0.2, pt.y - 0.2, 0.4, 0.4, nearby);
   for (const ref of nearby) {
     if (pt.x < ref.x || pt.y < ref.y || pt.x > ref.x + ref.w || pt.y > ref.y + ref.d) continue;
@@ -319,7 +333,7 @@ function clearDestroyedProps(c: DozerContact, birds: BirdFlush[], cash: number):
 }
 
 /** Step every structure, hand their rubble to debris, lean falling cells into neighbours, and pay bonuses. */
-function settleStructures(town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEvent[], dt: number, structStats: StructureStepStats, cash: number): number {
+function settleStructures(world: WorldCollision, town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEvent[], dt: number, structStats: StructureStepStats, cash: number): number {
   const struct = stepStructures(town.buildings, dt, particles, events, structStats);
   cash += struct.cash;
   for (const impact of struct.coreImpacts) applyCoreImpact(town, dozer, particles, impact, events);
@@ -341,9 +355,16 @@ function settleStructures(town: Town, dozer: Dozer, particles: ParticlePool, eve
     else Object.assign(armFuse(town, r.x, r.y, 'silo', r.dirX, r.dirY, true), { t: FIREBALL.siloDelay, rim: r.radius });
   }
 
-  ensureBuildingHash(town);
+  if (!struct.leans.length) return payCollapseBonuses(town, events, cash);
+  if (!world.buildingHash) {
+    world.buildingHash = new SpatialHash<Building>(8);
+    for (const b of town.buildings) {
+      if (!b.retired) world.buildingHash.insert(b.x, b.y, b.w * b.cellSize, b.d * b.cellSize, b);
+    }
+  }
+  const { nearbyBuildings } = world;
   for (const lean of struct.leans) {
-    buildingHash.query(lean.x - 3.2, lean.y - 3.2, 6.4, 6.4, nearbyBuildings);
+    world.buildingHash.query(lean.x - 3.2, lean.y - 3.2, 6.4, 6.4, nearbyBuildings);
     for (const other of nearbyBuildings) cash = leanInto(other, lean, particles, events, cash);
   }
   return payCollapseBonuses(town, events, cash);
@@ -357,23 +378,12 @@ function roughenOverCollapsedSite(town: Town, dozer: Dozer, dt: number): void {
   if (feel > 0.1 && dozerSpeed(dozer) > 1.6) dozer.track += feel * 1.1 * dt;
 }
 
-/** Reused every step so the contact passes allocate nothing beyond the original hit sets. */
-const contactScratch = { bladeMul: 0, grind: 0, speed: 0, dt: 0, solid: false } as DozerContact;
-
 function prepareContact(town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEvent[], bladeMul: number, dt: number): DozerContact {
-  const c = contactScratch;
-  c.town = town;
-  c.dozer = dozer;
-  c.particles = particles;
-  c.events = events;
-  c.bladeMul = bladeMul;
-  c.dt = dt;
-  c.grind = (dozer.bladeDown ? DOZER.grindDps * (0.65 + (dozer.pushT > 0 ? DOZER.pushGrind : 1)) : DOZER.grindDps * 0.45) * bladeMul;
-  c.speed = dozerSpeed(dozer);
-  c.damaged = new Set<Cell>();
-  c.dozerPins = new Set<Prop>();
-  c.solid = false;
-  return c;
+  return {
+    town, dozer, particles, events, bladeMul, dt,
+    grind: (dozer.bladeDown ? DOZER.grindDps * (0.65 + (dozer.pushT > 0 ? DOZER.pushGrind : 1)) : DOZER.grindDps * 0.45) * bladeMul,
+    speed: dozerSpeed(dozer), damaged: new Set(), dozerPins: new Set(), solid: false,
+  };
 }
 
 /**

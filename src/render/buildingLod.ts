@@ -140,6 +140,22 @@ function versionedRuns(cmds: readonly ChunkCommand[]): { runOf: number[]; runs: 
   return { runOf, runs };
 }
 
+/**
+ * A mobile object can split a group and a camera edge can replace a middle
+ * member without moving either end. The ends identify the reusable Graphics,
+ * while every member and its baked paint determine whether to repaint it.
+ * Most members share the same building version, stored only once here.
+ */
+export function chunkVersion(run: readonly ChunkCommand[]): string {
+  const base = run[0]!.version;
+  let version = String(base);
+  for (const cmd of run) {
+    version += "|" + (cmd.key ?? cmd.depth);
+    if (cmd.version !== base) version += "=" + cmd.version;
+  }
+  return version;
+}
+
 function mergeRuns(run: readonly ChunkCommand[]): (g: Graphics) => void {
   return run.length === 1 ? run[0]!.run : (g: Graphics) => {
     for (const cmd of run) cmd.run(g);
@@ -156,7 +172,8 @@ function emitVersionedRun<T extends ChunkCommand>(cmds: readonly T[], i: number,
     if (crossed) memory?.lastSplit.set(key, memory.frame);
     const held = memory ? memory.frame - (memory.lastSplit.get(key) ?? -Infinity) < SPLIT_HOLD_FRAMES : crossed;
     if (!held) {
-      out.push({ ...head, key, run: mergeRuns(cmds.slice(i, span.last + 1)) });
+      const members = cmds.slice(i, span.last + 1);
+      out.push({ ...head, key, version: chunkVersion(members), run: mergeRuns(members) });
       return span.last + 1;
     }
   }

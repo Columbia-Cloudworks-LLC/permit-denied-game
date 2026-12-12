@@ -64,7 +64,10 @@ function crushNoise(id: number, slot: number): number {
 }
 /** The part in vehicle space, squeezed toward the sides that were hit. Loose parts keep their shape. */
 function localPart(v: VehicleState, d: VehicleDef, index: number): PartDef {
-    const p = scaledPart(d.parts[index]!, v.scale), k = v.compact;
+    // Definitions are immutable. Stock-scale parts need no private copy, even
+    // when compacting (the deformed result is built separately below).
+    const source = d.parts[index]!;
+    const p = v.scale === 1 ? source : scaledPart(source, v.scale), k = v.compact;
     if (!k.amount || v.parts[index]!.detached)
         return p;
     // The sides hold shares of the target; the body has folded this fraction of the way there.
@@ -80,19 +83,27 @@ function localPart(v: VehicleState, d: VehicleDef, index: number): PartDef {
 }
 export function partPose(v: VehicleState, index: number): PartPose {
     const d = vehicleDefinition(v.definitionId), p = localPart(v, d, index), s = v.parts[index]!;
-    const base = { length: p.length * (1 - s.damage * p.deform * .2), width: p.width, height: Math.max(.06, p.height * (1 - s.crush * p.deform)), shearX: s.bendX, shearY: s.bendY, pitch: v.pitch + (p.pitch ?? 0), roll: v.roll };
-    if (s.detached)
-        return { ...base, x: s.x, y: s.y, z: s.z, heading: s.heading, pitch: 0, roll: 0 };
     const at = {
-        x: v.x + Math.cos(v.heading) * p.x - Math.sin(v.heading) * p.y,
-        y: v.y + Math.sin(v.heading) * p.x + Math.cos(v.heading) * p.y,
-        z: v.elev + Math.max(0, p.z + v.pitch * p.x + v.roll * p.y), heading: v.heading,
+        length: p.length * (1 - s.damage * p.deform * .2), width: p.width, height: Math.max(.06, p.height * (1 - s.crush * p.deform)),
+        shearX: s.bendX, shearY: s.bendY, pitch: s.detached ? 0 : v.pitch + (p.pitch ?? 0), roll: s.detached ? 0 : v.roll,
+        x: s.x, y: s.y, z: s.z, heading: s.heading,
     };
+    if (s.detached) return at;
+    const cos = Math.cos(v.heading), sin = Math.sin(v.heading);
+    at.x = v.x + cos * p.x - sin * p.y;
+    at.y = v.y + sin * p.x + cos * p.y;
+    at.z = v.elev + Math.max(0, p.z + v.pitch * p.x + v.roll * p.y);
+    at.heading = v.heading;
     if (p.parent) {
-        const pi = d.parts.findIndex(q => q.id === p.parent), pp = localPart(v, d, pi), pose = partPose(v, pi);
-        if (p.surface)
-            return surfacePose(base, p, pp, pose);
-        followParent(v, at, p, pp, v.parts[pi]!, pose);
+        const pi = p.parent === 'frame' ? 0 : d.parts.findIndex(q => q.id === p.parent);
+        const ps = v.parts[pi]!;
+        // Most solid parts mount directly to the frame. With no parent
+        // displacement their vehicle-space pose above is already exact.
+        if (pi !== 0 || p.surface || ps.detached || ps.bendX || ps.bendY || ps.crush) {
+            const pp = localPart(v, d, pi), pose = partPose(v, pi);
+            if (p.surface) return surfacePose(at, p, pp, pose);
+            followParent(v, at, p, pp, ps, pose);
+        }
     }
     if (p.role === 'trailer') {
         at.heading = v.heading + s.heading;
@@ -102,7 +113,7 @@ export function partPose(v: VehicleState, index: number): PartPose {
     if (steeredWheel(d, d.parts[index]!))
         at.heading += v.steer;
     at.heading += s.bendY * .5;
-    return { ...base, ...at };
+    return at;
 }
 /** A panel mounted on a parent's face stretches and shears with that face. */
 function surfacePose(base: Omit<PartPose, 'x' | 'y' | 'z' | 'heading'>, p: PartDef, pp: PartDef, pose: PartPose): PartPose {

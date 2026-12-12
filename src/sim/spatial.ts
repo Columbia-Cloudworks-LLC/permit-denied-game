@@ -20,7 +20,9 @@ export class SpatialHash<T> {
     this.cells.clear();
   }
 
-  insert(x: number, y: number, w: number, d: number, item: T): void {
+  /** Replacing one owner's geometry can require inserting before its neighbours.
+   * A replacement keeps the order of equal-ranked items within that owner. */
+  insert(x: number, y: number, w: number, d: number, item: T, before?: (existing: T) => boolean): void {
     const size = this.cellSize;
     const x0 = Math.floor(x / size), x1 = Math.floor((x + w) / size);
     const y0 = Math.floor(y / size), y1 = Math.floor((y + d) / size);
@@ -28,12 +30,31 @@ export class SpatialHash<T> {
       for (let ix = x0; ix <= x1; ix++) {
         const key = (ix + BIAS) * SPAN + (iy + BIAS);
         const bucket = this.cells.get(key);
-        if (bucket) bucket.push(item);
-        else {
+        if (bucket) {
+          const at = before ? bucket.findIndex(before) : -1;
+          if (at < 0) bucket.push(item);
+          else bucket.splice(at, 0, item);
+        } else {
           const fresh = this.spare.pop() ?? [];
           fresh.push(item);
           this.cells.set(key, fresh);
         }
+      }
+    }
+  }
+
+  /** Remove one insertion, using the same world bounds. Empty cells release their occupants. */
+  remove(x: number, y: number, w: number, d: number, item: T): void {
+    const size = this.cellSize;
+    const x1 = Math.floor((x + w) / size), y1 = Math.floor((y + d) / size);
+    for (let iy = Math.floor(y / size); iy <= y1; iy++) {
+      for (let ix = Math.floor(x / size); ix <= x1; ix++) {
+        const key = (ix + BIAS) * SPAN + (iy + BIAS);
+        const bucket = this.cells.get(key);
+        if (!bucket) continue;
+        const i = bucket.indexOf(item);
+        if (i >= 0) bucket.splice(i, 1);
+        if (!bucket.length) { this.cells.delete(key); this.spare.push(bucket); }
       }
     }
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLES, vehicleDefinition, validateVehicle } from './definitions';
 import { assemblyMass, createVehicle, CRUSH, detachedRoot, hitVehicle, parkVehicle, partPose, pushMass, runVehicle, stepDetached, stepVehicle } from './runtime';
-import { boxContact, stepVehicleWorld, vehicleLoad, vehicleLoadAlong, vehicleLoadBox, vehicleStats } from './world';
+import { boxContact, vehicleBoxes, stepVehicleWorld, vehicleLoad, vehicleLoadAlong, vehicleLoadBox, vehicleStats } from './world';
 import { createTown } from '../world/town';
 import { createDozer, stepDozer } from './dozer';
 import { ParticlePool } from '../fx/particles';
@@ -15,6 +15,43 @@ function contact(v: ReturnType<typeof createVehicle>, id: string, impulse = 8): 
 }
 const empty = () => { const t = createTown(); t.buildings = []; t.props = []; t.vehicles = []; t.roadCar = null; t.rubble = []; return t; };
 describe('modular vehicle contract', () => {
+    it('keeps parked solids until moved or loaded, then wakes without changing identity or paying a household bounty', () => {
+        const t = empty(), d = createDozer(2, 2, 0), particles = new ParticlePool();
+        const parked = createVehicle('car', 23, 18, 0, 0, { project: false, snow: false, paint: 0 });
+        t.vehicles.push(parked);
+        const tick = () => stepVehicleWorld(t, d, particles, [], SIM_DT);
+        tick();
+        const boxes = vehicleBoxes(parked);
+        tick();
+        expect(vehicleStats.indexedParts).toBe(0);
+        expect(vehicleStats.parkedParts).toBe(boxes.length);
+        parked.x += 3;
+        parked.heading = Math.PI / 2;
+        tick();
+        expect(vehicleStats.indexedParts).toBe(boxes.length);
+        expect(vehicleBoxes(parked)[0]!.x).toBeCloseTo(26);
+        vehicleLoadBox(t, { x: 24, y: 16, w: 4, d: 4 }, 3, 150, 'structure');
+        expect(parked.sleeping).toBe(false);
+        for (let i = 0; i < 60; i++) expect(tick()).toBe(0);
+        expect(parked.status).toBe('wreck');
+        expect(t.vehicles[0]).toBe(parked);
+    });
+
+    it('removes a sleeping assembly before another car crosses its old position', () => {
+        const t = empty(), d = createDozer(2, 2, 0), particles = new ParticlePool();
+        const old = createVehicle('car', 20, 20);
+        t.vehicles.push(old);
+        stepVehicleWorld(t, d, particles, [], SIM_DT);
+        const moving = createVehicle('car', old.x, old.y);
+        moving.sleeping = false;
+        moving.vx = 6;
+        t.vehicles[0] = moving;
+        stepVehicleWorld(t, d, particles, [], SIM_DT);
+        expect(vehicleStats.contacts).toBe(0);
+        expect(old.revision).toBe(0);
+        expect(moving.x).toBeGreaterThan(20);
+    });
+
     it('replaces repeated road demos without removing placed or followed yard vehicles', () => {
         const town = empty(), placed = createVehicle('tractor', 12, 10);
         town.vehicles.push(placed); town.roadCar = placed;

@@ -49,8 +49,16 @@ function insert(node: Node | undefined, face: VehicleFace): Node | undefined {
         const plane = planeOf(face.points);
         return plane ? { plane, faces: [face] } : undefined;
     }
-    const distances = face.points.map(p => dot(node.plane.normal, p) - node.plane.offset);
-    const front = distances.some(d => d > EPSILON), back = distances.some(d => d < -EPSILON);
+    // Most faces lie wholly on one side. Do not allocate a distances array
+    // and three callbacks for every level of the tree they pass through.
+    let front = false, back = false;
+    const plane = node.plane;
+    for (const point of face.points) {
+        const distance = dot(plane.normal, point) - plane.offset;
+        if (distance > EPSILON) front = true;
+        else if (distance < -EPSILON) back = true;
+        if (front && back) break;
+    }
     if (!front && !back)
         node.faces.push(face);
     else if (!back)
@@ -58,18 +66,19 @@ function insert(node: Node | undefined, face: VehicleFace): Node | undefined {
     else if (!front)
         node.back = insert(node.back, face);
     else {
-        const halves = splitFace(face.points, distances);
+        const halves = splitFace(face.points, plane);
         node.front = insert(node.front, { ...face, points: halves.front });
         node.back = insert(node.back, { ...face, points: halves.back });
     }
     return node;
 }
 /** Points on each side of a plane, with each edge crossing added to both. */
-function splitFace(points: Vertex[], distances: number[]): { front: Vertex[]; back: Vertex[] } {
+function splitFace(points: Vertex[], plane: Plane): { front: Vertex[]; back: Vertex[] } {
     const front: Vertex[] = [], back: Vertex[] = [];
+    let da = dot(plane.normal, points[0]!) - plane.offset;
     for (let i = 0; i < points.length; i++) {
         const a = points[i]!, b = points[(i + 1) % points.length]!;
-        const da = distances[i]!, db = distances[(i + 1) % points.length]!;
+        const db = dot(plane.normal, b) - plane.offset;
         if (da >= -EPSILON)
             front.push(a);
         if (da <= EPSILON)
@@ -79,6 +88,7 @@ function splitFace(points: Vertex[], distances: number[]): { front: Vertex[]; ba
             front.push(p);
             back.push(p);
         }
+        da = db;
     }
     return { front, back };
 }

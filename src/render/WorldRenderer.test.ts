@@ -10,6 +10,7 @@ import { createDozer } from '../vehicle/dozer';
 import { populateHomeYard } from '../world/homeYard';
 import { createTown } from '../world/town';
 import { WorldRenderer } from './WorldRenderer';
+import type { DrawCache } from './drawCache';
 import { CLIMATES } from '../world/climate';
 import { townSeasonState } from '../world/groundCondition';
 import { weatherPresetFor } from '../world/season';
@@ -289,6 +290,63 @@ it('reuses a near building build while the dozer is parked and its fades have la
   lot.dozer.x += .5;
   draw();
   expect(internals.nearBuildingCmds.get(b)).not.toBe(parked);
+  renderer.invalidate();
+  renderer.root.destroy({ children: true });
+});
+
+/** Compare geometry in paint order, including alpha applied to individual fills. */
+function paintSignature(graphic: Graphics): string {
+  return JSON.stringify(graphic.context.instructions.map(instruction => {
+    if (instruction.action === "texture") throw new Error("Unexpected texture in building paint");
+    const { style, path, hole } = instruction.data;
+    return [instruction.action, style.color, style.alpha, "width" in style && style.width, path.instructions, hole?.instructions];
+  }));
+}
+
+it('keeps unchanged near geometry while moving and repaints every altered cutaway piece', () => {
+  const { town, dozer, camera } = instantiateIsolateDefinition(archetypeById('office-slab-eight'));
+  const renderer = new WorldRenderer(), particles = new ParticlePool();
+  const cache = (renderer as unknown as { drawing: DrawCache }).drawing;
+  const submitted = vi.spyOn(cache, 'draw');
+  const b = town.buildings[0]!;
+  frameIsolateLot(renderer, camera, 1280, 960);
+  Object.assign(dozer, { x: b.x + b.w * b.cellSize / 2, y: b.y + b.d * b.cellSize + 4, heading: -Math.PI / 2 });
+  const draw = () => {
+    submitted.mockClear();
+    renderer.layout(1280, 960, 0, 0);
+    renderer.draw(town, dozer, particles, [], 1 / 60, false);
+  };
+  draw();
+  const initial = cache.rebuilt;
+  expect(initial).toBeGreaterThan(1);
+  dozer.x += .1;
+  draw();
+  expect(cache.rebuilt).toBe(0);
+  const fresh = new Graphics();
+  let changed = 0;
+  for (let step = 0; step < 8; step++) {
+    dozer.y -= 1;
+    dozer.heading += .1;
+    if (step === 4) renderer.camX += 250;
+    if (step === 5) renderer.debug.reveal = true;
+    if (step === 6) {
+      b.cells.find(cell => cell.exterior.south)!.state = 'gone';
+      b.visualRevision++;
+    }
+    draw();
+    if (step < 4) changed += cache.rebuilt;
+    const commands = submitted.mock.calls[0]![0];
+    expect(commands.length).toBeGreaterThan(0);
+    expect(cache.root.children).toHaveLength(commands.length);
+    for (let i = 0; i < commands.length; i++) {
+      const cmd = commands[i]!;
+      cmd.run(fresh.clear());
+      expect(paintSignature(cache.root.children[i] as Graphics) === paintSignature(fresh), `step ${step} ${cmd.key}`).toBe(true);
+    }
+  }
+  expect(changed).toBeGreaterThan(0);
+  submitted.mockRestore();
+  fresh.destroy({ context: true });
   renderer.invalidate();
   renderer.root.destroy({ children: true });
 });
