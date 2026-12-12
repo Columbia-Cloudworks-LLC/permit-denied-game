@@ -220,6 +220,13 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   // The slab's visible south and east faces; a parapet, where there is one, stands on top of them.
   drawIsoBox(g, deck.x0, deck.y0, deck.x1 - deck.x0, deck.y1 - deck.y0, deck.z - DECK_THICK, DECK_THICK, tone.top, shade(rim, 0.82), rim, alpha);
   if (!snow && detail) {
+    // A flashed drain with a slotted strainer against an intact outer edge.
+    if (openRuns(deck, "south").length && deck.x1 - deck.x0 > 3 && deck.y1 - deck.y0 > 2) {
+      const x = deck.x0 + 0.84, y = deck.y1 - 0.78;
+      strip(g, deck, x - 0.46, y - 0.46, x + 0.46, y + 0.46, PAL.galv, alpha * 0.8);
+      strip(g, deck, x - 0.32, y - 0.32, x + 0.32, y + 0.32, PAL.metalDark, alpha);
+      for (const i of [-0.16, 0, 0.16]) strip(g, deck, x + i, y - 0.32, x + i + 0.06, y + 0.32, PAL.galv, alpha);
+    }
     if (finish === "tpo") drawTpoSeams(g, deck, alpha);
     else if (finish === "bur") drawBurWear(g, b, deck, alpha);
     else if (finish === "adobe") drawAdobeWash(g, b, deck, alpha);

@@ -57,7 +57,7 @@ import {
   type BuildingLod,
 } from "./buildingLod";
 import type { RenderFrame } from "./renderFrame";
-import { drawCollapsedSite, drawCover, drawTerrainFeatures } from "./groundDraw";
+import { drawCollapsedSite, drawRoadFinish, drawCover, drawTerrainFeatures } from "./groundDraw";
 import { drawMesaSlice, mesaHeight, planMesaSlices, type MesaSlice } from "./landformDraw";
 import { chimneyWorld, drawChimney, drawRoofBay } from "./roofDraw";
 import { deckHasFrontParapet, drawDeckFrontParapet, drawFlatDeck } from "./roofFinish";
@@ -429,6 +429,7 @@ export class WorldRenderer {
       } else {
         drawOrientedGround(this.ground, q.x, q.y, q.heading, q.w, q.d, q.color, alpha, q.z);
       }
+      drawRoadFinish(this.ground, q);
     }
   }
 

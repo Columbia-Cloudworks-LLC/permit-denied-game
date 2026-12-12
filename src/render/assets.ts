@@ -46,6 +46,16 @@ export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer
     if (tilt !== 0) drawTiltedBox(g, pose, box, deciduous && canopy, tilt, p.tree!.dirX, p.tree!.dirY);
     else drawPropBox(g, pose, p.dark && box.z >= 2.4 ? { ...box, top: 0x3a3d40, left: 0x1c1e20, right: 0x2a2c2e } : box, deciduous && canopy);
   }
+  // A low, irregular flowering crown stays with the crushable shrub.
+  if ((def.id === "shrub" || def.id === "oak-shrub") && season !== "winter") {
+    const bloom = season === "spring" ? 0xffcabd : season === "autumn" ? 0xda8b32 : 0xffe194;
+    const z = 0.48 * (1 - pose.crush * 0.4);
+    for (const i of [-1, 0, 1]) {
+      const top = (p.variant + i) % 2 ? bloom : 0x91ad4b;
+      drawPropBox(g, pose, { along: i * 0.2, across: i ? 0.12 : -0.16, z,
+        len: 0.19, wid: 0.21, h: i ? 0.17 : 0.24, top, left: 0x42532a, right: 0x698436 }, false);
+    }
+  }
   if (pose.pine && season === "winter") {
     drawOrientedIsoBox(g, pose.cx, pose.cy, pose.heading, p.w * 0.35, p.d * 0.35, pose.z0 + 2.2, 0.12, 0xe4eef4, 0xb7c6d0, 0xd0dce6, 1);
   }

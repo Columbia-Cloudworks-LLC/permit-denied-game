@@ -318,6 +318,7 @@ export function dressLot(
       w: lot.w,
       d: lot.d,
       heading: 0,
+      parcel: { heading: lot.heading, family: template.id === "family-yard" },
       cover,
       seed: rng.int(1, 1_000_000),
       z: 0,
