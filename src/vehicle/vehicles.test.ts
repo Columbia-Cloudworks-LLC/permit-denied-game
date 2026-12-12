@@ -37,6 +37,33 @@ describe('modular vehicle contract', () => {
         expect(t.vehicles[0]).toBe(parked);
     });
 
+    it('reuses an active rigid snapshot without mutating the frozen pre-contact geometry', () => {
+        const v = createVehicle('pickup', 43, 23, .27);
+        v.sleeping = false;
+        v.control = { steer: .2, speed: 4, accel: 3 };
+        let boxes = vehicleBoxes(v);
+        for (const key of ['x', 'y', 'heading', 'steer', 'roll', 'pitch', 'elev', 'scale', 'revision'] as const) {
+            expect(vehicleBoxes(v)).toBe(boxes);
+            const before = boxes.map(b => [b.x, b.y, b.z, b.heading, b.w, b.d, b.h]);
+            v[key] += key === 'revision' ? 1 : .05;
+            const next = vehicleBoxes(v);
+            expect(next, key).not.toBe(boxes);
+            expect(boxes.map(b => [b.x, b.y, b.z, b.heading, b.w, b.d, b.h])).toEqual(before);
+            expect(next).toEqual(vehicleBoxes({ ...v }));
+            boxes = next;
+        }
+        stepVehicle(v, SIM_DT);
+        expect(vehicleBoxes(v)).not.toBe(boxes);
+
+        const loose = v.parts[2]!;
+        loose.detached = true;
+        const detached = vehicleBoxes(v);
+        loose.x += 2;
+        expect(vehicleBoxes(v)).not.toBe(detached);
+        const trailer = createVehicle('tractor-trailer', 3, 8);
+        expect(vehicleBoxes(trailer)).not.toBe(vehicleBoxes(trailer));
+    });
+
     it('removes a sleeping assembly before another car crosses its old position', () => {
         const t = empty(), d = createDozer(2, 2, 0), particles = new ParticlePool();
         const old = createVehicle('car', 20, 20);

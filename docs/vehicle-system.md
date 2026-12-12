@@ -89,8 +89,18 @@ rewards are retained.
 substep freezes the starting part poses. Rigid assemblies occupy one spatial
 envelope each. Detached parts use separate entries so a rolling wheel never
 expands a chassis query across the map. Sleeping rigid bodies retain their
-entries until a pose, revision or membership change. Keep part changes coupled
-to `VehicleState.revision`. Articulated and separated assemblies always refresh.
+entries until a pose, revision or membership change. A moving rigid body can
+reuse the exact part boxes from the previous substep as its initial snapshot.
+Identity, position, height, orientation, suspension, steering, scale and
+revision must still match. The grid entry itself is rebuilt for active bodies.
+A collision can correct position after the boxes were generated, so a revision
+match alone would be insufficient. Keep part changes coupled to
+`VehicleState.revision`. Articulated and separated assemblies always refresh.
+
+The runtime derives parent and driven wheel indices once from each definition.
+It sums the masses of an intact assembly once in the original part order.
+Separation immediately switches back to per-assembly mass accounting. Drivers
+read current wheel damage on each substep, even if their route stays unchanged.
 
 The envelope only rejects distant candidates. Exact oriented boxes, deck
 heights and the existing solver determine contact. Simultaneous hits resolve

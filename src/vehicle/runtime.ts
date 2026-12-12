@@ -1,5 +1,5 @@
 import { approach, clamp, wrapAngle } from '../game/math';
-import { vehicleDefinition } from './definitions';
+import { VEHICLES, vehicleDefinition } from './definitions';
 import type { PartPose, VehicleContact, VehicleState } from './types';
 // Traffic uses its ID for decisions such as police flanking. Never consume those IDs for driveway cars.
 let sequence = 1, householdSequence = -1;
@@ -18,6 +18,14 @@ export const onDriveway = (v: VehicleState): boolean => !!v.residential && !v.re
 type VehicleDef = ReturnType<typeof vehicleDefinition>;
 type PartDef = VehicleDef['parts'][number];
 type PartState = VehicleState['parts'][number];
+// Stable authoring indices. Keep the same summation order, even where the
+// nominal mass differs from its normalized part sum by a rounding unit.
+const mounts = new Map(VEHICLES.map(d => [d.id, {
+    parents: d.parts.map(p => d.parts.findIndex(q => q.id === p.parent)),
+    mass: d.parts.reduce((total, p) => total + p.mass, 0),
+    running: d.parts.flatMap((p, i) =>
+        (p.role === 'wheel' || p.role === 'track') && !p.id.startsWith('trailer') ? [i] : []),
+}]));
 const scaledPart = (p: PartDef, scale: number): PartDef => ({ ...p, x: p.x * scale, y: p.y * scale, z: p.z * scale, length: p.length * scale, width: p.width * scale, height: p.height * scale });
 /**
  * Crush tuning. `strength` is the hit amount that fully compacts a mass-2 car; `length`, `width`
@@ -95,7 +103,7 @@ export function partPose(v: VehicleState, index: number): PartPose {
     at.z = v.elev + Math.max(0, p.z + v.pitch * p.x + v.roll * p.y);
     at.heading = v.heading;
     if (p.parent) {
-        const pi = p.parent === 'frame' ? 0 : d.parts.findIndex(q => q.id === p.parent);
+        const pi = p.parent === 'frame' ? 0 : mounts.get(d.id)!.parents[index]!;
         const ps = v.parts[pi]!;
         // Most solid parts mount directly to the frame. With no parent
         // displacement their vehicle-space pose above is already exact.
@@ -151,17 +159,17 @@ function steeredWheel(d: VehicleDef, p: PartDef): boolean {
     return (d.drive.steering === 'front' && p.x > 0) || (d.drive.steering === 'rear' && p.x < 0);
 }
 export function detachedRoot(v: VehicleState, index: number): number | undefined {
-    const d = vehicleDefinition(v.definitionId);
+    const parents = mounts.get(v.definitionId)!.parents;
     let i = index;
     while (i >= 0) {
         if (v.parts[i]!.detached)
             return i;
-        const parent = d.parts[i]!.parent;
-        i = parent ? d.parts.findIndex(p => p.id === parent) : -1;
+        i = parents[i]!;
     }
     return undefined;
 }
 export function assemblyMass(v: VehicleState, root?: number): number {
+    if (root === undefined && !v.parts.some(p => p.detached)) return mounts.get(v.definitionId)!.mass;
     return vehicleDefinition(v.definitionId).parts.reduce((n, p, i) => n + (detachedRoot(v, i) === root ? p.mass : 0), 0);
 }
 /** How heavy an assembly is to shove: its mass, and more for a crushed hull dragging on the ground. */
@@ -451,6 +459,12 @@ export function stepVehicle(v: VehicleState, dt: number, obstacle = false): void
         integrateVehicle(v, dt, f, g);
     settleSuspension(v, d, dt, f, g);
 }
+function runningGearHealth(v: VehicleState): number {
+    const running = mounts.get(v.definitionId)!.running;
+    let damage = 0;
+    for (const i of running) damage += v.parts[i]!.damage;
+    return 1 - damage / Math.max(1, running.length);
+}
 /** Steer and drive toward the current waypoint. False when the vehicle parks at the end of a one-way route. */
 function driveRoute(v: VehicleState, d: VehicleDef, dt: number, obstacle: boolean, f: number, g: number): boolean {
     const target = v.waypoints[v.waypoint]!, dx = target.x - v.x, dy = target.y - v.y;
@@ -467,8 +481,7 @@ function driveRoute(v: VehicleState, d: VehicleDef, dt: number, obstacle: boolea
     trackObstruction(v, dt, obstacle);
     const reverse = v.reversing;
     v.routeStatus = v.autonomous ? (reverse ? 'reversing' : obstacle ? 'waiting' : 'driving') : v.routeStatus;
-    const running = d.parts.flatMap((p, i) => (p.role === 'wheel' || p.role === 'track') && !p.id.startsWith('trailer') ? [v.parts[i]!.damage] : []);
-    const runningHealth = 1 - running.reduce((a, b) => a + b, 0) / Math.max(1, running.length);
+    const runningHealth = runningGearHealth(v);
     const health = Math.max(.1, (1 - v.parts[1]!.damage) * runningHealth);
     const speed = routeSpeed(v, d, reverse, obstacle, angle, health);
     const along = v.vx * f + v.vy * g, next = approach(along, speed, d.drive.accel * dt);
@@ -481,8 +494,7 @@ function driveRoute(v: VehicleState, d: VehicleDef, dt: number, obstacle: boolea
 }
 /** Bicycle model under an AI driver: approach the target speed, turn by steer angle over wheelbase. */
 function driveControlled(v: VehicleState, d: VehicleDef, c: NonNullable<VehicleState['control']>, dt: number, f: number, g: number): void {
-    const running = d.parts.flatMap((p, i) => (p.role === 'wheel' || p.role === 'track') && !p.id.startsWith('trailer') ? [v.parts[i]!.damage] : []);
-    const health = Math.max(.15, 1 - running.reduce((a, b) => a + b, 0) / Math.max(1, running.length));
+    const health = Math.max(.15, runningGearHealth(v));
     const along = v.vx * f + v.vy * g;
     const next = approach(along, c.speed * health, c.accel * dt);
     v.steer = approach(v.steer, clamp(c.steer, -.65, .65), dt * 3.2);

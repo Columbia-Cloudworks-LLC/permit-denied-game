@@ -48,16 +48,18 @@ export interface VehicleBox {
     /** Static owners retain their relative position after localized replacement. */
     owner?: number;
 }
-// Sleeping rigid assemblies keep exact posed solids. Articulated and detached
-// parts have additional pose inputs, so always re-evaluate those vehicles.
+// An active vehicle's final pose usually starts the next substep. Share the
+// exact, immutable part boxes until a pose input changes. A correction after
+// posing can change x/y without bumping revision. Detached and articulated
+// assemblies have additional pose inputs, so always rebuild their geometry.
 const articulated = new Set(VEHICLES.filter(d => d.parts.some(p => p.role === 'trailer')).map(d => d.id));
-const parkedBoxes = new WeakMap<VehicleState, {
+const posedBoxes = new WeakMap<VehicleState, {
     x: number; y: number; heading: number; elev: number; scale: number; pitch: number; roll: number; steer: number;
     revision: number; definitionId: string; boxes: VehicleBox[];
 }>();
 export function vehicleBoxes(v: VehicleState): VehicleBox[] {
-    const parked = v.sleeping && !v.autonomous && !articulated.has(v.definitionId) && !v.parts.some(p => p.detached);
-    const old = parked && parkedBoxes.get(v);
+    const rigid = !articulated.has(v.definitionId) && !v.parts.some(p => p.detached);
+    const old = rigid && posedBoxes.get(v);
     if (old && old.x === v.x && old.y === v.y && old.heading === v.heading && old.elev === v.elev &&
         old.revision === v.revision && old.scale === v.scale && old.steer === v.steer &&
         old.pitch === v.pitch && old.roll === v.roll && old.definitionId === v.definitionId)
@@ -70,7 +72,7 @@ export function vehicleBoxes(v: VehicleState): VehicleBox[] {
         const q = partPose(v, i), tilt = Math.abs(q.pitch) * q.length / 2 + Math.abs(q.roll) * q.width / 2;
         boxes.push({ x: q.x, y: q.y, w: q.length, d: q.width, z: Math.max(0, q.z - tilt), h: q.height + tilt * 2, heading: q.heading, vehicle: v, part: i });
     }
-    if (parked) parkedBoxes.set(v, {
+    if (rigid) posedBoxes.set(v, {
         x: v.x, y: v.y, heading: v.heading, elev: v.elev, scale: v.scale, pitch: v.pitch, roll: v.roll, steer: v.steer,
         revision: v.revision, definitionId: v.definitionId, boxes,
     });
@@ -260,7 +262,8 @@ class FleetIndex {
         for (let order = 0; order < vehicles.length; order++) {
             const v = vehicles[order]!, boxes = vehicleBoxes(v);
             const old = this.parked.get(v);
-            if (old?.boxes === boxes) {
+            const dormant = v.sleeping && !v.autonomous;
+            if (dormant && old?.boxes === boxes) {
                 old.order = order;
                 vehicleStats.parkedParts += boxes.length;
                 continue;
@@ -269,7 +272,7 @@ class FleetIndex {
                 this.remove(old);
                 this.parked.delete(v);
             }
-            if (v.sleeping && parkedBoxes.get(v)?.boxes === boxes) {
+            if (dormant && posedBoxes.get(v)?.boxes === boxes) {
                 this.parked.set(v, this.add(boxes, order));
             } else if (v.parts.some(p => p.detached)) {
                 for (const b of boxes) this.moving.push(this.add([b], order));
@@ -500,10 +503,10 @@ function obstacleAhead(ctx: SubstepContext, v: VehicleState, d: ReturnType<typeo
 /** Ride the road or terrain, sink into rubble up to ground clearance, and drag through the excess. */
 function settleOnGround(town: Town, v: VehicleState, d: ReturnType<typeof vehicleDefinition>, sub: number): void {
     const road = roadSurfaceAt(town.network, v.x, v.y, v.layer), ground = road.on ? road.elev : terrainHeightAt(town.terrain, v.x, v.y);
-    const pile = town.pile.sample(v.x, v.y), resistance = Math.max(0, pile.height - d.drive.clearance);
+    const pile = town.pile.heightAt(v.x, v.y), resistance = Math.max(0, pile - d.drive.clearance);
     v.vx *= Math.exp(-resistance * sub * 6 / d.drive.traction);
     v.vy *= Math.exp(-resistance * sub * 6 / d.drive.traction);
-    v.elev = ground + Math.min(pile.height, d.drive.clearance);
+    v.elev = ground + Math.min(pile, d.drive.clearance);
 }
 const contactBody = (v: VehicleState, root: number | undefined) => root === undefined ? v : v.parts[root]!;
 /** Push a part's assembly out of static boxes and cancel its velocity into them. */
