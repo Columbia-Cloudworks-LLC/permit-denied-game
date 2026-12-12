@@ -342,3 +342,40 @@ function groundQuad(x: number, y: number, heading: number, w: number, d: number)
     return [s.x, s.y];
   });
 }
+
+
+/** Paint inside uncut ribbons, before lane paint. No spatial queries or new road nodes. */
+export function drawRoadFinish(g: Graphics, q: import("../world/roads").RoadMeshQuad): void {
+  const { x, y, heading, w, d, z, kind } = q;
+  if (q.poly || w < 3 || kind === "mark" || kind === "deck") return;
+  const c = Math.cos(heading), s = Math.sin(heading);
+  const key = Math.abs(Math.round(x * 37 + y * 83));
+  const ink = 0x191c20;
+  const paint = (u: number, v: number, a: number, b: number, color: number, alpha: number) =>
+    drawOrientedGround(g, x + c * u - s * v, y + s * u + c * v, heading, a, b, color, alpha, z);
+
+  if (kind === "shoulder") {
+    if (d < 0.25) return;
+    const slabs = Math.min(16, Math.floor(w / 1.9));
+    for (let i = 1; i < slabs; i++) paint(w * (i / slabs - 0.5), 0, 0.045, d, ink, 0.52);
+    return;
+  }
+  if (d < 3) return;
+  // Buffed wheel paths and a darker deposit down the middle of each lane.
+  for (const side of [-1, 1]) {
+    const lane = side * d / 4;
+    paint(0, lane, w, d * 0.14, ink, 0.21);
+    for (const tire of [-1, 1]) paint(0, lane + tire * d * 0.13, w, d * 0.078, 0xb6b6af, 0.075);
+  }
+  const u = (key % 7 - 3) * w / 10;
+  const v = (key % 2 ? 1 : -1) * d / 4;
+  if (key % 3 === 0) {
+    paint(u, v, 1.16, 0.88, ink, 0.78);
+    paint(u, v, 1.06, 0.78, 0x666568, 0.55);
+    for (let i = -2; i <= 2; i++) paint(u + i * 0.18, v, 0.085, 0.56, ink, 0.9);
+  } else if (key % 3 === 1 && w > 7) {
+    paint(u, v, 2.5, 1.25, ink, 0.6);
+    paint(u, v, 2.36, 1.12, 0x535359, 0.44);
+    paint(u + 0.45, v + 0.34, 0.92, 0.12, ink, 0.32);
+  }
+}
