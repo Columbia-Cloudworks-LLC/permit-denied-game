@@ -80,6 +80,8 @@ export interface RoadMeshQuad {
   heading: number;
   color: number;
   kind: "pavement" | "shoulder" | "mark" | "deck";
+  /** Match a residential finish to its clipped pavement, leaving routing untouched. */
+  drivewayId?: string;
   /** Clipped world polygon when the ribbon is not a rectangle (driveway/host). */
   poly?: { x: number; y: number }[];
 }
@@ -1084,6 +1086,7 @@ function pavementMesh(seg: RoadSegment, edge: PolyEdge, z: number, cutA: number,
   if (!paved) return;
   const width = driveway && nearEnd ? seg.width * 1.08 : seg.width;
   const quad = makeRibbon(paved.ax, paved.ay, paved.bx, paved.by, width, z, pavementColor(seg), seg.layer > 0 ? "deck" : "pavement", driveway ? 0.04 : 0.06);
+  if (quad && driveway) quad.drivewayId = seg.id;
   emitRibbon(mesh, quad, driveway ? drivePlanes : []);
 }
 

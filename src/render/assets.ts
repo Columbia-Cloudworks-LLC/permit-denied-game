@@ -1,6 +1,7 @@
 import { Graphics } from "pixi.js";
 import type { Prop } from "../structure/types";
 import { getAsset, treeOf } from "../world/catalog";
+import { drawResidentialTree } from "./residentialTrees";
 import { treeTilt } from "../sim/trees";
 import type { SeasonId } from "../world/season";
 import { drawCar } from "./vehicles";
@@ -10,6 +11,7 @@ import { shade } from "./palette";
 import { drawResidential } from "./residentialDraw";
 
 export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer"): void {
+  if (p.crown) return drawResidentialTree(g, p, season);
   const def = getAsset(p.assetId);
   if (def.family === "residential" && drawResidential(g, p, season)) return;
   const lean = p.pose.lean * 0.35;

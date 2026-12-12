@@ -2,7 +2,7 @@ import type { Graphics } from "pixi.js";
 import { ISO_H, ISO_W } from "../game/constants";
 import type { Prop } from "../structure/types";
 import { worldToScreen } from "../world/iso";
-import type { ResidentialId } from "../world/residentialAssets";
+import { privacyFinishes, type ResidentialId } from "../world/residentialAssets";
 import type { SeasonId } from "../world/season";
 import { drawOrientedIsoBox, drawWorldPoly, mixHex } from "./drawIso";
 import { DetailPen } from "./facadeDetails";
@@ -268,7 +268,7 @@ function pergola({ color, box, nx, ny, line }: Pen) {
   for (let i = -3; i <= 3; i++) box(ivory, i * .31, ny, 1.56 + .075 * Math.abs(i), .079, .079, .09);
 }
 
-function boundary({ p, v, ny, box, face, line, cap }: Pen) {
+function boundary({ g, p, v, ny, box, face, line, cap, world }: Pen) {
   const w = Math.max(p.w, p.d), id = p.assetId;
   const tint = (base: number, i = 0) => shade(base, .92 + (v + i) % 3 * .042);
   if (id === "stone-wall") {
@@ -287,14 +287,36 @@ function boundary({ p, v, ny, box, face, line, cap }: Pen) {
     return;
   }
   const rail = id === "rail-fence", picket = id === "picket-fence", worn = id === "weathered-fence";
-  const h = rail ? 1.03 : picket ? .94 : worn ? 1.3 : 1.43;
-  const paint = tint(rail ? 0xb88654 : picket ? ivory : worn ? 0x9d8b71 : cedar);
+  const wire = id === "chain-fence";
+  const h = wire ? 1.27 : rail ? 1.03 : picket ? .94 : worn ? 1.3 : 1.43;
+  const paint = wire ? tint(v === 2 ? 0x607e72 : zinc) : rail ? tint(0xb88654) :
+    picket ? tint(ivory) : worn ? tint(0x9d8b71) : privacyFinishes[v];
   const beam = shade(paint, .76), top = h - .1;
-  if (!rail && !picket && !worn) {
+  const section = Math.abs(Math.floor(7 * p.x + 17 * p.y));
+  if (wire) {
+    // One stroke per panel. Use broad, subdued diamonds rather than a fine grid.
+    const n = Math.ceil(w / .31);
+    for (const sign of sides) for (let row = 0; row < 2; row++) {
+      for (let i = 0; i <= n; i++) {
+        const a = world(w * (i / n - .5), 0, .12 + (row + .5 + sign * (i % 2 - .5)) * .51);
+        const q = worldToScreen(a.x, a.y, a.z);
+        if (i) g.lineTo(q.x, q.y);
+        else g.moveTo(q.x, q.y);
+      }
+    }
+    g.stroke({ color: illuminate(beam, .26), width: .72, alpha: .59 });
+    line(beam, 1, [-w / 2, 0, .12], [w / 2, 0, .12]);
+    box(paint, 0, 0, 1.13, w, .057, .057, true);
+  } else if (!rail && !picket && !worn) {
     box(paint, 0, 0, .06, w, .093, top - .06);
     const n = Math.round(w / .21);
     for (let i = 1; i < n; i++) {
       const x = w * (i / n - .5);
+      if (v !== 3 && (i + section) % 9 === 1) {
+        const a = x + w / n;
+        face(v === 2 ? 0xc68c5d : 0xefbc8b,
+          [[x, 0, .07], [a, 0, .07], [a, 0, top], [x, 0, top]], .51);
+      }
       line(shade(beam, .74), .72, [x, ny * .05, .07], [x, ny * .05, top]);
     }
     box(paint, 0, 0, top, w, .136, .05, true);
@@ -303,11 +325,11 @@ function boundary({ p, v, ny, box, face, line, cap }: Pen) {
     if (!rail) {
       const n = Math.round(w / .237), b = w / n * (worn ? .46 : .32);
       for (let i = 0; i < n; i++) {
-        if (worn && (i * 5 + v) % 11 === 3) continue;
+        if (worn && (i * 5 + section) % 11 === 3) continue;
         const x = w * ((i + .5) / n - .5), y = ny * .061;
         const z = worn ? top - ((i * 7 + v) % 5) * .055 : top - .1;
         const a = worn ? ((i * 3 + v) % 4 - 2) * .018 : 0;
-        face(worn ? tint(0x998876, i) : paint, [[x - b, y, .04], [x + b, y, .04], [x + b + a, y, z],
+        face(worn ? (i + section) % 16 === 0 ? cedar : tint(0x998876, i) : paint, [[x - b, y, .04], [x + b, y, .04], [x + b + a, y, z],
           [x + a, y, z + (worn ? .025 : .105)], [x - b + a, y, z]]);
       }
     }
@@ -316,6 +338,17 @@ function boundary({ p, v, ny, box, face, line, cap }: Pen) {
     const x = (w / 2 - .04) * i;
     box(paint, x, 0, 0, .083, .16, h - .05);
     box(cap(shade(paint, 1.09)), x, 0, h - .05, .091, .18, .05);
+  }
+  if (p.gate) {
+    const end = p.gate * (w / 2 - .1), y = ny * .08;
+    const brace = wire ? zinc : shade(beam, .82);
+    line(brace, wire ? 1.8 : 3, [-end, y, .2], [end, y, h - .24]);
+    for (const z of [.2, h - .24]) {
+      if (!wire) box(beam, 0, y, z - .043, w - .18, .041, .086, true);
+      box(iron, -end + .087 * p.gate, y * 1.3, z - .036, .28, .038, .072);
+    }
+    box(iron, end, y * 1.3, h * .54, .18, .065, .086);
+    line(iron, 1.65, [end, y * 1.6, h * .56], [end - p.gate * .07, y * 1.6, h * .7]);
   }
 }
 
@@ -621,7 +654,7 @@ const models: Record<ModelId, (pen: Pen) => void> = {
     box(paint, 0, 0, .18, 1.65, .56, .563, true);
     for (let i = 0; i < 4; i++) box(shade(paint, 1.14), (i - 1.5) * .392, .04, .74, .364, .383, i % 2 ? .095 : .062, true);
   },
-  "privacy-fence": boundary, "rail-fence": boundary, "picket-fence": boundary,
+  "chain-fence": boundary, "privacy-fence": boundary, "rail-fence": boundary, "picket-fence": boundary,
   "weathered-fence": boundary, "stone-wall": boundary,
 };
 

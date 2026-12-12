@@ -2,7 +2,7 @@ import type { Graphics } from "pixi.js";
 import type { YardBreak } from "../sim/yardBreaks";
 import type { Rubble } from "../structure/types";
 import { worldToScreen } from "../world/iso";
-import { drawOrientedGround, drawWorldPoly } from "./drawIso";
+import { drawOrientedGround, drawOrientedIsoBox, drawWorldPoly } from "./drawIso";
 import { daylight, illuminate } from "./lighting";
 import { shade } from "./palette";
 
@@ -12,6 +12,15 @@ export function drawYardFootprint(g: Graphics, e: YardBreak): void {
   const alpha = Math.min(1, life - age);
   if (!radius) {
     const fx = Math.cos(prop.heading), fy = Math.sin(prop.heading);
+    if (prop.assetId.endsWith("-fence")) {
+      const offset = -(prop.gate ?? 1) * (Math.max(prop.w, prop.d) / 2 - .06);
+      const px = x + offset * fx, py = y + offset * fy;
+      const tint = prop.assetId === "chain-fence" ? 0x899899 : prop.assetId === "picket-fence" ? 0xe3dbca : 0xb58052;
+      drawOrientedGround(g, px, py, prop.heading, .22, .3, daylight().shade, .56 * alpha);
+      drawOrientedIsoBox(g, px, py, prop.heading, .1, .15, prop.elev, prop.gate ? .52 : .28,
+        tint, shade(tint, .56), shade(tint, .81), alpha);
+      return;
+    }
     drawOrientedGround(g, x, y, prop.heading, 2.14, 1.57, daylight().shade, .65 * alpha);
     for (let i = -3; i <= 3; i++) {
       drawOrientedGround(g, x + i * .29 * fx, y + i * .29 * fy, prop.heading, .274, 1.48,
@@ -78,7 +87,7 @@ export function drawYardSplash(g: Graphics, e: YardBreak): void {
  * outward as its center drops. A loose mat cants up and tumbles sideways. */
 export function drawYardRubble(g: Graphics, r: Rubble): boolean {
   const round = r.skin === "mat" || r.skin === "float" || r.skin === "parasol";
-  if (!round && r.skin !== "boards" && r.skin !== "pickets" && r.skin !== "rails") return false;
+  if (!round && r.skin !== "wire" && r.skin !== "boards" && r.skin !== "pickets" && r.skin !== "rails") return false;
   const tilt = Math.min(round ? .82 : 1, r.elev * (round ? 1.42 : 2) / r.d);
   const flat = Math.sqrt(1 - tilt * tilt);
   const fx = Math.cos(r.heading), fy = Math.sin(r.heading);
@@ -100,6 +109,22 @@ export function drawYardRubble(g: Graphics, r: Rubble): boolean {
     for (let i = 0; i < 16; i++) {
       drawWorldPoly(g, [rim(i, inner), rim(i, outer), rim(i + 1, outer), rim(i + 1, inner)],
         !mat && !(i % 4) ? 0xfff4db : shade(color, i % 2 ? .9 : 1));
+    }
+    return true;
+  }
+  if (r.skin === "wire") {
+    // Bent top tube and wire web fold inward together on a single body.
+    const n = Math.ceil(r.w / .36);
+    for (const sign of [-1, 1]) {
+      const at = (i: number, edge: number) => point((i / n - .5) * r.w,
+        edge * r.d * (edge > 0 && i > n / 2 ? .28 : .48));
+      for (let i = 0; i < n; i++) {
+        const a = at(i, sign), b = at(i + 1, sign);
+        drawWorldPoly(g, [a, b, { ...b, z: b.z + .052 }, { ...a, z: a.z + .052 }], color);
+        const c = at(i + 1, -sign);
+        const l = worldToScreen(a.x, a.y, a.z), h = worldToScreen(c.x, c.y, c.z);
+        g.moveTo(l.x, l.y).lineTo(h.x, h.y).stroke({ color, width: .87 });
+      }
     }
     return true;
   }

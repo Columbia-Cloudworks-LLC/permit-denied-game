@@ -1,5 +1,6 @@
 import type { Graphics } from "pixi.js";
 import { DOZER } from "../game/constants";
+import { drawResidentialTree } from "./residentialTrees";
 import { treeTilt } from "../sim/trees";
 import type { Prop } from "../structure/types";
 import type { Dozer } from "../vehicle/dozer";
@@ -47,6 +48,7 @@ export function forestShade(g: Graphics, tree: ForestGarnish): void {
 }
 
 export function propShade(g: Graphics, p: Prop, season: SeasonId): void {
+  if (p.crown) return drawResidentialTree(g, p, season, "shadow");
   const def = getAsset(p.assetId), heading = p.heading + p.pose.roll;
   const x = p.x + p.w / 2, y = p.y + p.d / 2;
   if (p.tree) {
@@ -59,14 +61,18 @@ export function propShade(g: Graphics, p: Prop, season: SeasonId): void {
   if (p.assetId.endsWith("-fence") || p.assetId === "stone-wall") {
     const length = Math.max(p.w, p.d), width = Math.min(p.w, p.d);
     const height = def.footprint.h * crush;
-    const open = p.assetId === "rail-fence";
+    const wire = p.assetId === "chain-fence";
+    const open = wire || p.assetId === "rail-fence";
     if (!open) cast(g, sweep(x, y, length, width, heading, p.elev, p.elev + height), p.assetId === "picket-fence" ? .76 : 1);
     else {
       for (const along of [-1, 1]) {
         const pos = headingOffset(x, y, heading, along * (length - .12) / 2, 0);
         cast(g, sweep(pos.x, pos.y, width, width, heading, p.elev, p.elev + height));
       }
-      for (const rail of [.32, .73]) cast(g, sweep(x, y, length, .1, heading, p.elev + rail, p.elev + rail + .12));
+      if (wire) {
+        cast(g, sweep(x, y, length, .04, heading, p.elev, p.elev + height), .16);
+        cast(g, sweep(x, y, length, .06, heading, p.elev + height - .14, p.elev + height - .08));
+      } else for (const rail of [.22, .69]) cast(g, sweep(x, y, length, .1, heading, p.elev + rail, p.elev + rail + .1));
     }
     return;
   }

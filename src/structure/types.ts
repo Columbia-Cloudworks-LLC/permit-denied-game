@@ -344,7 +344,7 @@ export type DebrisLayer = "remnant" | "fragment";
 export type DebrisShape = "chunk" | "beam" | "panel";
 /** `log`, `leaf` and `fruit` are what a felled tree leaves (`sim/trees.ts`). */
 export type DebrisSkin = "default" | "roofing" | "log" | "leaf" | "fruit"
-  | "boards" | "pickets" | "rails" | "float" | "mat" | "parasol";
+  | "wire" | "boards" | "pickets" | "rails" | "float" | "mat" | "parasol";
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
@@ -452,6 +452,8 @@ export interface TreeMotion {
 export interface Prop {
   /** Extra household dressing earns no cash, including reused catalog assets. */
   residential?: boolean;
+  /** A braced terminal gate. Sign points from hinges toward the latch along local X. */
+  gate?: -1 | 1;
   /** The lot planner has already rotated w and d into world axes. */
   parcelAligned?: boolean;
   lotId: string | null;
@@ -477,6 +479,7 @@ export interface Prop {
   vy: number;
   omega: number;
   tree?: TreeMotion;
+  crown?: import("../world/residentialTrees").ResidentialCrown;
 }
 
 export type LotSide = 1 | -1;
@@ -496,6 +499,7 @@ export interface LotSetbacks {
 
 export interface Lot {
   household?: import("../world/household").Household;
+  access?: import("../world/residentialAccess").ResidentialAccess;
   id: string;
   x: number;
   y: number;
@@ -524,6 +528,7 @@ export interface Lot {
 }
 
 export interface GroundPatch {
+  underDrive?: boolean;
   /** Paint in the parcel frame, independent of the axis-aligned cover bounds. */
   parcel?: { heading: number; family: boolean; care?: "tidy" | "usual" | "rough" };
   finish?: "deck" | "patio" | "grit" | "oil" | "mat";

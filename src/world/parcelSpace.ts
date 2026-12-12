@@ -50,8 +50,8 @@ export function parcelSurvey(town: Town) {
     const occupied: Rect[] = [...fixed.filter(b => overlaps(b, lot)), ...town.props.filter(b => overlaps(b, lot))];
     const nearby = roads.filter(r => overlaps(r, lot));
     const grid = town.surface;
-    const clear = (box: Rect, parking = false, gap = .09) => {
-      if (occupied.some(b => overlaps(box, b, gap))) return false;
+    const clear = (box: Rect, parking = false, gap = .09, ignore?: (obstacle: Rect) => boolean) => {
+      if (occupied.some(b => overlaps(box, b, gap) && !ignore?.(b))) return false;
       const corners = aabbCorners(box);
       if (!corners.every(c => pointInPoly(c.x, c.y, lot.boundary))) return false;
       for (const road of nearby) {

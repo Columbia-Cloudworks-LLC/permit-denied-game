@@ -2,6 +2,7 @@ import type { ParticlePool } from "../fx/particles";
 import { DEBRIS } from "../game/constants";
 import type { DebrisSkin, Material, Prop } from "../structure/types";
 import type { AssetDef } from "../world/catalog";
+import { privacyFinishes } from "../world/residentialAssets";
 import type { Town } from "../world/town";
 import { addDebrisBody } from "./debris";
 
@@ -88,19 +89,27 @@ export function breakYardAsset(town: Town, prop: Prop, def: AssetDef, nx: number
       if (big && uncovered) toss(.1, .62, .62, h, 0xff743c, { skin: "float", side: -.32, up: 4.1, speed: 4.5, spin: 6 });
       return uncovered ? "splash" : def.material;
     }
+    case "chain-fence":
     case "privacy-fence":
     case "weathered-fence":
     case "picket-fence":
     case "rail-fence": {
       const picket = id === "picket-fence", rail = id === "rail-fence";
-      const tint = picket ? 0xf9f0d7 : rail ? 0xb88654 : id === "weathered-fence" ? 0x9d8b71 : 0xc99863;
+      const wire = id === "chain-fence";
+      const tint = wire ? (variant === 2 ? 0x607e72 : 0xa0adb3) :
+        picket ? 0xf9f0d7 : rail ? 0xb88654 : id === "weathered-fence" ? 0x9d8b71 : privacyFinishes[variant];
       const run = Math.max(prop.w, prop.d);
       const forward = ny * Math.cos(heading) - nx * Math.sin(heading) >= 0;
+      // Vary how high and how far each bay tips. A latch releases before
+      // its hinges, so the departing leaf turns in the direction of impact.
+      const failure = Math.abs(Math.floor(13 * x + 9 * y)) % 4;
+      const spin = prop.gate ? prop.gate * (forward ? 4 : -4) : .47 * (failure - 1.5);
+      if ((prop.gate || (prop.lotId && !failure)) && (town.yardBreaks?.length ?? 0) < 8) footprint(0, 9);
       toss(.74, run * .87, h * .9, h * .45, tint, {
-        skin: picket ? "pickets" : rail ? "rails" : "boards", heading: heading + (forward ? 0 : Math.PI),
-        up: .7, spin: .34 * (variant - 1), speed: 1.8,
+        skin: wire ? "wire" : picket ? "pickets" : rail ? "rails" : "boards", heading: heading + (forward ? 0 : Math.PI),
+        up: prop.gate ? 2.4 : .32 + failure * .43, spin, speed: wire ? 1.36 : 1.43 + failure * .24,
       });
-      toss(.26, h * .92, .13, h * .62, tint, { side: .38 * run, heading: direction, up: 2.5 });
+      toss(.26, h * .92, .13, h * .62, tint, { side: .38 * run, heading: direction, up: wire ? 1.45 : 2.5 });
       return def.material;
     }
     case "garden-shed":

@@ -62,6 +62,7 @@ function drawFinish(g: Graphics, p: GroundPatch, snow: boolean): void {
 
 /** `season` is the paint season (`Town.look`); `tone` carries ice and soil, and absent means snow cover freezes water. */
 export function drawCover(g: Graphics, patch: GroundPatch, condition: GroundCondition, season: SeasonId = "summer", tone?: GroundTone): void {
+  if (patch.underDrive) return;
   if (patch.finish) return drawFinish(g, patch, condition === "snow");
   const base = coverColor(patch.cover, condition, season, tone);
   const lawn = patch.parcel && patch.cover === "grass" && condition !== "snow";

@@ -31,6 +31,9 @@ function item<I extends string>(id: I, w: number, d: number, h: number, hp: numb
   };
 }
 
+/** Cedar, dark stain, sun-faded wood and a white vinyl finish. */
+export const privacyFinishes = [0xc99863, 0xaa6742, 0xd7ad7d, 0xe9e8dd];
+
 /** Sizes in the unrotated parcel frame. The long edge of a run is X. */
 export const RESIDENTIAL_ASSETS = [
   item("yard-pool", 3.5, 3.5, 1.02, 20, 1.8, "metal", "panel-collapse", 3, [block(2.7, 2.7, 1.02)]),
@@ -87,7 +90,8 @@ export const RESIDENTIAL_ASSETS = [
   item("wheelbarrow", 1.1, .54, .62, 8, .36, "metal", "topple", 3),
   item("recycling-bin", .5, .5, .87, 6, .21, "metal", "topple", 3),
   item("hedge", 1.65, .56, .85, 7, .38, "wood", "crush", 3),
-  item("privacy-fence", 2.4, .18, 1.43, 13, .82, "wood", "panel-collapse", 3),
+  item("chain-fence", 2.4, .15, 1.27, 10, .64, "metal", "panel-collapse", 3),
+  item("privacy-fence", 2.4, .18, 1.43, 13, .82, "wood", "panel-collapse", 4),
   item("picket-fence", 2.4, .18, .94, 8, .47, "wood", "panel-collapse", 3),
   item("rail-fence", 2.4, .18, 1.03, 9, .63, "wood", "panel-collapse", 3),
   item("stone-wall", 2.4, .28, .8, 25, 2.32, "concrete", "brittle", 3),

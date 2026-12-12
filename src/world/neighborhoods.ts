@@ -4,19 +4,22 @@ import { Rng } from "../game/rng";
 import type { Building, GroundPatch, Lot, Prop } from "../structure/types";
 import { campaignEligible } from "./campaignPlacement";
 import { getAsset, spawnAsset } from "./catalog";
+import { communityMap } from "./communities";
 import { aridLandscape } from "./climate";
-import { chooseHousehold, type Household, type PropertyStudy } from "./household";
+import { chooseHousehold, type PropertyStudy } from "./household";
 import { centered, overlaps, parcelSurvey, type Point, type Rect } from "./parcelSpace";
 import { parkHousehold } from "./residentialParking";
-import { aabbContainedInPoly } from "./parcels";
+import { residentialAccess } from "./residentialAccess";
+import { dressCanopy } from "./residentialTrees";
+import { fenceRun } from "./boundaries";
 import { indexNetwork, terrainHeightAt } from "./roads";
 import type { Town } from "./town";
 
 const quarter = Math.PI / 2;
-type Space = ReturnType<ReturnType<typeof parcelSurvey>>;
+export type Space = ReturnType<ReturnType<typeof parcelSurvey>>;
 type Piece = [id: string, across?: number, inward?: number, turns?: number, variant?: number];
 type Zone = "yard" | "side" | "front" | "drive" | "door" | "curb" | "back";
-interface Plan { id: string; box: Rect; heading: number; variant?: number }
+export interface Plan { veteran?: boolean; gate?: 1 | -1; id: string; box: Rect; heading: number; variant?: number }
 
 /** Local X runs across the frontage, Y away from the street. Like the house, keep
  * rigid assets square to the world grid. The actual parcel and drive clip every trial. */
@@ -39,7 +42,7 @@ function frame(lot: Lot, b: Building, town: Town) {
   const step = door && local(b.x + (door.gx + .5) * b.cellSize, b.y + (door.gy + 1) * b.cellSize + .48);
   return { axis, width, depth, world, local, house, front, along, drive, step, arrival };
 }
-type Frame = ReturnType<typeof frame>;
+export type Frame = ReturnType<typeof frame>;
 
 /** Ordered sockets, not a rain of random coordinates. Try the two handed
  * arrangements, then slide the group inward or along the house to fit. */
@@ -97,35 +100,16 @@ function place(town: Town, lot: Lot, b: Building, space: Space, budget: number, 
   const slab = (area: Rect, finish: GroundPatch["finish"]) => {
     town.ground.push({ ...area, finish, seed, cover: "concrete", heading: 0, z: .025 });
   };
-  if (f.step) {
-    const door = f.world(f.step.x, f.step.y);
-    const landing = centered(door.x, door.y - .21, .98, .49);
-    if (aabbContainedInPoly(landing, lot.boundary)) {
-      slab(landing, "mat");
-      // The authored south door may be on the back of a north-fronting house.
-      // Only extend a walk toward the street if it is actually on the south side.
-      if (Math.sin(lot.heading) < -.92 && Math.abs(f.step.x - f.arrival.x) > 1.2) {
-        const path = [];
-        for (let v = f.step.y - .93; v > .6; v -= .79) {
-          const pt = f.world(f.step.x, v);
-          const pad = centered(pt.x, pt.y, .69, .63);
-          if (!space.clear(pad, false, .03)) break;
-          path.push(pad);
-        }
-        if (path.length > 1) for (const pad of path) {
-          slab(pad, "patio");
-          space.occupied.push(pad);
-        }
-      }
-    }
-  }
+  residentialAccess(town, lot, b, space, f);
   // Preserve the original id and salvage of reused template slots. New pieces have no payout.
-  const put = ({ id, box, heading, variant }: Plan) => {
+  const put = ({ id, box, heading, variant, gate, veteran }: Plan) => {
     const at = old.findIndex(p => p.assetId === id);
     const p = at < 0 ? spawnAsset(id, box.x, box.y, heading, variant ?? rng.int(0, getAsset(id).variants - 1), box)
       : Object.assign(old.splice(at, 1)[0]!, box, { heading });
     if (at < 0) p.residential = true;
     p.parcelAligned = true;
+    if (gate) p.gate = gate;
+    dressCanopy(p, town, profile, !!veteran);
     p.lotId = lot.id;
     p.elev = terrainHeightAt(town.terrain, p.x + p.w / 2, p.y + p.d / 2);
     space.occupied.push(p);
@@ -279,18 +263,36 @@ function place(town: Town, lot: Lot, b: Building, space: Space, budget: number, 
     case "minimalist": break;
   }
   const sparse = kind === "minimalist" || kind === "newcomer";
-  const tree = () => {
-    if (dry) {
+  const green = new Rng(seed ^ 0xf53e);
+  const tree = (street: boolean) => {
+    if (!budget) return;
+    const veteran = green.chance(age === "mature" ? .28 : age === "new" ? .085 : .12);
+    const young = !veteran && (age === "new" || (!street && green.chance(.3)));
+    if (dry && (!street || !green.chance(.42))) {
       const native = town.climate.id === "sonoran-desert" ? "saguaro-cactus" :
         town.climate.id === "mojave-desert" ? "joshua-tree" : "agave";
-      return one("front", rng.pick([native, "agave", "prickly-pear", "yucca-scrub"]));
+      return one("front", green.pick([native, "agave", "prickly-pear", "yucca-scrub"]));
     }
-    const young = (age === "new" && rng.chance(.73)) || kind === "newcomer";
-    const species = rng.pick(young ? town.biome.saplings : town.biome.trees);
-    const id = species === "oak" && age === "mature" ? "mature-tree" : species;
-    return one(rng.chance(.54) ? "front" : "side", id) || one("back", id);
+    const species = dry ? "mesquite" : green.pick(young ? town.biome.saplings : town.biome.trees);
+    const id = species === "oak" && (age === "mature" || veteran) ? "mature-tree" : species;
+    if (town.campaignLevel && !campaignEligible(getAsset(id).campaign, town.campaignLevel)) return;
+    const stem = id === "banyan" ? 1.2 : /^(mature-tree|oak|pine)$/.test(id) ? .62 : young ? .5 : .52;
+    const anchors = street ? [1, -1].map(n => ({
+      x: n * hand * (f.width / 2 - green.range(1.23, 2.15)), y: green.range(1.15, 1.94),
+    })) : [];
+    anchors.push(...sockets(f, street ? "front" : "back", street ? hand : -hand), ...sockets(f, "side", -hand));
+    for (const a of anchors) {
+      const pos = f.world(a.x, a.y);
+      const box = centered(pos.x, pos.y, stem, stem);
+      if (!space.clear(box, false, young ? .23 : .47)) continue;
+      if (town.props.some(p => (p.crown || p.assetId === "yard-pool") &&
+          Math.hypot(pos.x - p.x - p.w / 2, pos.y - p.y - p.d / 2) < (p.crown ? p.crown.radius + (young ? .8 : 1.25) : 3.65))) continue;
+      put({ id, box, veteran, heading: f.axis * quarter });
+      return true;
+    }
   };
-  if (rng.chance(sparse ? .56 : age === "mature" ? .99 : .9)) tree();
+  if (green.chance(sparse && age === "new" ? .57 : age === "mature" ? 1 : .94)) tree(true);
+  if (!sparse && !dry && green.chance(age === "mature" ? .73 : age === "established" ? .42 : .12)) tree(false);
   if (old.some(p => p.assetId === "mailbox") || rng.chance(.7)) one("curb", "mailbox", -1);
   if (profile.fence && budget >= 2) {
     const n = fenceRun(profile, f, space, hand, budget - (budget > 4 ? 1 : 0), put);
@@ -304,46 +306,8 @@ function place(town: Town, lot: Lot, b: Building, space: Space, budget: number, 
     else one(zone, p.assetId);
   }
   if (sparse) return;
-  if (budget && !dry && rng.chance(age === "mature" ? .74 : .36)) tree();
   if (budget && rng.chance(.55)) one("door", care === "tidy" ? "planter" : shrub());
   if (budget && rng.chance(.48)) one("drive", "recycling-bin");
-}
-
-/** Grow a back run and return down the side. Keep one walk-in gap at the
- * street end. Reject a parallel neighbour and never leave an isolated post. */
-function fenceRun(profile: Household, f: Frame, space: Space, hand: number, budget: number, put: (p: Plan) => void) {
-  const id = profile.fence!, thickness = getAsset(id).footprint.d;
-  const variant = profile.seed % 3;
-  const placed: Plan[] = [];
-  const panels = (side: number, inset: number) => {
-    const along = side ? f.depth * .69 : f.width - 2 * inset;
-    const count = Math.min(budget - placed.length, Math.ceil(along / 3.1));
-    if (count < 1) return;
-    const length = Math.min(3.1, along / count);
-    if (length < 1.4) return;
-    const run: Plan[] = [];
-    for (let i = 0; i < count; i++) {
-      const offset = (i + .5) * length;
-      const u = side ? side * (f.width / 2 - inset) : hand * (f.width / 2 - inset - offset);
-      const v = f.depth - inset - (side ? offset + thickness / 2 : 0);
-      const p = f.world(u, v);
-      const angle = f.axis + (side ? 1 : 0);
-      const box = angle % 2 ? centered(p.x, p.y, thickness, length - .008) : centered(p.x, p.y, length - .008, thickness);
-      if (!space.clear(box, false, .035) || space.panels.some(b => (b.w > b.d) === (box.w > box.d) && overlaps(box, b, 1.1))) break;
-      run.push({ id, heading: angle * quarter, box, variant });
-    }
-    if (run.length >= 2 || (side && placed.length)) placed.push(...run);
-  };
-  for (const inset of [.26, .53, .82]) {
-    panels(0, inset);
-    const spansRear = placed.length === Math.ceil((f.width - inset * 2) / 3.1);
-    panels(hand, inset);
-    if (!placed.length || spansRear) panels(-hand, inset);
-    if (placed.length) break;
-  }
-  if (profile.care === "rough" && placed.length >= 5) placed.splice(2, 1);
-  for (const p of placed) { put(p); space.panels.push(p.box); }
-  return placed.length;
 }
 
 /** One final pass after roads, landmark dressing, terrain and vehicle migration.
@@ -356,6 +320,7 @@ export function composeNeighborhoods(town: Town, region: string, study?: Propert
   }
   const lots = town.lots.filter(l => l.identity === "residence" && homes.has(l.id));
   if (!lots.length) return;
+  const blocks = communityMap(town, lots, study?.community);
   const ids = new Set(lots.map(l => l.id));
   const originals = town.props.filter(p => p.lotId && ids.has(p.lotId));
   const removed = new Set(originals);
@@ -365,11 +330,11 @@ export function composeNeighborhoods(town: Town, region: string, study?: Propert
   const groves = town.climate.landscape === "tropical-island" ? town.props.filter(p => p.assetId === "coconut-palm").length : 0;
   for (const [i, lot] of lots.entries()) {
     const building = homes.get(lot.id)!;
-    const profile = chooseHousehold(town, lot, building, region, study);
+    const profile = chooseHousehold(town, lot, building, region, study, blocks.get(lot));
     lot.household = profile;
     const old = originals.filter(p => p.lotId === lot.id);
     const available = Math.floor((cap + groves - town.props.length) / (lots.length - i));
-    const limit = profile.shared ? 6 : profile.interest === "ordinary" ? 8 : DRESSING.perLotMax;
+    const limit = profile.shared ? 8 : profile.interest === "ordinary" ? 10 : DRESSING.perLotMax;
     place(town, lot, building, survey(lot), Math.max(0, Math.min(available, limit)), old, region);
   }
 }

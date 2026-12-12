@@ -30,6 +30,7 @@ import { wallPaintSpans } from "./wallPaint";
 import { drawYardFootprint, drawYardSplash } from "./yardBreakDraw";
 import { drawCatalogProp } from "./assets";
 import { getAsset } from "../world/catalog";
+import { crownAlpha, crownPlacement, drawResidentialTree } from "./residentialTrees";
 import { treeTilt } from "../sim/trees";
 import { interiorCmds, roofCommandDepth } from "./interiorDraw";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
@@ -61,6 +62,7 @@ import {
   type BuildingLod,
 } from "./buildingLod";
 import type { RenderFrame } from "./renderFrame";
+import { drawResidentialDrive, drawResidentialEntry } from "./residentialAccessDraw";
 import { drawCollapsedSite, drawRoadFinish, drawCover, drawTerrainFeatures } from "./groundDraw";
 import { drawMesaSlice, mesaHeight, planMesaSlices, type MesaSlice } from "./landformDraw";
 import { chimneyWorld, drawChimney, drawRoofBay } from "./roofDraw";
@@ -459,6 +461,9 @@ export class WorldRenderer {
       drawTerrainFeatures(this.ground, town.features ?? [], frame.condition, town.look);
     }
     if (view.roads) this.drawRoads(town);
+    if (view.terrain) for (const lot of town.lots) {
+      if (lot.access) drawResidentialEntry(this.ground, lot, town.groundCondition === "snow");
+    }
     this.groundKey = gKey;
   }
 
@@ -468,8 +473,14 @@ export class WorldRenderer {
       for (const road of town.roads) drawGroundPoly(this.ground, road.x, road.y, road.w, road.d, PAL.asphalt);
       return;
     }
+    const drives = new Map(town.lots.filter(l => l.access).map(l => [l.drivewayId, l]));
     // RoadMeshQuad x/y are world centers; drawOrientedGround uses the same convention.
     for (const q of mesh) {
+      const lot = q.drivewayId && drives.get(q.drivewayId);
+      if (lot) {
+        drawResidentialDrive(this.ground, q, lot, town);
+        continue;
+      }
       const alpha = q.kind === "mark" ? 0.72 : 1;
       if (q.poly && q.poly.length >= 3) {
         drawWorldPoly(
@@ -952,14 +963,31 @@ export class WorldRenderer {
       // A felled tree is broken but still drawn until it lands.
       if (p.broken && p.tree?.fall === undefined) continue;
       frame.total++;
-      const height = getAsset(p.assetId).footprint.h;
-      const reach = p.tree ? height : 0;
+      const height = p.crown?.height ?? getAsset(p.assetId).footprint.h;
+      const reach = p.crown ? p.crown.radius * 1.22 + (p.tree ? height : .25) : p.tree ? height : 0;
       const shown = this.visibleBox(p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev, p.elev + Math.max(3.2, height));
       if (!shown && !this.shadows.visible(this, p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev + height)) continue;
       const version = [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose), p.tree ? treeTilt(p).toFixed(3) + (p.tree.shed ? 's' : '') : ''].join(':');
       this.shadows.prop(p, town.look, version);
       if (!shown) continue;
       frame.visible++;
+      if (p.crown) {
+        const tip = crownPlacement(p);
+        const alpha = frame.showPlayer && !view.overview ? crownAlpha(p, tip, frame.dozer) : 1;
+        const detail = this.zoom >= .93;
+        const treeVersion = version + ":" + p.crown.seed + ":" + p.crown.stage + ":" + +detail;
+        this.cmds.push({
+          key: "prop:" + p.id, version: treeVersion,
+          depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + .4),
+          alpha: .54 + .46 * alpha,
+          run: g => drawResidentialTree(g, p, town.look, "wood", detail),
+        }, {
+          key: "crown:" + p.id, version: treeVersion,
+          depth: depthKey(tip.front, 0, tip.z), alpha,
+          run: g => drawResidentialTree(g, p, town.look, "leaves", detail),
+        });
+        continue;
+      }
       this.cmds.push({
         key: 'prop:' + p.id, version,
         alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
