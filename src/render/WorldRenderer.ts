@@ -54,6 +54,7 @@ import {
   buildingAnimating,
   buildingIsLive,
   buildingLod,
+  distantView,
   buildingNeedsDetails,
   buildingNeedsInterior,
   ChunkSplitMemory,
@@ -117,6 +118,7 @@ interface Cmd {
   offsetY?: number;
   mobile?: boolean;
   movingShade?: boolean;
+  retain?: boolean;
   chunk?: string;
   depth: number;
   run: (g: Graphics) => void;
@@ -166,7 +168,8 @@ export class WorldRenderer {
   }
 
   private readonly shadows = new ShadowLayer();
-  private readonly drawing = new DrawCache();
+  private readonly drawing = new DrawCache(1400, 56000);
+  private distant = false;
   private chunkSplits = new ChunkSplitMemory();
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
   private debrisPoses = new Map<number, string>();
@@ -241,6 +244,7 @@ export class WorldRenderer {
   invalidate(): void {
     this.ambient.reset();
     this.drawing.clear();
+    this.distant = this.zoom < .55;
     this.shadows.clear();
     // Cached receiver functions close over this scene's tower envelopes.
     this.staticBuildingCmds = new WeakMap();
@@ -372,6 +376,8 @@ export class WorldRenderer {
     if (this.weatherTown !== town) {
       this.weather.reset("");
       this.weatherTown = town;
+      this.drawing.clear();
+      this.distant = this.zoom < .55;
       this.skyline = undefined;
       this.shadows.clear();
     }
@@ -392,6 +398,7 @@ export class WorldRenderer {
     this.drawFlash(town);
     this.fades.begin();
     const view = this.debug;
+    this.distant = distantView(this.zoom, this.distant);
     this.sites.visible = view.sites;
     this.nhood.visible = view.graph;
     this.world.clear();
@@ -402,7 +409,7 @@ export class WorldRenderer {
     return {
       town, dozer, particles, birds, dt, showPlayer, view,
       total: 0, visible: 0, occluded: false, groundRebuilds: 0, surfaceGeometry: 0,
-      hideDressing: view.overview || this.zoom < 0.55,
+      hideDressing: view.overview || this.distant,
       viewSig: debugViewSignature(view),
       condition: town.groundCondition,
       tone: groundTone(town),
@@ -609,7 +616,7 @@ export class WorldRenderer {
     // Moving the dozer can change the selection, split and fade of individual
     // pieces. It does not change the paint on every other wall in the building.
     // Falling poses can advance between visual revisions.
-    this.stampBuildingCmds(b, commandStart, plan.animating ? buildKey + ":motion:" + this.chunkSplits.frame : buildKey);
+    this.stampBuildingCmds(b, commandStart, plan.animating ? buildKey + ":motion:" + this.chunkSplits.frame : buildKey, !plan.animating);
     // Live decks still bake painter order here. Static decks keep per-piece commands
     // so submit-time culling can reveal floors without waiting on a cache rebuild.
     if (b.openDecks && plan.live) this.bakeLiveDecks(commandStart);
@@ -623,7 +630,7 @@ export class WorldRenderer {
   private planStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, animating: boolean): BuildingPlan {
     const { dozer, view } = frame;
     const near = dozer.x > b.x - 6 && dozer.x < b.x + bw + 6 && dozer.y > b.y - 6 && dozer.y < b.y + bd + 6;
-    const lod = buildingLod(near, view.overview, this.zoom);
+    const lod = buildingLod(near, frame.hideDressing);
     // A damaged shell holding still between revisions stays on the static cache.
     const live = buildingIsLive(lod, animating);
     const plan = { lod, animating, live, needsInterior: lod === "near" || (this.settled.get(b)?.needsInterior ?? buildingNeedsInterior(b, view, lod)), needsDetails: buildingNeedsDetails(view, lod) };
@@ -963,7 +970,7 @@ export class WorldRenderer {
    * Adjacent pieces can share one Graphics after the painter sort. Keep an
    * exact paint version on each faded piece, including when it stands alone.
    */
-  private stampBuildingCmds(b: Building, commandStart: number, version: string): void {
+  private stampBuildingCmds(b: Building, commandStart: number, version: string, stable: boolean): void {
     const chunk = `b${b.id}`;
     for (let j = commandStart; j < this.cmds.length; j++) {
       const cmd = this.cmds[j]!;
@@ -971,6 +978,7 @@ export class WorldRenderer {
       if (cmd.movingShade) continue;
       cmd.version = cmd.paintAlpha === undefined || cmd.paintAlpha === 1 ? version : version + ":" + cmd.paintAlpha;
       cmd.chunk = chunk;
+      cmd.retain = stable && (cmd.paintAlpha === undefined || cmd.paintAlpha === 1);
     }
   }
 
@@ -997,19 +1005,19 @@ export class WorldRenderer {
         const detail = this.zoom >= .93;
         const treeVersion = version + ":" + +detail;
         this.cmds.push({
-          key: "prop:" + p.id, version: treeVersion,
+          key: "prop:" + p.id, version: treeVersion, retain: !p.broken,
           depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + .4),
           alpha: .54 + .46 * alpha,
           run: g => drawResidentialTree(g, p, town.look, "wood", detail),
         }, {
-          key: "crown:" + p.id, version: treeVersion,
+          key: "crown:" + p.id, version: treeVersion, retain: !p.broken,
           depth: depthKey(tip.front, 0, tip.z), alpha,
           run: g => drawResidentialTree(g, p, town.look, "leaves", detail),
         });
         continue;
       }
       this.cmds.push({
-        key: 'prop:' + p.id, version,
+        key: 'prop:' + p.id, version, retain: !p.broken,
         activity: p.assetId === "foundation-bed" ? p : undefined,
         alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
           ? .37 : 1,

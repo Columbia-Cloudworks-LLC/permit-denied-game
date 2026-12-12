@@ -18,7 +18,13 @@ export function debugViewSignature(view: DebugView): string {
   ].join("");
 }
 
-export function buildingLod(near: boolean, overview: boolean, zoom: number): BuildingLod {
+/** Keep the street detail a little longer on zoom out. Zooming back in
+ * always restores full detail at the original threshold. */
+export function distantView(zoom: number, distant: boolean): boolean {
+  return zoom < (distant ? .55 : .52);
+}
+
+export function buildingLod(near: boolean, overview: boolean, zoom = 1): BuildingLod {
   if (near) return "near";
   if (overview || zoom < 0.55) return "overview";
   return "street";
@@ -65,6 +71,7 @@ export interface ChunkCommand {
   version?: string | number;
   /** Moves through painter order frame to frame (debris, traffic, particles, dropping floors). */
   mobile?: boolean;
+  retain?: boolean;
   depth: number;
   run: (g: Graphics) => void;
 }
@@ -173,7 +180,7 @@ function emitVersionedRun<T extends ChunkCommand>(cmds: readonly T[], i: number,
     const held = memory ? memory.frame - (memory.lastSplit.get(key) ?? -Infinity) < SPLIT_HOLD_FRAMES : crossed;
     if (!held) {
       const members = cmds.slice(i, span.last + 1);
-      out.push({ ...head, key, version: chunkVersion(members), run: mergeRuns(members) });
+      out.push({ ...head, key, retain: members.every(cmd => cmd.retain), version: chunkVersion(members), run: mergeRuns(members) });
       return span.last + 1;
     }
   }

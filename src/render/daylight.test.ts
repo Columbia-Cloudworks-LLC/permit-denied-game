@@ -188,8 +188,13 @@ describe("daylight", () => {
     expect(child.context.instructions[0]).toBe(polygon);
     b.visualRevision++;
     render();
-    expect(child.context.instructions[0]).not.toBe(polygon);
+    const updated = layer.root.children[0]!.children[0] as Graphics;
+    expect(updated.context.instructions[0]).not.toBe(polygon);
+    expect(child.parent).toBeNull();
     layer.submit(1);
+    expect(updated.parent).toBeNull();
+    for (let i = 0; i < 180; i++) layer.submit(1);
+    expect(updated.destroyed).toBe(true);
     expect(child.destroyed).toBe(true);
     expect(layer.root.children.every(c => !c.children.length)).toBe(true);
     layer.root.destroy({ children: true });
