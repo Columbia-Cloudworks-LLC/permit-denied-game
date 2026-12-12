@@ -343,7 +343,8 @@ export interface CollapsedSite {
 export type DebrisLayer = "remnant" | "fragment";
 export type DebrisShape = "chunk" | "beam" | "panel";
 /** `log`, `leaf` and `fruit` are what a felled tree leaves (`sim/trees.ts`). */
-export type DebrisSkin = "default" | "roofing" | "log" | "leaf" | "fruit";
+export type DebrisSkin = "default" | "roofing" | "log" | "leaf" | "fruit"
+  | "boards" | "pickets" | "rails" | "float" | "mat" | "parasol";
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
@@ -449,6 +450,8 @@ export interface TreeMotion {
 }
 
 export interface Prop {
+  /** Extra household dressing earns no cash, including reused catalog assets. */
+  residential?: boolean;
   lotId: string | null;
   id: number;
   assetId: string;
@@ -579,6 +582,8 @@ export interface WorldEvent {
   mag: number;
   material?: Material;
   cash?: number;
+  /** Material or water cue from a snapped residential prop. */
+  yardCue?: Material | "splash";
   /** The cash is scrap from a wrecked machine and pops up labelled as this kind. */
   salvage?: SalvageKind;
   /** Which burst and sound a `machine-break` plays. */

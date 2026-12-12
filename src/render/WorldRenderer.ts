@@ -27,6 +27,7 @@ import type { Dozer } from "../vehicle/dozer";
 import type { Town } from "../world/town";
 import { flatRoofDecks, getBuildingSurfaces, releaseBuildingSurfaces, type FlatDeck, type WallSpan } from "./buildingSurfaces";
 import { wallPaintSpans } from "./wallPaint";
+import { drawYardFootprint, drawYardSplash } from "./yardBreakDraw";
 import { drawCatalogProp } from "./assets";
 import { getAsset } from "../world/catalog";
 import { treeTilt } from "../sim/trees";
@@ -1192,6 +1193,13 @@ export class WorldRenderer {
       // Dust sheets and heat bands run long, so their cull box grows with them.
       const reach = 0.2 + Math.max(0, flake.len - 1) * 0.5;
       this.pushFx(frame, flake.x - reach, flake.y - reach, reach * 2, reach * 2, 0, flake.z + 0.6, depthKey(flake.x, flake.y, flake.z), (g) => drawWeatherFlake(g, flake));
+    }
+    if (view.effects && town.yardBreaks) for (const e of town.yardBreaks) {
+      // The wet ground goes beneath all depth-sorted bodies. Only the crest rises over them.
+      this.pushFx(frame, e.x - 4, e.y - 4, 8, 8, 0, .1, Number.MIN_SAFE_INTEGER, g => drawYardFootprint(g, e));
+      if (e.radius && e.age < .8) {
+        this.pushFx(frame, e.x - 4, e.y - 4, 8, 8, 0, 2.4, depthKey(e.x, e.y, 1), g => drawYardSplash(g, e));
+      }
     }
     const items = view.effects ? particles.items : [];
     for (let i = 0; i < items.length; i++) if (items[i]!.alive) this.pushParticle(frame, items[i]!, i);

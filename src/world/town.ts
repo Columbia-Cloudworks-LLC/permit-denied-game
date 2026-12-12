@@ -137,6 +137,8 @@ export interface Town {
   planGimmicks?: PlanGimmickState[];
   /** Trees swaying or falling (`sim/trees.ts`). */
   trees?: TreeField;
+  /** Temporary pool spills and exposed shed footings, allocated on first breakage. */
+  yardBreaks?: import("../sim/yardBreaks").YardBreak[];
 }
 
 export interface TownOptions {

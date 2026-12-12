@@ -135,7 +135,7 @@ function dropBoulder(town: Town, x: number, y: number, particles: ParticlePool, 
   rock.y = y - rock.d / 2;
   for (const prop of town.props) {
     if (prop.broken || prop.x > rock.x + rock.w || prop.x + prop.w < rock.x || prop.y > rock.y + rock.d || prop.y + prop.d < rock.y) continue;
-    cash += destroyProp(town, prop, particles, events, x, y) + PLAN_GIMMICK.crush;
+    cash += destroyProp(town, prop, particles, events, x, y) + (prop.residential ? 0 : PLAN_GIMMICK.crush);
   }
   town.props.push(rock);
   particles.radialDust(x, y, 1.3, 8);

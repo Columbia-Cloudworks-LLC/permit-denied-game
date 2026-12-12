@@ -16,7 +16,7 @@ function availableBuildingValue(building: Building): number {
 export function availableTownValue(town: Town): number {
   let cash = town.buildings.reduce((sum, building) => sum + availableBuildingValue(building), 0);
   for (const prop of town.props) {
-    if (prop.broken) continue;
+    if (prop.broken || prop.residential) continue;
     cash += getAsset(prop.assetId).cash;
   }
   return cash;
