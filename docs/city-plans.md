@@ -55,6 +55,14 @@ In `generateRuralLayoutInner` (`src/world/rural.ts`), a plan replaces four steps
 
 Ordinary fill, composition checks, driveways, dressing, traffic and spawns are the generic code. So are the county's climate dressing and landforms: Nevada's Downtown resolves to the Mojave, so Las Vegas gets Joshua trees, creosote, boulders and the odd butte on its open ground with no help from the plan. If the fill cannot meet the Downtown composition rules the layout throws, as it does for any city level, so a plan must leave enough buildable frontage for its `fillCount`.
 
+## Traffic portals
+
+The coordinates in a street definition refer to the unpadded plan. A public road reaching zero or its own axis limit marks that end as a continuation. The world adds at least six units of margin around nodes for simulation and drawing. The ordinary generated-town edge test is therefore insufficient for these streets.
+
+An optional `gateways` field on a street accepts `from`, `to`, `both` or `none`. This replaces automatic marking, so an author can set a continuation back from the boundary or keep a decorative end closed. Mark only public approaches that make sense for traffic. The generator never draws a connector to the nearest boundary. Private access, pier ends, island landings and park edges have no implied continuation. Water crossings already on the plan are paved decks. A failed span overrides connectivity at runtime.
+
+The lane graph is checked after driveway splitting. Each two-way gateway needs a public route to a different gateway. The current plans have one connected public component each. Chicago has eleven gateways and Manhattan has six, including the Hudson and East River bridges. The seven Hawaiʻi counties are checked separately, including Hanalei with just two entrances on the same rural highway. Run the [regional survey](performance-lab.md#circulation-survey) after changing a street or a landmark.
+
 ## Desert ground
 
 A plan in a desert climate needs `ground`. Without it the plan's land is all `grass`: the renderer already draws turf as bare soil under a snowless desert climate, so the map would look dry, but the simulation would still call it lawn and the parks could never be green. With `ground` set, the open land is the listed covers and each park lawn is marked watered on the surface grid (`SurfaceGrid.irrigated`), which exempts it from the bare-soil rule and the soil wash. Las Vegas uses `['scrub', 'dirt', 'dirt', 'sand']`, a palm-planted golf course as its one lawn, and `gravel` plazas round the fountain lake and beside the Fremont canopy.

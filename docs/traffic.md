@@ -18,6 +18,21 @@ The campaign caps remain County 6, Village 8, Township 12, Suburb 14, City Borou
 - Public routes exclude driveways, immediate reversals and failed spans. Rural routes favor pickups, urban routes favor hatchbacks and delivery vans. A large truck or bus becomes a van **before creation** if any street on its trip is too narrow. Civilian paint uses the vehicle's stock finishes and a seeded selection of additional colors. Paint does not change residential ownership, cash eligibility or the police roster.
 - A trip completes only at the end of that driver's outbound lane. A long wait never removes a car. Permanent disconnection can leave vehicles queued until a way out is available.
 
+### Sandbox selection
+
+The county dossier is the only preference editor. It saves `pd.sandboxTraffic` separately from progress, tolerating unavailable storage. The selected demand travels in `SessionRules`, the URL and recordings, so changing the preference later cannot alter a replay. Old recordings and links without a choice use Normal. Applied on the next dispatch or explicit county restart, the setting has no effect on Resume. Both reset and new-lot workflows retain the run's choice.
+
+| Link value | Menu | Demand relative to the county cap |
+| --- | --- | ---: |
+| deserted | Deserted | 0 |
+| quiet | Quiet | 0.5 |
+| normal | Normal | 1 |
+| busy | Busy | 1.25 |
+| rush | Rush Hour | 1.5 |
+| gridlock | Gridlock | 3 |
+
+Round demand to the nearest whole civilian. Traffic can remain below demand on short roads, on a blocked network or when the arrival rate is lower than the exit rate. Time Challenge always uses its original cap. Restoring authored portals also activates the county's existing traffic-dependent dispatch and garrison code. This changes real encounters on formerly empty maps even at Normal. Timers, prices, objectives and authority profiles are unchanged.
+
 ## Steering and junctions
 
 The driver follows lane points at a variable look-ahead, keeps toward their own kerb and rounds corners by trimming samples on each side of a turn. A driver facing away after an impact cannot skip a whole street of points. Cruise varies by vehicle and initial road class. A path check accounts for the actual line swept while straightening out, a moving leader's speed and braking distance. Reversing drivers check rear clearance.
