@@ -4,7 +4,8 @@ import { getAsset, treeOf } from "../world/catalog";
 import { treeTilt } from "../sim/trees";
 import type { SeasonId } from "../world/season";
 import { drawCar } from "./vehicles";
-import { drawOrientedIsoBox, PAL } from "./drawIso";
+import { drawOrientedIsoBox, mixHex, PAL } from "./drawIso";
+import { daylight } from "./lighting";
 import { shade } from "./palette";
 
 export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer"): void {
@@ -122,8 +123,8 @@ function drawPropBox(g: Graphics, pose: PropPose, box: PropBox, leafy: boolean):
     box.wid,
     pose.z0 + box.z,
     Math.max(0.05, h * grown),
-    shade(colors.top, tint),
-    shade(colors.left, tint),
+    shade(leafy ? mixHex(colors.top, daylight().highlight, .08 * daylight().direct) : colors.top, tint),
+    shade(leafy ? mixHex(colors.left, 0x142233, .18) : colors.left, tint),
     shade(colors.right, tint),
     1,
     'slope' in box && box.slope === true,

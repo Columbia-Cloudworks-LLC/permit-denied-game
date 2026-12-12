@@ -33,6 +33,17 @@ function noise(x: number, y: number): number {
   return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
 }
 
+/** Ripples aligned to the beam, in world units. Warp the transverse
+ * coordinate so bright stretches follow broken, irregular lanes. */
+export function waterLight(x: number, y: number): number {
+  const sun = daylight();
+  const cross = x * sun.y - y * sun.x;
+  const along = x * sun.x + y * sun.y;
+  const crest = Math.cos(.39 * cross + 3.5 * noise(cross * .043, along * .055));
+  const path = Math.max(0, crest) ** 3;
+  return sun.direct * (.09 + .91 * path) * (.4 + .6 * noise(x * .45, y * .45));
+}
+
 // A bank mask interpolated independently of the ground pigments keeps
 // shallow water bright even beside dark soil. The shore stays within a cell.
 export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[] = []) {
@@ -113,11 +124,13 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
         const bank = mix((depth[b]! - depth[a]!) * sun.x, (depth[d]! - depth[c]!) * sun.x, fy)
           + mix((depth[c]! - depth[a]!) * sun.y, (depth[d]! - depth[b]!) * sun.y, fx);
         const light = broad * 16 + fine * 6 + fleck * 3 + Math.min(0, bank) * 14 * sun.direct;
-        const ripple = Math.max(0, noise((x * sun.y - y * sun.x) * .23, (x + y) * .92) - .57) * 88 * warmth;
+        const shimmer = waterLight(x, y);
+        const wave = noise((x - y) * .72, (x + y) * 2.2 + fine);
+        const ripple = shimmer * (14 + Math.max(0, wave - .37) * 185) * (.22 + .78 * warmth);
         const silt = (1 - t) * (broad + 0.5);
-        data[k++] = mix(tone.island ? 99 : 94 + 28 * silt, 32, Math.sqrt(t)) + light + ripple * 2.25 + warmth * 13;
-        data[k++] = mix(tone.island ? 216 : tone.arid ? 124 : 139, tone.island ? 127 : 86, t) + light + ripple * 1.35 + 5;
-        data[k++] = mix(tone.island ? 201 : 126 - 35 * silt, tone.island ? 128 : 115, t) + light + ripple * .55 + 8;
+        data[k++] = mix(tone.island ? 99 : 94 + 28 * silt, 32, Math.sqrt(t)) + light + ripple * (1.12 + warmth) + warmth * 12;
+        data[k++] = mix(tone.island ? 216 : tone.arid ? 124 : 139, tone.island ? 127 : 86, t) + light + ripple * 1.32 + 5;
+        data[k++] = mix(tone.island ? 201 : 126 - 35 * silt, tone.island ? 128 : 115, t) + light + ripple * (1.5 - warmth) + 8;
       } else {
         for (let shift = 16; shift >= 0; shift -= 8) {
           const channel = mix(mix(pigment[a]! >> shift & 255, pigment[b]! >> shift & 255, fx),
@@ -154,7 +167,7 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
   });
   layer.addChild(mesh);
   const ground = layer.addChild(new Graphics());
-  const glints = layer.addChild(new Graphics());
+  const glints = Array.from({ length: 3 }, () => layer.addChild(new Graphics()));
   const sun = daylight();
   // Flat details live below lots, roads, tracks and rubble. Thin out large maps.
   const density = Math.min(1, 24000 / surface.length);
@@ -179,11 +192,16 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
         if (s < 0.1) mark(-1, -1, 1.6, 1.2, 0xffdec9, 1);
       } else {
         if (noise(x * 0.31, y * 0.31) < 0.46) continue;
-        const flash = noise((x * sun.y - y * sun.x) * .21, (x + y) * .4);
-        const bright = flash > .52;
-        mark(0, 0, 3 + s * 7, .74, bright ? sun.highlight : 0xc9fafa, .2 + .32 * sun.direct * flash);
-        if (bright) glints.ellipse(p.x + 4, p.y + 2, 2 + s * 6, .86)
-          .fill({ color: sun.warmth > .5 ? 0xffdf99 : 0xe2ffff, alpha: Math.min(1, sun.direct) });
+        const flash = waterLight(x, y);
+        const bright = flash > .19;
+        const color = sun.warmth > .5 ? 0xffde98 : 0xd1fbff;
+        mark(0, 0, 3 + s * 7, .74, bright ? color : 0xc9fafa, .13 + .53 * flash);
+        if (bright) {
+          const group = glints[Math.floor(s * 3) % 3]!;
+          group.ellipse(p.x + 3, p.y + 2, 3 + flash * 10, .95)
+            .ellipse(p.x - 4, p.y - 1.7, 1.4 + s * 3, .72)
+            .fill({ color: sun.highlight, alpha: Math.min(1, flash * 1.6) });
+        }
       }
     } else if (condition !== "snow" && (id === ID["wet-edge"] || id === ID.grass || id === ID.prairie || id === ID.scrub || id === ID["forest-floor"] || id === ID.dirt)) {
       const bank = id === ID["wet-edge"];

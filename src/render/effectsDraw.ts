@@ -78,7 +78,7 @@ function drawDustSpeck(g: Graphics, p: Particle, fade: number): void {
   const c = worldToScreen(p.x, p.y, p.z);
   const r = 5 + p.size * 10;
   g.rect(c.x - r / 2, c.y - r / 2, r, r);
-  g.fill({ color: illuminate(p.tint ?? PAL.dust, .7), alpha: 0.32 * fade });
+  g.fill({ color: illuminate(p.tint ?? PAL.dust, .38 + Math.min(.6, Math.max(0, p.z) * .19)), alpha: 0.32 * fade });
 }
 
 const CHIP_COLORS: Partial<Record<ParticleKind, { color: number; dark: number }>> = {
