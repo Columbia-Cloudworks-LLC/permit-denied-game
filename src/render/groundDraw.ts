@@ -437,7 +437,8 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
         const a = u + i * 0.54, b = side + i * i * 0.15;
         paint(a, b, 0.81, 0.86, turf ? earth : 0xb8a27d, 0.84);
         paint(a, b, 0.56, 0.59, turf ? 0x334f25 : 0x857960, 1);
-        paint(a - 0.06, b, 0.35, 0.32, !turf ? 0xd5c398 : style % 2 ? 0x92aa49 : 0xdb927d, 1);
+        paint(a - 0.06, b, 0.35, 0.32, !turf ? 0xd5c398 : season === "winter" ? 0x887b4a :
+          season === "autumn" ? 0xe69136 : seed % 3 === 0 ? 0xeb8990 : style % 2 ? 0x92aa49 : 0xdb927d, 1);
       }
     } else if (style < 17) {
       paint(u, side, 3.4, 1.18, 0xe1c593, 0.9);

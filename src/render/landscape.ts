@@ -4,7 +4,7 @@ import { worldToScreen } from "../world/iso";
 import type { GroundCondition } from "../world/groundCondition";
 import type { SeasonId } from "../world/season";
 import type { GroundTone } from "./coverPalette";
-import { ICE_COLOR } from "../world/season";
+import { ICE_COLOR, ICE_CRACK } from "../world/season";
 
 const colors: Record<TerrainSurface, number> = {
   grass: 0x718640, scrub: 0x848248, dirt: 0x997348, prairie: 0xa39b50,
@@ -30,7 +30,7 @@ function noise(x: number, y: number): number {
   return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
 }
 
-// A signed bank mask interpolated independently of the ground pigments keeps
+// A bank mask interpolated independently of the ground pigments keeps
 // shallow water bright even beside dark soil. The shore stays within a cell.
 export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone) {
   const { cols, rows, surface, ox, oy } = grid;
@@ -99,19 +99,26 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
   return { data, width, height, depth };
 }
 
-export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone) {
+export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, urban = false) {
   const { data, width, height, depth } = landscapePixels(grid, condition, season, tone);
   const texture = new Texture({ source: new BufferImageSource({
-    resource: new Uint8Array(data.buffer), width, height, scaleMode: "linear",
+    format: "rgba8unorm", resource: new Uint8Array(data.buffer), width, height, scaleMode: "linear",
   }) });
   const { ox, oy, cols, rows, surface } = grid;
-  const positions = new Float32Array([0, 0, cols, 0, cols, rows, 0, rows].map((_, i, xy) => {
-    const p = worldToScreen(ox + xy[i & ~1]!, oy + xy[i | 1]!);
-    return i % 2 ? p.y : p.x;
-  }));
-  const geometry = new MeshGeometry({ positions, uvs: new Float32Array([0,0,1,0,1,1,0,1]), indices: new Uint32Array([0,1,2,0,2,3]) });
+  const corners = [
+    worldToScreen(ox, oy), worldToScreen(ox + cols, oy),
+    worldToScreen(ox + cols, oy + rows), worldToScreen(ox, oy + rows),
+  ];
+  const geometry = new MeshGeometry({
+    positions: new Float32Array(corners.flatMap(p => [p.x, p.y])),
+    uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
+    indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+  });
   const mesh = new Mesh({ geometry, texture });
-  mesh.once("destroyed", () => texture.destroy(true));
+  mesh.once("destroyed", () => {
+    geometry.destroy(true);
+    texture.destroy(true);
+  });
   layer.addChild(mesh);
   const ground = layer.addChild(new Graphics());
   const glints = layer.addChild(new Graphics());
@@ -125,20 +132,24 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
     const p = worldToScreen(x + 0.28 + s * 0.44, y + 0.36 + r);
     const mark = (dx: number, dy: number, w: number, h: number, color: number, alpha: number) =>
       ground.ellipse(p.x + dx, p.y + dy, w, h).fill({ color, alpha });
-    if (depth[i] && !tone.frozen) {
-      if (depth[i] === 1 && !tone.arid && !tone.island && s < 0.43 && season !== "winter") {
+    if (depth[i] && tone.frozen) {
+      if (s < 0.36) ground.poly([p.x - 6, p.y - 2, p.x, p.y, p.x + 4, p.y - 1,
+        p.x + 1, p.y + 1, p.x + 3, p.y + 4, p.x - 1, p.y + 1]).fill({ color: ICE_CRACK, alpha: 0.55 });
+    } else if (depth[i]) {
+      if (!urban && depth[i] === 1 && !tone.arid && !tone.island && s < 0.43 && season !== "winter") {
         mark(0, 1, 5, 2, 0x204e46, 0.58);
         mark(0, 0, 4, 1.8, 0x90b74d, 1);
         mark(5, 2, 2.6, 1.3, 0x608638, 1);
         if (s < 0.1) mark(-1, -1, 1.6, 1.2, 0xffdec9, 1);
       } else {
+        if (noise(x * 0.31, y * 0.31) < 0.46) continue;
         mark(0, 0, 3 + s * 7, 0.74, 0xc9fafa, 0.35);
         glints.ellipse(p.x + 4, p.y + 2, 2 + s * 3, 0.72).fill(0xe2ffff);
       }
     } else if (condition !== "snow" && (id === ID["wet-edge"] || id === ID.grass || id === ID.prairie || id === ID.scrub || id === ID["forest-floor"] || id === ID.dirt)) {
       const bank = id === ID["wet-edge"];
       if (!bank && noise(x * 0.24, y * 0.24) < 0.56) continue;
-      const stone = tone.arid || id === ID.dirt || s < 0.22;
+      const stone = (bank && urban) || tone.arid || id === ID.dirt || s < 0.22;
       mark(0, 1, 5, 2, 0x302a18, 0.25);
       for (let j = -1; j <= 1; j++) {
         const h = (bank ? 12 : 5) * (0.6 + hash(x + j, y));

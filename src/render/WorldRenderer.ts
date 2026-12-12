@@ -385,7 +385,7 @@ export class WorldRenderer {
       this.glints = undefined;
       if (view.terrain) {
         paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
-        this.glints = paintLandscape(this.terrainLayer, frame.surface, frame.condition, town.look, frame.tone);
+        this.glints = paintLandscape(this.terrainLayer, frame.surface, frame.condition, town.look, frame.tone, town.campaignLevel === "city-downtown" || !!town.cityDecor);
       }
       this.terrainKey = tKey;
       frame.groundRebuilds++;
