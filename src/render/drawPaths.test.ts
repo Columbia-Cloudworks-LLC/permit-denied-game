@@ -1,3 +1,4 @@
+import { glazing } from "./glazing";
 import { illuminate } from "./lighting";
 import { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
@@ -36,7 +37,7 @@ describe('glass buildings', () => {
     const span = getBuildingSurfaces(greenhouse).walls.find((s) => s.dir === 'south')!;
     const colors = draw((g) => drawWallSpan(g, greenhouse, span, 1));
     const cells = span.gx1 - span.gx0 + 1;
-    expect(colors).toContain(PAL.glassLit);
+    expect(colors).toContain(glazing(greenhouse, "south", span.floor, span.gx0).base);
     // One mullion per cell edge plus three transoms.
     expect(colors.filter((c) => c === PAL.metal).length).toBeGreaterThanOrEqual(cells + 1 + 3);
   });

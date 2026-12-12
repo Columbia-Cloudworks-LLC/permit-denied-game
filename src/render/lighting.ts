@@ -155,14 +155,15 @@ export function sideLight(nx: number, ny: number): number {
 }
 
 /** A wall's authored paint is its albedo, before sun and damage. */
-export function wallLight(base: number, face: WallFace, damaged = false): number {
+export function wallLight(base: number, face: WallFace, damaged = false, material?: Material): number {
   const dot = face === "east" ? active.x : active.y;
-  const color = illuminate(base, Math.min(1, dot * 1.7), 1.35);
+  const response = material === "concrete" ? 1.08 : material === "brick" ? 1.46 : material === "metal" ? 1.53 : 1.35;
+  const color = illuminate(base, Math.min(1, dot * 1.7), response);
   return damaged ? shade(color, .86) : color;
 }
 
 export function wallFaceColor(material: Material, face: WallFace, damaged = false): number {
-  return wallLight(matColors(material).side, face, damaged);
+  return wallLight(matColors(material).side, face, damaged, material);
 }
 
 export function topFaceColor(material: Material, damaged = false): number {

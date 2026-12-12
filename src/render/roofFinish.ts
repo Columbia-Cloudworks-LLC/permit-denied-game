@@ -131,8 +131,15 @@ const openRuns = (deck: FlatDeck, side: Side): DeckEdgeRun[] => deck.edges[side]
 /** Long roll-weld seams across a bright membrane, one sheet width apart. */
 function drawTpoSeams(g: Graphics, deck: FlatDeck, alpha: number): void {
   const alongX = deck.x1 - deck.x0 >= deck.y1 - deck.y0, sheet = 1.05;
-  if (alongX) for (let y = deck.y0 + sheet; y < deck.y1 - 0.2; y += sheet) strip(g, deck, deck.x0, y, deck.x1, y + 0.02, PAL.roofTpoSeam, alpha);
-  else for (let x = deck.x0 + sheet; x < deck.x1 - 0.2; x += sheet) strip(g, deck, x, deck.y0, x + 0.02, deck.y1, PAL.roofTpoSeam, alpha);
+  const end = alongX ? deck.y1 : deck.x1;
+  for (let a = (alongX ? deck.y0 : deck.x0) + sheet; a < end - .2; a += sheet) {
+    const wash = .014 + .032 * (.5 + .5 * Math.sin(a * 43));
+    const panel = (width: number, opacity: number) => strip(g, deck,
+      alongX ? deck.x0 : a, alongX ? a : deck.y0, alongX ? deck.x1 : a + width,
+      alongX ? a + width : deck.y1, 0x344252, alpha * opacity);
+    panel(sheet, wash);
+    panel(.025, .24);
+  }
 }
 
 /** Tar and gravel: ponding shade toward the scupper side, loose aggregate, and mastic repairs. */
@@ -195,10 +202,12 @@ function deckShadow(g: Graphics, deck: FlatDeck, box: Rect, h: number, alpha: nu
 
 function drawParapetShadow(g: Graphics, b: Building, deck: FlatDeck, alpha: number): void {
   const sun = daylight();
-  const sides: Side[] = [sun.dy > 0 ? "north" : "south", sun.dx > 0 ? "west" : "east"];
+  const sides: Side[] = ["north", "south", "east", "west"];
   for (const side of sides) for (const run of openRuns(deck, side)) {
     const box = runBox(b, deck, side, run);
-    deckShadow(g, deck, box, PARAPET_H + COPING_H, alpha);
+    if (side === (sun.dy > 0 ? "north" : "south") || side === (sun.dx > 0 ? "west" : "east"))
+      deckShadow(g, deck, box, PARAPET_H + COPING_H, alpha);
+    strip(g, deck, box.x - .23, box.y - .23, box.x + box.w + .23, box.y + box.d + .23, sun.shade, alpha * .095);
     strip(g, deck, box.x - .06, box.y - .06, box.x + box.w + .06, box.y + box.d + .06, 0x101925, alpha * .18);
   }
 }
@@ -213,6 +222,7 @@ function drawPlantShadows(g: Graphics, b: Building, deck: FlatDeck, alpha: numbe
     const inset = mast ? .32 : .04;
     deckShadow(g, deck, { x: x + inset * w, y: y + inset * d, w: w * (1 - inset * 2), d: d * (1 - inset * 2) },
       rooftopHeight(f.kind), alpha);
+    if (detail) strip(g, deck, x - .27, y - .27, x + w + .27, y + d + .27, 0x422e23, alpha * .07);
     strip(g, deck, x - .12, y - .12, x + w + .12, y + d + .12, 0x131a29, alpha * .16);
     strip(g, deck, x - .045, y - .045, x + w + .045, y + d + .045, 0x131a29, alpha * .26);
   }
@@ -244,7 +254,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   const finish = roofFinishFor(b), tone = flatRoofTone(b, snow);
   const rim = b.fasciaColor ?? tone.edge;
   // The slab's visible south and east faces; a parapet, where there is one, stands on top of them.
-  drawIsoBox(g, deck.x0, deck.y0, deck.x1 - deck.x0, deck.y1 - deck.y0, deck.z - DECK_THICK, DECK_THICK, tone.top, shade(rim, 0.82), rim, alpha);
+  drawIsoBox(g, deck.x0, deck.y0, deck.x1 - deck.x0, deck.y1 - deck.y0, deck.z - DECK_THICK, DECK_THICK, finish === "tpo" && !snow ? shade(tone.top, .934) : tone.top, shade(rim, 0.82), rim, alpha);
   if (!snow && detail) {
     // A flashed drain with a slotted strainer against an intact outer edge.
     if (openRuns(deck, "south").length && deck.x1 - deck.x0 > 3 && deck.y1 - deck.y0 > 2) {

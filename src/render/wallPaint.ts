@@ -141,7 +141,7 @@ const luminance = (color: number): number => ((color >> 16) & 255) * 0.3 + ((col
 /** Paint is chosen by the building, lighting by the face. */
 export function wallTone(b: Building, material: Material, face: WallFace, damaged = false): number {
   const paint = b.wallColor !== undefined && material !== "glass" ? b.wallColor : regionalWallPaint(b, material)?.tone;
-  return paint === undefined ? wallFaceColor(material, face, damaged) : wallLight(paint, face, damaged);
+  return paint === undefined ? wallFaceColor(material, face, damaged) : wallLight(paint, face, damaged, material);
 }
 
 /** Accent colour for masonry trim on this wall: the regional paint's trim, or dressed limestone. */

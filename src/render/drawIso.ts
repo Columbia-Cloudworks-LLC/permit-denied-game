@@ -259,7 +259,7 @@ export function cellColors(material: Material, cracked: boolean): { top: number;
   };
 }
 
-function mixHex(a: number, b: number, t: number): number {
+export function mixHex(a: number, b: number, t: number): number {
   const u = Math.max(0, Math.min(1, t));
   const ar = (a >> 16) & 255;
   const ag = (a >> 8) & 255;
