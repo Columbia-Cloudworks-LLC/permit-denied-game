@@ -92,6 +92,10 @@ export function fenceRun(profile: Pick<Household, "fence" | "seed" | "maintenanc
       const length = Math.min(1.86, span(box)), shift = gate * (length - span(box)) / 2;
       const leaf = oriented(box.x + box.w / 2 + shift * Math.cos(heading),
         box.y + box.d / 2 + shift * Math.sin(heading), length, t, heading);
+      // A clipped, side-only run can start at its rear end. Never shorten
+      // that end away from its neighbour when trying the second candidate.
+      const adjacent = p === best[0] ? best[1]! : best[best.length - 2]!;
+      if (!overlaps(leaf, adjacent.box, .03)) continue;
       const approach = gateClearance(leaf, heading, gate);
       if (!space.clear(approach, false, .04) || best.some(q => q !== p && overlaps(q.box, approach))) continue;
       p.box = leaf;
