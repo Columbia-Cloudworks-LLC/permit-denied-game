@@ -10,7 +10,7 @@ import { sample } from "./sample.mjs";
 import { restarts } from "./restarts.mjs";
 import { summary } from "./metrics.mjs";
 
-const strings = "port revision out seconds warmup fixed seed county country season weather daylight zoom camera traffic parked props variant cycles ticks repeat";
+const strings = "port revision out seconds warmup fixed seed county country season weather daylight zoom camera traffic parked props variant cycles ticks repeat ambient preset";
 const flags = "dev edge plain diagnostic historical capture film natural list";
 const { values, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries([
   ...strings.split(" ").map(k => [k, { type: "string" }]),
@@ -39,8 +39,9 @@ const options = {
   ticks: number("ticks", 720), cycles: number("cycles", 10), gc: !values.natural, variant: values.variant ?? "full",
 };
 const overrides = {};
+if (values.traffic && values.preset) throw Error("Choose a multiplier or a preset");
 for (const key of ["seed", "traffic", "parked", "props", "zoom"]) if (values[key] != null) overrides[key] = number(key);
-for (const key of ["county", "country", "daylight", "season", "weather"]) if (values[key]) overrides[key] = values[key];
+for (const key of ["county", "country", "daylight", "season", "weather", "ambient", "preset"]) if (values[key]) overrides[key] = values[key];
 if (values.camera) {
   overrides.camera = values.camera.split(",").map(Number);
   if (overrides.camera.length !== 3 || !overrides.camera.every(Number.isFinite)) throw Error("Camera must be x,y,z");

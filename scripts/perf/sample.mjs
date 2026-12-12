@@ -1,5 +1,5 @@
 // Single browser-side loop. No Playwright round trips, capture or logging in live runs.
-export async function sample({ scene: s, fixed, historical, diagnostic, plain, warmup, seconds, film }) {
+export async function sample({ scene: s, fixed, historical, diagnostic, plain, warmup, seconds, film, stride = 1 }) {
   const g = window.game, ctl = window.lab;
   const { app, renderer: r, town: t, dozer: d } = g;
   const gl = app.renderer.gl;
@@ -43,9 +43,22 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
       gl[name] = (...args) => { row.calls++; return draw(...args); };
     }
     wrap(r, "submitDraw", "orderingAndPaint");
+    wrap(r, "passAmbient", "ambientPrep");
     wrap(r.shadows, "submit", "shadowPrep");
   }
+  // Sample only on the dedicated endurance fixture. Counts track Pixi-managed
+  // resources and can fall in steps as the renderer runs its own GC.
+  function resources() {
+    const live = collection => collection?.items ? Object.values(collection.items).filter(Boolean).length : null;
+    const renderer = app.renderer;
+    return {
+      contexts: live(renderer.graphicsContext?._managedContexts), buffers: live(renderer.buffer?._managedBuffers),
+      geometry: live(renderer.geometry?._managedGeometries), textures: live(renderer.texture?._managedTextures),
+    };
+  }
   function populationSample() {
+    let inMotion = 0;
+    const flow = {};
     let waiting = 0, waitSeconds = 0, active = 0, parked = 0, agents = 0, civilian = 0, moving = 0, slow = 0, speed = 0, jam = 0, visible = 0;
     for (const v of t.vehicles) {
       if (!v.sleeping) active++;
@@ -57,15 +70,30 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
       seen.add(v.id);
       const magnitude = Math.hypot(v.vx, v.vy);
       speed += magnitude;
-      if (magnitude > .5) moving++;
+      if (magnitude > .5) {
+        moving++;
+        if (s.disturbance || s.towers) {
+          const a = v.traffic, lane = a.lanes[a.path[a.pathIndex]?.lane ?? 0];
+          if (lane) flow[lane] = (flow[lane] ?? 0) + 1;
+        }
+      }
       if (magnitude < .1) slow++;
       if (v.traffic.waitT > 0) { waiting++; waitSeconds += v.traffic.waitT; }
       if (v.traffic.jamT >= 1) jam++;
       if (Math.abs((v.x - v.y) * 22 * r.zoom - r.camX) < 800 &&
-          Math.abs(((v.x + v.y) * 11 - v.elev * 14) * r.zoom - r.camY) < 450) visible++;
+          Math.abs(((v.x + v.y) * 11 - v.elev * 14) * r.zoom - r.camY) < 450) {
+        visible++;
+        if (magnitude > .5) inMotion++;
+      }
     }
     population.push({
-      at: ctl.elapsed, vehicles: t.vehicles.length, active, sleeping: t.vehicles.length - active, parked,
+      at: ctl.elapsed, sim: g.elapsed - startElapsed, visibleMoving: inMotion,
+      ...(t.traffic?.stats ? { junctionWaiters: t.traffic.stats.waiting, exits: t.traffic.stats.exits,
+        reroutes: t.traffic.stats.reroutes, queued: t.traffic.queues.size } : {}),
+      ...(s.disturbance || s.towers ? { flow, blocked: [...t.traffic.laneBlocked], closed: [...t.traffic.closed] } : {}),
+      ...(s.id === "active" ? { resources: resources() } : {}),
+      activity: { ...r.ambient?.counts },
+      vehicles: t.vehicles.length, active, sleeping: t.vehicles.length - active, parked,
       agents, civilian, moving, slow, jam, waiting, waitSeconds, visibleCenters: visible, speed: civilian ? speed / civilian : null,
       rubble: t.rubble.length, activeRubble: t.rubble.filter(x => !x.sleeping).length,
       particles: g.particles.items.filter(p => p.alive).length, effects: t.yardBreaks?.length ?? 0,
@@ -119,6 +147,13 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
     if (!fixed) row.interval = interval;
     frames.push(row);
   }
+  // Only the offline film driver requests this. Two separate advances keep
+  // the real-time catch-up budget from discarding a tick on a slow host.
+  // The renderer and cosmetic clock still see the full display interval.
+  if (film && fixed && stride === 2) {
+    const advance = g.advance.bind(g);
+    g.advance = dt => dt === 1 / 30 ? advance(1 / 60) + advance(1 / 60) : advance(dt);
+  }
   let last, warmMs = 0;
   for (let i = 0; i < warmup; i++) {
     const stamp = await raf();
@@ -140,6 +175,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
       rubble: t.rubble.map(b => [b.x, b.y, b.z, b.sleeping]), objectives: [g.campaign?.levelEarned, g.job?.target?.id],
     };
     return {
+      traffic: t.traffic?.stats, bridges: t.roadBridges?.map(b => b.spans.map(s => s.phase)),
       frames, population, warmMs, ticks: plain ? null : ticks, simulatedSeconds: g.elapsed - startElapsed,
       droppedSeconds: g.droppedSimSec - startDropped, clippedSeconds: clipped, distance: d.odo - startOdo,
       beforeHeap, finalHeap: heap(), seen: seen.size, damaged: damage.filter(b => b[2]).length,
@@ -149,9 +185,16 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
     };
   }
   function step(interval) {
-    if (!i) ctl.trigger();
-    ctl.elapsed = fixed ? (i + 1) / 60 : ctl.elapsed + interval / 1000;
-    const dt = fixed ? 1 / 60 : historical ? interval / 1000 : Math.min(.05, interval / 1000);
+    if (g.elapsed - startElapsed + 1e-8 >= ctl.delay) {
+      ctl.trigger();
+      ctl.delay = Infinity;
+    }
+    if (g.elapsed - startElapsed + 1e-8 >= ctl.restoreAt) {
+      ctl.restore();
+      ctl.restoreAt = Infinity;
+    }
+    ctl.elapsed = fixed ? (i + 1) * stride / 60 : ctl.elapsed + interval / 1000;
+    const dt = fixed ? stride / 60 : historical ? interval / 1000 : Math.min(.05, interval / 1000);
     if (!fixed) clipped += Math.max(0, interval / 1000 - dt);
     paint(dt, interval, true);
     if (ctl.elapsed >= next) { populationSample(); next += diagnostic || fixed ? .1 : .5; }

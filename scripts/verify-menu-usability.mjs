@@ -135,6 +135,21 @@ try {
   assert.equal(await go.isDisabled(), true, 'Capitol stays locked until Counties 1-6 clear');
   await pickCounty(2);
   assert.match(await go.innerText(), /^Go to [A-Za-z ]+ County$/, 'The CTA uses the concise county name');
+  const traffic = page.locator('#county-traffic');
+  assert.equal(await traffic.count(), 0);
+  await page.locator('.atlas-sheet [data-pick=mode][data-value=sandbox]').click();
+  await traffic.selectOption('rush');
+  assert.equal(await traffic.inputValue(), 'rush');
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    await traffic.scrollIntoViewIfNeeded();
+    const box = await traffic.boundingBox();
+    assert.ok(box && box.width > 80 && box.x >= 0 && box.x + box.width <= width && box.height >= 40);
+    await page.screenshot({ path: `${out}/traffic-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('.atlas-sheet [data-pick=mode][data-value=challenge]').click();
+  assert.equal(await traffic.count(), 0);
   await page.locator('#county-weather').selectOption('storm');
   for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(size);
@@ -146,6 +161,7 @@ try {
   await go.click();
   await page.waitForFunction(() => /region=US-RI/.test(location.search) && /county=2/.test(location.search));
   const deployed = new URL(page.url()).searchParams;
+  assert.equal(deployed.get('traffic'), null);
   assert.equal(deployed.get('season'), 'winter');
   assert.equal(deployed.get('weather'), 'storm');
   assert.equal(deployed.get('level'), 'village');

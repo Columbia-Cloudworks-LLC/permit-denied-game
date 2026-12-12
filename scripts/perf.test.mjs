@@ -42,3 +42,15 @@ test("county, seed and route overrides stay isolated across benchmark runs", () 
   assert.throws(() => scenario("dense", { county: "WI9" }));
   assert.throws(() => scenario("missing"));
 });
+
+test("rush hour uses a real Sandbox link and raw demand tests stay separate", () => {
+  const preset = scenario("traffic", { preset: "deserted" });
+  assert.equal(preset.traffic, undefined);
+  assert.equal(new URLSearchParams(preset.query).get("traffic"), "deserted");
+  assert.equal(scenario("rush", { traffic: 1.25 }).preset, undefined);
+  assert.equal(scenario("rush").preset, "rush");
+  assert.throws(() => scenario("traffic", { preset: "bogus" }));
+  assert.equal(scenario("bridge").disturbance, "pier");
+  assert.equal(scenario("detour").disturbance, "piles");
+  assert.equal(scenario("tower").towers, 1);
+});

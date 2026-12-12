@@ -3,7 +3,7 @@
 export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
   const g = window.game;
   const { id } = s;
-  if (!dev && (s.traffic || s.towers || s.trees || s.parked || s.props || id === "damage"))
+  if (!dev && (s.traffic || s.towers || s.trees || s.disturbance || s.parked || s.props || id === "damage"))
     throw Error(id + " requires --dev");
   if (s.traffic) {
     // Override only the requested civilian cap at the normal pre-garrison
@@ -29,6 +29,54 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
   let focus = lot && [lot.x + lot.w / 2, lot.y + lot.d / 2, 1.25];
   let trigger = () => {};
   let targets = [];
+  if (s.ambient) {
+    if (!r.ambient || !["normal", "stress", "off"].includes(s.ambient)) throw Error("Unknown ambient mode");
+    r.ambient.mode = s.ambient;
+  }
+  // Delayed interventions use elapsed simulation time, including on slow devices.
+  // In fixed films we can also pre-roll the same town and start the event later.
+  let delay = s.delay ?? 0, restore, restoreAt = Infinity, affected = [];
+  if (s.disturbance === "pier") {
+    const { destroyProp } = await import("/src/sim/assets.ts");
+    const bridge = t.roadBridges[0], pier = bridge.piers[1][0];
+    affected = [bridge.bridge.name];
+    delay = 5;
+    trigger = () => destroyProp(t, pier, g.particles, [], pier.x - 1, pier.y);
+  } else if (s.disturbance === "piles") {
+    // Two simultaneous road closures, then remove just the injected mass.
+    delay = 5;
+    affected = [[80, 28], [48, 28]];
+    trigger = () => {
+      for (const [x, y] of affected) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++)
+        t.pile.addMass(x + i, y + j, 4, "concrete", "lab-closure");
+    };
+    restoreAt = 17;
+    restore = () => t.pile.removeOwner("lab-closure");
+  } else if (s.disturbance === "dozer") {
+    delay = 5;
+    trigger = () => g.input.setTouch({ throttle: 1, steer: 0, blade: true });
+    restoreAt = 7;
+    restore = () => g.input.setTouch({ throttle: 0, steer: 0, blade: false });
+  } else if (s.disturbance === "parked") {
+    const cars = t.vehicles.filter(v => v.residential && v.sleeping);
+    const radius = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const pair = cars.flatMap((a, i) => cars.slice(i + 1).map(b => [a, b])).sort(
+      ([a, b], [c, d]) => radius(a, b) - radius(c, d))[0];
+    if (!pair) throw Error("Insufficient parked cars");
+    const [a, b] = pair;
+    focus = [(a.x + b.x) / 2, (a.y + b.y) / 2, .8];
+    affected = pair.map(v => v.id);
+    delay = 2;
+    trigger = () => {
+      const len = radius(a, b);
+      for (const v of pair) {
+        v.vx = (b.x - a.x) / len * (v === a ? 12 : -3);
+        v.vy = (b.y - a.y) / len * (v === a ? 12 : -3);
+        v.sleeping = false;
+        v.revision++;
+      }
+    };
+  }
   if (s.towers || s.focus === "damage") {
     const { applyCellDamage } = await import("/src/structure/building.ts");
     const tall = near.filter(b => b.coreCollapse);
@@ -109,7 +157,7 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
   }
 
   const start = [player.x, player.y];
-  const ctl = window.lab = { trigger, targets, elapsed: 0, start, focus };
+  const ctl = window.lab = { trigger, targets, elapsed: 0, start, focus, delay, restoreAt, restore, affected };
   if (dev && diagnostic) ctl.vehicleStats = (await import("/src/vehicle/world.ts")).vehicleStats;
   g.aimCamera = () => {
     const a = ctl.elapsed;
@@ -127,7 +175,7 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
     r.camY = ((x + y) * 11 - z * 14) * zoom;
   };
   return {
-    start, focus, zoom: s.zoom, buildings: t.buildings.length, props: t.props.length, vehicles: t.vehicles.length,
+    start, focus, affected, delay, zoom: s.zoom, buildings: t.buildings.length, props: t.props.length, vehicles: t.vehicles.length,
     requested: t.traffic?.config.civilians ?? 0, exits: t.traffic?.exits.length ?? 0, targets: targets.map(b => b.id),
   };
 }

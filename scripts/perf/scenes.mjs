@@ -1,5 +1,19 @@
 // The six historical routes share their poses, sun and zoom with capture-neighborhoods.
 export const scenes = {
+  rush: { county: "IL6", camera: [49, 33, 1.3], zoom: 1.32, preset: "rush", idle: true },
+  midtown: { county: "NY6", camera: [64, 66, 1.3], zoom: 1.12, preset: "rush", idle: true },
+  strip: { county: "NV6", camera: [56, 164, 3], zoom: .96, preset: "rush", idle: true },
+  sound: { county: "WA6", camera: [31, 118, 2], zoom: 1.07, preset: "rush", idle: true },
+  rooftops: { county: "IL6", camera: [99, 119, 15], zoom: 2.1, idle: true },
+  afternoon: { county: "WI4", camera: [54, 57, 1.2], zoom: 1.9, preset: "busy", idle: true },
+  idle: { county: "WI4", camera: [46, 52, .7], zoom: 1.2, preset: "rush", idle: true },
+  blocked: { county: "WI4", start: [46, 47, 1], camera: [46, 51, .5], zoom: 1.54, preset: "rush", disturbance: "dozer", idle: true },
+  detour: { county: "IL6", camera: [49, 33, 1.3], zoom: 1.32, preset: "rush", disturbance: "piles", idle: true },
+  bridge: { county: "TX6", camera: [98, 154, .6], zoom: 1.14, preset: "rush", disturbance: "pier", idle: true },
+  parking: { county: "WI4", zoom: 1.42, preset: "busy", disturbance: "parked", idle: true },
+  tower: { county: "IL6", zoom: .77, towers: 1, delay: 3, preset: "rush", idle: true },
+  gridlock: { county: "MN6", camera: [88, 50, 1.4], zoom: 1.23, preset: "gridlock", idle: true },
+  active: { county: "IL6", camera: [103, 78, 1.2], zoom: 1.12, preset: "rush", idle: true },
   minimal: { asset: "ranch", zoom: 1.15, idle: true },
   suburb: { county: "WI4", zoom: 1 },
   canopy: { county: "WI4", zoom: 1.65, start: [44, 50, 0], community: "historic" },
@@ -44,6 +58,12 @@ export function scenario(id, overrides = {}) {
     query.set("region", (s.country ?? "US") + "-" + s.county.slice(0, 2));
     query.set("county", s.county[2]);
   } else query.set("demo", s.asset);
+  if (overrides.traffic != null) delete s.preset;
+  if (overrides.preset != null) delete s.traffic;
+  if (s.preset) {
+    if (!["deserted", "quiet", "normal", "busy", "rush", "gridlock"].includes(s.preset)) throw Error("Unknown traffic preset");
+    query.set("traffic", s.preset);
+  }
   if (s.seed != null) query.set("seed", String(s.seed));
   if (s.community) query.set("community", s.community);
   return { ...s, query: query.toString() };
