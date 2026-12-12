@@ -2,9 +2,9 @@ import { trimRoll } from "../structure/facadeTrim";
 import type { Building, Material } from "../structure/types";
 import type { WallRegion } from "../world/climate";
 import { getBuildingSurfaces, type WallSpan } from "./buildingSurfaces";
-import { wallFaceColor, type WallFace } from "./lighting";
+import { wallFaceColor, wallLight, type WallFace } from "./lighting";
 import { wallSpanFadeRuns, type OccludeDozer } from "./occlusion";
-import { matColors, shade } from "./palette";
+import { shade } from "./palette";
 
 /** One cell per command so a long east/south run cannot sort behind a nearer floor tile. */
 function splitWallSpan(span: WallSpan): WallSpan[] {
@@ -138,25 +138,15 @@ export function regionalWallPaint(b: Building, material: Material): WallPaint | 
 
 const luminance = (color: number): number => ((color >> 16) & 255) * 0.3 + ((color >> 8) & 255) * 0.59 + (color & 255) * 0.11;
 
-/** A shaded south face sits at this share of the sunlit tone, as the stock material ramps do. */
-const SOUTH_TONE = 0.67;
-
-/**
- * Wall face colour: the stock material ramp, retinted to the building's regional finish when it
- * has one. The retint keeps whatever light and damage the ramp applied.
- */
+/** Paint is chosen by the building, lighting by the face. */
 export function wallTone(b: Building, material: Material, face: WallFace, damaged = false): number {
-  const lit = wallFaceColor(material, face, damaged);
-  const paint = b.wallColor !== undefined && material !== "glass" ? { tone: b.wallColor } : regionalWallPaint(b, material);
-  if (!paint) return lit;
-  const stock = matColors(material);
-  const ramp = luminance(lit) / Math.max(1, luminance(face === "east" ? stock.side : stock.dark));
-  return shade(paint.tone, ramp * (face === "east" ? 1 : SOUTH_TONE));
+  const paint = b.wallColor !== undefined && material !== "glass" ? b.wallColor : regionalWallPaint(b, material)?.tone;
+  return paint === undefined ? wallFaceColor(material, face, damaged) : wallLight(paint, face, damaged);
 }
 
 /** Accent colour for masonry trim on this wall: the regional paint's trim, or dressed limestone. */
 export function wallTrimTone(b: Building, material: Material, face: WallFace): number {
-  return shade(regionalWallPaint(b, material)?.trim ?? LIMESTONE, face === "east" ? 0.86 : 0.86 * SOUTH_TONE);
+  return wallLight(regionalWallPaint(b, material)?.trim ?? LIMESTONE, face);
 }
 
 /** Surface pattern to draw: the regional finish, else the stock one for the material. */

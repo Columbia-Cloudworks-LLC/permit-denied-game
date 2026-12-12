@@ -31,7 +31,7 @@ import { interiorCmds, roofCommandDepth } from "./interiorDraw";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawShadow, drawWorldPoly, PAL } from "./drawIso";
 import { hazeVeil, presentationTint, SeasonWeather } from "../fx/seasonWeather";
 import { groundTone } from "./coverPalette";
-import { blastFlash, setSunlight, sunlightFor } from "./lighting";
+import { blastFlash, daylightPreset, setSunlight, sunlightFor } from "./lighting";
 import {
   drawBuildingFootprintShadow,
   drawFallingCell,
@@ -313,6 +313,7 @@ export class WorldRenderer {
   }
   private weatherTown?: Town;
   private sunKey = "";
+  private readonly preset = daylightPreset(typeof location === "undefined" ? "" : location.search);
 
   private beginDraw(town: Town, dozer: Dozer, particles: ParticlePool, birds: Bird[], dt: number, showPlayer: boolean): RenderFrame {
     if (this.weatherTown !== town) { this.weather.reset(""); this.weatherTown = town; }
@@ -321,7 +322,7 @@ export class WorldRenderer {
     this.cashPopups.draw(dt, this.zoom);
     this.root.setChildIndex(this.cashPopups.root, this.root.children.length - 1);
     this.root.setChildIndex(this.bowlingStrikes.root, this.root.children.length - 1);
-    const sun = sunlightFor(town.climate, town.weather, town.look);
+    const sun = sunlightFor(town.climate, town.weather, town.look, this.preset);
     // Face and shadow colours are baked into cached geometry, so a new sun repaints everything.
     if (sun.key !== this.sunKey) { this.sunKey = sun.key; this.invalidate(); }
     setSunlight(sun);

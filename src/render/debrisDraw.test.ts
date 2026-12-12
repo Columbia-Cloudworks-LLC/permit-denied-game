@@ -1,3 +1,4 @@
+import { illuminate } from "./lighting";
 import { describe, expect, it } from 'vitest';
 import { Graphics } from 'pixi.js';
 import { PileField } from '../sim/pile';
@@ -38,14 +39,14 @@ describe('debris reads as its material', () => {
   });
 
   it('shows rebar on concrete remnants only', () => {
-    expect(fills(body('concrete', 'remnant', 'chunk'))).toContain(0x5a3526);
-    expect(fills(body('concrete', 'fragment', 'chunk'))).not.toContain(0x5a3526);
+    expect(fills(body('concrete', 'remnant', 'chunk'))).toContain(illuminate(0x5a3526, .58));
+    expect(fills(body('concrete', 'fragment', 'chunk'))).not.toContain(illuminate(0x5a3526, .58));
   });
 
   it('splits timber ends into pale splinters and springs panels into boards', () => {
-    expect(fills(body('wood', 'remnant', 'beam'))).toContain(0xe2b877);
+    expect(fills(body('wood', 'remnant', 'beam'))).toContain(illuminate(0xe2b877, .58));
     const boards = fills(body('wood', 'remnant', 'panel'));
-    expect(boards).not.toContain(0xe2b877);
+    expect(boards).not.toContain(illuminate(0xe2b877, .58));
     expect(boards.length).toBeGreaterThanOrEqual(7);
   });
 
@@ -57,7 +58,7 @@ describe('debris reads as its material', () => {
       // Shadow, then two legs and a flange: more faces than one straight box.
       expect(beam.length).toBeGreaterThanOrEqual(6);
       tones.add(beam[beam.length - 1]!);
-      if (beam.includes(0x8a5234)) rusted++;
+      if (beam.includes(illuminate(0x8a5234, .58))) rusted++;
     }
     expect(tones.size).toBeGreaterThan(8);
     expect(rusted).toBeGreaterThan(3);
@@ -74,10 +75,10 @@ describe('debris reads as its material', () => {
 
   it('keeps roofing panels on their own finish', () => {
     const shingle = fills({ ...body('wood', 'remnant', 'panel'), skin: 'roofing' });
-    expect(shingle).toContain(PAL.roofShingle);
+    expect(shingle).toContain(illuminate(PAL.roofShingle, .58));
     const tin = fills({ ...body('metal', 'remnant', 'panel'), skin: 'roofing' });
-    expect(tin).toContain(PAL.roofMetal);
-    expect(tin).not.toContain(PAL.roofShingle);
+    expect(tin).toContain(illuminate(PAL.roofMetal, .58));
+    expect(tin).not.toContain(illuminate(PAL.roofShingle, .58));
   });
 
   it('varies tone between pieces of one material', () => {

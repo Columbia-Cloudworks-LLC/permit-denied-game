@@ -1,3 +1,4 @@
+import { illuminate } from "./lighting";
 import { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { defaultDebugView } from '../debug/view';
@@ -98,12 +99,12 @@ describe('forest masses', () => {
 
   it('thins broadleaf woods to bare thickets in winter and snows on pines', () => {
     const winterOak = draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'winter'));
-    expect(winterOak).toContain(0x736757);
+    expect(winterOak).toContain(illuminate(0x736757, .58));
     expect(winterOak.length).toBeGreaterThan(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'summer')).length);
-    expect(draw((g) => drawForestMass(g, { ...mass, species: 'pine' }, 'winter'))).toContain(0xb9c8c7);
-    expect(draw((g) => drawForestMass(g, { ...mass, species: 'pine' }, 'summer'))).toContain(0x347850);
-    expect(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'autumn'))).toContain(0xa85a28);
-    expect(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'spring'))).toContain(0x6a9a44);
+    expect(draw((g) => drawForestMass(g, { ...mass, species: 'pine' }, 'winter'))).toContain(illuminate(0xb9c8c7, .58));
+    expect(draw((g) => drawForestMass(g, { ...mass, species: 'pine' }, 'summer'))).toContain(illuminate(0x347850, .58));
+    expect(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'autumn'))).toContain(illuminate(0xa85a28, .58));
+    expect(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'spring'))).toContain(illuminate(0x6a9a44, .58));
   });
 });
 

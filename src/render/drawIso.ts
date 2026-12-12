@@ -3,7 +3,7 @@ import { orientedRect } from "../game/math";
 import type { Material } from "../structure/types";
 import { ISO_H, ISO_W, ISO_Z } from "../game/constants";
 import { depthKey, isoQuad, worldToScreen } from "../world/iso";
-import { roofSlopeLight, shadowFill } from "./lighting";
+import { illuminate, roofSlopeLight, shadowFill, sideLight } from "./lighting";
 import { PAL, matColors, shade } from "./palette";
 
 export function headingOffset(
@@ -87,7 +87,7 @@ export function drawOrientedIsoBox(
   }
   boxSides(g, z0 + h * 0.5, left, right, alpha);
   g.poly([BOX_SX[0]!, BOX_LID[0]!, BOX_SX[1]!, BOX_LID[1]!, BOX_SX[2]!, BOX_LID[2]!, BOX_SX[3]!, BOX_LID[3]!]);
-  g.fill({ color: top, alpha });
+  g.fill({ color: illuminate(top, .58), alpha });
 }
 
 /** A box shows at most two side faces; paint the farther one first. */
@@ -119,7 +119,7 @@ function boxFace(g: Graphics, i0: number, left: number, right: number, alpha: nu
   const nl = Math.hypot(nx, ny) || 1;
   const t = (nx / nl - ny / nl) * 0.5 + 0.5;
   g.poly([BOX_SX[i0]!, BOX_LID[i0]!, BOX_SX[i1]!, BOX_LID[i1]!, BOX_SX[i1]!, BOX_BOT[i1]!, BOX_SX[i0]!, BOX_BOT[i0]!]);
-  g.fill({ color: mixHex(left, right, t), alpha });
+  g.fill({ color: illuminate(mixHex(left, right, .5 + (t - .5) * .52), sideLight(nx / nl, ny / nl)), alpha });
 }
 
 export function drawIsoBox(
@@ -145,12 +145,12 @@ export function drawIsoBox(
   const b01 = worldToScreen(x, y + d, z0);
 
   g.poly([t10.x, t10.y, t11.x, t11.y, b11.x, b11.y, b10.x, b10.y]);
-  g.fill({ color: right, alpha });
+  g.fill({ color: illuminate(right, sideLight(1, 0), .68), alpha });
   g.poly([t01.x, t01.y, t11.x, t11.y, b11.x, b11.y, b01.x, b01.y]);
-  g.fill({ color: left, alpha });
+  g.fill({ color: illuminate(left, sideLight(0, 1), .68), alpha });
   if (drawTop) {
     g.poly([t00.x, t00.y, t10.x, t10.y, t11.x, t11.y, t01.x, t01.y]);
-    g.fill({ color: top, alpha });
+    g.fill({ color: illuminate(top, .58), alpha });
   }
 }
 
