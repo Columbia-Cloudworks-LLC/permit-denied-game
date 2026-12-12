@@ -148,6 +148,11 @@ function deckBox(state: RoadBridgeState, from: number, to: number, pad: number):
   return state.bridge.axis === 'x' ? { x: at.x, y: at.y, w: to - from, d: reach * 2 } : { x: at.x, y: at.y, w: reach * 2, d: to - from };
 }
 
+/** Footprint of a landed span, or the whole floodable crossing for terrain caches. */
+export function bridgeFloodBox(state: RoadBridgeState, from = state.bridge.from, to = state.bridge.to) {
+  return deckBox(state, from, to, 1.6);
+}
+
 const inBox = (box: { x: number; y: number; w: number; d: number }, x: number, y: number): boolean =>
   x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.d;
 
@@ -156,7 +161,7 @@ function landSpan(town: Town, dozer: Dozer, state: RoadBridgeState, span: RoadBr
   const { bridge } = state;
   span.phase = 'down';
   town.visualRevision++;
-  const box = deckBox(state, span.from, span.to, 1.6);
+  const box = bridgeFloodBox(state, span.from, span.to);
   floodBox(town, box);
   let cash: number = ROAD_BRIDGE.spanBonus;
   const mid = bridgePoint(bridge, (span.from + span.to) / 2);
@@ -198,6 +203,7 @@ function floodBox(town: Town, box: { x: number; y: number; w: number; d: number 
     grid.surface[i] = SURFACE_ID.water;
   }
   grid.stampRevision++;
+  grid.bridgeRevision = (grid.bridgeRevision ?? 0) + 1;
 }
 
 /**
@@ -236,6 +242,23 @@ function quadCorners(q: RoadMeshQuad): MeshPoint[] {
   return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => ({ x: q.x + u! * c - v! * s, y: q.y + u! * s + v! * c }));
 }
 
+function touches(poly: MeshPoint[], bridge: CityPlanBridge, reach: number, from: number, to: number): boolean {
+  let lo = Infinity, hi = -Infinity;
+  for (const p of poly) {
+    if (Math.abs(acrossOf(bridge, p.x, p.y)) > reach) return false;
+    const along = alongOf(bridge, p.x, p.y);
+    lo = Math.min(lo, along);
+    hi = Math.max(hi, along);
+  }
+  return hi > from && lo < to;
+}
+
+/** The same test as the authoritative cut, across all spans that could still drop. */
+export function breakableRoad(quad: RoadMeshQuad, states: readonly RoadBridgeState[]): boolean {
+  const poly = quadCorners(quad);
+  return states.some(({ bridge, half }) => touches(poly, bridge, half + 1.2, bridge.from, bridge.to));
+}
+
 /** The part of a polygon on one side of `along = limit`: at or below it when `keepLow`, else at or above. */
 function clipAlong(poly: MeshPoint[], axis: 'x' | 'y', limit: number, keepLow: boolean): MeshPoint[] {
   const value = (p: MeshPoint) => axis === 'x' ? p.x : p.y;
@@ -259,9 +282,7 @@ export function cutRoadMesh(mesh: readonly RoadMeshQuad[], bridge: CityPlanBridg
   const next: RoadMeshQuad[] = [];
   for (const quad of mesh) {
     const poly = quadCorners(quad);
-    const alongs = poly.map(p => alongOf(bridge, p.x, p.y));
-    const touches = poly.every(p => Math.abs(acrossOf(bridge, p.x, p.y)) <= reach) && Math.max(...alongs) > from && Math.min(...alongs) < to;
-    if (!touches) { next.push(quad); continue; }
+    if (!touches(poly, bridge, reach, from, to)) { next.push(quad); continue; }
     for (const [limit, keepLow] of [[from, true], [to, false]] as const) {
       const kept = clipAlong(poly, bridge.axis, limit, keepLow);
       if (kept.length >= 3 && Math.abs(polyArea(kept)) > 0.01) next.push({ ...quad, poly: kept });

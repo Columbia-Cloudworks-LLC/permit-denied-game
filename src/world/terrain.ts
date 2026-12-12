@@ -73,6 +73,8 @@ export interface SurfaceGrid {
   surface: Uint8Array;
   variant: Uint8Array;
   stampRevision: number;
+  /** Subset of stamps confined to known bridge flood boxes. Other stamps invalidate the whole landscape. */
+  bridgeRevision?: number;
   /** Watered turf that stays green on a desert floor (a city plan's parks); absent on generated maps. */
   irrigated?: Uint8Array;
 }

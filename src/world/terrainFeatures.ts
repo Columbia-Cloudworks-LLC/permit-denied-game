@@ -67,6 +67,8 @@ export interface FieldFeature {
   cols: number;
   rows: number;
   churn: Uint8Array;
+  /** Changes for every new rut, including a deeper pass through an already paid cell. */
+  churnRevision?: number;
   mask?: Uint8Array;
   valid?: number;
   value?: number;
@@ -255,12 +257,10 @@ function churnCell(feature: FieldFeature, ix: number, iy: number, x: number, y: 
   const index = iy * feature.cols + ix;
   if (feature.mask && !feature.mask[index]) return 0;
   const prev = feature.churn[index]!;
-  if (!prev) {
-    feature.churn[index] = mark;
-    return 1;
-  }
-  if (mark > prev) feature.churn[index] = mark;
-  return 0;
+  if (mark <= prev) return 0;
+  feature.churn[index] = mark;
+  feature.churnRevision = (feature.churnRevision ?? 0) + 1;
+  return prev ? 0 : 1;
 }
 
 /** Frozen water (`Town.frozen`) is open for the dozer. Forest cores and liquid water stay blocked, whatever the calendar says. */
