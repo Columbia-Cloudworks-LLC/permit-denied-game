@@ -1,10 +1,12 @@
+import { pointInPoly } from "../game/math";
 import { Rng } from "../game/rng";
+import { vehicleDefinition } from "../vehicle/definitions";
 import type { Building, Lot } from "../structure/types";
 import { aridLandscape } from "./climate";
 import { drivewayPatch } from "./dressing";
 import type { Space, Frame } from "./neighborhoods";
 import { centered, landings, overlaps, type Point, type Rect } from "./parcelSpace";
-import { indexNetwork } from "./roads";
+import { indexNetwork, meshQuadPolygon } from "./roads";
 import type { Town } from "./town";
 
 export interface ResidentialAccess {
@@ -15,6 +17,7 @@ export interface ResidentialAccess {
   timber: boolean;
   apron?: Rect;
   oil?: Point;
+  tires?: { offset: number; halfTrack: number };
 }
 
 function pavement(town: Town, lot: Lot, roll: number): ResidentialAccess["material"] {
@@ -56,7 +59,7 @@ function connect(start: Point, end: Point, b: Building, width: number, fits: (r:
  * is behind the house. Hardscape is independent of destructible facade trim. */
 export function residentialAccess(town: Town, lot: Lot, b: Building, space: Space, f: Frame): void {
   const drive = indexNetwork(town.network).segmentById.get(lot.drivewayId);
-  if (!drive) return;
+  if (!drive || drive.points.length < 2) return;
   const { seed, community, compact, maintenance } = lot.household!;
   const rng = new Rng(seed ^ 0x32ea);
   const access: ResidentialAccess = {
@@ -71,14 +74,24 @@ export function residentialAccess(town: Town, lot: Lot, b: Building, space: Spac
   const patch = town.ground.find(p => p.z === .01 && same(p, stamp));
   if (patch) patch.underDrive = true;
   const vehicle = town.vehicles.find(v => v.lotId === lot.id && v.residential);
-  if (vehicle && (vehicle.residential?.project || (maintenance !== "immaculate" && rng.chance(.22)))) {
-    access.oil = { x: vehicle.x + .74 * Math.cos(vehicle.heading), y: vehicle.y + .74 * Math.sin(vehicle.heading) };
+  // Remember where the car parked. The print stays put if it is pushed away.
+  if (vehicle) {
+    const a = drive.points[0], p = drive.points.at(-1)!;
+    const angle = Math.atan2(p.y - a.y, p.x - a.x);
+    const offset = (vehicle.y - p.y) * Math.cos(angle) - (vehicle.x - p.x) * Math.sin(angle);
+    const def = vehicleDefinition(vehicle.definitionId);
+    access.tires = { offset, halfTrack: def.width * .43 };
+    if (vehicle.residential?.project || (maintenance !== "immaculate" && rng.chance(.22))) {
+      const nose = def.length * .32;
+      access.oil = { x: vehicle.x + nose * Math.cos(vehicle.heading), y: vehicle.y + nose * Math.sin(vehicle.heading) };
+    }
   }
 
   const size = b.cellSize, bottom = b.y + b.d * size;
   const home = drive.points.at(-1)!, near = drive.points.at(-2)!;
   const target = { x: home.x + .14 * (near.x - home.x), y: home.y + .14 * (near.y - home.y) };
-  const pads = [...landings(b), ...b.decorBoxes.filter(p => p.kind === "porch" || p.kind === "awning")];
+  const paved = town.network.mesh.some(q => q.drivewayId === drive.id && pointInPoly(target.x, target.y, meshQuadPolygon(q)));
+  const pads = [...landings(b), ...b.decorBoxes.filter(p => p.kind !== "chimney")];
   const body = { x: b.x, y: b.y, w: b.w * size, d: b.d * size };
   const ground = b.cells.filter(c => !c.floor);
   const bays = ground.filter(c => c.loadingS);
@@ -95,7 +108,8 @@ export function residentialAccess(town: Town, lot: Lot, b: Building, space: Spac
       const stoop = centered(x, y + d / 2, w, d);
       if (!fits(stoop) || access.stoops.some(p => overlaps(stoop, p))) continue;
       access.stoops.push(stoop);
-      const path = connect({ x, y: y + d * .61 }, target, b, access.pathWidth, fits);
+      const direct = Math.abs(x - target.x) <= w / 2 && target.y >= y && target.y <= y + d;
+      const path = !paved ? undefined : direct ? [target] : connect({ x, y: y + d * .61 }, target, b, access.pathWidth, fits);
       if (path) {
         access.paths.push(path);
         boxes.push(...walkRects(path, access.pathWidth));
@@ -104,11 +118,11 @@ export function residentialAccess(town: Town, lot: Lot, b: Building, space: Spac
     }
   }
 
-  if (bays.length && home.y > bottom) {
+  if (paved && bays.length && home.y > bottom) {
     const x = b.x + Math.min(...bays.map(c => c.gx)) * size;
     const pad = { x, y: bottom + .005, w: bays.length * size, d: 1.42 };
     if (home.x > x && home.x < x + pad.w && home.y < pad.y + pad.d && fits(pad)) access.apron = pad;
-  } else if (!compact && rng.chance(community === "estate" ? .8 : .36)) {
+  } else if (paved && !compact && rng.chance(community === "estate" ? .8 : .36)) {
     // Widen a straight approach by one storage bay. Angled drives keep their
     // true ribbon rather than projecting a square pad across the lawn.
     const { x, y } = f.arrival, along = y - 1.65;

@@ -15,7 +15,7 @@ const surfaces = { concrete: 0xb6aea1, asphalt: 0x565455, gravel: 0xa5947e, bric
  * masonry and wear, so no stripe or pebble escapes into the street. */
 export function drawResidentialDrive(g: Graphics, q: RoadMeshQuad, lot: Lot, town: Town) {
   const { maintenance, age, seed } = lot.household!;
-  const { material, oil } = lot.access!;
+  const { material, oil, tires } = lot.access!;
   const { x, y, w, d, z, heading, poly } = q;
   const snow = town.groundCondition === "snow", damp = town.climate.geography.aridity < .35;
   const rough = maintenance === "neglected" || maintenance === "weathered";
@@ -56,7 +56,8 @@ export function drawResidentialDrive(g: Graphics, q: RoadMeshQuad, lot: Lot, tow
     const edge = s * (d / 2 - .081);
     stamp(0, edge, w - .02, .135, snow ? 0xffffff : gravel ? 0xeed9ab : stain, snow ? .65 : .23);
     if (gravel || rough || snow || !fresh) {
-      stamp(0, s * .415, w - .02, .19, snow ? 0x728393 : gravel ? 0x64472e : stain,
+      const track = tires ? tires.offset + s * tires.halfTrack : s * .415;
+      stamp(0, track, w - .02, .19, snow ? 0x728393 : gravel ? 0x64472e : stain,
         snow ? .38 : gravel ? .36 : rough ? .16 : .07);
     }
     if (rough && !snow && rng.chance(.44)) {
@@ -74,8 +75,14 @@ export function drawResidentialDrive(g: Graphics, q: RoadMeshQuad, lot: Lot, tow
       stamp(-.055, -.18, w * .44, .146, 0x3e3933, .6);
     }
   }
-  if (oil && Math.hypot(oil.x - x, oil.y - y) < w / 2 + .08) {
-    for (let i = 0; i < 4; i++) stamp(rng.range(-.12, .12), rng.range(-.17, .17), i ? .118 : .31, i ? .11 : .18, 0x251e28, .55);
+  if (oil) {
+    const along = (oil.x - x) * Math.cos(heading) + (oil.y - y) * Math.sin(heading);
+    const across = (oil.y - y) * Math.cos(heading) - (oil.x - x) * Math.sin(heading);
+    if (Math.abs(along) <= w / 2 && Math.abs(across) < d / 2 - .28) {
+      const a = Math.max(.21 - w / 2, Math.min(along, w / 2 - .21));
+      for (let i = 0; i < 4; i++) stamp(a + rng.range(-.05, .05), across + rng.range(-.17, .17),
+        i ? .118 : .31, i ? .11 : .18, 0x251e28, .55);
+    }
   }
 }
 

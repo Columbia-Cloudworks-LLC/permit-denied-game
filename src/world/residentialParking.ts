@@ -55,7 +55,17 @@ export function parkHousehold(
   const length = Math.hypot(join.x - home.x, join.y - home.y);
   const heading = Math.atan2(join.y - home.y, join.x - home.x);
   const f = Math.cos(heading), g = Math.sin(heading);
-  const side = rng.chance(.5) ? 1 : -1;
+  let side = rng.chance(.5) ? 1 : -1;
+  const building = town.buildings.find(b => b.lotId === lot.id);
+  // A detached garage has an off-centre bay. Favour its approach over
+  // the blank end of the wall when the drive reaches the loading face.
+  if (building && g > .9) {
+    const doors = building.cells.filter(c => !c.floor && c.loadingS);
+    if (doors.length) {
+      const bay = building.x + doors.reduce((sum, c) => sum + c.gx + .5, 0) * building.cellSize / doors.length;
+      side = bay > home.x ? -1 : 1;
+    }
+  }
   const trucks = lot.urbanBand === 'rural' || town.climate.landscape === 'boreal' ||
     town.climate.landscape === 'prairie' || /-(TX|WI|MN|MT|AK|AB|SK)$/.test(region);
   const slots = rng.chance(dense ? .08 : household === 'family' || household === 'mechanic' ? .6 : .26) ? 2 : 1;
@@ -65,14 +75,20 @@ export function parkHousehold(
     const def = vehicleDefinition(model);
     const clearance = driveway.width - def.width - .1;
     if (clearance < .3) return;
-    const offset = side * Math.min(.22, clearance * .35);
+    // The lot seed supplies a small independent steering error for each
+    // driver, without consuming any traffic or vehicle-selection draws.
+    const bits = (lot.household?.seed ?? 0) >>> (parked.length * 12);
+    const yaw = bits ? ((bits & 31) - 15) * .002 : 0;
+    const angle = heading + yaw;
+    const room = clearance - Math.abs(yaw) * (def.length + .1);
+    const offset = side * Math.min(room * .35, .115 + ((bits >>> 5) & 31) * .004);
     // A few forward nudges clear an angled porch or the previous car's corners.
     for (let gap = start; gap < start + 1.6 && gap + def.length < length; gap += .32) {
       const along = gap + def.length / 2;
       const x = home.x + f * along - g * offset, y = home.y + g * along + f * offset;
-      const box = boxBounds({ x, y, w: def.length + .1, d: def.width + .1, heading, z: 0, h: def.height });
+      const box = boxBounds({ x, y, w: def.length + .1, d: def.width + .1, heading: angle, z: 0, h: def.height });
       if (parked.some(p => aabbOverlap(p.x, p.y, p.w, p.d, box.x, box.y, box.w, box.d)) || !available(box)) continue;
-      return { def, x, y, box, along };
+      return { def, x, y, box, along, angle };
     }
   };
 
@@ -80,10 +96,10 @@ export function parkHousehold(
     const id = chooseCar(rng, slot ? 'ordinary' : household, trucks);
     const spot = fit(id) ?? (id !== 'hatchback' && fit('hatchback'));
     if (!spot) break;
-    const { def, x, y, box, along } = spot;
+    const { def, x, y, box, along, angle } = spot;
     const variant = rng.int(0, 1), paint = paintCar(town, rng, def, variant, x, y);
     const project = !slot && (household === 'mechanic' || household === 'neglected');
-    const car = createVehicle(def.id, x, y, heading + (rng.chance(.64) ? Math.PI : 0), variant,
+    const car = createVehicle(def.id, x, y, angle + (rng.chance(.64) ? Math.PI : 0), variant,
       { paint, project, snow: town.look === 'winter' });
     car.lotId = lot.id;
     car.elev = home.elev + (join.elev - home.elev) * along / length;

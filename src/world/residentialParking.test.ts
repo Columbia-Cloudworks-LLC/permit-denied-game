@@ -9,7 +9,10 @@ import { vehicleFaces } from '../render/modularVehicle';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { createDozer } from '../vehicle/dozer';
 import { createVehicle, resetVehicleIds } from '../vehicle/runtime';
-import { boxBounds, stepVehicleWorld, vehicleBoxes, vehicleLoadBox } from '../vehicle/world';
+import { stepDebris } from '../sim/debris';
+import type { WorldEvent } from '../structure/types';
+import { spawnAsset } from './catalog';
+import { boxBounds, boxContact, stepVehicleWorld, vehicleBoxes, vehicleLoadBox } from '../vehicle/world';
 import { completeLot } from './parcels';
 import { parkHousehold } from './residentialParking';
 import { linePoints, projectPointToPolyline, pt, RoadBuilder } from './roads';
@@ -113,6 +116,46 @@ describe('off-street household vehicles', () => {
     car.y = first.y;
     town.vehicles = [car];
     expect(traffic()).not.toEqual(baseline);
+  });
+
+  it.each([['patio-chair', 3, true], ['boat-trailer', 2, false], ['boat-trailer', 6, true]] as const)(
+    'applies a parked car impact to a %s at speed %i once, with no cash', (id, speed, breaks) => {
+      const { town } = driveway();
+      const car = createVehicle('car', 14, 14, 0, 0, { paint: 0x667377, project: false, snow: false });
+      const prop = spawnAsset(id, 15.22, 14);
+      prop.y -= prop.d / 2;
+      prop.residential = true;
+      town.props.push(prop);
+      town.vehicles.push(car);
+      car.vx = speed;
+      car.sleeping = false;
+      const far = createDozer(30, 30, 0), particles = new ParticlePool(), events: WorldEvent[] = [];
+      let cash = 0;
+      for (let i = 0; i < 300; i++) {
+        stepDebris(town, far, particles, events, 1, SIM_DT);
+        cash += stepVehicleWorld(town, far, particles, events, SIM_DT);
+      }
+      expect(prop.hp).toBeLessThan(prop.maxHp);
+      expect(prop.broken).toBe(breaks);
+      expect(events.filter(e => e.kind === 'snap')).toHaveLength(breaks ? 1 : 0);
+      expect(car.sleeping).toBe(true);
+      expect(cash).toBe(0);
+    });
+
+  it('passes a shove to the second car in tandem and settles without penetration', () => {
+    const { town } = driveway();
+    const car = (x: number) => createVehicle('car', x, 14, 0, 0, { paint: 0x667377, project: false, snow: false });
+    const first = car(14), next = car(16.8);
+    town.vehicles.push(first, next);
+    first.sleeping = false;
+    first.vx = 7;
+    const far = createDozer(30, 30, 0), pool = new ParticlePool();
+    for (let i = 0; i < 300; i++) stepVehicleWorld(town, far, pool, [], SIM_DT);
+    expect(next.x).toBeGreaterThan(17);
+    expect(first.sleeping && next.sleeping).toBe(true);
+    for (const a of vehicleBoxes(first)) for (const b of vehicleBoxes(next)) {
+      expect(boxContact(a, b)?.depth ?? 0).toBeLessThan(.001);
+    }
   });
 
   it('keeps sleeping collision boxes live, wakes when pushed, and pays nothing on destruction', () => {

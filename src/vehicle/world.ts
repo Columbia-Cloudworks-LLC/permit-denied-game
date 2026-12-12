@@ -8,6 +8,9 @@ import { cellWorldBox } from '../structure/types';
 import type { WorldEvent } from '../structure/types';
 import type { ParticlePool } from '../fx/particles';
 import { SpatialHash } from '../sim/spatial';
+import { destroyProp } from '../sim/assets';
+import { hitObject } from '../sim/objectBehavior';
+import { getAsset } from '../world/catalog';
 import { bladePoints, type Dozer } from './dozer';
 import { createVehicle, hitVehicle, onDriveway, partPose, detachedRoot, pushMass, stepVehicle, stepDetached, FERRY, RAIL } from './runtime';
 import { ferryShore, noteFerryHit, stepFerries } from './ferry';
@@ -40,6 +43,7 @@ export interface VehicleBox {
     h: number;
     heading: number;
     vehicle?: VehicleState;
+    prop?: Town['props'][number];
     part?: number;
 }
 // Keep the exact part boxes in the collision index even while the chassis is asleep.
@@ -213,7 +217,7 @@ export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePo
     let maxSpeed = Math.hypot(dozer.vx, dozer.vy);
     for (const v of town.vehicles) maxSpeed = Math.max(maxSpeed, Math.hypot(v.vx, v.vy));
     const steps = Math.min(8, Math.max(1, Math.ceil(maxSpeed * dt / .12))), sub = dt / steps;
-    const ctx: SubstepContext = { town, dozer, fixed, dynamic: new SpatialHash<VehicleBox>(4), candidates: [], pending: new Map(), solvedPairs: new Set(), sub, bladeMul, engineMul };
+    const ctx: SubstepContext = { town, dozer, fixed, particles, events, dynamic: new SpatialHash<VehicleBox>(4), candidates: [], pending: new Map(), solvedPairs: new Set(), sub, bladeMul, engineMul };
     for (let step = 0; step < steps; step++)
         runSubstep(ctx, particles);
     stepRailCars(town, dt, particles, events);
@@ -280,7 +284,7 @@ function staticVehicleHash(town: Town): SpatialHash<VehicleBox> {
             insertBuildingBoxes(fixed, b);
     for (const p of town.props)
         if (!p.broken)
-            insertBox(fixed, { x: p.x + p.w / 2, y: p.y + p.d / 2, w: p.w, d: p.d, z: p.elev, h: 1, heading: p.parcelAligned ? 0 : p.heading });
+            insertBox(fixed, { x: p.x + p.w / 2, y: p.y + p.d / 2, w: p.w, d: p.d, z: p.elev, h: 1, heading: p.parcelAligned ? 0 : p.heading, prop: p });
     for (const box of landformSolids(town.features))
         insertBox(fixed, box);
     staticCache.set(town, { stamp, hash: fixed });
@@ -326,6 +330,8 @@ function dormant(v: VehicleState, dozer: Dozer): boolean {
 }
 interface SubstepContext {
     town: Town;
+    particles: ParticlePool;
+    events: WorldEvent[];
     dozer: Dozer;
     fixed: SpatialHash<VehicleBox>;
     dynamic: SpatialHash<VehicleBox>;
@@ -403,10 +409,27 @@ function solidContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox, boun
         if (!hit)
             continue;
         vehicleStats.contacts++;
+        // The hash lives for all substeps. A panel broken by the nose must
+        // immediately stop blocking the rear axle and the next car in line.
+        if (b.prop?.broken) continue;
         const body = contactBody(v, detachedRoot(v, a.part!));
+        const impulse = Math.max(0, body.vx * hit.nx + body.vy * hit.ny);
+        if (v.residential && body === v && b.prop?.residential && impulse > .5) {
+            const def = getAsset(b.prop.assetId);
+            if (def.family === 'residential') {
+                hitObject(b.prop, def, impulse * 5, hit.nx, hit.ny);
+                if (b.prop.hp <= 0) {
+                    destroyProp(ctx.town, b.prop, ctx.particles, ctx.events, a.x, a.y);
+                    const loss = impulse * Math.min(.65, .1 + def.mass * .17);
+                    body.vx -= hit.nx * loss;
+                    body.vy -= hit.ny * loss;
+                    queueContact(ctx, v, { x: a.x, y: a.y, z: a.z, nx: -hit.nx, ny: -hit.ny, nz: 0, impulse: loss, source: 'solid' });
+                    continue;
+                }
+            }
+        }
         body.x -= hit.nx * Math.min(.18, hit.depth);
         body.y -= hit.ny * Math.min(.18, hit.depth);
-        const impulse = Math.max(0, body.vx * hit.nx + body.vy * hit.ny);
         // A derailed car ploughs into a wall instead of stopping dead against it.
         const ram = body === v && !!v.rail?.derailed && impulse > RAIL.wallSpeed;
         if (ram)
