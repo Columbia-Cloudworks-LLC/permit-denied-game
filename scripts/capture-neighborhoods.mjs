@@ -3,9 +3,9 @@ import { TERMS_KEY, TERMS_VERSION, ANALYTICS_KEY } from "./terms-version.mjs";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 
 
-// Run unchanged against both revisions. Camera choice uses buildings only.
-// Save the first set as CAMERA_DIR to enforce exact matching on the second pass.
-const out = process.argv[4] ?? process.env.CAPTURE_OUT ?? "artifacts/living/" + (process.argv[5] ?? "after");
+// Run unchanged against all three revisions. Use the same camera for each view.
+// Save the first set as CAMERA_DIR to enforce exact matching on later passes.
+const out = process.argv[4] ?? process.env.CAPTURE_OUT ?? "artifacts/established/" + (process.argv[5] ?? "after");
 const filter = new RegExp(process.argv[2] ?? ".");
 const views = [
   ["WI4","wisconsin",1.15], ["WI4","midday",2.1], ["WI4","gold",2.1,"summer","golden-hour"],
@@ -25,7 +25,44 @@ const views = [
   ["IL5","infill",2.6,"summer","morning","lot1"],
   ["HI4","kayaks",3.24,"summer","midday","lot31"]
 ];
+// Developer studies hold street layout and sun steady while varying one property or block.
 const studies = [
+  ["ON4","estate-row",1.91,"summer","late-afternoon","lot30"],
+  ["ON4","estate-gates",3.23,"summer","morning","lot29"],
+  ["ON4","lake-boats",3.49,"summer","golden-hour","lot30"],
+  ["ON4","end-lot",3.4,"summer","midday","lot33"],
+  ["TX4","wire",3.1,"summer","late-afternoon","lot18"],
+  ["TX4","shop-garage",3.3,"summer","morning","lot24"],
+  ["IL5","rowhome",3.52,"summer","morning","lot26"],
+  ["IL5","city-house",3.18,"summer","late-afternoon","lot18"],
+  ["OH4","row-steps",3.29,"spring","midday","lot27"],
+  ["OH4","oak",3.16,"summer","golden-hour","lot26"],
+  ["OH4","duplex",3.35,"summer","midday","lot25"],
+  ["OH4","perfect",3.26,"summer","late-afternoon","lot12"],
+  ["OH4","leaf-street",1.8,"autumn","late-afternoon","lot27"],
+  ["ME4","newcomer",3.34,"autumn","morning","lot10"],
+  ["ME4","collection",2.23,"summer","morning","lot9"],
+  ["WA4","rain",2.9,"spring","overcast","lot14"],
+  ["WA4","shore",3.1,"summer","midday","lot15"],
+  ["WI4","legal",3.47,"summer","midday","lot1"],
+  ["WI4","luxury-shade",3.24,"summer","late-afternoon","lot6"],
+  ["WI4","bare",2.86,"summer","morning","lot9"],
+  ["FL4","fan",3.15,"summer","morning","lot6"],
+  ["FL4","twins",3.25,"summer","midday","lot13"],
+  ["FL4","pool-season",3.44,"summer","midday","lot5","luxury",,{community:"estate"}],
+  ...["midday","golden-hour"].map(sun=>["ON4","avenue-"+sun,1.62,"summer",sun,"lot30",,,,{community:"historic"}]),
+  ...[["subdivision","ordinary"],["suburb"],["historic"],["historic","neglected"],["historic","renovating"]]
+    .map(([community,maintenance],i)=>["WI4","years-"+i,1.82,"summer","late-afternoon","lot19",,,,{community,maintenance}]),
+  ...[["family","ordinary"],["gardener","immaculate"],["mechanic","weathered"],["renovator","renovating"],
+    ["neglected","neglected"],["host","immaculate"],["angler","ordinary"],["sports","weathered"]]
+    .map(([interest,maintenance])=>["WI4","life-"+interest,3.66,"summer","midday","lot19",interest,,,{community:"historic",maintenance}]),
+  ...["spring","summer","autumn","winter"].map(season=>
+    ["WI4","calendar-"+season,2.56,season,"midday","lot19",,,,{community:"historic"}]),
+  ...["midday","golden-hour"].map(sun=>["WI4","maples-"+sun,1.52,"summer",sun,"lot19",,,,{community:"historic"}]),
+  ["WI4","backyards",1.99,"summer","late-afternoon","lot19",,,,{community:"working"}],
+  ...["model-town","legal-shed","duck-club"].map(discovery=>
+    ["WI3","find-"+discovery,3.76,"summer","late-afternoon","lot15","collector",discovery]),
+
   ["WI4","family",3.6,"summer","late-afternoon","lot19"],
   ["WI4","porch",3.85,"summer","midday","lot19","gardener"],
   ["WI4","same-shop",3.85,"summer","midday","lot19","mechanic"],
@@ -54,6 +91,10 @@ const studies = [
 // Start a stock machine in a clear approach. Each route is [start x, y, heading in
 // quarter turns, target x, y, frames]. Contact, motion and destruction are all simulated.
 const routes = [
+  ["WI4","avenue",1.86,"summer","golden-hour","lot19",,,[44,50,0,60,49,87],{community:"historic"}],
+  ["WI4","nursery",2.82,"summer","midday","lot19","gardener",,[61.25,50,-1,61.25,41.2,58],{community:"historic"}],
+  ["WI4","shade-tree",3.03,"autumn","late-afternoon","lot19","gardener",,[68.6,50,-1,68.6,41.2,61],{community:"historic"}],
+  ["WI4","three-yards",1.76,"summer","late-afternoon","lot19",,,[49,37.1,0,63.5,37.1,125],{community:"working"}],
   ["WI3","breach",3.75,"summer","late-afternoon","lot15",,,[44.4,35.7,1,44.4,41.5,58]],
   ["WI4","dinner",4.05,"summer","midday","lot13",,,[57.5,50,1,57.5,55.6,40]],
   ["FL4","boathouse",3.55,"summer","morning","lot5",,,[76,62.9,1,76,70.5,55]],
@@ -62,6 +103,7 @@ const routes = [
   ["ON4","next-door",2.86,"summer","late-afternoon","lot29",,,[51,77.56,0,63,77.56,93]],
 ];
 const live = [
+  ["WI4","canopy",1.65],["WI4","block",.78],
   ["WI3","breach",3], ["WI4","suburb",1], ["WI4","dozer",3.2], ["MN1","rural",1.2],
   ["IL5","dense",1.25], ["IL6","chicago",.88], ["IL6","overview",.52],
   ["TX4","fenceline",2.95], ["ON4","next-door",2.86],
@@ -72,6 +114,7 @@ const live = [
 async function measureLive({id,zoom,route}) {
   const g=window.game, {town:t,dozer:d,renderer:r,app}=g;
   const {worldToScreen}=await import("/src/world/iso.ts");
+  if(id==="canopy")route=[44,50,0];
   if(route) {
     const [x,y,turn]=route;
     Object.assign(d,(await import("/src/vehicle/dozer.ts")).createDozer(x,y,turn*Math.PI/2));
@@ -84,16 +127,25 @@ async function measureLive({id,zoom,route}) {
   g.advance=(...args)=>{const a=performance.now(),out=advance(...args);sim=performance.now()-a;return out};
   const start=[d.x,d.y];
   g.aimCamera=()=>{
-    const center=id==="overview"?worldToScreen(start[0]+5*elapsed,start[1],.4):worldToScreen(d.x,d.y,.4);
+    const center=id==="block"?worldToScreen(60+Math.sin(elapsed*.36)*18,48,1):id==="overview"?worldToScreen(start[0]+14*Math.sin(elapsed*.32),start[1],.4):worldToScreen(d.x,d.y,.4);
     r.zoom=zoom; r.camX=center.x*zoom; r.camY=center.y*zoom;
   };
   const gl=app.renderer.gl, ext=gl.getExtension("EXT_disjoint_timer_query_webgl2");
   const info=gl.getExtension("WEBGL_debug_renderer_info"),gpu=info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
   const heap=performance.memory?.usedJSHeapSize,rows=[],pending=[];
-  for(let i=-25;i<900;i++){
+  let gear="w";
+  for(let i=-25;i<5000;i++){
     const stamp=await new Promise(requestAnimationFrame),dt=last?stamp-last:16.67;
     last=stamp;
     if(i>=0)elapsed+=dt/1000;
+    if(id!=="overview"&&id!=="block"){
+      const next=elapsed%10<4?"w":"s";
+      if(next!==gear){
+        window.dispatchEvent(new KeyboardEvent("keyup",{key:gear}));
+        window.dispatchEvent(new KeyboardEvent("keydown",{key:next}));
+        gear=next;
+      }
+    }
     const q=ext?gl.createQuery():null;
     if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q);
     const a=performance.now();
@@ -101,7 +153,7 @@ async function measureLive({id,zoom,route}) {
     app.render();
     const cpu=performance.now()-a;
     if(q)gl.endQuery(ext.TIME_ELAPSED_EXT);
-    const row={dt,prep,sim,cpu,cached:r.stats.cached,rebuilt:r.stats.rebuilt,rubble:t.rubble.length};
+    const row={dt,prep,sim,cpu,cached:r.stats.cached,rebuilt:r.stats.rebuilt,rubble:t.rubble.length,x:d.x,y:d.y,mode:g.mode};
     if(i>=0)rows.push(row);
     if(q)pending.push([q,row]);
     while(pending.length&&gl.getQueryParameter(pending[0][0],gl.QUERY_RESULT_AVAILABLE)){
@@ -109,7 +161,7 @@ async function measureLive({id,zoom,route}) {
       if(!gl.getParameter(ext.GPU_DISJOINT_EXT))sample.gpu=gl.getQueryParameter(old,gl.QUERY_RESULT)/1e6;
       gl.deleteQuery(old);
     }
-    if(elapsed>4)break;
+    if(elapsed>=20)break;
   }
   for(const [q] of pending)gl.deleteQuery(q);
   return {place:t.district,seed:t.seed,zoom,live:{rows,heap,final:performance.memory?.usedJSHeapSize,gpu,
@@ -117,8 +169,8 @@ async function measureLive({id,zoom,route}) {
 }
 
 const source = process.argv[5] === "live" ? live : process.argv[5] === "motion" ? routes : process.argv[5] === "studies" ? studies : views;
-const scenes = source.map(([place,id,zoom,season="summer",sun="midday",lot,household,discovery,drive]) =>
-  ({place,id,zoom,season,sun,lot,drive,options:household ? {lot,household,...(discovery ? {discovery} : {})} : {}}))
+const scenes = source.map(([place,id,zoom,season="summer",sun="midday",lot,household,discovery,drive,style]) =>
+  ({place,id,zoom,season,sun,lot,drive,options:JSON.parse(JSON.stringify({...style,...(household ? {lot,household,discovery} : {})}))}))
   .filter(s => filter.test(s.id));
 if (!scenes.length) throw Error("No matching scenes");
 await mkdir(out,{recursive:true});
@@ -137,18 +189,26 @@ try {
       localStorage.setItem(analytics,"declined");
     },[TERMS_KEY,TERMS_VERSION,ANALYTICS_KEY]);
     const errors = [];
-    page.on("pageerror",e=>errors.push(e.message));
+    page.on("pageerror",e=>{errors.push(e.message);console.error(id,e.message)});
     await page.route("**/src/main.ts*",async route=>{
       const response=await route.fetch();
       await route.fulfill({response,body:(await response.text()).replace("void boot()", "void boot().then(g => {g.app.stop(); window.game=g})")});
     });
     const query = new URLSearchParams({mode:"sandbox",debug:"1",region:(place.startsWith("ON")?"CA-":"US-")+place.slice(0,2),
-      county:place[2],season,weather:"clear",daylight:sun,...shot.options}).toString();
-    await page.goto("http://127.0.0.1:"+port+"/?"+query);
-    await page.waitForFunction(()=>window.game?.town,null,{timeout:60000});
+      county:place[2],season,weather:"clear",daylight:sun,...(id==="canopy"?{community:"historic"}:{}),...shot.options}).toString();
+    for(let attempt=0;attempt<2;attempt++){
+      await page.goto("http://127.0.0.1:"+port+"/?"+query);
+      try {
+        await page.waitForFunction(()=>window.game?.town,null,{timeout:45000});
+        break;
+      } catch(err) {
+        if(errors.length || attempt)throw err;
+        console.warn("Retrying load",id);
+      }
+    }
     await page.addStyleTag({content:"#game-root{inset:0!important}body > *:not(#game-root),#game-root > *:not(canvas){display:none!important}"});
     if(source===live) {
-      if(id!=="overview")await page.keyboard.down("w");
+      if(id!=="overview"&&id!=="block")await page.keyboard.down("w");
       const route=routes.find(r=>r[1]===id)?.[8];
       const sample=await page.evaluate(measureLive,{id,zoom:shot.zoom,route});
       if(errors.length)throw Error(errors.join());
@@ -166,7 +226,11 @@ try {
       const lots=t.lots.map(l=>{
         const b=t.buildings.find(b=>b.lotId===l.id);
         return {id:l.id,house:b && [b.x,b.y,b.w*b.cellSize,b.d*b.cellSize],x:l.x+l.w/2,y:l.y+l.d/2,w:l.w,d:l.d,kind:b?.kind,model:b?.archetypeId,floors:b?.floors,
-          profile:l.household,props:t.props.filter(p=>p.lotId===l.id).map(p=>p.assetId),bounds:t.props.filter(p=>p.lotId===l.id).map(p=>[p.x,p.y,p.w,p.d]),cars:t.vehicles.filter(v=>v.lotId===l.id).map(v=>v.definitionId)};
+          profile:l.household,access:l.access,
+          trees:t.props.filter(p=>p.lotId===l.id&&p.crown).map(p=>[p.x+p.w/2,p.y+p.d/2,p.crown.stage,p.crown.form]),
+          gates:t.props.filter(p=>p.lotId===l.id&&p.gate).map(p=>[p.x,p.y,p.heading,p.gate]),
+          parked:t.vehicles.filter(v=>v.lotId===l.id).map(v=>[v.x,v.y,v.heading]),
+          props:t.props.filter(p=>p.lotId===l.id).map(p=>p.assetId),bounds:t.props.filter(p=>p.lotId===l.id).map(p=>[p.x,p.y,p.w,p.d]),cars:t.vehicles.filter(v=>v.lotId===l.id).map(v=>v.definitionId)};
       });
       const homes=lots.filter(l=>l.kind==="house");
       const score=l=>homes.reduce((n,b)=>n+Math.max(0,25-Math.hypot(b.x-l.x,b.y-l.y)),0)
@@ -185,12 +249,12 @@ try {
           let sim=0;
           const before=performance.now();
           if(frame) for(let i=0;i<3;i++) {
-            const throttle=frame<shot.drive[5]-13 || ["next-door","fenceline"].includes(shot.id)?1:0;
+            const throttle=frame<shot.drive[5]-13 || ["next-door","fenceline","avenue"].includes(shot.id)?1:0;
             stepDozer(d,{throttle,steer:0,blade:true},1/60);
             stepWorld(t,d,p,1/60);
           }
           sim=performance.now()-before;
-          const follow = ["next-door","fenceline"].includes(shot.id) ? .86 : .22;
+          const follow = shot.id === "three-yards" ? 0 : ["next-door","fenceline","avenue"].includes(shot.id) ? .86 : .22;
           const at=worldToScreen(tx+follow*(d.x-tx),ty+follow*(d.y-ty),.7);
           r.camX=at.x*camera.zoom;r.camY=at.y*camera.zoom;
           r.layout(1600,900,0,0);
@@ -223,7 +287,7 @@ try {
       }
       const last=data.frames.at(-1);
       console.log(id,last.broken,last.damaged);
-      if(!last.broken.length && !last.damaged.length) throw Error("No contact on "+id);
+      if(id!=="avenue" && !last.broken.length && !last.damaged.length) throw Error("No contact on "+id);
     } else await page.screenshot({path:out+"/"+id+".png"});
     if(errors.length)throw Error(errors.join());
     await writeFile(out+"/"+id+".json",JSON.stringify({...shot,...data,query,errors},null,2));
