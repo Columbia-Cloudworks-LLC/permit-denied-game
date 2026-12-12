@@ -49,10 +49,8 @@ function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean
   if (roof.material === 'glass') return { top: PAL.glassLit, edge: PAL.glass };
   if (roof.style === "flat" && !b.canopy && (!snow || roof.material !== "metal")) return flatRoofTone(b, snow);
   if (snow && roof.material !== "metal" && b.roof !== "shed") return { top: PAL.roofSnow, edge: 0x9aa6b0 };
-  // Houses without a regional silhouette still roof in the local material: clay tile in the desert, light metal on the Gulf.
-  const local = !b.roofForm && b.kind === "house" && roof.style === "gable" ? b.region?.roofs : undefined;
-  const covering = b.roofForm?.covering ?? (local === "southwest" ? "barrel-tile" : local === "subtropical" || local === "island" ? "metal-seam" : undefined);
-  if (covering === "barrel-tile" || covering === "metal-seam") {
+  const covering = roofCovering(b, roof);
+  if (covering === "barrel-tile" || (covering === "metal-seam" && (b.roofForm || b.kind === "house"))) {
     const [base, dark] = covering === "barrel-tile" ? [PAL.roofTile, PAL.roofTileDark] : b.region?.roofs === "island" ? islandRoofTone(b.region.seed) : [PAL.roofSeamMetal, PAL.roofSeamMetalDark];
     return { top: roofSlopeLight(verts) >= 0 ? base : shade(base, 0.8), edge: dark };
   }
@@ -63,9 +61,16 @@ function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean
   return { top, edge: PAL.roofShingleDark };
 }
 
+function roofCovering(b: Building, roof: RoofSection) {
+  const local = b.kind === "house" && roof.style === "gable" ? b.region?.roofs : undefined;
+  return b.roofForm?.covering ?? (local === "southwest" ? "barrel-tile" :
+    local === "subtropical" || local === "island" || roof.material === "metal" || b.roof === "shed" ? "metal-seam" : "shingle");
+}
+
 /** Tile courses or standing seams running from ridge to eave on a regional pitched roof. */
-function drawCoveringRibs(g: Graphics, b: Building, verts: Vert[], edge: number, alpha: number): void {
-  if (!b.roofForm || b.roofForm.covering === "shingle" || b.roofForm.covering === "adobe" || verts.length !== 4) return;
+function drawCoveringRibs(g: Graphics, b: Building, roof: RoofSection, verts: Vert[], edge: number, alpha: number): void {
+  const covering = roofCovering(b, roof);
+  if (roof.material === "glass" || roof.style === "flat" || covering === "adobe" || verts.length !== 4) return;
   const ranked = verts.map((v, i) => ({ v, i })).sort((a, c) => c.v.z - a.v.z);
   if (ranked[0]!.v.z - ranked[3]!.v.z < 0.05) return;
   const [r0, r1] = [ranked[0]!, ranked[1]!], [e0, e1] = [ranked[2]!, ranked[3]!];
@@ -73,13 +78,17 @@ function drawCoveringRibs(g: Graphics, b: Building, verts: Vert[], edge: number,
   const near = (a: Vert, c: Vert) => Math.hypot(a.x - c.x, a.y - c.y);
   const straight = near(r0.v, e0.v) + near(r1.v, e1.v) <= near(r0.v, e1.v) + near(r1.v, e0.v);
   const [ea, eb] = straight ? [e0.v, e1.v] : [e1.v, e0.v];
-  const ribs = b.roofForm.covering === "barrel-tile" ? 4 : 2;
+  // Lap courses cross the slope, metal seams run down it.
+  const lap = covering === "shingle";
+  const ribs = Math.min(10, Math.ceil((lap ? near(r0.v, ea) : near(r0.v, r1.v)) / (covering === "metal-seam" ? 0.65 : 0.43)));
+  const [a, b1, c, d] = lap ? [r0.v, ea, r1.v, eb] : [r0.v, r1.v, ea, eb];
   for (let n = 1; n <= ribs; n++) {
     const t = n / (ribs + 1);
-    const p = worldToScreen(r0.v.x + (r1.v.x - r0.v.x) * t, r0.v.y + (r1.v.y - r0.v.y) * t, r0.v.z + (r1.v.z - r0.v.z) * t);
-    const q = worldToScreen(ea.x + (eb.x - ea.x) * t, ea.y + (eb.y - ea.y) * t, ea.z + (eb.z - ea.z) * t);
-    g.moveTo(p.x, p.y).lineTo(q.x, q.y).stroke({ color: edge, width: 1, alpha: alpha * 0.55 });
+    const point = (v: Vert, w: Vert) => worldToScreen(v.x + (w.x - v.x) * t, v.y + (w.y - v.y) * t, v.z + (w.z - v.z) * t);
+    const p = point(a, b1), q = point(c, d);
+    g.moveTo(p.x, p.y).lineTo(q.x, q.y);
   }
+  g.stroke({ color: edge, width: 1, alpha: alpha * (lap ? 0.38 : 0.55) });
 }
 
 function ridgeKey(ridge: NonNullable<RoofSection["ridge"]>): string {
@@ -122,7 +131,7 @@ function drawRoofSection(
   } else {
     drawSlopedQuad(g, verts, cols.top, cols.edge, faded);
   }
-  if (detail && !snow && roof.state === "intact" && roof.sag === 0) drawCoveringRibs(g, b, verts, cols.edge, faded);
+  if (detail && !snow && roof.state === "intact" && roof.sag === 0) drawCoveringRibs(g, b, roof, verts, cols.edge, faded);
   drawRidgeCap(g, b, roof, cols.edge, faded, drawnRidges);
 }
 
