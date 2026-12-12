@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { ParticlePool } from '../fx/particles';
 import { SIM_DT } from '../game/constants';
 import { PileField } from '../sim/pile';
-import { buildRoadBridge } from '../sim/roadBridge';
+import { buildRoadBridge, stepRoadBridges } from '../sim/roadBridge';
 import { linePoints, RoadBuilder, type RoadNode } from '../world/roads';
+import { emptyGrassGrid, traversalAt } from '../world/terrain';
 import { createTown } from '../world/town';
 import { createDozer } from './dozer';
 import { createVehicle } from './runtime';
@@ -105,6 +106,35 @@ describe('civilian circulation', () => {
       run(1);
       expect(town.vehicles).toHaveLength(0);
     }
+  });
+
+  it('drives the same car around a dropped span and out the opposite gateway', () => {
+    const { town, state, car, run, dozer } = fixture();
+    town.surface = emptyGrassGrid(0, 0, 100, 80);
+    const bridge = buildRoadBridge({ name: 'Main', at: 48, axis: 'x', from: 40, to: 60, piers: [50] }, town.network);
+    town.roadBridges = [bridge];
+    town.props.push(...bridge.piers.flat());
+    bridge.piers[0]![0].broken = true;
+    const particles = new ParticlePool();
+    let reachedBypass = false, longestStep = 0;
+    for (let tick = 0; tick < 1800 && town.vehicles.includes(car); tick++) {
+      const { x, y } = car;
+      run(1);
+      stepVehicleWorld(town, dozer, particles, [], SIM_DT);
+      stepRoadBridges(town, dozer, SIM_DT, particles, [], []);
+      longestStep = Math.max(longestStep, Math.hypot(car.x - x, car.y - y));
+      if (car.x >= 40 && car.x <= 60) {
+        expect(Math.abs(car.y - 18)).toBeLessThan(2.5);
+        reachedBypass = true;
+      }
+    }
+    expect(traversalAt(town.surface, 50, 48)).toBe('water');
+    expect(reachedBypass).toBe(true);
+    expect(longestStep).toBeLessThan(0.4);
+    expect(car.x).toBeGreaterThan(96);
+    expect(state.stats.reroutes).toBe(1);
+    expect(state.stats.exits).toBe(1);
+    expect(car.compact.target).toBe(0);
   });
 
   it('waits outside an occupied junction, then clears it and exits exactly once', () => {
