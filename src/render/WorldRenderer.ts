@@ -16,7 +16,7 @@ import { drawDebugOverlay } from "./debugOverlay";
 import { Container, Graphics, Text } from "pixi.js";
 import { emptyGrassGrid, TERRAIN_GEN_VERSION } from "../world/terrain";
 import { drawForestGarnish, drawForestMass, planForestGarnish, planForestMasses, type ForestGarnish, type ForestMass } from "./forestCanopy";
-import { chunkCount, paintTerrainSkirt } from "./terrainTiles";
+import { chunkCount, clearTerrainLayer, paintTerrainSkirt } from "./terrainTiles";
 import { paintLandscape } from "./landscape";
 import { DOZER, FLOOR_Z, ISO_Z } from "../game/constants";
 import { depthKey, screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
@@ -420,7 +420,7 @@ export class WorldRenderer {
     const tKey = `${view.terrain}:${TERRAIN_GEN_VERSION}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.stampRevision}:${town.seed}:${frame.condition}:${town.look}:${frame.tone.key}`;
     if (tKey !== this.terrainKey) {
       this.terrainLayer.visible = view.terrain;
-      for (const child of this.terrainLayer.removeChildren()) child.destroy({ children: true });
+      clearTerrainLayer(this.terrainLayer);
       this.glints = undefined;
       if (view.terrain) {
         paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
