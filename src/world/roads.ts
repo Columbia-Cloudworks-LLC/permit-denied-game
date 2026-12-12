@@ -123,13 +123,17 @@ export function projectPointToPolyline(
 ): { x: number; y: number; elev: number; t: number; dist: number; heading: number; index: number } {
   let best = { x: points[0]!.x, y: points[0]!.y, elev: points[0]!.elev, t: 0, dist: Infinity, heading: 0, index: 0 };
   let walked = 0;
-  const span = Math.max(1e-6, polylineLength(points));
+  let span = 0;
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i]!;
     const b = points[i + 1]!;
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    const segLen = len(dx, dy) || 1e-6;
+    const length = len(dx, dy);
+    span += length;
+    // A duplicate point advances the historic walk by epsilon but adds
+    // nothing to the true span. Preserve both quantities in this one pass.
+    const segLen = length || 1e-6;
     const u = clamp(((x - a.x) * dx + (y - a.y) * dy) / (segLen * segLen), 0, 1);
     const px = a.x + dx * u;
     const py = a.y + dy * u;
@@ -139,7 +143,7 @@ export function projectPointToPolyline(
         x: px,
         y: py,
         elev: lerp(a.elev, b.elev, u),
-        t: (walked + u * segLen) / span,
+        t: walked + u * segLen,
         dist,
         heading: Math.atan2(dy, dx),
         index: i,
@@ -147,6 +151,7 @@ export function projectPointToPolyline(
     }
     walked += segLen;
   }
+  best.t /= Math.max(1e-6, span);
   return best;
 }
 
@@ -357,8 +362,6 @@ export function roadSurfaceAt(
   for (const seg of nearbySegs) {
     if (currentLayer === undefined || seg.layer === currentLayer) consider(seg);
   }
-  if (best.on || currentLayer !== undefined) return best;
-  for (const seg of nearbySegs) consider(seg);
   return best;
 }
 

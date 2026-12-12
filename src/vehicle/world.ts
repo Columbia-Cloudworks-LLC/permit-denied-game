@@ -17,10 +17,10 @@ import { ferryShore, noteFerryHit, stepFerries } from './ferry';
 import { noteRailHit, stepRailCars } from './rail';
 import { vehicleDefinition, VEHICLES } from './definitions';
 import type { VehicleState, VehicleContact } from './types';
+const vehicleIds = new Set(VEHICLES.map(v => v.id));
 export function migrateVehicles(town: Town): void {
-    const ids = new Set(VEHICLES.map(v => v.id));
-    town.props = town.props.filter(p => {
-        if (!ids.has(p.assetId))
+    if (town.props.some(p => vehicleIds.has(p.assetId))) town.props = town.props.filter(p => {
+        if (!vehicleIds.has(p.assetId))
             return true;
         const v = createVehicle(p.assetId, p.x + p.w / 2, p.y + p.d / 2, p.heading, p.variant);
         const def = vehicleDefinition(p.assetId);
@@ -45,25 +45,35 @@ export interface VehicleBox {
     vehicle?: VehicleState;
     prop?: Town['props'][number];
     part?: number;
+    /** Static owners retain their relative position after localized replacement. */
+    owner?: number;
 }
-// Keep the exact part boxes in the collision index even while the chassis is asleep.
-// The first hit changes revision, returning the body to normal deformation and detachment.
+// Sleeping rigid assemblies keep exact posed solids. Articulated and detached
+// parts have additional pose inputs, so always re-evaluate those vehicles.
+const articulated = new Set(VEHICLES.filter(d => d.parts.some(p => p.role === 'trailer')).map(d => d.id));
 const parkedBoxes = new WeakMap<VehicleState, {
-    x: number; y: number; heading: number; elev: number; boxes: VehicleBox[];
+    x: number; y: number; heading: number; elev: number; scale: number; pitch: number; roll: number; steer: number;
+    revision: number; definitionId: string; boxes: VehicleBox[];
 }>();
 export function vehicleBoxes(v: VehicleState): VehicleBox[] {
-    const parked = onDriveway(v);
+    const parked = v.sleeping && !v.autonomous && !articulated.has(v.definitionId) && !v.parts.some(p => p.detached);
     const old = parked && parkedBoxes.get(v);
-    if (old && old.x === v.x && old.y === v.y && old.heading === v.heading && old.elev === v.elev)
+    if (old && old.x === v.x && old.y === v.y && old.heading === v.heading && old.elev === v.elev &&
+        old.revision === v.revision && old.scale === v.scale && old.steer === v.steer &&
+        old.pitch === v.pitch && old.roll === v.roll && old.definitionId === v.definitionId)
         return old.boxes;
     const d = vehicleDefinition(v.definitionId);
-    const boxes = d.parts.flatMap((p, i) => {
-        if (p.role === 'glass' || p.role === 'panel')
-            return [];
+    const boxes: VehicleBox[] = [];
+    for (let i = 0; i < d.parts.length; i++) {
+        const p = d.parts[i]!;
+        if (p.role === 'glass' || p.role === 'panel') continue;
         const q = partPose(v, i), tilt = Math.abs(q.pitch) * q.length / 2 + Math.abs(q.roll) * q.width / 2;
-        return [{ x: q.x, y: q.y, w: q.length, d: q.width, z: Math.max(0, q.z - tilt), h: q.height + tilt * 2, heading: q.heading, vehicle: v, part: i }];
+        boxes.push({ x: q.x, y: q.y, w: q.length, d: q.width, z: Math.max(0, q.z - tilt), h: q.height + tilt * 2, heading: q.heading, vehicle: v, part: i });
+    }
+    if (parked) parkedBoxes.set(v, {
+        x: v.x, y: v.y, heading: v.heading, elev: v.elev, scale: v.scale, pitch: v.pitch, roll: v.roll, steer: v.steer,
+        revision: v.revision, definitionId: v.definitionId, boxes,
     });
-    if (parked) parkedBoxes.set(v, { x: v.x, y: v.y, heading: v.heading, elev: v.elev, boxes });
     return boxes;
 }
 export function boxBounds(b: VehicleBox): {
@@ -148,12 +158,17 @@ export function vehicleLoadBox(town: Town, box: { x: number; y: number; w: numbe
         hitVehicle(v, c);
     }
 }
-export const vehicleStats = { active: 0, sleeping: 0, detached: 0, contacts: 0 };
-const staticCache = new WeakMap<Town, {
-    /** What the hash was built from: site revision, then id, retired and the ground solid counts per building, then id, broken and position per prop. */
-    stamp: unknown[];
+export const vehicleStats = {
+    active: 0, sleeping: 0, detached: 0, contacts: 0,
+    candidates: 0, checks: 0, indexedParts: 0, parkedParts: 0, staticRebuilds: 0, staticUpdates: 0,
+};
+interface FixedWorld {
     hash: SpatialHash<VehicleBox>;
-}>();
+    buildings: (SolidCounts & { building: Town['buildings'][number]; retired?: boolean; boxes: VehicleBox[] })[];
+    props: (VehicleBox | undefined)[];
+    features: Town['features'];
+}
+const staticCache = new WeakMap<Town, FixedWorld>();
 
 interface SolidCounts { revision: number; cells: number; standing: number; stripped: number; fixtures: number }
 const solidCounts = new WeakMap<Town['buildings'][number], SolidCounts>();
@@ -187,29 +202,11 @@ export function buildingSolids(b: Town['buildings'][number]): SolidCounts {
     return memo;
 }
 
-/** Compare the town's solids with a stamp and bring the stamp up to date; false when anything differed. */
-function staticStampCurrent(town: Town, stamp: unknown[]): boolean {
-    let n = 0, same = true;
-    const put = (value: unknown) => {
-        if (stamp[n] !== value) { stamp[n] = value; same = false; }
-        n++;
-    };
-    put(town.siteRevision);
-    put(town.buildings.length);
-    for (const b of town.buildings) {
-        const solids = buildingSolids(b);
-        put(b.id); put(b.retired); put(solids.standing); put(solids.stripped); put(solids.fixtures);
-    }
-    for (const p of town.props) { put(p.id); put(p.broken); put(p.x); put(p.y); }
-    // Rock formations never change after generation, so the feature list's identity covers them.
-    put(town.features);
-    if (stamp.length !== n) { stamp.length = n; same = false; }
-    return same;
-}
 export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEvent[], dt: number, bladeMul = 1, engineMul = 1): number {
     migrateVehicles(town);
     if (town.yard?.loads)
         town.yard.loads = town.yard.loads.filter(l => !dropYardLoad(town, l, dt));
+    vehicleStats.candidates = vehicleStats.checks = vehicleStats.indexedParts = vehicleStats.parkedParts = vehicleStats.staticRebuilds = vehicleStats.staticUpdates = 0;
     const fixed = staticVehicleHash(town);
     let cash = 0;
     vehicleStats.contacts = 0;
@@ -217,32 +214,94 @@ export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePo
     let maxSpeed = Math.hypot(dozer.vx, dozer.vy);
     for (const v of town.vehicles) maxSpeed = Math.max(maxSpeed, Math.hypot(v.vx, v.vy));
     const steps = Math.min(8, Math.max(1, Math.ceil(maxSpeed * dt / .12))), sub = dt / steps;
-    const ctx: SubstepContext = { town, dozer, fixed, particles, events, dynamic: new SpatialHash<VehicleBox>(4), candidates: [], pending: new Map(), solvedPairs: new Set(), sub, bladeMul, engineMul };
+    let dynamic = fleets.get(town);
+    if (!dynamic) fleets.set(town, dynamic = new FleetIndex());
+    const ctx: SubstepContext = { town, dozer, fixed, particles, events, dynamic, candidates: [], nearby: [], hits: [], pending: new Map(), solvedPairs: new Set(), sub, bladeMul, engineMul };
     for (let step = 0; step < steps; step++)
         runSubstep(ctx, particles);
     stepRailCars(town, dt, particles, events);
     stepFerries(town, dt, particles, events);
+    const moving = town.rubble.filter(r => !r.sleeping);
     for (const v of town.vehicles) {
-        hitByRubble(town, v);
+        if (moving.length) hitByRubble(moving, v);
         cash += collectWreckCash(v, events);
     }
-    const budget = { remaining: Math.max(0, DEBRIS.activeCap - town.rubble.filter(r => !r.sleeping).length) };
-    for (const v of town.vehicles)
-        stepDetached(v, dt, budget, (x, y) => terrainHeightAt(town.terrain, x, y) + town.pile.heightAt(x, y));
-    vehicleStats.active = town.vehicles.filter(v => !v.sleeping).length;
+    const budget = { remaining: Math.max(0, DEBRIS.activeCap - moving.length) };
+    const support = (x: number, y: number) => terrainHeightAt(town.terrain, x, y) + town.pile.heightAt(x, y);
+    vehicleStats.active = vehicleStats.detached = 0;
+    for (const v of town.vehicles) {
+        stepDetached(v, dt, budget, support);
+        if (!v.sleeping) vehicleStats.active++;
+        for (const part of v.parts) if (part.detached && !part.sleeping) vehicleStats.detached++;
+    }
     vehicleStats.sleeping = town.vehicles.length - vehicleStats.active;
-    vehicleStats.detached = town.vehicles.reduce((n, v) => n + v.parts.filter(s => s.detached && !s.sleeping).length, 0);
     return cash;
 }
-/** Rebuild the moving-vehicle hash, step every awake vehicle, then apply each one's gathered contacts. */
+const CELL = 4;
+interface Envelope {
+    boxes: VehicleBox[];
+    minX: number; minY: number; maxX: number; maxY: number;
+    order: number;
+}
+
+/** Index whole assemblies, then test their exact part boxes. A detached wheel
+ * can travel arbitrarily far, so a separated vehicle indexes parts individually.
+ * Sleeping entries keep their immutable snapshot until the pose or membership changes.
+ */
+class FleetIndex {
+    readonly grid = new SpatialHash<Envelope>(CELL);
+    private readonly parked = new Map<VehicleState, Envelope>();
+    private readonly moving: Envelope[] = [];
+
+    refresh(vehicles: VehicleState[]): void {
+        for (const body of this.moving) this.remove(body);
+        this.moving.length = 0;
+        for (const body of this.parked.values()) body.order = -1;
+        for (let order = 0; order < vehicles.length; order++) {
+            const v = vehicles[order]!, boxes = vehicleBoxes(v);
+            const old = this.parked.get(v);
+            if (old?.boxes === boxes) {
+                old.order = order;
+                vehicleStats.parkedParts += boxes.length;
+                continue;
+            }
+            if (old) {
+                this.remove(old);
+                this.parked.delete(v);
+            }
+            if (v.sleeping && parkedBoxes.get(v)?.boxes === boxes) {
+                this.parked.set(v, this.add(boxes, order));
+            } else if (v.parts.some(p => p.detached)) {
+                for (const b of boxes) this.moving.push(this.add([b], order));
+            } else this.moving.push(this.add(boxes, order));
+            vehicleStats.indexedParts += boxes.length;
+        }
+        for (const [v, body] of this.parked) if (body.order < 0) {
+            this.remove(body);
+            this.parked.delete(v);
+        }
+    }
+
+    private add(boxes: VehicleBox[], order: number): Envelope {
+        const body = { boxes, minX: 0, minY: 0, maxX: 0, maxY: 0, order };
+        boundBoxes(boxes, body);
+        this.grid.insert(body.minX, body.minY, body.maxX - body.minX, body.maxY - body.minY, body);
+        return body;
+    }
+
+    private remove(body: Envelope): void {
+        this.grid.remove(body.minX, body.minY, body.maxX - body.minX, body.maxY - body.minY, body);
+    }
+}
+
+const fleets = new WeakMap<Town, FleetIndex>();
+
+/** Freeze the pre-integration poses for the whole substep, including sleepers. */
 function runSubstep(ctx: SubstepContext, particles: ParticlePool): void {
     const { town, dozer } = ctx;
-    ctx.dynamic.clear();
-    for (const v of town.vehicles)
-        for (const b of vehicleBoxes(v))
-            insertBox(ctx.dynamic, b);
-    ctx.pending = new Map();
-    ctx.solvedPairs = new Set();
+    ctx.dynamic.refresh(town.vehicles);
+    ctx.pending.clear();
+    ctx.solvedPairs.clear();
     for (const v of town.vehicles)
         if (!dormant(v, dozer))
             stepVehicleSubstep(ctx, v);
@@ -271,24 +330,53 @@ function dropYardLoad(town: Town, l: NonNullable<NonNullable<Town['yard']>['load
     vehicleLoad(town, l.vehicle.x, l.vehicle.y, l.z, d.length, Math.abs(l.vz) * 1.5, 'yard-plate');
     return true;
 }
-const insertBox = (hash: SpatialHash<VehicleBox>, b: VehicleBox) => { const a = boxBounds(b); hash.insert(a.x, a.y, a.w, a.d, b); };
-/** Ground-floor cells, fixtures and standing props, rebuilt only when any of them change. */
+function removeFixed(hash: SpatialHash<VehicleBox>, box: VehicleBox): void {
+    const b = boxBounds(box);
+    hash.remove(b.x, b.y, b.w, b.d, box);
+}
+
+function insertFixed(hash: SpatialHash<VehicleBox>, box: VehicleBox, owner: number, replacing: boolean): void {
+    const b = boxBounds(box);
+    box.owner = owner;
+    const before = replacing ? (other: VehicleBox) => other.owner! > owner : undefined;
+    hash.insert(b.x, b.y, b.w, b.d, box, before);
+}
+
+/** Rebuild on topology edits. Ordinary damage, restoration and movement
+ * replace only the affected owner in the existing hash, in original order. */
 function staticVehicleHash(town: Town): SpatialHash<VehicleBox> {
-    const cached = staticCache.get(town);
-    const stamp = cached?.stamp ?? [];
-    if (staticStampCurrent(town, stamp) && cached)
-        return cached.hash;
-    const fixed = new SpatialHash<VehicleBox>(4);
-    for (const b of town.buildings)
-        if (!b.retired)
-            insertBuildingBoxes(fixed, b);
-    for (const p of town.props)
-        if (!p.broken)
-            insertBox(fixed, { x: p.x + p.w / 2, y: p.y + p.d / 2, w: p.w, d: p.d, z: p.elev, h: 1, heading: p.parcelAligned ? 0 : p.heading, prop: p });
-    for (const box of landformSolids(town.features))
-        insertBox(fixed, box);
-    staticCache.set(town, { stamp, hash: fixed });
-    return fixed;
+    let world = staticCache.get(town);
+    const n = town.buildings.length;
+    const replacing = !!world && world.features === town.features && world.buildings.length === n && world.props.length === town.props.length;
+    if (!world || !replacing) {
+        world = { hash: new SpatialHash<VehicleBox>(4), buildings: [], props: new Array(town.props.length), features: town.features };
+        staticCache.set(town, world);
+        vehicleStats.staticRebuilds++;
+    }
+    const { hash, buildings, props } = world;
+    for (let i = 0; i < n; i++) {
+        const b = town.buildings[i]!, old = buildings[i], solids = buildingSolids(b);
+        if (old?.building === b && old.retired === b.retired && old.standing === solids.standing &&
+            old.stripped === solids.stripped && old.fixtures === solids.fixtures) continue;
+        if (old) for (const box of old.boxes) removeFixed(hash, box);
+        const boxes = b.retired ? [] : buildingBoxes(b);
+        buildings[i] = { ...solids, building: b, retired: b.retired, boxes };
+        for (const box of boxes) insertFixed(hash, box, i, replacing);
+        if (replacing) vehicleStats.staticUpdates++;
+    }
+    for (let i = 0; i < town.props.length; i++) {
+        const p = town.props[i]!, old = props[i];
+        const heading = p.parcelAligned ? 0 : p.heading, x = p.x + p.w / 2, y = p.y + p.d / 2;
+        if (p.broken ? !old : old?.prop === p && old.x === x && old.y === y && old.w === p.w &&
+            old.d === p.d && old.z === p.elev && old.heading === heading) continue;
+        if (old) removeFixed(hash, old);
+        const box = p.broken ? undefined : { x, y, w: p.w, d: p.d, z: p.elev, h: 1, heading, prop: p };
+        props[i] = box;
+        if (box) insertFixed(hash, box, n + i, replacing);
+        if (replacing) vehicleStats.staticUpdates++;
+    }
+    if (!replacing) for (const box of landformSolids(town.features)) insertFixed(hash, box, n + props.length, false);
+    return hash;
 }
 /**
  * Mesas, buttes and outcrops as static solids: one box per run of rock cells along a row, so
@@ -314,15 +402,17 @@ export function landformSolids(features: Town['features']): VehicleBox[] {
     }
     return boxes;
 }
-function insertBuildingBoxes(fixed: SpatialHash<VehicleBox>, b: Town['buildings'][number]): void {
+function buildingBoxes(b: Town['buildings'][number]): VehicleBox[] {
+    const boxes: VehicleBox[] = [];
     for (const c of b.cells)
         if (c.floor === 0 && c.hp > 0) {
             const q = cellWorldBox(b, c);
-            insertBox(fixed, { x: q.x + q.w / 2, y: q.y + q.d / 2, w: q.w, d: q.d, z: 0, h: 2, heading: 0 });
+            boxes.push({ x: q.x + q.w / 2, y: q.y + q.d / 2, w: q.w, d: q.d, z: 0, h: 2, heading: 0 });
         }
     for (const f of b.fixtures)
         if (!f.broken && f.floor === 0)
-            insertBox(fixed, { x: f.x + f.w / 2, y: f.y + f.d / 2, w: f.w, d: f.d, z: 0, h: f.h, heading: 0 });
+            boxes.push({ x: f.x + f.w / 2, y: f.y + f.d / 2, w: f.w, d: f.d, z: 0, h: f.h, heading: 0 });
+    return boxes;
 }
 /** Parked vehicles far from the dozer, with no loose parts in motion, skip the substep. */
 function dormant(v: VehicleState, dozer: Dozer): boolean {
@@ -334,7 +424,9 @@ interface SubstepContext {
     events: WorldEvent[];
     dozer: Dozer;
     fixed: SpatialHash<VehicleBox>;
-    dynamic: SpatialHash<VehicleBox>;
+    dynamic: FleetIndex;
+    nearby: Envelope[];
+    hits: { b: VehicleBox; hit: NonNullable<ReturnType<typeof boxContact>>; x: number; y: number; order: number }[];
     /** Shared query buffer. */
     candidates: VehicleBox[];
     /** Contacts gathered per vehicle this substep, applied together at its end. */
@@ -357,7 +449,10 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
     const { town, sub } = ctx;
     const d = vehicleDefinition(v.definitionId);
     const prevX = v.x, prevY = v.y;
-    stepVehicle(v, sub, v.autonomous && obstacleAhead(ctx, v, d));
+    // The waypoint follower alone consumes this nose probe. Through traffic
+    // and police already have direct controls from the driver's path check.
+    const followsRoute = v.autonomous && !v.control && v.waypoints.length > 0;
+    stepVehicle(v, sub, followsRoute && obstacleAhead(ctx, v, d));
     if (v.afloat) {
       // A hull belongs on the water: adrift it is stopped at the shore, moored it does not move at all.
       if (!v.afloat.moored && town.surface && !town.frozen) ferryShore(town.surface, v, prevX, prevY);
@@ -369,12 +464,25 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
       if (resolved.blocked) { v.vx *= 0.2; v.vy *= 0.2; }
     }
     settleOnGround(town, v, d, sub);
-    for (const a of vehicleBoxes(v)) {
+    const boxes = vehicleBoxes(v);
+    const split = v.parts.some(p => p.detached);
+    if (!split) {
+        const all = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+        boundBoxes(boxes, all);
+        ctx.dynamic.grid.query(all.minX, all.minY, all.maxX - all.minX, all.maxY - all.minY, ctx.nearby);
+    }
+    for (const a of boxes) {
         const bounds = boxBounds(a);
         solidContacts(ctx, v, a, bounds);
+        if (split) ctx.dynamic.grid.query(bounds.x, bounds.y, bounds.w, bounds.d, ctx.nearby);
         vehicleContacts(ctx, v, a, bounds);
-        dozerContact(ctx, v, a);
-        bladeContacts(ctx, v, a);
+        // Test each part (including a distant loose wheel) against the current
+        // dozer position. Another contact can move the dozer mid-substep.
+        const reach = DOZER.bladeReach + DOZER.bladeDepth + DOZER.bladeHalf * (ctx.dozer.bladeWidthMul ?? 1) + .16;
+        if (Math.abs(a.x - ctx.dozer.x) <= bounds.w / 2 + reach && Math.abs(a.y - ctx.dozer.y) <= bounds.d / 2 + reach) {
+            dozerContact(ctx, v, a);
+            bladeContacts(ctx, v, a);
+        }
     }
     v.x = clamp(v.x, town.minX + d.width, town.maxX - d.width);
     v.y = clamp(v.y, town.minY + d.width, town.maxY - d.width);
@@ -385,10 +493,9 @@ function obstacleAhead(ctx: SubstepContext, v: VehicleState, d: ReturnType<typeo
     const nose = { x: v.x + Math.cos(v.heading) * (d.length / 2 + .7), y: v.y + Math.sin(v.heading) * (d.length / 2 + .7), w: .6, d: d.width, z: v.elev, h: 1, heading: v.heading };
     const ahead = boxBounds(nose);
     ctx.fixed.query(ahead.x, ahead.y, ahead.w, ahead.d, candidates);
-    let obstacle = candidates.some(b => boxContact(nose, b));
-    ctx.dynamic.query(ahead.x, ahead.y, ahead.w, ahead.d, candidates);
-    obstacle ||= candidates.some(b => b.vehicle !== v && boxContact(nose, b) !== undefined);
-    return obstacle;
+    if (candidates.some(b => boxContact(nose, b))) return true;
+    ctx.dynamic.grid.query(ahead.x, ahead.y, ahead.w, ahead.d, ctx.nearby);
+    return ctx.nearby.some(body => body.boxes.some(b => b.vehicle !== v && boxContact(nose, b) !== undefined));
 }
 /** Ride the road or terrain, sink into rubble up to ground clearance, and drag through the excess. */
 function settleOnGround(town: Town, v: VehicleState, d: ReturnType<typeof vehicleDefinition>, sub: number): void {
@@ -405,9 +512,8 @@ function solidContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox, boun
     if (v.afloat?.moored) return;
     ctx.fixed.query(bounds.x, bounds.y, bounds.w, bounds.d, ctx.candidates);
     for (const b of ctx.candidates) {
-        const hit = boxContact(a, b);
-        if (!hit)
-            continue;
+        const hit = candidateContact(a, b);
+        if (!hit) continue;
         vehicleStats.contacts++;
         // The hash lives for all substeps. A panel broken by the nose must
         // immediately stop blocking the rear axle and the next car in line.
@@ -441,17 +547,36 @@ function solidContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox, boun
         queueContact(ctx, v, { x: a.x + hit.nx * a.w * .4, y: a.y + hit.ny * a.d * .4, z: a.z + a.h * .5, nx: -hit.nx, ny: -hit.ny, nz: 0, impulse, source: 'solid' });
     }
 }
+function candidateContact(a: VehicleBox, b: VehicleBox) {
+    vehicleStats.candidates++;
+    const reach = (a.w + a.d + b.w + b.d) * .5;
+    if (Math.abs(b.x - a.x) > reach || Math.abs(b.y - a.y) > reach) return;
+    vehicleStats.checks++;
+    return boxContact(a, b);
+}
+
 function vehicleContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox, bounds: ReturnType<typeof boxBounds>): void {
-    ctx.dynamic.query(bounds.x, bounds.y, bounds.w, bounds.d, ctx.candidates);
-    for (const b of ctx.candidates) {
+    const { nearby, hits } = ctx;
+    hits.length = 0;
+    for (const body of nearby) {
+        if (body.boxes[0]!.vehicle === v || body.minX > bounds.x + bounds.w || body.maxX < bounds.x ||
+            body.minY > bounds.y + bounds.d || body.maxY < bounds.y) continue;
+        for (const b of body.boxes) {
+            const hit = candidateContact(a, b);
+            if (!hit) continue;
+            // Reproduce the original per-part hash order: first shared cell
+            // (row, column), then vehicle and part in insertion order.
+            const box = boxBounds(b);
+            const x = Math.floor(Math.max(bounds.x, box.x) / CELL);
+            const y = Math.floor(Math.max(bounds.y, box.y) / CELL);
+            hits.push({ b, hit, x, y, order: body.order });
+        }
+    }
+    if (hits.length > 1) hits.sort((p, q) => p.y - q.y || p.x - q.x || p.order - q.order || p.b.part! - q.b.part!);
+    for (const { b, hit } of hits) {
         const other = b.vehicle!;
-        if (other === v)
-            continue;
         const pair = v.id < other.id ? `${v.id}:${a.part}/${other.id}:${b.part}` : `${other.id}:${b.part}/${v.id}:${a.part}`;
         if (ctx.solvedPairs.has(pair)) continue;
-        const hit = boxContact(a, b);
-        if (!hit)
-            continue;
         ctx.solvedPairs.add(pair);
         vehicleStats.contacts++;
         collideVehicles(ctx, v, a, other, b, hit);
@@ -558,13 +683,11 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
     }
 }
 /** Moving debris strikes the first part it touches and bounces off it. */
-function hitByRubble(town: Town, v: VehicleState): void {
+function hitByRubble(moving: Town['rubble'], v: VehicleState): void {
     // Part boxes are costly to pose, so they are built once and again only after a hit deforms the vehicle.
     let boxes: VehicleBox[] | undefined;
     const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-    for (const r of town.rubble) {
-        if (r.sleeping)
-            continue;
+    for (const r of moving) {
         boxes ??= boundBoxes(vehicleBoxes(v), bounds);
         // A body's corners reach at most half its diagonal from its centre.
         const reach = Math.hypot(r.w, r.d) * .5 + .01;

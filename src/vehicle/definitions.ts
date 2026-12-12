@@ -371,7 +371,11 @@ export const VEHICLES = Object.entries(sources).sort(([a], [b]) => a.localeCompa
         throw new Error(`${path}: ${String(e)}`);
     }
 });
-if (new Set(VEHICLES.map(d => d.id)).size !== VEHICLES.length)
+const byId = new Map(VEHICLES.map(d => [d.id, d]));
+if (byId.size !== VEHICLES.length)
     throw new Error('Duplicate vehicle definition ID');
-export function vehicleDefinition(id: string): VehicleDefinition { const d = VEHICLES.find(d => d.id === id); if (!d)
-    throw new Error(`Unknown vehicle ${id}`); return d; }
+export function vehicleDefinition(id: string): VehicleDefinition {
+    const d = byId.get(id);
+    if (!d) throw new Error(`Unknown vehicle ${id}`);
+    return d;
+}

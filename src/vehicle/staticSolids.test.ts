@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
 import { ParticlePool } from "../fx/particles";
 import { applyCellDamage, createBuildingFromArchetype } from "../structure/building";
-import { buildingSolids, landformSolids, stepVehicleWorld } from "./world";
+import { SIM_DT } from "../game/constants";
+import { stepWorld } from "../sim/worldSim";
+import { buildingSolids, landformSolids, stepVehicleWorld, vehicleStats } from "./world";
 import { describe } from "vitest";
 import { campaignLevelById } from "../game/campaign";
 import { BIOME_PROFILES } from "../world/biomes";
@@ -9,7 +11,7 @@ import { spawnAsset } from "../world/catalog";
 import { CLIMATES } from "../world/climate";
 import { createTown } from "../world/town";
 import type { MesaFeature } from "../world/terrainFeatures";
-import { createDozer } from "./dozer";
+import { bladePoints, createDozer } from "./dozer";
 import { createVehicle } from "./runtime";
 
 it("counts a column whose cladding is stripped, so vehicles stop hitting the old wall-sized box", () => {
@@ -25,6 +27,36 @@ it("counts a column whose cladding is stripped, so vehicles stop hitting the old
   // Destroying the stripped column moves the standing count instead.
   applyCellDamage(b, column, 999, 0, 1, new ParticlePool(), []);
   expect(buildingSolids(b).standing).toBe(before.standing - 1);
+});
+
+it("keeps collision current through local breaks, movement and same-length replacements", () => {
+  const t = createTown();
+  t.buildings = []; t.vehicles = []; t.roadCar = null;
+  const particles = new ParticlePool(), d = createDozer(12, 12, 0);
+  const tick = () => stepWorld(t, d, particles, SIM_DT);
+  const p = spawnAsset("traffic-barrel", 28, 20);
+  t.props = [p];
+  tick();
+  p.broken = true;
+  expect(tick().metrics.collisionRebuilds).toBe(0);
+  expect(vehicleStats.staticRebuilds).toBe(0);
+  expect(vehicleStats.staticUpdates).toBe(1);
+  const at = bladePoints(d)[2]!;
+  p.broken = false;
+  p.x = at.x - p.w / 2;
+  p.y = at.y - p.d / 2;
+  tick();
+  expect(p.hp).toBeLessThan(p.maxHp);
+  const oldHp = p.hp;
+  p.x += 9;
+  tick();
+  expect(p.hp).toBe(oldHp);
+  const replacement = spawnAsset("traffic-barrel", at.x - p.w / 2, at.y - p.d / 2);
+  t.props[0] = replacement;
+  tick();
+  expect(replacement.hp).toBeLessThan(replacement.maxHp);
+  expect(vehicleStats.staticRebuilds).toBe(0);
+  expect(vehicleStats.staticUpdates).toBe(1);
 });
 
 describe("landform solids", () => {

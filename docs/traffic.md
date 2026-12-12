@@ -14,7 +14,7 @@ An exit is any public road end within 1.5 units of the bounds (`edgeExitNodes`).
 - **Speed:** `CRUISE` by road class, scaled up from posted limits so a car outruns the 8.6 u/s dozer (residential 9.5, rural 12, arterial 12.5). Cars slow for bends ahead and stay slow until they are square in their lane again.
 - **Routing:** Dijkstra over lane links. Costs are travel seconds plus penalties for U-turns, driveways, lanes blocked by rubble, wrecks or props (refreshed once a second), and lanes passing within 7 units of something the driver had to turn back from in the last 8 s.
 - **Line through a turn:** lanes meet at the middle of a junction, which would make every turn a hook. `setPath` drops two lane points each side of a turn so the route is a corner a car can follow, and moves every point up to 0.3 units toward the car's own kerb, because lanes sit close to the centre line.
-- **Following:** `pathGap` walks the path ahead against every vehicle, the dozer and on-road props. The car holds a speed it could stop from if the one ahead braked hard, and settles at a time gap behind moving traffic. A car coming the other way counts only if the two would touch. A car off its line (coming out of a turn) is tested along the ground it will actually sweep.
+- **Following:** `pathGap` checks nearby vehicles, the dozer and on-road props against the path ahead. The car holds a speed it could stop from if the one ahead braked hard, and settles at a time gap behind moving traffic. A car coming the other way counts only if the two would touch. A car off its line (coming out of a turn) is tested along the ground it will actually sweep.
 - **Junctions:** three or more roads meeting form a junction. Junction nodes within 6 units share one set of claims. A car claims the junction when no claim's line across it comes within 1.2 units of its own, so opposing through traffic and turns that never meet go together; cars following in from the same road join for up to 5 s, then the side road gets its turn. A car standing in the junction without a claim closes only the lines that run over it.
 - **Keeping junctions clear:** a car takes a junction only if it can drive out the far side: a stopped queue beyond it means waiting at the line. Junctions too close together to stop between are claimed as one. A car stopped short of a junction gives its claim up, and a claim ends as soon as the car is out of the box.
 - **Lock-ups:** two cars each in the other's way: the older eases past at once and the newer waits, then backs off. Cars stopped nose to nose from opposite directions (a narrow road, a junction mouth) both squeeze by. Ten seconds stuck behind traffic also eases past. A car pressing forward without moving reverses briefly and replans. Only after four back-offs against a head-on car does a driver turn around.
@@ -33,6 +33,48 @@ An exit is any public road end within 1.5 units of the bounds (`edgeExitNodes`).
 - **Hits:** the cruiser's nose is tested against the dozer's full footprint, blade included. Any touch ends the charge and sends the cruiser back to reverse. A collision with more than 2 u/s closing speed counts as one hit, from the cruiser ramming, the dozer ramming, or the blade at speed. Each hit folds the cruiser's nose in by a third; three wreck it (`wreckAfterHits`) and pay its bounty.
 - **Ram cost to the dozer:** heat `10 + 1.1·force` and track `7 + 0.8·force`, with force capped at 12. Both cool quickly, so one cruiser stings and two at once hurt. The dozer also takes a small velocity jolt.
 - **Push resistance:** the dozer's push mass is `8 × hit × (blade down ? hit : 1) × (1 + 0.5·speed/max)`, where `hit` is 1, or JATO's ×5 during a burn, (`dozerPushMass` in `vehicle/world.ts`). It decides how much each side gives in any dozer-vehicle contact, so the 5-mass cruiser shoves harder than a 2-mass sedan unless the dozer is under JATO, blade down, or moving. A crushed wreck counts for up to 3.5× its mass (`pushMass`), so the flattened cruiser is the hardest thing on the road to move.
+
+## Measuring capacity
+
+Each fixed decision step takes a snapshot of the vehicle, dozer and road-prop
+obstacles. Below 96 obstacles a short array scan rejects distant centres before
+the exact distance test. Larger snapshots query a 16-unit grid and restore
+snapshot order for ties. The current and predicted dozer boxes remain separate.
+The pass manoeuvre still considers distant oncoming traffic. Moving the camera
+has no effect on decisions.
+
+For a repeatable Node-only cost breakdown run the following from the game root
+with dependencies installed. The JSON goes to stdout unless `OUT` names a file.
+
+```sh
+OUT=/tmp/vehicle-cost.json npx vite-node scripts/perf/vehicle-cost.ts
+```
+
+The fixture uses Minnesota county 6, seed 72531141, summer and clear skies.
+Its four road exits support real traffic. Some authored downtown maps have
+no eligible edge exits and create no traffic state. Each case starts a fresh
+town, seeds civilian drivers through `createTraffic`, then attaches authority.
+It measures 1×, 1.5×, 2×, 3× and 4× the usual cap of 28. The final case adds
+350 household cars on a synthetic grid at 1×. That grid can obstruct roads,
+so use it to study contact and wake-up cost separately from traffic flow.
+
+After 150 warm-up steps, each case measures 900 fixed steps. The machine
+drives forward for four seconds and reverses for six in a loop. The fixture
+times `stepTraffic` and `stepVehicleWorld` separately in milliseconds. The
+`stat` array also includes traffic settlement. Rendering, later authority
+waves and the rest of the world step are excluded. These are CPU timings.
+Use the browser lab to measure frame pacing.
+
+Compare the sampled SHA-256 `hash` across revisions before comparing time.
+It covers the machine, cash, contact and event counts, ordered vehicle identity,
+motion, compaction, revision, status and selected driver state, structural
+revisions, broken props and rubble counts once per simulated second and at
+the end. Every 30 measured steps the fixture samples operational civilians.
+`civ` and `moving` are average populations, with `moving` requiring speed
+above 0.5 world units per second. `speed` averages all those civilians,
+including stopped cars. `stalled` averages those with `stuckT` above five
+seconds. `unique` counts distinct observed civilians and does not imply
+completed trips. Keep default density independent of the stress multipliers.
 
 ## Tests
 

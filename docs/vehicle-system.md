@@ -83,6 +83,38 @@ rewards are retained.
   retain their shape and can wake when hit. Detached parts stay owned by their
   source bay after leaving it; restoring that bay removes its entire old instance.
 
+## Collision ownership
+
+`FleetIndex` in `vehicle/world.ts` belongs to one town via a weak key. Each motion
+substep freezes the starting part poses. Rigid assemblies occupy one spatial
+envelope each. Detached parts use separate entries so a rolling wheel never
+expands a chassis query across the map. Sleeping rigid bodies retain their
+entries until a pose, revision or membership change. Keep part changes coupled
+to `VehicleState.revision`. Articulated and separated assemblies always refresh.
+
+The envelope only rejects distant candidates. Exact oriented boxes, deck
+heights and the existing solver determine contact. Simultaneous hits resolve
+in the original first-shared grid cell order, then vehicle and part order.
+Impact still wakes a parked vehicle regardless of the camera. The waypoint
+follower uses its own nose probe. Drivers with direct controls already check
+the swept path before integration.
+
+The dozer and vehicle static hashes preserve their distinct floor and fixture
+rules. Street edits replace changed prop slots. A broken prop becomes inert
+in the dozer grid immediately and leaves the vehicle grid on the next fixed
+world sync. A new break during vehicle integration already stops blocking
+subsequent body contacts in the same substep. Building damage replaces the
+affected owner's ground geometry. Call `invalidateWorldCollision()` after
+editor topology changes. Replacing a town releases its cached indexes.
+
+`vehicleStats` resets on each call to `stepVehicleWorld`. `indexedParts` counts
+part boxes in newly indexed assemblies, `parkedParts` counts boxes reused over
+all substeps, and `staticRebuilds` and `staticUpdates` distinguish complete
+vehicle static grid builds from local owner changes. `candidates` counts
+vehicle-versus-solid and vehicle-versus-vehicle part pairs reaching the
+coarse distance test. `checks` counts those passed to the height and oriented
+box test. Neither count includes blade, dozer, route-probe or rubble checks.
+
 ## Crushing
 
 A crushable vehicle keeps one `Compaction` record instead of per-part damage
