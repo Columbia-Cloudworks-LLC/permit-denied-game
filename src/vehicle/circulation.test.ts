@@ -137,3 +137,63 @@ describe('civilian circulation', () => {
     expect(state.queues.size + state.junctions.size).toBe(0);
   });
 });
+
+/** Exercise the actual decision step with the lead cars held at their stop lines.
+ * Limit each admission to two gateways to specify the desired through movement. */
+function crossroads() {
+  const town = createTown({ populate: t => t, seed: 82 });
+  const b = new RoadBuilder(), centre = b.node(50, 50);
+  const ends = [b.node(0, 50), b.node(100, 50), b.node(50, 0), b.node(50, 100)];
+  for (const end of ends) b.segment(end, centre, linePoints(end, centre), { roadClass: 'arterial', width: 5 });
+  Object.assign(town, { network: b.finish(), maxX: 100, maxY: 100 });
+  const state = town.traffic = createTraffic(town, { civilians: 0, city: false })!;
+  const all = state.exits;
+  const dozer = createDozer(12, 12, 0);
+  const step = () => stepTraffic(town, dozer, SIM_DT);
+  const enter = (from: number) => {
+    const start = ends[from]!, end = ends[from ^ 1]!;
+    const at = (node: RoadNode) => all.find(e => node.x === e.x && node.y === e.y)!;
+    state.exits = [at(start), at(end)];
+    Object.assign(dozer, { x: end.x + 9, y: end.y + 9 });
+    state.config.civilians++;
+    state.spawnT = 0;
+    step();
+    state.spawnT = Infinity;
+    state.exits = all;
+    const v = town.vehicles.at(-1)!, a = v.traffic!;
+    const i = a.path.findIndex(p => Math.hypot(p.x - 50, p.y - 50) < 4.5);
+    Object.assign(v, { x: a.path[i]!.x, y: a.path[i]!.y, vx: 0, vy: 0 });
+    a.pathIndex = i;
+    return v;
+  };
+  const owners = () => state.junctions.get(centre.id)?.map(h => h.id) ?? [];
+  return { enter, owners, step, town, state };
+}
+
+describe('intersection right of way', () => {
+  it('admits opposing nonconflicting lanes together', () => {
+    const { enter, owners, step } = crossroads();
+    const eastbound = enter(0), westbound = enter(1);
+    step();
+    expect(owners()).toEqual([eastbound.id, westbound.id]);
+  });
+
+  it('interrupts a platoon for a waiting side road once the first car clears', () => {
+    const { enter, owners, step, town, state } = crossroads();
+    const leader = enter(0), crossing = enter(2);
+    for (let i = 0; i < 80; i++) step();
+    expect(owners()).toEqual([leader.id]);
+    expect(state.queues.has(crossing.id)).toBe(true);
+    const next = enter(0);
+    // The main street gets first call every tick. Only the older claim should win.
+    town.vehicles = [next, crossing];
+    step();
+    expect(owners()).toEqual([crossing.id]);
+    expect(next.control!.speed).toBe(0);
+    expect(crossing.control!.speed).toBeGreaterThan(0);
+    town.vehicles = [next];
+    step();
+    expect(owners()).toEqual([next.id]);
+    expect(state.queues.size).toBe(0);
+  });
+});
