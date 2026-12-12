@@ -1,5 +1,7 @@
 import { BufferImageSource, Container, Graphics, Mesh, MeshGeometry, Texture } from "pixi.js";
-import { SURFACE_ID as ID, SURFACE_FROM_ID, type SurfaceGrid, type TerrainSurface } from "../world/terrain";
+import type { GroundPatch } from "../structure/types";
+import { shade } from "./palette";
+import { groundPatchContains, SURFACE_ID as ID, SURFACE_FROM_ID, type SurfaceGrid, type TerrainSurface } from "../world/terrain";
 import { worldToScreen } from "../world/iso";
 import type { GroundCondition } from "../world/groundCondition";
 import type { SeasonId } from "../world/season";
@@ -32,7 +34,7 @@ function noise(x: number, y: number): number {
 
 // A bank mask interpolated independently of the ground pigments keeps
 // shallow water bright even beside dark soil. The shore stays within a cell.
-export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone) {
+export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[] = []) {
   const { cols, rows, surface, ox, oy } = grid;
   const scale = Math.min(7, Math.floor(2048 / Math.max(cols, rows)));
   const width = cols * scale, height = rows * scale;
@@ -53,8 +55,30 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
       else if (tone.island) color = 0x489245;
       else if (season === "autumn") color = 0x989045;
       else if (season === "spring") color = 0x80a74c;
+      else if (tone.lush) color = id === ID.grass ? 0x57833d : 0x718a41;
     } else if (id === ID.dirt && (tone.arid || tone.island)) color = tone.soil.verge;
+    if (!snow && id === ID["wet-edge"] && !tone.arid) {
+      const wet = noise((ox + i % cols) * 0.26, (oy + Math.floor(i / cols)) * 0.26);
+      color = wet < 0.36 ? 0x80613e : season === "autumn" ? 0x777338 : 0x477038;
+    }
     pigment[i] = color;
+  }
+  // Tint stamped cells inside each clipped yard before the same warped interpolation
+  // as the surrounding ground. Roads, drives and beds retain their exact polygons above.
+  if (!snow) for (const patch of patches) {
+    if (!patch.parcel || patch.cover !== "grass") continue;
+    const turf = season === "autumn" ? 0x87843e : season === "spring" ? 0x73a54a :
+      tone.island ? 0x40893e : tone.arid ? tone.soil.verge : 0x568039;
+    const tint = shade(turf, 0.91 + (patch.seed % 9) * 0.022);
+    const right = Math.min(cols, Math.ceil(patch.x + patch.w - ox));
+    const bottom = Math.min(rows, Math.ceil(patch.y + patch.d - oy));
+    for (let y = Math.max(0, Math.floor(patch.y - oy)); y < bottom; y++) {
+      for (let x = Math.max(0, Math.floor(patch.x - ox)); x < right; x++) {
+        const i = y * cols + x;
+        if (surface[i] !== ID.developed || !groundPatchContains(patch, ox + x + 0.5, oy + y + 0.5)) continue;
+        pigment[i] = tint;
+      }
+    }
   }
   // Two sweeps, no flood queue or per-pixel neighbourhood searches.
   for (const step of [1, -1]) {
@@ -78,13 +102,14 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
       const c = a + (Math.floor(v) < rows - 1 ? cols : 0), d = c + b - a;
       const fx = u % 1, fy = v % 1;
       const dist = mix(mix(depth[a]!, depth[b]!, fx), mix(depth[c]!, depth[d]!, fx), fy);
-      const variation = broad * 39 + fine * 19 + fleck * 11;
+      const variation = broad * 39 + fine * 19 + fleck * 16;
       if (dist > 0.48 && !tone.frozen) {
         const t = Math.min(1, (dist - 0.48) / 3.8);
-        const light = broad * 16 + fine * 6 + fleck * 3 + (dist < 0.66 ? 24 : 0);
-        data[k++] = mix(99, 29, Math.sqrt(t)) + light;
-        data[k++] = mix(tone.island ? 216 : 168, tone.island ? 127 : 93, t) + light;
-        data[k++] = mix(tone.island ? 201 : 151, 128, t) + light;
+        const light = broad * 16 + fine * 6 + fleck * 3;
+        const silt = (1 - t) * (broad + 0.5);
+        data[k++] = mix(tone.island ? 99 : 94 + 28 * silt, 32, Math.sqrt(t)) + light;
+        data[k++] = mix(tone.island ? 216 : tone.arid ? 124 : 139, tone.island ? 127 : 86, t) + light;
+        data[k++] = mix(tone.island ? 201 : 126 - 35 * silt, tone.island ? 128 : 115, t) + light;
       } else {
         for (let shift = 16; shift >= 0; shift -= 8) {
           const channel = mix(mix(pigment[a]! >> shift & 255, pigment[b]! >> shift & 255, fx),
@@ -99,8 +124,8 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
   return { data, width, height, depth };
 }
 
-export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, urban = false) {
-  const { data, width, height, depth } = landscapePixels(grid, condition, season, tone);
+export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[], urban = false) {
+  const { data, width, height, depth } = landscapePixels(grid, condition, season, tone, patches);
   const texture = new Texture({ source: new BufferImageSource({
     format: "rgba8unorm", resource: new Uint8Array(data.buffer), width, height, scaleMode: "linear",
   }) });
@@ -127,16 +152,18 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
   for (let i = 0; i < surface.length; i++) {
     const x = ox + i % cols, y = oy + Math.floor(i / cols);
     const r = hash(x, y), s = hash(y, x + 27);
-    if (r > density * 0.28) continue;
     const id = surface[i]!;
-    const p = worldToScreen(x + 0.28 + s * 0.44, y + 0.36 + r);
+    const margin = !urban && !tone.frozen && (id === ID["wet-edge"] || depth[i] === 1);
+    const colony = margin && noise(x * 0.26, y * 0.26) > 0.53;
+    if (r > density * (margin ? colony ? 0.88 : 0.055 : 0.28)) continue;
+    const p = worldToScreen(x + 0.28 + s * 0.44, y + 0.31 + r * 0.43);
     const mark = (dx: number, dy: number, w: number, h: number, color: number, alpha: number) =>
       ground.ellipse(p.x + dx, p.y + dy, w, h).fill({ color, alpha });
     if (depth[i] && tone.frozen) {
       if (s < 0.36) ground.poly([p.x - 6, p.y - 2, p.x, p.y, p.x + 4, p.y - 1,
         p.x + 1, p.y + 1, p.x + 3, p.y + 4, p.x - 1, p.y + 1]).fill({ color: ICE_CRACK, alpha: 0.55 });
     } else if (depth[i]) {
-      if (!urban && depth[i] === 1 && !tone.arid && !tone.island && s < 0.43 && season !== "winter") {
+      if (colony && depth[i] === 1 && !tone.arid && !tone.island && s < 0.59 && season !== "winter") {
         mark(0, 1, 5, 2, 0x204e46, 0.58);
         mark(0, 0, 4, 1.8, 0x90b74d, 1);
         mark(5, 2, 2.6, 1.3, 0x608638, 1);
@@ -152,11 +179,14 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
       const stone = (bank && urban) || tone.arid || id === ID.dirt || s < 0.22;
       mark(0, 1, 5, 2, 0x302a18, 0.25);
       for (let j = -1; j <= 1; j++) {
-        const h = (bank ? 12 : 5) * (0.6 + hash(x + j, y));
+        const h = (bank ? 16 : 5) * (0.6 + hash(x + j, y));
         if (stone) mark(j * 3, j % 2, j ? 1.6 : 3, j ? 1 : 2, j ? 0x716248 : 0xb7aa87, 0.84);
         else {
           ground.poly([p.x - 1, p.y, p.x + j * 4, p.y - h, p.x + 1, p.y]).fill(j ? 0x53612a : 0xa5b748);
-          if (bank && !j) mark(0, -h, 1, 2.5, 0x704528, 1);
+          if (bank && colony && j) {
+            ground.poly([p.x + j * 3, p.y, p.x + j * 7, p.y - h * 0.7, p.x + j * 5, p.y]).fill(0x819539);
+          }
+          if (bank && !j && s > 0.48) mark(0, -h, 1.4, 3, 0x704528, 1);
           else if (!bank && s > 0.83 && season !== "winter") mark(j * 4, -h, 1.2, 1, season === "autumn" ? 0xe68a37 : 0xffe3a2, 1);
         }
       }

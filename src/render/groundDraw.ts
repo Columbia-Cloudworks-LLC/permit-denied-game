@@ -40,7 +40,8 @@ export function drawCollapsedSite(g: Graphics, site: CollapsedSite): void {
 export function drawCover(g: Graphics, patch: GroundPatch, condition: GroundCondition, season: SeasonId = "summer", tone?: GroundTone): void {
   const base = coverColor(patch.cover, condition, season, tone);
   const lawn = patch.parcel && patch.cover === "grass" && condition !== "snow";
-  drawCoverFill(g, patch, lawn ? shade(base, 0.91 + (patch.seed % 9) * 0.024) : base);
+  // The terrain pass blends lawns into the verge. Keep hard covers and parcel details crisp.
+  if (!lawn || !tone) drawCoverFill(g, patch, base);
   if (patch.cover.startsWith("field-")) {
     drawFieldRows(g, patch, condition, season);
     return;
@@ -406,9 +407,9 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
     if (turf && style < 13) {
       const n = 8 + (style % 4) * 2;
       for (let i = 1; i < n; i += 2) {
-        const offset = i / n - 0.5, alpha = 0.042 + (style % 3) * 0.018;
-        if (style % 2) paint(offset * w, 0, w / n, d * 0.97, 0xe5e69c, alpha);
-        else paint(0, offset * d, w * 0.97, d / n, 0xe5e69c, alpha);
+        const offset = i / n - 0.5, alpha = 0.032 + (style % 3) * 0.014;
+        if (style % 2) paint(offset * w, 0, w / n, d * 0.88, 0xe5e69c, alpha);
+        else paint(0, offset * d, w * 0.88, d / n, 0xe5e69c, alpha);
       }
     } else if (turf && style > 21) {
       for (let i = 0; i < 9; i++) {

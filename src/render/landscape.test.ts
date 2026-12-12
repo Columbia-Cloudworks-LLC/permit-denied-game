@@ -39,4 +39,37 @@ describe("cached landscape", () => {
     grid.irrigated = new Uint8Array([1]);
     expect(landscapePixels(grid, "clear", "summer", dry).data).not.toEqual(bare.data);
   });
+
+  it("tints clipped turf without replacing adjacent paving, water or snow", () => {
+    const grid = emptyGrassGrid(0, 0, 8, 4);
+    grid.surface.fill(SURFACE_ID.developed);
+    grid.surface[0] = SURFACE_ID.water;
+    const yard = {
+      x: 0, y: 0, w: 8, d: 4, heading: 0, z: 0, seed: 8, cover: "grass",
+      parcel: { heading: 0, family: false },
+      poly: [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }, { x: 0, y: 4 }],
+    } as const;
+    const patch = { ...yard, poly: [...yard.poly] };
+    const base = landscapePixels(grid, "clear", "summer", tone);
+    const lawn = landscapePixels(grid, "clear", "summer", tone, [patch]);
+    const pixel = (image: typeof base, x: number) => {
+      const i = Math.floor((x + 0.5) * image.width / grid.cols) * 4;
+      return image.data.slice(i, i + 3);
+    };
+    expect(pixel(lawn, 0)).toEqual(pixel(base, 0));
+    expect(pixel(lawn, 2)).not.toEqual(pixel(base, 2));
+    expect(pixel(lawn, 6)).toEqual(pixel(base, 6));
+    expect(landscapePixels(grid, "snow", "winter", tone, [patch]).data)
+      .toEqual(landscapePixels(grid, "snow", "winter", tone).data);
+  });
+
+  it("reserves bright shallows for islands", () => {
+    const grid = emptyGrassGrid(0, 0, 4, 1);
+    grid.surface.fill(SURFACE_ID.water, 1);
+    const inland = landscapePixels(grid, "clear", "summer", tone);
+    const reef = landscapePixels(grid, "clear", "summer", { ...tone, island: true });
+    const green = inland.width + 1;
+    expect(reef.data[green]!).toBeGreaterThan(inland.data[green]! + 40);
+    expect(reef.depth).toEqual(inland.depth);
+  });
 });
