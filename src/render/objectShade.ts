@@ -30,7 +30,7 @@ function treeShade(g: Graphics, x: number, y: number, h: number, size: number, a
     const radius = size * (pine ? 1 - i * .29 : .8 - i * .09);
     const p = headingOffset(x + tx * t, y + ty * t, angle, pine ? 0 : (i - 1) * size * .26, i === 1 ? size * .14 : 0);
     cast(g, sweep(p.x, p.y, radius, radius * .91, angle + i * .39, t * height, Math.min(1, t + .17) * height,
-      tx * .14, ty * .14), .83);
+      tx * .14, ty * .14), pine ? .8 : .68);
   }
 }
 
@@ -81,6 +81,7 @@ export function dozerShade(g: Graphics, d: Dozer): void {
 
 export function dozerContact(g: Graphics, d: Dozer): void {
   const h = d.heading;
+  contact(g, d.x, d.y, 1.86, 1.21, h, .85);
   for (const side of [-.62, .62]) {
     const track = headingOffset(d.x, d.y, h, -.08, side);
     contact(g, track.x, track.y, 2.15, .4, h, 1.45);
@@ -93,7 +94,7 @@ export function vehicleShade(g: Graphics, v: VehicleState, ao: boolean): void {
   for (let i = 0; i < v.parts.length; i++) {
     const q = partPose(v, i);
     if (ao) {
-      if (q.z < .25) contact(g, q.x, q.y, q.length, q.width, q.heading, .72);
+      if (q.z < .25) contact(g, q.x, q.y, q.length, q.width, q.heading, .88);
     } else if (q.width * q.length > .045) {
       cast(g, sweep(q.x, q.y, q.length, q.width, q.heading, q.z, q.z + q.height));
     }

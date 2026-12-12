@@ -41,9 +41,11 @@ export function cast(g: Graphics, points: Point[], alpha = 1, z = 0, color = day
 
 /** Nested contact patches stay visible in diffuse light. */
 export function contact(g: Graphics, cx: number, cy: number, w: number, d: number, heading: number, strength = 1): void {
-  for (const pad of [.28, .11]) {
-    cast(g, orientedRect(cx, cy, heading, w + pad * 2, d + pad * 2), (pad > .2 ? .1 : .21) * strength, 0, 0x101624);
-  }
+  const spread = Math.min(.43, .15 + Math.min(w, d) * .21);
+  const ink = daylight().shade;
+  cast(g, orientedRect(cx, cy, heading, w + spread * 2, d + spread * 2), .115 * strength, 0, ink);
+  cast(g, orientedRect(cx, cy, heading, w + spread * .88, d + spread * .88), .23 * strength, 0, 0x11192b);
+  if (strength >= 1) cast(g, orientedRect(cx, cy, heading, w + .13, d + .13), .21 * strength, 0, 0x111623);
 }
 
 export interface Receiver { x0: number; y0: number; x1: number; y1: number; z: number }

@@ -5,6 +5,8 @@ import type { Building, Prop } from "../structure/types";
 import type { Dozer } from "../vehicle/dozer";
 import type { VehicleState } from "../vehicle/types";
 import { screenAabbVisible, worldBoundsToScreen } from "../world/iso";
+import type { Town } from "../world/town";
+import { groundPatchContains, surfaceAt } from "../world/terrain";
 import type { SeasonId } from "../world/season";
 import { drawFootings, drawStructureShade, mergeColumns, shadowColumns } from "./buildingShade";
 import { DrawCache, type CachedDraw } from "./drawCache";
@@ -24,6 +26,7 @@ export class ShadowLayer {
   private readonly ao = new DrawCache();
   private readonly silhouettes: CachedDraw[] = [];
   private readonly contacts: CachedDraw[] = [];
+  private bases = new WeakMap<Building, number>();
   private readonly filter?: AlphaFilter;
 
   constructor() {
@@ -37,6 +40,7 @@ export class ShadowLayer {
   }
 
   clear(): void {
+    this.bases = new WeakMap();
     this.direct.clear();
     this.ao.clear();
     this.silhouettes.length = this.contacts.length = 0;
@@ -64,7 +68,26 @@ export class ShadowLayer {
     return screenAabbVisible(b, cam.viewW, cam.viewH, cam.camX, cam.camY, cam.zoom);
   }
 
-  structure(b: Building, view: DebugView, detail: boolean, animating: boolean): void {
+  /** Sample once per lot. Snow overrides the underlying parcel finish. */
+  private footingStrength(b: Building, town?: Town): number {
+    if (!town) return 1;
+    if (town.groundCondition === "snow") return .74;
+    const known = this.bases.get(b);
+    if (known !== undefined) return known;
+    const x = b.x + b.w * b.cellSize / 2, y = b.y + b.d * b.cellSize;
+    let cover: string | undefined;
+    for (let i = town.ground.length - 1; i >= 0; i--) {
+      const patch = town.ground[i]!;
+      if (groundPatchContains(patch, x, y)) { cover = patch.cover; break; }
+    }
+    if (!cover && town.surface) cover = surfaceAt(town.surface, x, y);
+    const strength = cover === "parking" ? 1.24 : cover === "concrete" ? .86 :
+      cover === "gravel" || cover === "dirt" ? 1.11 : 1;
+    this.bases.set(b, strength);
+    return strength;
+  }
+
+  structure(b: Building, view: DebugView, detail: boolean, animating: boolean, town?: Town): void {
     if ((!view.walls && !view.roofs) || b.coreCollapse?.phase === "settled") return;
     const key = "b" + b.id;
     const moving = animating || b.coreCollapse?.phase === "falling";
@@ -72,7 +95,7 @@ export class ShadowLayer {
     let runs: ReturnType<typeof shadowColumns> | undefined;
     const columns = () => runs ??= view.walls ? mergeColumns(shadowColumns(b, view.maxFloor)) : [];
     this.silhouettes.push({ key, version, run: g => drawStructureShade(g, b, view, detail, columns()) });
-    if (view.walls) this.contacts.push({ key, version, run: g => drawFootings(g, columns()) });
+    if (view.walls) this.contacts.push({ key, version, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
   }
 
   prop(p: Prop, season: SeasonId, version: string): void {
@@ -80,7 +103,7 @@ export class ShadowLayer {
     this.silhouettes.push({ key, version, run: g => propShade(g, p, season) });
     if (p.elev < .3) this.contacts.push({ key, version, run: g => {
       const size = p.tree ? .42 : undefined;
-      contact(g, p.x + p.w / 2, p.y + p.d / 2, size ?? p.w, size ?? p.d, p.heading, .76);
+      contact(g, p.x + p.w / 2, p.y + p.d / 2, size ?? p.w, size ?? p.d, p.heading, p.tree ? 1.23 : .92);
     } });
   }
 

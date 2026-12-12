@@ -34,7 +34,7 @@ import { interiorCmds, roofCommandDepth } from "./interiorDraw";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
 import { hazeVeil, presentationTint, SeasonWeather } from "../fx/seasonWeather";
 import { groundTone } from "./coverPalette";
-import { blastFlash, daylightPreset, setSunlight, sunlightFor } from "./lighting";
+import { blastFlash, daylight, daylightPreset, setSunlight, sunlightFor } from "./lighting";
 import {
   drawFallingCell,
   drawWallSpan,
@@ -107,6 +107,7 @@ interface Cmd {
   version?: string | number;
   offsetY?: number;
   mobile?: boolean;
+  movingShade?: boolean;
   chunk?: string;
   depth: number;
   run: (g: Graphics) => void;
@@ -122,7 +123,7 @@ export class WorldRenderer {
   private yardLabels: Text[] = [];
   private yardLabelKey = "";
   private readonly terrainLayer = new Container();
-  private glints?: Graphics;
+  private glints?: Graphics[];
   private waveTime = 0;
   private readonly ground = new Graphics();
   private readonly sites = new Graphics();
@@ -155,9 +156,9 @@ export class WorldRenderer {
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
   private debrisPoses = new Map<number, string>();
   private readonly cmds: Cmd[] = [];
-  private readonly staticBuildingCmds = new WeakMap<Building, { key: string; cmds: Cmd[] }>();
+  private staticBuildingCmds = new WeakMap<Building, { key: string; cmds: Cmd[] }>();
   /** A near building's last build, reused while the dozer and camera hold still and its fades have landed. */
-  private readonly nearBuildingCmds = new WeakMap<Building, NearBuildingDraw>();
+  private nearBuildingCmds = new WeakMap<Building, NearBuildingDraw>();
   readonly debug = defaultDebugView();
   jobTarget?: Building;
   landmarkTarget?: Building;
@@ -221,6 +222,9 @@ export class WorldRenderer {
   invalidate(): void {
     this.drawing.clear();
     this.shadows.clear();
+    // Cached receiver functions close over this scene's tower envelopes.
+    this.staticBuildingCmds = new WeakMap();
+    this.nearBuildingCmds = new WeakMap();
     this.skyline = undefined;
     this.groundKey = "";
     this.terrainKey = "";
@@ -424,8 +428,11 @@ export class WorldRenderer {
     this.terrainLayer.visible = view.terrain;
     if (this.glints) {
       this.waveTime += frame.dt;
-      this.glints.alpha = 0.32 + 0.24 * Math.sin(this.waveTime * 1.8);
-      this.glints.x = 2 * Math.sin(this.waveTime);
+      for (let i = 0; i < this.glints.length; i++) {
+        const layer = this.glints[i]!, phase = this.waveTime * (1.53 + i * .23) + i * 2.1;
+        layer.alpha = .43 + .36 * Math.sin(phase);
+        layer.x = 2.4 * Math.sin(phase * .74);
+      }
     }
     const garnishKey = `${town.look}:${town.seed}:${town.biome.id}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.stampRevision}`;
     if (garnishKey !== this.garnishKey) {
@@ -508,7 +515,7 @@ export class WorldRenderer {
   /** Building shells, interiors, roofs, and static command cache. */
   private passBuildings(frame: RenderFrame): void {
     if (!this.skyline) this.skyline = new Skyline(frame.town.buildings);
-    this.skyline.update(frame.view.walls ? frame.view.maxFloor : -1, frame.hideDressing);
+    this.skyline.update(frame.view.walls ? frame.view.maxFloor : -1);
     for (const b of frame.town.buildings) {
       if (b.retired) releaseBuildingSurfaces(b);
       else this.drawBuilding(frame, b);
@@ -529,7 +536,7 @@ export class WorldRenderer {
     let animating: boolean | undefined;
     if (this.shadows.visible(this, b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, shadowTop)) {
       animating = b.coreCollapse?.phase === "falling" || this.moving(b, frame);
-      this.shadows.structure(b, view, view.details && !frame.hideDressing, animating);
+      this.shadows.structure(b, view, view.details && !frame.hideDressing, animating, frame.town);
     }
     if (!this.visibleBox(b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, -0.4, z1)) return;
     if (buildingHidesDozer(dozer, b)) frame.occluded = true;
@@ -771,6 +778,7 @@ export class WorldRenderer {
     for (const run of runs) {
       const s = run.span;
       const box = wallSpanBox(b, s, wallZ, wallTop);
+      const moving = receiver?.moving;
       const alpha = live
         ? fades.sample(`wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}`,
           Math.min(run.fade, objectOcclusionFade(dozer, box.x, box.y, box.w, box.d, wallZ, wallTop)))
@@ -784,12 +792,17 @@ export class WorldRenderer {
         cull: box,
         run: (g) => {
           drawWallSpan(g, b, run.span, alpha, needsDetails, view.roofs);
-          shadeFacade(g, b, run.span, alpha, receiver);
+          if (!moving) shadeFacade(g, b, run.span, alpha, receiver);
           // Recesses and shade bands can push otherwise tiny window runs
           // past Pixi's auto-batch threshold. Keep modest runs together.
           g.context.batchMode = g.context.instructions.length <= 88 ? "batch" : "auto";
         },
       });
+      if (moving && (s.dir === "south" ? daylight().dy : daylight().dx) < 0) {
+        this.cmds.push({ depth: s.depth, cull: box, movingShade: true,
+          key: "shade:" + this.cmds[this.cmds.length - 1]!.key,
+          run: g => shadeFacade(g, b, s, alpha, receiver) });
+      }
     }
   }
 
@@ -850,10 +863,13 @@ export class WorldRenderer {
     // Painted as its front corner, like the panels it replaces: after the walls under its eave.
     const depth = depthKey(deck.x1, deck.y1, deck.z);
     const receiver = this.skyline?.cached(b);
+    const moving = receiver?.moving && !b.openDecks;
     this.cmds.push({ key, depth, cull, run: (g) => {
       drawFlatDeck(g, b, deck, options);
-      shadeDeck(g, deck, alpha, receiver);
+      if (!moving) shadeDeck(g, deck, alpha, receiver);
     } });
+    if (moving) this.cmds.push({ key: "shade:" + key, depth, cull, movingShade: true,
+      run: g => shadeDeck(g, deck, alpha, receiver) });
     if (deckHasFrontParapet(b, deck)) this.cmds.push({ key: key + ":front", depth: depth + 12, cull, run: (g) => drawDeckFrontParapet(g, b, deck, options) });
   }
 
@@ -921,6 +937,7 @@ export class WorldRenderer {
     for (let j = commandStart; j < this.cmds.length; j++) {
       const cmd = this.cmds[j]!;
       if (!cmd.key) cmd.key = "building:" + b.id + ":" + (j - commandStart);
+      if (cmd.movingShade) continue;
       cmd.version = version;
       cmd.chunk = chunk;
     }

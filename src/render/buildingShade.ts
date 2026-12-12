@@ -10,6 +10,7 @@ import { siloPose } from "../structure/silos";
 import { cellWorldBox, type Building } from "../structure/types";
 import { flatRoofDecks } from "./buildingSurfaces";
 import { rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
+import { daylight } from "./lighting";
 import { cast, contact, project, sweep, type Rect } from "./shadowGeometry";
 
 interface Column extends Rect { lo: number; hi: number }
@@ -81,7 +82,22 @@ export function mergeColumns(columns: Column[]): Column[] {
 }
 
 export function drawStructureShade(g: Graphics, b: Building, view: DebugView, detail: boolean, columns: Column[]): void {
-  for (const c of columns) cast(g, sweep(c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, c.lo, c.hi));
+  const sun = daylight();
+  for (const c of columns) {
+    const shape = sweep(c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, c.lo, c.hi);
+    // Only the two edges at the far end of the sweep get a translucent
+    // fringe. Adjacent opaque silhouettes still occlude it in the same pass.
+    if (c.hi > 3 && c.hi - c.lo > 1 && (detail || c.hi > 8)) {
+      const width = Math.min(.38, c.hi * .009 * (1 + .4 * (1 - sun.direct)) / Math.sin(sun.elevation));
+      const edge = shape.slice(2, 5);
+      const tip = (scale: number) => edge.map(p => ({
+        x: p.x - sun.x * width * scale, y: p.y - sun.y * width * scale,
+      })).reverse();
+      cast(g, edge.concat(tip(1)), .22);
+      cast(g, edge.concat(tip(.48)), .44);
+    }
+    cast(g, shape);
+  }
   if (b.coreCollapse?.phase === "falling") return;
   if (view.walls) drawLandmarkShade(g, b, view.maxFloor);
   if (!view.roofs || !b.roofs.length) return;
@@ -102,8 +118,10 @@ export function drawStructureShade(g: Graphics, b: Building, view: DebugView, de
   }
 }
 
-export function drawFootings(g: Graphics, columns: Column[]): void {
-  for (const c of columns) if (c.lo === 0) contact(g, c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, .84);
+export function drawFootings(g: Graphics, columns: Column[], strength: number): void {
+  for (const c of columns) if (c.lo < 1) {
+    contact(g, c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, strength * (1 - c.lo) * 1.13);
+  }
 }
 
 function drawLandmarkShade(g: Graphics, b: Building, maxFloor: number): void {

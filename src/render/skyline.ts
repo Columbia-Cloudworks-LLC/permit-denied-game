@@ -7,7 +7,7 @@ import { daylight } from "./lighting";
 import { cast, clipToDeck, sweep, type Point, type Rect } from "./shadowGeometry";
 
 interface Tower extends Rect { source: Building; top: number }
-interface Receiver { towers: Tower[]; limits: [number, number][]; key: string }
+interface Receiver { towers: Tower[]; limits: [number, number][]; key: string; moving: boolean; revision: number }
 
 /** A tower's upper envelope is a good proxy at street scale. Unlike the
  * ground pass, neighbouring surfaces see only the biggest shadow, so two
@@ -15,6 +15,7 @@ interface Receiver { towers: Tower[]; limits: [number, number][]; key: string }
 export class Skyline {
   private readonly receivers = new WeakMap<Building, Receiver>();
   private readonly towers: Tower[] = [];
+  private revision = 0;
 
   constructor(buildings: readonly Building[]) {
     for (const b of buildings) {
@@ -23,16 +24,13 @@ export class Skyline {
     }
   }
 
-  /** Invalidate only receivers down-sun of a tower that changed their lighting.
-   * The continuous core animation and ground projection remain sub-floor. */
-  update(maxFloor: number, overview = false): void {
-    // Coarsen the secondary projection during a high-speed floor drop.
-    // An overview frame can have dozens of distant receiving buildings.
-    const step = overview ? 5 : 2;
+  /** Both ground and upper receivers follow the continuous drop. */
+  update(maxFloor: number): void {
     for (const t of this.towers) {
       const b = t.source, core = b.coreCollapse!;
-      t.top = b.retired || core.phase === "settled" ? 0 :
-        Math.max(0, Math.min(maxFloor + 1, b.floors - step * Math.round(core.drop / (FLOOR_Z * step)))) * FLOOR_Z;
+      const top = b.retired || core.phase === "settled" ? 0 :
+        Math.max(0, Math.min(maxFloor + 1, b.floors) * FLOOR_Z - core.drop);
+      if (top !== t.top) { t.top = top; this.revision++; }
     }
   }
 
@@ -59,16 +57,25 @@ export class Skyline {
         limits.push([near, (along + half) * Math.tan(sun.elevation) + b.floors * FLOOR_Z + 1]);
         return true;
       });
-      receiver = { towers, limits, key: "" };
+      receiver = { towers, limits, key: "", moving: false, revision: -1 };
       this.receivers.set(b, receiver);
     }
     if (!receiver.towers.length) return;
+    if (receiver.revision === this.revision) return receiver;
+    receiver.revision = this.revision;
+    // While a shadow moves through this building only its clipped polygons
+    // are dynamic. Keep a stable key for all the underlying stationary art.
     let key = "";
+    receiver.moving = false;
     for (let i = 0; i < receiver.towers.length; i++) {
       const [lo, hi] = receiver.limits[i]!;
-      key += ":" + Math.max(lo, Math.min(hi, receiver.towers[i]!.top));
+      const tower = receiver.towers[i]!;
+      if (tower.source.coreCollapse?.phase === "falling" && tower.top > lo && tower.top < hi) {
+        receiver.moving = true;
+      }
+      key += ":" + Math.max(lo, Math.min(hi, tower.top));
     }
-    receiver.key = key;
+    receiver.key = receiver.moving ? ":moving" : key;
     return receiver;
   }
 }
