@@ -52,6 +52,13 @@ describe("production key dictionary", () => {
     assert.ok(saved > 50000);
   });
 
+  it("expands the last dictionary slot and leaves unknown keys alone", () => {
+    const text = '{"family":"home","unlisted":"value"}';
+    const packed = packKeys(text);
+    assert.equal(packed, '{~z"home","unlisted":"value"}');
+    assert.equal(expandKeys(packed), text);
+  });
+
   it("never mistakes literal codes for keys", () => {
     const literal = '{"id":"~A","contents":[]}';
     assert.equal(packKeys(literal), literal);
