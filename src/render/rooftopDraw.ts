@@ -1,3 +1,4 @@
+import { illuminate, sideLight } from "./lighting";
 import type { Graphics } from "pixi.js";
 import { rooftopPoint, rooftopPose, ROOFTOP_KINDS, type RooftopPose } from "../structure/rooftop";
 import type { Building, RooftopFixture, RooftopKind } from "../structure/types";
@@ -43,9 +44,9 @@ class GearPen {
   /** A box with its three camera-facing faces. */
   box(u: number, v: number, du: number, dv: number, z0: number, h: number, tone: Tone): void {
     const z1 = z0 + h, u1 = u + du, v1 = v + dv;
-    drawWorldPoly(this.g, [this.pt(u1, v, z1), this.pt(u1, v1, z1), this.pt(u1, v1, z0), this.pt(u1, v, z0)], tone.right, this.alpha);
-    drawWorldPoly(this.g, [this.pt(u, v1, z1), this.pt(u1, v1, z1), this.pt(u1, v1, z0), this.pt(u, v1, z0)], tone.left, this.alpha);
-    this.top(u, v, du, dv, z1, this.snow && du * dv > 0.08 ? PAL.roofSnow : tone.top);
+    drawWorldPoly(this.g, [this.pt(u1, v, z1), this.pt(u1, v1, z1), this.pt(u1, v1, z0), this.pt(u1, v, z0)], illuminate(tone.right, sideLight(1, 0)), this.alpha);
+    drawWorldPoly(this.g, [this.pt(u, v1, z1), this.pt(u1, v1, z1), this.pt(u1, v1, z0), this.pt(u, v1, z0)], illuminate(tone.left, sideLight(0, 1)), this.alpha);
+    this.top(u, v, du, dv, z1, this.snow && du * dv > 0.08 ? PAL.roofSnow : illuminate(tone.top, .76));
   }
 
   top(u: number, v: number, du: number, dv: number, z: number, color: number, alpha = 1): void {

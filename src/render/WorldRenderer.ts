@@ -808,7 +808,7 @@ export class WorldRenderer {
     const alpha = fadeBox(`deck:${deck.floor}:${deck.gx0}:${deck.gy0}`, fx, fy, Math.min(deck.x1, nx + reach) - fx, Math.min(deck.y1, ny + reach) - fy, deck.z - .2, deck.z + .4);
     const cull = { x: deck.x0, y: deck.y0, w, d, z0: deck.z - .2, z1: deck.z + .4 };
     const key = `building:${b.id}:deck:${deck.floor}:${deck.gx0}:${deck.gy0}`;
-    const options = { alpha, detail: needsDetails, snow };
+    const options = { alpha, detail: needsDetails, snow, gear: frame.view.gear };
     frame.visible++;
     // Painted as its front corner, like the panels it replaces: after the walls under its eave.
     const depth = depthKey(deck.x1, deck.y1, deck.z);
@@ -862,7 +862,7 @@ export class WorldRenderer {
     this.cmds.push({
       depth: depthKey(ch.x, ch.y, ch.z + 0.4),
       cull: { x: ch.x, y: ch.y, w: 0.32, d: 0.32, z0: ch.z, z1: ch.z + 0.85 },
-      run: (g) => drawChimney(g, ch, 1),
+      run: (g) => drawChimney(g, ch, 1, b),
     });
   }
 

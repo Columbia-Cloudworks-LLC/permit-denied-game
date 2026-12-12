@@ -1,6 +1,9 @@
+import { daylight } from "./lighting";
+import { cast, clipToDeck, sweep, type Rect } from "./shadowGeometry";
+import { rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
 import type { Graphics } from "pixi.js";
 import { mixSeed, Rng } from "../game/rng";
-import { rooftopBox, rooftopKit, rooftopSeed } from "../structure/rooftop";
+import { rooftopBox, rooftopKit, rooftopPose, rooftopSeed } from "../structure/rooftop";
 import type { Building, RoofFinish } from "../structure/types";
 import type { DeckEdgeRun, FlatDeck } from "./buildingSurfaces";
 import { cellColors, drawIsoBox, drawWorldPoly } from "./drawIso";
@@ -183,13 +186,35 @@ function drawPerimeterTrim(g: Graphics, b: Building, deck: FlatDeck, finish: Roo
   }
 }
 
-/** The shadow a north or west parapet throws across the deck under the upper-west sun. */
+/** Paint on the receiver, before the machinery and parapets, never on adjacent walls. */
+function deckShadow(g: Graphics, deck: FlatDeck, box: Rect, h: number, alpha: number): void {
+  const { x, y, w, d } = box, sun = daylight();
+  const shape = sweep(x + w / 2, y + d / 2, w, d, 0, 0, h);
+  cast(g, clipToDeck(shape, deck), alpha * sun.opacity * .92, deck.z);
+}
+
 function drawParapetShadow(g: Graphics, b: Building, deck: FlatDeck, alpha: number): void {
-  const reach = 0.24;
-  for (const side of ["north", "west"] as const) for (const run of openRuns(deck, side)) {
+  const sun = daylight();
+  const sides: Side[] = [sun.dy > 0 ? "north" : "south", sun.dx > 0 ? "west" : "east"];
+  for (const side of sides) for (const run of openRuns(deck, side)) {
     const box = runBox(b, deck, side, run);
-    if (side === "north") strip(g, deck, box.x, box.y + box.d, box.x + box.w, box.y + box.d + reach, 0x000000, alpha * 0.26);
-    else strip(g, deck, box.x + box.w, box.y, box.x + box.w + reach, box.y + box.d, 0x000000, alpha * 0.26);
+    deckShadow(g, deck, box, PARAPET_H + COPING_H, alpha);
+    strip(g, deck, box.x - .06, box.y - .06, box.x + box.w + .06, box.y + box.d + .06, 0x101925, alpha * .18);
+  }
+}
+
+function drawPlantShadows(g: Graphics, b: Building, deck: FlatDeck, alpha: number, detail: boolean): void {
+  for (const f of b.rooftop) {
+    if (f.floor !== deck.floor || f.state !== "mounted" || !rooftopVisibleAt(f.kind, detail)) continue;
+    const pose = rooftopPose(b, f);
+    if (!pose || pose.riding || Math.abs(pose.z - deck.z) > .08) continue;
+    const { x, y, w, d } = pose.box;
+    const mast = f.kind === "vent-stack" || f.kind === "flue-stack";
+    const inset = mast ? .32 : .04;
+    deckShadow(g, deck, { x: x + inset * w, y: y + inset * d, w: w * (1 - inset * 2), d: d * (1 - inset * 2) },
+      rooftopHeight(f.kind), alpha);
+    strip(g, deck, x - .12, y - .12, x + w + .12, y + d + .12, 0x131a29, alpha * .16);
+    strip(g, deck, x - .045, y - .045, x + w + .045, y + d + .045, 0x131a29, alpha * .26);
   }
 }
 
@@ -204,6 +229,7 @@ function drawBreachSeams(g: Graphics, b: Building, deck: FlatDeck, alpha: number
 }
 
 export interface DeckDrawOptions {
+  gear?: boolean;
   alpha: number;
   /** Fine surface detail: weld seams, aggregate, pavers, scuppers. Off at overview zoom. */
   detail: boolean;
@@ -214,7 +240,7 @@ export interface DeckDrawOptions {
  * One merged flat-roof deck: slab, membrane, surface wear and the parapets on its far (north and
  * west) sides. Nothing here draws a line between the cells it covers.
  */
-export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, detail, snow }: DeckDrawOptions): void {
+export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, detail, snow, gear = true }: DeckDrawOptions): void {
   const finish = roofFinishFor(b), tone = flatRoofTone(b, snow);
   const rim = b.fasciaColor ?? tone.edge;
   // The slab's visible south and east faces; a parapet, where there is one, stands on top of them.
@@ -233,6 +259,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
     else drawPaverWalks(g, b, deck, alpha);
   }
   drawBreachSeams(g, b, deck, alpha);
+  if (gear) drawPlantShadows(g, b, deck, alpha, detail);
   if (!hasParapet(b)) return;
   if (!snow && detail && (finish === "bur" || finish === "epdm")) drawPerimeterTrim(g, b, deck, finish, alpha);
   drawParapetShadow(g, b, deck, alpha);

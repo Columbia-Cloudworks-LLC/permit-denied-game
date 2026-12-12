@@ -8,7 +8,7 @@ import { southFacadeCells } from "./buildingSurfaces";
 import { drawFaceWindow, drawIsoBox, drawWorldPoly } from "./drawIso";
 import { drawThickBrokenWall } from "./interiorDraw";
 import { drawSpanTrim } from "./facadeTrimDraw";
-import { topFaceColor } from "./lighting";
+import { daylight, illuminate, topFaceColor } from "./lighting";
 import { PAL } from "./palette";
 import { wallFinish, wallTone, type WallFinish } from "./wallPaint";
 import { worldToScreen } from "../world/iso";
@@ -29,6 +29,19 @@ export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: nu
   if (span.dir === "south") drawSouthWall(g, b, span, mat, color, alpha, detail);
   else drawEastWall(g, b, span, mat, color, alpha, detail);
   if (detail) drawSpanTrim(g, b, span, mat, alpha);
+  if (span.floor === 0 || span.floor === b.floors - 1) {
+    const south = span.dir === "south", cs = b.cellSize;
+    const x = b.x + (span.gx0 + +!south) * cs, y = b.y + (span.gy0 + +south) * cs;
+    const x1 = b.x + (span.gx1 + 1) * cs, y1 = b.y + (span.gy1 + 1) * cs;
+    const z = span.floor * FLOOR_Z;
+    const band = (lo: number, hi: number, opacity: number) =>
+      drawFaceWindow(g, x, y, x1, y1, z, z + FLOOR_Z, 0, 1, lo, hi, 0x18202e, alpha * opacity);
+    if (span.floor === 0) band(0, .065, .34);
+    if (span.floor === b.floors - 1 && b.roofs.some(r => r.floor === span.floor && r.state === "intact")) {
+      band(.90, 1, .12);
+      band(.955, 1, .26);
+    }
+  }
 }
 
 /** A broken edge pulls the face in a little to show the wall's cut thickness. */
@@ -206,7 +219,8 @@ function drawEastWindows(
     if (!cell.windowE) continue;
     const y0 = b.y + gy * cs;
     const glass = cell.state === "cracked" ? PAL.glass : b.powerOut ? PAL.glassDead : PAL.glassLit;
-    drawFaceWindow(g, x1, y0, x1, y0 + cs, z0, z1, 0.28, 0.72, 0.28, 0.72, glass, alpha);
+    const tone = glass === PAL.glassLit ? illuminate(glass, daylight().x * .85) : glass;
+    drawFaceWindow(g, x1, y0, x1, y0 + cs, z0, z1, 0.28, 0.72, 0.28, 0.72, tone, alpha);
   }
 }
 
@@ -234,6 +248,7 @@ function drawSouthCell(bay: SouthBay, b: Building, span: WallSpan, cell: Cell): 
   if (cell.loadingS) {
     bayFrame(bay, PAL.metalDark, 0.04, 0.9);
     bayRect(bay, 0.12, 0.88, 0.08, 0.78, PAL.metal, bay.alpha * 0.85);
+    bayRect(bay, .12, .88, .66, .78, daylight().shade, bay.alpha * .43);
     return;
   }
   if (cell.doorS) {
@@ -264,6 +279,9 @@ function drawDoorBay(bay: SouthBay, b: Building, cell: Cell): void {
     bayFrame(bay, PAL.woodDark, 0.28, 0.68);
     bayRect(bay, 0.32, 0.68, 0.02, 0.58, PAL.woodDark, alpha);
   }
+  const wide = b.features.garage || b.theme === "civic" || b.theme === "storefront" || b.theme === "corner";
+  const head = wide ? .7 : .58;
+  bayRect(bay, wide ? .12 : .32, wide ? .85 : .68, head - .12, head, 0x14202b, alpha * .42);
   const { g, x0, y1, cs, z0 } = bay;
   // A styled awning from the trim plan replaces the stock box at detail range.
   if (b.features.awning && !(bay.detail && awningStyled(b, facadeTrimPlan(b), cell))) {
