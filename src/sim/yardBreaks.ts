@@ -37,6 +37,7 @@ interface Piece {
  * Only the pieces that need to read as the original article get special handling.
  * A run of twelve boards is one tipping panel plus its snapped post. A thrown
  * piece carries its share of the mass even after the body budget fills.
+ * Return the sound of the break, or undefined to use the normal catalog recipe.
  */
 export function breakYardAsset(town: Town, prop: Prop, def: AssetDef, nx: number, ny: number, particles: ParticlePool): Material | "splash" | undefined {
   if (def.family !== "residential") return;
@@ -75,7 +76,7 @@ export function breakYardAsset(town: Town, prop: Prop, def: AssetDef, nx: number
     case "paddling-pool": {
       const big = id === "yard-pool", tub = id === "hot-tub";
       const radius = roundRadius(prop) || prop.w / 2;
-      const uncovered = town.look !== "winter";
+      const uncovered = town.look !== "winter" || tub;
       if (uncovered) {
         footprint(radius, big ? 5 : 3.2);
         particles.cloud(x, y, h, big ? 10 : 4, 2.7, 0xbdeff7);

@@ -451,7 +451,9 @@ function bumpProp(c: DozerContact, p: Prop | undefined): void {
   if (impact > 0) c.solid = true;
   // A thin panel can sit entirely between the blade samples and the hull.
   // A machine still pushing into it at a crawl must wear it down too.
-  if (impact <= 0 || (impact <= .25 && !(dozer.throttle && (p.residential || (c.town.yard && getAsset(p.assetId).family === "residential"))))) return;
+  if (impact <= 0) return;
+  const household = p.residential || (c.town.yard && getAsset(p.assetId).family === "residential");
+  if (impact <= .25 && !(dozer.throttle && household)) return;
   if (p.assetId === 'interior-bowling-pins') c.dozerPins.add(p);
   applyAssetHit(p, impact * 6, dozer.x - (p.x + p.w / 2), dozer.y - (p.y + p.d / 2));
   shakeTree(c.town, p, impact, p.x + p.w / 2 - dozer.x, p.y + p.d / 2 - dozer.y);

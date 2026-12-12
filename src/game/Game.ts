@@ -1321,6 +1321,7 @@ class Game {
       this.audio.fireball(e.mag);
     },
     spark: (e) => this.audio.clatter(e.mag * 0.6, "metal"),
+    snap: (e) => this.audio.yardBreak(e.yardCue),
     "machine-break": (e) => {
       if (e.fx === "refrigerant") this.audio.refrigerantHiss(e.mag);
       else if (e.fx === "soot") this.audio.ductCrunch(e.mag);

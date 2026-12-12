@@ -123,6 +123,22 @@ it('plays effects through fresh voices, and the title sounds only while running 
   expect(ctx.gains[2]!.gain.value).toBe(.16);
 });
 
+it('limits household breakage, lets water sound over a fence snap, and respects mute', async () => {
+  const bus = new AudioBus();
+  await bus.unlock();
+  const ctx = FakeContext.created[0]!;
+  const sources = () => ctx.oscillators.length + ctx.sources.length;
+  const before = sources();
+  for (let i = 0; i < 24; i++) bus.yardBreak('wood');
+  expect(sources() - before).toBe(2);
+  bus.yardBreak('splash');
+  expect(sources() - before).toBe(5);
+  ctx.currentTime += 1;
+  bus.setMuted(true);
+  bus.yardBreak('glass');
+  expect(sources() - before).toBe(5);
+});
+
 it('gates machine-break cues so a collapsing plant room cannot stack voices', async () => {
   const { CueGate, MACHINE_VOICES } = await import('./synth');
   const gate = new CueGate();

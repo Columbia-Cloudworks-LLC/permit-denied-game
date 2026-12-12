@@ -78,6 +78,7 @@ describe("household demolition", () => {
     lightGroundFire(town, 24, 18, .7);
     destroyProp(town, pool, particles, events, 9, 12);
     expect(town.rubble.some(r => r.skin === "float")).toBe(true);
+    expect(events.some(e => e.yardCue === "splash")).toBe(true);
     stepWorld(town, dozer, particles, SIM_DT);
     expect(town.hazards?.pools.map(p => p.x)).toEqual([24]);
     lightGroundFire(town, 12, 12, .7);
