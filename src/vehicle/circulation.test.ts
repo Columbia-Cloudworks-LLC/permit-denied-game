@@ -252,11 +252,12 @@ describe('civilian circulation', () => {
 
 /** Exercise the actual decision step with the lead cars held at their stop lines.
  * Limit each admission to two gateways to specify the desired through movement. */
-function crossroads(mixedWidths = false) {
+function crossroads(mixedWidths = false, bend = false) {
   const town = createTown({ populate: t => t, seed: 82 });
   const b = new RoadBuilder(), centre = b.node(50, 50);
   const ends = [b.node(0, 50), b.node(100, 50), b.node(50, 0), b.node(50, 100)];
   for (const end of ends) {
+    if (bend && (end === ends[1] || end === ends[3])) continue;
     const width = mixedWidths ? (end.x === 50 ? 5.6 : 3.4) : 5;
     b.segment(end, centre, linePoints(end, centre), { roadClass: 'arterial', width });
   }
@@ -321,6 +322,23 @@ describe('intersection right of way', () => {
     vans.mockRestore();
     step();
     expect(owners()).toEqual([eastbound.id, westbound.id]);
+  });
+
+  it('protects an older ready turn on an exclusive bend once the live claim clears', () => {
+    const { enter, owners, step, town, state } = crossroads(false, true);
+    const first = enter(0, 2), queued = enter(2, 0);
+    step();
+    expect(owners()).toEqual([first.id]);
+    const wait = state.queues.get(queued.id)!;
+    expect(wait.node.bend).toBe(true);
+    wait.since = state.time - 1;
+    step();
+    expect(owners()).toEqual([first.id]);
+    const later = enter(0, 2);
+    town.vehicles = [later, queued];
+    step();
+    expect(owners()).toEqual([queued.id]);
+    expect(later.control!.speed).toBe(0);
   });
 
   it('expires an abandoned reservation and serves an older side road with a clear box', () => {

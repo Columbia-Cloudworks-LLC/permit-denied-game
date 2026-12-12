@@ -998,7 +998,10 @@ function junctionConflict(town: Town, state: TrafficState, v: VehicleState, j: J
   const order = state.queues.get(v.id)?.since ?? state.time;
   for (const [id, q] of state.queues) {
     if (q.node.id !== j.id || q.node.from === j.from || q.since >= order || state.time - q.since < 1) continue;
-    if (pathsConflict(j, q.node)) return { reason: 'priority', blocker: `v${id}` };
+    // Both directions at a tight bend share a single reservation even
+    // when the two lines are separate. Apply the same rule to the queue
+    // so a newer approach cannot keep taking the older driver's turn.
+    if (j.bend || pathsConflict(j, q.node)) return { reason: 'priority', blocker: `v${id}` };
   }
   const live = (state.junctions.get(j.id) ?? []).filter(h => h.id !== v.id && state.time - h.at < 10 && obs.live.has(h.id));
   for (const h of live) if (!flowsTogether(h, j, state.time)) return { reason: 'reservation', blocker: `v${h.id}` };
