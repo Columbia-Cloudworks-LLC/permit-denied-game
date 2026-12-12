@@ -1,5 +1,5 @@
 import { packKeys } from "./content-keys.mjs";
-import { readFile } from "node:fs/promises";
+import { glob, readFile } from "node:fs/promises";
 
 /** Authored content that ships as raw JSON text: building packages and regional landmark packages. */
 const CONTENT_JSON = /\/src\/world\/(?:data|landmarkData)\/.+\.json$/;
@@ -32,14 +32,31 @@ export function rawContentJsonPath(id) {
  * @returns {import("vite").Plugin}
  */
 export function compactRawJson() {
+  // Definitions are imported eagerly by *path* for validation and diagnostics.
+  // Share just the immutable string when two files have identical contents.
+  // Sort before choosing the owner so loading order cannot change the output.
+  const owners = new Map();
   return {
     name: "compact-raw-json",
     apply: "build",
     enforce: "pre",
+    async buildStart() {
+      owners.clear();
+      const paths = [];
+      for await (const file of glob("src/world/{data,landmarkData}/**/*.json")) paths.push(file.replaceAll("\\", "/"));
+      for (const file of paths.sort()) {
+        const text = compactJsonText(await readFile(file, "utf8"));
+        if (!owners.has(text)) owners.set(text, "/" + file);
+      }
+    },
     async load(id) {
       const file = rawContentJsonPath(id);
       if (!file) return null;
       const text = compactJsonText(await readFile(file, "utf8"));
+      const owner = owners.get(text);
+      if (owner && !file.replaceAll("\\", "/").endsWith(owner)) {
+        return `export { default } from ${JSON.stringify(owner + "?raw")}`;
+      }
       const packed = packKeys(text);
       // Small shared definitions cost more to unpack than they save.
       if (packed.length + 32 >= text.length) return `export default ${JSON.stringify(text)}`;
