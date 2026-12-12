@@ -95,8 +95,8 @@ The active scene also samples Pixi resource counts. Population rows include visi
 ## Direct canvas films
 
 ```sh
-SHOTS='[{"id":"strip","name":"minute","seconds":60,"preset":"gridlock","start":[47,161.5,0]},{"id":"rooftops","skip":5,"seconds":8}]' PORT=5173 OUT=artifacts/film node scripts/perf/film.mjs
+SHOTS='[{"id":"strip","name":"minute","seconds":60,"preset":"gridlock","start":[47,161.5,0],"camera":[56,164,3],"zoom":0.96,"holdDispatch":true},{"id":"rooftops","skip":5,"seconds":8}]' PORT=5173 OUT=artifacts/film node scripts/perf/film.mjs
 ffmpeg -framerate 30 -i artifacts/film/minute/%05d.jpg -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart artifacts/minute.mp4
 ```
 
-Use --edge on Windows. The driver warms three steps, then calls two separate fixed 60 Hz simulation advances per 30 Hz presentation to avoid live catch-up clipping. It reads the WebGL canvas immediately after submission. Skip is a pre-roll in whole seconds. The JSON includes pre-roll and verifies the total tick count. The optional --scout mode fast-forwards to a single preview and can test additional camera tuples in a shot's views array. Neither path measures live performance.
+Use --edge on Windows. The driver warms three steps, then calls two separate fixed 60 Hz simulation advances per 30 Hz presentation to avoid live catch-up clipping. It reads the WebGL canvas immediately after submission. Skip is a pre-roll in whole seconds. The JSON includes pre-roll and verifies the total tick count. The optional --scout mode fast-forwards to a single preview and can test additional camera tuples in a shot's views array. Neither path measures live performance. The optional holdDispatch flag in the fixed development take defers reinforcements and new roadblocks to avoid a police ram. It leaves the original garrison, civilians, the player and physics in place. Live timings use normal dispatch.

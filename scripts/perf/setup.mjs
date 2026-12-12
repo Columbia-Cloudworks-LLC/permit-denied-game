@@ -22,6 +22,12 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
   const { app, town: t, dozer: d, renderer: r } = g;
   if (s.start) g.lookAtWorld(...s.start.slice(0, 2), s.start[2] * Math.PI / 2, s.zoom);
   const player = g.dozer;
+  // A reinforcement can physically ram the parked dozer during a long take.
+  // Keep the garrison and all contacts. Only the film can defer later dispatch.
+  if (s.holdDispatch) {
+    if (!dev || !fixed || !t.authority) throw Error('Dispatch hold needs a fixed development scene with authority');
+    t.authority.waveT = t.authority.roadblockT = Infinity;
+  }
   const midpoint = b => [b.x + b.w * b.cellSize / 2, b.y + b.d * b.cellSize / 2];
   const distance = b => Math.hypot(b.x - d.x, b.y - d.y);
   const near = t.buildings.slice().sort((a, b) => distance(a) - distance(b));
