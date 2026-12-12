@@ -130,6 +130,7 @@ export class WorldRenderer {
   private readonly nhood = new Container();
   private readonly nhoodGfx = new Graphics();
   private readonly world = new Graphics();
+  private readonly padSurfaces = new Graphics();
   private readonly groundOverlays = new Graphics();
   private skyline?: Skyline;
   private readonly settled = new WeakMap<Building, { revision: number; needsInterior: boolean; view: string }>();
@@ -211,7 +212,7 @@ export class WorldRenderer {
 
   constructor() {
     this.nhood.addChild(this.nhoodGfx);
-    this.root.addChild(this.terrainLayer, this.ground, this.sites, this.marks.root, this.pileHints.root, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
+    this.root.addChild(this.terrainLayer, this.ground, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
     this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
     this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
@@ -362,6 +363,7 @@ export class WorldRenderer {
     this.sites.visible = view.sites;
     this.nhood.visible = view.graph;
     this.world.clear();
+    this.padSurfaces.clear();
     this.groundOverlays.clear();
     this.cmds.length = 0;
     const surface = town.surface ?? emptyGrassGrid(town.minX, town.minY, town.maxX, town.maxY);
@@ -398,8 +400,8 @@ export class WorldRenderer {
     }
     // Home Yard pads: a painted border with a lighter fill, under everything that drives over them.
     for (const pad of pads) {
-      drawOrientedGround(this.groundOverlays, pad.x + pad.w / 2, pad.y + pad.d / 2, 0, pad.w, pad.d, pad.color, .85, .015);
-      drawOrientedGround(this.groundOverlays, pad.x + pad.w / 2, pad.y + pad.d / 2, 0, Math.max(0, pad.w - .5), Math.max(0, pad.d - .5), pad.color, .35, .018);
+      drawOrientedGround(this.padSurfaces, pad.x + pad.w / 2, pad.y + pad.d / 2, 0, pad.w, pad.d, pad.color, .85, .015);
+      drawOrientedGround(this.padSurfaces, pad.x + pad.w / 2, pad.y + pad.d / 2, 0, Math.max(0, pad.w - .5), Math.max(0, pad.d - .5), pad.color, .35, .018);
     }
     for (const b of this.yardPreview) drawOrientedGround(this.groundOverlays, b.x + b.w / 2, b.y + b.d / 2, 0, b.w, b.d, this.yardPreviewValid ? 0x55ff99 : 0xff5555, .3, .03);
   }
