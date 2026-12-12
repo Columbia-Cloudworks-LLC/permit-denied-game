@@ -71,5 +71,6 @@ export class DrawCache {
   clear(): void {
     for (const entry of this.entries.values()) entry.graphic.destroy({ context: true });
     this.entries.clear();
+    this.order.length = 0;
   }
 }

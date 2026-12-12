@@ -108,7 +108,12 @@ function aabbOverlap(a: ScreenAabb, b: ScreenAabb, pad: number): boolean {
   return a.minX <= b.maxX + pad && a.maxX >= b.minX - pad && a.minY <= b.maxY + pad && a.maxY >= b.minY - pad;
 }
 
+// A near tower can test hundreds of pieces against exactly the same pose.
+// Key on values too because the simulation updates its dozer in place.
+const projections = new WeakMap<OccludeDozer, OccludeDozer & { bounds: ScreenAabb }>();
 function dozerScreenAabb(d: OccludeDozer): ScreenAabb {
+  const cached = projections.get(d);
+  if (cached && cached.x === d.x && cached.y === d.y && cached.heading === d.heading) return cached.bounds;
   const fx = Math.cos(d.heading);
   const fy = Math.sin(d.heading);
   const hl = DOZER.length * 0.5;
@@ -125,7 +130,9 @@ function dozerScreenAabb(d: OccludeDozer): ScreenAabb {
     pts.push([d.x + fx * reach - fy * across, d.y + fy * reach + fx * across, 0]);
     pts.push([d.x + fx * reach - fy * across, d.y + fy * reach + fx * across, 0.7]);
   }
-  return screenBoundsOf(pts);
+  const bounds = screenBoundsOf(pts);
+  projections.set(d, { x: d.x, y: d.y, heading: d.heading, bounds });
+  return bounds;
 }
 
 /** Fade a single south/east cell face if it sits in front of the dozer and covers it. */
