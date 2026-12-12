@@ -38,7 +38,9 @@ export function drawCollapsedSite(g: Graphics, site: CollapsedSite): void {
 
 /** `season` is the paint season (`Town.look`); `tone` carries ice and soil, and absent means snow cover freezes water. */
 export function drawCover(g: Graphics, patch: GroundPatch, condition: GroundCondition, season: SeasonId = "summer", tone?: GroundTone): void {
-  drawCoverFill(g, patch, coverColor(patch.cover, condition, season, tone));
+  const base = coverColor(patch.cover, condition, season, tone);
+  const lawn = patch.parcel && patch.cover === "grass" && condition !== "snow";
+  drawCoverFill(g, patch, lawn ? shade(base, 0.91 + (patch.seed % 9) * 0.024) : base);
   if (patch.cover.startsWith("field-")) {
     drawFieldRows(g, patch, condition, season);
     return;
@@ -400,8 +402,21 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
   const earth = 0x533a2c;
   if (cover === "grass" || cover === "xeriscape") {
     const turf = cover === "grass";
-    if (turf && !family) {
-      for (let i = 1; i < 12; i += 2) paint(0, (i / 12 - 0.5) * d, w * 0.97, d / 12, 0xe5e69c, 0.115);
+    const style = (Math.imul(seed, 2654435761) >>> 27);
+    if (turf && style < 13) {
+      const n = 8 + (style % 4) * 2;
+      for (let i = 1; i < n; i += 2) {
+        const offset = i / n - 0.5, alpha = 0.042 + (style % 3) * 0.018;
+        if (style % 2) paint(offset * w, 0, w / n, d * 0.97, 0xe5e69c, alpha);
+        else paint(0, offset * d, w * 0.97, d / n, 0xe5e69c, alpha);
+      }
+    } else if (turf && style > 21) {
+      for (let i = 0; i < 9; i++) {
+        const a = edge + 0.8 + (style * 7 + i * 13) % 17 * 0.19;
+        const b = side + Math.sin(style + i * 5) * 0.85;
+        paint(a, b, 0.8, 0.46, 0xc99e58, 0.17);
+        paint(a, b, 0.31, 0.21, 0x354e20, 0.62);
+      }
     }
     // Chalk squares on a family patio, or a timber-edged border with seasonal blooms.
     const u = edge + w * 0.21;
@@ -417,7 +432,14 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
     } else if (family) {
       // A pair of wheel-worn strips for the second car.
       for (const offset of [-0.56, 0.56]) paint(u, side + offset, w * 0.39, 0.36, earth, 0.29);
-    } else if (seed % 5 !== 0) {
+    } else if (style % 3 === 0) {
+      for (let i = -2; i <= 2; i++) {
+        const a = u + i * 0.54, b = side + i * i * 0.15;
+        paint(a, b, 0.81, 0.86, turf ? earth : 0xb8a27d, 0.84);
+        paint(a, b, 0.56, 0.59, turf ? 0x334f25 : 0x857960, 1);
+        paint(a - 0.06, b, 0.35, 0.32, !turf ? 0xd5c398 : style % 2 ? 0x92aa49 : 0xdb927d, 1);
+      }
+    } else if (style < 17) {
       paint(u, side, 3.4, 1.18, 0xe1c593, 0.9);
       paint(u, side, 3.22, 1, earth, 0.87);
       for (let i = -2; i <= 2; i++) {

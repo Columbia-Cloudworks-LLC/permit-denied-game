@@ -46,6 +46,24 @@ export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer
     if (tilt !== 0) drawTiltedBox(g, pose, box, deciduous && canopy, tilt, p.tree!.dirX, p.tree!.dirY);
     else drawPropBox(g, pose, p.dark && box.z >= 2.4 ? { ...box, top: 0x3a3d40, left: 0x1c1e20, right: 0x2a2c2e } : box, deciduous && canopy);
   }
+  // Render-only boughs use the trunk pivot without changing the salvage boxes.
+  if (def.id === "oak" || def.id === "mature-tree" || def.id === "pine") {
+    const sign = Math.floor(p.x * 71 + p.y * 19) & 1 ? 1 : -1;
+    for (let i = 0; i < 3; i++) {
+      const side = i === 1 ? -sign : sign;
+      const pine = pose.pine;
+      const box = {
+        along: side * (i === 2 ? 0.21 : 0.61), across: i === 1 ? 0.34 : -0.24,
+        z: (pine ? 0.79 : 1.04) + i * (pine ? 0.92 : 0.67),
+        len: i === 2 ? 0.43 : 0.69, wid: i === 2 ? 0.41 : 0.58, h: 0.49 + p.variant * 0.04,
+        top: pine ? 0x40815b : i === 2 ? 0x9ac854 : 0x669a38,
+        left: pine ? 0x163d31 : 0x284c1d, right: pine ? 0x286049 : 0x497229,
+      };
+      if (!pine && season === "winter") break;
+      if (tilt) drawTiltedBox(g, pose, box, !pine, tilt, p.tree!.dirX, p.tree!.dirY);
+      else drawPropBox(g, pose, box, !pine);
+    }
+  }
   // A low, irregular flowering crown stays with the crushable shrub.
   if ((def.id === "shrub" || def.id === "oak-shrub") && season !== "winter") {
     const bloom = season === "spring" ? 0xffcabd : season === "autumn" ? 0xda8b32 : 0xffe194;
