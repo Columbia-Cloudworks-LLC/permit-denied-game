@@ -58,6 +58,11 @@ export function dressCanopy(p: Prop, t: Town, profile: Household, old: boolean):
   p.crown = { seed, form, stage, height, radius, girth, bark, sparse };
 }
 
+/** Retain the exact height of the main stem when it becomes a log. */
+export function stemLength({ form, height }: ResidentialCrown): number {
+  return height * (form === "palm" ? .89 : form === "pine" || form === "fir" ? .87 : .78);
+}
+
 /** Absent colour means bare wood. The same tint reaches the leaf fragments. */
 export function leafTone(c: ResidentialCrown, look: SeasonId): number | undefined {
   const { form, seed } = c;

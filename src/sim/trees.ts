@@ -7,7 +7,7 @@ import type { ParticlePool } from '../fx/particles';
 import type { Prop, TreeMotion, WorldEvent } from '../structure/types';
 import { getAsset, treeOf, type AssetDef, type TreeSpec } from '../world/catalog';
 import type { Town } from '../world/town';
-import { leafTone } from '../world/residentialTrees';
+import { leafTone, stemLength } from '../world/residentialTrees';
 import { addDebrisBody, addSurfaceMark } from './debris';
 
 export const TREE = {
@@ -106,7 +106,7 @@ function landTree(town: Town, prop: Prop, def: AssetDef, spec: TreeSpec, tree: T
   // for a veteran with a crown many times the width of the base asset.
   if (prop.crown) {
     const c = prop.crown, foliage = leafTone(c, town.look);
-    const length = c.height * (c.form === "palm" ? .89 : c.form === "pine" || c.form === "fir" ? .94 : .78);
+    const length = stemLength(c);
     spec = {
       log: { length, girth: c.girth, tone: c.bark }, fruit: spec.fruit,
       crown: { z: length, tone: foliage ?? c.bark, spread: Math.min(2.25, c.radius), litter: foliage ? (c.sparse ? 2 : 4) : 0 },

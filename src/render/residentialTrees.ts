@@ -5,7 +5,7 @@ import { treeTilt } from "../sim/trees";
 import type { Prop } from "../structure/types";
 import { getAsset, treeOf } from "../world/catalog";
 import { worldToScreen } from "../world/iso";
-import { leafTone } from "../world/residentialTrees";
+import { leafTone, stemLength } from "../world/residentialTrees";
 import type { SeasonId } from "../world/season";
 import { drawOrientedIsoBox, drawWorldPoly, mixHex } from "./drawIso";
 import { daylight, illuminate, roofSlopeLight, sideLight } from "./lighting";
@@ -37,7 +37,8 @@ function treeFrame(p: Prop) {
 export function crownPlacement(p: Prop) {
   const { form, height, radius } = p.crown!;
   const z = height * (form === "palm" ? .86 : form === "pine" || form === "fir" ? .62 : .74);
-  const tip = treeFrame(p)({ x: 0, y: 0, z });
+  const tip = p.tree || p.pose.lean ? treeFrame(p)({ x: 0, y: 0, z }) :
+    { x: p.x + p.w / 2, y: p.y + p.d / 2, z: z + p.elev };
   return { ...tip, front: tip.x + tip.y + radius * .52 };
 }
 
@@ -46,12 +47,13 @@ export function crownPlacement(p: Prop) {
  * Alpha is applied to the cached graphics rather than rebuilding geometry. */
 export function crownAlpha(p: Prop, at: ReturnType<typeof crownPlacement>, player: { x: number; y: number }): number {
   const { height, radius, form } = p.crown!;
-  if (at.front <= player.x + player.y) return 1;
+  const depth = at.front - player.x - player.y;
+  if (depth <= 0) return 1;
   const x = at.x - player.x, y = at.y - player.y;
   const u = (x - y) / (1.4 * radius + 1.28);
   const v = (x + y - (at.z - .66) * ISO_Z / ISO_H) /
     (radius * 1.24 + height * (form === "pine" || form === "fir" ? .42 : .23) + 1.26);
-  const t = Math.min(1, Math.max(0, (u * u + v * v - .51) / .98));
+  const t = Math.min(1, Math.max(0, 1 - depth, (u * u + v * v - .51) / .98));
   return .078 + .922 * t * t * (3 - 2 * t);
 }
 
@@ -112,11 +114,11 @@ function foliage(g: Graphics, t: Tuft, pine: boolean, snow: boolean) {
 /** A two-segment folded frond, including its narrow ground silhouette. */
 function frond(g: Graphics, tip: Point, angle: number, length: number, paint: number,
   pose: (pt: Point) => Point, shadow: boolean) {
-  const v = radial(angle, length, 0), w = radial(angle + pi / 2, length * .132, 0);
+  const v = radial(angle, length, 0), w = radial(angle + pi / 2, length * .161, 0);
   const at = (along: number, side: number, up: number) => pose({
     x: tip.x + v.x * along + w.x * side, y: tip.y + v.y * along + w.y * side, z: tip.z + up * length,
   });
-  const origin = at(0, 0, 0), peak = at(.55, 0, .22), end = at(1, 0, -.19);
+  const origin = at(0, 0, 0), peak = at(.55, 0, .24), end = at(1, 0, -.215 + .12 * Math.sin(angle * 4));
   for (const i of pair) {
     const verts = [origin, peak, end, at(.51, i, .116)];
     if (shadow) cast(g, verts.map(q => ({ x: q.x + daylight().dx * q.z, y: q.y + daylight().dy * q.z })));
@@ -136,8 +138,8 @@ export function drawResidentialTree(g: Graphics, p: Prop, look: SeasonId, pass: 
   const tone = leafTone(crown, look), snow = look === "winter" && pine;
   const spin = rng.range(0, 2 * pi);
   const root = { x: 0, y: 0, z: 0 };
-  const fork = radial(spin, girth * .24, h * (pine ? .25 : .31));
-  const tip = radial(spin + .84, girth * (palm ? .86 : pine ? .18 : .6), h * (pine ? .87 : palm ? .89 : .78));
+  const fork = radial(spin, girth * .24, h * (pine ? .25 : .273));
+  const tip = radial(spin + .84, girth * (palm ? .86 : pine ? .18 : .6), stemLength(crown));
   function branch(a: Point, b: Point, size: number, tint = bark, taper?: number) {
     if (wood) limb(g, pose(a), pose(b), size, tint, shadow, taper);
   }
@@ -204,25 +206,29 @@ export function drawResidentialTree(g: Graphics, p: Prop, look: SeasonId, pass: 
     for (let i = 0; i < count; i++) {
       const a = spin + i * 2 * pi / count + rng.range(-.24, .24);
       const near = Math.max(0, Math.cos(a - pi / 4));
-      const limbLength = r * rng.range(.49, .714) * (1 - near * .22);
-      const z = h * (rng.range(.565, .711) + near * .139);
+      const limbLength = r * rng.range(.49, .714) * (1 - near * .28);
+      // The near edge opens up above the main fork. A little high-low
+      // variation in the branches keeps the winter scaffold irregular.
+      const z = h * (rng.range(.562, .717) + near * .19);
       const bend = radial(a + .22, limbLength * .49, z * .71);
       const end = radial(a, limbLength, z);
-      const size = r * rng.range(.36, .53) * (1 - near * .13);
+      const size = r * rng.range(.36, .53) * (1 - near * .2);
       const thick = h * rng.range(.157, .222);
       const dry = sparse && (i === 0 || i === 2 || i === 5);
-      branch(fork, bend, girth * .45);
+      const joint = .19 * (i % 3);
+      branch({ x: fork.x + (tip.x - fork.x) * joint, y: fork.y + (tip.y - fork.y) * joint,
+        z: fork.z + (tip.z - fork.z) * joint }, bend, girth * .45);
       branch(bend, end, girth * .28);
       if (form === "banyan" && i % 2 === 1 && !p.broken)
-        branch({ x: end.x, y: end.y, z: 0 }, end, .1);
+        branch(radial(a, .44 * Math.min(p.w, p.d), 0), bend, .141);
       const shoot = radial(a + .46, limbLength * .89, z + h * .12);
       if (!tone || dry || detail) branch(bend, shoot, girth * .17);
       if (!tone || dry) {
-        const bareEnd = radial(a - .21, limbLength * 1.35, z + h * .13);
+        const bareEnd = radial(a - .21, limbLength * (dry ? 1.74 : 1.35), z + h * .13);
         branch(end, bareEnd, girth * .16);
         branch(shoot, radial(a + .78, limbLength * .96, z + h * .197), girth * .127);
         if (detail && !shadow) {
-          branch(bareEnd, radial(a - .39, limbLength * 1.51, z + h * .167), girth * .094);
+          branch(bareEnd, radial(a - .39, limbLength * (dry ? 1.94 : 1.51), z + h * .167), girth * .094);
           branch(bareEnd, radial(a - .18, limbLength * 1.39, z + h * .222), girth * .09);
           if (!dry) branch({ ...bend, z: bend.z + .039 }, { ...end, z: end.z + .039 }, girth * .09, 0xc3c6bc);
         }
@@ -264,6 +270,7 @@ export function drawResidentialTree(g: Graphics, p: Prop, look: SeasonId, pass: 
       const x = Math.cos(p.heading), y = Math.sin(p.heading);
       const q = pose({ x: fruit.along * x - fruit.across * y, y: fruit.along * y + fruit.across * x,
         z: fruit.z * h / def.footprint.h });
+      if (palm) limb(g, pose(tip), q, .045, bark, false);
       drawOrientedIsoBox(g, q.x, q.y, p.heading, fruit.len, fruit.wid, q.z, fruit.h, fruit.top, fruit.left, fruit.right);
     }
   }

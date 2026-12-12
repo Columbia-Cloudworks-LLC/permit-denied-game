@@ -967,7 +967,10 @@ export class WorldRenderer {
       const reach = p.crown ? p.crown.radius * 1.22 + (p.tree ? height : .25) : p.tree ? height : 0;
       const shown = this.visibleBox(p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev, p.elev + Math.max(3.2, height));
       if (!shown && !this.shadows.visible(this, p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev + height)) continue;
-      const version = [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose), p.tree ? treeTilt(p).toFixed(3) + (p.tree.shed ? 's' : '') : ''].join(':');
+      let version = [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose),
+        p.tree ? treeTilt(p).toFixed(3) + (p.tree.shed ? 's' : '') : ''].join(':');
+      if (p.crown) version += ":" + [p.assetId, p.crown.seed, p.crown.stage, p.crown.form, p.crown.sparse,
+        p.tree?.dirX, p.tree?.dirY].join(":");
       this.shadows.prop(p, town.look, version);
       if (!shown) continue;
       frame.visible++;
@@ -975,7 +978,7 @@ export class WorldRenderer {
         const tip = crownPlacement(p);
         const alpha = frame.showPlayer && !view.overview ? crownAlpha(p, tip, frame.dozer) : 1;
         const detail = this.zoom >= .93;
-        const treeVersion = version + ":" + p.crown.seed + ":" + p.crown.stage + ":" + +detail;
+        const treeVersion = version + ":" + +detail;
         this.cmds.push({
           key: "prop:" + p.id, version: treeVersion,
           depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + .4),
