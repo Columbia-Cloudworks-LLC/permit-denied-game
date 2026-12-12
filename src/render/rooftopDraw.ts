@@ -1,3 +1,4 @@
+import { daylight, illuminate, sideLight } from "./lighting";
 import type { Graphics } from "pixi.js";
 import { rooftopPoint, rooftopPose, ROOFTOP_KINDS, type RooftopPose } from "../structure/rooftop";
 import type { Building, RooftopFixture, RooftopKind } from "../structure/types";
@@ -43,9 +44,9 @@ class GearPen {
   /** A box with its three camera-facing faces. */
   box(u: number, v: number, du: number, dv: number, z0: number, h: number, tone: Tone): void {
     const z1 = z0 + h, u1 = u + du, v1 = v + dv;
-    drawWorldPoly(this.g, [this.pt(u1, v, z1), this.pt(u1, v1, z1), this.pt(u1, v1, z0), this.pt(u1, v, z0)], tone.right, this.alpha);
-    drawWorldPoly(this.g, [this.pt(u, v1, z1), this.pt(u1, v1, z1), this.pt(u1, v1, z0), this.pt(u, v1, z0)], tone.left, this.alpha);
-    this.top(u, v, du, dv, z1, this.snow && du * dv > 0.08 ? PAL.roofSnow : tone.top);
+    drawWorldPoly(this.g, [this.pt(u1, v, z1), this.pt(u1, v1, z1), this.pt(u1, v1, z0), this.pt(u1, v, z0)], illuminate(tone.right, sideLight(1, 0)), this.alpha);
+    drawWorldPoly(this.g, [this.pt(u, v1, z1), this.pt(u1, v1, z1), this.pt(u1, v1, z0), this.pt(u, v1, z0)], illuminate(tone.left, sideLight(0, 1)), this.alpha);
+    this.top(u, v, du, dv, z1, this.snow && du * dv > 0.08 ? PAL.roofSnow : illuminate(tone.top, .76));
   }
 
   top(u: number, v: number, du: number, dv: number, z: number, color: number, alpha = 1): void {
@@ -132,6 +133,7 @@ const PAINTERS: Record<RooftopKind, Painter> = {
     pen.south(0.06, 0.5, 0.16, 0.54, PAL.louver);
     pen.east(0.1, 0.8, 0.16, 0.54, shade(PAL.louver, 1.2));
     pen.louvers(0.18, 0.54, GALV.left);
+    if (pen.detail) pen.top(.04, .04, .92, .032, .605, daylight().highlight, .84);
     pen.fan(0.68, 0.5, 0.24, 0.3, 0.6);
     if (pen.detail) pen.south(0.64, 0.26, 0.2, 0.5, GALV.right);
   },
@@ -217,7 +219,7 @@ const PAINTERS: Record<RooftopKind, Painter> = {
     pen.quad([[0.06, 0.06, 0.26], [0.94, 0.06, 0.26], [0.94, 0.94, 0.17], [0.06, 0.94, 0.17]], 0x7fa6b4);
     if (!pen.detail) return;
     pen.quad([[0.48, 0.06, 0.262], [0.52, 0.06, 0.262], [0.52, 0.94, 0.172], [0.48, 0.94, 0.172]], PAL.galv);
-    pen.quad([[0.1, 0.12, 0.262], [0.34, 0.12, 0.262], [0.2, 0.5, 0.22], [0.1, 0.5, 0.22]], 0xb5d0d8);
+    pen.quad([[0.1, 0.12, 0.262], [0.34, 0.12, 0.262], [0.2, 0.5, 0.22], [0.1, 0.5, 0.22]], daylight().highlight);
   },
   "flue-stack": (pen) => {
     pen.box(-0.2, -0.2, 1.4, 1.4, 0, 0.08, CURB);

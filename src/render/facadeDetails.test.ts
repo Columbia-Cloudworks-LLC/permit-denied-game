@@ -1,3 +1,4 @@
+import { illuminate } from "./lighting";
 import { expect, it } from 'vitest';
 import { Graphics } from 'pixi.js';
 import { ARCHETYPES } from '../world/archetypes';
@@ -101,7 +102,7 @@ it('tears mounted gear off a damaged cell and draws nothing for a cell that is g
   const side = key & 1 ? 'east' : 'south', gy = (key >> 1) & 127, gx = (key >> 8) & 127, floor = key >> 15;
   const cell = motel.grid[floor]![gx]![gy]!;
   const hostSpan = () => getBuildingSurfaces(motel).walls.find(s => s.dir === side && s.floor === floor && s.gx0 <= gx && s.gx1 >= gx && s.gy0 <= gy && s.gy1 >= gy);
-  const unit = 0xb8b4a4;
+  const unit = illuminate(0xb8b4a4, .58);
   expect(wallColors(motel, hostSpan()!, true)).toContain(unit);
   expect(wallColors(motel, hostSpan()!, false)).not.toContain(unit);
   cell.state = 'cracked'; motel.visualRevision++;
@@ -123,7 +124,7 @@ it('lets brand trim win the awning colour and keeps procedural trim off authored
     const door = b.cells.find(c => c.doorS)!;
     const span = getBuildingSurfaces(b).walls.find(s => s.dir === 'south' && s.floor === 0 && s.gy0 === door.gy && s.gx0 <= door.gx && s.gx1 >= door.gx)!;
     const colors = wallColors(b, span, true);
-    expect(colors.some(c => c === brand || c === shade(brand, 0.8)), `seed ${seed}`).toBe(true);
+    expect(colors.some(c => c === brand || c === illuminate(brand, .58) || c === shade(brand, 0.8)), `seed ${seed}`).toBe(true);
     if (facadeTrimPlan(b).awning !== 'flat') styled++;
   }
   expect(styled).toBe(12);

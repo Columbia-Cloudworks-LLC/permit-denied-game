@@ -1,5 +1,6 @@
 import { BufferImageSource, Container, Graphics, Mesh, MeshGeometry, Texture } from "pixi.js";
 import type { GroundPatch } from "../structure/types";
+import { daylight, illuminate } from "./lighting";
 import { shade } from "./palette";
 import { groundPatchContains, SURFACE_ID as ID, SURFACE_FROM_ID, type SurfaceGrid, type TerrainSurface } from "../world/terrain";
 import { worldToScreen } from "../world/iso";
@@ -32,6 +33,17 @@ function noise(x: number, y: number): number {
   return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
 }
 
+/** Ripples aligned to the beam, in world units. Warp the transverse
+ * coordinate so bright stretches follow broken, irregular lanes. */
+export function waterLight(x: number, y: number): number {
+  const sun = daylight();
+  const cross = x * sun.y - y * sun.x;
+  const along = x * sun.x + y * sun.y;
+  const crest = Math.cos(.39 * cross + 3.5 * noise(cross * .043, along * .055));
+  const path = Math.max(0, crest) ** 3;
+  return sun.direct * (.09 + .91 * path) * (.4 + .6 * noise(x * .45, y * .45));
+}
+
 // A bank mask interpolated independently of the ground pigments keeps
 // shallow water bright even beside dark soil. The shore stays within a cell.
 export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[] = []) {
@@ -42,6 +54,8 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
   const pigment = new Uint32Array(surface.length);
   const depth = new Uint8Array(surface.length);
   const snow = condition === "snow";
+  const sun = daylight();
+  const warmth = snow ? 0 : sun.warmth;
   for (let i = 0; i < surface.length; i++) {
     const id = surface[i]!;
     const kind = SURFACE_FROM_ID[id]!;
@@ -61,7 +75,7 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
       const wet = noise((ox + i % cols) * 0.26, (oy + Math.floor(i / cols)) * 0.26);
       color = wet < 0.36 ? 0x80613e : season === "autumn" ? 0x777338 : 0x477038;
     }
-    pigment[i] = color;
+    pigment[i] = illuminate(color, snow ? .22 : .58, .72);
   }
   // Tint stamped cells inside each clipped yard before the same warped interpolation
   // as the surrounding ground. Roads, drives and beds retain their exact polygons above.
@@ -69,7 +83,7 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
     if (!patch.parcel || patch.cover !== "grass") continue;
     const turf = season === "autumn" ? 0x87843e : season === "spring" ? 0x73a54a :
       tone.island ? 0x40893e : tone.arid ? tone.soil.verge : 0x568039;
-    const tint = shade(turf, 0.91 + (patch.seed % 9) * 0.022);
+    const tint = illuminate(shade(turf, 0.91 + (patch.seed % 9) * 0.022), .62, .84);
     const right = Math.min(cols, Math.ceil(patch.x + patch.w - ox));
     const bottom = Math.min(rows, Math.ceil(patch.y + patch.d - oy));
     for (let y = Math.max(0, Math.floor(patch.y - oy)); y < bottom; y++) {
@@ -102,14 +116,21 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
       const c = a + (Math.floor(v) < rows - 1 ? cols : 0), d = c + b - a;
       const fx = u % 1, fy = v % 1;
       const dist = mix(mix(depth[a]!, depth[b]!, fx), mix(depth[c]!, depth[d]!, fx), fy);
-      const variation = broad * 39 + fine * 19 + fleck * 16;
+      // A slope in the continuous pigment field catches the same key light as the roofs.
+      const relief = (noise(x * .115 + sun.x * .12, y * .115 + sun.y * .12) - .5 - broad) * sun.direct;
+      const variation = broad * 39 + fine * 19 + fleck * 16 + relief * 28;
       if (dist > 0.48 && !tone.frozen) {
         const t = Math.min(1, (dist - 0.48) / 3.8);
-        const light = broad * 16 + fine * 6 + fleck * 3;
+        const bank = mix((depth[b]! - depth[a]!) * sun.x, (depth[d]! - depth[c]!) * sun.x, fy)
+          + mix((depth[c]! - depth[a]!) * sun.y, (depth[d]! - depth[b]!) * sun.y, fx);
+        const light = broad * 16 + fine * 6 + fleck * 3 + Math.min(0, bank) * 14 * sun.direct;
+        const shimmer = waterLight(x, y);
+        const wave = noise((x - y) * .72, (x + y) * 2.2 + fine);
+        const ripple = shimmer * (14 + Math.max(0, wave - .37) * 185) * (.22 + .78 * warmth);
         const silt = (1 - t) * (broad + 0.5);
-        data[k++] = mix(tone.island ? 99 : 94 + 28 * silt, 32, Math.sqrt(t)) + light;
-        data[k++] = mix(tone.island ? 216 : tone.arid ? 124 : 139, tone.island ? 127 : 86, t) + light;
-        data[k++] = mix(tone.island ? 201 : 126 - 35 * silt, tone.island ? 128 : 115, t) + light;
+        data[k++] = mix(tone.island ? 99 : 94 + 28 * silt, 32, Math.sqrt(t)) + light + ripple * (1.12 + warmth) + warmth * 12;
+        data[k++] = mix(tone.island ? 216 : tone.arid ? 124 : 139, tone.island ? 127 : 86, t) + light + ripple * 1.32 + 5;
+        data[k++] = mix(tone.island ? 201 : 126 - 35 * silt, tone.island ? 128 : 115, t) + light + ripple * (1.5 - warmth) + 8;
       } else {
         for (let shift = 16; shift >= 0; shift -= 8) {
           const channel = mix(mix(pigment[a]! >> shift & 255, pigment[b]! >> shift & 255, fx),
@@ -146,7 +167,8 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
   });
   layer.addChild(mesh);
   const ground = layer.addChild(new Graphics());
-  const glints = layer.addChild(new Graphics());
+  const glints = Array.from({ length: 3 }, () => layer.addChild(new Graphics()));
+  const sun = daylight();
   // Flat details live below lots, roads, tracks and rubble. Thin out large maps.
   const density = Math.min(1, 24000 / surface.length);
   for (let i = 0; i < surface.length; i++) {
@@ -170,8 +192,16 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
         if (s < 0.1) mark(-1, -1, 1.6, 1.2, 0xffdec9, 1);
       } else {
         if (noise(x * 0.31, y * 0.31) < 0.46) continue;
-        mark(0, 0, 3 + s * 7, 0.74, 0xc9fafa, 0.35);
-        glints.ellipse(p.x + 4, p.y + 2, 2 + s * 3, 0.72).fill(0xe2ffff);
+        const flash = waterLight(x, y);
+        const bright = flash > .19;
+        const color = sun.warmth > .5 ? 0xffde98 : 0xd1fbff;
+        mark(0, 0, 3 + s * 7, .74, bright ? color : 0xc9fafa, .13 + .53 * flash);
+        if (bright) {
+          const group = glints[Math.floor(s * 3) % 3]!;
+          group.ellipse(p.x + 3, p.y + 2, 3 + flash * 10, .95)
+            .ellipse(p.x - 4, p.y - 1.7, 1.4 + s * 3, .72)
+            .fill({ color: sun.highlight, alpha: Math.min(1, flash * 1.6) });
+        }
       }
     } else if (condition !== "snow" && (id === ID["wet-edge"] || id === ID.grass || id === ID.prairie || id === ID.scrub || id === ID["forest-floor"] || id === ID.dirt)) {
       const bank = id === ID["wet-edge"];

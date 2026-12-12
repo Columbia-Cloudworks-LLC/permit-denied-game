@@ -14,7 +14,7 @@ import { cellPresent, cellWorldBox } from "../structure/types";
 import { depthKey, roofPainterDepth } from "../world/iso";
 import { eaveWallFaceDepth } from "./buildingSurfaces";
 import { drawFaceWindow, drawIsoBox, drawOrientedIsoBox, drawSlopedQuad, drawTopCap } from "./drawIso";
-import { brokenEdgeColor, floorFinishColor, topFaceColor, wallFaceColor } from "./lighting";
+import { daylight, illuminate, brokenEdgeColor, floorFinishColor, topFaceColor, wallFaceColor } from "./lighting";
 import { PAL, matColors, shade } from "./palette";
 
 const WALL_THICK = 0.16;
@@ -32,6 +32,27 @@ export function roofShowsFrame(b: Building, roof: RoofSection): boolean {
   if (roof.state === "sagging" || roof.state === "falling") return true;
   if (roof.bay) return industrialRoofOpen(b, roof);
   return neighborRoofBayOpen(b, roof, -1) || neighborRoofBayOpen(b, roof, 1);
+}
+
+/** Ceiling height per occupied column. A breach in the roof lets light
+ * through to the next surviving slab, without using any simulation flags. */
+const ceilings = new WeakMap<Building, { revision: number; height: Uint16Array }>();
+function overhead(b: Building): Uint16Array {
+  const cached = ceilings.get(b);
+  if (cached?.revision === b.visualRevision) return cached.height;
+  const height = new Uint16Array(b.w * b.d);
+  for (const t of b.floorTiles) if (!t.void && t.state === "intact") {
+    const i = t.gy * b.w + t.gx;
+    height[i] = Math.max(height[i]!, t.floor);
+  }
+  for (const r of b.roofs) if (r.state === "intact" || r.state === "sagging") {
+    for (const t of roofCoverage(r)) {
+      const i = t.gy * b.w + t.gx;
+      height[i] = Math.max(height[i]!, r.floor + 1);
+    }
+  }
+  ceilings.set(b, { revision: b.visualRevision, height });
+  return height;
 }
 
 function floorOpen(
@@ -92,7 +113,18 @@ function drawInteriorFloorSpan(
   const w = (span.gx1 - span.gx0 + 1) * cs;
   const d = (span.gy1 - span.gy0 + 1) * cs;
   const z0 = span.floor * FLOOR_Z;
-  const top = floorFinishColor(span.finish);
+  const sun = daylight();
+  const cover = overhead(b);
+  let shaded = 0, walls = 0;
+  const layer = b.grid[span.floor]!;
+  for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
+    if (cover[gy * b.w + gx]! > span.floor) shaded++;
+    const cell = layer[gx]?.[gy];
+    if (cell && cellPresent(cell)) walls++;
+  }
+  const area = (span.gx1 - span.gx0 + 1) * (span.gy1 - span.gy0 + 1);
+  const exposure = .66 - (shaded + .4 * walls) / area;
+  const top = illuminate(floorFinishColor(span.finish), exposure);
   const edge = floorFinishColor(span.finish, true);
   let breached = false;
   for (let gy = span.gy0; gy <= span.gy1 && !breached; gy++) {
@@ -130,6 +162,12 @@ function drawInteriorFloorSpan(
     }
   }
   drawTopCap(g, x, y, w + FLOOR_SEAM, d + FLOOR_SEAM, z0 + FLOOR_H, top, alpha);
+  if (walls) {
+    const z = z0 + FLOOR_H;
+    const north = layer[span.gx0]?.[span.gy0], west = layer[span.gx0]?.[span.gy1];
+    if (north && cellPresent(north)) drawTopCap(g, x, y, w, .16, z, sun.shade, alpha * .26);
+    if (west && cellPresent(west)) drawTopCap(g, x, y, .16, d, z, sun.shade, alpha * .26);
+  }
   for (let gy = span.gy0; gy <= span.gy1; gy++) {
     for (let gx = span.gx0; gx <= span.gx1; gx++) {
       drawBrokenFloorEdge(g, b, gx, gy, span.floor, edge, alpha, hasFloor);
@@ -226,6 +264,7 @@ function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorFixture,
   if (fixture.broken || (!reveal && !fixtureExposed(b, fixture))) return;
   const z0 = fixture.floor * FLOOR_Z + FLOOR_H;
 
+  drawTopCap(g, fixture.x - .08, fixture.y - .08, fixture.w + .16, fixture.d + .16, z0, 0x131c29, alpha * .24);
   drawFixtureSolid(g, fixture, z0, alpha);
 }
 

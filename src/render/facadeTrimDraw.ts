@@ -1,5 +1,7 @@
+import { daylight, wallLight } from "./lighting";
 import type { Graphics } from "pixi.js";
 import { FLOOR_Z } from "../game/constants";
+import { windowPane } from "./glazing";
 import { awningStyled, faceWindowed, facadeTrimPlan, trimItemsAt, trimKey, trimRoll, type FacadeTrimPlan, type FaceSide, type TrimItemKind } from "../structure/facadeTrim";
 import type { Building, Cell, Material } from "../structure/types";
 import type { WallSpan } from "./buildingSurfaces";
@@ -20,8 +22,7 @@ const AWNING_FABRIC: readonly number[] = [PAL.awning, 0x2f5a4a, 0x2c4a6e, 0xa878
 const AWNING_STRIPE = 0xe8dcc0;
 const BLADE_SIGNS: readonly number[] = [0x8d4239, 0x2f5a4a, 0x2f4a6a, 0xb58a2e];
 
-/** Flat colours on the shaded south face sit darker than on the sunlit east face. */
-const faceTone = (pen: FacePen, color: number): number => shade(color, pen.side === "east" ? 0.92 : 0.64);
+const faceTone = (pen: FacePen, color: number): number => wallLight(color, pen.side);
 
 function rect(pen: FacePen, u0: number, u1: number, v0: number, v1: number, color: number, alpha = 1): void {
   drawFaceWindow(pen.g, pen.ax, pen.ay, pen.bx, pen.by, pen.z0, pen.z0 + FLOOR_Z, u0, u1, v0, v1, color, pen.alpha * alpha);
@@ -121,6 +122,19 @@ function drawCorner(pen: FacePen, kind: "quoins" | "pilasters", floor: number, t
 
 function drawWindowTrim(pen: FacePen, b: Building, plan: FacadeTrimPlan, cell: Cell, wall: number, trim: number): void {
   const [u0, u1, v0, v1] = windowBox(b, pen.side, cell.floor);
+  const sun = daylight();
+  const pane = windowPane(b, cell, pen.side);
+  // Glass sits behind the lintel. Keep the sky stripe off broken and unpowered panes.
+  rect(pen, u0, u1, v1 - .085, v1, 0x111c29, .53);
+  if (cell.state === "intact" && !b.powerOut && !(pen.side === "south" && b.theme === "colonial")) {
+    const lower = pane.blind ? v1 - (v1 - v0) * pane.blind : v1 - .175;
+    rect(pen, u0 + .03, u1 - .03, lower, v1 - .075, pane.blind ? 0xdac9aa : pane.glint, pane.blind ? .58 : .32);
+    if (b.floors < 5) {
+      rect(pen, u0, u0 + .048, v0, v1, sun.shade, .48);
+      rect(pen, u0 + .04, u1, v0, v0 + .026, pane.glint, .52);
+    }
+  }
+  if (plan.sills) rect(pen, u0 - .03, u1 + .03, v0 - .098, v0 - .04, sun.shade, .34);
   if (plan.sills) rect(pen, u0 - 0.04, u1 + 0.04, v0 - 0.04, v0, trim);
   if (plan.lintels === "flat") rect(pen, u0 - 0.04, u1 + 0.04, v1, v1 + 0.055, trim);
   else if (plan.lintels === "soldier") rect(pen, u0 - 0.02, u1 + 0.02, v1, v1 + 0.07, shade(wall, 0.72));
@@ -136,7 +150,7 @@ function drawDoorTrim(pen: FacePen, b: Building, plan: FacadeTrimPlan, cell: Cel
   if (plan.transom && !garage) {
     const [u0, u1, v0, v1] = wide ? [0.14, 0.86, 0.77, 0.89] : [0.3, 0.66, 0.61, 0.71];
     rect(pen, u0, u1, v0, v1, PAL.frame);
-    rect(pen, u0 + 0.03, u1 - 0.03, v0 + 0.02, v1 - 0.02, PAL.glassLit);
+    rect(pen, u0 + 0.03, u1 - 0.03, v0 + 0.02, v1 - 0.02, windowPane(b, cell, pen.side).base);
     rect(pen, (u0 + u1) / 2 - 0.008, (u0 + u1) / 2 + 0.008, v0, v1, PAL.frame);
   }
   if (plan.entryLight && !garage) {
@@ -150,6 +164,9 @@ function drawDoorTrim(pen: FacePen, b: Building, plan: FacadeTrimPlan, cell: Cel
 /** Brand trim wins the awning colour; otherwise the building rolls a fabric. */
 function drawAwning(pen: FacePen, b: Building, plan: FacadeTrimPlan): void {
   const color = b.fasciaColor ?? AWNING_FABRIC[Math.floor(trimRoll(plan.seed, 21) * AWNING_FABRIC.length)]!;
+  const sun = daylight();
+  const reachDown = sun.y > 0 ? Math.min(.34, .44 / (-sun.dy * FLOOR_Z)) : .13;
+  rect(pen, 0, 1, .63 - reachDown, .68, sun.shade, .28 + sun.opacity * .32);
   if (plan.awning === "bullnose") {
     box(pen, -0.03, 1.03, 0, 0.3, 0.62, 0.74, color);
     box(pen, -0.03, 1.03, 0.3, 0.42, 0.6, 0.7, shade(color, 0.9));

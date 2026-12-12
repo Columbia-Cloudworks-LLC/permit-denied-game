@@ -3,7 +3,8 @@ import { DOZER } from "../game/constants";
 import type { Prop } from "../structure/types";
 import type { Dozer } from "../vehicle/dozer";
 import { depthKey } from "../world/iso";
-import { drawOrientedIsoBox, headingOffset, PAL } from "./drawIso";
+import { daylight } from "./lighting";
+import { drawOrientedIsoBox, headingOffset, mixHex, PAL } from "./drawIso";
 
 const CAR_BODY = [0x3d5c8a, 0x7a3a32, 0xc4bba4, 0x3a5a38] as const;
 const CAR_DARK = [0x243850, 0x4a221c, 0x8a8270, 0x243824] as const;
@@ -13,6 +14,10 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
   const h = d.heading;
   const look = d.look;
   const [paint, dark, top] = liveryColors(look);
+  const sun = daylight();
+  const facing = Math.max(0, Math.cos(h) * sun.x + Math.sin(h) * sun.y);
+  const flash = Math.min(1, facing * sun.direct);
+  const steel = mixHex(0x8da4b8, sun.highlight, flash * .56);
   const bladeZ = d.bladeDown ? 0.04 : 0.32;
   const reach = DOZER.bladeReach - 0.08 + (d.bladeDown ? 0.04 : 0);
 
@@ -21,8 +26,6 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
     drawOrientedIsoBox(g, d.x, d.y, h, 0.42, 0.42, 2.55, 1.05, 0xfff1b0, 0xc48a20, 0xffe08a, 1);
   }
 
-  const shadow = headingOffset(d.x, d.y, h, 0.15, 0);
-  drawOrientedIsoBox(g, shadow.x, shadow.y, h, 2.55, 1.72, 0, 0.02, PAL.shadow, PAL.shadow, PAL.shadow, 0.32);
 
   for (const side of [-1, 1]) {
     const track = headingOffset(d.x, d.y, h, -0.08, side * 0.62);
@@ -51,6 +54,11 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
 
   const engine = headingOffset(d.x, d.y, h, -0.52, 0.04);
   drawOrientedIsoBox(g, engine.x, engine.y, h, 1.05, 1.08, zAt(engine, 0.38), 0.58, paint, dark, top, 1);
+  // Recessed access vent and the folded edge of the engine cover.
+  for (let i = 0; i < 4; i++) {
+    const p = headingOffset(engine.x, engine.y, h, -.37 + i * .083, 0);
+    drawOrientedIsoBox(g, p.x, p.y, h, .039, .63, zAt(p, .959), .014, 0x353831, dark, dark, 1);
+  }
   const grill = headingOffset(d.x, d.y, h, -1.02, 0.04);
   drawOrientedIsoBox(g, grill.x, grill.y, h, 0.12, 0.86, zAt(grill, 0.42), 0.42, 0x3a3a36, 0x1a1a18, 0x555550, 1);
   const stack = headingOffset(d.x, d.y, h, -0.72, 0.28);
@@ -81,10 +89,10 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
       const t = i / 2;
       const yaw = h + t * 0.38;
       const p = headingOffset(d.x, d.y, h, reach + Math.abs(t) * 0.14, t * DOZER.bladeHalf * 0.9);
-      drawOrientedIsoBox(g, p.x, p.y, yaw, 0.2, DOZER.bladeHalf * 0.46, zAt(p, bladeZ), 0.58, PAL.blade, 0x4a4c50, 0xa8adb0, 1);
+      drawOrientedIsoBox(g, p.x, p.y, yaw, 0.2, DOZER.bladeHalf * 0.46, zAt(p, bladeZ), 0.58, steel, 0x414b5b, mixHex(0x788791, steel, .74), 1);
     }
     const lip = headingOffset(d.x, d.y, h, reach + 0.06, 0);
-    drawOrientedIsoBox(g, lip.x, lip.y, h, 0.08, DOZER.bladeHalf * 1.72, zAt(lip, bladeZ + 0.5), 0.1, 0xb8bdc0, 0x6a6e72, PAL.blade, 1);
+    drawOrientedIsoBox(g, lip.x, lip.y, h, 0.08, DOZER.bladeHalf * 1.72, zAt(lip, bladeZ + 0.5), 0.1, mixHex(0xcbd6de, sun.highlight, flash), 0x525960, steel, 1);
     if (look?.blade) {
       // Shaped-charge pucks along the blade top: cold while charging, hot orange when ready.
       const color = look.blade === 'armed' ? (look.flicker ? 0xfff2a0 : 0xff9a30) : look.blade === 'ready' ? 0xff7a1e : 0x5a4636;
@@ -99,7 +107,12 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
     const cab = headingOffset(d.x, d.y, h, 0.02, -0.16);
     drawOrientedIsoBox(g, cab.x, cab.y, h, 0.78, 0.74, zAt(cab, 0.72), 0.7, PAL.dozerCabin, 0x1a2830, 0x3a5568, 1);
     const glass = headingOffset(d.x, d.y, h, 0.18, -0.16);
-    drawOrientedIsoBox(g, glass.x, glass.y, h, 0.42, 0.62, zAt(glass, 0.92), 0.38, PAL.cabGlass, 0x1a3040, 0x4a7088, 0.92);
+    drawOrientedIsoBox(g, glass.x, glass.y, h, 0.53, 0.758, zAt(glass, 0.92), 0.38, PAL.cabGlass, 0x1a3040, mixHex(0x5084a3, sun.highlight, flash * .69), .96);
+    drawOrientedIsoBox(g, glass.x, glass.y, h, .54, .76, zAt(glass, 1.21), .054, steel, 0x477083, steel, .78);
+    for (const side of [-1, 1]) {
+      const post = headingOffset(cab.x, cab.y, h, .35, side * .365);
+      drawOrientedIsoBox(g, post.x, post.y, h, .054, .065, zAt(post, .85), .52, paint, dark, paint, 1);
+    }
     const roof = headingOffset(d.x, d.y, h, 0.02, -0.16);
     drawOrientedIsoBox(g, roof.x, roof.y, h, 0.82, 0.78, zAt(roof, 1.38), 0.1, paint, dark, top, 1);
     const lightL = headingOffset(d.x, d.y, h, 0.42, -0.38);
@@ -195,7 +208,7 @@ export function drawCar(g: Graphics, p: Prop): void {
   const dark = CAR_DARK[idx]!;
   const top = CAR_TOP[idx]!;
 
-  drawOrientedIsoBox(g, cx, cy, h, len, wid, 0, 0.02, PAL.shadow, PAL.shadow, PAL.shadow, 0.28);
+
 
   for (const along of [-len * 0.32, len * 0.3]) {
     for (const across of [-wid * 0.42, wid * 0.42]) {

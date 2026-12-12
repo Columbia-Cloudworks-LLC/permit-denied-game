@@ -2,7 +2,8 @@ import type { Graphics } from "pixi.js";
 import type { Bedrock } from "../world/climate";
 import { worldToScreen } from "../world/iso";
 import type { MesaFeature, TerrainFeature, WashFeature } from "../world/terrainFeatures";
-import { drawGroundPoly, PAL } from "./drawIso";
+import { daylight, sideLight } from "./lighting";
+import { drawGroundPoly } from "./drawIso";
 
 /**
  * Mesas, buttes, outcrops and dry washes. A formation is drawn as stepped terraces: each exposed
@@ -178,8 +179,8 @@ export function drawMesaSlice(g: Graphics, slice: MesaSlice, snow: boolean, deta
     const top = mesaCellTop(feature, c, r);
     const south = mesaCellTop(feature, c, r + 1);
     const east = mesaCellTop(feature, c + 1, r);
-    if (east < top) cliffFace(g, rock, x + 1, y, x + 1, y + 1, east, top, 0.94, phase, detail, alpha);
-    if (south < top) cliffFace(g, rock, x, y + 1, x + 1, y + 1, south, top, 0.7, phase, detail, alpha);
+    if (east < top) cliffFace(g, rock, x + 1, y, x + 1, y + 1, east, top, .84 + .2 * sideLight(1, 0) * daylight().direct, phase, detail, alpha);
+    if (south < top) cliffFace(g, rock, x, y + 1, x + 1, y + 1, south, top, .84 + .2 * sideLight(0, 1) * daylight().direct, phase, detail, alpha);
     if (detail && !tierAt(feature, c + 1, r)) screeApron(g, rock, x + 1, y, x + 1, y + 1, 1, 0, top, 0.9, alpha);
     if (detail && !tierAt(feature, c, r + 1)) screeApron(g, rock, x, y + 1, x + 1, y + 1, 0, 1, top, 0.72, alpha);
     const cap = snow ? SNOW_CAP : shade(rock.cap, 0.96 + cellHash(feature, c, r) * 0.1);
@@ -187,19 +188,23 @@ export function drawMesaSlice(g: Graphics, slice: MesaSlice, snow: boolean, deta
   }
 }
 
-/** Cast shadow on the ground layer: each rock cell throws east by its height, drawn once per shaded cell. */
+/** A stepped rock shelf casts across the talus. The same destination
+ * cell appears only once, even when several terraces overhang it. */
 export function drawMesaShadow(g: Graphics, feature: MesaFeature): void {
-  const shaded = new Set<number>();
+  const sun = daylight(), shaded = new Set<number>();
+  const stride = 4096, pad = 512;
   for (let i = 0; i < feature.tiers.length; i++) {
     if (!feature.tiers[i]) continue;
     const c = i % feature.cols, r = (i / feature.cols) | 0;
-    const reach = Math.ceil(mesaCellTop(feature, c, r) * 0.8);
-    for (let k = 1; k <= reach; k++) {
-      if (!tierAt(feature, c + k, r)) shaded.add(r * 4096 + c + k);
-      if (k * 2 <= reach && !tierAt(feature, c + k, r + 1)) shaded.add((r + 1) * 4096 + c + k);
+    const height = mesaCellTop(feature, c, r);
+    const steps = Math.ceil(height * Math.max(Math.abs(sun.dx), Math.abs(sun.dy)));
+    for (let k = 1; k <= steps; k++) {
+      const x = c + Math.round(sun.dx * height * k / steps), y = r + Math.round(sun.dy * height * k / steps);
+      if (!tierAt(feature, x, y)) shaded.add((y + pad) * stride + x + pad);
     }
   }
-  for (const key of shaded) drawGroundPoly(g, feature.x + (key % 4096), feature.y + ((key / 4096) | 0), 1, 1, PAL.shadow, 0.24);
+  for (const key of shaded) drawGroundPoly(g, feature.x + key % stride - pad,
+    feature.y + Math.floor(key / stride) - pad, 1, 1, sun.shade, sun.opacity);
 }
 
 /** Cobbles and a paler sand thread down a dry wash, over its atlas tiles. */

@@ -1,3 +1,5 @@
+import { glazing } from "./glazing";
+import { illuminate } from "./lighting";
 import { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { defaultDebugView } from '../debug/view';
@@ -35,7 +37,7 @@ describe('glass buildings', () => {
     const span = getBuildingSurfaces(greenhouse).walls.find((s) => s.dir === 'south')!;
     const colors = draw((g) => drawWallSpan(g, greenhouse, span, 1));
     const cells = span.gx1 - span.gx0 + 1;
-    expect(colors).toContain(PAL.glassLit);
+    expect(colors).toContain(glazing(greenhouse, "south", span.floor, span.gx0).base);
     // One mullion per cell edge plus three transoms.
     expect(colors.filter((c) => c === PAL.metal).length).toBeGreaterThanOrEqual(cells + 1 + 3);
   });
@@ -98,12 +100,12 @@ describe('forest masses', () => {
 
   it('thins broadleaf woods to bare thickets in winter and snows on pines', () => {
     const winterOak = draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'winter'));
-    expect(winterOak).toContain(0x736757);
+    expect(winterOak).toContain(illuminate(0x736757, .58));
     expect(winterOak.length).toBeGreaterThan(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'summer')).length);
-    expect(draw((g) => drawForestMass(g, { ...mass, species: 'pine' }, 'winter'))).toContain(0xb9c8c7);
-    expect(draw((g) => drawForestMass(g, { ...mass, species: 'pine' }, 'summer'))).toContain(0x347850);
-    expect(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'autumn'))).toContain(0xa85a28);
-    expect(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'spring'))).toContain(0x6a9a44);
+    expect(draw((g) => drawForestMass(g, { ...mass, species: 'pine' }, 'winter'))).toContain(illuminate(0xb9c8c7, .58));
+    expect(draw((g) => drawForestMass(g, { ...mass, species: 'pine' }, 'summer'))).toContain(illuminate(0x347850, .58));
+    expect(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'autumn'))).toContain(illuminate(0xa85a28, .58));
+    expect(draw((g) => drawForestMass(g, { ...mass, species: 'oak' }, 'spring'))).toContain(illuminate(0x6a9a44, .58));
   });
 });
 

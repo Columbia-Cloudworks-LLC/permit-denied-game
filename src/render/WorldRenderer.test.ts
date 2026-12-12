@@ -7,6 +7,7 @@ import { ISO_Z } from '../game/constants';
 import type { Building } from '../structure/types';
 import { worldToScreen } from '../world/iso';
 import { createDozer } from '../vehicle/dozer';
+import { populateHomeYard } from '../world/homeYard';
 import { createTown } from '../world/town';
 import { WorldRenderer } from './WorldRenderer';
 import { CLIMATES } from '../world/climate';
@@ -347,5 +348,27 @@ it('draws a haboob as a distance veil under the desert sun, and repaints the wor
   renderer.draw(fog, dozer, particles, []);
   expect(fills()).toEqual([]);
   setSunlight(NEUTRAL_SUN);
+  renderer.root.destroy({ children: true });
+});
+
+it('keeps Home Yard pad paint under shadows and placement overlays above them', () => {
+  const town = createTown({ seed: 7, populate: t => populateHomeYard(t, {
+    yardTier: 0, countiesCleared: 0, lifetimeEarned: 0,
+  }) });
+  const { apron, pads } = town.home!;
+  const renderer = new WorldRenderer();
+  const dozer = createDozer(apron.x + apron.w / 2, apron.y + apron.d / 2, 0);
+  renderer.layout(1600, 900, 0, 0);
+  renderer.draw(town, dozer, new ParticlePool(), []);
+  const paint = renderer['padSurfaces'];
+  const shade = renderer['shadows'].root;
+  const overlay = renderer['groundOverlays'];
+  expect(paint.context.instructions).toHaveLength(2 * pads.length);
+  expect(renderer.root.getChildIndex(paint)).toBeLessThan(renderer.root.getChildIndex(shade));
+  expect(renderer.root.getChildIndex(shade)).toBeLessThan(renderer.root.getChildIndex(overlay));
+  town.home = undefined;
+  renderer.draw(town, dozer, new ParticlePool(), []);
+  expect(paint.context.instructions).toHaveLength(0);
+  renderer.invalidate();
   renderer.root.destroy({ children: true });
 });

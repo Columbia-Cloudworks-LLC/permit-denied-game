@@ -1,3 +1,4 @@
+import { illuminate, sideLight } from "./lighting";
 import type { Graphics } from 'pixi.js';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { partPose, detachedRoot } from '../vehicle/runtime';
@@ -149,11 +150,13 @@ function drawPartBox(part: PartSkin): void {
     const top = corners.map(([a, b]) => part.skin(a! * q.length / 2, b! * q.width / 2, 1));
     const mounted = p.role === 'glass' && p.surface && !s.detached;
     if (!mounted)
-        part.poly(top, shade(color, 1.2));
+        part.poly(top, illuminate(shade(color, 1.12), .65));
     for (let k = 0; k < 4; k++) {
         if (mounted && k !== GLASS_SURFACE_SIDE[p.surface!])
             continue;
-        part.poly([bottom[k]!, bottom[(k + 1) % 4]!, top[(k + 1) % 4]!, top[k]!], shade(color, [.72, .92, .62, .85][k]!));
+        const angle = q.heading + (k - 1) * Math.PI / 2;
+        const light = sideLight(Math.cos(angle), Math.sin(angle));
+        part.poly([bottom[k]!, bottom[(k + 1) % 4]!, top[(k + 1) % 4]!, top[k]!], illuminate(shade(color, .82), light));
     }
 }
 /** Side windows, a door seam and a handle, unless separate side or window parts carry them. */

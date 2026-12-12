@@ -1,0 +1,102 @@
+import type { Graphics } from "pixi.js";
+import { DOZER } from "../game/constants";
+import { treeTilt } from "../sim/trees";
+import type { Prop } from "../structure/types";
+import type { Dozer } from "../vehicle/dozer";
+import { partPose } from "../vehicle/runtime";
+import type { VehicleState } from "../vehicle/types";
+import { getAsset } from "../world/catalog";
+import type { SeasonId } from "../world/season";
+import { headingOffset } from "./drawIso";
+import type { ForestGarnish } from "./forestCanopy";
+import { cast, contact, sweep } from "./shadowGeometry";
+
+/** Lobes at different heights leave pools of light between trees. The pivot
+ * tracks the same tilt as the trunk, including the last frame before removal. */
+function treeShade(g: Graphics, x: number, y: number, h: number, size: number, angle: number,
+  pine: boolean, bare: boolean, tilt = 0, dirX = 0, dirY = 0): void {
+  const height = h * Math.cos(tilt), offset = h * Math.sin(tilt);
+  const tx = dirX * offset, ty = dirY * offset;
+  cast(g, sweep(x, y, .16, .16, angle, 0, height * .79, tx * .79, ty * .79));
+  if (bare) {
+    for (const sign of [-1, 1]) {
+      const p = headingOffset(x + tx * .53, y + ty * .53, angle, .39 * sign, 0);
+      cast(g, sweep(p.x, p.y, .92, .095, angle, .53 * height, .62 * height));
+    }
+    return;
+  }
+  for (let i = 0; i < 3; i++) {
+    const t = (pine ? .39 : .56) + i * (pine ? .24 : .15);
+    const radius = size * (pine ? 1 - i * .29 : .8 - i * .09);
+    const p = headingOffset(x + tx * t, y + ty * t, angle, pine ? 0 : (i - 1) * size * .26, i === 1 ? size * .14 : 0);
+    cast(g, sweep(p.x, p.y, radius, radius * .91, angle + i * .39, t * height, Math.min(1, t + .17) * height,
+      tx * .14, ty * .14), pine ? .8 : .68);
+  }
+}
+
+export function forestShade(g: Graphics, tree: ForestGarnish): void {
+  const { species, x, y, heading, scale, phenology } = tree;
+  const pine = species.startsWith("pine");
+  if (species.endsWith("shrub") || species === "scrub" || species === "jungle-fern") {
+    cast(g, sweep(x, y, scale, scale * .75, heading, 0, .68 * scale), .78);
+    return;
+  }
+  const s = scale * (species.endsWith("sapling") ? .6 : 1) * (!pine && phenology === "spring" ? .72 : 1);
+  treeShade(g, x, y, (pine ? 3.45 : 2.7) * s, 1.74 * s, heading, pine, !pine && phenology === "winter");
+}
+
+export function propShade(g: Graphics, p: Prop, season: SeasonId): void {
+  const def = getAsset(p.assetId), heading = p.heading + p.pose.roll;
+  const x = p.x + p.w / 2, y = p.y + p.d / 2;
+  if (p.tree) {
+    const bare = season === "winter" && (def.id.startsWith("oak") || def.id === "mature-tree");
+    treeShade(g, x, y, def.footprint.h, def.footprint.w, heading, def.id.startsWith("pine"),
+      bare, treeTilt(p), p.tree.dirX, p.tree.dirY);
+    return;
+  }
+  const crush = 1 - p.pose.crush * .4;
+  if (!def.boxes.length || def.id === "car") {
+    cast(g, sweep(x, y, p.w, p.d, heading, p.elev, p.elev + def.footprint.h * crush));
+    return;
+  }
+  const lean = p.pose.lean * .35;
+  for (const box of def.boxes) {
+    const pos = headingOffset(x + p.pose.leanX * lean, y + p.pose.leanY * lean, heading, box.along, box.across);
+    const z = Math.max(0, p.elev + box.z - p.pose.crush * .18);
+    cast(g, sweep(pos.x, pos.y, box.len, box.wid, heading, z, z + box.h * crush));
+  }
+}
+
+export function dozerShade(g: Graphics, d: Dozer): void {
+  const h = d.heading;
+  const cab = headingOffset(d.x, d.y, h, .02, -.16);
+  const blade = headingOffset(d.x, d.y, h, DOZER.bladeReach - .08, 0);
+  const engine = headingOffset(d.x, d.y, h, -.52, .04);
+  const z = d.bladeDown ? .04 : .32;
+  cast(g, sweep(d.x, d.y, 2.25, 1.66, h, 0, .42));
+  cast(g, sweep(engine.x, engine.y, 1.05, 1.08, h, .4, .96));
+  cast(g, sweep(cab.x, cab.y, .82, .78, h, .68, 1.48));
+  cast(g, sweep(blade.x, blade.y, .2, DOZER.bladeHalf * 2, h, z, z + .6));
+}
+
+export function dozerContact(g: Graphics, d: Dozer): void {
+  const h = d.heading;
+  contact(g, d.x, d.y, 1.86, 1.21, h, .85);
+  for (const side of [-.62, .62]) {
+    const track = headingOffset(d.x, d.y, h, -.08, side);
+    contact(g, track.x, track.y, 2.15, .4, h, 1.45);
+  }
+  const p = headingOffset(d.x, d.y, h, DOZER.bladeReach - .08, 0);
+  contact(g, p.x, p.y, .21, DOZER.bladeHalf * 2, h, d.bladeDown ? 1.1 : .44);
+}
+
+export function vehicleShade(g: Graphics, v: VehicleState, ao: boolean): void {
+  for (let i = 0; i < v.parts.length; i++) {
+    const q = partPose(v, i);
+    if (ao) {
+      if (q.z < .25) contact(g, q.x, q.y, q.length, q.width, q.heading, .88);
+    } else if (q.width * q.length > .045) {
+      cast(g, sweep(q.x, q.y, q.length, q.width, q.heading, q.z, q.z + q.height));
+    }
+  }
+}

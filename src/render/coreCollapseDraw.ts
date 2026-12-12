@@ -1,4 +1,6 @@
 import type { Graphics } from 'pixi.js';
+import { glazing } from './glazing';
+import { flatRoofTone } from './roofFinish';
 import { FLOOR_Z } from '../game/constants';
 import type { Building } from '../structure/types';
 import { drawIsoBox, drawWorldPoly, PAL } from './drawIso';
@@ -23,15 +25,19 @@ export function drawCoreFloor(g: Graphics, b: Building, rect: CoreFloorRect, bur
     if (bottom >= burial) drawIsoBox(g, x, y, w, d, bottom, .18, PAL.concrete, PAL.concreteDark, PAL.concrete);
     return;
   }
-  drawIsoBox(g, x, y, w, d, Math.max(burial, bottom), top - Math.max(burial, bottom), PAL.concrete, PAL.concreteDark, PAL.concrete);
+  // Keep the standing facade's window groups registered on the translating
+  // shell. Only the exposed top gets the roof finish.
+  const cap = rect.floor === b.floors - 1 ? flatRoofTone(b, false).top : PAL.concrete;
+  drawIsoBox(g, x, y, w, d, Math.max(burial, bottom), top - Math.max(burial, bottom),
+    cap, b.wallColor ?? PAL.concreteDark, b.wallColor ?? PAL.concrete);
   const z0 = Math.max(burial, bottom + .55), z1 = bottom + 1.85;
   if (z1 <= z0) return;
   for (let u = .25; u < w - .3; u += cs) drawWorldPoly(g, [
     { x: x + u, y: y + d + .01, z: z0 }, { x: x + u + cs * .55, y: y + d + .01, z: z0 },
     { x: x + u + cs * .55, y: y + d + .01, z: z1 }, { x: x + u, y: y + d + .01, z: z1 },
-  ], 0x526c72, .9);
+  ], glazing(b, "south", rect.floor, rect.x + Math.floor(u / cs)).base, .95);
   for (let u = .25; u < d - .3; u += cs) drawWorldPoly(g, [
     { x: x + w + .01, y: y + u, z: z0 }, { x: x + w + .01, y: y + u + cs * .55, z: z0 },
     { x: x + w + .01, y: y + u + cs * .55, z: z1 }, { x: x + w + .01, y: y + u, z: z1 },
-  ], 0x435961, .9);
+  ], glazing(b, "east", rect.floor, rect.y + Math.floor(u / cs)).base, .95);
 }

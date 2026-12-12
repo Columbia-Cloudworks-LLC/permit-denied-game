@@ -1,0 +1,155 @@
+import type { Graphics } from "pixi.js";
+import type { DebugView } from "../debug/view";
+import { FLOOR_Z } from "../game/constants";
+import { orientedRect } from "../game/math";
+import { tankPose } from "../structure/elevatedTank";
+import { monumentPose } from "../structure/monument";
+import { displacedRoofVerts } from "../structure/roof";
+import { rooftopPose } from "../structure/rooftop";
+import { siloPose } from "../structure/silos";
+import { cellWorldBox, type Building } from "../structure/types";
+import { flatRoofDecks } from "./buildingSurfaces";
+import { rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
+import { daylight } from "./lighting";
+import { cast, contact, penumbra, project, spreadSweep, sweep, type Rect } from "./shadowGeometry";
+
+interface Column extends Rect { lo: number; hi: number }
+
+/** Merge vertically contiguous floors, retaining gaps, setbacks and missing bays.
+ * No physics flags are consumed. Core floors are already rectangular shells. */
+export function shadowColumns(b: Building, maxFloor: number): Column[] {
+  const columns: Column[] = [];
+  const below = new Map<number, Column>();
+  const cs = b.cellSize;
+  const add = (key: number, rect: Rect, lo: number, hi: number) => {
+    if (hi <= 0) return;
+    const prev = below.get(key);
+    if (prev && prev.hi === lo && prev.x === rect.x && prev.y === rect.y && prev.w === rect.w && prev.d === rect.d) {
+      prev.hi = hi;
+    } else {
+      const col = { ...rect, lo: Math.max(0, lo), hi };
+      columns.push(col);
+      below.set(key, col);
+    }
+  };
+  const core = b.coreCollapse;
+  if (core?.phase === "settled") return [];
+  if (core?.phase === "falling") {
+    for (const f of core.floors) if (f.floor <= maxFloor) {
+      add(f.y * b.w + f.x, { x: b.x + f.x * cs, y: b.y + f.y * cs, w: f.w * cs, d: f.d * cs },
+        f.floor * FLOOR_Z - core.drop, (f.floor + 1) * FLOOR_Z - core.drop);
+    }
+    return columns;
+  }
+  for (const c of b.cells) {
+    if (c.floor > maxFloor || c.state === "gone" || c.silo) continue;
+    const box = cellWorldBox(b, c);
+    if (c.state === "falling") {
+      const t = c.fallT, lo = Math.max(.08, c.floor * FLOOR_Z * (1 - t));
+      columns.push({ x: box.x + c.fallDx * t, y: box.y + c.fallDy * t, w: box.w + t * .5, d: box.d + t * .35,
+        lo, hi: lo + FLOOR_Z * (c.role === "column" ? 1 : .8) * (1 - t * .85) });
+    } else {
+      add(c.gy * b.w + c.gx, box, c.floor * FLOOR_Z, (c.floor + 1) * FLOOR_Z);
+    }
+  }
+  return columns;
+}
+
+/** Merge straight runs on a floor so a long foundation gets continuous contact. */
+export function mergeColumns(columns: Column[]): Column[] {
+  columns.sort((a,b) => a.lo - b.lo || a.hi - b.hi || a.y - b.y || a.x - b.x);
+  const out: Column[] = [];
+  for (const c of columns) {
+    const prev = out[out.length - 1];
+    if (prev && prev.lo === c.lo && prev.hi === c.hi && prev.y === c.y && prev.d === c.d && Math.abs(prev.x + prev.w - c.x) < .001) {
+      prev.w += c.w;
+    } else out.push(c);
+  }
+  // A solid footprint needs just one sweep. Avoid drawing the same light
+  // ray once per occupied row of a tall building, particularly at low sun.
+  const merged: Column[] = [];
+  const last = new Map<number, Column>();
+  for (const c of out) {
+    const prev = last.get(c.x);
+    if (prev && prev.w === c.w && prev.lo === c.lo && prev.hi === c.hi && Math.abs(prev.y + prev.d - c.y) < .001) {
+      prev.d += c.d;
+    } else {
+      merged.push(c);
+      last.set(c.x, c);
+    }
+  }
+  return merged;
+}
+
+export function drawStructureShade(g: Graphics, b: Building, view: DebugView, detail: boolean, columns: Column[]): void {
+  const sun = daylight();
+  for (const c of columns) {
+    const shape = sweep(c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, c.lo, c.hi);
+    // A distant gap between separate towers transmits only part of the
+    // sun. Feather both long sides as well as the end in the same mask.
+    const high = penumbra(c.hi);
+    const width = c.hi > 3 && c.hi - c.lo > 1 && (detail || c.hi > 8)
+      ? Math.min(.38, c.hi * .009 * (1 + .4 * (1 - sun.direct)) / Math.sin(sun.elevation)) : 0;
+    if (high > 0) {
+      const low = penumbra(c.lo);
+      const tip = Math.max(width, high * sun.slope);
+      // Start at the existing short-shadow profile as a falling tower
+      // crosses the threshold. Only long projections need a third band.
+      cast(g, spreadSweep(shape, low, high, tip), .22);
+      cast(g, spreadSweep(shape, low * .48, high * .48, tip * .48), .44);
+      if (high > .15) {
+        cast(g, spreadSweep(shape, low * .24, high * .24, tip * .24), Math.min(.6, high - .15));
+      }
+    } else if (width) {
+      const edge = shape.slice(2, 5);
+      const tip = (scale: number) => edge.map(p => ({
+        x: p.x - sun.x * width * scale, y: p.y - sun.y * width * scale,
+      })).reverse();
+      cast(g, edge.concat(tip(1)), .22);
+      cast(g, edge.concat(tip(.48)), .44);
+    }
+    cast(g, shape);
+  }
+  if (b.coreCollapse?.phase === "falling") return;
+  if (view.walls) drawLandmarkShade(g, b, view.maxFloor);
+  if (!view.roofs || !b.roofs.length) return;
+  const plan = flatRoofDecks(b);
+  for (const d of plan.decks) if (d.floor <= view.maxFloor) {
+    const p = project((d.x0 + d.x1) / 2, (d.y0 + d.y1) / 2, d.z);
+    cast(g, orientedRect(p.x, p.y, 0, d.x1 - d.x0, d.y1 - d.y0));
+  }
+  for (const r of plan.loose) if (r.floor <= view.maxFloor && r.state !== "gone") {
+    cast(g, displacedRoofVerts(r).map(v => project(v.x, v.y, v.z)), r.material === "glass" ? .36 : 1);
+  }
+  if (view.gear) for (const f of b.rooftop) {
+    if (f.floor > view.maxFloor || f.state !== "mounted" || !rooftopVisibleAt(f.kind, detail)) continue;
+    const pose = rooftopPose(b, f);
+    if (!pose || pose.riding) continue;
+    const { x, y, w, d } = pose.box;
+    cast(g, sweep(x + w / 2, y + d / 2, w, d, 0, pose.z, pose.z + rooftopHeight(f.kind)));
+  }
+}
+
+export function drawFootings(g: Graphics, columns: Column[], strength: number): void {
+  for (const c of columns) if (c.lo < 1) {
+    contact(g, c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, strength * (1 - c.lo) * 1.13);
+  }
+}
+
+function drawLandmarkShade(g: Graphics, b: Building, maxFloor: number): void {
+  for (const s of b.silos ?? []) if (s.phase !== "gone") {
+    const p = siloPose(b, s);
+    cast(g, sweep(p.x, p.y, p.radius * 1.8, p.radius * 1.8, 0, 0, Math.min(p.height, (maxFloor + 1) * FLOOR_Z)));
+  }
+  if (maxFloor < b.floors - 1) return;
+  if (b.elevatedTank && b.elevatedTank.phase !== "gone") {
+    const p = tankPose(b);
+    cast(g, sweep(p.x, p.y, p.radius * 1.85, p.radius * 1.85, 0, p.z, p.z + p.height));
+  }
+  if (b.monument && b.monument.phase !== "gone") {
+    const p = monumentPose(b);
+    const h = p.height * (1 - .88 * p.squash), reach = Math.sin(p.theta) * h;
+    const width = b.monument.definition.figure === "sphere" ? h * .65 : Math.max(.28, h * .16);
+    cast(g, sweep(p.x, p.y, width, width, 0, p.z, p.z + h * Math.cos(p.theta), p.dx * reach, p.dy * reach));
+  }
+}

@@ -4,7 +4,7 @@ import type { Building, RoofSection } from "../structure/types";
 import { worldToScreen } from "../world/iso";
 import { drawIsoBox, drawSlopedQuad, drawWorldPoly, PAL } from "./drawIso";
 import { drawRoofFrame, roofShowsFrame } from "./interiorDraw";
-import { roofSlopeLight } from "./lighting";
+import { daylight, illuminate, roofSlopeLight } from "./lighting";
 import { shade } from "./palette";
 import { flatRoofTone } from "./roofFinish";
 
@@ -32,7 +32,26 @@ export function chimneyWorld(b: Building): Vert | null {
   return { x, y, z: Math.min(...samples) - 0.03 };
 }
 
-export function drawChimney(g: Graphics, ch: Vert, alpha: number): void {
+export function drawChimney(g: Graphics, ch: Vert, alpha: number, b?: Building): void {
+  if (b) {
+    // Short strips follow the actual pitched surface and stop at a hole or eave.
+    const sun = daylight();
+    const side = (x: number, y: number, k: number) => {
+      const z = roofHeightAt(b, x, y);
+      return z === null || z + k > ch.z + .85 || z < ch.z - 1 ? null : { x, y, z };
+    };
+    const edge = (k: number) => {
+      const x = ch.x + .16 + sun.dx * k, y = ch.y + .16 + sun.dy * k;
+      return [side(x + sun.y * .19, y - sun.x * .19, k), side(x - sun.y * .19, y + sun.x * .19, k)];
+    };
+    let [a, c] = edge(0);
+    for (let k = .1; k <= 1.5; k += .1) {
+      const [u, v] = edge(k);
+      if (!a || !c || !u || !v) break;
+      drawWorldPoly(g, [a, c, v, u], sun.shade, alpha * sun.opacity);
+      a = u; c = v;
+    }
+  }
   drawIsoBox(g, ch.x, ch.y, 0.32, 0.32, ch.z, 0.85, PAL.brick, PAL.brickDark, PAL.brick, alpha);
 }
 
@@ -48,17 +67,17 @@ function islandRoofTone(seed: number): [number, number] {
 function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean): RoofColors {
   if (roof.material === 'glass') return { top: PAL.glassLit, edge: PAL.glass };
   if (roof.style === "flat" && !b.canopy && (!snow || roof.material !== "metal")) return flatRoofTone(b, snow);
-  if (snow && roof.material !== "metal" && b.roof !== "shed") return { top: PAL.roofSnow, edge: 0x9aa6b0 };
+  const slope = roofSlopeLight(verts);
+  const plane = (color: number, response: number) => illuminate(color, Math.max(-1, Math.min(1, .24 + slope * 2.2)), response);
+  if (snow && roof.material !== "metal" && b.roof !== "shed") return { top: plane(PAL.roofSnow, .65), edge: 0x9aa6b0 };
   const covering = roofCovering(b, roof);
   if (covering === "barrel-tile" || covering === "metal-seam") {
     const [base, dark] = covering === "barrel-tile" ? [PAL.roofTile, PAL.roofTileDark] : b.region?.roofs === "island" ? islandRoofTone(b.region.seed) : [PAL.roofSeamMetal, PAL.roofSeamMetalDark];
-    return { top: roofSlopeLight(verts) >= 0 ? base : shade(base, 0.8), edge: dark };
+    return { top: plane(base, covering === "metal-seam" ? 1.45 : 1.2), edge: dark };
   }
-  if (roof.material === "metal" || b.roof === "shed") return { top: PAL.roofMetal, edge: PAL.metalDark };
+  if (roof.material === "metal" || b.roof === "shed") return { top: plane(PAL.roofMetal, 1.55), edge: PAL.metalDark };
   if (b.roof === "flat") return { top: PAL.roofFelt, edge: PAL.metalDark };
-  const lit = roofSlopeLight(verts);
-  const top = lit >= 0 ? PAL.roofShingle : shade(PAL.roofShingle, 0.78);
-  return { top, edge: PAL.roofShingleDark };
+  return { top: plane(PAL.roofShingle, 1.35), edge: PAL.roofShingleDark };
 }
 
 function roofCovering(b: Building, roof: RoofSection) {
@@ -196,7 +215,7 @@ function drawRidgeCap(g: Graphics, b: Building, roof: RoofSection, edge: number,
       { x: r.bx, y: r.by, z: r.bz - 0.02 - sag },
       { x: r.ax, y: r.ay, z: r.az - 0.02 - sag },
     ],
-    edge,
+    illuminate(shade(edge, 1.42), .8),
     edge,
     faded,
   );

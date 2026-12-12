@@ -1,0 +1,134 @@
+import { AlphaFilter, Container, type Graphics } from "pixi.js";
+import type { DebugView } from "../debug/view";
+import { ISO_H, ISO_W } from "../game/constants";
+import type { Building, Prop } from "../structure/types";
+import type { Dozer } from "../vehicle/dozer";
+import type { VehicleState } from "../vehicle/types";
+import { screenAabbVisible, worldBoundsToScreen } from "../world/iso";
+import type { Town } from "../world/town";
+import { groundPatchContains, surfaceAt } from "../world/terrain";
+import type { SeasonId } from "../world/season";
+import { drawFootings, drawStructureShade, mergeColumns, shadowColumns } from "./buildingShade";
+import { DrawCache, type CachedDraw } from "./drawCache";
+import type { ForestGarnish } from "./forestCanopy";
+import { daylight } from "./lighting";
+import { dozerContact, dozerShade, forestShade, propShade, vehicleShade } from "./objectShade";
+import { contact, penumbra } from "./shadowGeometry";
+
+interface Camera { viewW: number; viewH: number; camX: number; camY: number; zoom: number }
+
+/** Union opaque silhouettes in one reduced-resolution Pixi pass, then apply
+ * opacity once. These are world graphics, below every depth-sorted object.
+ * Contacts are independent of the direct beam, even under cloud cover. */
+export class ShadowLayer {
+  readonly root = new Container();
+  private readonly direct = new DrawCache();
+  private readonly ao = new DrawCache();
+  private readonly silhouettes: CachedDraw[] = [];
+  private readonly contacts: CachedDraw[] = [];
+  private bases = new WeakMap<Building, number>();
+  private readonly filter?: AlphaFilter;
+
+  constructor() {
+    this.root.addChild(this.direct.root, this.ao.root);
+    // CPU-only scene preparation (the Node benches) has no graphics context.
+    if (typeof WebGLRenderingContext !== "undefined") {
+      const filter = this.filter = new AlphaFilter({ alpha: .38, resolution: .5 });
+      this.direct.root.filters = [filter];
+      this.root.once("destroyed", () => filter.destroy());
+    }
+  }
+
+  clear(): void {
+    this.bases = new WeakMap();
+    this.direct.clear();
+    this.ao.clear();
+    this.silhouettes.length = this.contacts.length = 0;
+  }
+
+  submit(zoom: number): void {
+    if (this.filter) {
+      this.filter.alpha = daylight().opacity;
+      this.filter.resolution = zoom < .95 ? .375 : .5;
+    }
+    else this.direct.root.alpha = daylight().opacity;
+    this.direct.draw(this.silhouettes);
+    this.ao.draw(this.contacts);
+    this.silhouettes.length = this.contacts.length = 0;
+  }
+
+  /** Screen-space bounds of both ends of the sweep. A tower can be a whole
+   * viewport away from the piece of road it darkens. */
+  visible(cam: Camera, x: number, y: number, w: number, d: number, height: number): boolean {
+    // Include the widened sides and the extended tip even at high zoom.
+    const spread = penumbra(height);
+    const b = worldBoundsToScreen(x - spread, y - spread, w + spread * 2, d + spread * 2);
+    height += spread;
+    const { dx, dy } = daylight();
+    const sx = (dx - dy) * height * ISO_W, sy = (dx + dy) * height * ISO_H;
+    b.minX += Math.min(0, sx); b.maxX += Math.max(0, sx);
+    b.minY += Math.min(0, sy); b.maxY += Math.max(0, sy);
+    return screenAabbVisible(b, cam.viewW, cam.viewH, cam.camX, cam.camY, cam.zoom);
+  }
+
+  /** Sample once per lot. Snow overrides the underlying parcel finish. */
+  private footingStrength(b: Building, town?: Town): number {
+    if (!town) return 1;
+    if (town.groundCondition === "snow") return .74;
+    const known = this.bases.get(b);
+    if (known !== undefined) return known;
+    const x = b.x + b.w * b.cellSize / 2, y = b.y + b.d * b.cellSize;
+    let cover: string | undefined;
+    for (let i = town.ground.length - 1; i >= 0; i--) {
+      const patch = town.ground[i]!;
+      if (groundPatchContains(patch, x, y)) { cover = patch.cover; break; }
+    }
+    if (!cover && town.surface) cover = surfaceAt(town.surface, x, y);
+    const strength = cover === "parking" ? 1.24 : cover === "concrete" ? .86 :
+      cover === "gravel" || cover === "dirt" ? 1.11 : 1;
+    this.bases.set(b, strength);
+    return strength;
+  }
+
+  structure(b: Building, view: DebugView, detail: boolean, animating: boolean, town?: Town): void {
+    if ((!view.walls && !view.roofs) || b.coreCollapse?.phase === "settled") return;
+    const key = "b" + b.id;
+    const moving = animating || b.coreCollapse?.phase === "falling";
+    const version = moving ? undefined : [b.visualRevision, +view.walls, +view.roofs, +view.gear, +detail, view.maxFloor].join(":");
+    let runs: ReturnType<typeof shadowColumns> | undefined;
+    const columns = () => runs ??= view.walls ? mergeColumns(shadowColumns(b, view.maxFloor)) : [];
+    this.silhouettes.push({ key, version, run: g => drawStructureShade(g, b, view, detail, columns()) });
+    if (view.walls) this.contacts.push({ key, version, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
+  }
+
+  prop(p: Prop, season: SeasonId, version: string): void {
+    const key = "p" + p.id;
+    this.silhouettes.push({ key, version, run: g => propShade(g, p, season) });
+    if (p.elev < .3) this.contacts.push({ key, version, run: g => {
+      const size = p.tree ? .42 : undefined;
+      contact(g, p.x + p.w / 2, p.y + p.d / 2, size ?? p.w, size ?? p.d, p.heading, p.tree ? 1.23 : .92);
+    } });
+  }
+
+  forest(tree: ForestGarnish): void {
+    const key = "f" + tree.seed;
+    this.silhouettes.push({ key, version: 1, run: g => forestShade(g, tree) });
+    this.contacts.push({ key, version: 1, run: g => contact(g, tree.x, tree.y, .64 * tree.scale, .61 * tree.scale, tree.heading) });
+  }
+
+  vehicle(v: VehicleState, version: string): void {
+    const key = "v" + v.id;
+    this.silhouettes.push({ key, version, run: g => vehicleShade(g, v, false) });
+    this.contacts.push({ key, version, run: g => vehicleShade(g, v, true) });
+  }
+
+  player(d: Dozer): void {
+    const version = [d.x, d.y, d.heading, d.bladeDown].join(":");
+    this.silhouettes.push({ key: "player", version, run: g => dozerShade(g, d) });
+    this.contacts.push({ key: "player", version, run: g => dozerContact(g, d) });
+  }
+
+  batch(key: string, version: string | number | undefined, run: (g: Graphics) => void): void {
+    this.silhouettes.push({ key, version, run });
+  }
+}
