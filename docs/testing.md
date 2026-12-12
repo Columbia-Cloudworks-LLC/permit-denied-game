@@ -58,3 +58,9 @@ __pd.playthroughControl('pause');    // 'play' | 'pause' | 'restart' | 'exit'
 ```
 
 `drift: []` once `done` is a match. `src/game/Game.test.ts` records a ranch demolition from the binder and checks that its replay matches.
+
+### Daylight captures
+
+Run `node scripts/capture-daylight.mjs` for the 1600 × 900 review matrix. Pass a name regex such as `'^suburb|^chicago'` to narrow it. The script starts its own Vite server, holds the game ticker and records seed, framing, weather, stage and page errors in adjacent JSON files under `artifacts/daylight/after`. Set `CAPTURE_OUT` to keep runs separate. For a reference run, use the same script in the reference checkout with `BASELINE=1` to skip alternate skies.
+
+`MOTION=1 node scripts/capture-daylight.mjs '^dozer$|^collapse$'` samples forward driving input and fixed simulation steps. The tower case damages ground-floor supports once and waits for the simulated drop to settle. Set `TIMING=1` on the default suburb, street and Chicago captures for 8 warmups and 24 measured frames. The browser probe counts WebGL draws, samples timer queries when available and synchronizes with a one-pixel readback. Report it separately from normal animation cadence and the Node render-preparation benches.

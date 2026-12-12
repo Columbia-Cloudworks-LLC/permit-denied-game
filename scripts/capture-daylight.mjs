@@ -18,7 +18,8 @@ const scenes = [
 const presets = ["early-morning","morning","midday","late-afternoon","golden-hour","overcast"];
 const shots = scenes.flatMap(([place, season, id, zoom]) => {
   const choices = process.env.BASELINE ? ["default"] : id === "suburb" ? ["default", ...presets] :
-    id === "chicago" ? ["default", "midday", "golden-hour"] : ["default"];
+    id === "chicago" ? ["default", "midday", "golden-hour"] :
+    ["pond","vegas","evergreen","woodland","plant","winter"].includes(id) ? ["default","golden-hour"] : ["default"];
   return choices.map(sun => ({ place, season, id, zoom, sun, name: id + (sun === "default" ? "" : "-" + sun) }));
 }).filter(s => filter.test(s.name));
 await mkdir(out, { recursive: true });
@@ -115,7 +116,32 @@ try {
       await page.screenshot({path:out+"/"+key+".png"});
       await writeFile(out+"/"+key+".json", JSON.stringify({...shot,query,...data,errors},null,2));
     };
-    if(id==="collapse"){
+    if(process.env.MOTION && (id==="dozer" || id==="collapse")){
+      const drive=id==="dozer";
+      if(drive)await page.keyboard.down("w");
+      else await page.evaluate(()=>window.advance(0));
+      const frames=[];
+      for(let i=0;i<(drive?32:64);i++){
+        const record=await page.evaluate(({drive,i})=>{
+          const {dozer:d,renderer:r,town}=window.game;
+          let state;
+          if(drive){
+            for(let k=0;k<5;k++)window.__pd.step(1/60);
+            window.__pd.frameDozer(2.5-i*.022);
+          }else state=window.advance(6);
+          r.layout(1600,900,0,0);
+          const measure=window.paint();
+          return {x:d.x,y:d.y,state,measure,rubble:town.rubble.length,cached:r.stats.cached};
+        },{drive,i});
+        frames.push(record);
+        await page.screenshot({path:out+"/"+id+"-"+i+".png"});
+        if(record.state?.[0]==="settled")break;
+      }
+      if(drive)await page.keyboard.up("w");
+      if(drive && Math.hypot(frames[0].x-frames.at(-1).x,frames[0].y-frames.at(-1).y)<1)throw Error("Dozer stayed still");
+      if(!drive && frames.at(-1).state[0]!=="settled")throw Error("Tower did not settle");
+      await writeFile(out+"/"+id+"-motion.json", JSON.stringify({shot,frames,errors}));
+    }else if(id==="collapse"){
       await save("standing");
       await page.evaluate(()=>window.advance(0));
       for (const [key,ratio] of [["falling",.53],["settled",1]]){
@@ -126,6 +152,7 @@ try {
           }
           window.paint();
         },ratio);
+        if(data.stage?.[0]!==key)throw Error("Tower did not reach "+key);
         console.log(key,data.stage);
         await save(key);
       }
@@ -133,14 +160,18 @@ try {
       if(process.env.TIMING && ["chicago","street","suburb"].includes(id) && sun==="default") {
         data.browser=await page.evaluate(async ()=>{
           const gl=window.game.app.renderer.gl, ext=gl.getExtension("EXT_disjoint_timer_query_webgl2");
-          const frames=[], queries=[];let last=performance.now();
+          const frames=[], queries=[], pixel = new Uint8Array(4);
+          const sync = () => gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+          sync();
+          let last=performance.now();
           for(let i=0;i<32;i++){
             await new Promise(requestAnimationFrame);
             const now=performance.now(),q=ext?gl.createQuery():null;
             if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q);
             const frame=window.paint();
             if(q)gl.endQuery(ext.TIME_ELAPSED_EXT);
-            const sample={...frame,ms:now-last};
+            sync();
+            const sample={...frame,ms:now-last,complete:performance.now()-now};
             if(i>=8)frames.push(sample);
             if(q)queries.push({q,sample});
             while(queries.length&&gl.getQueryParameter(queries[0].q,gl.QUERY_RESULT_AVAILABLE)){
