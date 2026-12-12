@@ -49,7 +49,7 @@ const studies = [
   ["WI4","bare",2.86,"summer","morning","lot9"],
   ["FL4","fan",3.15,"summer","morning","lot6"],
   ["FL4","twins",3.25,"summer","midday","lot13"],
-  ["FL4","pool-season",3.44,"summer","midday","lot5","luxury",,{community:"estate"}],
+  ["FL4","pool-season",3.44,"summer","midday","lot5","luxury",,,{community:"estate"}],
   ...["midday","golden-hour"].map(sun=>["ON4","avenue-"+sun,1.62,"summer",sun,"lot30",,,,{community:"historic"}]),
   ...[["subdivision","ordinary"],["suburb"],["historic"],["historic","neglected"],["historic","renovating"]]
     .map(([community,maintenance],i)=>["WI4","years-"+i,1.82,"summer","late-afternoon","lot19",,,,{community,maintenance}]),
@@ -173,6 +173,9 @@ const scenes = source.map(([place,id,zoom,season="summer",sun="midday",lot,house
   ({place,id,zoom,season,sun,lot,drive,options:JSON.parse(JSON.stringify({...style,...(household ? {lot,household,discovery} : {})}))}))
   .filter(s => filter.test(s.id));
 if (!scenes.length) throw Error("No matching scenes");
+for (const shot of scenes) {
+  if (shot.drive && (!Array.isArray(shot.drive) || shot.drive.length !== 6)) throw Error("Invalid route for "+shot.id);
+}
 await mkdir(out,{recursive:true});
 // Passing a port lets Windows Edge play a WSL server without loading native Linux build tools.
 const port = Number(process.argv[3]) || await (await import("./capture/harness.mjs")).reservePort();
