@@ -91,6 +91,7 @@ const studies = [
 // Start a stock machine in a clear approach. Each route is [start x, y, heading in
 // quarter turns, target x, y, frames]. Contact, motion and destruction are all simulated.
 const routes = [
+  ["ON4","aftermath",1.85,"summer","late-afternoon","lot30",,,[51,77.56,0,64,76.7,116]],
   ["WI4","avenue",1.86,"summer","golden-hour","lot19",,,[44,50,0,60,49,87],{community:"historic"}],
   ["WI4","nursery",2.82,"summer","midday","lot19","gardener",,[61.25,50,-1,61.25,41.2,58],{community:"historic"}],
   ["WI4","shade-tree",3.03,"autumn","late-afternoon","lot19","gardener",,[68.6,50,-1,68.6,41.2,61],{community:"historic"}],
@@ -252,16 +253,17 @@ try {
           let sim=0;
           const before=performance.now();
           if(frame) for(let i=0;i<3;i++) {
-            const throttle=frame<shot.drive[5]-13 || ["next-door","fenceline","avenue"].includes(shot.id)?1:0;
+            const throttle=frame<shot.drive[5]-13 || ["next-door","fenceline","avenue","aftermath"].includes(shot.id)?1:0;
             stepDozer(d,{throttle,steer:0,blade:true},1/60);
             stepWorld(t,d,p,1/60);
           }
           sim=performance.now()-before;
-          const follow = shot.id === "three-yards" ? 0 : ["next-door","fenceline","avenue"].includes(shot.id) ? .86 : .22;
+          const follow = ["three-yards","aftermath"].includes(shot.id) ? 0 : ["next-door","fenceline","avenue"].includes(shot.id) ? .86 : .22;
           const at=worldToScreen(tx+follow*(d.x-tx),ty+follow*(d.y-ty),.7);
           r.camX=at.x*camera.zoom;r.camY=at.y*camera.zoom;
           r.layout(1600,900,0,0);
-          const prep=window.paint();
+          // Advance the regular building cutaway and canopy effects between frames.
+          const prep=window.paint(frame ? 3/60 : 0);
           return {step:frame*3,x:d.x,y:d.y,sim,prep,ms:performance.now()-start,
             rubble:t.rubble.length,water:t.yardBreaks?.filter(e=>e.radius).length??0,
             damaged:t.vehicles.filter(v=>v.residential&&v.revision).map(v=>v.definitionId),
@@ -271,7 +273,7 @@ try {
       const {x,y,z,zoom}=camera, c=worldToScreen(x,y,z);
       r.zoom=zoom;r.camX=c.x*zoom;r.camY=c.y*zoom;
       r.layout(1600,900,0,0);
-      window.paint=()=>{const start=performance.now();r.draw(t,d,p,[],0);const prep=performance.now()-start;app.render();return prep};
+      window.paint=(dt=0)=>{const start=performance.now();r.draw(t,d,p,[],dt);const prep=performance.now()-start;app.render();return prep};
       window.paint();
       const prep=window.paint();
       return {district:t.district,seed:t.seed,look:t.look,climate:t.climate.id,weather:t.weather.condition,camera,lots,prep,
