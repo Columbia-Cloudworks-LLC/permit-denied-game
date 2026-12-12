@@ -187,6 +187,33 @@ describe('civilian circulation', () => {
     for (const lane of island.laneIds) expect(state.cuts.get(lane)).toEqual([]);
   });
 
+  it('follows the new corner when a closure trims the approach behind the driver', () => {
+    const { town, state, car, driver, run, dozer, main } = fixture();
+    const approach = driver.path.filter(p => p.lane === 0);
+    const end = approach.at(-1)!;
+    // Near enough for the new turn to trim both remaining samples, but
+    // still on the approach in the original straight-through route.
+    car.x = end.x - 1.25;
+    car.y = end.y;
+    driver.pathIndex = approach.length - 2;
+    const bridge = buildRoadBridge({ name: 'Main', at: 48, axis: 'x', from: 40, to: 60, piers: [50] }, town.network);
+    town.roadBridges = [bridge];
+    bridge.spans[0]!.phase = 'falling';
+    town.featureRevision++;
+    run(20);
+    expect(driver.lanes).not.toContain(main.laneIds[0]);
+    expect(driver.path[driver.pathIndex]!.x).toBeGreaterThan(25);
+    const particles = new ParticlePool();
+    for (let i = 0; i < 600 && car.y > 30; i++) {
+      run(1);
+      stepVehicleWorld(town, dozer, particles, [], SIM_DT);
+      expect(car.x).toBeLessThan(40);
+    }
+    expect(car.y).toBeLessThanOrEqual(30);
+    expect(state.stats.reroutes).toBe(1);
+    expect(town.vehicles).toContain(car);
+  });
+
   it('drives the same car around a dropped span and out the opposite gateway', () => {
     const { town, state, car, run, dozer } = fixture();
     town.surface = emptyGrassGrid(0, 0, 100, 80);

@@ -495,6 +495,12 @@ function setPath(network: RoadNetwork, v: VehicleState, a: TrafficAgent, lanes: 
     if (!fresh && dx * f + dy * g < -0.5) continue;
     if (d < bestD) { bestD = d; best = i; }
   }
+  // A late detour can trim the end of the approach behind a driver already
+  // turning. Resume at that corner, never at the origin of the whole lane.
+  if (!Number.isFinite(bestD) && a.role === 'civilian') {
+    const next = path.findIndex(p => p.lane > 0);
+    if (next > 0) best = next - 1;
+  }
   a.pathIndex = best;
 }
 
