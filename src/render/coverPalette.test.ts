@@ -174,7 +174,7 @@ describe("climate-aware cover palettes", () => {
   });
 
   it("paints subtropical winters in mild greens", () => {
-    for (const id of ["gulf-subtropical", "mediterranean-coast", "tropical"] as const) {
+    for (const id of ["gulf-subtropical", "mediterranean-coast", "tropical-island"] as const) {
       const { state, tone } = toneOf(id, "winter");
       expect(tone.arid).toBe(false);
       const grass = channels(coverColor("grass", state.groundCondition, state.look, tone));

@@ -1,6 +1,6 @@
 import { mixSeed, Rng } from "../game/rng";
 import type { FieldState } from "./biomes";
-import { aridLandscape, climateHazard, defaultClimate, lookSeason, snowOnGround, type ClimateEnvelope, type HazardId } from "./climate";
+import { aridLandscape, climateHazard, coastalLandscape, defaultClimate, lookSeason, snowOnGround, type ClimateEnvelope, type HazardId } from "./climate";
 
 export const SEASONS = ["spring", "summer", "autumn", "winter"] as const;
 export type SeasonId = (typeof SEASONS)[number];
@@ -39,7 +39,7 @@ export interface WeatherPreset {
   haze: number;
   /** Haze colour; absent is the neutral grey veil. Dust storms run ochre. */
   hazeTint?: number;
-  /** The climate hazard this sky is, when it is one: haboob, monsoon, squall, heat, blizzard. */
+  /** The climate hazard this sky is, when it is one: haboob, monsoon, squall, flash flood, vog, heat, blizzard. */
   hazard?: HazardId;
 }
 
@@ -129,6 +129,8 @@ const HAZARD_LABELS: Readonly<Record<HazardId, string>> = {
   "blowing-dust": "Blowing Dust",
   monsoon: "Monsoon",
   squall: "Squall",
+  "flash-flood": "Flash Flood",
+  vog: "Vog",
   heat: "Extreme Heat",
   blizzard: "Blizzard",
 };
@@ -169,7 +171,7 @@ export function weatherPresetFor(season: SeasonId, condition: WeatherConditionId
   const hazard = climateHazard(climate, season, condition);
   const base = { season, condition, gameplay: "none" as const, ...(hazard ? { hazard } : {}) };
   // Leaves only drift where broadleaf woods stand.
-  const leaves = look === "autumn" && !aridLandscape(climate) && climate.landscape !== "subtropical";
+  const leaves = look === "autumn" && !aridLandscape(climate) && !coastalLandscape(climate);
   switch (condition) {
     case "clear":
       // Autumn keeps its drifting leaves on a clear day.
@@ -179,9 +181,12 @@ export function weatherPresetFor(season: SeasonId, condition: WeatherConditionId
     case "precip":
       return { ...base, kind: snow ? "flurries" : "rain", intensity: 1, light: snow ? 0xd7e3ef : 0xd5e0d6, haze: 0.08 };
     case "storm":
+      if (hazard === "flash-flood") return { ...base, kind: "downpour", intensity: 3.3, light: 0xa2b0b4, haze: 0.2 };
       if (hazard === "monsoon" || hazard === "squall") return { ...base, kind: "downpour", intensity: 3, light: hazard === "monsoon" ? 0xb8b4b0 : 0xa8b6be, haze: 0.18 };
       return { ...base, kind: snow ? "flurries" : "rain", intensity: 2.4, light: snow ? 0xc4d0dc : 0xb4bec6, haze: 0.14 };
     case "fog":
+      // Vog is a warm sulphur haze, thinner than fog and tinted by the low sun.
+      if (hazard === "vog") return { ...base, kind: "clear", intensity: 1, light: 0xe6dcc4, haze: 0.24, hazeTint: 0xb9ae94 };
       return { ...base, kind: "clear", intensity: 1, light: 0xd8dcdc, haze: 0.3 };
     case "dust":
       return { ...base, kind: "dust", intensity: hazard === "haboob" ? 2.2 : 1.2, light: 0xe6c898, haze: hazard === "haboob" ? 0.34 : 0.2, hazeTint: 0xc9a06a };

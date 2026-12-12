@@ -20,6 +20,8 @@ export type LotCompat = LotZone | "agricultural" | "roadside" | "yard" | "drivew
 
 export interface RenderBox {
   slope?: boolean;
+  /** Fruit hanging in a tree's crown: a hard knock drops it (`sim/trees.ts`). */
+  fruit?: boolean;
   along: number;
   across: number;
   z: number;
@@ -72,11 +74,46 @@ export interface AssetDef {
   breakFx?: MachineFx;
   /** A fuel prop: breaking it lights a fuse, then this fireball goes off (`sim/hazards.ts`). */
   fireball?: FireballKind;
+  /** An open flame: breaking it leaves a ground fire of this radius that lights timber round it (`sim/assets.ts`). */
+  torch?: number;
   /** A transformer: breaking it darkens streetlights and buildings within this radius. */
   blackout?: number;
   /** Fixed scenery such as a house-sized boulder: hits never wear it down, so it stays a solid obstacle. */
   immovable?: boolean;
   campaign?: CampaignPlacement;
+}
+
+/** What a tree leaves when it falls, read off its boxes: the first box is the trunk. */
+export interface TreeSpec {
+  /** The log: as long as the stem stood tall, as thick as the trunk, in its bark colour. */
+  log: { length: number; girth: number; tone: number };
+  /** The crown: how far up it sat, how wide it spread, its leaf colour, and how many boughs it litters. */
+  crown: { z: number; spread: number; tone: number; litter: number };
+  fruit: readonly RenderBox[];
+}
+
+const TREE_SPECS = new Map<string, TreeSpec | null>();
+
+/** The tree an asset is, or undefined: woody vegetation that topples, standing on a trunk. */
+export function treeOf(def: AssetDef): TreeSpec | undefined {
+  let spec = TREE_SPECS.get(def.id);
+  if (spec === undefined) TREE_SPECS.set(def.id, spec = deriveTree(def));
+  return spec ?? undefined;
+}
+
+function deriveTree(def: AssetDef): TreeSpec | null {
+  const trunk = def.boxes[0];
+  if (!trunk || trunk.z !== 0 || def.material !== "wood" || def.destruction !== "topple" || !def.tags.includes("vegetation")) return null;
+  const stem = def.boxes.filter(part => part.top === trunk.top);
+  const leaves = def.boxes.filter(part => part.top !== trunk.top && !part.fruit);
+  const widest = leaves.reduce<RenderBox | undefined>((best, part) => !best || part.len * part.wid > best.len * best.wid ? part : best, undefined);
+  const length = Math.max(...stem.map(part => part.z + part.h), def.footprint.h * 0.7);
+  const spread = widest ? Math.max(widest.len, widest.wid) : 0;
+  return {
+    log: { length, girth: Math.max(trunk.len, trunk.wid), tone: trunk.right },
+    crown: { z: length, spread, tone: widest?.top ?? trunk.top, litter: widest ? Math.min(4, 2 + Math.floor(spread)) : 0 },
+    fruit: def.boxes.filter(part => part.fruit),
+  };
 }
 
 const emptyPose = (): PropPose => ({ lean: 0, leanX: 0, leanY: 0, crush: 0, roll: 0 });
@@ -300,8 +337,8 @@ const LANDSCAPE_ASSETS: readonly AssetDef[] = [
     box(0, 0, 0, 0.2, 0.2, 0.8, OAK_TRUNK.t, OAK_TRUNK.l, OAK_TRUNK.r),
     box(0, 0, 0.7, 1.2, 1.2, 0.8, CITRUS.t, CITRUS.l, CITRUS.r),
     box(0, 0, 1.4, 0.8, 0.8, 0.4, CITRUS.t, CITRUS.l, CITRUS.r),
-    box(0.4, 0.3, 1.1, 0.12, 0.12, 0.12, 0xf0a020, 0xa86810, 0xd88818),
-    box(-0.36, -0.4, 0.96, 0.12, 0.12, 0.12, 0xf0a020, 0xa86810, 0xd88818),
+    { ...box(0.4, 0.3, 1.1, 0.12, 0.12, 0.12, 0xf0a020, 0xa86810, 0xd88818), fruit: true },
+    { ...box(-0.36, -0.4, 0.96, 0.12, 0.12, 0.12, 0xf0a020, 0xa86810, 0xd88818), fruit: true },
   ]),
   ranchGear("windpump", { w: 1, d: 1, h: 4.6 }, "metal", 30, 3, 45, "bend-snap", debris(2, 4, 8, 1, 0.5, "beam"), [
     ...[[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]].map(([along, across]) => box(along!, across!, 0, 0.07, 0.07, 3.5, MET.t, MET.l, MET.r)),
@@ -393,6 +430,235 @@ const AUTHORITY_ASSETS: readonly AssetDef[] = [
     ]),
     tags: ["roadside", "explosive"], fireball: "bladder", explodeRadius: 4.4, explodeImpulse: 6.5, explodeDamage: 60,
   },
+];
+
+
+const BASALT = { t: 0x4a4744, l: 0x1f1d1c, r: 0x363331 };
+const LAVA_CRUST = { t: 0x2c2a2a, l: 0x121111, r: 0x1e1c1c };
+const LAVA_GLOW = { t: 0xe8642a, l: 0x8a2a10, r: 0xc24818 };
+const COCO_TRUNK = { t: 0xa8906a, l: 0x5e4c34, r: 0x86704e };
+const COCO_FROND = { t: 0x4fa25a, l: 0x235230, r: 0x3a8046 };
+const BANYAN = { t: 0x2f7a44, l: 0x163c22, r: 0x235c33 };
+const BLOSSOM_RED = { t: 0xe2413c, l: 0x8a201e, r: 0xc0302c };
+const BLOSSOM_WHITE = { t: 0xfaf2d0, l: 0xb0a070, r: 0xe6d8a0 };
+const TI_LEAF = { t: 0x9a3a5a, l: 0x4c1a2c, r: 0x782c46 };
+const BAMBOO = { t: 0xd2b46a, l: 0x7c6430, r: 0xb0924e };
+const THATCH = { t: 0xc8a860, l: 0x70582a, r: 0xa48844 };
+const CORAL_STONE = { t: 0xd9cfb8, l: 0x857c68, r: 0xb8ad94 };
+const MOLASSES = { t: 0x5a3a22, l: 0x2a180c, r: 0x442a18 };
+const BOARD = [{ t: 0xf2c84a, l: 0x8a6c1c, r: 0xd0a834 }, { t: 0x3aa6c8, l: 0x1a586c, r: 0x2c88a6 }, { t: 0xf07a8a, l: 0x8a3a46, r: 0xd0606e }] as const;
+
+/** A fixed island prop: a solid thing with one way of breaking, legal on every campaign level and placed only by an island map. */
+function islandProp(id: string, footprint: AssetDef["footprint"], material: Material, hp: number, mass: number, cash: number, destruction: DestructionProfile, recipe: DebrisRecipe, boxes: AssetDef["boxes"], extra: Partial<AssetDef> = {}): AssetDef {
+  return {
+    id, family: "roadside", tags: footprint.h > 2 ? ["roadside", "tall"] : ["roadside"],
+    footprint, collision: { w: footprint.w, d: footprint.d }, material, hp, mass, resistance: Math.min(0.95, 0.3 + mass * 0.08), bladeMul: 1, trackHazard: 0,
+    cash, destruction, debris: recipe, variants: 1, boxes, zones: ["roadside", "yard"], roadsideOk: true, minClear: 0.3,
+    sparks: material === "metal", birdGag: false, explodeRadius: 0, explodeImpulse: 0, explodeDamage: 0, yawResist: mass > 4 ? 0.9 : 0.2,
+    campaign: EVERYWHERE, ...extra,
+  };
+}
+
+/**
+ * Tropical-island flora, beach and roadside props, and the breakable pieces an island plan's
+ * set pieces hang on (`sim/planGimmick.ts`): dike gates, canal wall, pool coping, lava crust, crags, tanks and bollards.
+ */
+const ISLAND_ASSETS: readonly AssetDef[] = [
+  boulder("basalt-rock", 0.62, 0.42, BASALT, false),
+  boulder("basalt-boulder", 1.7, 1.4, BASALT, true),
+  wildPlant("coconut-palm", 1.4, 5.2, 30, 3.6, 24, "topple", [
+    box(0, 0, 0, 0.3, 0.3, 1.6, COCO_TRUNK.t, COCO_TRUNK.l, COCO_TRUNK.r),
+    box(0.1, 0.04, 1.5, 0.27, 0.27, 1.5, COCO_TRUNK.t, COCO_TRUNK.l, COCO_TRUNK.r),
+    box(0.24, 0.08, 2.9, 0.24, 0.24, 1.5, COCO_TRUNK.t, COCO_TRUNK.l, COCO_TRUNK.r),
+    box(0.3, 0.1, 4.3, 2.3, 0.4, 0.2, COCO_FROND.t, COCO_FROND.l, COCO_FROND.r),
+    box(0.3, 0.1, 4.36, 0.4, 2.3, 0.2, COCO_FROND.t, COCO_FROND.l, COCO_FROND.r),
+    box(0.3, 0.1, 4.5, 1.2, 1.2, 0.4, COCO_FROND.t, COCO_FROND.l, COCO_FROND.r),
+    { ...box(0.42, 0.2, 4.12, 0.2, 0.2, 0.2, 0x7a5a30, 0x3e2c14, 0x5e4422), fruit: true },
+    { ...box(0.18, -0.02, 4.1, 0.2, 0.2, 0.2, 0x7a5a30, 0x3e2c14, 0x5e4422), fruit: true },
+    { ...box(0.34, 0.26, 4.08, 0.2, 0.2, 0.2, 0x6e5028, 0x382810, 0x543c1e), fruit: true },
+  ]),
+  wildPlant("banyan", 3.2, 4.4, 70, 9, 40, "topple", [
+    box(0, 0, 0, 0.9, 0.8, 2.2, OAK_TRUNK.t, OAK_TRUNK.l, OAK_TRUNK.r),
+    box(-0.9, 0.5, 0, 0.16, 0.16, 2.3, OAK_TRUNK.t, OAK_TRUNK.l, OAK_TRUNK.r),
+    box(1, -0.4, 0, 0.16, 0.16, 2.3, OAK_TRUNK.t, OAK_TRUNK.l, OAK_TRUNK.r),
+    box(0.7, 0.8, 0, 0.14, 0.14, 2.3, OAK_TRUNK.t, OAK_TRUNK.l, OAK_TRUNK.r),
+    box(-0.7, -0.8, 0, 0.14, 0.14, 2.3, OAK_TRUNK.t, OAK_TRUNK.l, OAK_TRUNK.r),
+    box(0, 0, 2.1, 3.2, 3, 1.1, BANYAN.t, BANYAN.l, BANYAN.r),
+    box(0.1, -0.1, 3.1, 2.4, 2.2, 0.8, BANYAN.t, BANYAN.l, BANYAN.r),
+    box(-0.1, 0.1, 3.8, 1.4, 1.3, 0.6, BANYAN.t, BANYAN.l, BANYAN.r),
+  ]),
+  wildPlant("plumeria", 1.2, 2.1, 14, 1.2, 12, "topple", [
+    box(0, 0, 0, 0.18, 0.18, 1, COCO_TRUNK.t, COCO_TRUNK.l, COCO_TRUNK.r),
+    box(0, 0, 0.9, 1.1, 1, 0.6, CITRUS.t, CITRUS.l, CITRUS.r),
+    box(0.05, 0, 1.4, 0.7, 0.66, 0.4, CITRUS.t, CITRUS.l, CITRUS.r),
+    box(0.36, 0.3, 1.34, 0.14, 0.14, 0.1, BLOSSOM_WHITE.t, BLOSSOM_WHITE.l, BLOSSOM_WHITE.r),
+    box(-0.3, -0.26, 1.46, 0.14, 0.14, 0.1, BLOSSOM_WHITE.t, BLOSSOM_WHITE.l, BLOSSOM_WHITE.r),
+    box(0.1, -0.3, 1.74, 0.14, 0.14, 0.1, BLOSSOM_WHITE.t, BLOSSOM_WHITE.l, BLOSSOM_WHITE.r),
+  ]),
+  wildPlant("hibiscus", 0.9, 0.9, 6, 0.26, 5, "crush", [
+    box(0, 0, 0, 0.84, 0.78, 0.5, CITRUS.t, CITRUS.l, CITRUS.r),
+    box(0.04, -0.04, 0.44, 0.54, 0.5, 0.36, CITRUS.t, CITRUS.l, CITRUS.r),
+    box(0.26, 0.2, 0.5, 0.14, 0.14, 0.1, BLOSSOM_RED.t, BLOSSOM_RED.l, BLOSSOM_RED.r),
+    box(-0.24, -0.2, 0.42, 0.14, 0.14, 0.1, BLOSSOM_RED.t, BLOSSOM_RED.l, BLOSSOM_RED.r),
+    box(0, 0.06, 0.8, 0.14, 0.14, 0.1, BLOSSOM_RED.t, BLOSSOM_RED.l, BLOSSOM_RED.r),
+  ]),
+  wildPlant("ti-plant", 0.7, 1.1, 5, 0.2, 4, "crush", [
+    box(0, 0, 0, 0.1, 0.1, 0.6, COCO_TRUNK.t, COCO_TRUNK.l, COCO_TRUNK.r),
+    box(0, 0, 0.5, 0.64, 0.2, 0.4, TI_LEAF.t, TI_LEAF.l, TI_LEAF.r),
+    box(0, 0, 0.56, 0.2, 0.64, 0.4, COCO_FROND.t, COCO_FROND.l, COCO_FROND.r),
+    box(0, 0, 0.86, 0.26, 0.26, 0.24, TI_LEAF.t, TI_LEAF.l, TI_LEAF.r),
+  ]),
+  wildPlant("naupaka", 1, 0.5, 5, 0.2, 3, "crush", [
+    box(0, 0, 0, 0.94, 0.86, 0.3, COCO_FROND.t, COCO_FROND.l, COCO_FROND.r),
+    box(0.06, 0.04, 0.26, 0.6, 0.54, 0.2, COCO_FROND.t, COCO_FROND.l, COCO_FROND.r),
+    box(0.2, -0.2, 0.44, 0.1, 0.1, 0.06, BLOSSOM_WHITE.t, BLOSSOM_WHITE.l, BLOSSOM_WHITE.r),
+  ]),
+  islandProp("surfboard-rack", { w: 1.8, d: 0.6, h: 2.1 }, "wood", 10, 0.8, 30, "brittle", debris(1, 3, 6, 0.8, 0.2, "panel"), [
+    box(-0.8, 0, 0, 0.1, 0.5, 1.1, WOOD.t, WOOD.l, WOOD.r),
+    box(0.8, 0, 0, 0.1, 0.5, 1.1, WOOD.t, WOOD.l, WOOD.r),
+    box(0, 0, 1, 1.7, 0.1, 0.1, WOOD.t, WOOD.l, WOOD.r),
+    ...BOARD.map((tone, i) => box(-0.5 + i * 0.5, 0, 0.1, 0.36, 0.1, 1.95, tone.t, tone.l, tone.r)),
+  ]),
+  islandProp("tiki-torch", { w: 0.3, d: 0.3, h: 1.9 }, "wood", 4, 0.3, 12, "topple", debris(1, 1, 4, 0.6, 0.05, "beam"), [
+    box(0, 0, 0, 0.1, 0.1, 1.5, BAMBOO.t, BAMBOO.l, BAMBOO.r),
+    box(0, 0, 1.44, 0.24, 0.24, 0.24, THATCH.t, THATCH.l, THATCH.r),
+    box(0, 0, 1.68, 0.14, 0.14, 0.24, LAVA_GLOW.t, LAVA_GLOW.l, LAVA_GLOW.r),
+  ], { torch: 1.3, minClear: 0.15 }),
+  islandProp("outrigger-canoe", { w: 3.8, d: 1.3, h: 0.7 }, "wood", 16, 1.6, 60, "crush", debris(2, 3, 8, 0.8, 0.3, "beam"), [
+    box(0, -0.2, 0.12, 3.8, 0.44, 0.42, 0xb04a34, 0x5e2218, 0x8e3828),
+    box(0, -0.2, 0.5, 3.2, 0.3, 0.06, WOOD.t, WOOD.l, WOOD.r),
+    box(0, 0.5, 0.1, 2.6, 0.16, 0.16, BAMBOO.t, BAMBOO.l, BAMBOO.r),
+    box(-0.8, 0.14, 0.44, 0.1, 0.9, 0.08, BAMBOO.t, BAMBOO.l, BAMBOO.r),
+    box(0.8, 0.14, 0.44, 0.1, 0.9, 0.08, BAMBOO.t, BAMBOO.l, BAMBOO.r),
+  ]),
+  islandProp("shave-ice-stand", { w: 2, d: 1.5, h: 2.5 }, "wood", 22, 2, 85, "panel-collapse", debris(2, 4, 10, 0.8, 0.5, "panel"), [
+    box(0, 0, 0, 1.9, 1.4, 1, 0xf2ead0, 0x8e8668, 0xd4c8a4),
+    box(0, 0.5, 1, 1.9, 0.3, 0.1, WOOD.t, WOOD.l, WOOD.r),
+    box(-0.86, -0.6, 1, 0.08, 0.08, 1, WOOD.t, WOOD.l, WOOD.r),
+    box(0.86, -0.6, 1, 0.08, 0.08, 1, WOOD.t, WOOD.l, WOOD.r),
+    box(-0.86, 0.6, 1, 0.08, 0.08, 1, WOOD.t, WOOD.l, WOOD.r),
+    box(0.86, 0.6, 1, 0.08, 0.08, 1, WOOD.t, WOOD.l, WOOD.r),
+    { ...box(0, 0, 2, 2.1, 1.6, 0.44, 0x3aa6c8, 0x1a586c, 0x2c88a6), slope: true },
+    box(-0.4, 0.1, 1.1, 0.24, 0.24, 0.3, 0xf07a8a, 0x8a3a46, 0xd0606e),
+    box(0, 0.1, 1.1, 0.24, 0.24, 0.3, 0xf2c84a, 0x8a6c1c, 0xd0a834),
+    box(0.4, 0.1, 1.1, 0.24, 0.24, 0.3, 0x5ab0e0, 0x2a5c7a, 0x4690bc),
+  ]),
+  islandProp("fruit-stand", { w: 2.2, d: 1.2, h: 2 }, "wood", 16, 1.4, 55, "panel-collapse", debris(2, 4, 10, 0.7, 0.4, "panel"), [
+    box(0, 0, 0, 2.1, 0.9, 0.8, WOOD.t, WOOD.l, WOOD.r),
+    box(-0.5, 0, 0.8, 0.8, 0.7, 0.2, 0xf0a020, 0xa86810, 0xd88818),
+    box(0.5, 0, 0.8, 0.8, 0.7, 0.2, 0xd8d040, 0x7c7818, 0xb8b030),
+    box(-1, -0.5, 0, 0.08, 0.08, 1.8, BAMBOO.t, BAMBOO.l, BAMBOO.r),
+    box(1, -0.5, 0, 0.08, 0.08, 1.8, BAMBOO.t, BAMBOO.l, BAMBOO.r),
+    box(-1, 0.5, 0, 0.08, 0.08, 1.8, BAMBOO.t, BAMBOO.l, BAMBOO.r),
+    box(1, 0.5, 0, 0.08, 0.08, 1.8, BAMBOO.t, BAMBOO.l, BAMBOO.r),
+    { ...box(0, 0, 1.7, 2.3, 1.3, 0.3, THATCH.t, THATCH.l, THATCH.r), slope: true },
+  ]),
+  // A loʻi bank's sluice: stone abutments and a timber board holding the terrace's water back.
+  islandProp("loi-dike-gate", { w: 2.2, d: 0.7, h: 0.9 }, "wood", 40, 3, 90, "brittle", debris(2, 4, 10, 0.7, 0.5, "beam"), [
+    box(-0.85, 0, 0, 0.5, 0.7, 0.8, BASALT.t, BASALT.l, BASALT.r),
+    box(0.85, 0, 0, 0.5, 0.7, 0.8, BASALT.t, BASALT.l, BASALT.r),
+    box(0, 0, 0, 1.3, 0.2, 0.7, WOOD.t, WOOD.l, WOOD.r),
+    box(0, 0, 0.7, 2.1, 0.24, 0.14, WOOD.t, WOOD.l, WOOD.r),
+  ]),
+  islandProp("canal-wall", { w: 2.4, d: 0.6, h: 0.9 }, "concrete", 65, 6, 110, "brittle", debris(2, 5, 12, 0.6, 1.1, "chunk"), [
+    box(0, 0, 0, 2.4, 0.6, 0.7, CORAL_STONE.t, CORAL_STONE.l, CORAL_STONE.r),
+    box(0, 0, 0.7, 2.4, 0.74, 0.16, CONCRETE.t, CONCRETE.l, CONCRETE.r),
+  ]),
+  islandProp("pool-coping", { w: 2.4, d: 0.5, h: 0.5 }, "concrete", 50, 5, 100, "brittle", debris(2, 4, 10, 0.6, 0.9, "chunk"), [
+    box(0, 0, 0, 2.4, 0.5, 0.36, CONCRETE.t, CONCRETE.l, CONCRETE.r),
+    box(0, 0, 0.36, 2.4, 0.62, 0.12, 0xe4e2da, 0x86857e, 0xc2c0b8),
+  ]),
+  // A skin of cooled pāhoehoe over a hot fissure: breaking it vents steam and embers (`sim/island.ts`).
+  islandProp("lava-crust", { w: 2.2, d: 2, h: 0.4 }, "concrete", 34, 5, 70, "brittle", debris(2, 5, 12, 0.6, 0.9, "chunk"), [
+    box(0, 0, 0, 2.2, 2, 0.22, LAVA_CRUST.t, LAVA_CRUST.l, LAVA_CRUST.r),
+    box(-0.3, 0.2, 0.2, 1.3, 1.1, 0.16, LAVA_CRUST.t, LAVA_CRUST.l, LAVA_CRUST.r),
+    box(0.5, -0.4, 0.2, 0.7, 0.6, 0.12, BASALT.t, BASALT.l, BASALT.r),
+    box(0.1, -0.1, 0.22, 1.5, 0.08, 0.03, LAVA_GLOW.t, LAVA_GLOW.l, LAVA_GLOW.r),
+    box(-0.4, 0.3, 0.36, 0.08, 0.9, 0.03, LAVA_GLOW.t, LAVA_GLOW.l, LAVA_GLOW.r),
+  ], { minClear: 0.5 }),
+  // A column of a basalt bluff standing over the road: toppled, it lets the face behind it go.
+  islandProp("basalt-crag", { w: 1.6, d: 1.5, h: 3.4 }, "concrete", 80, 12, 120, "topple", debris(3, 6, 14, 0.8, 1.6, "chunk"), [
+    box(0, 0, 0, 1.6, 1.5, 1.3, BASALT.t, BASALT.l, BASALT.r),
+    box(-0.1, 0.06, 1.3, 1.2, 1.1, 1.2, BASALT.t, BASALT.l, BASALT.r),
+    box(0.1, -0.06, 2.5, 0.8, 0.7, 0.9, LAVA_CRUST.t, LAVA_CRUST.l, LAVA_CRUST.r),
+  ], { minClear: 0.5 }),
+  // Rock that has come down across a road: heavy to shove, but it grinds apart.
+  islandProp("lava-boulder", { w: 1.5, d: 1.4, h: 1.2 }, "concrete", 60, 14, 45, "crush", debris(2, 4, 10, 0.7, 1.2, "chunk"), [
+    box(0, 0, 0, 1.5, 1.4, 0.7, BASALT.t, BASALT.l, BASALT.r),
+    box(-0.06, 0.04, 0.6, 1.1, 1, 0.4, BASALT.t, BASALT.l, BASALT.r),
+    box(0.1, -0.06, 0.95, 0.6, 0.56, 0.25, LAVA_CRUST.t, LAVA_CRUST.l, LAVA_CRUST.r),
+  ], { trackHazard: 0.3 }),
+  // A sugar mill's molasses tank: ruptured, it spreads a slick that mires whatever drives into it.
+  islandProp("molasses-tank", { w: 3, d: 3, h: 3.6 }, "metal", 85, 10, 220, "panel-collapse", debris(3, 6, 14, 0.9, 1, "panel"), [
+    box(0, 0, 0, 3, 2.2, 3.2, 0x9a8468, 0x4e4230, 0x7c6a52),
+    box(0, 0, 0, 2.2, 3, 3.2, 0x9a8468, 0x4e4230, 0x7c6a52),
+    box(0, 0, 3.2, 2.4, 2.4, 0.3, 0xb09a7c, 0x5c4e3a, 0x8e7c62),
+    box(0, 0, 1.4, 3.02, 2.22, 0.3, MOLASSES.t, MOLASSES.l, MOLASSES.r),
+    box(1.2, 1.2, 0, 0.14, 0.14, 3.4, MET.t, MET.l, MET.r),
+  ], { minClear: 0.6 }),
+  // Bunker fuel for the mill boilers and the harbor: it goes up like the motor pool's bowser.
+  islandProp("harbor-fuel-tank", { w: 2.6, d: 2.6, h: 2.6 }, "metal", 60, 8, 180, "explosive", debris(3, 6, 14, 0.9, 0.8, "panel"), [
+    box(0, 0, 0, 2.6, 1.9, 2.3, 0xe8e4d8, 0x8a877c, 0xc8c4b6),
+    box(0, 0, 0, 1.9, 2.6, 2.3, 0xe8e4d8, 0x8a877c, 0xc8c4b6),
+    box(0, 0, 2.3, 2, 2, 0.2, 0xf2efe6, 0x92908a, 0xd2cfc4),
+    box(0, 0, 1, 2.62, 1.92, 0.3, FUEL_BAND.t, FUEL_BAND.l, FUEL_BAND.r),
+  ], { tags: ["roadside", "explosive", "tall"], fireball: "tank", explodeRadius: 5.6, explodeImpulse: 6.5, explodeDamage: 60, minClear: 0.6 }),
+  islandProp("mooring-bollard", { w: 0.6, d: 0.6, h: 0.8 }, "metal", 45, 4, 70, "bend-snap", debris(1, 2, 6, 0.6, 0.4, "chunk"), [
+    box(0, 0, 0, 0.6, 0.6, 0.14, DARK.t, DARK.l, DARK.r),
+    box(0, 0, 0.14, 0.34, 0.34, 0.5, DARK.t, DARK.l, DARK.r),
+    box(0, 0, 0.6, 0.56, 0.56, 0.18, FUEL_BAND.t, FUEL_BAND.l, FUEL_BAND.r),
+  ]),
+  islandProp("pier-crane", { w: 2.4, d: 1.8, h: 7.4 }, "metal", 110, 14, 320, "bend-snap", debris(4, 8, 16, 1, 1.4, "beam"), [
+    ...[[-1, -0.7], [1, -0.7], [-1, 0.7], [1, 0.7]].map(([along, across]) => box(along!, across!, 0, 0.2, 0.2, 4.6, RED.t, RED.l, RED.r)),
+    box(0, 0, 2.2, 2.2, 0.12, 0.14, RED.t, RED.l, RED.r),
+    box(0, 0, 4.6, 2.4, 1.8, 0.5, RED.t, RED.l, RED.r),
+    box(0.2, 0, 5.1, 1.2, 1.2, 1, 0xe8e4d8, 0x8a877c, 0xc8c4b6),
+    box(1.6, 0, 5.6, 3.6, 0.3, 0.3, RED.t, RED.l, RED.r),
+    box(0, 0, 6.1, 0.2, 0.2, 1.3, RED.t, RED.l, RED.r),
+    box(3.1, 0, 4.4, 0.06, 0.06, 1.2, DARK.t, DARK.l, DARK.r),
+  ], { minClear: 0.8 }),
+  // Orchard trees, planted in rows by `plantOrchard` (`landforms.ts`). The trunk is the first box and the fruit comes last.
+  wildPlant("banana-plant", 1.4, 2.5, 12, 1.2, 8, "topple", [
+    box(0, 0, 0, 0.26, 0.26, 1.5, 0x9aa85a, 0x566030, 0x7c8a46),
+    box(0, 0, 1.4, 1.5, 0.42, 0.2, 0x6fb84a, 0x33642a, 0x55963c),
+    box(0, 0, 1.46, 0.42, 1.5, 0.2, 0x7cc452, 0x33642a, 0x55963c),
+    box(0.04, -0.04, 1.6, 0.74, 0.7, 0.6, 0x6fb84a, 0x33642a, 0x55963c),
+    box(0, 0, 2.2, 0.3, 0.3, 0.3, 0x86cc5a, 0x3a6c2e, 0x5ea242),
+    { ...box(0.22, 0.16, 1.02, 0.2, 0.2, 0.38, 0xf0d23c, 0x9a8418, 0xd2b42c), fruit: true },
+  ]),
+  wildPlant("papaya-tree", 1.2, 3, 12, 1.1, 8, "topple", [
+    box(0, 0, 0, 0.18, 0.18, 2.2, COCO_TRUNK.t, COCO_TRUNK.l, COCO_TRUNK.r),
+    box(0, 0, 2.2, 1.3, 0.34, 0.2, 0x5aa648, 0x28562a, 0x44863a),
+    box(0, 0, 2.26, 0.34, 1.3, 0.2, 0x66b250, 0x28562a, 0x44863a),
+    box(0, 0, 2.4, 0.66, 0.66, 0.4, 0x5aa648, 0x28562a, 0x44863a),
+    { ...box(0.14, 0.06, 1.86, 0.16, 0.16, 0.26, 0xe8a03c, 0x8e5c14, 0xc88428), fruit: true },
+    { ...box(-0.12, 0.1, 1.76, 0.16, 0.16, 0.26, 0xa8c04a, 0x5a6c20, 0x8aa238), fruit: true },
+    { ...box(0.02, -0.14, 1.9, 0.16, 0.16, 0.24, 0xe8a03c, 0x8e5c14, 0xc88428), fruit: true },
+  ]),
+  wildPlant("mango-tree", 2.2, 3.4, 26, 3, 14, "topple", [
+    box(0, 0, 0, 0.34, 0.34, 1.3, OAK_TRUNK.t, OAK_TRUNK.l, OAK_TRUNK.r),
+    box(0, 0, 1.2, 2.1, 2, 1.1, 0x2f7438, 0x163a1c, 0x23582a),
+    box(0.08, -0.06, 2.2, 1.5, 1.4, 0.7, 0x38803f, 0x163a1c, 0x23582a),
+    box(-0.06, 0.06, 2.8, 0.9, 0.8, 0.5, 0x418c46, 0x1a4220, 0x2a6430),
+    { ...box(0.74, 0.62, 1.3, 0.15, 0.15, 0.22, 0xe8763a, 0x8e3c14, 0xc85c28), fruit: true },
+    { ...box(-0.68, -0.7, 1.46, 0.15, 0.15, 0.22, 0xf0b03c, 0x946818, 0xd0922c), fruit: true },
+    { ...box(0.5, -0.74, 1.9, 0.15, 0.15, 0.22, 0xe8763a, 0x8e3c14, 0xc85c28), fruit: true },
+  ]),
+  wildPlant("coffee-shrub", 1, 1.3, 7, 0.34, 5, "crush", [
+    box(0, 0, 0, 0.92, 0.86, 0.7, 0x2c6a36, 0x14361c, 0x20522a),
+    box(0.04, -0.04, 0.62, 0.62, 0.58, 0.5, 0x347840, 0x14361c, 0x20522a),
+    box(0.3, 0.26, 0.5, 0.12, 0.12, 0.12, BLOSSOM_RED.t, BLOSSOM_RED.l, BLOSSOM_RED.r),
+    box(-0.28, -0.24, 0.66, 0.12, 0.12, 0.12, BLOSSOM_RED.t, BLOSSOM_RED.l, BLOSSOM_RED.r),
+    box(0.1, -0.3, 0.92, 0.12, 0.12, 0.12, BLOSSOM_RED.t, BLOSSOM_RED.l, BLOSSOM_RED.r),
+  ]),
+  wildPlant("macadamia-tree", 1.8, 3, 22, 2.4, 12, "topple", [
+    box(0, 0, 0, 0.26, 0.26, 1.2, PINE_TRUNK.t, PINE_TRUNK.l, PINE_TRUNK.r),
+    box(0, 0, 1.1, 1.7, 1.6, 1, 0x286a3c, 0x12341e, 0x1c502c),
+    box(0.04, 0.04, 2, 1.2, 1.1, 0.7, 0x2f7644, 0x12341e, 0x1c502c),
+    { ...box(0.6, 0.5, 1.16, 0.13, 0.13, 0.13, 0x8a7a4a, 0x4a4020, 0x6e6038), fruit: true },
+    { ...box(-0.56, -0.6, 1.3, 0.13, 0.13, 0.13, 0x8a7a4a, 0x4a4020, 0x6e6038), fruit: true },
+    { ...box(0.5, -0.6, 1.7, 0.13, 0.13, 0.13, 0x8a7a4a, 0x4a4020, 0x6e6038), fruit: true },
+  ]),
 ];
 
 export const ASSET_CATALOG: readonly AssetDef[] = [
@@ -1767,6 +2033,7 @@ export const ASSET_CATALOG: readonly AssetDef[] = [
     yawResist: 0,
   }),
   ...LANDSCAPE_ASSETS,
+  ...ISLAND_ASSETS,
   ...AUTHORITY_ASSETS,
 ];
 

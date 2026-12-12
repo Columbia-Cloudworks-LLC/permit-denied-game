@@ -125,7 +125,7 @@ describe('brand stamping', () => {
     expect([canopy, shop, far].filter(b => b.brandId === brand.id).length).toBeLessThanOrEqual(MAX_PER_BRAND + 1);
   });
 
-  it('stamps a county the same way every time, within the cap, and never the landmark', () => {
+  it('stamps a county the same way every time, within the cap, and never the landmark', async () => {
     const snapshot = (town: ReturnType<typeof createTown>) => town.buildings.filter(b => b.brandId).map(b => `${b.id}:${b.brandId}:${b.name}`);
     for (const [regionId, index] of [['US-TX', 2], ['US-IA', 2], ['CA-ON', 4], ['US-NY', 5]] as const) {
       const town = county(regionId, index), again = county(regionId, index);
@@ -140,6 +140,8 @@ describe('brand stamping', () => {
         for (const d of b.facadeDetails) if (d.text !== undefined) expect(d.text).toMatch(SIGN_TEXT);
       }
       expect(town.diagnostic.ok, `${regionId}#${index}`).toBe(true);
+      // Let the worker answer vitest between towns; a long silent test times out its task updates.
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
     const roadside = ['US-TX', 'US-IA', 'US-GA', 'CA-AB'].map(regionId => county(regionId, 2).buildings.filter(b => b.brandId).length);
     expect(roadside.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(4);

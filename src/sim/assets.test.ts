@@ -3,6 +3,7 @@ import { ParticlePool } from "../fx/particles";
 import { resetPropIds, spawnAsset } from "../world/catalog";
 import { createTown } from "../world/town";
 import { applyAssetHit, destroyProp } from "./assets";
+import { stepTrees } from "./trees";
 import { totalDebrisMass } from "./debris";
 import { getAsset } from "../world/catalog";
 import { validateTown } from "../world/districts";
@@ -30,20 +31,23 @@ describe("catalog destruction", () => {
     destroyProp(town, pine, particles, [], 10, 8);
     expect(oak.broken).toBe(true);
     expect(pine.broken).toBe(true);
-    expect(town.rubble.some((r) => r.material === "wood")).toBe(true);
+    for (let i = 0; i < 180; i++) stepTrees(town, 1 / 60, particles, []);
+    expect(town.rubble.filter((r) => r.skin === "log")).toHaveLength(2);
   });
 
-  it("topples a mature tree into elongated remnant debris", () => {
+  it("fells a mature tree into one long log", () => {
     resetPropIds();
     const town = createTown();
     const tree = spawnAsset("mature-tree", 8, 8);
     town.props.push(tree);
     applyAssetHit(tree, 40, 1, 0);
     const before = town.rubble.length;
-    destroyProp(town, tree, new ParticlePool(), [], 6, 8);
+    const particles = new ParticlePool();
+    destroyProp(town, tree, particles, [], 6, 8);
     expect(tree.broken).toBe(true);
+    for (let i = 0; i < 180; i++) stepTrees(town, 1 / 60, particles, []);
     expect(town.rubble.length).toBeGreaterThan(before);
-    expect(town.rubble.some((r) => r.w > r.d)).toBe(true);
+    expect(town.rubble.some((r) => r.skin === "log" && r.w > r.d * 3)).toBe(true);
   });
 
   it("rolls or crushes hay according to profile", () => {

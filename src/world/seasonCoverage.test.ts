@@ -55,7 +55,7 @@ it('an arid-scrub county generates in every season with only desert vegetation',
  }
 });
 
-const WARM:readonly [ClimateId,keyof typeof BIOME_PROFILES][]=[['sonoran-desert','arid-scrub'],['mojave-desert','arid-scrub'],['gulf-subtropical','subtropical-coast'],['tropical','subtropical-coast']];
+const WARM:readonly [ClimateId,keyof typeof BIOME_PROFILES][]=[['sonoran-desert','arid-scrub'],['mojave-desert','arid-scrub'],['gulf-subtropical','subtropical-coast'],['tropical-island','tropical-island']];
 const COLD:readonly [ClimateId,keyof typeof BIOME_PROFILES][]=[['temperate','temperate-broadleaf'],['boreal','northern-conifer'],['alpine','northern-conifer'],['great-plains','agricultural-plain']];
 // Colours only the snow palette paints: no clear-ground season of any cover shares them.
 const CLEAR_COLORS=new Set(COVER_KINDS.flatMap(cover=>SEASONS.filter(season=>season!=='winter').map(season=>coverColor(cover,'clear',season))));
@@ -99,6 +99,8 @@ it('warm-arid and subtropical counties never show snow or ice in winter, and sti
   expect([...hazards],id).not.toContain('blizzard');
   if(climate.landscape==='desert')expect([...hazards]).toEqual(expect.arrayContaining(['haboob','monsoon','heat']));
   else expect([...hazards]).toEqual(expect.arrayContaining(['squall','heat']));
+  // A trade-wind island adds its own two: kona-storm runoff and volcanic haze.
+  if(climate.landscape==='tropical-island')expect([...hazards]).toEqual(expect.arrayContaining(['flash-flood','vog']));
  }
 },240000);
 

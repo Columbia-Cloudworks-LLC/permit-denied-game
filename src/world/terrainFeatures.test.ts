@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ParticlePool } from "../fx/particles";
 import { createDozer } from "../vehicle/dozer";
 import { destroyProp } from "../sim/assets";
+import { stepTrees } from "../sim/trees";
 import { stepWorld } from "../sim/worldSim";
 import { BIOME_PROFILES } from "./biomes";
 import { spawnAsset } from "./catalog";
@@ -186,14 +187,19 @@ describe("terrain features", () => {
     expect(town.props.every((p) => p.assetId !== "corn" && p.assetId !== "wheat")).toBe(true);
   });
 
-  it("topples biome trees into wood debris", () => {
+  it("fells biome trees into logs", () => {
     const town = createTown({ district: "d10", seed: 3, topology: "county" });
     const tree = spawnAsset(town.biome.trees[0]!, town.minX + 4, town.minY + 4);
     town.props.push(tree);
     const before = town.rubble.length;
-    destroyProp(town, tree, new ParticlePool(), [], tree.x - 1, tree.y);
+    const particles = new ParticlePool();
+    destroyProp(town, tree, particles, [], tree.x - 1, tree.y);
     expect(tree.broken).toBe(true);
+    // It goes over first; the log is there once it lands.
+    expect(town.rubble.length).toBe(before);
+    for (let i = 0; i < 180; i++) stepTrees(town, 1 / 60, particles, []);
     expect(town.rubble.length).toBeGreaterThan(before);
+    expect(town.rubble.some((body) => body.skin === "log")).toBe(true);
   });
 });
 

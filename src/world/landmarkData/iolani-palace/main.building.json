@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "iolani-palace",
+  "label": "IOLANI PALACE",
+  "w": 15,
+  "d": 9,
+  "floors": 4,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 14078140,
+  "features": {"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["palace","landmark"],"form":["corner-towers","central-tower","verandah"],"construction":["masonry"],"style":["american-florentine"],"scale":["palace"]},
+  "campaign": {"levels":{"governors-mansion":1},"landmarkOnly":true,"urbanBands":["estate"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"state-floor","role":"state-floor","x":0,"y":0,"w":15,"d":9,"floor":0,"floors":1,"layout":"lobby.layout.json"},
+    {"id":"royal-floor","role":"royal-floor","x":0,"y":0,"w":15,"d":9,"floor":1,"floors":1,"layout":"shell.layout.json"},
+    {"id":"tower-nw","role":"corner-tower","x":0,"y":0,"w":2,"d":2,"floor":2,"floors":1,"layout":"shell.layout.json"},
+    {"id":"tower-ne","role":"corner-tower","x":13,"y":0,"w":2,"d":2,"floor":2,"floors":1,"layout":"shell.layout.json"},
+    {"id":"tower-sw","role":"corner-tower","x":0,"y":7,"w":2,"d":2,"floor":2,"floors":1,"layout":"shell.layout.json"},
+    {"id":"tower-se","role":"corner-tower","x":13,"y":7,"w":2,"d":2,"floor":2,"floors":1,"layout":"shell.layout.json"},
+    {"id":"tower-north","role":"central-tower","x":6,"y":0,"w":3,"d":2,"floor":2,"floors":1,"layout":"shell.layout.json"},
+    {"id":"tower-south","role":"central-tower","x":6,"y":6,"w":3,"d":3,"floor":2,"floors":2,"layout":"shell.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"door"}
+  ],
+  "facadeDetails": [
+    {"id":"verandah-west","kind":"porch","floor":0,"gx":2,"gy":8,"side":"south","width":4},
+    {"id":"verandah-centre","kind":"porch","floor":0,"gx":6,"gy":8,"side":"south","width":3},
+    {"id":"verandah-east","kind":"porch","floor":0,"gx":9,"gy":8,"side":"south","width":4},
+    {"id":"steps","kind":"entry-steps","floor":0,"gx":6,"gy":8,"side":"south","width":3}
+  ]
+}

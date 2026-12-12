@@ -342,7 +342,8 @@ export interface CollapsedSite {
 
 export type DebrisLayer = "remnant" | "fragment";
 export type DebrisShape = "chunk" | "beam" | "panel";
-export type DebrisSkin = "default" | "roofing";
+/** `log`, `leaf` and `fruit` are what a felled tree leaves (`sim/trees.ts`). */
+export type DebrisSkin = "default" | "roofing" | "log" | "leaf" | "fruit";
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
@@ -432,6 +433,21 @@ export interface PropPose {
   roll: number;
 }
 
+/** A tree's motion (`sim/trees.ts`). Present only once it has been hit. */
+export interface TreeMotion {
+  /** Swing amplitude, 0 to 1, dying away. */
+  sway: number;
+  /** Seconds into the swing. */
+  swayT: number;
+  /** The way it was pushed: the swing's axis and the way it falls. */
+  dirX: number;
+  dirY: number;
+  /** Fall progress, 0 to 1, while it is going over; absent while it stands and once it is down. */
+  fall?: number;
+  /** Its fruit has dropped. */
+  shed?: boolean;
+}
+
 export interface Prop {
   lotId: string | null;
   id: number;
@@ -455,6 +471,7 @@ export interface Prop {
   vx: number;
   vy: number;
   omega: number;
+  tree?: TreeMotion;
 }
 
 export type LotSide = 1 | -1;

@@ -98,7 +98,7 @@ describe("seasons", () => {
     expect(county).toContain("Weather: Blizzard.");
     expect(county).toContain("Blizzard: heavy snow");
     // A desert or Gulf winter briefs no ice crossing and no snow; its own hazards brief by name.
-    for (const id of ["sonoran-desert", "mojave-desert", "gulf-subtropical", "tropical"] as const) {
+    for (const id of ["sonoran-desert", "mojave-desert", "gulf-subtropical", "tropical-island"] as const) {
       for (const weather of ["clear", "precip", "storm", "dust"] as const) {
         const warm = campaignBriefingText(CAMPAIGN_LEVELS[1]!, "winter", { name: "Low Desert County", weather }, CLIMATES[id]);
         expect(warm, `${id} ${weather}`).not.toMatch(/ice|snow|blizzard|frozen|frost/i);
@@ -268,7 +268,7 @@ describe("track colors", () => {
     expect(new Set(soils.map((soil) => trackColor("snow", soil))).size).toBe(1);
   });
 
-  it("stamps each town's tracks in its own soil, and in snow only where snow lies", () => {
+  it("stamps each town's tracks in its own soil, and in snow only where snow lies", async () => {
     const stamp = (climate: (typeof CLIMATES)[keyof typeof CLIMATES], season: SeasonId, weather: "clear" | "storm" = "clear") => {
       const town = createTown({ district: "d30", seed: 19, campaign: campaignLevelById("village"), season, climate, weather });
       for (let y = town.minY + 1; y < town.maxY; y += 1) for (let x = town.minX + 1; x < town.maxX; x += 1) {
@@ -278,12 +278,19 @@ describe("track colors", () => {
       expect(town.marks).toHaveLength(2);
       return town.marks[0]!.tint;
     };
+    // Let the worker answer vitest between towns; a long silent test times out its task updates.
+    const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
     const snow = stamp(CLIMATES.temperate, "winter");
     expect(snow).toBe(trackColor("snow", SOILS["dark-loam"]));
+    await breathe();
     expect(stamp(CLIMATES["sonoran-desert"], "winter")).toBe(SOILS["pale-caliche"].track);
+    await breathe();
     expect(stamp(CLIMATES.canyonlands, "summer")).toBe(SOILS["red-sandstone"].track);
+    await breathe();
     expect(stamp(CLIMATES["gulf-subtropical"], "winter")).toBe(SOILS["coastal-sand"].track);
+    await breathe();
     expect(stamp(CLIMATES.temperate, "summer")).toBe(SOILS["dark-loam"].track);
+    await breathe();
     // A monsoon churns caliche to mud.
     expect(stamp(CLIMATES["sonoran-desert"], "summer", "storm")).toBe(SOILS["pale-caliche"].mud);
   }, 60_000);

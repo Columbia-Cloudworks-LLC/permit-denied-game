@@ -135,6 +135,7 @@ function makeRubble(init: {
   layer: DebrisLayer;
   shape?: DebrisShape;
   skin?: DebrisSkin;
+  tint?: number;
   heading?: number;
   elev?: number;
   thickness?: number;
@@ -167,6 +168,7 @@ function makeRubble(init: {
     shape,
     layer: init.layer,
     skin: init.skin ?? "default",
+    ...(init.tint === undefined ? {} : { tint: init.tint }),
     seed,
     hp: 14 + mass * 8,
     damage: 0,

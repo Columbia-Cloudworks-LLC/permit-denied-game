@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "aloha-tower",
+  "label": "ALOHA TOWER",
+  "w": 3,
+  "d": 3,
+  "floors": 2,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 15590602,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["clock-tower","monument","landmark"],"form":["slender-tower","domed-cupola"],"construction":["reinforced-concrete"],"style":["hawaiian-gothic"],"scale":["monument"]},
+  "campaign": {"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core","downtown-transition","borough-mixed","service-industrial"]},
+  "partitions": false,
+  "connections": [],
+  "monument": {"figure":"clock-tower","fall":"topple","height":22,"minimumSupport":0.6,"warningDuration":1.2,"fallDuration":2.8,"bonus":2400,"color":15590602,"girth":0.13,"crush":280},
+  "sections": [
+    {"id":"base","role":"base","x":0,"y":0,"w":3,"d":3,"floor":0,"floors":2,"layout":"shell.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"door"}
+  ],
+  "facadeDetails": [
+    {"id":"name","kind":"signboard","floor":1,"gx":0,"gy":2,"side":"south","width":3,"text":"ALOHA","faceColor":15590602,"trimColor":9209458,"textColor":4153194}
+  ]
+}

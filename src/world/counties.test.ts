@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN_LEVELS } from '../game/campaign';
 import { allCounties, countyAt, countySeed, countyWeather, regionCounties } from './counties';
+import { cityPlanFor } from './cityPlans';
 import { COUNTY_ARCHETYPES } from './regionalCatalog';
 import { REGIONS, regionById } from './regions';
 import {
@@ -23,9 +24,11 @@ describe('seven counties per region', () => {
       expect(counties.map(county => county.index)).toEqual([1, 2, 3, 4, 5, 6, 7]);
       expect(counties.map(county => county.level.id)).toEqual(CAMPAIGN_LEVELS.map(level => level.id));
       expect(counties[6]!.level.id).toBe('governors-mansion');
-      // The capitol is named for its landmark: the mansion, or the region's statehouse.
-      expect(counties[6]!.name).toBe(`${region.capitol} Capitol District — ${counties[6]!.level.landmark.label}`);
+      // The capitol is named for its landmark: the mansion, or the region's statehouse. An authored capitol district keeps its plan's name.
+      expect(counties[6]!.name).toBe(cityPlanFor(region.id, 7)?.name ?? `${region.capitol} Capitol District — ${counties[6]!.level.landmark.label}`);
     }
+    expect(countyAt('US-HI', 7)!.name).toBe('Washington Place & ʻIolani Palace');
+    expect(countyAt('US-HI', 7)!.mapName).toBe('Honolulu');
     expect(countyAt('US-MA', 7)!.name).toBe('Boston Capitol District — Granite Statehouse');
     expect(countyAt('CA-QC', 7)!.name).toBe('Quebec City Capitol District — Granite Legislature');
     expect(countyAt('US-IL', 7)!.name).toBe("Springfield Capitol District — Governor's Mansion");

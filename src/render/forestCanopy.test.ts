@@ -4,7 +4,9 @@ import { createSurfaceGrid, SURFACE_CHUNK, SURFACE_ID, surfaceAt } from "../worl
 import { createTown } from "../world/town";
 import { campaignLevelById } from "../game/campaign";
 import { CLIMATES } from "../world/climate";
-import { FOREST_GARNISH_CHUNK_CAP, planForestGarnish, planForestMasses } from "./forestCanopy";
+import { drawForestGarnish, drawForestMass, FOREST_GARNISH_CHUNK_CAP, planForestGarnish, planForestMasses, type ForestGarnish } from "./forestCanopy";
+import { SEASONS } from "../world/season";
+import type { Graphics } from "pixi.js";
 
 describe("forest canopy garnish", () => {
   it("puts detailed trees on core edges and understory on the floor ring, not grass", () => {
@@ -113,5 +115,99 @@ describe("forest canopy by climate", () => {
     const woods = county("temperate-broadleaf", "temperate");
     expect(planForestGarnish(woods.surface, woods.biome, woods.seed).some((tree) => tree.form === "interior")).toBe(true);
     expect(planForestMasses(woods.surface, woods.biome, woods.seed).some((mass) => Math.min(mass.w, mass.d) >= 3)).toBe(true);
+  });
+});
+
+describe("tropical island jungle", () => {
+  const island = BIOME_PROFILES["tropical-island"];
+  const JUNGLE = ["jungle-broadleaf", "jungle-palm", "tree-fern", "banana", "bamboo", "jungle-fern"];
+  const TEMPERATE = ["oak", "pine", "oak-sapling", "pine-sapling", "oak-shrub", "pine-shrub", "scrub"];
+  /** A core block with a one-cell floor ring, inside one surface chunk. */
+  const stand = (size = 24) => {
+    const grid = createSurfaceGrid(0, 0, size, size, "grass");
+    for (let iy = 2; iy < size - 2; iy++) {
+      for (let ix = 2; ix < size - 2; ix++) {
+        const rim = ix === 2 || iy === 2 || ix === size - 3 || iy === size - 3;
+        grid.surface[ix + iy * size] = SURFACE_ID[rim ? "forest-floor" : "forest-core"];
+      }
+    }
+    return grid;
+  };
+  /** Every polygon and fill a draw makes, as text. */
+  const recorder = () => {
+    const calls: string[] = [];
+    const g = { poly: (points: number[]) => (calls.push(points.map((v) => v.toFixed(3)).join(",")), g), fill: (style: unknown) => (calls.push(JSON.stringify(style)), g) };
+    return { g: g as unknown as Graphics, calls };
+  };
+  const drawn = (trees: readonly ForestGarnish[]) => {
+    const { g, calls } = recorder();
+    for (const tree of trees) drawForestGarnish(g, tree);
+    return calls;
+  };
+
+  it("grows only jungle species on the island, in every layer", () => {
+    const trees = planForestGarnish(stand(), island, 23);
+    expect(trees.length).toBeGreaterThan(60);
+    expect(trees.every((tree) => JUNGLE.includes(tree.species))).toBe(true);
+    expect(trees.some((tree) => TEMPERATE.includes(tree.species))).toBe(false);
+    expect(new Set(trees.map((tree) => tree.species))).toEqual(new Set(JUNGLE));
+    for (const form of ["interior", "edge", "understory"] as const) expect(trees.some((tree) => tree.form === form), form).toBe(true);
+    expect(trees.filter((tree) => tree.form === "interior" && tree.species === "jungle-broadleaf").length).toBeGreaterThan(20);
+    expect(trees.filter((tree) => tree.species === "jungle-fern").every((tree) => tree.form === "understory")).toBe(true);
+    expect(new Set(trees.map((tree) => tree.scale.toFixed(2))).size).toBeGreaterThan(8);
+    expect(new Set(trees.map((tree) => tree.tint)).size).toBe(3);
+    expect(planForestGarnish(stand(), island, 23)).toEqual(trees);
+  });
+
+  it("keeps every other biome on its temperate species", () => {
+    for (const biome of Object.values(BIOME_PROFILES)) {
+      if (biome === island) continue;
+      for (const season of SEASONS) {
+        const trees = planForestGarnish(stand(), biome, 23, season);
+        expect(trees.every((tree) => TEMPERATE.includes(tree.species) && tree.phenology === season), `${biome.id} ${season}`).toBe(true);
+        expect(planForestMasses(stand(), biome, 23).every((mass) => mass.species !== "jungle"), biome.id).toBe(true);
+      }
+    }
+  });
+
+  it("is evergreen: the same plan and the same drawing in every season", () => {
+    const summer = planForestGarnish(stand(), island, 23, "summer");
+    const masses = planForestMasses(stand(), island, 23);
+    expect(masses.length).toBeGreaterThan(0);
+    expect(masses.every((mass) => mass.species === "jungle")).toBe(true);
+    const massDraw = (season: (typeof SEASONS)[number]) => {
+      const { g, calls } = recorder();
+      for (const mass of masses) drawForestMass(g, mass, season);
+      return calls;
+    };
+    expect(massDraw("summer").length).toBeGreaterThan(0);
+    for (const season of SEASONS) {
+      const trees = planForestGarnish(stand(), island, 23, season);
+      expect(trees.every((tree) => tree.phenology === "summer"), season).toBe(true);
+      expect(trees, season).toEqual(summer);
+      expect(drawn(trees), season).toEqual(drawn(summer));
+      expect(massDraw(season), season).toEqual(massDraw("summer"));
+    }
+    // A temperate stand does change with the calendar.
+    const oak = BIOME_PROFILES["temperate-broadleaf"];
+    expect(drawn(planForestGarnish(stand(), oak, 23, "winter"))).not.toEqual(drawn(planForestGarnish(stand(), oak, 23, "summer")));
+  });
+
+  it("grows thicker than temperate woods, inside the same chunk cap", () => {
+    const count = (biome: typeof island, form: string) => planForestGarnish(stand(), biome, 23).filter((tree) => tree.form === form).length;
+    const oak = BIOME_PROFILES["temperate-broadleaf"];
+    expect(count(island, "understory")).toBeGreaterThan(count(oak, "understory"));
+    expect(count(island, "edge")).toBeGreaterThan(count(oak, "edge"));
+    const full = createSurfaceGrid(0, 0, SURFACE_CHUNK, SURFACE_CHUNK, "forest-floor");
+    expect(planForestGarnish(full, island, 3).length).toBeLessThanOrEqual(FOREST_GARNISH_CHUNK_CAP);
+  });
+
+  it("draws each plant in a handful of boxes", () => {
+    for (const tree of planForestGarnish(stand(), island, 23)) {
+      // A box shows its lid and one or two sides: a polygon and a fill for each face.
+      const calls = drawn([tree]).length;
+      expect(calls, tree.species).toBeGreaterThanOrEqual(2 * 4);
+      expect(calls, tree.species).toBeLessThanOrEqual(7 * 6);
+    }
   });
 });

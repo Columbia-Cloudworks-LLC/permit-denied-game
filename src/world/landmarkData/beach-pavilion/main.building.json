@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "beach-pavilion",
+  "label": "BEACH PAVILION",
+  "w": 6,
+  "d": 4,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "timber-house",
+  "roof": "flat",
+  "theme": "porch",
+  "windowStride": 8,
+  "wallColor": 13149290,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["pavilion","landmark"],"form":["open-frame","post-and-thatch"],"construction":["bamboo","timber-posts"],"style":["beach-vernacular"],"scale":["shelter"]},
+  "campaign": {"levels":{"suburb":1},"landmarkOnly":true,"urbanBands":["suburban","village-main-street","service-industrial"]},
+  "partitions": false,
+  "connections": [],
+  "fasciaColor": 14270074,
+  "sections": [
+    {"id":"shade","role":"shade","x":0,"y":0,"w":6,"d":4,"floor":0,"floors":1,"layout":"shade.layout.json"}
+  ],
+  "openings": [],
+  "canopy": {"columns":[{"x":0,"y":0},{"x":3,"y":0},{"x":5,"y":0},{"x":0,"y":3},{"x":2,"y":3},{"x":5,"y":3}]}
+}

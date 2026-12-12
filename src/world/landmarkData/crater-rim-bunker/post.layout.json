@@ -1,0 +1,6 @@
+{
+  "partitions": false,
+  "rooms": [
+    {"id":"post","kind":"storage","floor":0,"x":0,"y":0,"w":1,"d":1,"finish":"concrete","contents":[{"id":"plot-table","kind":"table","x":0.3,"y":0.3,"w":0.4,"d":0.3,"h":0.65,"rotation":0}]}
+  ]
+}

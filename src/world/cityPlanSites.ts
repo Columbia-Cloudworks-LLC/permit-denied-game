@@ -5,6 +5,8 @@
  * it directly. Every key needs a plan in `cityPlans/`.
  */
 export const CITY_SITES: Readonly<Record<string, readonly [lon: number, lat: number]>> = {
+  // Honolulu is also the capitol, which seeds County 7 at the city's own point: Downtown is seeded up the shore at Pearl City.
+  'US-HI': [-157.97, 21.4],
   'US-IL': [-87.6298, 41.8781],
   'US-NE': [-95.9345, 41.2565],
   'US-NV': [-115.14, 36.17],

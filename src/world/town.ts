@@ -39,6 +39,8 @@ import { tagRegionalSignatures, type RegionalPlacement } from "./regionalPlaceme
 import type { TopologyFamily } from "./rural";
 import { placeRailCars } from "../vehicle/rail";
 import { placeFerries } from "../vehicle/ferry";
+import { buildPlanGimmicks, planGimmickProps, standPlanProp, type PlanGimmickState } from "../sim/planGimmick";
+import type { TreeField } from "../sim/trees";
 import { buildMonorail, type MonorailState } from "../sim/monorail";
 import { buildRoadBridge, roadBridgeProps, type RoadBridgeState } from "../sim/roadBridge";
 import { deriveTerrainFeatures, type TerrainFeature } from "./terrainFeatures";
@@ -131,6 +133,10 @@ export interface Town {
   monorails?: MonorailState[];
   /** An authored city's road bridges that can fall: which spans still carry the street. */
   roadBridges?: RoadBridgeState[];
+  /** An authored plan's set pieces: which have gone off, and how far each flood has spread. */
+  planGimmicks?: PlanGimmickState[];
+  /** Trees swaying or falling (`sim/trees.ts`). */
+  trees?: TreeField;
 }
 
 export interface TownOptions {
@@ -192,6 +198,8 @@ function createTownLayout(options: TownOptions = {}): Town {
   for (const state of monorails) layout.props.push(...state.pylons);
   const roadBridges = (layout.cityDecor?.bridges ?? []).map(bridge => buildRoadBridge(bridge, layout.network));
   layout.props.push(...roadBridgeProps(roadBridges));
+  const planGimmicks = layout.cityDecor ? buildPlanGimmicks(layout.cityDecor, layout.buildings) : [];
+  layout.props.push(...(layout.cityDecor?.props ?? []).map(standPlanProp), ...planGimmickProps(planGimmicks));
   const pileW = layout.maxX - layout.minX + 4;
   const pileD = layout.maxY - layout.minY + 4;
   return {
@@ -202,6 +210,7 @@ function createTownLayout(options: TownOptions = {}): Town {
     vehicles: [...placeRailCars(layout.cityDecor?.rails ?? []), ...placeFerries(layout.cityDecor?.ferries ?? [])],
     ...(monorails.length ? { monorails } : {}),
     ...(roadBridges.length ? { roadBridges } : {}),
+    ...(planGimmicks.length ? { planGimmicks } : {}),
     roadCar: null,
     visualRevision: 1,
     collapsedSites: [],

@@ -273,7 +273,7 @@ describe('weather instruments follow the county climate', () => {
   const show = (overrides: Partial<HudState>) => hud.render(state({ campaign: campaign(), ...overrides }));
 
   it('never shows snow, frost or ice on a snowless county in winter', () => {
-    for (const climateId of ['sonoran-desert', 'mojave-desert', 'gulf-subtropical', 'tropical', 'mediterranean-coast'] as const) {
+    for (const climateId of ['sonoran-desert', 'mojave-desert', 'gulf-subtropical', 'tropical-island', 'mediterranean-coast'] as const) {
       for (const weather of ['clear', 'overcast', 'precip', 'storm', 'fog', 'dust', 'heat'] as const) {
         show({ season: 'winter', climateId, weather });
         expect(text('#hud-level-name'), `${climateId} ${weather}`).not.toMatch(FROZEN);

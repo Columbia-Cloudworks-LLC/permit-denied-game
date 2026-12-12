@@ -14,7 +14,7 @@ import type { BiomeId } from "./biomes";
 type Season = "spring" | "summer" | "autumn" | "winter";
 type Condition = "clear" | "overcast" | "precip" | "storm" | "fog" | "dust" | "heat";
 
-export type Bedrock = "sandstone" | "granite" | "limestone" | "volcanic" | "alluvium";
+export type Bedrock = "sandstone" | "granite" | "limestone" | "volcanic" | "basalt" | "alluvium";
 
 export interface ClimateGeography {
   /** Degrees north. */
@@ -36,7 +36,7 @@ export const CLIMATE_IDS = [
   "great-basin",
   "mediterranean-coast",
   "gulf-subtropical",
-  "tropical",
+  "tropical-island",
   "humid-south",
   "upland-south",
   "southern-plains",
@@ -50,15 +50,15 @@ export const CLIMATE_IDS = [
 export type ClimateId = (typeof CLIMATE_IDS)[number];
 
 /** What grows and stands on undeveloped ground. */
-export type Landscape = "desert" | "canyonlands" | "prairie" | "alpine" | "subtropical" | "forest" | "boreal";
+export type Landscape = "desert" | "canyonlands" | "prairie" | "alpine" | "subtropical" | "tropical-island" | "forest" | "boreal";
 /** Local soil: tints track marks, dust plumes, verges and bare lots. */
 export type SoilId = "red-sandstone" | "pale-caliche" | "coastal-sand" | "volcanic-red" | "dark-loam" | "prairie-loess" | "granite-grit" | "podzol";
 /** Regional roof silhouettes for houses, motels and low civic buildings. */
-export type RoofRegion = "southwest" | "subtropical" | "temperate";
+export type RoofRegion = "southwest" | "subtropical" | "island" | "temperate";
 /** Regional wall palette family. */
-export type WallRegion = "southwest" | "gulf" | "brick-belt" | "mountain" | "pacific";
+export type WallRegion = "southwest" | "gulf" | "island" | "brick-belt" | "mountain" | "pacific";
 /** Climate-specific hazard a weather condition turns into. */
-export type HazardId = "haboob" | "blowing-dust" | "monsoon" | "squall" | "heat" | "blizzard";
+export type HazardId = "haboob" | "blowing-dust" | "monsoon" | "squall" | "flash-flood" | "vog" | "heat" | "blizzard";
 
 export interface SunProfile {
   /** Multiplies into the weather light tint. White is neutral. */
@@ -144,7 +144,7 @@ export function geographyAllowsFreeze(geo: ClimateGeography): boolean {
 /** The zone a geography falls in. Pure thresholds over the geography; no place names. */
 export function classifyClimate(geo: ClimateGeography): ClimateId {
   const snow = geographyAllowsSnow(geo);
-  if (geo.latitude < 24 && geo.maritime >= 0.8) return "tropical";
+  if (geo.latitude < 24 && geo.maritime >= 0.8) return "tropical-island";
   if (geo.aridity >= 0.7) {
     if (snow) return geo.bedrock === "sandstone" ? "canyonlands" : "great-basin";
     if (geo.latitude >= 34.5) return "mojave-desert";
@@ -198,6 +198,16 @@ const SUBTROPICAL_WEATHER: ClimateEnvelope["weather"] = {
   autumn: odds(4, 2, 2, 2, 1),
   winter: odds(5, 2, 2, 0.5, 1),
 };
+/**
+ * A trade-wind island: mostly clear with passing showers, squalls off the ocean in the warm half
+ * of the year, kona storms and their runoff in winter, and vog (the `fog` column) when the wind drops.
+ */
+const TRADE_WIND_WEATHER: ClimateEnvelope["weather"] = {
+  spring: odds(6, 2, 2, 1, 0.8),
+  summer: odds(7, 1.5, 1.5, 1.5, 1, 0, 0.5),
+  autumn: odds(5, 2, 2.5, 2, 1),
+  winter: odds(4, 2.5, 3, 2, 0.6),
+};
 /** Dry-summer coast: marine-layer fog and heat in summer, the year's rain in winter. */
 const MEDITERRANEAN_WEATHER: ClimateEnvelope["weather"] = {
   spring: odds(5, 2, 1.5, 0.5, 1.5),
@@ -220,6 +230,7 @@ const PLAINS_WEATHER: ClimateEnvelope["weather"] = { ...HUMID_WEATHER, spring: o
 const DESERT_SUN: SunProfile = { tint: 0xfff0d2, contrast: 1.28, shadow: 0x1c1a4a, shadowAlpha: 0.3 };
 const CANYON_SUN: SunProfile = { tint: 0xffecd0, contrast: 1.22, shadow: 0x221c48, shadowAlpha: 0.28 };
 const COAST_SUN: SunProfile = { tint: 0xfff6e4, contrast: 1.1, shadow: 0x1a2440, shadowAlpha: 0.24 };
+const ISLAND_SUN: SunProfile = { tint: 0xfff8e8, contrast: 1.14, shadow: 0x16283c, shadowAlpha: 0.26 };
 const TEMPERATE_SUN: SunProfile = { tint: 0xffffff, contrast: 1, shadow: 0x1a140c, shadowAlpha: 0.22 };
 const NORTHERN_SUN: SunProfile = { tint: 0xeef2f6, contrast: 0.9, shadow: 0x101820, shadowAlpha: 0.18 };
 
@@ -233,7 +244,7 @@ const ZONES: Readonly<Record<ClimateId, ZoneTraits>> = {
   "great-basin": { label: "Great Basin", geography: geo(40, 1350, 0.8, 0, "granite"), landscape: "desert", biome: "arid-scrub", soil: "pale-caliche", winterLook: "summer", roofs: "temperate", walls: "mountain", sun: CANYON_SUN, weather: HIGH_DESERT_WEATHER },
   "mediterranean-coast": { label: "Mediterranean Coast", geography: geo(34, 50, 0.6, 0.9, "alluvium"), landscape: "subtropical", biome: "subtropical-coast", soil: "coastal-sand", winterLook: "spring", roofs: "southwest", walls: "pacific", sun: COAST_SUN, weather: MEDITERRANEAN_WEATHER },
   "gulf-subtropical": { label: "Gulf Subtropical", geography: geo(29, 10, 0.15, 0.7, "limestone"), landscape: "subtropical", biome: "subtropical-coast", soil: "coastal-sand", winterLook: "spring", roofs: "subtropical", walls: "gulf", sun: COAST_SUN, weather: SUBTROPICAL_WEATHER },
-  tropical: { label: "Tropical", geography: geo(21, 20, 0.2, 1, "volcanic"), landscape: "subtropical", biome: "subtropical-coast", soil: "volcanic-red", winterLook: "summer", roofs: "subtropical", walls: "gulf", sun: COAST_SUN, weather: SUBTROPICAL_WEATHER },
+  "tropical-island": { label: "Tropical Island", geography: geo(21, 20, 0.2, 1, "basalt"), landscape: "tropical-island", biome: "tropical-island", soil: "volcanic-red", winterLook: "summer", roofs: "island", walls: "island", sun: ISLAND_SUN, weather: TRADE_WIND_WEATHER },
   "humid-south": { label: "Humid South", geography: geo(33, 150, 0.2, 0.3, "alluvium"), landscape: "forest", biome: "temperate-broadleaf", soil: "volcanic-red", winterLook: "autumn", roofs: "subtropical", walls: "gulf", sun: TEMPERATE_SUN, weather: SOUTHERN_WEATHER },
   "upland-south": { label: "Upland South", geography: geo(37, 300, 0.25, 0.2, "limestone"), landscape: "forest", biome: "temperate-broadleaf", soil: "dark-loam", winterLook: "autumn", roofs: "temperate", walls: "brick-belt", sun: TEMPERATE_SUN, weather: SOUTHERN_WEATHER },
   "southern-plains": { label: "Southern Plains", geography: geo(33, 400, 0.45, 0.1, "limestone"), landscape: "prairie", biome: "agricultural-plain", soil: "red-sandstone", winterLook: "autumn", roofs: "subtropical", walls: "southwest", sun: COAST_SUN, weather: SOUTHERN_PLAINS_WEATHER },
@@ -276,6 +287,7 @@ const BIOME_CLIMATE: Readonly<Record<BiomeId, ClimateId>> = {
   "agricultural-plain": "great-plains",
   "arid-scrub": "sonoran-desert",
   "subtropical-coast": "gulf-subtropical",
+  "tropical-island": "tropical-island",
 };
 
 export function climateForBiome(biome: BiomeId | { id: BiomeId }): ClimateEnvelope {
@@ -289,6 +301,11 @@ export function defaultClimate(): ClimateEnvelope {
 /** Warm-arid and canyon country: mesas, washes and xeriscape instead of turf and woods. */
 export function aridLandscape(climate: Pick<ClimateEnvelope, "landscape">): boolean {
   return climate.landscape === "desert" || climate.landscape === "canyonlands";
+}
+
+/** Warm coasts and islands: palms, beach sand at the water, squalls off the sea, and no autumn leaf fall. */
+export function coastalLandscape(climate: Pick<ClimateEnvelope, "landscape">): boolean {
+  return climate.landscape === "subtropical" || climate.landscape === "tropical-island";
 }
 
 /** Snow lies on the ground: winter, in a zone that allows it. */
@@ -317,9 +334,14 @@ export function climateHazard(climate: Pick<ClimateEnvelope, "landscape" | "allo
     case "heat":
       return "heat";
     case "storm":
-      if (season === "winter") return climate.allowsSnow ? "blizzard" : undefined;
+      if (season === "winter" && climate.landscape !== "tropical-island") return climate.allowsSnow ? "blizzard" : undefined;
       if (aridLandscape(climate)) return season === "spring" ? undefined : "monsoon";
+      // A trade-wind island's winter storm is a kona low: hours of rain and runoff off the slopes.
+      if (climate.landscape === "tropical-island") return season === "winter" ? "flash-flood" : "squall";
       return climate.landscape === "subtropical" ? "squall" : undefined;
+    case "fog":
+      // Still air over a volcanic island holds the vents' haze instead of a marine layer.
+      return climate.landscape === "tropical-island" ? "vog" : undefined;
     default:
       return undefined;
   }

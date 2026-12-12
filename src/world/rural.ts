@@ -1,5 +1,5 @@
 import { authorityProfile } from "../game/authority";
-import { campaignPaintsOpenFields, type CampaignLevelDef } from "../game/campaign";
+import { campaignPaintsOpenFields, type CampaignLevelDef, type CampaignLevelId } from "../game/campaign";
 import { DRESSING } from "../game/constants";
 import { aabbOverlap, convexOverlap, len } from "../game/math";
 import { Rng } from "../game/rng";
@@ -45,7 +45,7 @@ import {
 } from "./urbanGeography";
 import type { UrbanBand } from "./urbanBands";
 import { ARCHETYPES, archetypeById, type Archetype } from "./archetypes";
-import { boxInLandmarkClearance, boxInPlanPark, boxOnPlanBluff, boxOnPlanRail, boxUnderPlanMonorail, buildPlanStreets, planBallfieldPatches, planBluffFeatures, planDecor, planIrrigatedAt, planRadius, planSurfaceAt, type CityDecor, type CityPlan } from "./cityPlan";
+import { boxOnPlanFixture, boxInLandmarkClearance, boxInPlanPark, boxOnPlanBluff, boxOnPlanRail, boxUnderPlanMonorail, buildPlanStreets, planBallfieldPatches, planBluffFeatures, planDecor, planIrrigatedAt, planRadius, planSurfaceAt, stampPlanFarms, type CityDecor, type CityPlan } from "./cityPlan";
 import { createBuildingFromArchetype } from "../structure/building";
 import {
   curvePoints,
@@ -251,6 +251,7 @@ function generateRuralLayoutInner(
   const roads = derivedRoadBoxes(network);
   const { spawn, roadSpawn } = ruralSpawns(network, buildings, props, campaign, surface);
   const propBudget = campaign?.generation.dressingBudget ?? DRESSING.districtMax[id];
+  if (plan) stampPlanFarms(surface, plan);
   const features = deriveTerrainFeatures({
     biome,
     seed,
@@ -272,6 +273,7 @@ function generateRuralLayoutInner(
     season,
     climate,
     reserved: urban?.openSpaces,
+    farms: plan?.farms,
   });
   // A plan's bluffs are already rock on the surface it painted; these are the same rock for the renderer.
   if (plan) features.push(...planBluffFeatures(plan, climate.geography.bedrock));
@@ -399,7 +401,7 @@ function planOrdinaryLots(run: RuralPlacement, pool: readonly Lot[]): { lots: Lo
 function placePlanLandmarks(run: RuralPlacement, plan: CityPlan): void {
   plan.landmarks.forEach((pin, index) => {
     const building = createBuildingFromArchetype(pin.buildingId, pin.label.toUpperCase(), pin.x, pin.y);
-    const lot = pinnedLot(building, index);
+    const lot = pinnedLot(building, index, run.campaign?.id);
     if (!attachPinnedAccess(run, lot, building)) {
       run.issues.push({ code: "plan-landmark", detail: `${plan.id}: no street access for ${pin.buildingId}` });
       return;
@@ -416,7 +418,19 @@ function placePlanLandmarks(run: RuralPlacement, plan: CityPlan): void {
   });
 }
 
-function pinnedLot(building: Building, index: number): Lot {
+/** The band and role a plan's pinned lots and parks take on each level: its civic heart. */
+const PLAN_HEART: Record<CampaignLevelId, { band: UrbanBand; role: NonNullable<Lot["districtRole"]> }> = {
+  county: { band: "rural", role: "rural" },
+  village: { band: "village-main-street", role: "village-main-street" },
+  township: { band: "village-main-street", role: "civic-center" },
+  suburb: { band: "suburban", role: "commercial-corridor" },
+  "city-borough": { band: "borough-mixed", role: "borough-center" },
+  "city-downtown": { band: "downtown-core", role: "downtown-core" },
+  "governors-mansion": { band: "estate", role: "estate" },
+};
+
+function pinnedLot(building: Building, index: number, level: CampaignLevelId = "city-downtown"): Lot {
+  const heart = PLAN_HEART[level];
   const boxes = [
     { x: building.x, y: building.y, w: building.w * building.cellSize, d: building.d * building.cellSize },
     ...building.decorBoxes,
@@ -437,8 +451,8 @@ function pinnedLot(building: Building, index: number): Lot {
     identity: identityFromBuilding(building),
     accessId: "",
     templateId: "",
-    urbanBand: "downtown-core",
-    districtRole: "downtown-core",
+    urbanBand: heart.band,
+    districtRole: heart.role,
     setbacks,
     buildable: { x: minX, y: minY, w: maxX - minX, d: maxY - minY },
   });
@@ -481,10 +495,10 @@ function planLotPool(run: RuralPlacement, plan: CityPlan, campaign: CampaignLeve
   const alloc = allocateFrontage(run.publicSegs(), b.nodes, count * 8, new Rng(seed ^ 0x51a11), run.kept, b.segments, run.surface);
   run.rejected.push(...alloc.rejected);
   const footprints = new Map(run.buildings.map(building => [building.archetypeId, { x: building.x, y: building.y, w: building.w * building.cellSize, d: building.d * building.cellSize }]));
-  const pool = alloc.lots.filter(lot => !pinned.has(lot.id) && !boxInPlanPark(plan, lot) && !boxOnPlanRail(plan, lot) && !boxOnPlanBluff(plan, lot) && !boxUnderPlanMonorail(plan, lot) && !boxInLandmarkClearance(plan, footprints, lot) && lotWaterShare(run.surface, { x: lot.x, y: lot.y, w: lot.w, d: lot.d }) <= 0.08);
+  const pool = alloc.lots.filter(lot => !pinned.has(lot.id) && !boxInPlanPark(plan, lot) && !boxOnPlanRail(plan, lot) && !boxOnPlanBluff(plan, lot) && !boxUnderPlanMonorail(plan, lot) && !boxOnPlanFixture(plan, lot) && !boxInLandmarkClearance(plan, footprints, lot) && lotWaterShare(run.surface, { x: lot.x, y: lot.y, w: lot.w, d: lot.d }) <= 0.08);
   const urban = classifyUrbanGeography(campaign, pool, b.segments, b.nodes, (x, y) => planRadius(plan, x, y));
   urban.openSpaces = plan.parks.map((park, index) => ({
-    id: `park${index}`, kind: "park", name: park.name, x: park.x, y: park.y, w: park.w, d: park.d, band: "downtown-core",
+    id: `park${index}`, kind: "park", name: park.name, x: park.x, y: park.y, w: park.w, d: park.d, band: PLAN_HEART[campaign.id].band,
   }));
   applyUrbanTags(pool, urban);
   return { pool, urban };

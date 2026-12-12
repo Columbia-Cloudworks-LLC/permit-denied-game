@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "painted-church",
+  "label": "STAR OF THE SEA PAINTED CHURCH",
+  "w": 5,
+  "d": 9,
+  "floors": 2,
+  "kind": "house",
+  "construction": "timber-house",
+  "roof": "gable",
+  "theme": "cottage",
+  "windowStride": 2,
+  "wallColor": 11131342,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["church","landmark"],"form":["nave","front-porch"],"construction":["timber-frame"],"style":["painted-church"],"scale":["village"]},
+  "campaign": {"levels":{"village":1},"landmarkOnly":true,"urbanBands":["rural","village-main-street","suburban"]},
+  "partitions": false,
+  "connections": [],
+  "roofAxis": "y",
+  "sections": [
+    {"id":"nave","role":"nave","x":0,"y":0,"w":5,"d":9,"floor":0,"floors":1,"layout":"nave.layout.json"},
+    {"id":"vault","role":"vault","x":0,"y":0,"w":5,"d":9,"floor":1,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"door"}
+  ],
+  "facadeDetails": [
+    {"id":"porch","kind":"porch","floor":0,"gx":1,"gy":8,"side":"south","width":3},
+    {"id":"steps","kind":"entry-steps","floor":0,"gx":2,"gy":8,"side":"south","width":1}
+  ]
+}

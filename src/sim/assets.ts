@@ -4,11 +4,12 @@ import { EXPLODE } from "../game/constants";
 import { len, norm } from "../game/math";
 import { ParticlePool, debrisKind } from "../fx/particles";
 import type { Prop, WorldEvent } from "../structure/types";
-import { getAsset, type AssetDef } from "../world/catalog";
+import { getAsset, treeOf, type AssetDef } from "../world/catalog";
 import type { Town } from "../world/town";
 import { addDebrisBody } from "./debris";
 import { machineBreak } from "../structure/rooftop";
-import { armFuse, blackout } from "./fuse";
+import { armFuse, blackout, lightGroundFire } from "./fuse";
+import { fellTree } from "./trees";
 
 export function applyAssetHit(prop: Prop, amount: number, nx: number, ny: number): void {
   hitObject(prop, getAsset(prop.assetId), amount, nx, ny);
@@ -30,12 +31,15 @@ export function destroyProp(
   const cx = prop.x + prop.w * 0.5;
   const cy = prop.y + prop.d * 0.5;
   const [nx, ny] = norm(cx - impactX, cy - impactY);
-  particles.burst(debrisKind(def.material), cx, cy, 0.8 + def.footprint.h * 0.15, 0.7 + def.debris.particles * 0.08);
+  // A tree cracks at the foot and goes over whole; its litter comes when it lands.
+  if (treeOf(def)) particles.burst("wood", cx, cy, 0.3, 0.5);
+  else particles.burst(debrisKind(def.material), cx, cy, 0.8 + def.footprint.h * 0.15, 0.7 + def.debris.particles * 0.08);
   if (def.sparks) {
     events.push({ kind: "spark", x: cx, y: cy, z: 0.9, mag: 0.55, material: def.material });
     particles.burst("metal", cx, cy, 1.1, 0.8);
   }
   if (def.breakFx) machineBreak(particles, events, def.breakFx, cx, cy, 0.4 + def.footprint.h * 0.6, 0.8);
+  if (def.torch) lightGroundFire(town, cx, cy, def.torch);
   if (def.blackout) {
     blackout(town, cx, cy, def.blackout);
     particles.arcSparks(cx, cy, 1, 2);
@@ -62,6 +66,7 @@ export function destroyProp(
 }
 
 function spawnFromRecipe(town: Town, prop: Prop, def: AssetDef, nx: number, ny: number): void {
+  if (fellTree(town, prop, def, nx, ny)) return;
   if (def.destruction === 'crush' && def.debris.pileMass > 0) town.pile.addMass(prop.x + prop.w / 2, prop.y + prop.d / 2, def.debris.pileMass, def.material);
   for (const fragment of objectFragments(def, { ...prop, h: def.footprint.h }, nx, ny)) {
     addDebrisBody(town, { ...fragment, heading: Math.atan2(ny, nx) });

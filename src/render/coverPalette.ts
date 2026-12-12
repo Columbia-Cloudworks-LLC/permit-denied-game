@@ -39,14 +39,20 @@ export interface GroundTone {
   frozen: boolean;
   /** Desert and canyon country: bare ground reads as the soil, scrub as dormant tan. */
   arid: boolean;
+  /** A tropical island: emerald ground cover, the red volcanic soil where it is bare, coral sand and turquoise shallows. */
+  island: boolean;
   soil: SoilProfile;
   key: string;
 }
 
 export function groundTone(town: { frozen: boolean; climate: Pick<ClimateEnvelope, "landscape" | "soil"> }): GroundTone {
   const arid = aridLandscape(town.climate);
-  return { frozen: town.frozen, arid, soil: SOILS[town.climate.soil], key: `${town.frozen ? "ice" : "open"}:${arid ? "arid" : "green"}:${town.climate.soil}` };
+  const island = town.climate.landscape === "tropical-island";
+  return { frozen: town.frozen, arid, island, soil: SOILS[town.climate.soil], key: `${town.frozen ? "ice" : "open"}:${arid ? "arid" : island ? "island" : "green"}:${town.climate.soil}` };
 }
+
+/** A tropical island's ground: what the terrain wash and the lot covers share. */
+export const ISLAND = { emerald: 0x2f9a52, deepGreen: 0x23743e, sand: 0xf0dcc0, basalt: 0x2e2b2a, shallows: 0x3fd0c8, surf: 0xeafaf6, ocean: 0x1d6f8e } as const;
 
 /** The legacy backdrop: deep meadow green beyond the map edge. */
 export const BACKDROP_GREEN = 0x3e522c;
@@ -58,6 +64,7 @@ export const BACKDROP_GREEN = 0x3e522c;
 export function backdropColor(town: { groundCondition: GroundCondition; frozen: boolean; climate: Pick<ClimateEnvelope, "landscape" | "soil"> }): number {
   if (town.groundCondition === "snow") return 0xa9b4bb;
   const tone = groundTone(town);
+  if (tone.island) return ISLAND.ocean;
   return tone.arid ? shade(tone.soil.verge, 0.6) : BACKDROP_GREEN;
 }
 
@@ -82,6 +89,8 @@ export function coverColor(cover: CoverKind, condition: GroundCondition = "clear
   if (paint === "winter") return winterCoverColor(cover);
   const arid = tone?.arid ? aridCoverColor(cover, tone.soil, paint) : undefined;
   if (arid !== undefined) return arid;
+  const island = tone?.island ? islandCoverColor(cover, tone.soil) : undefined;
+  if (island !== undefined) return island;
   if (paint === "spring") return springCoverColor(cover);
   if (paint === "autumn") return autumnCoverColor(cover);
   return clearCoverColor(cover);
@@ -121,6 +130,23 @@ function aridCoverColor(cover: CoverKind, soil: SoilProfile, season: Exclude<Sea
     case "xeriscape":
       // Decomposed granite raked over the native soil.
       return mixColor(DECOMPOSED_GRANITE, soil.verge, 0.45);
+    default:
+      return undefined;
+  }
+}
+
+/** Island ground never goes dormant: lawns stay emerald in every season and bare ground is the red soil. */
+function islandCoverColor(cover: CoverKind, soil: SoilProfile): number | undefined {
+  switch (cover) {
+    case "grass":
+    case "lot":
+      return ISLAND.emerald;
+    case "scrub":
+    case "planted":
+    case "forest-floor":
+      return ISLAND.deepGreen;
+    case "dirt":
+      return soil.verge;
     default:
       return undefined;
   }

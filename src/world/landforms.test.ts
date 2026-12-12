@@ -6,10 +6,10 @@ import { applyAssetHit, destroyProp } from "../sim/assets";
 import { stepWorld } from "../sim/worldSim";
 import { createDozer } from "../vehicle/dozer";
 import { BIOME_PROFILES, type BiomeId } from "./biomes";
-import { getAsset, spawnAsset } from "./catalog";
+import { getAsset, spawnAsset, treeOf } from "./catalog";
 import { CLIMATES, type ClimateId } from "./climate";
 import { validateTown } from "./districts";
-import { mesaTierAt } from "./landforms";
+import { ISLAND_ORCHARD_TREES, mesaTierAt } from "./landforms";
 import { rockBetween } from "./routing";
 import { countNatural, neighbors4, SURFACE_ID, surfaceAt, traversalAt } from "./terrain";
 import { movementBlocked, terrainTraversalAt, type MesaFeature } from "./terrainFeatures";
@@ -225,6 +225,51 @@ describe("arid rural land use", () => {
     for (const [id, n] of Object.entries(seen)) expect(n, id).toBeGreaterThan(0);
     expect(getAsset("solar-panel").cash).toBeGreaterThan(getAsset("citrus-tree").cash);
     expect(getAsset("solar-panel").material).toBe("glass");
+  });
+});
+
+describe("island orchards", () => {
+  it("plants fruit trees in straight, evenly spaced rows of one kind, with a drip line under each", () => {
+    for (const id of ISLAND_ORCHARD_TREES) expect(() => getAsset(id)).not.toThrow();
+    // A tree falls as a log from its trunk: the first box stands on the ground, and the fruit comes last.
+    for (const id of ISLAND_ORCHARD_TREES.filter((tree) => getAsset(tree).destruction === "topple")) {
+      const boxes = getAsset(id).boxes!;
+      expect(boxes[0]!.z, id).toBe(0);
+      expect(boxes[0]!.h, id).toBeGreaterThan(1);
+      expect(boxes[boxes.length - 1]!.fruit, id).toBe(true);
+      expect(treeOf(getAsset(id))?.fruit.length, id).toBeGreaterThan(0);
+    }
+    const kinds = new Set<string>();
+    let orchards = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const town = townIn("tropical-island", seed);
+      const trees = town.props.filter((p) => ISLAND_ORCHARD_TREES.includes(p.assetId));
+      // A desert's citrus and solar never come to the island, and no island tree leaves it.
+      expect(count(town, "citrus-tree", "solar-panel", "windpump", "stock-tank")).toBe(0);
+      if (!trees.length) continue;
+      orchards++;
+      for (const id of new Set(trees.map((p) => p.assetId))) {
+        kinds.add(id);
+        const mine = trees.filter((p) => p.assetId === id).map((p) => ({ x: p.x + p.w * 0.5, y: p.y + p.d * 0.5 }));
+        expect(mine.length, `${id} seed ${seed}`).toBeGreaterThanOrEqual(4);
+        for (const tree of mine) {
+          // Bare orchard soil underfoot, and a neighbour dead in line with it along a row or across the rows.
+          expect(surfaceAt(town.surface, tree.x, tree.y)).toBe("dirt");
+          expect(mine.some((other) => other !== tree && (Math.abs(other.x - tree.x) < 1e-6 || Math.abs(other.y - tree.y) < 1e-6)), `${id} seed ${seed}`).toBe(true);
+          // Nothing closer than a tree's own row spacing.
+          for (const other of mine) if (other !== tree) expect(Math.hypot(other.x - tree.x, other.y - tree.y)).toBeGreaterThan(1.6);
+        }
+        expect(town.ground.filter((patch) => patch.cover === "field-tilled" && mine.some((tree) => tree.x >= patch.x && tree.x <= patch.x + patch.w && tree.y >= patch.y && tree.y <= patch.y + patch.d)).length).toBeGreaterThan(0);
+      }
+    }
+    expect(orchards).toBeGreaterThan(1);
+    expect(kinds.size).toBeGreaterThan(1);
+  });
+
+  it("leaves every other climate's farmland as it was", () => {
+    for (const climate of ["temperate", "great-plains", "gulf-subtropical", "sonoran-desert"] as const) {
+      for (const seed of SEEDS) expect(townIn(climate, seed).props.some((p) => ISLAND_ORCHARD_TREES.includes(p.assetId)), climate).toBe(false);
+    }
   });
 });
 

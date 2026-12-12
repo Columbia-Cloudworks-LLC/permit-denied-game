@@ -198,6 +198,9 @@ export function drawDebris(g: Graphics, r: Rubble): void {
   if (r.material === "glass") return drawGlassDebris(g, r, rng);
   drawOrientedGround(g, r.x, r.y, r.heading, r.w * 1.1, r.d * 1.1, PAL.shadow, 0.26);
   if (r.skin === "roofing") return drawRoofingDebris(g, r, h, rng);
+  if (r.skin === "log") return drawLog(g, r, h, rng);
+  if (r.skin === "leaf") return drawBough(g, r, h, rng);
+  if (r.skin === "fruit") return part(g, r, 0, 0, 0, r.w, r.d, 0, h, flat(r.tint ?? PAL.wood));
   const stock = r.tint === undefined ? cellColors(r.material, true) : { top: r.tint, left: shade(r.tint, 0.62), right: shade(r.tint, 0.8) };
   const c = toned(stock, rng.range(0.84, 1.14));
   if (r.material === "brick") drawBrickDebris(g, r, h, rng, c);
@@ -279,6 +282,32 @@ function drawTimberDebris(g: Graphics, r: Rubble, h: number, rng: Rng, c: Tone):
   for (let i = -1; i <= 1; i++) {
     const len = rng.range(0.1, 0.24);
     part(g, r, end * (r.w + len) * 0.5, i * r.d * 0.36, i * end * 0.3 + rng.range(-0.1, 0.1), len, r.d * 0.26, h * 0.2, h * 0.55, raw);
+  }
+}
+
+/**
+ * A felled trunk in the round: a wide belly between a narrower foot and back, in its own bark,
+ * with pale heartwood where it broke at the butt and a ring of darker bark every so often.
+ */
+function drawLog(g: Graphics, r: Rubble, h: number, rng: Rng): void {
+  const bark = toned(flat(r.tint ?? PAL.woodDark), rng.range(0.92, 1.08));
+  part(g, r, 0, 0, 0, r.w, r.d * 0.62, 0, h * 0.3, toned(bark, 0.8));
+  part(g, r, 0, 0, 0, r.w, r.d, h * 0.22, h * 0.5, bark);
+  part(g, r, 0, 0, 0, r.w, r.d * 0.62, h * 0.68, h * 0.32, toned(bark, 1.1));
+  for (let ring = 1, rings = Math.floor(r.w / 1.5); ring <= rings; ring++) {
+    part(g, r, -r.w / 2 + ring * (r.w / (rings + 1)), 0, 0, 0.06, r.d * 1.02, h * 0.21, h * 0.52, toned(bark, 0.84));
+  }
+  // The butt end, where it tore off the stump.
+  part(g, r, -r.w / 2 - 0.02, 0, 0, 0.05, r.d * 0.7, h * 0.24, h * 0.5, flat(RAW_WOOD));
+  part(g, r, -r.w / 2 - 0.03, 0, 0, 0.05, r.d * 0.3, h * 0.38, h * 0.22, toned(flat(RAW_WOOD), 0.78));
+}
+
+/** A broken bough or frond: a few overlapping leaf masses on a stick. */
+function drawBough(g: Graphics, r: Rubble, h: number, rng: Rng): void {
+  const leaf = flat(r.tint ?? 0x4a7a32);
+  part(g, r, 0, 0, 0, r.w * 0.9, 0.06, 0, 0.06, flat(PAL.woodDark));
+  for (let i = 0; i < 3; i++) {
+    part(g, r, (i - 1) * r.w * 0.28, rng.range(-0.12, 0.12) * r.d, rng.range(-0.5, 0.5), r.w * rng.range(0.36, 0.5), r.d * rng.range(0.6, 0.95), 0.03 + i * 0.03, h * rng.range(0.9, 1.6), toned(leaf, 0.86 + i * 0.1));
   }
 }
 

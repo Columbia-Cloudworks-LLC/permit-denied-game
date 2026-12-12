@@ -2,12 +2,13 @@ import type { Graphics } from 'pixi.js';
 import { ISO_W, ISO_Z } from '../game/constants';
 import { MONORAIL, monorailPoint, monorailSpanEnds, type MonorailState } from '../sim/monorail';
 import { bridgePoint, ROAD_BRIDGE, type RoadBridgeState } from '../sim/roadBridge';
+import type { PlanGimmickState } from '../sim/planGimmick';
 import type { WeatherConditionId } from '../world/season';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { ferryLeadingSide } from '../vehicle/ferry';
 import { FERRY } from '../vehicle/runtime';
 import type { VehicleState } from '../vehicle/types';
-import { MONORAIL_BEAM, RAIL_BED, type CityPlanCanopy, type CityPlanFountain, type CityPlanRail } from '../world/cityPlan';
+import { MONORAIL_BEAM, RAIL_BED, type CityPlanCanopy, type CityPlanFountain, type CityPlanRail, type PlanFluid } from '../world/cityPlan';
 import { depthKey } from '../world/iso';
 import { drawWorldPoly } from './drawIso';
 import { shade } from './palette';
@@ -204,6 +205,38 @@ export function moonlightCommand(x: number, y: number, radius: number, strength:
     depth: depthKey(x - radius, y - radius, 0),
     run: g => {
       for (let k = 0; k < MOONLIGHT_RINGS; k++) drawWorldPoly(g, ring(x, y, 0.025 + k * 0.001, radius * (1 - k / (MOONLIGHT_RINGS + 0.5)), 24), MOONLIGHT_COLOR, alpha);
+    },
+  };
+}
+
+const FLUID: Record<PlanFluid, { color: number; sheen: number; alpha: number }> = {
+  mud: { color: 0x6e4a30, sheen: 0x9a7450, alpha: 0.62 },
+  water: { color: 0x4aa8c4, sheen: 0xd8f2f6, alpha: 0.5 },
+  molasses: { color: 0x2a160c, sheen: 0x7a4a22, alpha: 0.78 },
+};
+
+/**
+ * A set piece's flood on the ground: a sheet of its fluid spreading out from the middle of its box
+ * as it rises, with a few streaks of sheen that drift. Nothing before it has gone off.
+ */
+export function floodCommand(state: PlanGimmickState, time: number): Cmd | undefined {
+  const flood = state.def.flood;
+  if (!flood || state.level <= 0) return undefined;
+  const tone = FLUID[flood.fluid], grow = 0.25 + 0.75 * state.level;
+  const cx = flood.x + flood.w / 2, cy = flood.y + flood.d / 2, hw = flood.w / 2 * grow, hd = flood.d / 2 * grow;
+  return {
+    depth: depthKey(flood.x, flood.y, 0),
+    run: g => {
+      const inset = Math.min(0.8, hw * 0.3, hd * 0.3);
+      // Clipped corners, so it reads as a spill and not a painted rectangle.
+      drawWorldPoly(g, [
+        { x: cx - hw + inset, y: cy - hd, z: 0.03 }, { x: cx + hw - inset, y: cy - hd, z: 0.03 }, { x: cx + hw, y: cy - hd + inset, z: 0.03 }, { x: cx + hw, y: cy + hd - inset, z: 0.03 },
+        { x: cx + hw - inset, y: cy + hd, z: 0.03 }, { x: cx - hw + inset, y: cy + hd, z: 0.03 }, { x: cx - hw, y: cy + hd - inset, z: 0.03 }, { x: cx - hw, y: cy - hd + inset, z: 0.03 },
+      ], tone.color, tone.alpha * state.level);
+      for (let k = 0; k < 4; k++) {
+        const drift = (time * 0.18 + k * 0.37) % 1, y = cy - hd * 0.8 + drift * hd * 1.6, half = hw * (0.25 + 0.12 * k), x = cx + (k % 2 ? 1 : -1) * hw * 0.3;
+        drawWorldPoly(g, [{ x: x - half, y, z: 0.032 }, { x: x + half, y, z: 0.032 }, { x: x + half, y: y + 0.12, z: 0.032 }, { x: x - half, y: y + 0.12, z: 0.032 }], tone.sheen, 0.2 * state.level * Math.sin(drift * Math.PI));
+      }
     },
   };
 }

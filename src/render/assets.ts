@@ -1,6 +1,7 @@
 import { Graphics } from "pixi.js";
 import type { Prop } from "../structure/types";
-import { getAsset } from "../world/catalog";
+import { getAsset, treeOf } from "../world/catalog";
+import { treeTilt } from "../sim/trees";
 import type { SeasonId } from "../world/season";
 import { drawCar } from "./vehicles";
 import { drawOrientedIsoBox, drawShadow, PAL } from "./drawIso";
@@ -25,6 +26,12 @@ export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer
     return;
   }
   const deciduous = def.id.startsWith("oak") || def.id === "mature-tree" || def.id === "shrub";
+  const tilt = p.tree && treeOf(def) ? treeTilt(p) : 0;
+  if (p.tree && tilt !== 0) {
+    // A leaning tree pivots at its roots, so it does not slide with the old lean offset.
+    pose.cx = p.x + p.w * 0.5;
+    pose.cy = p.y + p.d * 0.5;
+  }
   // A bare winter crown is one pair of branches, however many canopy boxes the tree has.
   let bareDrawn = false;
   for (const box of propBoxes(def, p)) {
@@ -35,7 +42,9 @@ export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer
       continue;
     }
     // A dead streetlight: the lamp head goes dark.
-    drawPropBox(g, pose, p.dark && box.z >= 2.4 ? { ...box, top: 0x3a3d40, left: 0x1c1e20, right: 0x2a2c2e } : box, deciduous && canopy);
+    if (box.fruit && p.tree?.shed) continue;
+    if (tilt !== 0) drawTiltedBox(g, pose, box, deciduous && canopy, tilt, p.tree!.dirX, p.tree!.dirY);
+    else drawPropBox(g, pose, p.dark && box.z >= 2.4 ? { ...box, top: 0x3a3d40, left: 0x1c1e20, right: 0x2a2c2e } : box, deciduous && canopy);
   }
   if (pose.pine && season === "winter") {
     drawOrientedIsoBox(g, pose.cx, pose.cy, pose.heading, p.w * 0.35, p.d * 0.35, pose.z0 + 2.2, 0.12, 0xe4eef4, 0xb7c6d0, 0xd0dce6, 1);
@@ -92,6 +101,24 @@ function drawPropBox(g: Graphics, pose: PropPose, box: PropBox, leafy: boolean):
     1,
     'slope' in box && box.slope === true,
   );
+}
+
+/**
+ * One box of a tree tilted `tilt` radians about its roots, toward (dirX, dirY). The box is cut into
+ * short slices that each ride the tilted stem, so a trunk bends over as a line of blocks, not a slab.
+ */
+function drawTiltedBox(g: Graphics, pose: PropPose, box: PropBox, leafy: boolean, tilt: number, dirX: number, dirY: number): void {
+  const fx = Math.cos(pose.heading), fy = Math.sin(pose.heading);
+  const ox = fx * box.along - fy * box.across, oy = fy * box.along + fx * box.across;
+  const along = ox * dirX + oy * dirY, sideX = ox - dirX * along, sideY = oy - dirY * along;
+  const sin = Math.sin(tilt), cos = Math.cos(tilt), thin = Math.min(box.len, box.wid);
+  const slices = Math.max(1, Math.min(16, Math.ceil(box.h / Math.max(0.3, thin * 1.1))));
+  const step = box.h / slices;
+  for (let i = 0; i < slices; i++) {
+    const z = box.z + i * step, out = along * cos + z * sin, up = z * cos - along * sin;
+    drawPropBox(g, { ...pose, cx: pose.cx + sideX + dirX * out - ox, cy: pose.cy + sideY + dirY * out - oy, z0: pose.z0 + Math.max(0, up) - box.z },
+      { ...box, h: Math.max(0.06, step * Math.abs(cos) + thin * Math.abs(sin) * 0.8) }, leafy);
+  }
 }
 
 function foliageTint(top: number, left: number, right: number, season: SeasonId, pine: boolean, canopy: boolean): { top: number; left: number; right: number } {

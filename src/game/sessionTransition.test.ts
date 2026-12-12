@@ -6,6 +6,10 @@ import { parseSessionFromSearch } from "./session";
 import { generationLevel, rulesForTestMap, showCampaignHud } from "./sessionTransition";
 import { createTown } from "../world/town";
 
+// A test that builds towns back to back never returns to the event loop, so the worker cannot answer
+// vitest's task updates; past 60 s of that the run reports "Timeout calling onTaskUpdate".
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 describe("mode transitions", () => {
   it("clears campaign objectives when entering the asset yard from any challenge level", () => {
     for (const level of CAMPAIGN_LEVELS) {
@@ -46,7 +50,7 @@ describe("mode transitions", () => {
     });
   });
 
-  it("uses one campaign level for sandbox and time challenge generation", () => {
+  it("uses one campaign level for sandbox and time challenge generation", async () => {
     for (const level of CAMPAIGN_LEVELS) {
       for (const seed of [19, 77]) {
         const sandboxRules = parseSessionFromSearch(`?mode=sandbox&level=${level.id}&seed=${seed}`);
@@ -63,6 +67,7 @@ describe("mode transitions", () => {
           map.buildings.map((building) => [building.archetypeId, building.x, building.y]),
         );
         expect(map.lots.length).toBeGreaterThan(0);
+        await breathe();
       }
     }
     // Generates 28 full towns; under a parallel unit run this exceeds the 30s default.

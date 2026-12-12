@@ -41,6 +41,11 @@ const ROOF_WEIGHTS: Record<RoofRegion, { pitched: FormWeights; flat: FormWeights
     pitched: [["hip-metal", 45], ["hip-tile", 35], ["classic", 20]],
     flat: [["cool-flat", 50], ["hip-metal", 30], ["hip-tile", 20]],
   },
+  // Plantation roofs: corrugated hips, a share of clay tile, and the odd flat roof kept cool under white.
+  island: {
+    pitched: [["hip-metal", 60], ["hip-tile", 25], ["classic", 15]],
+    flat: [["hip-metal", 45], ["cool-flat", 35], ["hip-tile", 20]],
+  },
   temperate: { pitched: [["classic", 1]], flat: [["classic", 1]] },
 };
 

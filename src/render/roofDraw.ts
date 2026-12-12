@@ -36,6 +36,14 @@ export function drawChimney(g: Graphics, ch: Vert, alpha: number): void {
   drawIsoBox(g, ch.x, ch.y, 0.32, 0.32, ch.z, 0.85, PAL.brick, PAL.brickDark, PAL.brick, alpha);
 }
 
+/** Corrugated iron on an island: rust red, faded green, seafoam, bare galvanised or pale blue, by the building's own roll. */
+const ISLAND_ROOFS: readonly number[] = [0xa8503a, 0x6f9672, 0x8fc0b4, 0xb7c2c4, 0x8eb4d0, 0xc46a4a];
+
+function islandRoofTone(seed: number): [number, number] {
+  const base = ISLAND_ROOFS[(seed >>> 3) % ISLAND_ROOFS.length]!;
+  return [base, shade(base, 0.66)];
+}
+
 /** Clay barrel tile, standing-seam metal or shingle for a pitched roof; the membrane family for a flat one. */
 function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean): RoofColors {
   if (roof.material === 'glass') return { top: PAL.glassLit, edge: PAL.glass };
@@ -43,9 +51,9 @@ function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean
   if (snow && roof.material !== "metal" && b.roof !== "shed") return { top: PAL.roofSnow, edge: 0x9aa6b0 };
   // Houses without a regional silhouette still roof in the local material: clay tile in the desert, light metal on the Gulf.
   const local = !b.roofForm && b.kind === "house" && roof.style === "gable" ? b.region?.roofs : undefined;
-  const covering = b.roofForm?.covering ?? (local === "southwest" ? "barrel-tile" : local === "subtropical" ? "metal-seam" : undefined);
+  const covering = b.roofForm?.covering ?? (local === "southwest" ? "barrel-tile" : local === "subtropical" || local === "island" ? "metal-seam" : undefined);
   if (covering === "barrel-tile" || covering === "metal-seam") {
-    const [base, dark] = covering === "barrel-tile" ? [PAL.roofTile, PAL.roofTileDark] : [PAL.roofSeamMetal, PAL.roofSeamMetalDark];
+    const [base, dark] = covering === "barrel-tile" ? [PAL.roofTile, PAL.roofTileDark] : b.region?.roofs === "island" ? islandRoofTone(b.region.seed) : [PAL.roofSeamMetal, PAL.roofSeamMetalDark];
     return { top: roofSlopeLight(verts) >= 0 ? base : shade(base, 0.8), edge: dark };
   }
   if (roof.material === "metal" || b.roof === "shed") return { top: PAL.roofMetal, edge: PAL.metalDark };

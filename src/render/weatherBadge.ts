@@ -20,6 +20,8 @@ const HAZARD_BADGES: Readonly<Record<HazardId, { icon: WeatherIconId; advisory: 
   "blowing-dust": { icon: "dust", advisory: "BLOWING DUST · WATCH THE AIR FILTER" },
   monsoon: { icon: "monsoon", advisory: "MONSOON · SLICK WASH OFF THE PAVEMENT" },
   squall: { icon: "squall", advisory: "SQUALL · SLICK GROUND" },
+  "flash-flood": { icon: "monsoon", advisory: "FLASH FLOOD · RUNOFF OFF THE PAVEMENT" },
+  vog: { icon: "fog", advisory: "VOG · WATCH THE AIR FILTER" },
   heat: { icon: "heat", advisory: "EXTREME HEAT · EASE OFF THE LOAD" },
   blizzard: { icon: "blizzard", advisory: "BLIZZARD · SLICK GROUND" },
 };

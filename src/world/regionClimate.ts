@@ -33,7 +33,8 @@ const REGION_GEOGRAPHY: Readonly<Record<string, RegionGeography>> = {
   'US-DE': row([39.1, 15, 0.25, 0.3, 'alluvium']),
   'US-FL': row([28.2, 15, 0.15, 0.8, 'limestone'], { 7: [30.4, 40, 0.15, 0.6, 'limestone'] }),
   'US-GA': row([33.2, 220, 0.2, 0.3, 'granite'], { 2: [31.2, 10, 0.15, 0.6, 'alluvium'] }),
-  'US-HI': row([21.3, 30, 0.2, 1, 'volcanic']),
+  // Every county is a trade-wind island; the Puna coast and the Maui isthmus sit in the drier lee.
+  'US-HI': row([21.3, 30, 0.2, 1, 'basalt'], { 1: [22.2, 20, 0.08, 1, 'basalt'], 2: [19.4, 40, 0.3, 1, 'basalt'], 3: [20.9, 15, 0.4, 1, 'basalt'] }),
   'US-ID': row([43.6, 830, 0.55, 0.05, 'volcanic'], { 1: [44.4, 1800, 0.4, 0.05, 'granite'] }),
   'US-IL': row([40.2, 190, 0.3, 0.15, 'limestone']),
   'US-IN': row([39.8, 220, 0.3, 0.15, 'limestone']),
@@ -120,6 +121,7 @@ export function countyBiome(regionId: string, countyIndex: number, flavorBiome: 
     case 'desert':
     case 'canyonlands':
     case 'subtropical':
+    case 'tropical-island':
     case 'alpine':
     case 'boreal':
       return climate.biome;

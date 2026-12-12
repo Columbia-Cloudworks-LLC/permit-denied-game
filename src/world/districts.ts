@@ -164,7 +164,9 @@ function propIssues(town: Town, issues: DistrictIssue[]): void {
   const budget = town.campaignLevel
     ? campaignLevelById(town.campaignLevel).generation.dressingBudget
     : DRESSING.districtMax[town.district];
-  if (town.props.length > budget) {
+  // An island's coconut groves stand outside the dressing budget (`plantPalmGroves`).
+  const groves = town.climate.landscape === "tropical-island" ? town.props.filter((p) => p.assetId === "coconut-palm").length : 0;
+  if (town.props.length - groves > budget) {
     issues.push({ code: "density", detail: `${town.props.length} assets exceeds ${budget}` });
   }
 }

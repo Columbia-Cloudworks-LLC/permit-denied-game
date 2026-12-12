@@ -1,13 +1,14 @@
 import { pointInPoly } from '../game/math';
 import type { CoverKind, GroundPatch, RoadClass } from '../structure/types';
 import { linePoints, pt, type RoadBuilder, type RoadNode } from './roads';
-import { groundMixAt, type TerrainSurface } from './terrain';
+import { cellIndex, groundMixAt, SURFACE_ID, type SurfaceGrid, type TerrainSurface } from './terrain';
+import type { FieldCropId } from './biomes';
 import type { Bedrock } from './climate';
 import type { MesaFeature } from './terrainFeatures';
 import type { RailLine } from '../vehicle/rail';
 
 /**
- * A city plan is the authored geography of one real place, played as a Downtown county:
+ * A city plan is the authored geography of one real place, played as one county (a region's Downtown, or any of a region's seven where it authors them all):
  * the coastline, the street grid, the parks and where each landmark stands. The town generator
  * still does everything else: it cuts lots along the plan's streets, fills them with the level's
  * ordinary buildings, and dresses them. Plans are data, in the lazy overworld chunk
@@ -42,8 +43,23 @@ export interface CityPlanPark {
   cover?: PlanGround;
 }
 
+/**
+ * A stand of woods: forest ground the renderer covers in the biome's canopy (jungle on a tropical
+ * island). Its outer ring is open understory; everything further in is forest core, which nothing
+ * drives through, so keep it off the streets and away from anything the dozer must reach. Parks,
+ * bluffs and water inside the box keep their own ground, and the generator clears the trees back
+ * from any street or lot the box overlaps. Keep `x`, `y`, `w` and `d` on whole units.
+ */
+export interface CityPlanWoods {
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+}
+
 /** Open ground a plan may choose where it is not turf. */
-export type PlanGround = 'grass' | 'scrub' | 'dirt' | 'gravel' | 'sand';
+export type PlanGround = 'grass' | 'scrub' | 'dirt' | 'gravel' | 'sand' | 'talus';
 
 /** Jets playing on a piece of the plan's water: a row from (`x0`, `y0`) to (`x1`, `y1`). Drawn only. */
 export interface CityPlanFountain {
@@ -146,6 +162,52 @@ export interface CityPlanBridge {
   bats?: boolean;
 }
 
+/** A catalog prop the plan stands at a point (its centre): a beach rack, a dike gate, a harbour crane. */
+export interface CityPlanProp {
+  assetId: string;
+  x: number;
+  y: number;
+  heading?: number;
+}
+
+/**
+ * A block of the plan's open ground that is farmed: one row crop the dozer mows for cash
+ * (`crop`), or an orchard of one catalog tree in rows (`orchard`, such as `banana-plant`).
+ * It takes only ground that is still open once the streets, lots and parks are down, so it never
+ * moves a building. Keep two blocks at least two units apart, or they grow as one.
+ */
+export interface CityPlanFarm {
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  crop?: FieldCropId;
+  orchard?: string;
+}
+
+/** What a flood leaves on the ground. Each drags on tracks and tyres by its own amount (`sim/planGimmick.ts`). */
+export type PlanFluid = 'mud' | 'water' | 'molasses';
+
+/**
+ * A set piece of the plan that breaking something sets off, once. It fires when any of its
+ * `triggers` (props the plan stands for it) is broken, or when the pinned landmark at index
+ * `landmark` comes down. Then, each where authored: `flood` spreads a fluid over a box of ground that
+ * drags on everything driving through it, `boulders` drop rock at the given points, `fires` leave
+ * burning fuel on the ground, `steam` vents at the trigger, and `castOff` parts the lines of the
+ * plan's ferry at that index and sends it off along (`dx`, `dy`).
+ */
+export interface CityPlanGimmick {
+  name: string;
+  triggers?: readonly CityPlanProp[];
+  landmark?: number;
+  flood?: { fluid: PlanFluid; x: number; y: number; w: number; d: number };
+  boulders?: readonly PlanPoint[];
+  fires?: readonly PlanPoint[];
+  steam?: boolean;
+  castOff?: { ferry: number; dx: number; dy: number };
+}
+
 export interface CityPlanLandmark {
   buildingId: string;
   label: string;
@@ -187,7 +249,14 @@ export interface CityPlan {
   monorails?: readonly CityPlanMonorail[];
   ferries?: readonly CityPlanFerry[];
   bluffs?: readonly CityPlanBluff[];
+  /** Stands of woods on the open ground. */
+  woods?: readonly CityPlanWoods[];
   bridges?: readonly CityPlanBridge[];
+  /** Farmed blocks of the open ground: fields and orchards. */
+  farms?: readonly CityPlanFarm[];
+  /** Dressing stood where the plan says, on top of what the generator scatters. Lots stay off it. */
+  props?: readonly CityPlanProp[];
+  gimmicks?: readonly CityPlanGimmick[];
   streets: readonly CityPlanStreet[];
   parks: readonly CityPlanPark[];
   /** Pinned landmarks. The first is the county's objective; the rest pay as regional signatures. */
@@ -215,11 +284,20 @@ export interface CityDecor {
   ferries: readonly CityPlanFerry[];
   /** Road bridges that can fall: the town stands their pier heads and keeps which spans are left. */
   bridges: readonly CityPlanBridge[];
+  /** Pinned dressing: the town stands each prop. */
+  props: readonly CityPlanProp[];
+  /** Set pieces: the town stands their triggers and keeps which have gone off. */
+  gimmicks: readonly CityPlanGimmick[];
+  /** The plan's pinned landmarks, so a set piece can find the building it hangs on. */
+  landmarks: readonly CityPlanLandmark[];
 }
 
 export function planDecor(plan: CityPlan | undefined): CityDecor | undefined {
-  if (!plan?.fountains?.length && !plan?.canopies?.length && !plan?.rails?.length && !plan?.monorails?.length && !plan?.ferries?.length && !plan?.bridges?.length) return undefined;
-  return { fountains: plan.fountains ?? [], canopies: plan.canopies ?? [], rails: plan.rails ?? [], monorails: plan.monorails ?? [], ferries: plan.ferries ?? [], bridges: plan.bridges ?? [] };
+  if (!plan?.fountains?.length && !plan?.canopies?.length && !plan?.rails?.length && !plan?.monorails?.length && !plan?.ferries?.length && !plan?.bridges?.length && !plan?.props?.length && !plan?.gimmicks?.length) return undefined;
+  return {
+    fountains: plan.fountains ?? [], canopies: plan.canopies ?? [], rails: plan.rails ?? [], monorails: plan.monorails ?? [], ferries: plan.ferries ?? [], bridges: plan.bridges ?? [],
+    props: plan.props ?? [], gimmicks: plan.gimmicks ?? [], landmarks: plan.gimmicks?.length ? plan.landmarks : [],
+  };
 }
 
 /** A beamway's size: the top of its pylons, the depth of the beam on them, and how far either side of the line lots are kept off it. */
@@ -237,6 +315,16 @@ export function boxUnderPlanMonorail(plan: CityPlan, box: { x: number; y: number
     const under = monorailBox(line, MONORAIL_BEAM.clear);
     return box.x < under.x + under.w && box.x + box.w > under.x && box.y < under.y + under.d && box.y + box.d > under.y;
   });
+}
+
+/** Every prop a plan stands itself: its pinned dressing and the triggers of its set pieces. */
+export function planFixtures(plan: Pick<CityPlan, 'props' | 'gimmicks'>): CityPlanProp[] {
+  return [...(plan.props ?? []), ...(plan.gimmicks ?? []).flatMap(gimmick => gimmick.triggers ?? [])];
+}
+
+/** A box that one of the plan's own props stands in, or within `pad` of. */
+export function boxOnPlanFixture(plan: CityPlan, box: { x: number; y: number; w: number; d: number }, pad = 1.2): boolean {
+  return planFixtures(plan).some(prop => prop.x > box.x - pad && prop.x < box.x + box.w + pad && prop.y > box.y - pad && prop.y < box.y + box.d + pad);
 }
 
 /** A bluff's terrace height in world units, and how far beyond its box lots are kept. */
@@ -347,9 +435,30 @@ export function planBallfieldPatches(plan: CityPlan): GroundPatch[] {
   return patches;
 }
 
+/** Open covers a farm block may take: never water, rock, woods, sand, a lot or a street. */
+const FARMABLE: ReadonlySet<number> = new Set((['grass', 'scrub', 'dirt', 'prairie', 'duff', 'leaf-litter', 'gravel'] as const).map(cover => SURFACE_ID[cover]));
+
+/** Turn the open ground inside each of the plan's farm blocks to field, once the streets and lots are stamped. */
+export function stampPlanFarms(grid: SurfaceGrid, plan: CityPlan): void {
+  for (const farm of plan.farms ?? []) {
+    for (let y = Math.floor(farm.y) + 0.5; y < farm.y + farm.d; y++) {
+      for (let x = Math.floor(farm.x) + 0.5; x < farm.x + farm.w; x++) {
+        const i = cellIndex(grid, Math.floor(x - grid.ox), Math.floor(y - grid.oy));
+        if (i >= 0 && FARMABLE.has(grid.surface[i]!) && !planParkAt(plan, x, y) && !onPlanRailBed(plan, x, y)) grid.surface[i] = SURFACE_ID.field;
+      }
+    }
+  }
+  if (plan.farms?.length) grid.stampRevision++;
+}
+
 const GROUND_SALT = 0x9d5e7;
 
-/** Surface classifier for the plan: water, a bluff's rock and talus, park lawn, a rail line's ballast, or the plan's open ground. */
+/** A point inside one of the plan's stands of woods. */
+export function inPlanWoods(plan: Pick<CityPlan, 'woods'>, x: number, y: number): boolean {
+  return (plan.woods ?? []).some(wood => x >= wood.x && x < wood.x + wood.w && y >= wood.y && y < wood.y + wood.d);
+}
+
+/** Surface classifier for the plan: water, a bluff's rock and talus, park lawn, a rail line's ballast, a stand of woods, or the plan's open ground. */
 export function planSurfaceAt(plan: CityPlan): (x: number, y: number) => TerrainSurface {
   const land = plan.land.map(toPoly);
   const water = (plan.water ?? []).map(toPoly);
@@ -362,6 +471,8 @@ export function planSurfaceAt(plan: CityPlan): (x: number, y: number) => Terrain
     const park = planParkAt(plan, x, y);
     if (park) return park.cover ?? 'grass';
     if (onPlanRailBed(plan, x, y)) return 'gravel';
+    // Woods are core wherever the four cells round a point are also in the woods, and open floor on the rim.
+    if (inPlanWoods(plan, x, y)) return inPlanWoods(plan, x - 1, y) && inPlanWoods(plan, x + 1, y) && inPlanWoods(plan, x, y - 1) && inPlanWoods(plan, x, y + 1) ? 'forest-core' : 'forest-floor';
     return ground ? groundMixAt(x, y, GROUND_SALT, ground) : 'grass';
   };
 }

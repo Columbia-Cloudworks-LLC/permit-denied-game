@@ -8,7 +8,9 @@ import { shade } from "./palette";
 
 export const FOREST_GARNISH_CHUNK_CAP = 140;
 
-export type ForestSpecies = "oak" | "pine" | "oak-sapling" | "pine-sapling" | "oak-shrub" | "pine-shrub" | "scrub";
+/** The island's jungle: nothing here grows off a tropical island, and no temperate species grows on one. */
+export type JungleSpecies = "jungle-broadleaf" | "jungle-palm" | "tree-fern" | "banana" | "bamboo" | "jungle-fern";
+export type ForestSpecies = "oak" | "pine" | "oak-sapling" | "pine-sapling" | "oak-shrub" | "pine-shrub" | "scrub" | JungleSpecies;
 export type ForestForm = "interior" | "edge" | "understory";
 
 export interface ForestGarnish {
@@ -67,6 +69,45 @@ const AUTUMN_CROWN = [
 ] as const;
 const BLOSSOM = { t: 0xf2d0dc, l: 0xc890a4, r: 0xe0b0c0 };
 
+type Tone = { t: number; l: number; r: number };
+/** Jungle canopy, deep emerald; the crown and frond tones catch the light above it. */
+const JUNGLE_FOL: readonly Tone[] = [
+  { t: 0x2a8048, l: 0x14442a, r: 0x1e6038 },
+  { t: 0x23743e, l: 0x103c24, r: 0x195632 },
+  { t: 0x34904e, l: 0x185030, r: 0x26703c },
+];
+const JUNGLE_CROWN: readonly Tone[] = [
+  { t: 0x4cb060, l: 0x226a3a, r: 0x348a4a },
+  { t: 0x3fa256, l: 0x1c5c32, r: 0x2c7c42 },
+  { t: 0x7cc45a, l: 0x3a7432, r: 0x569a42 },
+];
+const FROND: readonly Tone[] = [
+  { t: 0x4aa84c, l: 0x1e5a2c, r: 0x2f7c3a },
+  { t: 0x3e9a48, l: 0x1a5028, r: 0x287036 },
+  { t: 0x64b850, l: 0x2c6a2e, r: 0x44903c },
+];
+const BANANA_LEAF: readonly Tone[] = [
+  { t: 0x58b84e, l: 0x2a6c30, r: 0x3e9040 },
+  { t: 0x4cac48, l: 0x24622c, r: 0x36843a },
+  { t: 0x74c658, l: 0x347a34, r: 0x50a044 },
+];
+const BAMBOO_CANE: Tone = { t: 0xb4c45a, l: 0x6e8030, r: 0x92a444 };
+const BAMBOO_LEAF: Tone = { t: 0x6cb44e, l: 0x30702e, r: 0x4a903c };
+const JUNGLE_TRUNK: Tone = { t: 0x5a4630, l: 0x30241a, r: 0x463626 };
+const PALM_TRUNK: Tone = { t: 0x9a8462, l: 0x5a4a34, r: 0x7a6848 };
+const FERN_TRUNK: Tone = { t: 0x3a2c22, l: 0x1e1612, r: 0x2c211a };
+const TI_LEAF: Tone = { t: 0x9a3454, l: 0x561a30, r: 0x782842 };
+/** Hibiscus red, plumeria white, plumeria yellow, heliconia orange. */
+const JUNGLE_FLOWER: readonly Tone[] = [
+  { t: 0xe23a4a, l: 0x8e1e2c, r: 0xb82c3a },
+  { t: 0xf6f0e0, l: 0xb8b09c, r: 0xd8d0bc },
+  { t: 0xf2cf4a, l: 0xa48424, r: 0xcca634 },
+  { t: 0xf08a24, l: 0xa25412, r: 0xc86e1a },
+];
+
+/** Biomes whose woods are jungle: evergreen, thicker underfoot, and drawn with the island species. */
+const isJungle = (biome: BiomeProfile | undefined): boolean => biome?.id === "tropical-island";
+
 export function planForestGarnish(grid: SurfaceGrid, biome: BiomeProfile, seed: number, season: SeasonId = "summer"): ForestGarnish[] {
   const buckets = new Map<number, { core: { ix: number; iy: number }[]; floor: { ix: number; iy: number }[] }>();
   forEachSurfaceCell(grid, (_i, ix, iy, id) => {
@@ -83,8 +124,11 @@ export function planForestGarnish(grid: SurfaceGrid, biome: BiomeProfile, seed: 
     else bucket.floor.push({ ix, iy });
   });
   const out: ForestGarnish[] = [];
+  const jungle = isJungle(biome);
+  // Jungle is evergreen: no autumn colour, no bare winter, no spring blossom.
+  const phenology = jungle ? "summer" : season;
   for (const cells of buckets.values()) {
-    for (const picked of pickChunkCells(grid, cells.core, cells.floor, seed)) {
+    for (const picked of pickChunkCells(grid, cells.core, cells.floor, seed, jungle ? JUNGLE_FILL : WOODS_FILL)) {
       const salt = hashCell(picked.ix, picked.iy, seed);
       const rng = new Rng(salt);
       const species = speciesFor(biome, salt, picked.form);
@@ -98,7 +142,7 @@ export function planForestGarnish(grid: SurfaceGrid, biome: BiomeProfile, seed: 
         scale: scaleFor(picked.form, species, rng),
         tint: salt % 3,
         seed: salt,
-        phenology: season,
+        phenology,
       });
     }
   }
@@ -127,6 +171,24 @@ export function drawForestGarnish(g: Graphics, tree: ForestGarnish, alpha = 1): 
       return;
     case "scrub":
       drawShrub(g, tree, true, alpha, SCRUB_MASS);
+      return;
+    case "jungle-broadleaf":
+      drawJungleBroadleaf(g, tree, alpha);
+      return;
+    case "jungle-palm":
+      drawJunglePalm(g, tree, alpha);
+      return;
+    case "tree-fern":
+      drawTreeFern(g, tree, alpha);
+      return;
+    case "banana":
+      drawBanana(g, tree, alpha);
+      return;
+    case "bamboo":
+      drawBamboo(g, tree, alpha);
+      return;
+    case "jungle-fern":
+      drawJungleFern(g, tree, alpha);
       return;
     default: {
       const _never: never = tree.species;
@@ -215,16 +277,113 @@ function drawShrub(g: Graphics, tree: ForestGarnish, pine: boolean, alpha: numbe
   drawOrientedIsoBox(g, bump.x, bump.y, tree.heading + 0.4, 0.62 * s, 0.55 * s, 0.28 * s, 0.42 * s, shade(fol.t, 1.08), fol.l, fol.r, alpha);
 }
 
+/** A tall trunk under a wide canopy stepped in three tones; one in three carries a lighter crown, and a few are in flower. */
+function drawJungleBroadleaf(g: Graphics, tree: ForestGarnish, alpha: number): void {
+  const s = tree.scale;
+  const fol = JUNGLE_FOL[tree.tint]!;
+  const crown = tree.seed % 3 === 0 ? JUNGLE_CROWN[tree.tint]! : JUNGLE_FOL[(tree.tint + 2) % 3]!;
+  // Interior trees stand shoulder to shoulder: the trunk is hidden, so it is not drawn.
+  if (tree.form !== "interior") {
+    const trunk = tone(JUNGLE_TRUNK, tree.tint);
+    drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.36 * s, 0.36 * s, 0, 1.7 * s, trunk.t, trunk.l, trunk.r, alpha);
+  }
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 1.9 * s, 1.7 * s, 1.3 * s, 0.8 * s, fol.t, fol.l, fol.r, alpha);
+  const mid = headingOffset(tree.x, tree.y, tree.heading, 0.14 * s, -0.1 * s);
+  drawOrientedIsoBox(g, mid.x, mid.y, tree.heading + 0.3, 1.4 * s, 1.24 * s, 2.05 * s, 0.6 * s, shade(fol.t, 1.12), fol.l, fol.r, alpha);
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading - 0.2, 0.82 * s, 0.74 * s, 2.6 * s, 0.46 * s, crown.t, crown.l, crown.r, alpha);
+  if (tree.seed % 7 === 0) drawFlower(g, tree, 0.5 * s, 0.3 * s, 2.12 * s, s, alpha);
+}
+
+/** A thin trunk with a cross of fronds and a tuft where they meet. */
+function drawJunglePalm(g: Graphics, tree: ForestGarnish, alpha: number): void {
+  const s = tree.scale;
+  const frond = FROND[tree.tint]!;
+  const trunk = tone(PALM_TRUNK, tree.tint);
+  const top = (tree.form === "understory" ? 1.9 : 2.7) * s;
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.2 * s, 0.2 * s, 0, top, trunk.t, trunk.l, trunk.r, alpha);
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 2 * s, 0.34 * s, top - 0.06 * s, 0.14 * s, frond.t, frond.l, frond.r, alpha);
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading + Math.PI / 2, 1.8 * s, 0.34 * s, top - 0.02 * s, 0.14 * s, shade(frond.t, 1.1), frond.l, frond.r, alpha);
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading + Math.PI / 4, 0.46 * s, 0.46 * s, top + 0.08 * s, 0.24 * s, shade(frond.t, 0.86), frond.l, frond.r, alpha);
+}
+
+/** A short dark trunk under a wide flat rosette. */
+function drawTreeFern(g: Graphics, tree: ForestGarnish, alpha: number): void {
+  const s = tree.scale;
+  const frond = FROND[tree.tint]!;
+  const trunk = tone(FERN_TRUNK, tree.tint);
+  const top = 0.95 * s;
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.26 * s, 0.26 * s, 0, top, trunk.t, trunk.l, trunk.r, alpha);
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 1.8 * s, 0.6 * s, top, 0.14 * s, frond.t, frond.l, frond.r, alpha);
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading + Math.PI / 2, 1.7 * s, 0.6 * s, top + 0.03 * s, 0.14 * s, shade(frond.t, 0.9), frond.l, frond.r, alpha);
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading + Math.PI / 4, 0.8 * s, 0.8 * s, top + 0.12 * s, 0.14 * s, shade(frond.t, 1.16), frond.l, frond.r, alpha);
+}
+
+/** A banana or heliconia clump: upright paddle leaves round a low base, one in four with a flower spike. */
+function drawBanana(g: Graphics, tree: ForestGarnish, alpha: number): void {
+  const s = tree.scale;
+  const leaf = BANANA_LEAF[tree.tint]!;
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.72 * s, 0.62 * s, 0, 0.4 * s, shade(leaf.t, 0.8), leaf.l, leaf.r, alpha);
+  const a = headingOffset(tree.x, tree.y, tree.heading, -0.2 * s, -0.1 * s);
+  drawOrientedIsoBox(g, a.x, a.y, tree.heading + 0.5, 0.58 * s, 0.14 * s, 0.3 * s, 1.35 * s, leaf.t, leaf.l, leaf.r, alpha);
+  const b = headingOffset(tree.x, tree.y, tree.heading, 0.2 * s, 0.12 * s);
+  drawOrientedIsoBox(g, b.x, b.y, tree.heading - 0.6, 0.54 * s, 0.14 * s, 0.3 * s, 1.05 * s, shade(leaf.t, 1.1), leaf.l, leaf.r, alpha);
+  const c = headingOffset(tree.x, tree.y, tree.heading, 0.02 * s, -0.24 * s);
+  drawOrientedIsoBox(g, c.x, c.y, tree.heading + 1.5, 0.5 * s, 0.14 * s, 0.3 * s, 0.8 * s, shade(leaf.t, 0.92), leaf.l, leaf.r, alpha);
+  if (tree.seed % 4 === 0) {
+    const flower = JUNGLE_FLOWER[tree.seed % 8 < 4 ? 0 : 3]!;
+    drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.16 * s, 0.16 * s, 0.4 * s, 0.6 * s, flower.t, flower.l, flower.r, alpha);
+  }
+}
+
+/** A clump of thin yellow-green canes with leafy tops. */
+function drawBamboo(g: Graphics, tree: ForestGarnish, alpha: number): void {
+  const s = tree.scale;
+  const cane = tone(BAMBOO_CANE, tree.tint);
+  const leaf = tone(BAMBOO_LEAF, tree.tint);
+  const tall = 2.3 * s;
+  for (const [along, across, h] of [[-0.24, -0.1, 1], [0.2, -0.18, 0.86], [0.04, 0.2, 0.94], [-0.14, 0.24, 0.78]] as const) {
+    const at = headingOffset(tree.x, tree.y, tree.heading, along * s, across * s);
+    drawOrientedIsoBox(g, at.x, at.y, tree.heading, 0.1 * s, 0.1 * s, 0, tall * h, cane.t, cane.l, cane.r, alpha);
+  }
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.95 * s, 0.8 * s, tall * 0.74, 0.34 * s, leaf.t, leaf.l, leaf.r, alpha);
+  const tip = headingOffset(tree.x, tree.y, tree.heading, -0.16 * s, -0.06 * s);
+  drawOrientedIsoBox(g, tip.x, tip.y, tree.heading + 0.5, 0.56 * s, 0.48 * s, tall * 0.94, 0.26 * s, shade(leaf.t, 1.12), leaf.l, leaf.r, alpha);
+}
+
+/** Low fern and ti: a dark mound, a lighter or red-leaved tuft, and now and then a flower. */
+function drawJungleFern(g: Graphics, tree: ForestGarnish, alpha: number): void {
+  const s = tree.scale;
+  const fol = JUNGLE_FOL[tree.tint]!;
+  const tuft = tree.seed % 5 === 1 ? TI_LEAF : FROND[tree.tint]!;
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 1.05 * s, 0.9 * s, 0, 0.42 * s, fol.t, fol.l, fol.r, alpha);
+  const bump = headingOffset(tree.x, tree.y, tree.heading, 0.14 * s, -0.12 * s);
+  drawOrientedIsoBox(g, bump.x, bump.y, tree.heading + 0.4, 0.6 * s, 0.5 * s, 0.3 * s, 0.4 * s, tuft.t, tuft.l, tuft.r, alpha);
+  if (tree.seed % 4 === 0) drawFlower(g, tree, -0.24 * s, 0.2 * s, 0.42 * s, s, alpha);
+}
+
+/** One bright flower dot; the kind follows the plant's seed. */
+function drawFlower(g: Graphics, tree: ForestGarnish, along: number, across: number, z: number, s: number, alpha: number): void {
+  const flower = JUNGLE_FLOWER[(tree.seed >>> 3) % 3]!;
+  const spot = headingOffset(tree.x, tree.y, tree.heading, along, across);
+  drawOrientedIsoBox(g, spot.x, spot.y, tree.heading, 0.22 * s, 0.2 * s, z, 0.12 * s, flower.t, flower.l, flower.r, alpha);
+}
+
 function tone(color: { t: number; l: number; r: number }, tint: number): { t: number; l: number; r: number } {
   const mul = 1 - tint * 0.04;
   return { t: shade(color.t, mul), l: shade(color.l, mul), r: shade(color.r, mul) };
 }
+
+/** Out of 100: how many cells of a long edge stay open, and how many floor cells carry understory. */
+const WOODS_FILL = { edgeGap: 34, understory: 58 } as const;
+/** Jungle closes its treeline and fills its floor. */
+const JUNGLE_FILL = { edgeGap: 12, understory: 88 } as const;
 
 function pickChunkCells(
   grid: SurfaceGrid,
   core: { ix: number; iy: number }[],
   floor: { ix: number; iy: number }[],
   seed: number,
+  fill: { edgeGap: number; understory: number },
 ): { ix: number; iy: number; form: ForestForm }[] {
   const edge: { ix: number; iy: number; form: ForestForm }[] = [];
   const interior: { ix: number; iy: number; form: ForestForm }[] = [];
@@ -237,11 +396,11 @@ function pickChunkCells(
   // A long edge leaves about a third of its cells open, so the treeline reads ragged.
   const gapEdges = edge.length > 6;
   const under = hashOrder(floor
-    .filter((cell) => hashCell(cell.ix, cell.iy, seed) % 100 < 58)
+    .filter((cell) => hashCell(cell.ix, cell.iy, seed) % 100 < fill.understory)
     .map((cell) => ({ ...cell, form: "understory" as const })), seed);
   // Edge trees first, then interior, then understory, until the chunk cap.
   return [
-    ...edge.filter((cell) => !gapEdges || hashCell(cell.ix, cell.iy, seed) % 100 >= 34),
+    ...edge.filter((cell) => !gapEdges || hashCell(cell.ix, cell.iy, seed) % 100 >= fill.edgeGap),
     ...interior,
     ...under,
   ].slice(0, FOREST_GARNISH_CHUNK_CAP);
@@ -265,9 +424,25 @@ function coreIsEdge(grid: SurfaceGrid, ix: number, iy: number): boolean {
 function speciesFor(biome: BiomeProfile, salt: number, form: ForestForm): ForestSpecies {
   // Arid scrub has no woods: its thickets are dry brush.
   if (biome.id === "arid-scrub") return "scrub";
+  if (isJungle(biome)) return jungleSpecies(form, (salt >>> 4) % 100);
   const tree = forestTree(biome, salt);
   const growth = undergrowth(form, salt % 10);
   return growth ? `${tree}-${growth}` : tree;
+}
+
+/**
+ * Jungle by layer. The interior is mostly broadleaf canopy broken by palms and bamboo; the edge
+ * mixes every kind; the floor is fern and ti under banana, tree fern and young palms.
+ */
+const JUNGLE_MIX: Record<ForestForm, readonly (readonly [upTo: number, species: JungleSpecies])[]> = {
+  interior: [[52, "jungle-broadleaf"], [68, "jungle-palm"], [82, "tree-fern"], [92, "bamboo"], [100, "banana"]],
+  edge: [[30, "jungle-broadleaf"], [50, "jungle-palm"], [70, "banana"], [85, "tree-fern"], [100, "bamboo"]],
+  understory: [[44, "jungle-fern"], [64, "banana"], [82, "tree-fern"], [93, "bamboo"], [100, "jungle-palm"]],
+};
+
+function jungleSpecies(form: ForestForm, roll: number): JungleSpecies {
+  for (const [upTo, species] of JUNGLE_MIX[form]) if (roll < upTo) return species;
+  return "jungle-broadleaf";
 }
 
 /** A biome with one tree kind uses it; a mixed biome alternates by salt. */
@@ -286,6 +461,8 @@ function undergrowth(form: ForestForm, roll: number): "shrub" | "sapling" | unde
 }
 
 function scaleFor(form: ForestForm, species: ForestSpecies, rng: Rng): number {
+  if (species === "jungle-fern") return rng.range(0.66, 1.14);
+  if (species === "banana" || species === "tree-fern" || species === "bamboo") return rng.range(0.74, form === "understory" ? 1.1 : 1.3);
   if (form === "interior") return rng.range(0.72, 1.38);
   if (species.endsWith("shrub")) return rng.range(0.62, 1.08);
   if (species.endsWith("sapling")) return rng.range(0.58, 0.98);
@@ -297,7 +474,7 @@ function hashCell(ix: number, iy: number, seed: number): number {
 }
 
 export interface ForestMass {
-  species?: "oak" | "pine" | "scrub";
+  species?: "oak" | "pine" | "scrub" | "jungle";
   x: number;
   y: number;
   w: number;
@@ -310,8 +487,8 @@ export function planForestMasses(grid: SurfaceGrid, biome?: BiomeProfile, seed =
   const cell = grid.cell;
   for (let iy = 0; iy < grid.rows; iy++) forEachWoodRun(grid, iy, (run, span) => {
     if (span < 2) return;
-    const kind = biome && speciesFor(biome, hashCell(Math.floor(run / SURFACE_CHUNK), Math.floor(iy / SURFACE_CHUNK), seed), "interior");
-    const species = kind === "scrub" ? kind : kind?.startsWith("pine") ? "pine" as const : "oak" as const;
+    const kind = biome && !isJungle(biome) ? speciesFor(biome, hashCell(Math.floor(run / SURFACE_CHUNK), Math.floor(iy / SURFACE_CHUNK), seed), "interior") : undefined;
+    const species = isJungle(biome) ? "jungle" as const : kind === "scrub" ? kind : kind?.startsWith("pine") ? "pine" as const : "oak" as const;
     addMassRow(runs, { species, x: grid.ox + run * cell, y: grid.oy + iy * cell, w: span * cell, d: cell });
   });
   return runs;
@@ -343,6 +520,10 @@ export function drawForestMass(g: Graphics, mass: ForestMass, season: SeasonId =
     drawOrientedIsoBox(g, mass.x + mass.w * 0.5, mass.y + mass.d * 0.5, 0, mass.w, mass.d, 0.1, 0.42, SCRUB_MASS.t, SCRUB_MASS.l, SCRUB_MASS.r, 0.9);
     return;
   }
+  if (mass.species === "jungle") {
+    drawJungleMass(g, mass);
+    return;
+  }
   if (season === "winter" && !pine) {
     drawBareThicket(g, mass);
     return;
@@ -368,6 +549,26 @@ function drawBareThicket(g: Graphics, mass: ForestMass): void {
   }
 }
 
+/**
+ * Jungle canopy in three stepped tones, deepest at the skirt. It takes no season: never bare,
+ * never snowy, never in autumn colour. A mass too narrow to step keeps only its lower tiers.
+ */
+function drawJungleMass(g: Graphics, mass: ForestMass): void {
+  const cx = mass.x + mass.w * 0.5, cy = mass.y + mass.d * 0.5;
+  drawOrientedIsoBox(g, cx, cy, 0, mass.w, mass.d, 0.35, 0.95, JUNGLE_MASS[0].t, JUNGLE_MASS[0].l, JUNGLE_MASS[0].r, 0.94);
+  const w1 = mass.w - 0.7, d1 = Math.max(mass.d * 0.62, mass.d - 0.7);
+  if (w1 < 0.8) return;
+  drawOrientedIsoBox(g, cx, cy, 0, w1, d1, 1.3, 0.42, JUNGLE_MASS[1].t, JUNGLE_MASS[1].l, JUNGLE_MASS[1].r, 0.94);
+  const w2 = mass.w - 2, d2 = Math.max(mass.d * 0.34, mass.d - 2);
+  if (w2 < 0.8) return;
+  drawOrientedIsoBox(g, cx, cy, 0, w2, d2, 1.72, 0.34, JUNGLE_MASS[2].t, JUNGLE_MASS[2].l, JUNGLE_MASS[2].r, 0.94);
+}
+
+const JUNGLE_MASS: readonly Tone[] = [
+  { t: 0x1f6a3a, l: 0x0e3a22, r: 0x175030 },
+  { t: 0x2a8448, l: 0x14462a, r: 0x1e6238 },
+  { t: 0x3fa256, l: 0x1c5c32, r: 0x2c7c42 },
+];
 const PINE_MASS = { t: 0x347850, l: 0x1a4230, r: 0x265c3c };
 const SCRUB_MASS = { t: 0x9a9a62, l: 0x5a5a38, r: 0x7a7a4c };
 const SNOWY_PINE_MASS = { ...PINE_MASS, t: 0xb9c8c7 };
