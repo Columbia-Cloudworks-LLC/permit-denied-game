@@ -6,7 +6,7 @@ import { campaignLevelById } from "../game/campaign";
 import { CLIMATES } from "../world/climate";
 import { drawForestGarnish, drawForestMass, FOREST_GARNISH_CHUNK_CAP, planForestGarnish, planForestMasses, type ForestGarnish } from "./forestCanopy";
 import { SEASONS } from "../world/season";
-import type { Graphics } from "pixi.js";
+import { Graphics } from "pixi.js";
 
 describe("forest canopy garnish", () => {
   it("puts detailed trees on core edges and understory on the floor ring, not grass", () => {
@@ -133,17 +133,26 @@ describe("tropical island jungle", () => {
     }
     return grid;
   };
-  /** Every polygon and fill a draw makes, as text. */
-  const recorder = () => {
-    const calls: string[] = [];
-    const g = { poly: (points: number[]) => (calls.push(points.map((v) => v.toFixed(3)).join(",")), g), fill: (style: unknown) => (calls.push(JSON.stringify(style)), g) };
-    return { g: g as unknown as Graphics, calls };
+  /** Record the projected geometry, tint and opacity of each actual face. */
+  const faces = (paint: (g: Graphics) => void) => {
+    const g = new Graphics();
+    try {
+      paint(g);
+      return g.context.instructions.map(ins => {
+        if (ins.action === "texture") {
+          const { a, b, c, d, tx, ty } = ins.data.transform;
+          return [ins.action, a, b, c, d, tx, ty, ins.data.style, ins.data.alpha];
+        }
+        const { path, style } = ins.data;
+        return [ins.action, JSON.stringify(path.instructions), style.color, style.alpha];
+      });
+    } finally {
+      g.destroy({ context: true });
+    }
   };
-  const drawn = (trees: readonly ForestGarnish[]) => {
-    const { g, calls } = recorder();
+  const drawn = (trees: readonly ForestGarnish[]) => faces(g => {
     for (const tree of trees) drawForestGarnish(g, tree);
-    return calls;
-  };
+  });
 
   it("grows only jungle species on the island, in every layer", () => {
     const trees = planForestGarnish(stand(), island, 23);
@@ -175,11 +184,9 @@ describe("tropical island jungle", () => {
     const masses = planForestMasses(stand(), island, 23);
     expect(masses.length).toBeGreaterThan(0);
     expect(masses.every((mass) => mass.species === "jungle")).toBe(true);
-    const massDraw = (season: (typeof SEASONS)[number]) => {
-      const { g, calls } = recorder();
+    const massDraw = (season: (typeof SEASONS)[number]) => faces(g => {
       for (const mass of masses) drawForestMass(g, mass, season);
-      return calls;
-    };
+    });
     expect(massDraw("summer").length).toBeGreaterThan(0);
     for (const season of SEASONS) {
       const trees = planForestGarnish(stand(), island, 23, season);
@@ -204,10 +211,10 @@ describe("tropical island jungle", () => {
 
   it("draws each plant in a handful of boxes", () => {
     for (const tree of planForestGarnish(stand(), island, 23)) {
-      // A box shows its lid and one or two sides: a polygon and a fill for each face.
-      const calls = drawn([tree]).length;
-      expect(calls, tree.species).toBeGreaterThanOrEqual(2 * 4);
-      expect(calls, tree.species).toBeLessThanOrEqual(7 * 6);
+      // Two to seven boxes, each with a lid and one or two visible sides.
+      const count = drawn([tree]).length;
+      expect(count, tree.species).toBeGreaterThanOrEqual(2 * 2);
+      expect(count, tree.species).toBeLessThanOrEqual(7 * 3);
     }
   });
 });
