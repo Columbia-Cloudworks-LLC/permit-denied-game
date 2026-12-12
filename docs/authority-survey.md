@@ -4,7 +4,7 @@ Run `scripts/perf/authority-survey.ts` with the project's vite-node. It uses the
 
 ## Reproduction
 
-From the repository root with dependencies installed, run the main sample and the optional alternative approach.
+From the repository root with dependencies installed, run the main sample and two optional follow-ups.
 
 ```sh
 mkdir -p artifacts/refine/campaign
@@ -12,6 +12,9 @@ REVISION=$(git rev-parse --short HEAD) OUT=artifacts/refine/campaign/routes.json
   ./node_modules/.bin/vite-node scripts/perf/authority-survey.ts
 HQ_FIRST=1 MAPS=WI6,WA6 DURATION=44 REVISION=$(git rev-parse --short HEAD) \
   OUT=artifacts/refine/campaign/alternate.json \
+  ./node_modules/.bin/vite-node scripts/perf/authority-survey.ts
+RECOVER=1 MAPS=WI6 DURATION=48 REVISION=$(git rev-parse --short HEAD) \
+  OUT=artifacts/refine/campaign/recovery.json \
   ./node_modules/.bin/vite-node scripts/perf/authority-survey.ts
 ```
 
@@ -23,7 +26,11 @@ The default 40-second matrix covers Chicago, Manhattan, Seattle, Las Vegas, Milw
 
 The dozer starts at its real spawn. A field of travel costs leads toward the nearest landmark's footprint across the original open terrain, leaving clearance around buildings. The driver looks up to 5.5 world units ahead, turns toward that point, applies forward throttle when aligned, and holds the blade input. Within four units it aims toward the building centre. A visit means the dozer centre came within 2.5 units of the footprint. One second after each arrival it changes destination between the landmark and Command HQ. `HQ_FIRST=1` reverses the order. The HQ is an optional tactical target.
 
-The same steering rule runs in each version. Collisions can change subsequent inputs. The driver never reverses, upgrades, relocates, deletes obstacles or steers specially around police. A held line can defeat it. Approach time measures access, while the separate campaign fields measure demolition, earnings and outcomes. A visit can occur on the first tick if the player starts close enough.
+The same steering rule runs in each version. Collisions can change subsequent inputs. The default driver never reverses, upgrades, relocates, deletes obstacles or steers specially around police. A held line can defeat it.
+
+`RECOVER=1` tests one escape without moving the player or changing the simulation. After at least 0.75 seconds stopped on forward throttle with a line still holding, the controller releases blade input, reverses at full left steering for 0.75 seconds, then drives straight for 1.1 seconds. It resumes the original policy. The trigger time appears in `mobility.backAt`. This variant can test whether the machine can leave the exact position where the default route got stuck.
+
+Approach time measures access, while the separate campaign fields measure demolition, earnings and outcomes. A visit can occur on the first tick if the player starts close enough.
 
 ## Reading the data
 

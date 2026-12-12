@@ -34,6 +34,7 @@ const maps = (process.env.MAPS ?? 'IL6,NY6,WA6,NV6,WI6,TX6,HI6,HI1,HI4,HI5,MN6,O
 const horizon = Number(process.env.DURATION ?? 40);
 if (!(horizon >= SIM_DT && Number.isFinite(horizon))) throw Error('DURATION must cover at least one simulation tick');
 const hqFirst = process.env.HQ_FIRST === '1';
+const recover = process.env.RECOVER === '1';
 const sec = (ticks: number) => ticks * SIM_DT;
 const distance = (a: {x: number; y: number}, b: {x: number; y: number}) => Math.hypot(a.x - b.x, a.y - b.y);
 function gap(b: Building, x: number, y: number) {
@@ -171,14 +172,21 @@ function trial(code: string) {
   let travel = 0, stopped = 0, maxStop = 0, stop = 0, policeStop = 0, civilianStop = 0, driven = 0;
   let maxHeat = 0, maxTrack = 0, bounty = 0, breaches = 0, nearAt: number | null = null;
   let maxHunting = 0, maxPolice = audit.spawns.length, activeSum = 0, maxNear = 0, maxCivilian = 0, maxQueued = 0;
+  let backAt: number | null = null;
   const samples = [];
   for (; tick < Math.round(horizon / SIM_DT) && result === 'continue'; tick++) {
     const now = sec(tick + 1);
     const aim = route[leg]!.guide(d);
     const delta = wrapAngle(Math.atan2(aim.y - d.y, aim.x - d.x) - d.heading);
-    const throttle = Math.abs(delta) < .72 ? 1 : 0;
+    let throttle = Math.abs(delta) < .72 ? 1 : 0;
+    let steer = clamp(delta * 2, -1, 1);
+    // Optional escape attempt after holding forward against a line. Reverse in an arc and leave sideways.
+    if (recover && backAt === null && sec(stop) >= .75 && town.traffic?.stalled) backAt = now;
+    const escape = backAt === null ? Infinity : now - backAt;
+    if (escape < .75) { throttle = -1; steer = -1; }
+    else if (escape < 1.85) { throttle = 1; steer = 0; }
     const { topSpeed, accel, turnMul, comboWindow, salvageMul } = STOCK_LOADOUT;
-    const input = { throttle, steer: clamp(delta * 2, -1, 1), blade: true, topSpeed, accel, turnMul,
+    const input = { throttle, steer, blade: escape >= 1.85, topSpeed, accel, turnMul,
       grip: risk.slip && !roadSurfaceAt(town.network, d.x, d.y).on ? 1 - risk.slip : 1 };
     const { x, y, heat, track } = d;
     const wrecks = wreckCount();
@@ -217,8 +225,8 @@ function trial(code: string) {
     }
     if (arrived !== null && now - arrived >= 1 && route.length > 1) { arrived = null; leg = 1 - leg; }
     travel += Math.hypot(d.x - x, d.y - y);
-    driven += throttle;
-    if (throttle && dozerSpeed(d) < .5) {
+    driven += Math.abs(throttle);
+    if (throttle > 0 && dozerSpeed(d) < .5) {
       maxStop = Math.max(maxStop, ++stop);
       stopped++;
       if (audit.contacts.police === tick + 1 || town.traffic?.stalled) policeStop++;
@@ -262,7 +270,7 @@ function trial(code: string) {
       waves, maxQueued, maxHunting, maxPolice, meanPolice: activeSum / tick, maxNear, maxCivilian,
       policeEncounters: policeEvents.length, civilianEncounters: events.length - policeEvents.length,
       lineStalls: town.traffic?.stalls ?? 0, lineBreaches: town.traffic?.breaches ?? 0 },
-    mobility: { travel, driveSeconds: sec(driven), stopped: sec(stopped), longestStop: sec(maxStop),
+    mobility: { ...(recover ? { backAt } : {}), travel, driveSeconds: sec(driven), stopped: sec(stopped), longestStop: sec(maxStop),
       policeStop: sec(policeStop), civilianStop: sec(civilianStop), maxHeat, maxTrack },
     objectives: { landmark: level.landmark.label, hq: authority.hq?.archetypeId ?? null, visits,
       transfer: visits.length >= 2 ? visits[1]!.time - visits[0]!.time : null, breaches,
