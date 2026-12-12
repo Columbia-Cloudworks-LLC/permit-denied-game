@@ -125,6 +125,39 @@ vehicle-versus-solid and vehicle-versus-vehicle part pairs reaching the
 coarse distance test. `checks` counts those passed to the height and oriented
 box test. Neither count includes blade, dozer, route-probe or rubble checks.
 
+## Drawing moving traffic
+
+The simulation increments a vehicle revision on every integration step, even
+in a stopped queue. At zoom 1.35 and below, an intact passenger vehicle or
+truck with a traffic driver, at least five world units from the dozer, can
+instead keep its geometry in local coordinates. The existing DrawCache holds
+the body, cast silhouette and contact patches under separate keys. All three
+translate by the exact projection of the same world position. Each frame
+still culls the original world bounds, including the shadow margin, and sorts
+by current world depth. Leaving view releases the corresponding graphic.
+
+The paint key includes model, paint, scale, deck height, heading and steering.
+Heading resolution depends on model size, with cardinal headings exact.
+At this scale the surface painter keeps the same windows, tires and materials
+with plain hubcaps. A regression sweeps 100 angle and steering combinations
+per road model at 1.35 zoom and checks every projected part corner for less
+than half a pixel of displacement. Impact deformation, loose assemblies,
+nearby vehicles, close zoom and part diagnostics use the original full pose
+including the moving wheel mark. Daylight changes clear all three caches.
+These are display choices only. No pose is written back to gameplay.
+
+Measure the two paths on identical traffic with
+`OUT=artifacts/paint.json npx vite-node scripts/perf/vehicle-paint.ts` after
+creating the output directory. This alternates the order of the two draws
+each tick on Minnesota Downtown at 1.5× demand with the dozer stationary.
+Both use the same 1600 × 900 culling window at zoom .86. One forces the
+close-detail paint path for every vehicle. The other uses ordinary distance
+and zoom rules. After 40 warm-up ticks, 180 samples report mean graphics
+rebuilds, body and command preparation time, and the separate shadow
+submission time. These are Node CPU measurements. They exclude simulation,
+visibility tests, other scene objects, browser submission and GPU work.
+Use the [performance laboratory](performance-lab.md) for live frame pacing.
+
 ## Crushing
 
 A crushable vehicle keeps one `Compaction` record instead of per-part damage

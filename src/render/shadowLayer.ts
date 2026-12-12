@@ -117,10 +117,10 @@ export class ShadowLayer {
     this.contacts.push({ key, version: 1, run: g => contact(g, tree.x, tree.y, .64 * tree.scale, .61 * tree.scale, tree.heading) });
   }
 
-  vehicle(v: VehicleState, version: string): void {
+  vehicle(v: VehicleState, version: string, offsetX = 0, offsetY = 0): void {
     const key = "v" + v.id;
-    this.silhouettes.push({ key, version, run: g => vehicleShade(g, v, false) });
-    this.contacts.push({ key, version, run: g => vehicleShade(g, v, true) });
+    this.silhouettes.push({ key, version, offsetX, offsetY, run: g => vehicleShade(g, v, false) });
+    this.contacts.push({ key, version, offsetX, offsetY, run: g => vehicleShade(g, v, true) });
   }
 
   player(d: Dozer): void {

@@ -1,12 +1,15 @@
 import { illuminate, sideLight } from "./lighting";
 import type { Graphics } from 'pixi.js';
+import { ISO_W } from '../game/constants';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { partPose, detachedRoot } from '../vehicle/runtime';
 import type { VehicleState } from '../vehicle/types';
 import { depthKey, worldBoundsToScreen, worldToScreen, type ScreenAabb } from '../world/iso';
 import { cross, faceVisible, orderVehicleFaces, type VehicleFace, type Vertex } from './vehiclePainter';
 function vehicleAssemblies(v: VehicleState): (number | undefined)[] {
-    return [undefined, ...v.parts.flatMap((s, i) => s.detached ? [i] : [])];
+    const roots: (number | undefined)[] = [undefined];
+    for (let i = 0; i < v.parts.length; i++) if (v.parts[i]!.detached) roots.push(i);
+    return roots;
 }
 interface RenderGroup { roots: (number | undefined)[]; bounds: ScreenAabb; depth: number }
 type PoseStamp = Pick<VehicleState, 'revision' | 'x' | 'y' | 'heading' | 'elev' | 'pitch' | 'roll' | 'steer' | 'scale'>;
@@ -20,12 +23,13 @@ export function vehicleRenderGroups(v: VehicleState): RenderGroup[] {
     if (cached && cached.revision === v.revision && cached.x === v.x && cached.y === v.y &&
         cached.heading === v.heading && cached.elev === v.elev && cached.pitch === v.pitch &&
         cached.roll === v.roll && cached.steer === v.steer && cached.scale === v.scale) return cached.groups;
-    const groups: RenderGroup[] = vehicleAssemblies(v).map(root => {
+    const roots = vehicleAssemblies(v);
+    const groups: RenderGroup[] = roots.map(root => {
         const bounds = {minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
         const pose = partPose(v,root??0);
         v.parts.forEach((_,i)=>{
-            if(detachedRoot(v,i)!==root)return;
-            const p=partPose(v,i),r=(p.length+p.width)/2+Math.abs(p.shearX)+Math.abs(p.shearY);
+            if (roots.length > 1 && detachedRoot(v, i) !== root) return;
+            const p = i === (root ?? 0) ? pose : partPose(v, i), r = (p.length+p.width)/2+Math.abs(p.shearX)+Math.abs(p.shearY);
             const tilt=Math.abs(p.pitch)*p.length/2+Math.abs(p.roll)*p.width/2;
             const b=worldBoundsToScreen(p.x-r,p.y-r,r*2,r*2,Math.max(0,p.z-tilt),p.z+p.height+tilt);
             bounds.minX=Math.min(bounds.minX,b.minX);bounds.minY=Math.min(bounds.minY,b.minY);
@@ -47,6 +51,50 @@ export function vehicleRenderGroups(v: VehicleState): RenderGroup[] {
     groupCache.set(v, { revision, x, y, heading, elev, pitch, roll, steer, scale, groups });
     return groups;
 }
+interface VehiclePaint {
+    model: VehicleState;
+    version: string;
+    offsetX: number;
+    offsetY: number;
+}
+const roadPoses = new WeakMap<VehicleState, VehiclePaint>();
+const ROAD_ZOOM = 1.35;
+const PROJECT = Math.SQRT2 * ISO_W * ROAD_ZOOM;
+
+/** A moving driver's revision ticks even while it waits. For intact, rigid road
+ * traffic, keep the same full BSP and both shadows in local coordinates. The
+ * pose is independent of the camera throughout this zoom range. Round only
+ * heading and front wheels, with a subpixel error budget at the closest zoom.
+ * Position, painter depth, deck height and every physical input stay exact. */
+export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number; y: number }): VehiclePaint {
+    const d = vehicleDefinition(v.definitionId);
+    const paint = v.residential?.paint ?? v.traffic?.paint ?? d.paints[v.variant];
+    // Keep full detail inside the interaction radius, including the moment before a hit.
+    if (!v.traffic || zoom > ROAD_ZOOM || (player && (v.x - player.x) ** 2 + (v.y - player.y) ** 2 < 25) ||
+        v.debugParts || v.residential || v.status !== 'operational' ||
+        (d.family !== 'passenger' && d.family !== 'truck') || v.roll || v.pitch || v.compact.target ||
+        v.parts.some(p => p.detached || p.damage || p.bendX || p.bendY || p.crush)) {
+        return { model: v, offsetX: 0, offsetY: 0,
+            version: [v.definitionId, paint, v.revision, v.x, v.y, v.heading, v.elev, v.pitch, v.roll, v.steer, v.scale, v.odo, v.debugParts].join(':') };
+    }
+
+    // Integer divisions of a right angle keep cardinal headings exact. At
+    // half a step the corner travels <= .27px, plus <= .16px for steering.
+    const divisions = Math.ceil(Math.PI / 4 * PROJECT * v.scale * (d.length + d.width) / 2 / .27);
+    const bin = Math.round(v.heading * divisions / (Math.PI / 2));
+    const wheel = Math.round(v.steer * v.scale * 60);
+    const at = worldToScreen(v.x, v.y);
+    const version = ['lane', v.definitionId, paint, bin, wheel, v.elev, v.scale].join(':');
+    let pose = roadPoses.get(v);
+    if (pose?.version !== version) {
+        const model = { ...v, x: 0, y: 0, heading: bin * (Math.PI / 2) / divisions, steer: wheel / (v.scale * 60) };
+        roadPoses.set(v, pose = { model, version, offsetX: 0, offsetY: 0 });
+    }
+    pose.offsetX = at.x;
+    pose.offsetY = at.y;
+    return pose;
+}
+
 const shade = (c: number, m: number) => ((Math.min(255, ((c >> 16) & 255) * m) | 0) << 16) | ((Math.min(255, ((c >> 8) & 255) * m) | 0) << 8) | (Math.min(255, (c & 255) * m) | 0);
 const vertex = (x: number, y: number, z: number): Vertex => ({ x, y, z });
 type VehicleDef = ReturnType<typeof vehicleDefinition>;
@@ -58,18 +106,22 @@ class PartSkin {
     readonly faces: VehicleFace[] = [];
     readonly color: number;
     readonly snow: boolean;
+    private readonly cos: number;
+    private readonly sin: number;
     constructor(readonly d: VehicleDef, readonly p: PartDef, readonly s: VehicleState['parts'][number], readonly q: ReturnType<typeof partPose>, v: VehicleState) {
+        this.cos = Math.cos(q.heading);
+        this.sin = Math.sin(q.heading);
         const car = v.residential;
         // A mismatched primer hood or roof marks a project car. A hard knock sheds the snow.
         const primer = car?.project && (p.id === 'hood' || p.id === 'roof');
-        this.color = p.color === 'paint' ? (primer ? 0x815347 : car?.paint ?? d.paints[v.variant]!) : PART_COLORS[p.color] ?? 0x778079;
+        this.color = p.color === 'paint' ? (primer ? 0x815347 : car?.paint ?? v.traffic?.paint ?? d.paints[v.variant]!) : PART_COLORS[p.color] ?? 0x778079;
         this.snow = !!car?.snow && !v.revision && (p.id === 'roof' || p.id === 'hood' || p.id === 'bed-floor');
     }
     private transform({ x: a, y: b, z }: Vertex): Vertex {
         // Decoration follows the same deformed surface as its panel.
         const q = this.q, t = z / q.height, x = a + q.shearX * t, y = b + q.shearY * t;
-        return { x: q.x + Math.cos(q.heading) * x - Math.sin(q.heading) * y,
-            y: q.y + Math.sin(q.heading) * x + Math.cos(q.heading) * y,
+        return { x: q.x + this.cos * x - this.sin * y,
+            y: q.y + this.sin * x + this.cos * y,
             z: Math.max(0, q.z + z + q.pitch * x + q.roll * y) };
     }
     poly(points: Vertex[], tint: number): void {
@@ -94,13 +146,13 @@ class PartSkin {
         this.poly([offset(a, 1), offset(b, 1), offset(b, -1), offset(a, -1)], tint);
     }
 }
-function partFaces(v: VehicleState, i: number): VehicleFace[] {
+function partFaces(v: VehicleState, i: number, hubcaps: boolean): VehicleFace[] {
     const d = vehicleDefinition(v.definitionId), p = d.parts[i]!, s = v.parts[i]!;
     if (p.role === 'glass' && s.damage > .7)
         return [];
     const part = new PartSkin(d, p, s, partPose(v, i), v);
     if (p.shape === 'wheel' || p.shape === 'track') {
-        drawRunningGear(part, v.odo);
+        drawRunningGear(part, hubcaps ? undefined : v.odo);
         return part.faces;
     }
     drawPartBox(part);
@@ -120,7 +172,7 @@ function partFaces(v: VehicleState, i: number): VehicleFace[] {
     return part.faces;
 }
 /** A wheel or track: tread ring, side walls, hubs with a turning spoke mark, and track shoes. */
-function drawRunningGear(part: PartSkin, odo: number): void {
+function drawRunningGear(part: PartSkin, odo?: number): void {
     const { q, color } = part;
     const track = part.p.shape === 'track', radius = q.height / 2;
     const rim = (angle: number, b: number) => vertex(track ? Math.cos(angle) * radius + Math.sign(Math.cos(angle)) * (q.length - q.height) / 2 : Math.cos(angle) * q.length / 2, b, radius + Math.sin(angle) * radius);
@@ -131,7 +183,7 @@ function drawRunningGear(part: PartSkin, odo: number): void {
     part.poly([...rings[1]!].reverse(), shade(color, .7));
     for (const side of [-1, 1])
         drawHubs(part, side, track, radius, odo);
-    if (!track)
+    if (!track || odo === undefined)
         return;
     const phase = (odo / Math.max(.1, q.length)) % 1;
     for (let k = 0; k < 24; k++) {
@@ -139,7 +191,7 @@ function drawRunningGear(part: PartSkin, odo: number): void {
         part.poly([rim(angle - .022, -q.width * .5), rim(angle - .022, q.width * .5), rim(angle + .022, q.width * .5), rim(angle + .022, -q.width * .5)], 0x62695e);
     }
 }
-function drawHubs(part: PartSkin, side: number, track: boolean, radius: number, odo: number): void {
+function drawHubs(part: PartSkin, side: number, track: boolean, radius: number, odo?: number): void {
     const q = part.q;
     const normal = vertex(0, side, 0), b = side * (q.width / 2 + .002);
     const disc = (a: number, z: number, r: number, tint: number) => {
@@ -148,6 +200,8 @@ function drawHubs(part: PartSkin, side: number, track: boolean, radius: number, 
     };
     for (const a of track ? [-q.length * .3, 0, q.length * .3] : [0]) {
         disc(a, radius, radius * (track ? .37 : .43), 0x747d70);
+        // County-scale traffic has a plain hubcap. Close-ups use the rotating spoke.
+        if (odo === undefined) continue;
         const angle = odo / Math.max(.1, radius);
         part.strip(vertex(a, b + side * .002, radius), vertex(a + Math.cos(angle) * radius * .34, b + side * .002, radius + Math.sin(angle) * radius * .34), normal, 0xb5b8a1, .035);
     }
@@ -232,12 +286,16 @@ function drawGlassMullions(part: PartSkin): void {
     for (let n = 1; n < 6; n++)
         part.strip(part.skin(q.length * (n / 6 - .5), b, .01), part.skin(q.length * (n / 6 - .5), b, .99), vertex(0, side, 0), 0x283936, .04);
 }
-export function vehicleFaces(v: VehicleState, root?: number | readonly (number | undefined)[]): VehicleFace[] {
+export function vehicleFaces(v: VehicleState, root?: number | readonly (number | undefined)[], hubcaps = false): VehicleFace[] {
     const roots = Array.isArray(root) ? root : [root];
-    return orderVehicleFaces(v.parts.flatMap((_, i) => roots.includes(detachedRoot(v, i)) ? partFaces(v, i) : []));
+    const faces: VehicleFace[] = [];
+    for (let i = 0; i < v.parts.length; i++) {
+        if (roots.includes(detachedRoot(v, i))) faces.push(...partFaces(v, i, hubcaps));
+    }
+    return orderVehicleFaces(faces);
 }
-export function drawVehicleAssembly(g: Graphics, v: VehicleState, root: number | undefined | readonly (number | undefined)[]): void {
-    for (const face of vehicleFaces(v, root)) {
+export function drawVehicleAssembly(g: Graphics, v: VehicleState, root: number | undefined | readonly (number | undefined)[], hubcaps = false): void {
+    for (const face of vehicleFaces(v, root, hubcaps)) {
         const points = new Array<number>(face.points.length * 2);
         let i = 0;
         for (const p of face.points) {

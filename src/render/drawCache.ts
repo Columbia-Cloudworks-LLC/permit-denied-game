@@ -4,6 +4,7 @@ export interface CachedDraw {
   key?: string;
   version?: string | number;
   /** Screen-space shift applied without repainting, for geometry that only translates. */
+  offsetX?: number;
   offsetY?: number;
   alpha?: number;
   run: (g: Graphics) => void;
@@ -34,7 +35,7 @@ export class DrawCache {
         entry.version = cmd.version;
         this.rebuilt++;
       }
-      entry.graphic.y = cmd.offsetY ?? 0;
+      entry.graphic.position.set(cmd.offsetX ?? 0, cmd.offsetY ?? 0);
       entry.graphic.alpha = cmd.alpha ?? 1;
       order[i] = entry.graphic;
     }
