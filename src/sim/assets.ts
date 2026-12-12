@@ -9,6 +9,7 @@ import type { Town } from "../world/town";
 import { addDebrisBody } from "./debris";
 import { machineBreak } from "../structure/rooftop";
 import { armFuse, blackout, lightGroundFire } from "./fuse";
+import { breakYardAsset } from "./yardBreaks";
 import { fellTree } from "./trees";
 
 export function applyAssetHit(prop: Prop, amount: number, nx: number, ny: number): void {
@@ -45,7 +46,8 @@ export function destroyProp(
     particles.arcSparks(cx, cy, 1, 2);
     events.push({ kind: "blackout", x: cx, y: cy, z: 1, mag: 1.2 });
   }
-  let cash = def.cash;
+  const yardCue = breakYardAsset(town, prop, def, nx, ny, particles);
+  let cash = prop.residential ? 0 : def.cash;
   if (def.birdGag) {
     events.push({ kind: "bird", x: cx, y: cy, z: 2.2, mag: 0.4, cash });
   } else if (def.fireball) {
@@ -56,9 +58,10 @@ export function destroyProp(
   } else if (def.destruction === "explosive") {
     events.push({ kind: "blast", x: cx, y: cy, z: 0.9, mag: 1.4, cash, material: def.material, salvage: def.salvage });
   } else {
-    events.push({ kind: "snap", x: cx, y: cy, z: 0.8, mag: 0.5, cash, salvage: def.salvage });
+    events.push({ kind: "snap", x: cx, y: cy, z: 0.8, mag: 0.5, cash, salvage: def.salvage,
+      yardCue: yardCue ?? (prop.residential ? def.material : undefined) });
   }
-  spawnFromRecipe(town, prop, def, nx, ny);
+  if (!yardCue) spawnFromRecipe(town, prop, def, nx, ny);
   if (def.destruction === "explosive" && !def.fireball && generation <= EXPLODE.maxGeneration) {
     cash += applyExplosion(town, cx, cy, def, particles, events, generation);
   }
@@ -124,8 +127,9 @@ function blastProp(town: Town, other: Prop, blast: Blast, particles: ParticlePoo
   other.broken = true;
   other.hp = 0;
   spawnFromRecipe(town, other, def, (ox - x) / dist, (oy - y) / dist);
-  events.push({ kind: "snap", x: ox, y: oy, z: 0.7, mag: 0.4, cash: def.cash * 0.5, salvage: def.salvage });
-  return def.cash * 0.5;
+  const cash = other.residential ? 0 : def.cash * .5;
+  events.push({ kind: "snap", x: ox, y: oy, z: 0.7, mag: 0.4, cash, salvage: def.salvage });
+  return cash;
 }
 
 function blastRubble(town: Town, { x, y, radius, impulse }: Blast): void {

@@ -88,6 +88,8 @@ export interface VehicleState extends RoadVehicle {
     definitionId: string;
     variant: number;
     lotId: string | null;
+    /** Off-street household car. It can be wrecked, but carries no bounty or equipment refund. */
+    residential?: { paint: number; project: boolean; snow: boolean };
     yardOwner?: string;
     status: 'operational' | 'disabled' | 'wreck';
     paid: boolean;

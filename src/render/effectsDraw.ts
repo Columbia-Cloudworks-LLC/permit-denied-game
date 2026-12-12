@@ -1,3 +1,4 @@
+import { drawYardRubble } from "./yardBreakDraw";
 import { daylight, illuminate } from "./lighting";
 import type { Graphics } from "pixi.js";
 import { ISO_W } from "../game/constants";
@@ -199,6 +200,7 @@ export function drawDebris(g: Graphics, r: Rubble): void {
   if (r.material === "glass") return drawGlassDebris(g, r, rng);
   if (r.elev < .3) drawOrientedGround(g, r.x, r.y, r.heading, r.w * 1.1, r.d * 1.1, daylight().shade, .23);
   if (r.skin === "roofing") return drawRoofingDebris(g, r, h, rng);
+  if (r.skin !== "default" && drawYardRubble(g, r)) return;
   if (r.skin === "log") return drawLog(g, r, h, rng);
   if (r.skin === "leaf") return drawBough(g, r, h, rng);
   if (r.skin === "fruit") return part(g, r, 0, 0, 0, r.w, r.d, 0, h, flat(r.tint ?? PAL.wood));

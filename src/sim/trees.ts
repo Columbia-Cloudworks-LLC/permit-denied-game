@@ -7,7 +7,8 @@ import type { ParticlePool } from '../fx/particles';
 import type { Prop, TreeMotion, WorldEvent } from '../structure/types';
 import { getAsset, treeOf, type AssetDef, type TreeSpec } from '../world/catalog';
 import type { Town } from '../world/town';
-import { addDebrisBody } from './debris';
+import { leafTone, stemLength } from '../world/residentialTrees';
+import { addDebrisBody, addSurfaceMark } from './debris';
 
 export const TREE = {
   /** Sway amplitude a hit adds per unit of impact, and the most a tree holds (1 is the full swing). */
@@ -70,13 +71,14 @@ function shedFruit(town: Town, prop: Prop, spec: TreeSpec, tree: TreeMotion, til
   const cx = prop.x + prop.w / 2, cy = prop.y + prop.d / 2, fx = Math.cos(prop.heading), fy = Math.sin(prop.heading);
   const sin = Math.sin(tilt), cos = Math.cos(tilt);
   spec.fruit.forEach((fruit, i) => {
-    const out = fruit.z * sin, spin = i * 2.4 + prop.id;
+    const z = prop.crown ? fruit.z * prop.crown.height / getAsset(prop.assetId).footprint.h : fruit.z;
+    const out = z * sin, spin = i * 2.4 + prop.id;
     addDebrisBody(town, {
       x: cx + fx * fruit.along - fy * fruit.across + tree.dirX * out,
       y: cy + fy * fruit.along + fx * fruit.across + tree.dirY * out,
       w: Math.max(0.16, fruit.len), d: Math.max(0.16, fruit.wid), thickness: Math.max(0.14, fruit.h),
       material: 'wood', layer: 'fragment', shape: 'chunk', skin: 'fruit', tint: fruit.top, mass: 0.12,
-      elev: prop.elev + Math.max(0.2, fruit.z * cos),
+      elev: prop.elev + Math.max(0.2, z * cos),
       vx: Math.cos(spin) * 0.7 + tree.dirX * 0.5, vy: Math.sin(spin) * 0.7 + tree.dirY * 0.5,
       heading: spin,
     });
@@ -100,6 +102,17 @@ export function fellTree(town: Town, prop: Prop, def: AssetDef, nx: number, ny: 
 /** The trunk on the ground, the crown's litter where it landed, and whatever fruit was still up. */
 function landTree(town: Town, prop: Prop, def: AssetDef, spec: TreeSpec, tree: TreeMotion, particles: ParticlePool, events: WorldEvent[]): void {
   const cx = prop.x + prop.w / 2, cy = prop.y + prop.d / 2, heading = Math.atan2(tree.dirY, tree.dirX);
+  // Use the actual branching height and stem girth. Litter is capped even
+  // for a veteran with a crown many times the width of the base asset.
+  if (prop.crown) {
+    const c = prop.crown, foliage = leafTone(c, town.look);
+    const length = stemLength(c);
+    spec = {
+      log: { length, girth: c.girth, tone: c.bark }, fruit: spec.fruit,
+      crown: { z: length, tone: foliage ?? c.bark, spread: Math.min(2.25, c.radius), litter: foliage ? (c.sparse ? 2 : 4) : 0 },
+    };
+    addSurfaceMark(town, cx, cy, "scrape", "wood", heading);
+  }
   const { length, girth, tone } = spec.log;
   addDebrisBody(town, {
     x: cx + tree.dirX * length / 2, y: cy + tree.dirY * length / 2,
@@ -137,7 +150,7 @@ export function stepTrees(town: Town, dt: number, particles: ParticlePool, event
       return false;
     }
     const def = getAsset(prop.assetId), spec = treeOf(def)!;
-    tree.fall = Math.min(1, tree.fall + dt / (TREE.fall + def.footprint.h * TREE.fallPerHeight));
+    tree.fall = Math.min(1, tree.fall + dt / (TREE.fall + (prop.crown?.height ?? def.footprint.h) * TREE.fallPerHeight));
     if (tree.fall < 1) return true;
     landTree(town, prop, def, spec, tree, particles, events);
     tree.fall = undefined;

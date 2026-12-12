@@ -5,6 +5,7 @@ import { applyRailHits } from './railImpact';
 import { stepMonorails } from './monorail';
 import { stepRoadBridges } from './roadBridge';
 import { applyGroundDrag, stepPlanGimmicks } from './planGimmick';
+import { roundRadius } from './yardBreaks';
 import { shakeTree, stepTrees } from './trees';
 import { resistCorePile } from './corePileResistance';
 import { retireStructures } from './retirement';
@@ -22,7 +23,7 @@ import {
 import { applyFixtureDamage, fixtureSolid, fixtureWorldBox, interiorFloorCoverage, type FixtureFrag } from "../structure/interior";
 import { cellPresent, cellWorldBox, type BirdFlush, type Building, type Cell, type InteriorFixture, type Prop, type WorldEvent } from "../structure/types";
 import { MATERIALS, type Material } from "../structure/materials";
-import { bladePoints, clampDozer, dozerForward, dozerSpeed, resolveCircleSolid, type Dozer } from "../vehicle/dozer";
+import { bladePoints, clampDozer, dozerForward, dozerSpeed, resolveCircleSolid, resolveRoundSolid, type Dozer } from "../vehicle/dozer";
 import { stepRoadVehicle } from "../vehicle/roadVehicle";
 import { settleTraffic, stepTraffic } from "../vehicle/traffic";
 import { stepAuthority } from './authority';
@@ -257,6 +258,7 @@ export function stepWorld(
   }
   applyGroundDrag(town, dozer, dt);
   stepTrees(town, dt, particles, events);
+  if (town.yardBreaks?.length) stepYardBreaks(town, particles, dt);
   settleTraffic(town, dozer, events, dt);
   shrugOffDrag(dozer, fwd.x, fwd.y, alongBefore, contact.solid || !!town.traffic?.stalled);
 
@@ -279,11 +281,24 @@ export function stepWorld(
   };
 }
 
+/** One shallow wash puts out nearby fires. The fading stain never blocks traversal. */
+function stepYardBreaks(town: Town, particles: ParticlePool, dt: number): void {
+  const list = town.yardBreaks!;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i]!;
+    if (e.age === 0 && e.radius && town.hazards) douse(town, e.x, e.y, e.radius * 1.8, particles);
+    e.age += dt;
+    if (e.age >= e.life) list.splice(i, 1);
+  }
+}
+
 /** Blade point contact with every solid it sits inside. */
 function bladePointContacts(c: DozerContact, pt: { x: number; y: number }, cash: number): number {
   hash.query(pt.x - 0.2, pt.y - 0.2, 0.4, 0.4, nearby);
   for (const ref of nearby) {
     if (pt.x < ref.x || pt.y < ref.y || pt.x > ref.x + ref.w || pt.y > ref.y + ref.d) continue;
+    const radius = ref.prop ? roundRadius(ref.prop) : 0;
+    if (radius && Math.hypot(pt.x - ref.x - ref.w / 2, pt.y - ref.y - ref.d / 2) > radius) continue;
     cash += bladeContact(c, ref);
   }
   return cash;
@@ -430,9 +445,15 @@ function ramCell(c: DozerContact, ref: SolidRef): number {
 function bumpProp(c: DozerContact, p: Prop | undefined): void {
   const { dozer } = c;
   if (!p || p.broken) return;
-  const impact = resolveCircleSolid(dozer, p.x, p.y, p.w, p.d, 0.05);
+  const radius = roundRadius(p);
+  const impact = radius ? resolveRoundSolid(dozer, p.x + p.w / 2, p.y + p.d / 2, radius)
+    : resolveCircleSolid(dozer, p.x, p.y, p.w, p.d, 0.05);
   if (impact > 0) c.solid = true;
-  if (impact <= 0.25) return;
+  // A thin panel can sit entirely between the blade samples and the hull.
+  // A machine still pushing into it at a crawl must wear it down too.
+  if (impact <= 0) return;
+  const household = p.residential || (c.town.yard && getAsset(p.assetId).family === "residential");
+  if (impact <= .25 && !(dozer.throttle && household)) return;
   if (p.assetId === 'interior-bowling-pins') c.dozerPins.add(p);
   applyAssetHit(p, impact * 6, dozer.x - (p.x + p.w / 2), dozer.y - (p.y + p.d / 2));
   shakeTree(c.town, p, impact, p.x + p.w / 2 - dozer.x, p.y + p.d / 2 - dozer.y);

@@ -1,17 +1,20 @@
 import { approach, clamp, wrapAngle } from '../game/math';
 import { vehicleDefinition } from './definitions';
 import type { PartPose, VehicleContact, VehicleState } from './types';
-let sequence = 1;
-export function resetVehicleIds(): void { sequence = 1; }
-export function createVehicle(id: string, x: number, y: number, heading = 0, variant = 0): VehicleState {
+// Traffic uses its ID for decisions such as police flanking. Never consume those IDs for driveway cars.
+let sequence = 1, householdSequence = -1;
+export function resetVehicleIds(): void { sequence = 1; householdSequence = -1; }
+export function createVehicle(id: string, x: number, y: number, heading = 0, variant = 0, residential?: VehicleState['residential']): VehicleState {
     const d = vehicleDefinition(id);
-    return { scale: 1, id: sequence++, definitionId: id, variant: ((variant % 2) + 2) % 2, lotId: null, x, y, heading, vx: 0, vy: 0, omega: 0, elev: 0,
+    return { scale: 1, id: residential ? householdSequence-- : sequence++, residential, definitionId: id, variant: ((variant % 2) + 2) % 2, lotId: null, x, y, heading, vx: 0, vy: 0, omega: 0, elev: 0,
         alive: true, layer: 0, odo: 0, laneId: null, route: [], routeIndex: 0, waitT: 0, reversing: false,
         status: 'operational', paid: false, pendingCash: 0, pitch: 0, roll: 0, steer: 0, waypoints: [], waypoint: 0, autonomous: false,
         routeStatus: 'parked', reverseRemaining: 0, delay: 0, retries: 0, sleeping: true, rest: 0, revision: 0, debugParts: false,
         compact: { amount: 0, target: 0, front: 0, rear: 0, sideP: 0, sideN: 0, top: 0, lx: 0, ly: 0 },
         parts: d.parts.map(() => ({ damage: 0, mountDamage: 0, bendX: 0, bendY: 0, crush: 0, detached: false, x: 0, y: 0, z: 0, heading: 0, vx: 0, vy: 0, vz: 0, omega: 0, sleeping: true, rest: 0 })) };
 }
+/** Never displaced from its original arrival lane. The first impact breaks this contract. */
+export const onDriveway = (v: VehicleState): boolean => !!v.residential && !v.revision && v.sleeping;
 type VehicleDef = ReturnType<typeof vehicleDefinition>;
 type PartDef = VehicleDef['parts'][number];
 type PartState = VehicleState['parts'][number];
@@ -364,7 +367,7 @@ function settleStatus(v: VehicleState, d: VehicleDef): void {
     }
     if (v.status === 'wreck' && !v.paid) {
         v.paid = true;
-        v.pendingCash += d.cash;
+        if (!v.residential) v.pendingCash += d.cash;
     }
 }
 /** Count one heavy hit against a hit-rated vehicle; true when that hit wrecks it. */

@@ -258,6 +258,7 @@ export function regionalLandmark(region: RegionRef | RegionFlavorId, countyIndex
 export function regionalPlacement(region: RegionRef | RegionFlavorId, countyIndex: number): RegionalPlacement {
   const flavor = REGIONAL_FLAVORS[typeof region === 'string' ? region : region.flavor];
   const placement: RegionalPlacement = {
+    regionId: typeof region === "string" ? undefined : region.id,
     flavor, archetype: countyArchetypeAt(countyIndex),
     landmark: regionalLandmark(region, countyIndex),
     regionBoosts: typeof region === 'string' ? undefined : REGION_BOOSTS[region.id],

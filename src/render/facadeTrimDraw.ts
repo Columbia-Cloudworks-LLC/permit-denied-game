@@ -1,6 +1,7 @@
 import { daylight, wallLight } from "./lighting";
 import type { Graphics } from "pixi.js";
 import { FLOOR_Z } from "../game/constants";
+import { DetailPen } from "./facadeDetails";
 import { windowPane } from "./glazing";
 import { awningStyled, faceWindowed, facadeTrimPlan, trimItemsAt, trimKey, trimRoll, type FacadeTrimPlan, type FaceSide, type TrimItemKind } from "../structure/facadeTrim";
 import type { Building, Cell, Material } from "../structure/types";
@@ -138,6 +139,15 @@ function drawWindowTrim(pen: FacePen, b: Building, plan: FacadeTrimPlan, cell: C
   if (plan.sills) rect(pen, u0 - 0.04, u1 + 0.04, v0 - 0.04, v0, trim);
   if (plan.lintels === "flat") rect(pen, u0 - 0.04, u1 + 0.04, v1, v1 + 0.055, trim);
   else if (plan.lintels === "soldier") rect(pen, u0 - 0.02, u1 + 0.02, v1, v1 + 0.07, shade(wall, 0.72));
+  const garden = b.gardenTrim;
+  if (garden?.flowers && !cell.floor && cell.state === "intact" && (cell.gx + cell.gy + garden.number) % 3 !== 0) {
+    box(pen, u0 - .08, u1 + .08, .015, .236, v0 - .106, v0 - .02, garden.timber ? 0xb77645 : 0xe9d8b3);
+    box(pen, u0 - .066, u1 + .066, .026, .221, v0 - .02, v0 + .017, garden.winter ? PAL.roofSnow : 0x3d7334);
+    if (!garden.winter) for (const n of [0, 1, 2]) {
+      const u = u0 + n * (u1 - u0) * .43;
+      box(pen, u, u + .1, .1, .205, v0 + .017, v0 + (n === 1 ? .091 : .067), n === 1 ? 0xffefd2 : garden.bloom);
+    }
+  }
   if (!plan.shutters) return;
   const color = faceTone(pen, SHUTTERS[Math.floor(trimRoll(plan.seed, 20) * SHUTTERS.length)]!);
   rect(pen, u0 - 0.12, u0 - 0.015, v0, v1, color);
@@ -158,7 +168,28 @@ function drawDoorTrim(pen: FacePen, b: Building, plan: FacadeTrimPlan, cell: Cel
     rect(pen, u - 0.005, u + 0.065, 0.57, 0.6, LAMP, 0.9);
     box(pen, u, u + 0.06, 0, 0.07, 0.6, 0.67, STEEL_DARK);
   }
-  if (awningStyled(b, plan, cell)) drawAwning(pen, b, plan);
+  const awning = awningStyled(b, plan, cell);
+  if (awning) drawAwning(pen, b, plan);
+  const entry = b.gardenTrim;
+  if (!entry || garage || wide || cell.loadingS || cell.floor) return;
+  box(pen, .026, .279, 0, .041, .418, .551, STEEL_DARK);
+  const plaque = new DetailPen(pen.g, (u, v) => at(pen, .032 + u * .24, .438 + v * .14, .044), pen.alpha, 1);
+  plaque.label(String(entry.number), 0, .64, 0xfff4d1, 0, 1);
+  if (!plan.entryLight) {
+    box(pen, .765, .89, .01, .144, .476, .594, LAMP);
+    box(pen, .75, .905, .01, .157, .588, .626, STEEL_DARK);
+  }
+  if (awning || b.features.porch || (entry.number % 4 === 0)) return;
+  const frame = entry.timber ? 0xae7149 : 0xe8ddc4;
+  rect(pen, .038, .952, .49, .787, daylight().shade, .31);
+  for (const x of [.096, .832]) {
+    box(pen, x, x + .078, 0, .144, .626, .79, frame);
+    box(pen, x, x + .078, 0, .512, .722, .79, frame);
+  }
+  box(pen, 0, 1, 0, .61, .78, .826, frame);
+  const ridge = entry.winter ? PAL.roofSnow : entry.timber ? 0x784131 : 0x38545a;
+  drawWorldPoly(pen.g, [at(pen, 0, .93, 0), at(pen, 1, .93, 0), at(pen, 1, .826, .63),
+    at(pen, 0, .826, .63)], ridge, pen.alpha);
 }
 
 /** Brand trim wins the awning colour; otherwise the building rolls a fabric. */

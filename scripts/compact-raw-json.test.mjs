@@ -35,3 +35,25 @@ describe("raw content JSON compaction", () => {
     assert.doesNotMatch(String(source), /\\n/);
   });
 });
+
+import { packKeys, expandKeys } from "./content-keys.mjs";
+import { glob, readFile } from "node:fs/promises";
+
+describe("production key dictionary", () => {
+  it("round trips every building and landmark byte for byte after compaction", async () => {
+    let saved = 0;
+    for await (const path of glob("src/world/{data,landmarkData}/**/*.json")) {
+      const text = compactJsonText(await readFile(path, "utf8"));
+      const packed = packKeys(text);
+      if (packed === text) continue;
+      saved += text.length - packed.length;
+      assert.equal(expandKeys(packed), text, path);
+    }
+    assert.ok(saved > 50000);
+  });
+
+  it("never mistakes literal codes for keys", () => {
+    const literal = '{"id":"~A","contents":[]}';
+    assert.equal(packKeys(literal), literal);
+  });
+});

@@ -1,5 +1,6 @@
 import type { VehicleState } from '../vehicle/types';
 import type { TrafficState } from '../vehicle/traffic';
+import { composeNeighborhoods } from "./neighborhoods";
 import { migrateVehicles } from '../vehicle/world';
 import { resetVehicleIds } from '../vehicle/runtime';
 import { populateTowerTest } from './towerTest';
@@ -137,9 +138,12 @@ export interface Town {
   planGimmicks?: PlanGimmickState[];
   /** Trees swaying or falling (`sim/trees.ts`). */
   trees?: TreeField;
+  /** Temporary pool spills and exposed shed footings, allocated on first breakage. */
+  yardBreaks?: import("../sim/yardBreaks").YardBreak[];
 }
 
 export interface TownOptions {
+  study?: import("./household").PropertyStudy;
   testMap?: TestMapRequest;
   towerTest?: boolean;
   showcase?: boolean;
@@ -162,7 +166,13 @@ export interface TownOptions {
 }
 
 export function createTown(options: TownOptions = {}): Town {
-  resetVehicleIds(); const town = createTownLayout(options); migrateVehicles(town); return town;
+  resetVehicleIds();
+  const town = createTownLayout(options);
+  migrateVehicles(town);
+  if (town.campaignLevel || town.district === "d30" || town.district === "d100") {
+    composeNeighborhoods(town, options.regional?.regionId ?? "", options.study);
+  }
+  return town;
 }
 function createTownLayout(options: TownOptions = {}): Town {
   const district = options.district ?? "classic";

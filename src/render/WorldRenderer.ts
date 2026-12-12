@@ -27,8 +27,10 @@ import type { Dozer } from "../vehicle/dozer";
 import type { Town } from "../world/town";
 import { flatRoofDecks, getBuildingSurfaces, releaseBuildingSurfaces, type FlatDeck, type WallSpan } from "./buildingSurfaces";
 import { wallPaintSpans } from "./wallPaint";
+import { drawYardFootprint, drawYardSplash } from "./yardBreakDraw";
 import { drawCatalogProp } from "./assets";
 import { getAsset } from "../world/catalog";
+import { crownAlpha, crownPlacement, drawResidentialTree } from "./residentialTrees";
 import { treeTilt } from "../sim/trees";
 import { interiorCmds, roofCommandDepth } from "./interiorDraw";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
@@ -60,6 +62,7 @@ import {
   type BuildingLod,
 } from "./buildingLod";
 import type { RenderFrame } from "./renderFrame";
+import { drawResidentialDrive, drawResidentialEntry } from "./residentialAccessDraw";
 import { drawCollapsedSite, drawRoadFinish, drawCover, drawTerrainFeatures } from "./groundDraw";
 import { drawMesaSlice, mesaHeight, planMesaSlices, type MesaSlice } from "./landformDraw";
 import { chimneyWorld, drawChimney, drawRoofBay } from "./roofDraw";
@@ -102,6 +105,7 @@ interface NearBuildingDraw {
 }
 
 interface Cmd {
+  alpha?: number;
   floor?: number;
   key?: string;
   version?: string | number;
@@ -457,6 +461,9 @@ export class WorldRenderer {
       drawTerrainFeatures(this.ground, town.features ?? [], frame.condition, town.look);
     }
     if (view.roads) this.drawRoads(town);
+    if (view.terrain) for (const lot of town.lots) {
+      if (lot.access) drawResidentialEntry(this.ground, lot, town.groundCondition === "snow");
+    }
     this.groundKey = gKey;
   }
 
@@ -466,8 +473,14 @@ export class WorldRenderer {
       for (const road of town.roads) drawGroundPoly(this.ground, road.x, road.y, road.w, road.d, PAL.asphalt);
       return;
     }
+    const drives = new Map(town.lots.filter(l => l.access).map(l => [l.drivewayId, l]));
     // RoadMeshQuad x/y are world centers; drawOrientedGround uses the same convention.
     for (const q of mesh) {
+      const lot = q.drivewayId && drives.get(q.drivewayId);
+      if (lot) {
+        drawResidentialDrive(this.ground, q, lot, town);
+        continue;
+      }
       const alpha = q.kind === "mark" ? 0.72 : 1;
       if (q.poly && q.poly.length >= 3) {
         drawWorldPoly(
@@ -950,16 +963,38 @@ export class WorldRenderer {
       // A felled tree is broken but still drawn until it lands.
       if (p.broken && p.tree?.fall === undefined) continue;
       frame.total++;
-      const height = getAsset(p.assetId).footprint.h;
-      const reach = p.tree ? height : 0;
+      const height = p.crown?.height ?? getAsset(p.assetId).footprint.h;
+      const reach = p.crown ? p.crown.radius * 1.22 + (p.tree ? height : .25) : p.tree ? height : 0;
       const shown = this.visibleBox(p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev, p.elev + Math.max(3.2, height));
       if (!shown && !this.shadows.visible(this, p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev + height)) continue;
-      const version = [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose), p.tree ? treeTilt(p).toFixed(3) + (p.tree.shed ? 's' : '') : ''].join(':');
+      let version = [town.look, p.x, p.y, p.w, p.d, p.elev, p.heading, p.hp, p.dark, JSON.stringify(p.pose),
+        p.tree ? treeTilt(p).toFixed(3) + (p.tree.shed ? 's' : '') : ''].join(':');
+      if (p.crown) version += ":" + [p.assetId, p.crown.seed, p.crown.stage, p.crown.form, p.crown.sparse,
+        p.tree?.dirX, p.tree?.dirY].join(":");
       this.shadows.prop(p, town.look, version);
       if (!shown) continue;
       frame.visible++;
+      if (p.crown) {
+        const tip = crownPlacement(p);
+        const alpha = frame.showPlayer && !view.overview ? crownAlpha(p, tip, frame.dozer) : 1;
+        const detail = this.zoom >= .93;
+        const treeVersion = version + ":" + +detail;
+        this.cmds.push({
+          key: "prop:" + p.id, version: treeVersion,
+          depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + .4),
+          alpha: .54 + .46 * alpha,
+          run: g => drawResidentialTree(g, p, town.look, "wood", detail),
+        }, {
+          key: "crown:" + p.id, version: treeVersion,
+          depth: depthKey(tip.front, 0, tip.z), alpha,
+          run: g => drawResidentialTree(g, p, town.look, "leaves", detail),
+        });
+        continue;
+      }
       this.cmds.push({
         key: 'prop:' + p.id, version,
+        alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
+          ? .37 : 1,
         depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4),
         run: (g) => drawCatalogProp(g, p, town.look),
       });
@@ -1192,6 +1227,13 @@ export class WorldRenderer {
       // Dust sheets and heat bands run long, so their cull box grows with them.
       const reach = 0.2 + Math.max(0, flake.len - 1) * 0.5;
       this.pushFx(frame, flake.x - reach, flake.y - reach, reach * 2, reach * 2, 0, flake.z + 0.6, depthKey(flake.x, flake.y, flake.z), (g) => drawWeatherFlake(g, flake));
+    }
+    if (view.effects && town.yardBreaks) for (const e of town.yardBreaks) {
+      // The wet ground goes beneath all depth-sorted bodies. Only the crest rises over them.
+      this.pushFx(frame, e.x - 4, e.y - 4, 8, 8, 0, .1, Number.MIN_SAFE_INTEGER, g => drawYardFootprint(g, e));
+      if (e.radius && e.age < .8) {
+        this.pushFx(frame, e.x - 4, e.y - 4, 8, 8, 0, 2.4, depthKey(e.x, e.y, 1), g => drawYardSplash(g, e));
+      }
     }
     const items = view.effects ? particles.items : [];
     for (let i = 0; i < items.length; i++) if (items[i]!.alive) this.pushParticle(frame, items[i]!, i);
