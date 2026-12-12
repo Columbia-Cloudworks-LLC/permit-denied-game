@@ -64,7 +64,20 @@ export function mergeColumns(columns: Column[]): Column[] {
       prev.w += c.w;
     } else out.push(c);
   }
-  return out;
+  // A solid footprint needs just one sweep. Avoid drawing the same light
+  // ray once per occupied row of a tall building, particularly at low sun.
+  const merged: Column[] = [];
+  const last = new Map<number, Column>();
+  for (const c of out) {
+    const prev = last.get(c.x);
+    if (prev && prev.w === c.w && prev.lo === c.lo && prev.hi === c.hi && Math.abs(prev.y + prev.d - c.y) < .001) {
+      prev.d += c.d;
+    } else {
+      merged.push(c);
+      last.set(c.x, c);
+    }
+  }
+  return merged;
 }
 
 export function drawStructureShade(g: Graphics, b: Building, view: DebugView, detail: boolean, columns: Column[]): void {

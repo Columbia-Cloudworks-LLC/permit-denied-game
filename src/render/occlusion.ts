@@ -60,13 +60,15 @@ function screenCenterIn(d: OccludeDozer, x: number, y: number, w: number, h: num
 
 /** South and east faces are the camera-facing walls that can cover a street dozer. */
 export function buildingHidesDozer(d: OccludeDozer, b: Building): boolean {
-  const top = standingHeight(b);
-  if (top < 0.65) return false;
   const bw = b.w * b.cellSize;
   const bd = b.d * b.cellSize;
   const southY = b.y + bd;
   const eastX = b.x + bw;
   const along = 1.1;
+  // Most buildings have neither face in the dozer's path. Reject them before scanning their cells.
+  if ((d.x < b.x - along || d.x > eastX + along) && (d.y < b.y - along || d.y > southY + along)) return false;
+  const top = standingHeight(b);
+  if (top < .65) return false;
   const south = d.y < southY - 0.2
     && d.x >= b.x - along
     && d.x <= eastX + along

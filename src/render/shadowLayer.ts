@@ -42,8 +42,11 @@ export class ShadowLayer {
     this.silhouettes.length = this.contacts.length = 0;
   }
 
-  submit(): void {
-    if (this.filter) this.filter.alpha = daylight().opacity;
+  submit(zoom: number): void {
+    if (this.filter) {
+      this.filter.alpha = daylight().opacity;
+      this.filter.resolution = zoom < .95 ? .375 : .5;
+    }
     else this.direct.root.alpha = daylight().opacity;
     this.direct.draw(this.silhouettes);
     this.ao.draw(this.contacts);

@@ -1,6 +1,6 @@
 import { Graphics } from "pixi.js";
 import { FLOOR_Z } from "../game/constants";
-import { gableEndCaps, gableWallVerts, shedWallVerts } from "../structure/roof";
+import { gableEndCaps, gableWallVerts, roofCoverage, shedWallVerts } from "../structure/roof";
 import { awningStyled, facadeTrimPlan, southWindowed } from "../structure/facadeTrim";
 import { cellWorldBox, type Building, type Cell } from "../structure/types";
 import type { WallSpan } from "./buildingSurfaces";
@@ -19,7 +19,7 @@ const STORY_H = FLOOR_Z;
  * One merged wall run. `detail` adds the fine layer the overview LOD strips: regional surface
  * patterns and the procedural trim of `facadeTrimPlan`.
  */
-export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false): void {
+export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false, roofs = true): void {
   if (b.construction.skin === 'glass') {
     drawGlassWallSpan(g, b, span, alpha);
     return;
@@ -34,12 +34,24 @@ export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: nu
     const x = b.x + (span.gx0 + +!south) * cs, y = b.y + (span.gy0 + +south) * cs;
     const x1 = b.x + (span.gx1 + 1) * cs, y1 = b.y + (span.gy1 + 1) * cs;
     const z = span.floor * FLOOR_Z;
-    const band = (lo: number, hi: number, opacity: number) =>
-      drawFaceWindow(g, x, y, x1, y1, z, z + FLOOR_Z, 0, 1, lo, hi, 0x18202e, alpha * opacity);
+    const band = (lo: number, hi: number, opacity: number, u0 = 0, u1 = 1) =>
+      drawFaceWindow(g, x, y, x1, y1, z, z + FLOOR_Z, u0, u1, lo, hi, 0x18202e, alpha * opacity);
     if (span.floor === 0) band(0, .065, .34);
-    if (span.floor === b.floors - 1 && b.roofs.some(r => r.floor === span.floor && r.state === "intact")) {
-      band(.90, 1, .12);
-      band(.955, 1, .26);
+    if (roofs && span.floor === b.floors - 1) {
+      // Keep the cornice shadow only below surviving bays of the roof.
+      const n = (south ? span.gx1 - span.gx0 : span.gy1 - span.gy0) + 1;
+      let start = -1;
+      for (let i = 0; i <= n; i++) {
+        const gx = span.gx0 + (south ? i : 0), gy = span.gy0 + (south ? 0 : i);
+        const covered = i < n && b.roofs.some(r => r.floor === span.floor && r.state === "intact" &&
+          roofCoverage(r).some(t => t.gx === gx && t.gy === gy));
+        if (covered && start < 0) start = i;
+        if (!covered && start >= 0) {
+          band(.90, 1, .12, start / n, i / n);
+          band(.955, 1, .26, start / n, i / n);
+          start = -1;
+        }
+      }
     }
   }
 }
