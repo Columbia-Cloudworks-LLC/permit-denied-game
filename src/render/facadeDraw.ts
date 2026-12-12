@@ -222,6 +222,9 @@ function drawPitchedWall(
   along1: number,
   plane: number,
 ): boolean {
+  // Most tower panels have no pitch. Avoid filtering the entire roof and
+  // copying the building for each individual window run in a cutaway.
+  if (!b.roofs.some(r => r.floor === span.floor && (r.style === "gable" || r.style === "shed"))) return false;
   const cap = gableEndCaps(b, span.floor).find((c) => c.face === span.dir &&
     Math.abs((span.dir === 'south' ? c.a.y : c.a.x) - plane) < .2 &&
     along0 >= (span.dir === 'south' ? c.a.x : c.a.y) - .01 &&

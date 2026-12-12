@@ -18,8 +18,7 @@ function render(id: string, season: SeasonId, quarter = 0, variant = 0, run?: nu
   const p = spawnAsset(id, -size.w / 2, -size.d / 2, quarter * Math.PI / 2, variant, size);
   const g = new Graphics();
   drawCatalogProp(g, Object.freeze(p), season);
-  const colors = g.context.instructions.filter(cmd => cmd.action === "fill" || cmd.action === "stroke")
-    .map(cmd => (cmd.data as { style: { color: number } }).style.color);
+  const colors = g.context.instructions.map(i => i.action === "texture" ? i.data.style : i.data.style.color);
   const { width, height, x, y } = g.getLocalBounds();
   g.destroy({ context: true });
   return { colors, width, height, x, y };

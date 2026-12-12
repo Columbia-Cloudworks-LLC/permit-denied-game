@@ -297,7 +297,10 @@ it('reuses a near building build while the dozer is parked and its fades have la
 /** Compare geometry in paint order, including alpha applied to individual fills. */
 function paintSignature(graphic: Graphics): string {
   return JSON.stringify(graphic.context.instructions.map(instruction => {
-    if (instruction.action === "texture") throw new Error("Unexpected texture in building paint");
+    if (instruction.action === "texture") {
+      const { style, alpha, transform, dx, dy, dw, dh } = instruction.data;
+      return [instruction.action, style, alpha, transform.a, transform.b, transform.c, transform.d, transform.tx, transform.ty, dx, dy, dw, dh];
+    }
     const { style, path, hole } = instruction.data;
     return [instruction.action, style.color, style.alpha, "width" in style && style.width, path.instructions, hole?.instructions];
   }));

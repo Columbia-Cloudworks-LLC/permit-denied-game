@@ -1,3 +1,4 @@
+import { vehiclePanel } from './solidFace';
 import { illuminate, sideLight } from "./lighting";
 import type { Graphics } from 'pixi.js';
 import { ISO_W } from '../game/constants';
@@ -303,7 +304,7 @@ export function drawVehicleAssembly(g: Graphics, v: VehicleState, root: number |
             points[i++] = t.x;
             points[i++] = t.y;
         }
-        g.poly(points).fill(face.color);
+        vehiclePanel(g, points, face.color);
     }
     if (v.debugParts) {
         const d = vehicleDefinition(v.definitionId);
