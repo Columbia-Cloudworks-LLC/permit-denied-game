@@ -3,7 +3,7 @@ import type { Building, Lot } from "../structure/types";
 import { boxBounds, vehicleBoxes } from "../vehicle/world";
 import { buildingOccupy } from "./dressing";
 import { aabbCorners } from "./parcels";
-import { terrainHeightAt } from "./roads";
+import { pointOnRoad, terrainHeightAt } from "./roads";
 import { traversalAt } from "./terrain";
 import type { Town } from "./town";
 
@@ -58,6 +58,9 @@ export function parcelSurvey(town: Town) {
         if (parking && road.id === lot.drivewayId) continue;
         if (overlaps(road, box) && convexOverlap(road.poly, corners)) return false;
       }
+      // Vehicle queries also include the rounded end of each driveway.
+      // A box can miss the square ribbon and still be centred on that cap.
+      if (!parking && pointOnRoad(town.network, box.x + box.w / 2, box.y + box.d / 2)) return false;
       // Reject even a narrow finger of water through the middle of a long object.
       const cell = grid.cell;
       const startX = Math.floor((box.x - grid.ox) / cell), startY = Math.floor((box.y - grid.oy) / cell);

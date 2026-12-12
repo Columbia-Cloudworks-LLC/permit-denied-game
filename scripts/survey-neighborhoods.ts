@@ -18,7 +18,7 @@ import { landings } from "../src/world/parcelSpace";
 import { aabbContainedInPoly } from "../src/world/parcels";
 import { regionalPlacement } from "../src/world/regionalCatalog";
 import { REGIONS } from "../src/world/regions";
-import { aabbOverlapsRoad } from "../src/world/roads";
+import { aabbOverlapsRoad, pointOnRoad } from "../src/world/roads";
 import { traversalAt } from "../src/world/terrain";
 import { createTown } from "../src/world/town";
 
@@ -148,7 +148,7 @@ for (const [i, region] of REGIONS.entries()) {
         if (cars.some(hit)) fail("vehicle");
         if (town.props.some(q => q !== p && hit(q))) fail("prop");
         if (!aabbContainedInPoly(p, lot.boundary)) fail("boundary");
-        if (aabbOverlapsRoad(town.network,x,y,w,d)) fail("road");
+        if (pointOnRoad(town.network, x + w / 2, y + d / 2) || aabbOverlapsRoad(town.network,x,y,w,d)) fail("road");
         if (spawns.some(hit)) fail("spawn");
         if (p.crown && p.crown.girth > Math.min(w, d)) fail("trunk");
         if (RESIDENTIAL_ASSETS.some(def => def.id === id && def.cash)) fail("reward");
