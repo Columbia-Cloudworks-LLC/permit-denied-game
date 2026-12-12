@@ -249,6 +249,14 @@ function applyDozerImpulse(d: Dozer, nx: number, ny: number, depth: number, boun
   return impact;
 }
 
+/** Circle contact for round props. The broad phase still uses the parcel bounds. */
+export function resolveRoundSolid(d: Dozer, cx: number, cy: number, radius: number): number {
+  const dx = d.x - cx, dy = d.y - cy;
+  const distance = Math.hypot(dx, dy), depth = DOZER.radius + radius - distance;
+  if (depth <= 0) return 0;
+  return applyDozerImpulse(d, distance ? dx / distance : 1, distance ? dy / distance : 0, depth, .05);
+}
+
 export function resolveCircleSolid(
   d: Dozer,
   x: number,

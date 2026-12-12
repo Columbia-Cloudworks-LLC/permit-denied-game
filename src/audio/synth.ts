@@ -1,3 +1,4 @@
+import type { WorldEvent } from "../structure/types";
 import type { WeatherDetail, WeatherKind } from "../world/season";
 
 /**
@@ -13,6 +14,8 @@ const CUES = {
   hiss: { cooldown: 0.22, ring: 0.5 },
   crunch: { cooldown: 0.14, ring: 0.22 },
   snap: { cooldown: 0.1, ring: 0.12 },
+  yard: { cooldown: .085, ring: .14 },
+  splash: { cooldown: .32, ring: .74 },
 } as const;
 export type MachineCue = keyof typeof CUES;
 /** Machine voices allowed to ring at once; a collapsing plant room asks for dozens in one step. */
@@ -214,6 +217,21 @@ export class AudioBus {
 
   private machineCue(cue: MachineCue): boolean {
     return !!this.ctx && !!this.master && !this.muted && this.machineGate.admit(cue, this.ctx.currentTime);
+  }
+
+  /** Limit a whole run of breaking boards to a short rattle. The pool starts
+   * with a hollow thump, then a brighter spray over a low breaking wave. */
+  yardBreak(cue: WorldEvent["yardCue"]): void {
+    if (!cue || !this.machineCue(cue === "splash" ? "splash" : "yard")) return;
+    if (cue === "splash") {
+      this.blip(112, .16, .12, "sine");
+      this.noiseBurst(.72, .24, 580);
+      this.noiseBurst(.38, .13, 3450);
+    } else if (cue === "glass") {
+      this.blip(2290, .12, .054, "triangle");
+      this.noiseBurst(.12, .12, 7900);
+    } else if (cue === "wood") this.breakMat(.48);
+    else this.clatter(.76, cue);
   }
 
   /** Pressurised refrigerant venting: a bright hiss that falls away as the line empties. */

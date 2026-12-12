@@ -4,6 +4,7 @@ import { boxBounds, vehicleBoxes } from '../vehicle/world';
 import { Resubmission } from './resubmission';
 import { bayBuildings, type YardBay } from '../world/yardCatalog';
 import type { YardPanel } from '../render/yardPanel';
+import { propertyStudy } from "../world/household";
 import { defaultDebugView } from "../debug/view";
 import {
   createDebugBridge,
@@ -462,6 +463,7 @@ class Game {
       weatherDetail: this.rules.weatherDetail,
       weather: this.rules.weather,
       regional: this.placement,
+      study: this.rules.kind === "sandbox" ? propertyStudy(window.location.search) : undefined,
     });
     const ranch = this.rules.demo || this.rules.ranchFocus
       ? this.town.buildings.find((b) => b.archetypeId === (this.rules.demo ?? "ranch"))
@@ -771,7 +773,7 @@ class Game {
 
   private wreckCount(police = false): number {
     let n = 0;
-    for (const v of this.town.vehicles) if (v.status === "wreck" && (!police || v.traffic?.role === "police")) n++;
+    for (const v of this.town.vehicles) if (!v.residential && v.status === "wreck" && (!police || v.traffic?.role === "police")) n++;
     return n;
   }
 
@@ -1321,6 +1323,7 @@ class Game {
       this.audio.fireball(e.mag);
     },
     spark: (e) => this.audio.clatter(e.mag * 0.6, "metal"),
+    snap: (e) => this.audio.yardBreak(e.yardCue),
     "machine-break": (e) => {
       if (e.fx === "refrigerant") this.audio.refrigerantHiss(e.mag);
       else if (e.fx === "soot") this.audio.ductCrunch(e.mag);

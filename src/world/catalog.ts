@@ -1,5 +1,6 @@
 import { CONTENT_ASSETS } from "./contents";
 import { SERVICE_YARD_ASSETS } from "./serviceYardAssets";
+import { RESIDENTIAL_ASSETS } from "./residentialAssets";
 import { CAMPAIGN_LEVEL_IDS, type CampaignLevelId } from "../game/campaign";
 import { BLACKOUT, type FireballKind } from "../game/constants";
 import type { CampaignPlacement } from "./campaignPlacement";
@@ -664,6 +665,7 @@ const ISLAND_ASSETS: readonly AssetDef[] = [
 export const ASSET_CATALOG: readonly AssetDef[] = [
   ...CONTENT_ASSETS,
   ...SERVICE_YARD_ASSETS,
+  ...RESIDENTIAL_ASSETS,
   asset({
     id: 'loading-dock-bumpers', family: 'commercial', tags: ['commercial', 'utility'],
     footprint: { w: 1.8, d: .28, h: .62 }, collision: { w: 1.8, d: .28 },

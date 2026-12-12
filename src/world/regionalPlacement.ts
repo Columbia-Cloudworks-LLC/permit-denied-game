@@ -44,6 +44,7 @@ export interface RegionalLayout {
  * never needs the 63-region manifest on ordinary links.
  */
 export interface RegionalPlacement {
+  regionId?: string;
   flavor: Pick<RegionalFlavor, 'boosts' | 'signatures'>;
   archetype: Pick<CountyArchetype, 'boosts' | 'signatures'>;
   /** Boosts for this one region, on top of its flavor's (`REGION_BOOSTS`). */

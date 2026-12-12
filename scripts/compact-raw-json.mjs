@@ -1,3 +1,4 @@
+import { packKeys } from "./content-keys.mjs";
 import { readFile } from "node:fs/promises";
 
 /** Authored content that ships as raw JSON text: building packages and regional landmark packages. */
@@ -38,7 +39,11 @@ export function compactRawJson() {
     async load(id) {
       const file = rawContentJsonPath(id);
       if (!file) return null;
-      return `export default ${JSON.stringify(compactJsonText(await readFile(file, "utf8")))}`;
+      const text = compactJsonText(await readFile(file, "utf8"));
+      const packed = packKeys(text);
+      // Small shared definitions cost more to unpack than they save.
+      if (packed.length + 32 >= text.length) return `export default ${JSON.stringify(text)}`;
+      return `import { expandKeys } from "/scripts/content-keys.mjs"; export default expandKeys(${JSON.stringify(packed)})`;
     },
   };
 }

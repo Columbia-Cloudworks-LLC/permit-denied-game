@@ -233,6 +233,7 @@ export interface InteriorFixture {
 }
 
 export interface Building {
+  gardenTrim?: { number: number; flowers: boolean; timber: boolean; winter: boolean; bloom: number };
   /** The grid is down here: windows draw unlit. Setting it must bump `visualRevision`. */
   powerOut?: boolean;
   silos?: import('./silos').SiloState[];
@@ -343,7 +344,8 @@ export interface CollapsedSite {
 export type DebrisLayer = "remnant" | "fragment";
 export type DebrisShape = "chunk" | "beam" | "panel";
 /** `log`, `leaf` and `fruit` are what a felled tree leaves (`sim/trees.ts`). */
-export type DebrisSkin = "default" | "roofing" | "log" | "leaf" | "fruit";
+export type DebrisSkin = "default" | "roofing" | "log" | "leaf" | "fruit"
+  | "ladder" | "toolbox" | "wire" | "boards" | "pickets" | "rails" | "float" | "mat" | "parasol";
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
@@ -449,6 +451,13 @@ export interface TreeMotion {
 }
 
 export interface Prop {
+  worn?: boolean;
+  /** Extra household dressing earns no cash, including reused catalog assets. */
+  residential?: boolean;
+  /** A braced terminal gate. Sign points from hinges toward the latch along local X. */
+  gate?: -1 | 1;
+  /** The lot planner has already rotated w and d into world axes. */
+  parcelAligned?: boolean;
   lotId: string | null;
   id: number;
   assetId: string;
@@ -472,6 +481,7 @@ export interface Prop {
   vy: number;
   omega: number;
   tree?: TreeMotion;
+  crown?: import("../world/residentialTrees").ResidentialCrown;
 }
 
 export type LotSide = 1 | -1;
@@ -490,6 +500,8 @@ export interface LotSetbacks {
 }
 
 export interface Lot {
+  household?: import("../world/household").Household;
+  access?: import("../world/residentialAccess").ResidentialAccess;
   id: string;
   x: number;
   y: number;
@@ -518,8 +530,10 @@ export interface Lot {
 }
 
 export interface GroundPatch {
+  underDrive?: boolean;
   /** Paint in the parcel frame, independent of the axis-aligned cover bounds. */
-  parcel?: { heading: number; family: boolean };
+  parcel?: { heading: number; family: boolean; care?: "tidy" | "usual" | "rough" };
+  finish?: "deck" | "patio" | "grit" | "oil" | "mat";
   x: number;
   y: number;
   w: number;
@@ -579,6 +593,8 @@ export interface WorldEvent {
   mag: number;
   material?: Material;
   cash?: number;
+  /** Material or water cue from a snapped residential prop. */
+  yardCue?: Material | "splash";
   /** The cash is scrap from a wrecked machine and pops up labelled as this kind. */
   salvage?: SalvageKind;
   /** Which burst and sound a `machine-break` plays. */

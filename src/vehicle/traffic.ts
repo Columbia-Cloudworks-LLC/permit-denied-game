@@ -12,7 +12,7 @@ import { traversalAt } from '../world/terrain';
 import type { Town } from '../world/town';
 import { dozerSpeed, type Dozer } from './dozer';
 import { vehicleDefinition } from './definitions';
-import { countVehicleHit, createVehicle } from './runtime';
+import { countVehicleHit, createVehicle, onDriveway } from './runtime';
 import type { TrafficAgent, TrafficPost, TrafficRole, VehicleState } from './types';
 
 /**
@@ -423,8 +423,10 @@ function newAgent(role: TrafficRole, exitLane: string, cruise: number): TrafficA
   };
 }
 
-function spotClear(town: Town, x: number, y: number, radius: number): boolean {
-  return !town.vehicles.some(v => Math.hypot(v.x - x, v.y - y) < radius);
+// Intact driveway cars are off-road. They cannot reserve a lane spawn or occupy the
+// approach to an exit. Once struck, they can obstruct traffic like any other car.
+function spotClear(town: Town, x: number, y: number, radius: number, onLane = false): boolean {
+  return !town.vehicles.some(v => !(onLane && onDriveway(v)) && Math.hypot(v.x - x, v.y - y) < radius);
 }
 
 /** Place a vehicle on a lane at point `at`, heading along it. */
@@ -432,7 +434,7 @@ function placeOnLane(town: Town, state: TrafficState, id: string, role: TrafficR
   const pts = lanePoints(town.network, laneId);
   if (pts.length < 3) return null;
   const i = clamp(at, 0, pts.length - 2), p = pts[i]!, q = pts[i + 1]!;
-  if (!spotClear(town, p.x, p.y, 4)) return null;
+  if (!spotClear(town, p.x, p.y, 4, true)) return null;
   const heading = Math.atan2(q.y - p.y, q.x - p.x);
   const v = createVehicle(id, p.x, p.y, heading, state.rng.int(0, 1));
   const lane = indexNetwork(town.network).laneById.get(laneId)!;
@@ -464,6 +466,7 @@ function spawnAtEdge(town: Town, state: TrafficState, dozer: Dozer, role: Traffi
     if (Math.hypot(e.x - dozer.x, e.y - dozer.y) < 16) continue;
     // Nobody at the entrance or on the last stretch of the way out, so a new arrival never meets a leaving car nose to nose.
     if (town.vehicles.some(o => {
+      if (onDriveway(o)) return false;
       const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy);
       return d < 6 || (d < EXIT_CLEAR && dx * Math.cos(o.heading) + dy * Math.sin(o.heading) > 0.85 * d);
     })) continue;
