@@ -20,15 +20,15 @@ export function glazing(b: Building, face: WallFace, floor: number, bay: number,
   const row = Math.floor(bay / (office ? 4 : 2));
   const room = Math.sin(phase + floor * 4.37 + row * 2.31);
   const blind = industrial || retail || room < .61 ? 0 : room > .92 ? .43 : .23;
-  const reflect = .18 + .36 * height + .105 * sky + .072 * room + (retail ? .09 : 0);
+  const reflect = .095 + .32 * height + .115 * sky + .075 * room + (retail ? .09 : 0);
   const inside = room < -.79 ? 0x172736 : industrial ? 0x354441 : office ? 0x23384e : 0x303d49;
   const blue = mixHex(inside, south ? 0x89b5cf : 0x9fd0dd, reflect);
   // Break the warm band into groups. At grazing incidence even an empty
   // office reflects the sun, while the opposite face still reads as sky.
   const beam = Math.max(0, Math.min(1, facing * 2.7)) * sun.direct;
-  const amber = beam * sun.warmth * (.14 + reveal * reveal * (.42 + .46 * height));
-  const base = mixHex(blue, 0xffbe65, Math.min(.9, amber));
-  const glint = mixHex(0xcbe9f5, 0xffebaa, Math.min(1, beam * sun.warmth * 1.6));
+  const amber = beam * sun.warmth * (.038 + reveal ** 4 * (.34 + .62 * height));
+  const base = mixHex(blue, 0xffab43, Math.min(.91, amber));
+  const glint = mixHex(0xbde2f6, 0xffecae, Math.min(1, amber * 2.5));
   return { base, glint, blind };
 }
 

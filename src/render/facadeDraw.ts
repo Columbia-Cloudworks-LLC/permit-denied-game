@@ -37,7 +37,23 @@ export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: nu
     const z = span.floor * FLOOR_Z;
     const band = (lo: number, hi: number, opacity: number, u0 = 0, u1 = 1) =>
       drawFaceWindow(g, x, y, x1, y1, z, z + FLOOR_Z, u0, u1, lo, hi, 0x18202e, alpha * opacity);
-    if (span.floor === 0) band(0, .065, .34);
+    if (span.floor === 0) {
+      band(0, .065, .34);
+      // Shade concave returns only where the adjacent wall is still standing.
+      const returns = (gx: number, gy: number) => {
+        const cell = b.grid[0]?.[gx]?.[gy];
+        return cell?.state === "intact" || cell?.state === "cracked";
+      };
+      const length = (south ? span.gx1 - span.gx0 : span.gy1 - span.gy0) + 1;
+      for (const start of [true, false]) {
+        const gx = south ? (start ? span.gx0 - 1 : span.gx1 + 1) : span.gx0 + 1;
+        const gy = south ? span.gy0 + 1 : (start ? span.gy0 - 1 : span.gy1 + 1);
+        if (!returns(gx, gy)) continue;
+        const u = .21 / length;
+        band(0, 1, .12, start ? 0 : 1 - u, start ? u : 1);
+        band(0, 1, .17, start ? 0 : 1 - u * .4, start ? u * .4 : 1);
+      }
+    }
     if (roofs && span.floor === b.floors - 1) {
       // Keep the cornice shadow only below surviving bays of the roof.
       const n = (south ? span.gx1 - span.gx0 : span.gy1 - span.gy0) + 1;

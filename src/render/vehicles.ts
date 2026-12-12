@@ -17,7 +17,7 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
   const sun = daylight();
   const facing = Math.max(0, Math.cos(h) * sun.x + Math.sin(h) * sun.y);
   const flash = Math.min(1, facing * sun.direct);
-  const steel = mixHex(0x98afbd, sun.highlight, flash);
+  const steel = mixHex(0x8da4b8, sun.highlight, flash * .56);
   const bladeZ = d.bladeDown ? 0.04 : 0.32;
   const reach = DOZER.bladeReach - 0.08 + (d.bladeDown ? 0.04 : 0);
 
@@ -89,7 +89,7 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
       const t = i / 2;
       const yaw = h + t * 0.38;
       const p = headingOffset(d.x, d.y, h, reach + Math.abs(t) * 0.14, t * DOZER.bladeHalf * 0.9);
-      drawOrientedIsoBox(g, p.x, p.y, yaw, 0.2, DOZER.bladeHalf * 0.46, zAt(p, bladeZ), 0.58, steel, 0x414b5b, mixHex(0x9ca7ac, steel, .45), 1);
+      drawOrientedIsoBox(g, p.x, p.y, yaw, 0.2, DOZER.bladeHalf * 0.46, zAt(p, bladeZ), 0.58, steel, 0x414b5b, mixHex(0x788791, steel, .74), 1);
     }
     const lip = headingOffset(d.x, d.y, h, reach + 0.06, 0);
     drawOrientedIsoBox(g, lip.x, lip.y, h, 0.08, DOZER.bladeHalf * 1.72, zAt(lip, bladeZ + 0.5), 0.1, mixHex(0xcbd6de, sun.highlight, flash), 0x525960, steel, 1);

@@ -127,8 +127,8 @@ function drawWindowTrim(pen: FacePen, b: Building, plan: FacadeTrimPlan, cell: C
   // Glass sits behind the lintel. Keep the sky stripe off broken and unpowered panes.
   rect(pen, u0, u1, v1 - .085, v1, 0x111c29, .53);
   if (cell.state === "intact" && !b.powerOut && !(pen.side === "south" && b.theme === "colonial")) {
-    const lower = pane.blind ? v1 - (v1 - v0) * pane.blind : v1 - .19;
-    rect(pen, u0 + .03, u1 - .03, lower, v1 - .075, pane.blind ? 0xdac9aa : pane.glint, pane.blind ? .63 : .37);
+    const lower = pane.blind ? v1 - (v1 - v0) * pane.blind : v1 - .175;
+    rect(pen, u0 + .03, u1 - .03, lower, v1 - .075, pane.blind ? 0xdac9aa : pane.glint, pane.blind ? .58 : .32);
     if (b.floors < 5) {
       rect(pen, u0, u0 + .048, v0, v1, sun.shade, .48);
       rect(pen, u0 + .04, u1, v0, v0 + .026, pane.glint, .52);
