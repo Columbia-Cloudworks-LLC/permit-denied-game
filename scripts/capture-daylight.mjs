@@ -121,7 +121,7 @@ try {
       if(drive)await page.keyboard.down("w");
       else await page.evaluate(()=>window.advance(0));
       const frames=[];
-      for(let i=0;i<(drive?32:64);i++){
+      for(let i=0;i<(drive?32:96);i++){
         const record=await page.evaluate(({drive,i})=>{
           const {dozer:d,renderer:r,town}=window.game;
           let state;
