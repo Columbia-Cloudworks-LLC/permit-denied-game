@@ -58,8 +58,12 @@ export function breeze(town: Town, time: number): Wind {
 }
 
 function fans(g: Graphics, box: Box, f: RooftopFixture, z: number, t: number, alpha: number): void {
-  let phase = (f.seed & 255) + t * (3.8 + (f.seed % 27) * .09);
+  // Adjacent rotors share a motor speed but drift slightly out of phase.
+  const speed = 3.8 + (f.seed % 27) * .09;
+  let rotor = 0;
   eachFan(f, (u, v, ru, rv, h) => {
+    const phase = (f.seed & 255) + rotor * 1.84 + t * speed * (1 + .035 * Math.sin(rotor * 2 + f.seed));
+    rotor++;
     const c = worldToScreen(box.x + u * box.w, box.y + v * box.d, z + h + .019);
     // Project the swept tips onto the horizontal fan guard. Leave its hub uncovered.
     const rx = ru * box.w, ry = rv * box.d;
@@ -72,9 +76,8 @@ function fans(g: Graphics, box: Box, f: RooftopFixture, z: number, t: number, al
         .lineTo(c.x + .84 * dx + .35 * tx, c.y + .84 * dy + .35 * ty)
         .lineTo(c.x + .22 * dx + .14 * tx, c.y + .22 * dy + .14 * ty).closePath();
     }
-    phase += 1.84;
   });
-  g.fill({ color: 0xb4c1bd, alpha: alpha * .67 });
+  g.fill({ color: 0xb4c1bd, alpha: alpha * .75 });
 }
 
 /** Signal pennants, pegged to the mast just below its red cap. */
@@ -118,17 +121,20 @@ function sprinkler(g: Graphics, bed: Prop, b: Building, t: number, wind: Wind): 
     let px = foot.x, py = foot.y;
     for (let i = 0; i < 10; i++) {
       const q = (i + (t * 17 + 2 + jet * 1.2) % 1) * .1;
+      // The nozzle turns before the water already in flight. Gusts carry
+      // the fine end of each jet farther than the solid stream at the head.
       const swing = Math.sin((t - q * .56) * 2) * .78 + jet * .23;
+      const drift = q * q * .27 * wind.strength;
       const r = q * (1.96 - Math.abs(jet) * .4);
       const out = sign * r * Math.cos(swing), side = r * Math.sin(swing);
-      const p = worldToScreen(x + (along ? side : out) + wind.x * q * q * .18,
-        y + (along ? out : side) + wind.y * q * q * .18, .16 * (1 - q) + q * (1 - q) * (4.6 - Math.abs(jet)));
+      const p = worldToScreen(x + (along ? side : out) + wind.x * drift,
+        y + (along ? out : side) + wind.y * drift, .16 * (1 - q) + q * (1 - q) * (4.6 - Math.abs(jet)));
       const dash = i < 4 ? 1 : .42;
       g.moveTo(p.x, p.y).lineTo(p.x + dash * (px - p.x), p.y + dash * (py - p.y));
       px = p.x; py = p.y;
     }
   }
-  g.stroke({ color: 0xd3f6ff, alpha: .79, width: 1.08, cap: "round" });
+  g.stroke({ color: 0xd3f6ff, alpha: .83, width: 1.18, cap: "round" });
 }
 
 function birds(g: Graphics, flock: Flock, t: number, x: number, y: number, z: number): void {
@@ -353,7 +359,11 @@ export class AmbientActivity {
     const t = this.time;
     for (let i = this.flocks.length - 1; i >= 0; i--) {
       const f = this.flocks[i], { b, fixture } = f;
-      const disturbed = b.visualRevision !== f.revision || b.retired || fixture.state !== "mounted" ||
+      // A neighbouring demolition can dislodge a perched flock even if
+      // its own roof is untouched. Only inspect the bounded live FX pool.
+      const nearby = t < f.lift && frame.particles.items.some(p => p.alive &&
+        (p.kind === "dust" || p.kind === "spark") && (p.x - f.x) ** 2 + (p.y - f.y) ** 2 < 49);
+      const disturbed = nearby || b.visualRevision !== f.revision || b.retired || fixture.state !== "mounted" ||
         b.coreCollapse && b.coreCollapse.phase !== "standing" ||
         frame.showPlayer && Math.hypot(frame.dozer.x - f.x, frame.dozer.y - f.y) < 5.5;
       if (disturbed) f.lift = Math.min(t, f.lift);

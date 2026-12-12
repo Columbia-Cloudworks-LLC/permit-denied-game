@@ -37,7 +37,7 @@ function block() {
     renderer.root.destroy({ children: true, context: true });
     renderer.hudOverlay.destroy({ children: true, context: true });
   };
-  return { town, tower, house, bed, renderer, draw, dispose, ambient: renderer.ambient };
+  return { town, tower, house, bed, renderer, particles, draw, dispose, ambient: renderer.ambient };
 }
 
 function fxPaint(renderer: WorldRenderer) {
@@ -175,4 +175,21 @@ describe("ambient activity", () => {
       expect(ambient["flocks"]).toHaveLength(0);
     } finally { dispose(); }
   });
+});
+
+it("lifts the birds for nearby dust without damaging their roof or retaining a departed flock", () => {
+  const { particles, ambient, draw, dispose } = block();
+  try {
+    draw();
+    const flock = ambient["flocks"][0]!;
+    const lift = flock.lift;
+    Object.assign(particles.items[0]!, { kind:"dust", x:flock.x+10, y:flock.y, z:0, alive:true, size:1, life:1, maxLife:1 });
+    draw();
+    expect(flock.lift).toBe(lift);
+    particles.items[0]!.x = flock.x + 3;
+    draw();
+    expect(flock.lift).toBeLessThan(lift);
+    draw(7.1);
+    expect(ambient["flocks"]).not.toContain(flock);
+  } finally { dispose(); }
 });
