@@ -41,6 +41,7 @@ export interface GroundTone {
   arid: boolean;
   /** A tropical island: emerald ground cover, the red volcanic soil where it is bare, coral sand and turquoise shallows. */
   island: boolean;
+  lush?: boolean;
   soil: SoilProfile;
   key: string;
 }
@@ -48,7 +49,8 @@ export interface GroundTone {
 export function groundTone(town: { frozen: boolean; climate: Pick<ClimateEnvelope, "landscape" | "soil"> }): GroundTone {
   const arid = aridLandscape(town.climate);
   const island = town.climate.landscape === "tropical-island";
-  return { frozen: town.frozen, arid, island, soil: SOILS[town.climate.soil], key: `${town.frozen ? "ice" : "open"}:${arid ? "arid" : island ? "island" : "green"}:${town.climate.soil}` };
+  const lush = town.climate.landscape === "forest" || town.climate.landscape === "subtropical";
+  return { frozen: town.frozen, arid, island, lush, soil: SOILS[town.climate.soil], key: `${town.frozen ? "ice" : "open"}:${arid ? "arid" : island ? "island" : lush ? "lush" : "green"}:${town.climate.soil}` };
 }
 
 /** A tropical island's ground: what the terrain wash and the lot covers share. */

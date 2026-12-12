@@ -13,7 +13,8 @@ import { drawDebugOverlay } from "./debugOverlay";
 import { Container, Graphics, Text } from "pixi.js";
 import { emptyGrassGrid, TERRAIN_GEN_VERSION } from "../world/terrain";
 import { drawForestGarnish, drawForestMass, planForestGarnish, planForestMasses, type ForestGarnish, type ForestMass } from "./forestCanopy";
-import { buildTerrainChunks, chunkCount, ensureTerrainAtlas, terrainAtlasRevision } from "./terrainTiles";
+import { chunkCount, paintTerrainSkirt } from "./terrainTiles";
+import { paintLandscape } from "./landscape";
 import { DOZER, FLOOR_Z, ISO_Z } from "../game/constants";
 import { depthKey, screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
 import type { ParticlePool } from "../fx/particles";
@@ -119,6 +120,8 @@ export class WorldRenderer {
   private yardLabels: Text[] = [];
   private yardLabelKey = "";
   private readonly terrainLayer = new Container();
+  private glints?: Graphics;
+  private waveTime = 0;
   private readonly ground = new Graphics();
   private readonly sites = new Graphics();
   private readonly marks = new MarkLayer();
@@ -375,16 +378,24 @@ export class WorldRenderer {
   /** Terrain atlas chunks and forest garnish plan. */
   private passTerrain(frame: RenderFrame): void {
     const { town, view } = frame;
-    void ensureTerrainAtlas();
-    const tKey = `${view.terrain}:${TERRAIN_GEN_VERSION}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.stampRevision}:${terrainAtlasRevision()}:${frame.condition}:${town.look}:${frame.tone.key}`;
+    const tKey = `${view.terrain}:${TERRAIN_GEN_VERSION}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.stampRevision}:${town.seed}:${frame.condition}:${town.look}:${frame.tone.key}`;
     if (tKey !== this.terrainKey) {
       this.terrainLayer.visible = view.terrain;
-      if (view.terrain) buildTerrainChunks(this.terrainLayer, frame.surface, undefined, frame.condition, town.look, frame.tone);
-      else this.terrainLayer.removeChildren();
+      for (const child of this.terrainLayer.removeChildren()) child.destroy({ children: true });
+      this.glints = undefined;
+      if (view.terrain) {
+        paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
+        this.glints = paintLandscape(this.terrainLayer, frame.surface, frame.condition, town.look, frame.tone, town.ground, town.campaignLevel === "city-downtown" || !!town.cityDecor);
+      }
       this.terrainKey = tKey;
       frame.groundRebuilds++;
     }
     this.terrainLayer.visible = view.terrain;
+    if (this.glints) {
+      this.waveTime += frame.dt;
+      this.glints.alpha = 0.32 + 0.24 * Math.sin(this.waveTime * 1.8);
+      this.glints.x = 2 * Math.sin(this.waveTime);
+    }
     const garnishKey = `${town.look}:${town.seed}:${town.biome.id}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.stampRevision}`;
     if (garnishKey !== this.garnishKey) {
       this.garnish = planForestGarnish(frame.surface, town.biome, town.seed, town.look);

@@ -153,7 +153,9 @@ Overlay precedence, later wins:
 6. Driveway / parking patches
 7. Road mesh
 
-Autotiles load `/terrain/ground.json` (atlas PNG + TexturePacker hash frames) into chunked Pixi meshes (`SURFACE_CHUNK = 16`). Camera pan does not rebuild tiles. The old 6.2-unit world-fill checker is gone.
+The playfield uses a single isometric quad with a CPU-painted RGBA texture (`src/render/landscape.ts`). It samples the simulation grid at 4–7 texels per cell, capped at 2048 per axis (16 MiB of RGBA data). The renderer rebuilds it on terrain invalidation, including a bridge stamp change, and frees the texture and buffers on replacement. Panning and zooming reuse it. The terrain counters still report logical grid chunks and cells. The atlas tooling remains available for tile fixtures.
+
+World coordinates drive broad color variation, grain, and sub-cell boundary offsets. Two distance sweeps give water its shallow rim and deeper center. Wet banks are visual only. Ice follows the town freeze flag. One graphics layer moves and fades glints together. Sparse flat plants, stones and reeds sit below roads, lots and damage marks. Additional tree boughs use the existing drawing pose and fall pivot, leaving catalog mass and salvage unchanged.
 
 Density budgets live in `DRESSING`: per-lot caps and per-district maxima (`classic` / `d10` / `d30` / `d100`). New debris uses the existing distance-prioritized cleanup; broken props leave the collision hash.
 
@@ -235,4 +237,4 @@ Road finish follows short mesh ribbons before lane markings. Clipped shoulder pi
 
 Use catalog render boxes for small fittings that should move and break with a prop. Crown boxes follow the tree tilt and winter branch substitution. Roof courses use intact, unsagged planes at detail zoom. Deck drains use the existing clipped strip painter. Neither adds independent bodies or salvage.
 
-After a production build, run `node scripts/capture-environment.mjs` for 1080p spawn views at 1x and 1.8x. The optional filename filter (for example `FL4`) selects a subset. Compare the same filenames under `artifacts/environment/` across builds and check the reported climate, season and weather. Traffic and airborne effects can move between captures.
+After a production build, run `node scripts/capture-environment.mjs` for 1080p spawn views at 1x and 1.8x. Use `CAPTURE_OUT=artifacts/before` and `CAPTURE_OUT=artifacts/after` to retain both sets. The forest and pond detail views move the dozer to a deterministic feature point. The optional filename filter (for example `FL4`) selects a subset. Compare the same filenames under `artifacts/environment/` across builds and check the reported climate, season and weather. Traffic and airborne effects can move between captures.

@@ -313,7 +313,7 @@ function paintIslandWash(parent: Container, grid: SurfaceGrid, soil: number): vo
   parent.addChild(g);
 }
 
-function paintTerrainSkirt(parent: Container, grid: SurfaceGrid, arid?: GroundTone): void {
+export function paintTerrainSkirt(parent: Container, grid: SurfaceGrid, arid?: GroundTone): void {
   const g = new Graphics();
   const pad = 8;
   const x0 = grid.ox - pad;

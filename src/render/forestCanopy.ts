@@ -208,16 +208,19 @@ function drawOak(g: Graphics, tree: ForestGarnish, mul: number, alpha: number): 
   const trunk = tone(OAK_TRUNK, tree.tint);
   if (tree.form === "interior") {
     drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 1.72 * s, 1.55 * s, 0.85 * s, 1.15 * s, fol.t, fol.l, fol.r, alpha);
-    const top = headingOffset(tree.x, tree.y, tree.heading, 0.12 * s, 0.08 * s);
-    drawOrientedIsoBox(g, top.x, top.y, tree.heading + 0.2, 1.05 * s, 0.92 * s, 1.55 * s, 0.72 * s, crown.t, crown.l, crown.r, alpha);
+    const top = headingOffset(tree.x, tree.y, tree.heading, (tree.seed % 2 ? 0.32 : -0.24) * s, 0.15 * s);
+    drawOrientedIsoBox(g, top.x, top.y, tree.heading + 0.2, 1.05 * s, 0.92 * s, 1.55 * s, (0.54 + (tree.seed >>> 0) % 7 * 0.06) * s, crown.t, crown.l, crown.r, alpha);
     drawBlossom(g, tree, s, alpha);
     return;
   }
   drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.4 * s, 0.4 * s, 0, 1.45 * s, trunk.t, trunk.l, trunk.r, alpha);
   drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 1.48 * s, 1.32 * s, 1.12 * s, 1.15 * s, fol.t, fol.l, fol.r, alpha);
-  const side = headingOffset(tree.x, tree.y, tree.heading, 0.28 * s, 0.18 * s);
+  const lean = tree.seed % 2 ? 1 : -1;
+  const side = headingOffset(tree.x, tree.y, tree.heading, lean * 0.61 * s, 0.31 * s);
+  const low = headingOffset(tree.x, tree.y, tree.heading, -lean * 0.64 * s, -0.32 * s);
+  drawOrientedIsoBox(g, low.x, low.y, tree.heading + 0.28, 0.72 * s, 0.67 * s, 1.03 * s, 0.74 * s, shade(fol.t, 0.81), shade(fol.l, 0.72), fol.r, alpha);
   drawOrientedIsoBox(g, side.x, side.y, tree.heading - 0.35, 0.95 * s, 0.88 * s, 1.35 * s, 0.82 * s, shade(fol.t, 0.92), fol.l, fol.r, alpha);
-  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading + 0.15, 0.88 * s, 0.78 * s, 1.95 * s, 0.7 * s, crown.t, crown.l, crown.r, alpha);
+  drawOrientedIsoBox(g, tree.x + lean * 0.18 * s, tree.y, tree.heading + 0.15, 0.88 * s, 0.78 * s, 1.95 * s, (0.52 + (tree.seed >>> 0) % 5 * 0.1) * s, crown.t, crown.l, crown.r, alpha);
   drawBlossom(g, tree, s, alpha);
 }
 
@@ -243,18 +246,21 @@ function drawPine(g: Graphics, tree: ForestGarnish, mul: number, alpha: number):
   const fol = PINE_FOL[tree.tint]!;
   const needle = PINE_NEEDLE[tree.tint]!;
   const trunk = tone(PINE_TRUNK, tree.tint);
+  const height = 0.83 + (tree.seed >>> 0) % 11 * 0.035;
+  const offset = headingOffset(tree.x, tree.y, tree.heading, (height - 1) * s, 0.1 * s);
   if (tree.form === "interior") {
-    drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 1.35 * s, 1.35 * s, 0.7 * s, 1.05 * s, fol.t, fol.l, fol.r, alpha);
-    drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.85 * s, 0.85 * s, 1.45 * s, 0.95 * s, needle.t, needle.l, needle.r, alpha);
+    drawOrientedIsoBox(g, tree.x, tree.y, tree.heading + height, 1.43 * s, 1.17 * s, 0.7 * s, 0.95 * s, fol.t, fol.l, fol.r, alpha);
+    drawOrientedIsoBox(g, offset.x, offset.y, tree.heading + height, 0.83 * s, 0.72 * s, 1.39 * s, height * s, needle.t, needle.l, needle.r, alpha);
+    if (height > 1) drawOrientedIsoBox(g, offset.x, offset.y, tree.heading, 0.39 * s, 0.36 * s, (1.22 + height) * s, 0.55 * s, needle.t, fol.l, fol.r, alpha);
     return;
   }
   drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.3 * s, 0.3 * s, 0, 1.7 * s, trunk.t, trunk.l, trunk.r, alpha);
-  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 1.38 * s, 1.38 * s, 0.72 * s, 0.88 * s, fol.t, fol.l, fol.r, alpha);
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading + 0.48, 1.58 * s, 1.29 * s, 0.72 * s, 0.88 * s, fol.t, fol.l, fol.r, alpha);
   drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 1.02 * s, 1.02 * s, 1.42 * s, 0.82 * s, needle.t, needle.l, needle.r, alpha);
-  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.68 * s, 0.68 * s, 2.05 * s, 0.78 * s, fol.t, fol.l, fol.r, alpha);
-  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.4 * s, 0.4 * s, 2.55 * s, 0.55 * s, needle.t, needle.l, needle.r, alpha);
+  drawOrientedIsoBox(g, tree.x, tree.y, tree.heading - 0.35, 0.73 * s, 0.68 * s, 2.05 * s, 0.78 * s, fol.t, fol.l, fol.r, alpha);
+  drawOrientedIsoBox(g, offset.x, offset.y, tree.heading, 0.4 * s, 0.4 * s, 2.55 * s, (height - 0.4) * s, needle.t, needle.l, needle.r, alpha);
   if (tree.phenology === "winter") {
-    drawOrientedIsoBox(g, tree.x, tree.y, tree.heading, 0.28 * s, 0.28 * s, 2.95 * s, 0.16 * s, 0xe4eef4, 0xb7c6d0, 0xd0dce6, alpha);
+    drawOrientedIsoBox(g, offset.x, offset.y, tree.heading, 0.28 * s, 0.28 * s, (1.99 + height) * s, 0.16 * s, 0xe4eef4, 0xb7c6d0, 0xd0dce6, alpha);
   }
 }
 
