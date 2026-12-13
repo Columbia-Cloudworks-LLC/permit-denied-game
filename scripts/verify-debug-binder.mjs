@@ -175,6 +175,7 @@ try {
     await mobile.locator('#debug-close').click(); await mobile.getByRole('button', {name:'Debug', exact:true}).filter({visible:true}).click();
     assert.equal(await mobile.locator('[data-assets]').inputValue(), 'vehicle:tractor-trailer');
     await mobile.locator('#debug-close').click(); await mobile.getByRole('button', {name:'Pause', exact:true}).filter({visible:true}).click();
+    await mobile.locator('[data-nav=settings]').click();
     await mobile.locator('[data-menu-action=debug]').click();
     await mobile.waitForFunction(() => window.__pd.inspect().debug.freeze && !document.querySelector('#debug-panel').hidden);
     const pausedElapsed = await mobile.evaluate(() => window.__pd.inspect().elapsed);

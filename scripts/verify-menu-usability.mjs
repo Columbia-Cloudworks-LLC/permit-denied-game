@@ -17,6 +17,7 @@ try {
   await page.waitForTimeout(250);
   if (await page.locator('[data-act=begin]').isVisible()) await page.locator('[data-act=begin]').click();
   await page.getByRole('button', { name: 'Pause', exact: true }).filter({ visible: true }).click();
+  await page.locator('[data-nav=settings]').click();
   await page.locator('[data-menu-action=debug]').click();
   await page.waitForFunction(() => window.__pd.inspect().debug.freeze && !document.querySelector('#debug-panel').hidden);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'debug-panel', 'Keyboard focus follows the paused Debug transition');
@@ -127,9 +128,9 @@ try {
   for (const selector of ['.atlas-cartouche', '.atlas-macro > .atlas-bar', '.atlas-macro .atlas-zoom']) {
     assert.equal(await page.locator(selector).evaluate(el => getComputedStyle(el).visibility), 'hidden', `${selector} hides under the sheet`);
   }
-  /** Click a county where the player would: on its printed number, which lets clicks through to the cell. */
+  /** Click a county where the player would: on its own destination marker. */
   const pickCounty = async index => {
-    const label = await page.locator(`[data-county-label="${index}"] .num`).boundingBox();
+    const label = await page.locator(`[data-district="${index}"]`).boundingBox();
     await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2);
     assert.equal(await page.locator(`.atlas-sheet [data-county-index="${index}"]`).getAttribute('aria-pressed'), 'true', `County ${index} selected`);
   };

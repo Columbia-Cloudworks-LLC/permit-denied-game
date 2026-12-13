@@ -42,8 +42,8 @@ async function deployFirstCounty(page) {
   await page.locator('.atlas-sheet [data-pick=mode][data-value=sandbox]').tap();
   assert.equal(await page.locator('.atlas-sheet [data-pick=mode][aria-pressed=true]').getAttribute('data-value'), 'sandbox');
   assert.equal(await page.locator('.atlas-sheet .atlas-flap').count(), 0, 'A mode change redraws the sheet without refolding it');
-  // Labels let taps through to the county cell underneath, as on a real phone.
-  const label = await page.locator('[data-county-label="1"] .num').boundingBox();
+  // Tap the visible destination marker.
+  const label = await page.locator('[data-district="1"]').boundingBox();
   await page.touchscreen.tap(label.x + label.width / 2, label.y + label.height / 2);
   assert.equal(await page.locator('.atlas-sheet [data-county-index="1"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await go.innerText(), 'Start engine');
@@ -165,6 +165,7 @@ try {
   // The page states the run's objective; dozer stats moved to the Home Yard's Heavy Shop.
   assert.match(await page.locator('.equipment-details').innerText(),/Sandbox · demolish freely/);
   await page.getByRole('button',{name:'Back',exact:true}).click();
+  await page.locator('[data-nav=settings]').click();
   await page.locator('.operator-menu').getByRole('button',{name:'Debug',exact:true}).click();
   await page.getByRole('checkbox',{name:'Freeze Simulation',exact:true}).check();
   await page.getByRole('button',{name:'Step One Frame',exact:true}).click();
@@ -176,6 +177,7 @@ try {
   await page.locator('.mobile-hud').waitFor({state:'visible'});
 
   await page.getByRole('button',{name:'Pause',exact:true}).filter({visible:true}).click();
+  await page.locator('[data-nav=settings]').click();
   await page.locator('.operator-menu').getByRole('button',{name:'Debug',exact:true}).click();
   await page.getByRole('tab',{name:'Session',exact:true}).click();
   await page.getByRole('button',{name:'Brick Building Demolition',exact:true}).click();

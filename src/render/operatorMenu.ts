@@ -233,6 +233,17 @@ export class OperatorMenu {
    * a region opens its state sheet, an unlocked county deploys.
    */
   private pickMapTarget(target: Element, via: 'click' | 'key'): boolean {
+    const stop = target.closest<HTMLElement>('[data-stop-id]');
+    if (stop && this.page === 'region') {
+      const index = Number(stop.dataset.district);
+      const now = performance.now();
+      const key = stop.dataset.stopId!;
+      const double = this.lastPick?.key === key && now - this.lastPick.at < DOUBLE_MS;
+      this.lastPick = double ? undefined : { key, at: now };
+      this.selectCounty(index);
+      if (double) this.isRunningCounty(index) ? this.actions.resume() : this.deploy();
+      return true;
+    }
     const region = target.closest<SVGElement>('[data-region-id]');
     const county = target.closest<SVGElement>('[data-county-index]');
     const key = this.page === 'overworld' && region?.dataset.regionId ? `r:${region.dataset.regionId}`
@@ -635,7 +646,7 @@ export class OperatorMenu {
         }
       }
       const place = this.body.querySelector('.pause-place');
-      if (place) place.textContent = this.home ? 'Home Yard' : this.paused?.place ?? '';
+      if (place) place.textContent = this.home ? 'Home Yard' : this.paused?.place && this.paused.place !== 'County' ? this.paused.place : 'Demolition site';
     },
     settings: () => {
       this.body.innerHTML = `<div class="desk-settings">
@@ -643,7 +654,7 @@ export class OperatorMenu {
         <label>Title animation<select id="skip-stamp"><option value="show">Play once</option><option value="skip">Skip</option></select></label>
         <label>Weather effects for new trips<select id="default-effects"><option value="on">Full</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
         <label>Sandbox traffic<select id="county-traffic">${Object.entries(TRAFFIC).map(([key, [name]]) => `<option value="${key}">${name}</option>`).join('')}</select></label>
-        ${this.mode === 'title' ? '<button data-nav="reset">Clear progress…</button>' : ''}
+        ${this.mode === 'title' ? '<button data-nav="reset">Clear progress…</button>' : `<button class="desk-debug" data-menu-action="debug">${MENU_ICONS.wrench}${L.debug}</button>`}
       </div>`;
       this.body.querySelector<HTMLSelectElement>('#default-effects')!.value = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
       this.body.querySelector<HTMLSelectElement>('#skip-stamp')!.value = this.skipStamp ? 'skip' : 'show';
@@ -691,17 +702,17 @@ export class OperatorMenu {
     return `<header class="pause-ledger">
       <div><strong class="pause-place"></strong>${this.home ? '' : MODE_LABELS[setup.session]}</div>
       ${this.home ? '' : `<div><strong aria-label="${clock.accessible}">${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
-      <div><strong>${dollars(setup.escrow)}</strong>Escrow</div>`}
+      <div><strong>${dollars(setup.escrow)}</strong>Earned</div>`}
     </header>
     <button class="primary menu-resume" data-menu-action="resume">${MENU_ICONS.play}<span>${L.resume}</span></button>
     <div class="desk-actions">
       ${this.running ? tile('data-menu-action="state-map"', MENU_ICONS.map, L.stateMap) : ''}
-      ${tile('data-menu-action="world-map"', MENU_ICONS.globe, L.worldMap)}
+      ${!this.running ? tile('data-menu-action="world-map"', MENU_ICONS.globe, L.worldMap) : ''}
       ${this.home ? tile('data-menu-action="open-map"', MENU_ICONS.map, 'Dispatch') : tile('data-menu-action="home-yard"', MENU_ICONS.yard, 'Home Yard')}
       ${tile('data-menu-action="restart"', MENU_ICONS.restart, L.restart)}
       ${tile('data-menu-action="title"', MENU_ICONS.exit, L.mainMenu)}
     </div>
-    <div class="desk-extras"><button data-nav="equipment" aria-label="Equipment & Objective">${MENU_ICONS.clipboard}<span>Equipment &amp; Objective</span></button><button data-menu-action="debug">${MENU_ICONS.wrench}${L.debug}</button></div>
+    <div class="desk-extras">${this.running ? tile('data-menu-action="world-map"', MENU_ICONS.globe, L.worldMap) : ''}<button data-nav="equipment" aria-label="Equipment & Objective">${MENU_ICONS.clipboard}<span>Equipment &amp; Objective</span></button></div>
     ${tools}${this.updatePromptHtml()}`;
   }
 

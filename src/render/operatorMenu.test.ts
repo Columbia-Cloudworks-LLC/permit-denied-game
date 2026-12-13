@@ -259,16 +259,15 @@ it('circles the picked county and shows its facts as icon rows', async () => {
   await settle();
   // Nothing picked yet: no card, and no circle.
   expect(menu.root.querySelector('.county-card')).toBeNull();
-  expect(menu.root.querySelector('.atlas-sheet .atlas-selection')!.hasAttribute('hidden')).toBe(true);
-  tap(county(2));
-  const loop = menu.root.querySelector('.atlas-sheet .atlas-selection')!;
-  expect(loop.hasAttribute('hidden')).toBe(false);
-  expect(loop.getAttribute('d')).toMatch(/^M[\d.-]+ [\d.-]+C/);
+  expect(menu.root.querySelectorAll('[data-stop-id]')).toHaveLength(7);
+  expect(menu.root.querySelector('[data-stop-id][aria-pressed=true]')).toBeNull();
+  tap('[data-district="2"]');
+  expect(menu.root.querySelector('[data-district="2"]')!.getAttribute('aria-pressed')).toBe('true');
   const facts = [...menu.root.querySelectorAll('.county-card .county-facts dt')].map(dt => dt.textContent);
   expect(facts).toEqual(['Objective', 'Earn', 'County clock', 'Threat tier', 'Command HQ', 'Region', 'Climate', 'Watch for', 'Establishments']);
   expect(menu.root.querySelectorAll('.county-card .county-facts dt svg')).toHaveLength(9);
   tap(county(4));
-  expect(menu.root.querySelector('.atlas-sheet .atlas-selection')!.getAttribute('d')).not.toBe(loop.getAttribute('d'));
+  expect(menu.root.querySelector('[data-stop-id][aria-pressed=true]')!.getAttribute('data-district')).toBe('4');
 });
 
 it('double-click opens a region, and double-click on an open county deploys it', async () => {
@@ -426,7 +425,12 @@ it('pauses on the running setup and routes each action', () => {
   menu.show('pause', { session: 'challenge', season: 'spring', effects: 'off', regionId: 'US-IL' });
   expect(heading()).toBe('Paused');
   for (const action of ['resume', 'restart', 'debug', 'title', 'mute'] as const) {
+    if (action === 'debug') {
+      expect(menu.root.querySelector('[data-menu-action=debug]')).toBeNull();
+      button('[data-nav=settings]').click();
+    }
     button(`[data-menu-action="${action}"]`).click();
+    if (action === 'debug') menu.back();
     if (action === 'restart' || action === 'title') {
       expect(actions[action]).not.toHaveBeenCalled();
       button('[data-menu-action=leave]').click();
