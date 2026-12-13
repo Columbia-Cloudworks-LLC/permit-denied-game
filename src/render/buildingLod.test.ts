@@ -142,6 +142,17 @@ describe("building render lod", () => {
     expect(merged.map((cmd) => cmd.key)).toEqual([`chunk:b1:w0:w${CHUNK_SEGMENT - 1}:${CHUNK_SEGMENT}`, `chunk:b1:w${CHUNK_SEGMENT}:w${CHUNK_SEGMENT + 5}:6`]);
   });
 
+  it("keeps the next segment intact when two particles split the previous one", () => {
+    const run = wall(CHUNK_SEGMENT + 3);
+    const trail = ["dust", "chips"].map(key => piece("fx", key, { mobile: true }));
+    const cmds = [...run.slice(0, 2), ...trail, ...run.slice(2)];
+    const merged = coalesceStaticChunks(cmds);
+    expect(merged.map(cmd => cmd.key)).toEqual([
+      "w0", "w1", "fx:0", ...run.slice(2, CHUNK_SEGMENT).map(cmd => cmd.key),
+      `chunk:b1:w${CHUNK_SEGMENT}:w${CHUNK_SEGMENT + 2}:3`,
+    ]);
+  });
+
   it("holds a crossed run split while traffic keeps passing, then merges it again", () => {
     const run = wall(3);
     const car = piece(undefined, "car", { version: 1, mobile: true });
