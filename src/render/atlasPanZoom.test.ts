@@ -124,3 +124,54 @@ it('coalesces wheel bursts and cancels a pending preview on reset', () => {
   pz.destroy();
   schedule.mockRestore();
 });
+
+it('keeps overlays in lockstep and refreshes a stretched preview before settling', () => {
+  const pz = new PanZoom(viewport, svg, { x: 0, y: 0, w: 1000, h: 500 });
+  const paint = vi.fn();
+  pz.decorations = paint;
+  const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(123);
+  try {
+    pz.zoomBy(1.5, 500, 250, true);
+    frame.mock.calls[0]![0](0);
+    expect(paint).toHaveBeenLastCalledWith(pz.view, expect.stringContaining('scale(1.5)'));
+    pz.zoomBy(2, 500, 250, true);
+    frame.mock.calls[1]![0](16);
+    expect(paint).toHaveBeenLastCalledWith(pz.view, '');
+    expect(svg.style.transform).toBe('');
+    expect(Number(svg.getAttribute('viewBox')!.split(' ')[2])).toBeCloseTo(1000 / 3);
+    expect(pz.view.x + pz.view.w / 2).toBeCloseTo(500);
+  } finally {
+    frame.mockRestore();
+    pz.destroy();
+  }
+});
+
+it('leaves an already fitted plate alone on outward wheel input and edge pans', () => {
+  const pz = new PanZoom(viewport, svg, { x: 0, y: 0, w: 1000, h: 500 });
+  pz.panBy(40, 55);
+  pz.zoomBy(0.5, 500, 250, true);
+  expect(svg.style.willChange).toBe('');
+  pz.destroy();
+});
+
+it.each([[1000,500],[1440,500],[1000,900]])('keeps the cursor still across preview and settle on %i × %i', (width, height) => {
+  vi.mocked(svg.getBoundingClientRect).mockReturnValue({ x:0, y:0, left:0, top:0, right:width, bottom:height, width, height, toJSON() {} });
+  const pz = new PanZoom(viewport, svg, { x: 0, y: 0, w: 1000, h: 500 });
+  const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(123);
+  try {
+    const left = (width - 1000) / 2, top = (height - 500) / 2;
+    const clientX = left + 615, clientY = top + 155;
+    pz.zoomBy(2, 615, 155, true);
+    frame.mock.calls[0]![0](0);
+    const [, dx, dy] = /translate3d\(([-.\d]+)px, ([-.\d]+)px,/.exec(svg.style.transform)!;
+    expect(clientX * 2 + Number(dx)).toBeCloseTo(clientX);
+    expect(clientY * 2 + Number(dy)).toBeCloseTo(clientY);
+    window.dispatchEvent(new Event('resize'));
+    expect(svg.style.transform).toBe('');
+    expect(left + (615 - pz.view.x) * pz.zoom).toBeCloseTo(clientX);
+    expect(top + (155 - pz.view.y) * pz.zoom).toBeCloseTo(clientY);
+  } finally {
+    frame.mockRestore();
+    pz.destroy();
+  }
+});

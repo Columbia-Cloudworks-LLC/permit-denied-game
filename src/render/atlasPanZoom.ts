@@ -9,9 +9,15 @@ export interface View { x: number; y: number; w: number; h: number }
 
 export const DRAG_PX = 5;
 const STEP = 1.6;
+// Refresh the detailed plate during long zooms before individual pixels dominate the labels.
+// Hysteresis is implicit: every new impression starts at a relative scale of one.
+const MAX_STRETCH = 2.3;
+const SETTLE_MS = 120;
 
 export class PanZoom {
   view: View;
+  /** Move overlays with the plate, or rebuild at the new scale on an empty transform. */
+  decorations?: (view: View, transform: string) => void;
   private painted!: View;
   private frame = 0;
   private idle?: ReturnType<typeof setTimeout>;
@@ -76,6 +82,7 @@ export class PanZoom {
   zoomBy(factor: number, cx = this.view.x + this.view.w / 2, cy = this.view.y + this.view.h / 2, gesture = false): void {
     const minW = this.base.w / this.maxZoom;
     const w = Math.min(this.base.w, Math.max(minW, this.view.w / factor));
+    if (gesture && w === this.view.w) return;
     const scale = w / this.view.w;
     this.view = { x: cx - (cx - this.view.x) * scale, y: cy - (cy - this.view.y) * scale, w, h: this.view.h * scale };
     this.clamp();
@@ -86,10 +93,11 @@ export class PanZoom {
   /** Pan by a screen-pixel delta. */
   panBy(dx: number, dy: number): void {
     const s = this.pixelScale();
+    const { x, y } = this.view;
     this.view.x -= dx / s;
     this.view.y -= dy / s;
     this.clamp();
-    this.preview();
+    if (x !== this.view.x || y !== this.view.y) this.preview();
   }
 
   /** SVG units per screen pixel inverted: screen px per unit under `xMidYMid meet`. */
@@ -137,13 +145,19 @@ export class PanZoom {
       this.frame = 0;
       const rect = this.bounds();
       const k = this.painted.w / this.view.w;
+      if (k > MAX_STRETCH || k < 1 / MAX_STRETCH) return this.commit();
       const s = this.pixelScale();
-      const x = rect.width * (1 - k) / 2 + (this.painted.x - this.view.x) * s;
-      const y = rect.height * (1 - k) / 2 + (this.painted.y - this.view.y) * s;
+      // xMidYMid meet scales the *letterbox* too. Offset the old origin relative to
+      // the actual printed map, not the outer window, or settling jumps by half the
+      // change in printed width/height (hundreds of pixels even for modest zooms).
+      const left = (rect.width - this.view.w * s) / 2;
+      const top = (rect.height - this.view.h * s) / 2;
+      const x = left * (1 - k) + (this.painted.x - this.view.x) * s;
+      const y = top * (1 - k) + (this.painted.y - this.view.y) * s;
       this.svg.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`;
       this.syncInk();
-      clearTimeout(this.idle);
-      this.idle = setTimeout(() => this.commit(), 160);
+      this.decorations?.(this.view, this.svg.style.transform);
+      this.idle = setTimeout(() => this.commit(), SETTLE_MS);
     });
   }
 
@@ -165,6 +179,7 @@ export class PanZoom {
     this.syncInk();
     this.svg.style.setProperty('--units', String(1 / this.zoom));
     this.svg.style.setProperty('--label-scale', String(Math.round(this.zoom ** -0.6 * 1000) / 1000));
+    this.decorations?.(this.view, '');
   }
 
   private down(e: PointerEvent): void {
@@ -186,8 +201,10 @@ export class PanZoom {
     if (!last) return;
     const next = { x: e.clientX, y: e.clientY };
     if (this.pointers.size >= 2) {
-      const [a, b] = [...this.pointers.entries()];
-      const other = a![0] === e.pointerId ? b![1] : a![1];
+      const pair = this.pointers.values();
+      const a = pair.next().value!, b = pair.next().value!;
+      if (last !== a && last !== b) return;
+      const other = a === last ? b : a;
       const before = Math.hypot(last.x - other.x, last.y - other.y);
       const after = Math.hypot(next.x - other.x, next.y - other.y);
       const mid = this.toSvg((last.x + other.x) / 2, (last.y + other.y) / 2);
