@@ -120,8 +120,12 @@ try {
     await page.waitForTimeout(240);
   };
   const heap = async () => {
+    // Playwright locators can leave inspected nodes in the DevTools console's handles.
+    // Release those before measuring and distinguish live DOM from CDP's total nodes.
+    await cdp.send('Runtime.discardConsoleEntries');
     await cdp.send('HeapProfiler.collectGarbage');
-    return { heapMiB: round((await cdp.send('Runtime.getHeapUsage')).usedSize / 1048576), ...await cdp.send('Memory.getDOMCounters') };
+    return { liveElements: await page.evaluate(() => document.getElementsByTagName('*').length),
+      heapMiB: round((await cdp.send('Runtime.getHeapUsage')).usedSize / 1048576), ...await cdp.send('Memory.getDOMCounters') };
   };
   await open();
   report.before = await heap();
