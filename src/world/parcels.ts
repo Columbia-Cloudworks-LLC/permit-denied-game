@@ -696,7 +696,12 @@ export function expandLotToFit(
 // for a campaign picker that never used the ranking. Engines disagree on
 // comparison counts. Preserve the photographed Chromium 153 sequence as
 // part of the seed format, independent of catalog size or sorting algorithm.
-const LEGACY_LOT_DRAWS: Record<Lot["zone"], number> = { residential: 5, commercial: 3, industrial: 1 };
+const CAMPAIGN_DRAWS: Record<Lot["zone"], number> = { residential: 5, commercial: 3, industrial: 1 };
+
+// Standalone d10/d30/d100 boards predate atlas seeds. Their published
+// migration fixtures use the original two industrial draws. Keep that
+// deterministic format separate from the photographed campaign picker.
+const DISTRICT_DRAWS = { ...CAMPAIGN_DRAWS, industrial: 2 };
 
 export function placeBuildingInLot(
   lot: Lot,
@@ -707,7 +712,8 @@ export function placeBuildingInLot(
   pick?: (lot: Lot, rng: Rng, tried: ReadonlySet<string>) => Archetype | undefined,
 ): Building | null {
   const tried = new Set<string>();
-  for (let i = 0; i < LEGACY_LOT_DRAWS[lot.zone]; i++) rng.next();
+  const draws = (pick ? CAMPAIGN_DRAWS : DISTRICT_DRAWS)[lot.zone];
+  for (let i = 0; i < draws; i++) rng.next();
   const ranked = pick ? [] : ARCHETYPES.filter(a => a.zones[lot.zone] > 0)
     .sort((a, c) => a.w * a.d - c.w * c.d);
   const attempts = pick ? ARCHETYPES.length : ranked.length;

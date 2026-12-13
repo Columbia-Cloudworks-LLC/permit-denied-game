@@ -1283,7 +1283,8 @@ class Game {
     });
     const death = applyCampaignOutcome(campaign, outcome);
     if (outcome === 'win' && campaign.county && this.runPays()) {
-      this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index, campaign.county.destinationId);
+      const clear = this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index, campaign.county.destinationId);
+      if (clear === 'repeat') this.runCountyCleared = true;
     }
     if (outcome !== 'continue') this.finish(death ?? '', outcome === 'win');
   }
