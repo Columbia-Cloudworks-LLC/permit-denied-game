@@ -62,13 +62,13 @@ Update the plan mapping assertion, check its objective and landmark package, and
 
 ## Photographs and map review
 
-For a generated site, run the photographer from the repository root. This example limits the work to one place.
+For a generated or authored site, run the photographer from the repository root. This example limits the work to one place.
 
 ```sh
 PHOTO_IDS=gn-4883817 PHOTO_WORKERS=1 node scripts/atlas-prints.mjs
 ```
 
-The photographer uses the game's Sandbox dispatch. Check the resulting WebP and [photo index](../src/render/photoIndex.ts) together. Adjust the camera in the script's `overrides` table if the view is obstructed and rerun. Its version includes the seed, profile and camera override. Change the revision when the rendering recipe changes. Authored plans are excluded from automated generation. For an authored promotion, replace the old generated image with a reviewed in-game capture of the plan under `public/atlas/photos/<destination-id>.webp` and update the image version in the index. Verify [postcard selection](../src/render/postcard.ts) and the visibly labeled fallback with the image unavailable.
+The photographer uses the game's Sandbox dispatch. Check the resulting WebP and [photo index](../src/render/photoIndex.ts) together. Adjust the camera in the script's `overrides` table if the view is obstructed and rerun. Its version includes the seed, profile and camera override. Change the revision when the rendering recipe changes. The [photography guide](photography.md) covers automatic plan capture, versioning, review sheets and incremental batches. An authored promotion keeps the optional site's unique file path and uses the new plan until it changes. Verify [postcard selection](../src/render/postcard.ts) and the visibly labeled fallback with the image unavailable.
 
 Start the local game with `npm run dev`. In another terminal run the browser checks. The default address is http://127.0.0.1:5173 and `DEBUG_TEST_URL` overrides it.
 
