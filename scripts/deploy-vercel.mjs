@@ -58,6 +58,7 @@ export async function createDeployment(api, payload, upload) {
     try {
       return await create(manifest);
     } catch (error) {
+      if (!(error instanceof Error) || !('missingFiles' in error)) throw error;
       if (!Array.isArray(error.missingFiles) || !error.missingFiles.length) throw error;
       const missing = [...new Set(error.missingFiles)];
       if (!missing.every(sha => content.has(sha))) throw error;

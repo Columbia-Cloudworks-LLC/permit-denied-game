@@ -18,7 +18,7 @@ export function vercelApi({ token, teamId, request = fetch }) {
     const data = await response.json();
     if (!response.ok && !(allowMissing && response.status === 404)) {
       const error = new Error(`Vercel HTTP ${response.status}: ${data.error?.code || 'unknown'}: ${data.error?.message || 'Request failed'}`);
-      if (data.error?.code === 'missing_files') error.missingFiles = data.error.missing;
+      if (data.error?.code === 'missing_files') throw Object.assign(error, { missingFiles: data.error.missing });
       throw error;
     }
     return { ok: response.ok, data };
