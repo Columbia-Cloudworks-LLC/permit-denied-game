@@ -538,7 +538,7 @@ export class WorldRenderer {
     this.terrainLayer.visible = view.terrain;
     if (this.landscape) {
       if ("cull" in this.landscape) {
-        const prepared = this.landscape.cull(this);
+        const prepared = this.landscape.cull(this, frame.dt);
         this.terrainChunksRebuilt += prepared.chunks;
         this.terrainUploadBytes += prepared.bytes;
       }

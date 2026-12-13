@@ -175,6 +175,9 @@ export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
     (x, y) => heightAt(f, x, y));
   paintMarks();
   let revision = f.revision;
+  // 20 extra 114 × 114 RGBA patches cost less than 1 MiB of source
+  // pixels at maximum density. The mesh and decoration are additional.
+  let views = 0, reserveLeft = 20, previousZoom = 0, pullingBack = 0;
   return {
     glints,
     bytes: 0,
@@ -188,21 +191,48 @@ export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
       }
       return {visibleRelief, groundTriangles, preparedRelief};
     },
-    cull(cam: { viewW: number; viewH: number; camX: number; camY: number; zoom: number }) {
+    cull(cam: { viewW: number; viewH: number; camX: number; camY: number; zoom: number }, dt: number) {
       let bytes = 0, chunks = 0;
       const inView = (slot: typeof slots[number], padding: number) =>
         screenAabbVisible(slot.box, cam.viewW, cam.viewH, cam.camX, cam.camY, cam.zoom, padding);
       // Leave at least two tile depths either side of the centre even on
       // small screens, where a flick can traverse several screen lengths.
       const margin = Math.max(128, 704 * cam.zoom - cam.viewH / 2);
+      // Rank undiscovered tiles by how far a centered pullback must travel
+      // to reach them. Only one optional tile on a frame without a miss.
+      // Keep the established spawn margin. Leave the opening frames alone.
+      // Look ahead by up to one doubling, respecting the wheel's 0.42 floor.
+      const first = views++ === 0;
+      if (cam.zoom < previousZoom) pullingBack = 5;
+      previousZoom = cam.zoom;
+      const reserve = views > 4 && views <= 60 && dt > 0 && dt <= 1 / 45 && reserveLeft > 0;
+      const reach = pullingBack || reserve ? Math.min(2, cam.zoom / .42) : 0;
+      if (pullingBack) pullingBack--;
+      let next: typeof slots[number] | undefined;
+      let nearest = Infinity;
       for (const slot of slots) {
         slot.group.visible = inView(slot, 64);
-        // Prepare a guard band before a pan reaches it. A jump, resize or
-        // zoom always gets every visible tile at full density in this frame.
-        if (!slot.group.children.length && inView(slot, margin)) {
+        if (slot.group.children.length) continue;
+        if (slot.group.visible || (first && inView(slot, margin))) {
           bytes += prepare(slot);
           chunks++;
+          continue;
         }
+        if (first || chunks) continue;
+        const b = slot.box;
+        const distance = Math.max(
+          Math.max(b.minX * cam.zoom - cam.camX, cam.camX - b.maxX * cam.zoom) / (cam.viewW / 2 + 64),
+          Math.max(b.minY * cam.zoom - cam.camY, cam.camY - b.maxY * cam.zoom) / (cam.viewH / 2 + 64),
+        );
+        if (distance < nearest && (inView(slot, margin) || distance < reach)) {
+          nearest = distance;
+          next = slot;
+        }
+      }
+      if (!chunks && next) {
+        if (reserve && !inView(next, margin)) reserveLeft--;
+        bytes += prepare(next);
+        chunks++;
       }
       return { bytes, chunks };
     },

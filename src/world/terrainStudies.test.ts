@@ -111,6 +111,43 @@ describe("playable terrain studies", () => {
     }
   });
 
+  it("bounds speculative terrain work and covers a jump before drawing", () => {
+    const town = generate("hollywood"), fx = new ParticlePool(), r = new WorldRenderer();
+    const dozer = createDozer(77, 97, 0);
+    const draw = (dt = 1 / 60) => {
+      r.draw(town, dozer, fx, [], dt);
+      return r.stats.terrainChunksRebuilt;
+    };
+    try {
+      r.zoom = 1;
+      r.camX = -440;
+      r.camY = 1832;
+      r.layout(1600, 900, 0, 0);
+      expect(draw()).toBeGreaterThan(0);
+      const cold = r.terrainActivity().preparedRelief;
+      for (let i = 0; i < 5; i++) expect(draw(1 / 25)).toBe(0);
+      for (let i = 0; i < 62; i++) expect(draw()).toBeLessThanOrEqual(1);
+      const extra = r.terrainActivity().preparedRelief - cold;
+      expect(extra).toBeGreaterThan(0);
+      expect(extra).toBeLessThanOrEqual(20);
+      expect(draw()).toBe(0);
+
+      r.zoom = .42;
+      r.camX = 330;
+      r.camY = 580;
+      r.layout(1600, 900, 0, 0);
+      expect(draw()).toBeGreaterThan(1);
+      const slots = r["terrainLayer"].children;
+      expect(slots.filter(c => c.visible && c.children.length >= 3)).toHaveLength(r.terrainActivity().visibleRelief);
+      r.invalidate(8);
+      expect(r["terrainLayer"].children).toHaveLength(0);
+    } finally {
+      r.invalidate();
+      r.root.destroy({children:true, context:true});
+      r.hudOverlay.destroy({children:true, context:true});
+    }
+  });
+
   it("keeps the player's tracks on the survey at all four road exits", () => {
     const t = generate("urban"), f = t.network.grade!, fx = new ParticlePool();
     for (const [x, y, angle] of [[1,72,Math.PI], [72,1,-Math.PI/2], [143,72,0], [72,143,Math.PI/2]]) {
