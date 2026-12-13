@@ -12,12 +12,31 @@ import {
   ChunkSplitMemory,
   coalesceStaticChunks,
   debugViewSignature,
+  facadeZoom,
   SPLIT_HOLD_FRAMES,
   type ChunkCommand,
 } from "./buildingLod";
 
 describe("building render lod", () => {
   const view = defaultDebugView();
+
+  it("reuses prepared facades through reversals and settles back to the original art", () => {
+    let z = facadeZoom(.8, .4, .01);
+    for (let i = 0; i < 50; i++) z = facadeZoom(.42, z, 1/60);
+    expect(z).toBeGreaterThanOrEqual(.55);
+    expect(facadeZoom(.42, z, 2)).toBe(.42);
+    expect(facadeZoom(.55, .42, 0)).toBeGreaterThanOrEqual(.55);
+  });
+
+  it("reuses only identical retained runs and respects interior replacements", () => {
+    const memory = new ChunkSplitMemory();
+    const cmds = ["a", "b", "c"].map(key => ({key, depth: 0, chunk:"x", version: "day", retain: true, run: () => {}}));
+    const first = coalesceStaticChunks(cmds, memory)[0];
+    expect(coalesceStaticChunks(cmds, memory)[0]).toBe(first);
+    cmds[1] = { ...cmds[1], version:"night" };
+    expect(coalesceStaticChunks(cmds, memory)[0].version).not.toEqual(first.version);
+    expect(coalesceStaticChunks([cmds[0], {...cmds[1],mobile:true}, cmds[2]], memory)).toHaveLength(3);
+  });
 
   it("keeps interiors for near, glass, reveal, and damaged shells", () => {
     const ranch = createBuildingFromArchetype("ranch", "RANCH", 0, 0);
@@ -121,6 +140,17 @@ describe("building render lod", () => {
   it("caps merged runs at a fixed segment so one split repaints a bounded run", () => {
     const merged = coalesceStaticChunks(wall(CHUNK_SEGMENT + 6));
     expect(merged.map((cmd) => cmd.key)).toEqual([`chunk:b1:w0:w${CHUNK_SEGMENT - 1}:${CHUNK_SEGMENT}`, `chunk:b1:w${CHUNK_SEGMENT}:w${CHUNK_SEGMENT + 5}:6`]);
+  });
+
+  it("keeps the next segment intact when two particles split the previous one", () => {
+    const run = wall(CHUNK_SEGMENT + 3);
+    const trail = ["dust", "chips"].map(key => piece("fx", key, { mobile: true }));
+    const cmds = [...run.slice(0, 2), ...trail, ...run.slice(2)];
+    const merged = coalesceStaticChunks(cmds);
+    expect(merged.map(cmd => cmd.key)).toEqual([
+      "w0", "w1", "fx:0", ...run.slice(2, CHUNK_SEGMENT).map(cmd => cmd.key),
+      `chunk:b1:w${CHUNK_SEGMENT}:w${CHUNK_SEGMENT + 2}:3`,
+    ]);
   });
 
   it("holds a crossed run split while traffic keeps passing, then merges it again", () => {

@@ -1,4 +1,5 @@
 import { Container, Graphics } from "pixi.js";
+import { footways, pedestrianCrossings, retainingWalls, serviceTrack } from "./earthworks";
 import { breakableRoad } from "../sim/roadBridge";
 import type { RoadMeshQuad } from "../world/roads";
 import type { FieldFeature } from "../world/terrainFeatures";
@@ -50,6 +51,7 @@ export class GroundDetails {
           drawTerrainFeatures(fixed, [feature], condition, town.look);
         }
       }
+      if (town.network.grade && view.terrain) retainingWalls(this.root.addChild(new Graphics()), town);
       if (view.roads) this.buildRoads(town);
       if (view.terrain) {
         let entries: Graphics | undefined;
@@ -118,6 +120,32 @@ export class GroundDetails {
   private paint(run: RoadRun, town: Town) {
     const g = run.graphics.clear();
     this.roadQuadsRebuilt += run.quads.length;
+    if (town.network.grade && !run.cuttable) {
+      if (town.network.grade.trail) serviceTrack(g, town.network.grade.trail);
+      footways(g, town);
+      // Join curved ribbon ends below the detailed wearing course. The old
+      // inscribed octagon at crossings left the four corners unpaved.
+      for (const s of town.network.segments) {
+        if (s.layer || s.roadClass === "driveway") continue;
+        const h = s.width / 2;
+        for (let j = 1; j < s.points.length - 1; j++) {
+          const a = s.points[j - 1], b = s.points[j], c = s.points[j + 1];
+          const turn = (b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);
+          if (Math.abs(turn) < 1e-4) continue;
+          for (const r of [h + s.shoulder, h]) {
+            const disc = Array.from({length: 16}, (_, i) => ({
+              x: b.x + r * Math.cos(i * Math.PI / 8), y: b.y + r * Math.sin(i * Math.PI / 8), z: 0,
+            }));
+            drawWorldPoly(g, disc, r === h ? 0x3a3a3c : 0x4a463c);
+          }
+        }
+      }
+      for (const q of run.quads) {
+        if (q.kind === "pavement" && q.poly?.length === 8 && !q.drivewayId) {
+          drawGroundPoly(g, q.x - q.w/2, q.y - q.d/2, q.w, q.d, q.color);
+        }
+      }
+    }
     for (const q of run.quads) {
       const lot = q.drivewayId && this.drives.get(q.drivewayId);
       if (lot) {
@@ -132,5 +160,6 @@ export class GroundDetails {
       }
       drawRoadFinish(g, q);
     }
+    if (town.network.grade && !run.cuttable) pedestrianCrossings(g, town);
   }
 }

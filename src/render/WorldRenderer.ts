@@ -1,4 +1,8 @@
+import { trimIdleDrawings } from "./graphicsCapacity";
 import { Skyline, shadeDeck, shadeFacade } from "./skyline";
+import { standOfPines } from "./hillside";
+import { currentGround, onGround, onTracks } from "./groundProjection";
+import { heightAt } from "../world/elevation";
 import { ShadowLayer } from "./shadowLayer";
 import { cast, sweep } from "./shadowGeometry";
 import { drawVehicleAssembly, vehiclePaint, vehicleRenderGroups } from './modularVehicle';
@@ -58,6 +62,7 @@ import {
   distantBuilding,
   buildingNeedsDetails,
   buildingNeedsInterior,
+  facadeZoom,
   ChunkSplitMemory,
   coalesceStaticChunks,
   chunkVersion,
@@ -111,6 +116,8 @@ interface Cmd {
   activity?: ActivityHost;
   /** Opacity baked into geometry, independent of display-object alpha. */
   paintAlpha?: number;
+  fixedDetail?: boolean;
+  ownPaint?: boolean;
   alpha?: number;
   floor?: number;
   key?: string;
@@ -124,6 +131,16 @@ interface Cmd {
   depth: number;
   run: (g: Graphics) => void;
   cull?: CullBox;
+}
+
+function lifted(base: number, run: (g: Graphics) => void) {
+  // A single pooled Graphics can contain many effects on different parts of a hill.
+  if (!base) return run;
+  return (g: Graphics) => {
+    g.save().translateTransform(0, -base * ISO_Z);
+    try { run(g); }
+    finally { g.restore(); }
+  };
 }
 
 export class WorldRenderer {
@@ -142,6 +159,8 @@ export class WorldRenderer {
   private terrainUploadBytes = 0;
   private waveTime = 0;
   private readonly ground = new Graphics();
+  private base = 0;
+  private readonly raisedPieces = new WeakMap<Cmd, Cmd>();
   private readonly groundDetails = new GroundDetails();
   private featureSource?: Town["features"];
   private readonly sites = new Graphics();
@@ -171,6 +190,9 @@ export class WorldRenderer {
   private readonly shadows = new ShadowLayer();
   private readonly drawing = new DrawCache(900, 24000, 150, 16);
   private detail = 1.15;
+  private facadeDetail = 1.15;
+  private previousScale = 0;
+  private zooming = false;
   private chunkSplits = new ChunkSplitMemory();
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
   private debrisPoses = new Map<number, string>();
@@ -242,10 +264,11 @@ export class WorldRenderer {
     this.root.sortableChildren = false;
   }
 
-  invalidate(): void {
+  invalidate(maxTextures?: number): void {
     this.ambient.reset();
     this.drawing.clear();
-    this.detail = this.zoom;
+    this.facadeDetail = this.detail = this.zoom;
+    this.previousScale = this.zoom;
     this.shadows.clear();
     // Cached receiver functions close over this scene's tower envelopes.
     this.staticBuildingCmds = new WeakMap();
@@ -253,6 +276,10 @@ export class WorldRenderer {
     this.skyline = undefined;
     this.groundKey = "";
     this.groundDetails.clear();
+    if (maxTextures) {
+      clearTerrainLayer(this.terrainLayer);
+      trimIdleDrawings(maxTextures);
+    }
     this.featureSource = undefined;
     this.terrainKey = "";
     this.terrainSource = undefined;
@@ -285,7 +312,7 @@ export class WorldRenderer {
     const veil = hazeVeil(town.weather, town.weatherDetail);
     const w = this.viewW, h = this.viewH;
     const key = veil ? `${w}x${h}:${veil.color}:${veil.alpha}:${veil.edge}` : "";
-    const at = worldToScreen(dozer.x, dozer.y);
+    const at = worldToScreen(dozer.x, dozer.y, dozer.elev);
     this.hazeVeil.position.set(at.x * this.zoom + this.root.x, at.y * this.zoom + this.root.y);
     if (key === this.hazeKey) return;
     this.hazeKey = key;
@@ -301,7 +328,7 @@ export class WorldRenderer {
 
   private visibleBox(x: number, y: number, w: number, d: number, z0: number, z1: number): boolean {
     return screenAabbVisible(
-      worldBoundsToScreen(x, y, w, d, z0, z1),
+      worldBoundsToScreen(x, y, w, d, z0 + this.base, z1 + this.base),
       this.viewW,
       this.viewH,
       this.camX,
@@ -319,6 +346,19 @@ export class WorldRenderer {
   /** Filter cached geometry against the current camera, then keep open-deck painter order. */
   private takeStaticBuildingCmds(built: Cmd[], openDecks: boolean): Cmd[] {
     const shown = built.filter((cmd) => this.cmdOnScreen(cmd));
+    // Scale changes only split cached facades at a moving viewport edge.
+    // A fully visible building keeps all of its existing painter runs.
+    if (this.zooming && !openDecks && shown.length !== built.length) {
+      let j = 0;
+      for (let i = 0; i < built.length; i++) {
+        const cmd = built[i]!;
+        if (cmd.chunk && cmd.ownPaint && cmd.retain) {
+          // A merged run may still reference the original command.
+          built[i] = { ...cmd, chunk: undefined };
+        }
+        if (cmd === shown[j]) shown[j++] = built[i]!;
+      }
+    }
     if (!openDecks || shown.length === 0) return shown;
     const decks = shown.slice().sort((a, c) => (a.floor ?? -1) - (c.floor ?? -1) || a.depth - c.depth);
     const head = decks[0]!;
@@ -334,6 +374,12 @@ export class WorldRenderer {
     }];
   }
 
+  /** Diagnostic snapshot only. No tile traversal in the normal frame loop. */
+  terrainActivity() {
+    return this.landscape && "activity" in this.landscape ? this.landscape.activity()
+      : {visibleRelief:0, groundTriangles:0, preparedRelief:0};
+  }
+
   submittedKeys(): string[] {
     return this.drawing.keys();
   }
@@ -342,10 +388,10 @@ export class WorldRenderer {
     const frame = this.beginDraw(town, dozer, particles, birds, dt, showPlayer);
     this.passYard(frame);
     this.passTerrain(frame);
-    this.passGround(frame);
-    this.passSites(frame);
-    this.passMarks(frame);
-    this.passNhood(frame);
+    const field = town.network.grade;
+    if (field) onGround(field, () => this.groundPasses(frame));
+    else this.groundPasses(frame);
+    if (field && dozer.elev === undefined) frame.dozer = { ...dozer, elev: heightAt(field, dozer.x, dozer.y) };
     this.passBuildings(frame);
     this.passProps(frame);
     this.passAmbient(frame);
@@ -354,11 +400,19 @@ export class WorldRenderer {
     this.passCityDecor(frame);
     this.passDynamics(frame);
     this.passEffects(frame);
-    this.shadows.submit(this.zoom);
+    if (field) onGround(field, () => this.shadows.submit(this.zoom));
+    else this.shadows.submit(this.zoom);
     this.submitDraw(frame);
   }
 
   /** Shared draw-frame state: camera caches, counters, and the current debug view. */
+  private groundPasses(frame: RenderFrame) {
+    this.passGround(frame);
+    this.passSites(frame);
+    this.passMarks(frame);
+    this.passNhood(frame);
+  }
+
   private drawFlash(town: Town): void {
     const flash = blastFlash(town.hazards?.flash ?? 0, town.weatherDetail, town.hazards?.flashTint);
     this.flashVeil.visible = !!flash;
@@ -378,13 +432,15 @@ export class WorldRenderer {
       this.weather.reset("");
       this.weatherTown = town;
       this.drawing.clear();
-      this.detail = this.zoom;
+      this.facadeDetail = this.detail = this.zoom;
+      this.previousScale = this.zoom;
       this.skyline = undefined;
       this.shadows.clear();
     }
-    const strikeAt = worldToScreen(dozer.x, dozer.y);
+    const strikeAt = worldToScreen(dozer.x, dozer.y, dozer.elev);
     this.bowlingStrikes.draw(dt, strikeAt.x, strikeAt.y, this.zoom);
-    this.cashPopups.draw(dt, this.zoom);
+    this.shadows.field = town.network.grade;
+    this.cashPopups.draw(dt, this.zoom, town.network.grade);
     const children = this.root.children;
     if (children.at(-2) !== this.cashPopups.root || children.at(-1) !== this.bowlingStrikes.root) {
       this.root.setChildIndex(this.cashPopups.root, children.length - 1);
@@ -399,7 +455,10 @@ export class WorldRenderer {
     this.drawFlash(town);
     this.fades.begin();
     const view = this.debug;
+    this.zooming = this.previousScale !== this.zoom;
+    this.previousScale = this.zoom;
     this.detail = detailZoom(this.zoom, this.detail);
+    this.facadeDetail = facadeZoom(this.detail, this.facadeDetail, dt);
     this.sites.visible = view.sites;
     this.nhood.visible = view.graph;
     this.world.clear();
@@ -461,18 +520,28 @@ export class WorldRenderer {
       if (view.terrain) {
         paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
         this.landscape = paintLandscape(this.terrainLayer, frame);
-        this.terrainChunksRebuilt = frame.terrainCounts.chunks;
+        this.terrainChunksRebuilt = town.network.grade ? 0 : frame.terrainCounts.chunks;
         this.terrainUploadBytes = this.landscape.bytes;
       }
       this.terrainKey = tKey;
       frame.groundRebuilds++;
     } else if (this.landscape) {
       const update = this.landscape.update();
+      if (town.network.grade && update.chunks) {
+        // Light rays can reach outside an edited tile. The mesh upload stays local.
+        this.shadows.clear();
+        this.marks.invalidate();
+      }
       this.terrainChunksRebuilt = update.chunks;
       this.terrainUploadBytes = update.bytes;
     }
     this.terrainLayer.visible = view.terrain;
     if (this.landscape) {
+      if ("cull" in this.landscape) {
+        const prepared = this.landscape.cull(this, frame.dt);
+        this.terrainChunksRebuilt += prepared.chunks;
+        this.terrainUploadBytes += prepared.bytes;
+      }
       this.waveTime += frame.dt;
       const { glints } = this.landscape;
       for (let i = 0; i < glints.length; i++) {
@@ -486,6 +555,7 @@ export class WorldRenderer {
     if (replaced || garnishKey !== this.garnishKey) {
       this.shadows.clear();
       this.garnish = planForestGarnish(frame.surface, town.biome, town.seed, town.look);
+      if (town.network.grade && town.biome.id === "mixed-woodland") this.garnish.push(...standOfPines(town, town.network.grade));
       this.forestMasses = planForestMasses(frame.surface, town.biome, town.seed);
       this.garnishKey = garnishKey;
     }
@@ -525,9 +595,9 @@ export class WorldRenderer {
     this.marks.root.visible = view.effects;
     if (view.effects) {
       frame.total += town.marks.length;
-      frame.visible += this.marks.update(town.marks, town.look, (x, y, w, d) => this.visibleBox(x, y, w, d, 0, 0.02));
+      frame.visible += this.marks.update(town.marks, town.look, (x, y, w, d) => this.visibleBox(x, y, w, d, 0, .02 + (currentGround()?.high ?? 0)));
     }
-    this.pileHints.update(town, view.debris, (x, y, w, d) => this.visibleBox(x, y, w, d, 0, 3.5));
+    this.pileHints.update(town, view.debris, (x, y, w, d) => this.visibleBox(x, y, w, d, 0, 3.5 + (currentGround()?.high ?? 0)));
   }
 
   /** Neighborhood band overlay. */
@@ -543,7 +613,26 @@ export class WorldRenderer {
     this.skyline.update(frame.view.walls ? frame.view.maxFloor : -1);
     for (const b of frame.town.buildings) {
       if (b.retired) releaseBuildingSurfaces(b);
-      else this.drawBuilding(frame, b);
+      else if (frame.town.network.grade) {
+        const start = this.cmds.length;
+        this.base = b.elev;
+        const player = frame.dozer;
+        frame.dozer = { ...player, elev: (player.elev ?? 0) - b.elev };
+        try { this.drawBuilding(frame, b); }
+        finally { this.base = 0; frame.dozer = player; }
+        // Cached pieces remain in storey-local space. This frame's copies keep
+        // their offset when the renderer coalesces pieces of one building.
+        for (let i = start; i < this.cmds.length; i++) {
+          const c = this.cmds[i];
+          let lifted = c.retain ? this.raisedPieces.get(c) : undefined;
+          const offsetY = (c.offsetY ?? 0) - b.elev * ISO_Z;
+          if (!lifted || lifted.offsetY !== offsetY) {
+            lifted = { ...c, offsetY, depth: c.depth + b.elev * 2 };
+            if (c.retain) this.raisedPieces.set(c, lifted);
+          }
+          this.cmds[i] = lifted;
+        }
+      } else this.drawBuilding(frame, b);
     }
   }
 
@@ -558,7 +647,7 @@ export class WorldRenderer {
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
     const shadowTop = b.silos?.reduce((h, s) => Math.max(h, s.definition.height), z1) ?? z1;
-    const distant = view.overview || distantBuilding(this.detail, b.id);
+    const distant = view.overview || distantBuilding(this.facadeDetail, b.id);
     let animating: boolean | undefined;
     if (this.shadows.visible(this, b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, shadowTop)) {
       animating = b.coreCollapse?.phase === "falling" || this.moving(b, frame);
@@ -606,7 +695,8 @@ export class WorldRenderer {
     const plan = this.planStandingBuilding(frame, b, bw, bd, animating, distant);
     const lightKey = this.skyline?.forBuilding(b)?.key ?? "";
     const visBefore = frame.visible;
-    const buildKey = `${b.visualRevision}:${plan.lod}:${frame.viewSig}:${plan.needsInterior ? 1 : 0}:${plan.needsDetails ? 1 : 0}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
+    const paint = `${b.visualRevision}:${frame.viewSig}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
+    const buildKey = `${paint}:${plan.lod}:${+plan.needsInterior}:${+plan.needsDetails}`;
     const cacheKey = plan.live ? "" : buildKey;
     if (cacheKey && this.reuseStaticBuilding(frame, b, cacheKey, visBefore)) return;
     const nearKey = plan.live && !plan.animating ? this.nearBuildingKey(dozer, buildKey) : "";
@@ -618,7 +708,7 @@ export class WorldRenderer {
     // Moving the dozer can change the selection, split and fade of individual
     // pieces. It does not change the paint on every other wall in the building.
     // Falling poses can advance between visual revisions.
-    this.stampBuildingCmds(b, commandStart, plan.animating ? buildKey + ":motion:" + this.chunkSplits.frame : buildKey, !plan.animating);
+    this.stampBuildingCmds(b, commandStart, plan.animating ? buildKey + ":motion:" + this.chunkSplits.frame : buildKey, !plan.animating, paint);
     // Live decks still bake painter order here. Static decks keep per-piece commands
     // so submit-time culling can reveal floors without waiting on a cache rebuild.
     if (b.openDecks && plan.live) this.bakeLiveDecks(commandStart);
@@ -817,7 +907,9 @@ export class WorldRenderer {
       frame.visible++;
       this.cmds.push({
         // Trimmed and bare walls are different drawings of the same run.
-        key: `building:${b.id}:wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}:${s.gx1}:${s.gy1}${needsDetails ? ":t" : ""}`,
+        key: `building:${b.id}:wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}:${s.gx1}:${s.gy1}${needsDetails && b.construction.skin !== "glass" ? ":t" : ""}`,
+        fixedDetail: b.construction.skin === "glass",
+        ownPaint: b.construction.skin !== "glass",
         paintAlpha: alpha, depth: run.span.depth,
         cull: box,
         run: (g) => {
@@ -843,6 +935,7 @@ export class WorldRenderer {
     for (let i = 0; i < interiors.length; i++) {
       const cmd: Cmd = interiors[i]!;
       cmd.key = `building:${b.id}:inside:${i}`;
+      cmd.fixedDetail = true;
     }
     this.pushShown(frame, interiors);
   }
@@ -939,7 +1032,7 @@ export class WorldRenderer {
     const snow = frame.town.groundCondition === "snow";
     frame.visible++;
     this.cmds.push({
-      key: `building:${b.id}:roof:${roof.id}`, paintAlpha: alpha,
+      key: `building:${b.id}:roof:${roof.id}`, paintAlpha: alpha, ownPaint: true,
       depth: roofCommandDepth(b, roof, moved),
       cull: { x: rx, y: ry, w: rw, d: rd, z0: rz0, z1: rz1 },
       run: (g) => drawRoofBay(g, b, roof, alpha, snow, needsDetails),
@@ -969,15 +1062,21 @@ export class WorldRenderer {
    * Adjacent pieces can share one Graphics after the painter sort. Keep an
    * exact paint version on each faded piece, including when it stands alone.
    */
-  private stampBuildingCmds(b: Building, commandStart: number, version: string, stable: boolean): void {
+  private stampBuildingCmds(b: Building, commandStart: number, version: string, stable: boolean, paint: string): void {
     const chunk = `b${b.id}`;
     for (let j = commandStart; j < this.cmds.length; j++) {
       const cmd = this.cmds[j]!;
       if (!cmd.key) cmd.key = "building:" + b.id + ":" + (j - commandStart);
       if (cmd.movingShade) continue;
-      cmd.version = cmd.paintAlpha === undefined || cmd.paintAlpha === 1 ? version : version + ":" + cmd.paintAlpha;
-      cmd.chunk = chunk;
+      // Interiors and glass panes do not use the trim flag. Preserve their
+      // paint through a LOD change, including when a run contains both kinds.
+      const v = stable && cmd.fixedDetail ? paint : version;
+      cmd.version = cmd.paintAlpha === undefined || cmd.paintAlpha === 1 ? v : v + ":" + cmd.paintAlpha;
       cmd.retain = stable && (cmd.paintAlpha === undefined || cmd.paintAlpha === 1);
+      // During a zoom, revealing one sliver can repeatedly change an entire
+      // merged run. Give newly prepared expensive pieces individual keys.
+      // A stationary camera still gets the smaller batched display list.
+      if (!this.zooming || !cmd.ownPaint || !cmd.retain || b.openDecks) cmd.chunk = chunk;
     }
   }
 
@@ -986,14 +1085,15 @@ export class WorldRenderer {
   /** Catalog props. */
   private passProps(frame: RenderFrame): void {
     const { town, view } = frame;
-    for (const p of view.props && !frame.hideDressing ? town.props : []) {
+    for (const p of view.props && (!frame.hideDressing || town.network.grade) ? town.props : []) {
       // A felled tree is broken but still drawn until it lands.
       if (p.broken && p.tree?.fall === undefined) continue;
+      if (frame.hideDressing && !p.ridgePanel && !p.crown && !p.tree && !["pine", "mature-tree", "oak", "sabal-palm"].includes(p.assetId)) continue;
       frame.total++;
-      const height = p.crown?.height ?? getAsset(p.assetId).footprint.h;
+      const height = p.ridgePanel ? p.ridgePanel === "mast" ? 11.2 : 3.8 : p.crown?.height ?? getAsset(p.assetId).footprint.h;
       const reach = p.crown ? p.crown.radius * 1.22 + (p.tree ? height : .25) : p.tree ? height : 0;
       const shown = this.visibleBox(p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev, p.elev + Math.max(3.2, height));
-      if (!shown && !this.shadows.visible(this, p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, p.elev + height)) continue;
+      if (!shown && !this.shadows.visible(this, p.x - reach, p.y - reach, p.w + reach * 2, p.d + reach * 2, town.network.grade ? height : p.elev + height)) continue;
       const version = this.propPaint.version(p, town.look);
       this.shadows.prop(p, town.look, version);
       if (!shown) continue;
@@ -1016,12 +1116,12 @@ export class WorldRenderer {
         continue;
       }
       this.cmds.push({
-        key: 'prop:' + p.id, version, retain: !p.broken,
+        key: 'prop:' + p.id, version: p.ridgePanel ? version + ":" + town.network.grade?.revision : version, retain: !p.broken,
         activity: p.assetId === "foundation-bed" ? p : undefined,
         alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
           ? .37 : 1,
         depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4),
-        run: (g) => drawCatalogProp(g, p, town.look),
+        run: (g) => drawCatalogProp(g, p, town.look, town.network.grade),
       });
     }
   }
@@ -1164,16 +1264,18 @@ export class WorldRenderer {
 
   private pushGarnishTree(frame: RenderFrame, tree: ForestGarnish): void {
     frame.total++;
-    const shown = this.visibleBox(tree.x - 1.1, tree.y - 1.1, 2.2, 2.2, 0, 3.6);
+    const f = frame.town.network.grade;
+    const z = f ? heightAt(f, tree.x, tree.y) : 0;
+    const shown = this.visibleBox(tree.x - 1.1, tree.y - 1.1, 2.2, 2.2, z, z + 3.6 * tree.scale);
     if (shown || this.shadows.visible(this, tree.x - 1.6, tree.y - 1.6, 3.2, 3.2, 3.6 * tree.scale)) this.shadows.forest(tree);
     if (!shown) return;
     frame.visible++;
     const understory = tree.form === "understory";
-    const alpha = objectOcclusionFade(frame.dozer, tree.x - 0.75, tree.y - 0.75, 1.5, 1.5, 0, understory ? 0.58 : 2.6);
+    const alpha = objectOcclusionFade(frame.dozer, tree.x - 0.75, tree.y - 0.75, 1.5, 1.5, z, z + (understory ? 0.58 : 2.6));
     this.cmds.push({
-      key: `garnish:${tree.seed}`,
+      key: `garnish:${tree.seed}`, offsetY: -z * ISO_Z, retain: !!f,
       version: `${tree.x}:${tree.y}:${tree.heading}:${tree.species}:${tree.form}:${tree.scale}:${tree.tint}:${tree.phenology}:${alpha.toFixed(2)}`,
-      depth: depthKey(tree.x, tree.y, understory ? 0.5 : 1.35),
+      depth: depthKey(tree.x, tree.y, z + (understory ? 0.5 : 1.35)),
       run: (g) => drawForestGarnish(g, tree, alpha),
     });
   }
@@ -1194,7 +1296,10 @@ export class WorldRenderer {
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom, 240)) continue;
         if (!paint) {
           paint = vehiclePaint(v, this.zoom, frame.dozer);
-          this.shadows.vehicle(paint.model, paint.version, paint.offsetX, paint.offsetY);
+          if (town.network.grade && paint.model !== v) {
+            // Body geometry is local. Cast against the receiver under the real vehicle.
+            this.shadows.vehicle(v, [paint.version, v.x, v.y, v.elev, v.heading, v.steer, v.pitch, v.roll].join(':'));
+          } else this.shadows.vehicle(paint.model, paint.version, paint.offsetX, paint.offsetY);
         }
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom)) continue;
         frame.visible++;
@@ -1208,7 +1313,8 @@ export class WorldRenderer {
 
   private pushDebris(frame: RenderFrame, r: Rubble, debrisPoses: Map<number, string>): void {
     frame.total++;
-    if (!this.visibleBox(r.x - r.w, r.y - r.d, r.w * 2, r.d * 2, r.elev, r.elev + r.thickness + 0.25)) return;
+    const f = frame.town.network.grade, base = f ? heightAt(f, r.x, r.y) : 0;
+    if (!this.visibleBox(r.x - r.w, r.y - r.d, r.w * 2, r.d * 2, base + r.elev, base + r.elev + r.thickness + 0.25)) return;
     frame.visible++;
     // A fragment that moved since last frame repaints anyway, so it rides in the
     // airborne fx batch instead of splitting it; at rest it keeps its own geometry.
@@ -1223,13 +1329,14 @@ export class WorldRenderer {
     this.cmds.push({
       ...(moved ? { chunk: FX_CHUNK } : { key: 'debris:' + r.id, version }),
       mobile: true,
-      depth: depthKey(r.x, r.y, r.elev + r.thickness * 0.5),
-      run: (g) => drawDebris(g, r),
+      depth: depthKey(r.x, r.y, base + r.elev + r.thickness * 0.5),
+      run: lifted(base, g => drawDebris(g, r)),
     });
   }
 
   private pushPlayer(frame: RenderFrame): void {
     const { dozer } = frame;
+    const field = frame.town.network.grade;
     frame.total++;
     frame.visible++;
     this.shadows.player(dozer);
@@ -1238,8 +1345,8 @@ export class WorldRenderer {
       key: "dozer",
       mobile: true,
       version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, dozer.odo, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, lookKey(dozer)].join(":"),
-      depth: depthKey(dozer.x, dozer.y, 0.4),
-      run: (g) => drawDozer(g, dozer, emphasis),
+      depth: depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4),
+      run: (g) => field ? onTracks(field, dozer, () => drawDozer(g, dozer, emphasis)) : drawDozer(g, dozer, emphasis),
     });
   }
 
@@ -1280,9 +1387,10 @@ export class WorldRenderer {
   /** One airborne effect in the shared fx batch, culled against its box. */
   private pushFx(frame: RenderFrame, x: number, y: number, w: number, d: number, z0: number, z1: number, depth: number, run: (g: Graphics) => void): void {
     frame.total++;
-    if (!this.visibleBox(x, y, w, d, z0, z1)) return;
+    const f = frame.town.network.grade, base = f ? heightAt(f, x + w / 2, y + d / 2) : 0;
+    if (!this.visibleBox(x, y, w, d, z0 + base, z1 + base)) return;
     frame.visible++;
-    this.cmds.push({ chunk: FX_CHUNK, mobile: true, depth, run });
+    this.cmds.push({ chunk: FX_CHUNK, mobile: true, depth: depth + base * 2, run: lifted(base, run) });
   }
 
   /**
@@ -1293,13 +1401,14 @@ export class WorldRenderer {
     const speck = frame.hideDressing;
     frame.total++;
     if (speck && particleBelowSpeck(p)) return;
-    if (!this.visibleBox(p.x - 0.3, p.y - 0.3, 0.6, 0.6, 0, p.z + 0.2)) return;
+    const f = frame.town.network.grade, base = f ? heightAt(f, p.x, p.y) : 0;
+    if (!this.visibleBox(p.x - 0.3, p.y - 0.3, 0.6, 0.6, base, base + p.z + 0.2)) return;
     frame.visible++;
     this.cmds.push({
       ...(p.settled ? { key: `particle:${i}`, version: `${settledParticleVersion(p)}:${speck ? 1 : 0}` } : { chunk: FX_CHUNK }),
       mobile: true,
-      depth: depthKey(p.x, p.y, p.z),
-      run: speck ? (g) => drawParticleSpeck(g, p) : (g) => drawParticle(g, p),
+      depth: depthKey(p.x, p.y, base + p.z),
+      run: lifted(base, speck ? (g) => drawParticleSpeck(g, p) : (g) => drawParticle(g, p)),
     });
   }
 
@@ -1315,7 +1424,7 @@ export class WorldRenderer {
     if (hidden) {
       const fx = Math.cos(dozer.heading), fy = Math.sin(dozer.heading);
       const point = (along: number, across: number) => {
-        const p = worldToScreen(dozer.x + fx * along - fy * across, dozer.y + fy * along + fx * across, .5);
+        const p = worldToScreen(dozer.x + fx * along - fy * across, dozer.y + fy * along + fx * across, .5 + (town.network.grade ? heightAt(town.network.grade, dozer.x, dozer.y) : 0));
         return [p.x, p.y];
       };
       // Same open chevron and blade edge as before; stroke scales with zoom so street camera keeps it readable.
@@ -1359,7 +1468,7 @@ export class WorldRenderer {
     if (!target || target.fullyDown) return;
     const cx = target.x + target.w * target.cellSize * 0.5;
     const cy = target.y + target.d * target.cellSize * 0.5;
-    const top = target.floors * FLOOR_Z + 1.2;
+    const top = target.elev + target.floors * FLOOR_Z + 1.2;
     const peak = worldToScreen(cx, cy, top);
     pin.circle(peak.x, peak.y - 10, 7).fill({ color, alpha: 0.95 });
     pin.circle(peak.x, peak.y - 10, 3).fill(0x1b211f);

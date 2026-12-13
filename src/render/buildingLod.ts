@@ -25,6 +25,14 @@ export function detailZoom(zoom: number, previous: number): number {
   return Math.max(zoom, Math.min(previous, zoom + .03));
 }
 
+/** Keep an already prepared street facade through a short zoom reversal.
+ * The timer only ever adds detail. Idle, dropped frames and full overviews
+ * still converge to the original per-building distance bands. */
+export function facadeZoom(detail: number, previous: number, dt: number): number {
+  if (detail >= .55) return .67;
+  return Math.max(detail, previous - Math.max(0, dt) * .12);
+}
+
 /** Spread distant changes across the overview band, keeping every building
  * at least as detailed as it was before. The same lot and shadow switch together. */
 export function distantBuilding(zoom: number, id: number): boolean {
@@ -92,6 +100,8 @@ export const SPLIT_HOLD_FRAMES = 120;
 /** Runs a mover has crossed recently, by run key, with the frame of the last crossing. */
 export class ChunkSplitMemory {
   frame = 0;
+  // One run per immutable cached head. Dropping a command releases its run.
+  readonly merged = new WeakMap<ChunkCommand, { members: ChunkCommand[]; draw: ChunkCommand }>();
   readonly lastSplit = new Map<string, number>();
   next(): void {
     this.frame++;
@@ -111,47 +121,34 @@ export class ChunkSplitMemory {
  * and reuse the same Graphics frame to frame.
  */
 export function coalesceStaticChunks<T extends ChunkCommand>(cmds: readonly T[], memory?: ChunkSplitMemory): T[] {
-  const { runOf, runs } = versionedRuns(cmds);
   const out: T[] = [];
   const ordinals = new Map<string, number>();
-  let i = 0;
+  const members = new Map<string, number>();
+  let i = 0, scanned = -1;
   while (i < cmds.length) {
     const head = cmds[i]!;
-    const r = runOf[i];
-    if (r !== undefined) i = emitVersionedRun(cmds, i, runs[r]!, out, memory);
-    else if (!head.chunk || head.version !== undefined) out.push(cmds[i++]!);
-    else i = emitUnversionedRun(cmds, i, out, ordinals);
+    if (!head.chunk || head.mobile || head.version === undefined || i <= scanned) {
+      if (head.chunk && head.version === undefined) i = emitUnversionedRun(cmds, i, out, ordinals);
+      else out.push(cmds[i++]!);
+      continue;
+    }
+    // Scan each stationary span once. An intervening mover can split the
+    // span, but never shifts the segment boundary for the following run.
+    const n = members.get(head.chunk) ?? 0;
+    const room = CHUNK_SEGMENT - n % CHUNK_SEGMENT;
+    let count = 1;
+    scanned = i;
+    for (let j = i + 1; j < cmds.length && count < room; j++) {
+      const next = cmds[j]!;
+      if (next.mobile) continue;
+      if (next.chunk !== head.chunk || next.version === undefined) break;
+      scanned = j;
+      count++;
+    }
+    members.set(head.chunk, n + count);
+    i = emitVersionedRun(cmds, i, scanned, count, out, memory);
   }
   return out;
-}
-
-interface ChunkRun { first: number; last: number; count: number }
-
-/**
- * Runs of one versioned chunk among the stationary commands, each capped at CHUNK_SEGMENT
- * members, and the run each stationary command belongs to.
- */
-function versionedRuns(cmds: readonly ChunkCommand[]): { runOf: number[]; runs: ChunkRun[] } {
-  const members = new Map<string, number>();
-  const runOf: number[] = [];
-  const runs: ChunkRun[] = [];
-  let open = -1, openChunk: string | undefined;
-  for (let i = 0; i < cmds.length; i++) {
-    const cmd = cmds[i]!;
-    if (cmd.mobile) continue;
-    if (!cmd.chunk || cmd.version === undefined) { open = -1; continue; }
-    const n = members.get(cmd.chunk) ?? 0;
-    members.set(cmd.chunk, n + 1);
-    if (open >= 0 && openChunk === cmd.chunk && n % CHUNK_SEGMENT !== 0) {
-      runs[open]!.last = i;
-      runs[open]!.count++;
-    } else {
-      open = runs.push({ first: i, last: i, count: 1 }) - 1;
-      openChunk = cmd.chunk;
-    }
-    runOf[i] = open;
-  }
-  return { runOf, runs };
 }
 
 /**
@@ -177,18 +174,26 @@ function mergeRuns(run: readonly ChunkCommand[]): (g: Graphics) => void {
 }
 
 /** At a run's first member, emit the whole run as one command unless a mover holds it split. */
-function emitVersionedRun<T extends ChunkCommand>(cmds: readonly T[], i: number, span: ChunkRun, out: T[], memory?: ChunkSplitMemory): number {
+function emitVersionedRun<T extends ChunkCommand>(cmds: readonly T[], i: number, end: number, count: number, out: T[], memory?: ChunkSplitMemory): number {
   const head = cmds[i]!;
-  if (span.count > 1 && span.first === i) {
-    const last = cmds[span.last]!;
-    const key = `chunk:${head.chunk}:${head.key ?? head.depth}:${last.key ?? last.depth}:${span.count}`;
-    const crossed = span.last - span.first + 1 !== span.count;
+  if (count > 1) {
+    const last = cmds[end]!;
+    const previous = head.retain && memory?.merged.get(head);
+    const sameEnds = previous && previous.members.length === count && previous.members[count - 1] === last;
+    const key = sameEnds ? previous.draw.key! : `chunk:${head.chunk}:${head.key ?? head.depth}:${last.key ?? last.depth}:${count}`;
+    const crossed = end - i + 1 !== count;
     if (crossed) memory?.lastSplit.set(key, memory.frame);
     const held = memory ? memory.frame - (memory.lastSplit.get(key) ?? -Infinity) < SPLIT_HOLD_FRAMES : crossed;
     if (!held) {
-      const members = cmds.slice(i, span.last + 1);
-      out.push({ ...head, key, retain: members.every(cmd => cmd.retain), version: chunkVersion(members), run: mergeRuns(members) });
-      return span.last + 1;
+      if (sameEnds && previous.members.every((member, n) => member === cmds[i + n])) {
+        out.push(previous.draw as T);
+        return end + 1;
+      }
+      const members = cmds.slice(i, end + 1);
+      const draw = { ...head, key, retain: members.every(cmd => cmd.retain), version: chunkVersion(members), run: mergeRuns(members) };
+      if (draw.retain) memory?.merged.set(head, { members, draw });
+      out.push(draw);
+      return end + 1;
     }
   }
   out.push(head);

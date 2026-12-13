@@ -13,6 +13,8 @@ import { DrawCache, type CachedDraw } from "./drawCache";
 import type { ForestGarnish } from "./forestCanopy";
 import { daylight } from "./lighting";
 import { dozerContact, dozerShade, forestShade, propShade, vehicleShade } from "./objectShade";
+import { heightAt } from "../world/elevation";
+import { currentGround } from "./groundProjection";
 import { contact, penumbra } from "./shadowGeometry";
 
 interface Camera { viewW: number; viewH: number; camX: number; camY: number; zoom: number }
@@ -21,6 +23,7 @@ interface Camera { viewW: number; viewH: number; camX: number; camY: number; zoo
  * opacity once. These are world graphics, below every depth-sorted object.
  * Contacts are independent of the direct beam, even under cloud cover. */
 export class ShadowLayer {
+  field?: Town["network"]["grade"];
   readonly root = new Container();
   private readonly direct = new DrawCache(360, 12000);
   private readonly ao = new DrawCache(360, 12000);
@@ -61,8 +64,14 @@ export class ShadowLayer {
    * viewport away from the piece of road it darkens. */
   visible(cam: Camera, x: number, y: number, w: number, d: number, height: number): boolean {
     // Include the widened sides and the extended tip even at high zoom.
+    const field = this.field;
+    const base = field ? heightAt(field, x + w / 2, y + d / 2) : 0;
+    const range = w + d + 1.5 * height;
+    const low = field ? Math.max(field.low, base - range) : 0;
+    const high = field ? Math.min(field.high, base + range) : 0;
+    if (field) height *= 2.5;
     const spread = penumbra(height);
-    const b = worldBoundsToScreen(x - spread, y - spread, w + spread * 2, d + spread * 2);
+    const b = worldBoundsToScreen(x - spread, y - spread, w + spread * 2, d + spread * 2, low, high);
     height += spread;
     const { dx, dy } = daylight();
     const sx = (dx - dy) * height * ISO_W, sy = (dx + dy) * height * ISO_H;
@@ -103,8 +112,8 @@ export class ShadowLayer {
 
   prop(p: Prop, season: SeasonId, version: string | number): void {
     const key = "p" + p.id;
-    this.silhouettes.push({ key, version, retain: !p.broken, run: g => propShade(g, p, season) });
-    if (p.elev < .3) this.contacts.push({ key, version, retain: !p.broken, run: g => {
+    this.silhouettes.push({ key, version, retain: !p.broken, run: g => propShade(g, currentGround() ? { ...p, elev: 0 } : p, season) });
+    if (this.field || p.elev < .3) this.contacts.push({ key, version, retain: !p.broken, run: g => {
       const round = p.assetId === "yard-pool" || p.assetId === "trampoline" || p.assetId === "paddling-pool";
       const size = p.crown?.girth ?? (p.tree ? .42 : round ? p.w * .61 : undefined);
       contact(g, p.x + p.w / 2, p.y + p.d / 2, size ?? p.w, size ?? p.d, p.parcelAligned ? 0 : p.heading, p.tree || p.crown ? 1.23 : round || p.assetId === "chain-fence" ? .46 : .92);

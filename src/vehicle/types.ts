@@ -82,6 +82,9 @@ export interface Compaction {
     top: number;
 }
 export interface VehicleState extends RoadVehicle {
+    /** Downward speed after losing an independent road. Absent on ground vehicles. */
+    dropSpeed?: number;
+    grade?: { pitch: number; roll: number };
     compact: Compaction;
     scale: number;
     id: number;

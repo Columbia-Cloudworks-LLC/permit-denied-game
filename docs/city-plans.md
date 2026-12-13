@@ -85,7 +85,7 @@ A plan's `ferries` float a `state-ferry` at each berth. A moored hull holds its 
 
 Berth a ferry with one rail half a unit over the edge of a pier the dozer can drive on, so the blade reaches it, and open water on its other side as far as the shore it should hit. Keep the water's edge on whole units: the surface grid is one unit square. Seattle moors one against the south side of three finger piers, 13 units across a slip from the next pier down, so a ferry rammed from Pier 59 takes the Great Wheel's plinth out from under it. Tuning is `FERRY` in `src/vehicle/runtime.ts`; the berth and grounding rules are `src/vehicle/ferry.ts`, the damage is `applyRailHits` (`src/sim/railImpact.ts`), and `src/world/seattle.test.ts` covers both mechanics on the real map.
 
-The world has no elevation. Seattle's hills are likewise told by its low blocks north of Denny Way and east of 7th Avenue. Omaha's climb from the river to the cathedral is told by its bands of streets and what stands in them, not by height.
+The existing county plans use flat gameplay. The [terrain studies](terrain-elevation.md) opt into fitted ground separately. Seattle's hills are likewise told by its low blocks north of Denny Way and east of 7th Avenue. Omaha's climb from the river to the cathedral is told by its bands of streets and what stands in them, not by height.
 
 ## Road bridges
 
@@ -101,7 +101,7 @@ Austin's Congress Avenue bridge has four piers and five spans. Keep `from` and `
 
 A plan's `bluffs` put standing rock on the map: each box becomes a mesa landform of the county's bedrock, `tiers` terraces high (default 2) at 1.1 units a tier, stepping in one cell per tier from a one-cell talus foot. The rock cells are `rock` on the surface grid and block the dozer; the talus is drivable. No lot is cut over a bluff, so keep streets, parks and pins off them, and keep the box on whole units. Austin has three: Shoal Creek and Zilker facing each other across the lake on the west side, and Travis Heights in the south-east.
 
-The world has no elevation, so a bluff is an obstacle and a silhouette, not a slope. Austin's lakefront retaining wall (`bluff-retaining-wall`) is an ordinary two-floor limestone building pinned along the north shore: grinding it down drops its masonry on the lakefront street as rubble.
+The original Austin plan represents the bluff as a solid obstruction. Austin's lakefront retaining wall (`bluff-retaining-wall`) is an ordinary two-floor limestone building pinned along the north shore: grinding it down drops its masonry on the lakefront street as rubble.
 
 ## County plans
 

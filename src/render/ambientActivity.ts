@@ -115,7 +115,7 @@ function sprinkler(g: Graphics, bed: Prop, b: Building, t: number, wind: Wind): 
   const cx = bed.x + bed.w / 2, cy = bed.y + bed.d / 2;
   const sign = along ? Math.sign(cy - b.y - b.d * b.cellSize / 2) : Math.sign(cx - b.x - b.w * b.cellSize / 2);
   const x = cx + (along ? 0 : sign * bed.w * .48), y = cy + (along ? sign * bed.d * .48 : 0);
-  const foot = worldToScreen(x, y, .16);
+  const foot = worldToScreen(x, y, bed.elev + .16);
   g.ellipse(foot.x, foot.y, 2.6, 1.5).fill(0x264d46);
   for (let jet = -1; jet <= 1; jet++) {
     let px = foot.x, py = foot.y;
@@ -128,7 +128,7 @@ function sprinkler(g: Graphics, bed: Prop, b: Building, t: number, wind: Wind): 
       const r = q * (1.96 - Math.abs(jet) * .4);
       const out = sign * r * Math.cos(swing), side = r * Math.sin(swing);
       const p = worldToScreen(x + (along ? side : out) + wind.x * drift,
-        y + (along ? out : side) + wind.y * drift, .16 * (1 - q) + q * (1 - q) * (4.6 - Math.abs(jet)));
+        y + (along ? out : side) + wind.y * drift, bed.elev + .16 * (1 - q) + q * (1 - q) * (4.6 - Math.abs(jet)));
       const dash = i < 4 ? 1 : .42;
       g.moveTo(p.x, p.y).lineTo(p.x + dash * (px - p.x), p.y + dash * (py - p.y));
       px = p.x; py = p.y;
@@ -290,7 +290,8 @@ export class AmbientActivity {
         counts.sprinklers++;
         continue;
       }
-      const { b, fixture, z } = host;
+      const { b, fixture } = host;
+      const z = host.z + (b.elev ?? 0);
       if (b.retired || b.fullyDown || b.coreCollapse && b.coreCollapse.phase !== "standing" ||
           fixture && fixture.state !== "mounted") continue;
       const box = cmd.cull!, alpha = cmd.paintAlpha ?? 1;

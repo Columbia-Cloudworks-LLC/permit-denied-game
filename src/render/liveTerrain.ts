@@ -1,3 +1,4 @@
+import { paintRelief } from "./raisedLandscape";
 import type { Container, Mesh } from "pixi.js";
 import { bridgeFloodBox, type RoadBridgeState } from "../sim/roadBridge";
 import { SURFACE_CHUNK, type SurfaceGrid } from "../world/terrain";
@@ -61,7 +62,9 @@ const landed = (states: RoadBridgeState[]) => states.reduce((n, state) =>
   state.spans.reduce((sum, span) => sum + +(span.phase === "down"), n), 0);
 
 /** Leave the original full-resolution texture intact. Only allocate a patch on its first landing. */
-export function paintLandscape(layer: Container, { town, surface, condition, tone }: RenderFrame) {
+export function paintLandscape(layer: Container, frame: RenderFrame) {
+  const { town, surface, condition, tone } = frame;
+  if (town.network.grade) return paintRelief(layer, frame, town.network.grade);
   const { look, ground } = town;
   const urban = town.campaignLevel === "city-downtown" || !!town.cityDecor;
   const pixels = landscapePixels(surface, condition, look, tone, ground);

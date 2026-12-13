@@ -349,6 +349,8 @@ export type DebrisSkin = "default" | "roofing" | "log" | "leaf" | "fruit"
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
+  /** Independent support, if any. Elevation is still relative to local ground. */
+  deckId?: string;
   yardOwner?: string;
   id: number;
   x: number;
@@ -451,6 +453,8 @@ export interface TreeMotion {
 }
 
 export interface Prop {
+  /** A destructible billboard or service mast with site-specific geometry. */
+  ridgePanel?: string;
   worn?: boolean;
   /** Extra household dressing earns no cash, including reused catalog assets. */
   residential?: boolean;

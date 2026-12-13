@@ -45,13 +45,13 @@ export function crownPlacement(p: Prop) {
 /** Smooth local fade in projected coordinates. An approaching blade first
  * reveals the centre of the cab. Nearby trees behind it keep their opacity.
  * Alpha is applied to the cached graphics rather than rebuilding geometry. */
-export function crownAlpha(p: Prop, at: ReturnType<typeof crownPlacement>, player: { x: number; y: number }): number {
+export function crownAlpha(p: Prop, at: ReturnType<typeof crownPlacement>, player: { x: number; y: number; elev?: number }): number {
   const { height, radius, form } = p.crown!;
   const depth = at.front - player.x - player.y;
   if (depth <= 0) return 1;
   const x = at.x - player.x, y = at.y - player.y;
   const u = (x - y) / (1.4 * radius + 1.28);
-  const v = (x + y - (at.z - .66) * ISO_Z / ISO_H) /
+  const v = (x + y - (at.z - (player.elev ?? 0) - .66) * ISO_Z / ISO_H) /
     (radius * 1.24 + height * (form === "pine" || form === "fir" ? .42 : .23) + 1.26);
   const t = Math.min(1, Math.max(0, 1 - depth, (u * u + v * v - .51) / .98));
   return .078 + .922 * t * t * (3 - 2 * t);

@@ -86,6 +86,41 @@ it('keeps road poses within half a screen pixel through turns without changing t
     }
 });
 
+it('retains a climbing vehicle across height changes and keeps pitched corners within half a pixel', () => {
+    const zoom = 1.35;
+    for (const d of VEHICLES.filter(d => d.family === 'truck' || d.family === 'passenger')) {
+        const v = moving(d.id);
+        v.elev = 5;
+        v.grade = { pitch: .11, roll: -.05 };
+        v.pitch = v.grade.pitch; v.roll = v.grade.roll;
+        const model = vehiclePaint(v, zoom).model;
+        v.elev += .21; v.x += .4; v.revision++;
+        expect(vehiclePaint(v, zoom).model).toBe(model);
+        let worst = 0;
+        for (let k = 0; k < 40; k++) {
+            v.steer = .5 * Math.cos(k);
+            v.heading = k * .21;
+            v.pitch = v.grade.pitch = Math.sin(k) * .14;
+            v.roll = v.grade.roll = Math.cos(k * 1.7) * .09;
+            const pose = vehiclePaint(v, zoom);
+            expect(pose.model).not.toBe(v);
+            for (let i = 0; i < v.parts.length; i++) {
+                const a = partPose(v, i), b = partPose(pose.model, i);
+                for (const x of [-a.length / 2, a.length / 2]) for (const y of [-a.width / 2, a.width / 2]) {
+                    const corner = (p: typeof a) => worldToScreen(
+                        p.x + x * Math.cos(p.heading) - y * Math.sin(p.heading),
+                        p.y + x * Math.sin(p.heading) + y * Math.cos(p.heading), p.z + p.pitch * x + p.roll * y);
+                    const exact = corner(a), local = corner(b);
+                    worst = Math.max(worst, zoom * Math.hypot(exact.x - local.x - pose.offsetX, exact.y - local.y - pose.offsetY));
+                }
+            }
+        }
+        expect(worst, d.id).toBeLessThan(.5);
+        expect(vehiclePaint(v, zoom, v).model).toBe(v);
+        expect(vehiclePaint(v, 1.36).model).toBe(v);
+    }
+});
+
 it('tracks paint, elevation and steering, switching to full detail for impacts, diagnostics and close zoom', () => {
     const v = moving('car'), initial = vehiclePaint(v, 1);
     const colors = vehicleFaces(initial.model).map(f => f.color);

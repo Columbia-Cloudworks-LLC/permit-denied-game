@@ -1,3 +1,4 @@
+import { seatOnTerrain } from '../world/elevation';
 import { AUTHORITY_UNITS, PIN_WEDGE, RUN_SECONDS, RUN_SPEED, STALL_TRACK, WEDGE_MAX } from '../game/authority';
 import { DOZER, POLICE_CRUISE } from '../game/constants';
 import { clamp, wrapAngle } from '../game/math';
@@ -204,6 +205,7 @@ export function garrisonUnit(town: Town, state: TrafficState, id: string, post: 
   v.routeStatus = 'driving';
   v.wreckAfterHits = unitOf(v).hits;
   v.hits = 0;
+  if (town.network.grade && !v.layer) seatOnTerrain(town.network.grade, v);
   town.vehicles.push(v);
   return v;
 }
@@ -592,6 +594,7 @@ function placeOnLane(town: Town, state: TrafficState, id: string, role: TrafficR
     // Flankers split left, right and rear by turns, so a pack closes a box instead of queueing at the blade.
     if (unitOf(v).flanks) a.flank = FLANKS[v.id % FLANKS.length]!;
   }
+  if (town.network.grade && !v.layer) seatOnTerrain(town.network.grade, v);
   town.vehicles.push(v);
   if (route) {
     if (id !== 'bus' && state.rng.chance(0.4)) a.paint = state.rng.pick(FINISHES);

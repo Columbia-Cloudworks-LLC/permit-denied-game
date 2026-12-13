@@ -1,3 +1,4 @@
+import { currentGround, drape, groundZ } from "./groundProjection";
 import { solidFace } from "./solidFace";
 import { Graphics } from "pixi.js";
 import { orientedRect } from "../game/math";
@@ -29,7 +30,9 @@ export function drawGroundPoly(
   alpha = 1,
   z = 0,
 ): void {
-  const q = isoQuad(x, y, w, d, z);
+  const q = currentGround() ? drape([{ x, y }, { x: x + w, y }, { x: x + w, y: y + d }, { x, y: y + d }], z)
+    : isoQuad(x, y, w, d, z);
+  if (q.length < 6) return;
   g.poly(q);
   g.fill({ color, alpha });
 }
@@ -45,10 +48,12 @@ export function drawOrientedGround(
   alpha = 1,
   z = 0,
 ): void {
-  const q = orientedRect(cx, cy, heading, length, width).flatMap((p) => {
+  const corners = orientedRect(cx, cy, heading, length, width);
+  const q = currentGround() ? drape(corners, z) : corners.flatMap((p) => {
     const s = worldToScreen(p.x, p.y, z);
     return [s.x, s.y];
   });
+  if (q.length < 6) return;
   g.poly(q);
   g.fill({ color, alpha });
 }
@@ -83,8 +88,9 @@ export function drawOrientedIsoBox(
     BOX_WX[k] = wx;
     BOX_WY[k] = wy;
     BOX_SX[k] = (wx - wy) * ISO_W;
-    BOX_BOT[k] = (wx + wy) * ISO_H - z0 * ISO_Z;
-    BOX_LID[k] = (wx + wy) * ISO_H - (z0 + h * (slope ? (hw - c) / width : 1)) * ISO_Z;
+    const base = z0 + groundZ(wx, wy);
+    BOX_BOT[k] = (wx + wy) * ISO_H - base * ISO_Z;
+    BOX_LID[k] = (wx + wy) * ISO_H - (base + h * (slope ? (hw - c) / width : 1)) * ISO_Z;
   }
   boxSides(g, z0 + h * 0.5, left, right, alpha);
   solidFace(g, BOX_SX[0]!, BOX_LID[0]!, BOX_SX[1]!, BOX_LID[1]!, BOX_SX[3]!, BOX_LID[3]!, illuminate(top, .58), alpha);
@@ -141,6 +147,7 @@ export function drawIsoBox(
   alpha = 1,
   drawTop = true,
 ): void {
+  if (currentGround()) z0 += groundZ(x + w / 2, y + d / 2);
   const t00 = worldToScreen(x, y, z0 + h);
   const t10 = worldToScreen(x + w, y, z0 + h);
   const t11 = worldToScreen(x + w, y + d, z0 + h);
@@ -211,10 +218,11 @@ export function drawWorldPoly(
   alpha = 1,
 ): void {
   if (verts.length < 3) return;
-  const pts = verts.flatMap((v) => {
+  const pts = currentGround() ? drape(verts) : verts.flatMap((v) => {
     const p = worldToScreen(v.x, v.y, v.z);
     return [p.x, p.y];
   });
+  if (pts.length < 6) return;
   g.poly(pts);
   g.fill({ color: fill, alpha });
 }

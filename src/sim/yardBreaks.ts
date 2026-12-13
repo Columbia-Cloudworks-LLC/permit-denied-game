@@ -67,7 +67,7 @@ export function breakYardAsset(town: Town, prop: Prop, def: AssetDef, nx: number
       x: x - ny * side, y: y + nx * side, w, d, mass, material, tint,
       layer: share >= .35 ? "remnant" : "fragment",
       skin: opts.skin, shape: w > 3 * d ? "beam" : "panel",
-      elev: prop.elev + z, heading: opts.heading ?? heading, omega: opts.spin ?? side * 4,
+      elev: (town.network.grade ? 0 : prop.elev) + z, heading: opts.heading ?? heading, omega: opts.spin ?? side * 4,
       vx: nx * speed - ny * side * 2.6, vy: ny * speed + nx * side * 2.6, vz: opts.up ?? 1.6,
     });
   }

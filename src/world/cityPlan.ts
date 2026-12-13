@@ -27,6 +27,8 @@ export interface CityPlanStreet {
   from: number;
   to: number;
   roadClass?: RoadClass;
+  /** Lateral control offsets, sampled at regular stations between junctions. */
+  offsets?: readonly number[];
   /** Optional override for a setback continuation or a decorative dead end. */
   gateways?: 'from' | 'to' | 'both' | 'none';
 }
@@ -529,7 +531,17 @@ export function buildPlanStreets(b: RoadBuilder, plan: CityPlan): void {
       const c = nodeAt(ordered[i + 1]!);
       if (from && i === 0) a.gateway = true;
       if (to && i === ordered.length - 2) c.gateway = true;
-      b.segment(a, c, linePoints(pt(a), pt(c)), { roadClass: street.roadClass ?? 'residential' });
+      const points = linePoints(pt(a), pt(c), street.offsets ? 1.3 : 2.4);
+      if (street.offsets) {
+        const offsets = [0, ...street.offsets, 0];
+        for (let j = 1; j < points.length - 1; j++) {
+          const t = j / (points.length - 1) * (offsets.length - 1);
+          const k = Math.floor(t), u = t - k;
+          const delta = offsets[k] + (offsets[k + 1] - offsets[k]) * u * u * (3 - 2 * u);
+          points[j][street.axis === "x" ? "y" : "x"] += delta;
+        }
+      }
+      b.segment(a, c, points, { roadClass: street.roadClass ?? 'residential' });
     }
   }
   b.normalizeJunctions();

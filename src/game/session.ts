@@ -69,6 +69,7 @@ export const DEFAULT_DISTRICT_SEEDS: Record<DistrictId, number> = {
 };
 
 export interface SessionRules {
+  terrainStudy?: string;
   traffic?: Density;
   testMap?: TestMapRequest;
   towerTest?: boolean;
@@ -150,6 +151,13 @@ export function parseSessionFromSearch(search: string): SessionRules {
   applyCountyLink(rules, params);
   if (params.get("job") === "brick") applyBrickJob(rules);
   if (params.get("home") === "1") Object.assign(rules, homeYardRules(rules.seed));
+  const study = params.get("terrain");
+  if (sandboxLink && rules.kind === "sandbox" && study && !rules.job && !rules.regionId && !rules.home && !rules.testMap && !rules.demo &&
+      ["farmland", "valley", "urban", "bluff", "hollywood"].includes(study)) {
+    rules.terrainStudy = study;
+    rules.district = "d30";
+    rules.level = study === "farmland" ? "county" : "suburb";
+  }
   return rules;
 }
 

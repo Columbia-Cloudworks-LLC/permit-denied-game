@@ -1,14 +1,15 @@
 import { Container, Graphics, Text } from "pixi.js";
+import { groundPoint, currentGround } from "./groundProjection";
 import { worldToScreen } from "../world/iso";
 import type { Town } from "../world/town";
 import { aabbCorners } from "../world/parcels";
 
 function line(g: Graphics, points: readonly { x: number; y: number }[], color: number, alpha = 0.9, z = 0.04): void {
   if (points.length < 2) return;
-  const first = worldToScreen(points[0]!.x, points[0]!.y, z);
+  const first = groundPoint(points[0]!.x, points[0]!.y, z);
   g.moveTo(first.x, first.y);
   for (let i = 1; i < points.length; i++) {
-    const s = worldToScreen(points[i]!.x, points[i]!.y, z);
+    const s = groundPoint(points[i]!.x, points[i]!.y, z);
     g.lineTo(s.x, s.y);
   }
   g.stroke({ color, width: 1.4, alpha });
@@ -50,7 +51,7 @@ function drawDriveway(g: Graphics, town: Town, lot: Lot): void {
 function drawRejected(g: Graphics, layer: Container, reject: NonNullable<Town["nhood"]>["rejected"][number]): void {
   if (reject.points.length >= 2) ring(g, reject.points, 0xff4d4d, 0.45);
   const p = reject.points[0];
-  if (p) addLabel(layer, reject.reason, worldToScreen(p.x, p.y, 0.1), 0, 0, 0xff8a8a, 8);
+  if (p) addLabel(layer, reject.reason, groundPoint(p.x, p.y, 0.1), 0, 0, 0xff8a8a, 8);
 }
 
 type Segment = Town["network"]["segments"][number];
@@ -66,7 +67,7 @@ function addLabel(layer: Container, text: string, at: { x: number; y: number }, 
 /** Road centerline, with driveways drawn warmer, labelled by id at its midpoint. */
 function drawSegment(g: Graphics, layer: Container, seg: Segment): void {
   const driveway = seg.roadClass === "driveway";
-  line(g, seg.points, driveway ? 0xc4a574 : 0x7ec8ff, driveway ? 0.95 : 0.7, seg.points[0]!.elev + 0.03);
+  line(g, seg.points, driveway ? 0xc4a574 : 0x7ec8ff, driveway ? 0.95 : 0.7, (currentGround() ? 0 : seg.points[0]!.elev) + .03);
   const mid = seg.points[Math.floor(seg.points.length / 2)] ?? seg.points[0]!;
   addLabel(layer, seg.id, worldToScreen(mid.x, mid.y, mid.elev + 0.08), 3, -8, 0xf4f0e4, 9);
 }
@@ -87,7 +88,7 @@ function drawLot(g: Graphics, layer: Container, town: Town, lot: Lot): void {
   if (lot.boundary?.length) ring(g, lot.boundary, BAND_COLORS[lot.urbanBand ?? ''] ?? 0x5ad68a, 0.8);
   if (lot.urbanBand) {
     const c = lot.boundary[0] ?? { x: lot.x, y: lot.y };
-    addLabel(layer, lot.openSpaceName ?? `${lot.districtRole ?? ''}`, worldToScreen(c.x, c.y, 0.08), 2, -10, 0xf4f0e4, 8);
+    addLabel(layer, lot.openSpaceName ?? `${lot.districtRole ?? ''}`, groundPoint(c.x, c.y, 0.08), 2, -10, 0xf4f0e4, 8);
   }
   if (lot.frontage?.segmentId && town.network.segments.some((s) => s.id === lot.frontage.segmentId)) {
     const [a, b] = lot.boundary;

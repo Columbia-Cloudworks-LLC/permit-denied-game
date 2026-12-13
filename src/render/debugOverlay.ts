@@ -5,6 +5,7 @@ import { cellPresent, cellWorldBox, type Building, type Cell } from "../structur
 import { fixtureSolid, fixtureWorldBox } from "../structure/interior";
 import type { Town } from "../world/town";
 import type { Dozer } from "../vehicle/dozer";
+import { heightAt } from "../world/elevation";
 import { worldToScreen } from "../world/iso";
 
 export interface DebugLine { points: { x: number; y: number; z?: number }[]; color: number }
@@ -16,9 +17,15 @@ function box(x: number, y: number, w: number, d: number, z = .05): DebugLine["po
 export function debugLines(town: Town, dozer: Dozer, view: DebugView): DebugLine[] {
   const lines: DebugLine[] = [];
   if (view.paths) for (const segment of town.network.segments) lines.push(pathLine(town, segment));
+  const firstLocal = lines.length;
   for (const lot of town.lots) lotLines(lines, lot, view);
   for (const b of town.buildings) buildingLines(lines, b, view);
   if (view.collision) collisionLines(lines, town, dozer);
+  const f = town.network.grade;
+  if (f) for (let i = firstLocal; i < lines.length; i++) {
+    // Copy the boundary points. The overlay must never write into the parcel model.
+    lines[i].points = lines[i].points.map(p => ({ x: p.x, y: p.y, z: (p.z ?? .08) + heightAt(f, p.x, p.y) }));
+  }
   return lines;
 }
 

@@ -92,6 +92,20 @@ A preset uses the same link as a player. A raw multiplier instead uses the lab a
 
 The active scene also samples Pixi resource counts. Population rows include visible moving centers before occlusion, queue counts and submitted ambient groups. The diagnostic ambientPrep timer is nested in preparation. It excludes later Pixi drawing of queued effects. Compare full preparation and frame intervals across the three modes. No camera data enters driving decisions.
 
+## Terrain studies
+
+Use a production preview on the usual port. The five names use the regular game entry with a Sandbox plan link, seed 43179, normal traffic and late-afternoon light. For a fixed-step visual comparison, use the same scene, browser, controls, warmup and frame count on both builds.
+
+```sh
+npm run perf -- hollywood farmland valley urban bluff --seconds 12 --repeat 3 --out artifacts/hills
+npm run perf -- chicago manhattan vegas suburb yards --fixed 140 --capture --out artifacts/flat
+node_modules/.bin/vite-node scripts/perf/survey.ts
+```
+
+The last command times the seeded analytic function, two grid interpolation methods, normal queries, survey construction and CPU tile geometry. It also reports interpolation error, array sizes and local invalidation. Pass a local single-channel Float32 elevation TIFF as the last argument for an offline scale, grade and compression experiment. No raster is bundled. These Node timings exclude browser painting and upload.
+
+For an incremental CPU comparison in `compare-driving.mjs`, alternate the same study with and without `flattenStudy: true` in the JSON `RUNS` queue. This lab-only control clears the fitted elevations and derived caches before the timed window. Plan, density and inputs stay fixed. Relief-specific artwork, visibility and the path travelled can differ. Compare per-frame CPU medians and population as well as refresh intervals. Compare real legacy maps across two builds separately. Keep setup, restarts and dev-only event traces separate from production timing. See [terrain elevation](terrain-elevation.md) for the links and constraints.
+
 ## Direct canvas films
 
 ```sh
@@ -120,3 +134,11 @@ RUNS='[{"id":"active","seconds":900,"warmup":80,"endurance":true}]' OUT=artifact
 - Use the [terrain counters](terrain-invalidation.md) beside the span phases, clipped seconds, simulation drops and measured intervals. Check commanded destruction against actual final phases. The yard case directly damages the pool and nearby objects. The multiple tower case starts three failures on the same tick. Neither measures player skill.
 - `endurance` keeps the full interval series, 10-second CPU and GPU window totals, and half-second snapshots of live vehicles, reservations, queues, paint, shadow and Pixi resources. The lab collects garbage just before warm-up and after recording, never inside the measured interval. The observer itself owns samples and a set of seen IDs. End heap includes the loaded scene and measurement overhead. Post-reset tests use a different workload. No count here measures total VRAM.
 - For the traffic cross-check use the [circulation survey](#circulation-survey) with `SEEDS=43179,57223` on procedural plans and `SECONDS_RUN=240` on Seattle, Omaha, Honolulu and Ontario. Count completed trips at verified exits. Keep denied admission attempts separate from failed searches by active drivers. The [campaign survey](authority-survey.md) uses the actual authority and objective rules with scripted steering.
+
+## Local tablet measurements
+
+Add `diagnostics=1` to the query on a game link. The optional Frame meter loads on demand and marks the session as a test for analytics. Tap Start, play, expand the meter and tap Stop. Copy the JSON on a secure origin or use Save. Reset clears the result. A map reset stops a live run. Remove the parameter and reload to disable it.
+
+Intervals are foreground gameplay animation timestamps. Pauses, hidden tabs and freezes break the chain. The bounded histogram estimates percentiles. FPS, slow intervals, game time and simulation time cover the run. Scene, renderer, heap (when available) and activity counters are snapshots. Terrain triangles count the visible base lattice only. A null heap value means unavailable. The report stays local unless the player shares it. There is no persistent device ID. Compare the same seed, viewport, controls, route and settings, including a warm repeat after several minutes of play.
+
+For controlled desktop comparisons alternate production builds on separate loopback ports. Use identical warm-up, duration, camera and activity. Report the median and range of run-level results, plus slow intervals normalized for exposure. Use equal-step comparisons for simulation identity. Keep diagnostic traces, development fixtures, CPU throttling and video capture separate from headline timing.

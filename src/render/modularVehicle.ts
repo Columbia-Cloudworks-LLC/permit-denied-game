@@ -1,7 +1,7 @@
 import { vehiclePanel } from './solidFace';
 import { illuminate, sideLight } from "./lighting";
 import type { Graphics } from 'pixi.js';
-import { ISO_W } from '../game/constants';
+import { ISO_W, ISO_Z } from '../game/constants';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { partPose, detachedRoot } from '../vehicle/runtime';
 import type { VehicleState } from '../vehicle/types';
@@ -63,17 +63,18 @@ const ROAD_ZOOM = 1.35;
 const PROJECT = Math.SQRT2 * ISO_W * ROAD_ZOOM;
 
 /** A moving driver's revision ticks even while it waits. For intact, rigid road
- * traffic, keep the same full BSP and both shadows in local coordinates. The
- * pose is independent of the camera throughout this zoom range. Round only
- * heading and front wheels, with a subpixel error budget at the closest zoom.
- * Position, painter depth, deck height and every physical input stay exact. */
+ * traffic, keep the same full BSP and reuse it in local coordinates. The
+ * pose is independent of the camera throughout this zoom range. Limit rounding
+ * of heading, steering and attitude to subpixel changes. A sloped receiver
+ * still gets both shadows in world coordinates. Center, painter depth, deck
+ * height and every physical input stay exact. */
 export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number; y: number }): VehiclePaint {
     const d = vehicleDefinition(v.definitionId);
     const paint = v.residential?.paint ?? v.traffic?.paint ?? d.paints[v.variant];
     // Keep full detail inside the interaction radius, including the moment before a hit.
     if (!v.traffic || zoom > ROAD_ZOOM || (player && (v.x - player.x) ** 2 + (v.y - player.y) ** 2 < 25) ||
         v.debugParts || v.residential || v.status !== 'operational' ||
-        (d.family !== 'passenger' && d.family !== 'truck') || v.roll || v.pitch || v.compact.target ||
+        (d.family !== 'passenger' && d.family !== 'truck') || (!v.grade && (v.roll || v.pitch)) || v.compact.target ||
         v.parts.some(p => p.detached || p.damage || p.bendX || p.bendY || p.crush)) {
         return { model: v, offsetX: 0, offsetY: 0,
             version: [v.definitionId, paint, v.revision, v.x, v.y, v.heading, v.elev, v.pitch, v.roll, v.steer, v.scale, v.odo, v.debugParts].join(':') };
@@ -84,11 +85,23 @@ export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number
     const divisions = Math.ceil(Math.PI / 4 * PROJECT * v.scale * (d.length + d.width) / 2 / .27);
     const bin = Math.round(v.heading * divisions / (Math.PI / 2));
     const wheel = Math.round(v.steer * v.scale * 60);
-    const at = worldToScreen(v.x, v.y);
-    const version = ['lane', v.definitionId, paint, bin, wheel, v.elev, v.scale].join(':');
+    // Translate along z independently of the slope. Keep a positive reference
+    // elevation for undercarriage vertices, which clamp at the world floor.
+    // Share only the ordinary distant road pose. Never round a damaged part.
+    let pitch = 0, roll = 0, base = v.elev;
+    if (v.grade) {
+        const steps = Math.ceil((d.length + d.width) * v.scale * ROAD_ZOOM * ISO_Z / (4 * .18));
+        pitch = Math.round(v.pitch * steps) / steps;
+        roll = Math.round(v.roll * steps) / steps;
+        if (base > 1.6) base = 2;
+    }
+    const at = worldToScreen(v.x, v.y, v.elev - base);
+    const version = v.grade
+        ? ['slope', v.definitionId, paint, bin, wheel, base, v.scale, pitch, roll].join(':')
+        : ['lane', v.definitionId, paint, bin, wheel, base, v.scale].join(':');
     let pose = roadPoses.get(v);
     if (pose?.version !== version) {
-        const model = { ...v, x: 0, y: 0, heading: bin * (Math.PI / 2) / divisions, steer: wheel / (v.scale * 60) };
+        const model = { ...v, x: 0, y: 0, elev: base, pitch, roll, heading: bin * (Math.PI / 2) / divisions, steer: wheel / (v.scale * 60) };
         roadPoses.set(v, pose = { model, version, offsetX: 0, offsetY: 0 });
     }
     pose.offsetX = at.x;

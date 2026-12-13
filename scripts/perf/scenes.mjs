@@ -1,5 +1,7 @@
 // The six historical routes share their poses, sun and zoom with capture-neighborhoods.
 export const scenes = {
+  ...Object.fromEntries(["farmland", "valley", "urban", "bluff", "hollywood"].map(terrain =>
+    [terrain, { terrain, seed: 43179, zoom: .88, preset: "normal", daylight: "late-afternoon" }])),
   rush: { county: "IL6", camera: [49, 33, 1.3], zoom: 1.32, preset: "rush", idle: true },
   midtown: { county: "NY6", camera: [64, 66, 1.3], zoom: 1.12, preset: "rush", idle: true },
   strip: { county: "NV6", camera: [56, 164, 3], zoom: .96, preset: "rush", idle: true },
@@ -53,7 +55,8 @@ export function scenario(id, overrides = {}) {
     mode: "sandbox", debug: "1", season: s.season ?? "summer",
     weather: s.weather ?? "clear", daylight: s.daylight ?? "golden-hour",
   });
-  if (s.county) {
+  if (s.terrain) query.set("terrain", s.terrain);
+  else if (s.county) {
     if (!/^[A-Z]{2}[1-7]$/.test(s.county)) throw Error("Use WI4, IL5, ON4 etc.");
     query.set("region", (s.country ?? "US") + "-" + s.county.slice(0, 2));
     query.set("county", s.county[2]);

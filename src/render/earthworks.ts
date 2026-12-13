@@ -1,0 +1,121 @@
+import type { Graphics } from "pixi.js";
+import { Rng } from "../game/rng";
+import { drape } from "./groundProjection";
+import { heightAt } from "../world/elevation";
+import { worldToScreen } from "../world/iso";
+import { pointOnRoad, type RoadPoint } from "../world/roads";
+import type { Town } from "../world/town";
+import { drawGroundPoly, drawOrientedGround } from "./drawIso";
+
+/** Each station is shared by both adjoining strips, even on the hairpin.
+ * The same surveyed slope carries the roadbed, wheel ruts and grit. */
+export function serviceTrack(g: Graphics, path: RoadPoint[]) {
+  const rng = new Rng(0x607a);
+  const line = path.map((p,i) => {
+    const a=path[Math.max(0,i-1)], b=path[Math.min(path.length-1,i+1)];
+    const h=Math.atan2(b.y-a.y,b.x-a.x);
+    const w=1 + .34*Math.max(0,1-i/5) + rng.range(-.04,.04);
+    return (side: number) => ({x:p.x-Math.sin(h)*side*w,y:p.y+Math.cos(h)*side*w});
+  });
+  for (const [edge,width,color] of [[0,1.16,0x936d48],[0,1.02,0xb38c60],[0,.93,0xc39c6a],
+    [-.52,.15,0xac8156],[.52,.15,0xac8156],[0,.18,0xb99463]]) {
+    for (let i=1;i<line.length;i++) {
+      const a=line[i-1], b=line[i];
+      const strip = drape([a(edge-width),a(edge+width),b(edge+width),b(edge-width)]);
+      if (strip.length) g.poly(strip).fill({color, alpha: width < .3 ? rng.range(.32,.92) : 1});
+    }
+  }
+  for (let i=1; i<line.length; i++) for (let j=0; j<8; j++) {
+    const o=rng.range(-1.11,1.11), a=line[i-1](o), b=line[i](o), t=rng.next();
+    drawOrientedGround(g,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,rng.range(-2,2),rng.range(.04,.14),.05,
+      rng.chance(.6)?0xffdfac:0x705235,.57);
+  }
+}
+
+/** An unbroken level lip around the front two faces. The shared miter
+ * closes the downhill corner. Toe, stain and shadow follow local soil. */
+export function retainingWalls(g: Graphics, town: Town) {
+  const f = town.network.grade!;
+  const urban = town.biome.id === "temperate-broadleaf";
+  for (const b of town.buildings) {
+    const x0 = Math.floor(b.x), y0 = Math.floor(b.y);
+    const x1 = Math.ceil(b.x + b.w * b.cellSize), y1 = Math.ceil(b.y + b.d * b.cellSize);
+    if (urban) {
+      drawGroundPoly(g, x0 - .35, y0 - .35, x1 - x0 + .7, y1 - y0 + .7, 0x726d64);
+      drawGroundPoly(g, x0 - .24, y0 - .24, x1 - x0 + .48, y1 - y0 + .48, 0xa9a498);
+    }
+    const apron = urban ? .39 : .69;
+    for (const east of [false, true]) {
+      const n = east ? y1-y0 : x1-x0;
+      const at = (i: number, a: number) => {
+        const along = i*(1+a/n);
+        return east ? {x:x1+a, y:y0+along} : {x:x0+along, y:y1+a};
+      };
+      const point = (i: number, offset: number, dz?: number) => {
+        const {x,y} = at(i, offset);
+        const z = dz === undefined ? Math.min(b.elev, heightAt(f,x,y))-.035 : b.elev + dz;
+        const p = worldToScreen(x,y,z);
+        return [p.x,p.y];
+      };
+      const exposed = (i: number) => {
+        const {x,y} = at(i,apron);
+        return b.elev-heightAt(f,x,y) > .04 && !pointOnRoad(town.network,x,y,0);
+      };
+      for (let i=0; i<n; i++) {
+        if (!exposed(i+.5)) continue;
+        const a=point(i,apron,.08), c=point(i+1,apron,.08);
+        const d=point(i+1,apron), e=point(i,apron);
+        const mid=point(i+.5,apron);
+        g.poly([...e,...mid,...d,...point(i+1,apron+.19),...point(i+.5,apron+.19),...point(i,apron+.19)])
+          .fill({color:0x301e17,alpha:.38});
+        g.poly([...a,...c,...d,...mid,...e]).fill(east?0xad9980:0x7a6b60);
+        g.poly([...e,...mid,...d,d[0],d[1]-1.4,mid[0],mid[1]-1.3,e[0],e[1]-1.5])
+          .fill({color:0x483328,alpha:.48});
+        if (i%2===0) g.poly([...a,...point(i+.032,apron,.08),...point(i+.032,apron),...e])
+          .fill(east?0x726151:0x504642);
+        g.poly([...point(i,0,.045),...point(i+1,0,.045),...c,...a]).fill(urban?0xc1b8a6:0xad915e);
+        g.poly([...a,...c,...point(i+1,apron,-.025),...point(i,apron,-.025)]).fill(east?0xd4b994:0xa79783);
+        g.poly([...point(i,apron-.16,.08),...point(i+1,apron-.16,.08),...c,...a]).fill(0xe5d4af);
+      }
+    }
+  }
+}
+
+/** Form the hard shoulder in deep blocks. Keep the driveway finish and crossings above it. */
+export function footways(g: Graphics, town: Town) {
+  if (town.biome.id !== "temperate-broadleaf") return;
+  for (const s of town.network.segments) {
+    if (s.roadClass === "driveway" || s.layer) continue;
+    const a = s.points[0], b = s.points.at(-1)!;
+    const heading = Math.atan2(b.y - a.y, b.x - a.x), length = Math.hypot(b.x - a.x, b.y - a.y);
+    const c = Math.cos(heading), u = Math.sin(heading), count = Math.ceil(length / 1.34);
+    for (const side of [-1,1]) {
+      const offset = (s.width / 2 + s.shoulder + .57) * side;
+      const x = a.x - u * offset, y = a.y + c * offset;
+      drawOrientedGround(g, x + c * length / 2, y + u * length / 2, heading, length, 1.23, 0x726d65);
+      for (let i = 0; i < count; i++) {
+        const k = (i + .5) * length / count;
+        drawOrientedGround(g, x + c*k, y + u*k, heading, length/count - .035, 1.12,
+          (i + count) % 4 ? 0xada796 : 0xbcb49e);
+      }
+    }
+  }
+}
+
+export function pedestrianCrossings(g: Graphics, town: Town) {
+  if (town.biome.id !== "temperate-broadleaf") return;
+  for (const n of town.network.nodes) {
+    if (n.segmentIds.length < 3 || n.segmentIds.filter(id =>
+      town.network.segments.some(s => s.id === id && s.roadClass !== "driveway")).length < 3) continue;
+    for (const id of n.segmentIds) {
+      const s = town.network.segments.find(s => s.id === id);
+      if (!s || s.roadClass === "driveway") continue;
+      const p = n.id === s.startId ? s.points.at(-1)! : s.points[0];
+      const h = Math.atan2(p.y - n.y, p.x - n.x), c = Math.cos(h), u = Math.sin(h);
+      const x = n.x + c * (s.width / 2 + .93), y = n.y + u * (s.width / 2 + .93);
+      for (let i = -3; i <= 3; i++) {
+        drawOrientedGround(g, x-u*i*.46, y+c*i*.46, h, .91, .21, 0xe7ddc4, .77);
+      }
+    }
+  }
+}

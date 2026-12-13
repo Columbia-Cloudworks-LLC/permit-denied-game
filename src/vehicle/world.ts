@@ -2,7 +2,7 @@ import { AUTHORITY_UNITS, BREACH_KEEP, RUN_SECONDS, chargeForce } from '../game/
 import { clamp, distToSegment } from '../game/math';
 import { DEBRIS, DOZER } from '../game/constants';
 import type { Town } from '../world/town';
-import { terrainHeightAt, roadSurfaceAt } from '../world/roads';
+import { deckBelow, terrainHeightAt, roadSurfaceAt } from '../world/roads';
 import { resolveTraversal, terrainTraversalAt } from '../world/terrainFeatures';
 import { cellWorldBox } from '../structure/types';
 import type { WorldEvent } from '../structure/types';
@@ -11,6 +11,7 @@ import { SpatialHash } from '../sim/spatial';
 import { destroyProp } from '../sim/assets';
 import { hitObject } from '../sim/objectBehavior';
 import { getAsset } from '../world/catalog';
+import { contactPlane, heightAt, seatOnTerrain } from '../world/elevation';
 import { bladePoints, type Dozer } from './dozer';
 import { createVehicle, hitVehicle, onDriveway, partPose, detachedRoot, pushMass, stepVehicle, stepDetached, FERRY, RAIL } from './runtime';
 import { ferryShore, noteFerryHit, stepFerries } from './ferry';
@@ -27,6 +28,7 @@ export function migrateVehicles(town: Town): void {
         v.scale = Math.min(p.w / def.length, p.d / def.width);
         v.lotId = p.lotId;
         v.elev = p.elev;
+        if (town.network.grade) seatOnTerrain(town.network.grade, v);
         v.yardOwner = town.debrisOwnerAt?.(v.x, v.y);
         town.vehicles.push(v);
         return false;
@@ -221,11 +223,19 @@ export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePo
     const ctx: SubstepContext = { town, dozer, fixed, particles, events, dynamic, candidates: [], nearby: [], hits: [], pending: new Map(), solvedPairs: new Set(), sub, bladeMul, engineMul };
     for (let step = 0; step < steps; step++)
         runSubstep(ctx, particles);
+    // A later contact can push either member of an already solved pair.
+    // Resolve the final footprint without applying drag or gravity twice.
+    const field = town.network.grade;
+    if (field) for (const v of town.vehicles) {
+        if (v.layer || v.afloat || v.dropSpeed !== undefined) continue;
+        const pile = town.pile.heightAt(v.x, v.y);
+        v.elev = heightAt(field, v.x, v.y) + (pile > 0 ? Math.min(pile, vehicleDefinition(v.definitionId).drive.clearance) : 0);
+    }
     stepRailCars(town, dt, particles, events);
     stepFerries(town, dt, particles, events);
     const moving = town.rubble.filter(r => !r.sleeping);
     for (const v of town.vehicles) {
-        if (moving.length) hitByRubble(moving, v);
+        if (moving.length) hitByRubble(town, moving, v);
         cash += collectWreckCash(v, events);
     }
     const budget = { remaining: Math.max(0, DEBRIS.activeCap - moving.length) };
@@ -306,12 +316,16 @@ function runSubstep(ctx: SubstepContext, particles: ParticlePool): void {
     ctx.pending.clear();
     ctx.solvedPairs.clear();
     for (const v of town.vehicles)
-        if (!dormant(v, dozer))
+        if (!dormant(v, dozer) || v.layer > 0 || v.dropSpeed !== undefined)
             stepVehicleSubstep(ctx, v);
     for (const [v, list] of ctx.pending) {
         hitVehicle(v, list);
-        if (list.some(c => c.impulse > 1))
-            particles.burst('metal', list[0]!.x, list[0]!.y, list[0]!.z, .12, v.yardOwner);
+        if (list.some(c => c.impulse > 1)) {
+            const { x, y, z } = list[0]!;
+            // Contacts use world heights. The particle renderer adds the ground back.
+            const ground = town.network.grade ? heightAt(town.network.grade, x, y) : 0;
+            particles.burst('metal', x, y, Math.max(0, z - ground), .12, v.yardOwner);
+        }
     }
 }
 /** Pay out a vehicle's wreck bounty once, as a cash event. */
@@ -410,11 +424,11 @@ function buildingBoxes(b: Town['buildings'][number]): VehicleBox[] {
     for (const c of b.cells)
         if (c.floor === 0 && c.hp > 0) {
             const q = cellWorldBox(b, c);
-            boxes.push({ x: q.x + q.w / 2, y: q.y + q.d / 2, w: q.w, d: q.d, z: 0, h: 2, heading: 0 });
+            boxes.push({ x: q.x + q.w / 2, y: q.y + q.d / 2, w: q.w, d: q.d, z: b.elev, h: 2, heading: 0 });
         }
     for (const f of b.fixtures)
         if (!f.broken && f.floor === 0)
-            boxes.push({ x: f.x + f.w / 2, y: f.y + f.d / 2, w: f.w, d: f.d, z: 0, h: f.h, heading: 0 });
+            boxes.push({ x: f.x + f.w / 2, y: f.y + f.d / 2, w: f.w, d: f.d, z: b.elev, h: f.h, heading: 0 });
     return boxes;
 }
 /** Parked vehicles far from the dozer, with no loose parts in motion, skip the substep. */
@@ -455,12 +469,14 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
     // The waypoint follower alone consumes this nose probe. Through traffic
     // and police already have direct controls from the driver's path check.
     const followsRoute = v.autonomous && !v.control && v.waypoints.length > 0;
+    if (town.network.grade) v.grade = v.layer || v.dropSpeed !== undefined
+        ? undefined : contactPlane(town.network.grade, v.x, v.y, v.heading);
     stepVehicle(v, sub, followsRoute && obstacleAhead(ctx, v, d));
     if (v.afloat) {
       // A hull belongs on the water: adrift it is stopped at the shore, moored it does not move at all.
       if (!v.afloat.moored && town.surface && !town.frozen) ferryShore(town.surface, v, prevX, prevY);
     }
-    else if ((town.surface || town.features.length) && terrainTraversalAt(town.features, v.x, v.y, town.surface) !== 'open') {
+    else if (!v.layer && v.dropSpeed === undefined && (town.surface || town.features.length) && terrainTraversalAt(town.features, v.x, v.y, town.surface) !== 'open') {
       const resolved = resolveTraversal(v.x, v.y, prevX, prevY, town.features, town.surface);
       v.x = resolved.x;
       v.y = resolved.y;
@@ -502,7 +518,31 @@ function obstacleAhead(ctx: SubstepContext, v: VehicleState, d: ReturnType<typeo
 }
 /** Ride the road or terrain, sink into rubble up to ground clearance, and drag through the excess. */
 function settleOnGround(town: Town, v: VehicleState, d: ReturnType<typeof vehicleDefinition>, sub: number): void {
-    const road = roadSurfaceAt(town.network, v.x, v.y, v.layer), ground = road.on ? road.elev : terrainHeightAt(town.terrain, v.x, v.y);
+    const { network, terrain } = town;
+    // On a surveyed map, every layer-zero road already shares the ground.
+    // A parked vehicle upstairs must still notice the loss of its span.
+    let ground: number;
+    if (v.layer > 0 || v.dropSpeed !== undefined) {
+        const road = v.layer > 0 && roadSurfaceAt(network, v.x, v.y, v.layer);
+        if (road && road.on) {
+            v.elev = road.elev;
+            return;
+        }
+        v.layer = 0;
+        ground = terrainHeightAt(terrain, v.x, v.y);
+        const deck = deckBelow(network, v.x, v.y, v.elev);
+        const stop = Math.max(ground, deck?.elev ?? -Infinity);
+        v.sleeping = false;
+        v.dropSpeed = (v.dropSpeed ?? 0) + 12 * sub;
+        v.elev = Math.max(stop, v.elev - v.dropSpeed * sub);
+        if (v.elev > stop) return;
+        v.dropSpeed = undefined;
+        if (deck && deck.elev > ground) { v.layer = deck.layer; return; }
+    } else if (network.grade && !v.layer) ground = heightAt(network.grade, v.x, v.y);
+    else {
+        const road = roadSurfaceAt(network, v.x, v.y, v.layer);
+        ground = road.on ? road.elev : terrainHeightAt(terrain, v.x, v.y);
+    }
     const pile = town.pile.heightAt(v.x, v.y), resistance = Math.max(0, pile - d.drive.clearance);
     v.vx *= Math.exp(-resistance * sub * 6 / d.drive.traction);
     v.vy *= Math.exp(-resistance * sub * 6 / d.drive.traction);
@@ -674,7 +714,8 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
     if (press <= 0)
         return;
     for (const pt of bladePoints(dozer)) {
-        const point: VehicleBox = { x: pt.x, y: pt.y, w: .16, d: .16, z: dozer.bladeDown ? .05 : .4, h: .5, heading: dozer.heading };
+        const point: VehicleBox = { x: pt.x, y: pt.y, w: .16, d: .16, z: (dozer.bladeDown ? .05 : .4) +
+            (ctx.town.network.grade ? heightAt(ctx.town.network.grade, pt.x, pt.y) : 0), h: .5, heading: dozer.heading };
         if (!boxContact(point, a))
             continue;
         // The blade reaches a braced unit before the tracks do: it holds or breaks here.
@@ -686,7 +727,7 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
     }
 }
 /** Moving debris strikes the first part it touches and bounces off it. */
-function hitByRubble(moving: Town['rubble'], v: VehicleState): void {
+function hitByRubble(town: Town, moving: Town['rubble'], v: VehicleState): void {
     // Part boxes are costly to pose, so they are built once and again only after a hit deforms the vehicle.
     let boxes: VehicleBox[] | undefined;
     const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
@@ -696,7 +737,7 @@ function hitByRubble(moving: Town['rubble'], v: VehicleState): void {
         const reach = Math.hypot(r.w, r.d) * .5 + .01;
         if (r.x + reach < bounds.minX || r.x - reach > bounds.maxX || r.y + reach < bounds.minY || r.y - reach > bounds.maxY)
             continue;
-        if (strikeVehicle(v, boxes, r))
+        if (strikeVehicle(v, boxes, r, town.network.grade ? heightAt(town.network.grade, r.x, r.y) : 0))
             boxes = undefined;
     }
 }
@@ -712,14 +753,14 @@ function boundBoxes(boxes: VehicleBox[], bounds: { minX: number; minY: number; m
     return boxes;
 }
 /** The first part an awake body overlaps takes the hit and nudges the body off; true when one did. */
-function strikeVehicle(v: VehicleState, boxes: VehicleBox[], r: Town['rubble'][number]): boolean {
-    const other = { x: r.x, y: r.y, w: r.w, d: r.d, z: r.elev, h: r.thickness, heading: r.heading };
+function strikeVehicle(v: VehicleState, boxes: VehicleBox[], r: Town['rubble'][number], base: number): boolean {
+    const other = { x: r.x, y: r.y, w: r.w, d: r.d, z: base + r.elev, h: r.thickness, heading: r.heading };
     for (const b of boxes) {
         const hit = boxContact(b, other);
         if (!hit)
             continue;
         const impulse = Math.max(0, -((r.vx - v.vx) * hit.nx + (r.vy - v.vy) * hit.ny)) + Math.max(0, -r.vz) * r.mass;
-        hitVehicle(v, [{ x: r.x, y: r.y, z: r.elev, nx: -hit.nx, ny: -hit.ny, nz: r.vz < -.5 ? -1 : 0, impulse, source: `debris:${r.id}` }]);
+        hitVehicle(v, [{ x: r.x, y: r.y, z: other.z, nx: -hit.nx, ny: -hit.ny, nz: r.vz < -.5 ? -1 : 0, impulse, source: `debris:${r.id}` }]);
         r.vx += hit.nx * .1;
         r.vy += hit.ny * .1;
         r.vz = Math.max(r.vz, 0);

@@ -412,11 +412,17 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
 }
 
 /** Upper floors must sort locally: a room-sized polygon sorts behind near ground objects. */
-function floorSpans<S extends { floor: number; gx0: number; gx1: number; gy0: number; gy1: number }>(spans: S[]): S[] {
-  return spans.flatMap(span => span.floor === 0 ? [span] :
+type Spans = ReturnType<typeof interiorFloorCoverage>["spans"];
+const floorSplits = new WeakMap<Spans, Spans>();
+function floorSpans(spans: Spans): Spans {
+  const hit = floorSplits.get(spans);
+  if (hit) return hit;
+  const split = spans.flatMap(span => span.floor === 0 ? [span] :
     Array.from({ length: span.gy1 - span.gy0 + 1 }, (_, iy) =>
       Array.from({ length: span.gx1 - span.gx0 + 1 }, (_, ix) => ({ ...span,
         gx0: span.gx0 + ix, gx1: span.gx0 + ix, gy0: span.gy0 + iy, gy1: span.gy0 + iy }))).flat());
+  floorSplits.set(spans, split);
+  return split;
 }
 
 function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage }: InteriorPass, span: ReturnType<typeof interiorFloorCoverage>["spans"][number]): void {

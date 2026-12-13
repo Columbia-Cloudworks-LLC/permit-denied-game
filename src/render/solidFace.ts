@@ -4,7 +4,7 @@ import { Texture, type Graphics } from 'pixi.js';
  * Projected rectangular faces remain parallelograms under isometric projection.
  * Map Pixi's own solid unit quad onto the two screen axes, bypassing a vector
  * path and polygon triangulation for every window pane. No extra texture or
- * render target. World paint supplies screen coordinates (identity context).
+ * render target. World paint supplies screen coordinates, optionally translated for local FX.
  * Keep the opacity on this instruction, never on the shared fill style.
  */
 export function solidFace(g: Graphics, x: number, y: number, bx: number, by: number,
@@ -13,7 +13,8 @@ export function solidFace(g: Graphics, x: number, y: number, bx: number, by: num
   context.texture(Texture.WHITE, color, 0, 0, 1, 1);
   const face = context.instructions[context.instructions.length - 1]!;
   if (face.action === 'texture') {
-    face.data.transform.set(bx - x, by - y, dx - x, dy - y, x, y);
+    const m = face.data.transform;
+    m.set(bx - x, by - y, dx - x, dy - y, x + m.tx, y + m.ty);
     face.data.alpha = alpha;
   }
 }

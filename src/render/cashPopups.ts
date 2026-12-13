@@ -1,4 +1,5 @@
 import { Container, Text } from 'pixi.js';
+import { heightAt, type Relief } from "../world/elevation";
 import { worldToScreen } from '../world/iso';
 import type { SalvageKind, WorldEvent } from '../structure/types';
 
@@ -54,7 +55,7 @@ export class CashPopups {
     this.popups = [];
   }
 
-  draw(dt: number, zoom: number): void {
+  draw(dt: number, zoom: number, field?: Relief): void {
     for (const p of this.popups) p.age += dt;
     for (const p of this.popups) if (p.age >= POPUP_SECONDS) p.node.destroy();
     this.popups = this.popups.filter(p => p.age < POPUP_SECONDS);
@@ -62,7 +63,7 @@ export class CashPopups {
       const whole = Math.floor(p.amount);
       p.node.visible = whole >= 1;
       if (whole !== p.shown) { p.node.text = popupText(whole, p.salvage); p.shown = whole; }
-      const at = worldToScreen(p.x, p.y, p.z), t = p.age / POPUP_SECONDS;
+      const at = worldToScreen(p.x, p.y, p.z + (field ? heightAt(field, p.x, p.y) : 0)), t = p.age / POPUP_SECONDS;
       // Pop in, drift up at constant screen speed, and fade over the last third.
       const pop = 1 + 0.25 * Math.max(0, 1 - p.age / 0.16);
       p.node.position.set(at.x, at.y - (14 + (p.salvage ? 20 : 0) + t * 46) / zoom);
