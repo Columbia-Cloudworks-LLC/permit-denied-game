@@ -13,6 +13,7 @@ const SCREEN_PAD = 8;
 const DOZER_Z1 = 1.48;
 
 export interface OccludeDozer {
+  elev?: number;
   x: number;
   y: number;
   heading: number;
@@ -35,7 +36,7 @@ export function objectOcclusionFade(d: OccludeDozer, x: number, y: number, w: nu
  */
 export function pieceHidesDozer(d: OccludeDozer, x: number, y: number, w: number, h: number, z: number, top: number): boolean {
   if (top < .65) return false;
-  if (depthKey(x + w, y + h, z) <= depthKey(d.x, d.y, 0.4)) return false;
+  if (depthKey(x + w, y + h, z) <= depthKey(d.x, d.y, (d.elev ?? 0) + 0.4)) return false;
   return aabbOverlap(worldBoundsToScreen(x, y, w, h, z, top), dozerScreenAabb(d), 12);
 }
 
@@ -54,7 +55,7 @@ function standingHeight(b: Building): number {
 
 function screenCenterIn(d: OccludeDozer, x: number, y: number, w: number, h: number, z: number, top: number): boolean {
   const box = worldBoundsToScreen(x, y, w, h, z, top);
-  const p = worldToScreen(d.x, d.y, 0.55);
+  const p = worldToScreen(d.x, d.y, (d.elev ?? 0) + 0.55);
   return p.x >= box.minX - 6 && p.x <= box.maxX + 6 && p.y >= box.minY - 6 && p.y <= box.maxY + 6;
 }
 
@@ -113,7 +114,7 @@ function aabbOverlap(a: ScreenAabb, b: ScreenAabb, pad: number): boolean {
 const projections = new WeakMap<OccludeDozer, OccludeDozer & { bounds: ScreenAabb }>();
 function dozerScreenAabb(d: OccludeDozer): ScreenAabb {
   const cached = projections.get(d);
-  if (cached && cached.x === d.x && cached.y === d.y && cached.heading === d.heading) return cached.bounds;
+  if (cached && cached.x === d.x && cached.y === d.y && cached.heading === d.heading && cached.elev === d.elev) return cached.bounds;
   const fx = Math.cos(d.heading);
   const fy = Math.sin(d.heading);
   const hl = DOZER.length * 0.5;
@@ -130,8 +131,9 @@ function dozerScreenAabb(d: OccludeDozer): ScreenAabb {
     pts.push([d.x + fx * reach - fy * across, d.y + fy * reach + fx * across, 0]);
     pts.push([d.x + fx * reach - fy * across, d.y + fy * reach + fx * across, 0.7]);
   }
+  if (d.elev) for (const p of pts) p[2] += d.elev;
   const bounds = screenBoundsOf(pts);
-  projections.set(d, { x: d.x, y: d.y, heading: d.heading, bounds });
+  projections.set(d, { x: d.x, y: d.y, heading: d.heading, elev: d.elev, bounds });
   return bounds;
 }
 

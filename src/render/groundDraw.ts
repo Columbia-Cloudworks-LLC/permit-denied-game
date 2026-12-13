@@ -11,7 +11,7 @@ import type { Material } from "../structure/materials";
 import type { CollapsedSite, GroundKind, GroundMark, GroundPatch, SiteMarkKind } from "../structure/types";
 import { coverColor, coverDark, type GroundTone } from "./coverPalette";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
-import { worldToScreen } from "../world/iso";
+import { currentGround, groundPoint as worldToScreen } from "./groundProjection";
 import { drawMesaShadow, drawWash } from "./landformDraw";
 import { shade } from "./palette";
 import { illuminate } from "./lighting";
@@ -240,12 +240,16 @@ function drawFieldCrops(g: Graphics, feature: FieldFeature, condition: GroundCon
   // Every bed first, so no bed is painted over the row standing in front of it.
   if (soil !== undefined) forEachFieldRun(feature, stride, live, (_run, _row, span, center) => drawOrientedGround(g, center.x, center.y, feature.heading, span, feature.cell * stride, soil, 0.9, 0.015));
   forEachFieldRun(feature, stride, live, (_run, _row, span, center) => {
-    drawOrientedIsoBox(
+    // Keep long rows on the slope instead of bridging a hollow corner to corner.
+    const pieces = currentGround() ? Math.ceil(span / 1.2) : 1;
+    for (let j = 0; j < pieces; j++) {
+      const u = ((j + .5) / pieces - .5) * span;
+      drawOrientedIsoBox(
       g,
-      center.x,
-      center.y,
+      center.x + fx * u,
+      center.y + fy * u,
       feature.heading,
-      span,
+      span / pieces,
       width,
       0.012,
       style.h,
@@ -254,6 +258,7 @@ function drawFieldCrops(g: Graphics, feature: FieldFeature, condition: GroundCon
       style.right,
       feature.state === "stubble" ? 0.7 : 1,
     );
+    }
     const fruit = style.fruit;
     if (!fruit) return;
     const count = Math.floor(span / fruit.pitch);

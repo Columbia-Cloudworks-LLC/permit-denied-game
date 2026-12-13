@@ -159,6 +159,7 @@ export interface DebugBridge {
   yardInspect(): YardInspectSnapshot;
   urbanSnapshot(): Record<string, unknown> | undefined;
   obstructionAt(x: number, y: number, radius?: number): { blocked: boolean; height: number; resistance: number };
+  terrainAtScreen?(x: number, y: number): { x: number; y: number; z: number } | undefined;
   lookAtWorld(x: number, y: number, heading?: number, zoom?: number): void;
   frameDozer(zoom?: number): void;
   lookAtTown(mode?: "overview" | "street" | "open"): void;

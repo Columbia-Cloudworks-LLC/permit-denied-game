@@ -1,3 +1,4 @@
+import { drawRidgePanel } from "./ridgeSite";
 import { Graphics } from "pixi.js";
 import type { Prop } from "../structure/types";
 import { getAsset, treeOf } from "../world/catalog";
@@ -37,7 +38,7 @@ export class PropPaintVersions {
 
 function samePaint(a: Prop, b: Prop): boolean {
   const x = a.pose, y = b.pose, c = a.crown, d = b.crown;
-  return a.x === b.x && a.y === b.y && a.w === b.w && a.d === b.d && a.elev === b.elev &&
+  return a.ridgePanel === b.ridgePanel && a.x === b.x && a.y === b.y && a.w === b.w && a.d === b.d && a.elev === b.elev &&
     a.heading === b.heading && a.hp === b.hp && a.maxHp === b.maxHp && a.broken === b.broken && a.dark === b.dark &&
     a.assetId === b.assetId && a.variant === b.variant && a.gate === b.gate && a.worn === b.worn && a.parcelAligned === b.parcelAligned &&
     x.lean === y.lean && x.leanX === y.leanX && x.leanY === y.leanY && x.crush === y.crush && x.roll === y.roll &&
@@ -47,6 +48,7 @@ function samePaint(a: Prop, b: Prop): boolean {
 }
 
 export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer"): void {
+  if (p.ridgePanel) return drawRidgePanel(g, p);
   if (p.crown) return drawResidentialTree(g, p, season);
   const def = getAsset(p.assetId);
   if (def.family === "residential" && drawResidential(g, p, season)) return;

@@ -23,7 +23,7 @@ export function frameTownOverview(
     maxY = Math.max(maxY, building.y + building.d * building.cellSize + pad);
   }
   const tallest = Math.max(2, ...town.buildings.map((building) => building.floors * 0.45 + 1.5));
-  const box = worldBoundsToScreen(minX, minY, Math.max(8, maxX - minX), Math.max(8, maxY - minY), 0, tallest);
+  const box = worldBoundsToScreen(minX, minY, Math.max(8, maxX - minX), Math.max(8, maxY - minY), town.network?.grade?.low ?? 0, tallest + (town.network?.grade?.high ?? 0));
   const spanX = Math.max(1, box.maxX - box.minX);
   const spanY = Math.max(1, box.maxY - box.minY);
   const playW = Math.max(160, viewW);

@@ -27,7 +27,7 @@ function mix(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function noise(x: number, y: number): number {
+export function noise(x: number, y: number): number {
   const i = Math.floor(x), j = Math.floor(y);
   const u = x - i, v = y - j;
   return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
@@ -156,7 +156,7 @@ export interface LandscapeRect { x: number; y: number; w: number; d: number }
 
 /** A complete base or a smaller opaque patch. A guard band outside bounds supplies filter taps. */
 export function landscapeMesh({ data, width, height, rect }: ReturnType<typeof landscapePixels>,
-  { x, y, w, d }: LandscapeRect = rect) {
+  { x, y, w, d }: LandscapeRect = rect, gridGeometry?: MeshGeometry) {
   const texture = new Texture({ source: new BufferImageSource({
     format: "rgba8unorm", resource: new Uint8Array(data.buffer), width, height, scaleMode: "linear",
   }) });
@@ -166,7 +166,7 @@ export function landscapeMesh({ data, width, height, rect }: ReturnType<typeof l
   ];
   const u = (x - rect.x) / rect.w, v = (y - rect.y) / rect.d;
   const right = u + w / rect.w, bottom = v + d / rect.d;
-  const geometry = new MeshGeometry({
+  const geometry = gridGeometry ?? new MeshGeometry({
     positions: new Float32Array(corners.flatMap(p => [p.x, p.y])),
     uvs: new Float32Array([u, v, right, v, right, bottom, u, bottom]),
     indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
@@ -187,7 +187,8 @@ export function landscapeMarks(layer: Container) {
 }
 
 export function paintLandscapeMarks(grid: SurfaceGrid, depth: Uint8Array, condition: GroundCondition, season: SeasonId,
-  tone: GroundTone, urban: boolean, density: number, at: (x: number, y: number) => ReturnType<typeof landscapeMarks> | undefined) {
+  tone: GroundTone, urban: boolean, density: number, at: (x: number, y: number) => ReturnType<typeof landscapeMarks> | undefined,
+  elevation?: (x: number, y: number) => number) {
   const { ox, oy, cols, surface } = grid;
   const sun = daylight();
   // Flat details live below lots, roads, tracks and rubble. Thin out large maps.
@@ -201,7 +202,8 @@ export function paintLandscapeMarks(grid: SurfaceGrid, depth: Uint8Array, condit
     const target = at(x, y);
     if (!target) continue;
     const { ground, glints } = target;
-    const p = worldToScreen(x + 0.28 + s * 0.44, y + 0.31 + r * 0.43);
+    const px = x + .28 + s * .44, py = y + .31 + r * .43;
+    const p = worldToScreen(px, py, elevation?.(px, py));
     const mark = (dx: number, dy: number, w: number, h: number, color: number, alpha: number) =>
       ground.ellipse(p.x + dx, p.y + dy, w, h).fill({ color, alpha });
     if (depth[i] && tone.frozen) {

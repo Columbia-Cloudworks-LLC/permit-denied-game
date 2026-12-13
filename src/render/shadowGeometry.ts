@@ -1,6 +1,7 @@
 import type { Graphics } from "pixi.js";
 import { orientedRect } from "../game/math";
 import { worldToScreen } from "../world/iso";
+import { currentGround, drape, groundZ } from "./groundProjection";
 import { daylight } from "./lighting";
 
 export interface Point { x: number; y: number }
@@ -9,6 +10,16 @@ export interface Rect extends Point { w: number; d: number }
 /** Project along the light ray before applying the isometric camera. */
 export function project(x: number, y: number, height: number): Point {
   const sun = daylight();
+  if (currentGround() && height > .01) {
+    const top = groundZ(x, y) + height;
+    // Damped receiver iterations bound cost even in low sun across a ravine.
+    let travel = height;
+    for (let i = 0; i < 3; i++) {
+      const ground = groundZ(x + sun.dx * travel, y + sun.dy * travel);
+      travel = travel * .4 + Math.max(0, Math.min(height * 2.5, top - ground)) * .6;
+    }
+    height = travel;
+  }
   return { x: x + sun.dx * height, y: y + sun.dy * height };
 }
 
@@ -55,6 +66,10 @@ export function spreadSweep(shape: Point[], low: number, high: number, tip: numb
 
 export function cast(g: Graphics, points: Point[], alpha = 1, z = 0, color = daylight().shade): void {
   if (points.length < 3) return;
+  if (currentGround()) {
+    g.poly(drape(points, z)).fill({ color, alpha });
+    return;
+  }
   const vertices: number[] = [];
   for (const p of points) {
     const screen = worldToScreen(p.x, p.y, z);

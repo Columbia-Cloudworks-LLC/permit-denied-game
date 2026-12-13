@@ -15,6 +15,8 @@ import {
   type DebugHost,
   type GameSnapshot,
 } from "../debug/bridge";
+import { heightAt, pickTerrain } from "../world/elevation";
+import { screenToWorld } from "../world/iso";
 import { cameraFocus } from "./camera";
 import { TouchControls } from '../render/touchControls';
 import { DemolitionJob } from "./job";
@@ -144,6 +146,12 @@ class Game {
   private yardPanelInit?: Promise<void>;
   private followRoadCamera = true;
   private followZoom = 1.15;
+  private studies?: typeof import("../world/terrainStudies");
+
+  private ground(x: number, y: number): number {
+    const f = this.town.network.grade;
+    return f ? heightAt(f, x, y) : 0;
+  }
   private towerOverview = true;
   private yardFocus?: YardBay;
   private perfEl: HTMLElement | null = null;
@@ -258,6 +266,15 @@ class Game {
     this.perf.enabled = new URLSearchParams(window.location.search).get("perf") === "1";
     if (this.perf.enabled) this.ensurePerfOverlay();
     const params = new URLSearchParams(window.location.search);
+    if (this.rules.terrainStudy) {
+      this.studies = await import("../world/terrainStudies");
+      this.app.canvas.addEventListener("wheel", event => {
+        if (!this.town.network.grade || this.mode !== "play" || this.renderer.showNhood) return;
+        event.preventDefault();
+        const ratio = Math.exp(-Math.sign(event.deltaY) * .12);
+        this.followZoom = Math.max(.42, Math.min(3.2, this.followZoom * ratio));
+      }, { passive: false });
+    }
     const graph = params.get("nhood") === "1";
     this.renderer.showNhood = graph;
     this.renderer.debug.graph = graph;
@@ -311,6 +328,7 @@ class Game {
   }
 
   setSession(kind: SessionKind): void {
+    if (kind !== "sandbox") delete this.rules.terrainStudy;
     this.settleOpenRun("bailout");
     this.rules.home = false;
     this.rules.testMap = undefined;
@@ -353,6 +371,7 @@ class Game {
   }
 
   setDistrict(district: DistrictId): void {
+    delete this.rules.terrainStudy;
     this.rules.testMap = undefined;
     this.rules.towerTest = false;
     this.rules.job = false;
@@ -390,7 +409,7 @@ class Game {
     this.birds = [];
     this.resetRun(ranch);
     this.perf.reset();
-    const spawn = cameraFocus(this.dozer.x, this.dozer.y, 0.4, this.renderer.zoom);
+    const spawn = cameraFocus(this.dozer.x, this.dozer.y, this.ground(this.dozer.x, this.dozer.y) + .4, this.renderer.zoom);
     this.renderer.camX = spawn.x;
     this.renderer.camY = spawn.y;
     if (kind === 'new') this.syncSessionUrl();
@@ -448,6 +467,13 @@ class Game {
   /** Generate the town for the current rules and place the dozer; returns the focused ranch, if any. */
   private rebuildTown(): Town["buildings"][number] | undefined {
     const level = generationLevel(this.rules, this.campaign);
+    const name = this.rules.terrainStudy;
+    const study = name && this.rules.kind === "sandbox" && level && this.studies && Object.hasOwn(this.studies.studies, name)
+      ? this.studies.studies[name] : undefined;
+    if (study) {
+      this.rules.biomeId = study.biomeId;
+      this.rules.climateId = study.climateId;
+    }
     const homeBase = this.homeBase;
     if (this.rules.home && !homeBase) throw new Error("Home Yard built before its chunk loaded");
     if (this.rules.home) this.rules.homeYard ??= this.liveHomeOptions();
@@ -458,7 +484,7 @@ class Game {
       showcase: !!this.rules.demo,
       testMap: this.rules.testMap,
       topology: this.rules.topology,
-      campaign: level && regionalLevel(level, this.placement = this.regionalPlacement()),
+      campaign: level && regionalLevel(level, this.placement = study ? this.studies!.terrainPlacement(study) : this.regionalPlacement()),
       season: this.rules.season,
       biome: biomeById(this.rules.biomeId),
       climate: climateById(this.rules.climateId),
@@ -467,6 +493,10 @@ class Game {
       regional: this.placement,
       study: this.rules.kind === "sandbox" ? propertyStudy(window.location.search) : undefined,
     });
+    if (study) {
+      this.studies!.fitStudy(this.town, study);
+      this.followZoom = this.renderer.zoom = .88;
+    }
     const ranch = this.rules.demo || this.rules.ranchFocus
       ? this.town.buildings.find((b) => b.archetypeId === (this.rules.demo ?? "ranch"))
       : undefined;
@@ -868,6 +898,7 @@ class Game {
         : this.rules.level
           ? { mode: this.rules.kind, level: this.rules.level, seed: String(this.rules.seed) }
           : { mode: this.rules.kind, district: this.rules.district, seed: String(this.rules.seed) });
+    if (this.rules.terrainStudy && this.rules.kind === "sandbox") params.set("terrain", this.rules.terrainStudy);
     if (this.rules.topology) params.set('topology', this.rules.topology);
     // A test map keeps its climate preset across a reload.
     if (this.rules.testMap && this.rules.climateId) {
@@ -1424,6 +1455,9 @@ class Game {
     // Home Yard for a yard recording, the overworld for a county's regional placement.
     const loads: Promise<unknown>[] = [];
     if ((playthrough.loadout?.blade || playthrough.loadout?.aux) && !this.kit) loads.push(this.ensureKit());
+    if (playthrough.rules.terrainStudy && !this.studies) {
+      loads.push(import("../world/terrainStudies").then(module => { this.studies = module; }));
+    }
     if (playthrough.rules.home && !this.homeBase) loads.push(this.ensureHomeBase());
     else if (playthrough.rules.regionId && !this.overworld) loads.push(this.ensureOverworld());
     if (!loads.length) return this.beginReplay(playthrough);
@@ -1491,6 +1525,7 @@ class Game {
   }
 
   jumpCampaignLevel(id: CampaignLevelId): void {
+    delete this.rules.terrainStudy;
     this.rules.testMap = undefined;
     this.rules.job = false;
     this.rules.level = id;
@@ -1527,7 +1562,7 @@ class Game {
     this.renderer.showNhood = false;
     this.dozer = createDozer(x, y, heading);
     this.renderer.zoom = zoom;
-    const focus = cameraFocus(x, y, 0.4, this.renderer.zoom);
+    const focus = cameraFocus(x, y, this.ground(x, y) + .4, this.renderer.zoom);
     this.renderer.camX = focus.x;
     this.renderer.camY = focus.y;
   }
@@ -1538,7 +1573,7 @@ class Game {
     this.yardFocus = undefined;
     this.renderer.showNhood = false;
     this.renderer.zoom = zoom;
-    const focus = cameraFocus(this.dozer.x, this.dozer.y, 0.4, zoom);
+    const focus = cameraFocus(this.dozer.x, this.dozer.y, this.ground(this.dozer.x, this.dozer.y) + .4, zoom);
     this.renderer.camX = focus.x;
     this.renderer.camY = focus.y;
   }
@@ -1644,8 +1679,13 @@ class Game {
     else if (this.town.roadCar && this.followRoadCamera) this.followCar(this.town.roadCar, dt);
     else if (this.renderer.showNhood) this.frameNhood(dt);
     else {
+      if (this.town.network.grade && this.renderer.zoom !== this.followZoom) {
+        const scale = this.followZoom / this.renderer.zoom;
+        this.renderer.camX *= scale;
+        this.renderer.camY *= scale;
+      }
       this.renderer.zoom = this.followZoom;
-      const focus = cameraFocus(this.dozer.x, this.dozer.y, 0.4, this.renderer.zoom);
+      const focus = cameraFocus(this.dozer.x, this.dozer.y, this.ground(this.dozer.x, this.dozer.y) + .4, this.renderer.zoom);
       this.renderer.camX += (focus.x - this.renderer.camX) * (1 - Math.exp(-6 * dt));
       this.renderer.camY += (focus.y - this.renderer.camY) * (1 - Math.exp(-6 * dt));
     }
@@ -1665,7 +1705,7 @@ class Game {
   }
 
   private followCar(car: { x: number; y: number }, dt: number): void {
-    const focus = worldToScreen(car.x, car.y, 0.3);
+    const focus = worldToScreen(car.x, car.y, this.ground(car.x, car.y) + .3);
     const zoom = 0.62;
     this.renderer.zoom = zoom;
     const k = 1 - Math.exp(-8 * dt);
@@ -1967,6 +2007,11 @@ private authorityHud(): HudState["authority"] {
       yardInspect: () => this.yardInspectSnapshot(),
       urbanSnapshot: () => this.urbanSnapshot(),
       obstructionAt: (x, y, radius) => this.obstructionAt(x, y, radius),
+      terrainAtScreen: (x, y) => {
+        const p = this.renderer.root.toLocal({ x, y });
+        const f = this.town.network.grade;
+        return f ? pickTerrain(f, p.x, p.y) : { ...screenToWorld(p.x, p.y), z: 0 };
+      },
       lookAtWorld: (x, y, heading, zoom) => this.lookAtWorld(x, y, heading, zoom),
       frameDozer: (zoom) => this.frameDozer(zoom),
       lookAtTown: (mode) => this.lookAtTown(mode),

@@ -3,6 +3,7 @@ import { DOZER } from "../game/constants";
 import { drawResidentialTree } from "./residentialTrees";
 import { treeTilt } from "../sim/trees";
 import type { Prop } from "../structure/types";
+import { groundZ } from "./groundProjection";
 import type { Dozer } from "../vehicle/dozer";
 import { partPose } from "../vehicle/runtime";
 import type { VehicleState } from "../vehicle/types";
@@ -51,6 +52,11 @@ export function propShade(g: Graphics, p: Prop, season: SeasonId): void {
   if (p.crown) return drawResidentialTree(g, p, season, "shadow");
   const def = getAsset(p.assetId), heading = p.heading + p.pose.roll;
   const x = p.x + p.w / 2, y = p.y + p.d / 2;
+  if (p.ridgePanel) {
+    const mast = p.ridgePanel === "mast";
+    cast(g, sweep(x, y, mast ? .32 : 1.12, .1, heading, mast ? 0 : .46, mast ? 9.2 : 3.7), .84);
+    return;
+  }
   if (p.tree) {
     const bare = season === "winter" && (def.id.startsWith("oak") || def.id === "mature-tree");
     treeShade(g, x, y, def.footprint.h, def.footprint.w, heading, def.id.startsWith("pine"),
@@ -134,10 +140,11 @@ export function dozerContact(g: Graphics, d: Dozer): void {
 export function vehicleShade(g: Graphics, v: VehicleState, ao: boolean): void {
   for (let i = 0; i < v.parts.length; i++) {
     const q = partPose(v, i);
+    const z = Math.max(0, q.z - groundZ(q.x, q.y));
     if (ao) {
-      if (q.z < .25) contact(g, q.x, q.y, q.length, q.width, q.heading, .88);
+      if (z < .25) contact(g, q.x, q.y, q.length, q.width, q.heading, .88);
     } else if (q.width * q.length > .045) {
-      cast(g, sweep(q.x, q.y, q.length, q.width, q.heading, q.z, q.z + q.height));
+      cast(g, sweep(q.x, q.y, q.length, q.width, q.heading, z, z + q.height));
     }
   }
 }
