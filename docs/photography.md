@@ -31,3 +31,5 @@ The 1,000-site edition has 985 generated photographs (14,108,406 bytes) and 15 a
 A mixed 428-image batch took 407 seconds with five Playwright workers using Chromium SwiftShader on the shared WSL development machine. A one-site reframing took 12 seconds including browser startup. Both timings exclude Vite initialization. An immediate repeat reported zero printed and zero pending.
 
 The atlas requests the selected image with its version in the URL. The new 985-image collection is excluded from Workbox precaching. The existing prints directory contains the original 15 authored paths and seven district samples. If a version or image is unavailable, the card identifies the sample as such. If the sample also fails, enlargement is disabled. Offline access to a specific generated photo depends on cache availability.
+
+The installed game keeps up to 40 recently requested generated prints in a version-keyed runtime cache. Removing site data clears this cache.

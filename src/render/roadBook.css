@@ -234,3 +234,10 @@
  .atlas-sheet .atlas-viewport { overflow:visible }
  .atlas-sheet .atlas-zoom { bottom:-48px; right:0; flex-direction:row }
 }
+@media(max-height:550px) and (orientation:landscape) {
+ .atlas .atlas-sheet .atlas-paper { margin:8px 10px }
+ .atlas-sheet .atlas-mode { left:8px; bottom:8px }
+ .atlas-sheet .atlas-mode button span { display:none }
+ #hud-root .atlas-sheet .atlas-mode button { width:44px; padding:5px; justify-content:center }
+ .atlas-sheet .atlas-sheet-body { padding-left:54px }
+}
