@@ -3,7 +3,7 @@ import { clamp } from "../game/math";
 import { Grade, heightAt, type Relief } from "../world/elevation";
 import { screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
 import { SURFACE_ID } from "../world/terrain";
-import { landscapeMarks, landscapeMesh, landscapePixels, noise, paintLandscapeMarks, type LandscapeRect } from "./landscape";
+import { landscapeMarks, landscapeMaterials, landscapeMesh, landscapePixels, noise, paintLandscapeMarks, type LandscapeRect } from "./landscape";
 import { hillsideDetail } from "./hillside";
 import { daylight } from "./lighting";
 import type { RenderFrame } from "./renderFrame";
@@ -34,8 +34,8 @@ type Base = ReturnType<typeof landscapePixels>;
 
 // A one-texel gutter on all four edges uses the neighbours' exact world-space taps.
 // Lighting uses a smooth footprint, independent of which way the triangles split.
-function texturePatch(f: Relief, tile: LandscapeRect, frame: RenderFrame, base: Base) {
-  const { surface, condition } = frame, scale = base.width / surface.cols;
+function texturePatch(f: Relief, tile: LandscapeRect, frame: RenderFrame, base: Base, scale: number) {
+  const { surface, condition } = frame;
   const width = tile.w * scale + 2, height = tile.d * scale + 2;
   const data = new Uint8ClampedArray(width * height * 4);
   const left = (tile.x - f.ox) * scale - 1, top = (tile.y - f.oy) * scale - 1;
@@ -50,11 +50,12 @@ function texturePatch(f: Relief, tile: LandscapeRect, frame: RenderFrame, base: 
       strand[i] = row;
     }
   }
+  const originX = Math.max(left, 0), originY = Math.max(top, 0);
   const ca = Math.cos(sun.elevation), sa = Math.sin(sun.elevation);
   for (let j = 0, k = 0; j < height; j++) for (let i = 0; i < width; i++, k += 4) {
-    const u = clamp(left + i, 0, base.width - 1), v = clamp(top + j, 0, base.height - 1);
+    const u = clamp(left + i, 0, surface.cols * scale - 1), v = clamp(top + j, 0, surface.rows * scale - 1);
     const x = (u + .5) / scale + f.ox, y = (v + .5) / scale + f.oy;
-    const at = 4 * (v * base.width + u);
+    const at = 4 * ((v - originY) * base.width + u - originX);
     const cell = Math.floor(v / scale) * surface.cols + Math.floor(u / scale);
     const kind = surface.surface[cell];
     let r = base.data[at], g = base.data[at + 1], b = base.data[at + 2];
@@ -136,42 +137,61 @@ function rim(g: Graphics, f: Relief, tile: LandscapeRect) {
 
 export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
   const { surface, town, condition, tone } = frame;
-  const base = landscapePixels(surface, condition, town.look, tone, town.ground);
-  const make = (tile: Relief["tiles"][number]) => {
-    const group = new Container();
-    const pixels = texturePatch(f, tile, frame, base);
+  const scale = Math.min(7, Math.floor(2048 / Math.max(surface.cols, surface.rows)));
+  const materials = landscapeMaterials(surface, condition, town.look, tone, town.ground);
+  type Tile = Relief["tiles"][number];
+  const bounds = (t: Tile) => worldBoundsToScreen(t.x - 3, t.y - 3, t.w + 6, t.d + 6, Math.min(0, t.low), t.high + 3);
+
+  // Reserve painter slots in survey order. Travel direction must never change
+  // which side of a seam owns the last brush stroke.
+  const slots = f.tiles.map(tile => ({
+    tile, group: layer.addChild(new Container()), box: bounds(tile), revision: tile.revision,
+  }));
+  function prepare({ tile, group }: typeof slots[number]) {
+    const base = landscapePixels(surface, condition, town.look, tone, town.ground, scale, tile, materials);
+    const pixels = texturePatch(f, tile, frame, base, scale);
     rim(group.addChild(new Graphics()), f, tile);
     group.addChild(landscapeMesh(pixels, tile, terrainGeometry(f, tile, pixels.rect)));
     const details = group.addChild(new Graphics());
     hillsideDetail(details, f, tile, town);
     details.context.batchMode = "no-batch";
-    const bounds = worldBoundsToScreen(tile.x - 2, tile.y - 2, tile.w + 4, tile.d + 4,
-      Math.min(0, tile.low), tile.high + 3);
-    return { group, bounds, bytes: pixels.data.byteLength, revision: tile.revision };
-  };
-  const first = layer.children.length;
-  const tiles = f.tiles.map(make);
-  for (const t of tiles) layer.addChild(t.group);
+    return pixels.data.byteLength;
+  }
   const marks = landscapeMarks(layer);
-  const paintMarks = () => paintLandscapeMarks(surface, base.depth, condition, town.look, tone, false, 1,
+  const paintMarks = () => paintLandscapeMarks(surface, materials.depth, condition, town.look, tone, false, 1,
     () => marks, (x, y) => heightAt(f, x, y));
   paintMarks();
   let revision = f.revision;
   return {
     glints: marks.glints,
-    bytes: tiles.reduce((sum, t) => sum + t.bytes, 0),
+    bytes: 0,
     cull(cam: { viewW: number; viewH: number; camX: number; camY: number; zoom: number }) {
-      for (const t of tiles) t.group.visible = screenAabbVisible(t.bounds, cam.viewW, cam.viewH, cam.camX, cam.camY, cam.zoom);
+      let bytes = 0, chunks = 0;
+      const inView = (slot: typeof slots[number], padding: number) =>
+        screenAabbVisible(slot.box, cam.viewW, cam.viewH, cam.camX, cam.camY, cam.zoom, padding);
+      // Leave at least two tile depths either side of the centre even on
+      // small screens, where a flick can traverse several screen lengths.
+      const margin = Math.max(128, 704 * cam.zoom - cam.viewH / 2);
+      for (const slot of slots) {
+        slot.group.visible = inView(slot, 64);
+        // Prepare a guard band before a pan reaches it. A jump, resize or
+        // zoom always gets every visible tile at full density in this frame.
+        if (!slot.group.children.length && inView(slot, margin)) {
+          bytes += prepare(slot);
+          chunks++;
+        }
+      }
+      return { bytes, chunks };
     },
     update() {
       let bytes = 0, chunks = 0;
       if (revision !== f.revision) {
-        for (const [i, t] of tiles.entries()) {
-          if (t.revision === f.tiles[i].revision) continue;
-          t.group.destroy({ children: true, context: true });
-          const next = tiles[i] = make(f.tiles[i]);
-          layer.addChildAt(next.group, first + i);
-          bytes += next.bytes;
+        for (const slot of slots) {
+          if (slot.revision === slot.tile.revision) continue;
+          slot.revision = slot.tile.revision;
+          slot.box = bounds(slot.tile);
+          for (const child of slot.group.removeChildren()) child.destroy({ children: true, context: true });
+          bytes += prepare(slot);
           chunks++;
         }
         marks.ground.clear();

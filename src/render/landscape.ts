@@ -46,17 +46,8 @@ export function waterLight(x: number, y: number): number {
 
 // A bank mask interpolated independently of the ground pigments keeps
 // shallow water bright even beside dark soil. The shore stays within a cell.
-export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[] = [],
-  scale = Math.min(7, Math.floor(2048 / Math.max(grid.cols, grid.rows))), window?: LandscapeRect) {
+export function landscapeMaterials(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[]) {
   const { cols, rows, surface, ox, oy } = grid;
-  // The depth sweeps use the whole sampling halo. Only one extra texel on each side
-  // of the visible patch is needed for linear filtering, including at fractional zoom.
-  const left = window ? Math.max(0, (window.x - ox) * scale - 1) : 0;
-  const top = window ? Math.max(0, (window.y - oy) * scale - 1) : 0;
-  const right = window ? Math.min(cols * scale, (window.x + window.w - ox) * scale + 1) : cols * scale;
-  const bottom = window ? Math.min(rows * scale, (window.y + window.d - oy) * scale + 1) : rows * scale;
-  const width = right - left, height = bottom - top;
-  const data = new Uint8ClampedArray(width * height * 4);
   const pigment = new Uint32Array(surface.length);
   const depth = new Uint8Array(surface.length);
   const snow = condition === "snow";
@@ -108,6 +99,22 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
       depth[i] = Math.min(depth[i]!, 1 + (edge ? 6 : depth[i - step]!), 1 + (depth[i - step * cols] ?? 6));
     }
   }
+  return { pigment, depth, snow, sun, warmth };
+}
+
+export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[] = [],
+  scale = Math.min(7, Math.floor(2048 / Math.max(grid.cols, grid.rows))), window?: LandscapeRect,
+  materials = landscapeMaterials(grid, condition, season, tone, patches)) {
+  const { cols, rows, ox, oy } = grid;
+  // The depth sweeps use the whole sampling halo. Only one extra texel on each side
+  // of the visible patch is needed for linear filtering, including at fractional zoom.
+  const left = window ? Math.max(0, (window.x - ox) * scale - 1) : 0;
+  const top = window ? Math.max(0, (window.y - oy) * scale - 1) : 0;
+  const right = window ? Math.min(cols * scale, (window.x + window.w - ox) * scale + 1) : cols * scale;
+  const bottom = window ? Math.min(rows * scale, (window.y + window.d - oy) * scale + 1) : rows * scale;
+  const width = right - left, height = bottom - top;
+  const data = new Uint8ClampedArray(width * height * 4);
+  const { pigment, depth, snow, sun, warmth } = materials;
   for (let py = top, k = 0; py < bottom; py++) {
     const y = (py + 0.5) / scale + oy;
     for (let px = left; px < right; px++) {

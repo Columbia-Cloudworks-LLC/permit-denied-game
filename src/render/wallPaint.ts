@@ -19,9 +19,16 @@ function splitWallSpan(span: WallSpan): WallSpan[] {
   }));
 }
 
+// Surface revisions replace the whole array. Share its painter-order split
+// with every frame of a close pass without keeping a demolished lot alive.
+const splitWalls = new WeakMap<WallSpan[], WallSpan[]>();
+
 export function wallPaintSpans(b: Building, split = true): WallSpan[] {
   const walls = getBuildingSurfaces(b).walls;
-  return split ? walls.flatMap(splitWallSpan) : walls;
+  if (!split) return walls;
+  let spans = splitWalls.get(walls);
+  if (!spans) splitWalls.set(walls, spans = walls.flatMap(splitWallSpan));
+  return spans;
 }
 
 /** Painter depths the shared wall path actually submits, including fade-run face depth. */

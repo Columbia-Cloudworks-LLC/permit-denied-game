@@ -61,6 +61,7 @@ import {
   distantBuilding,
   buildingNeedsDetails,
   buildingNeedsInterior,
+  facadeZoom,
   ChunkSplitMemory,
   coalesceStaticChunks,
   chunkVersion,
@@ -114,6 +115,8 @@ interface Cmd {
   activity?: ActivityHost;
   /** Opacity baked into geometry, independent of display-object alpha. */
   paintAlpha?: number;
+  fixedDetail?: boolean;
+  ownPaint?: boolean;
   alpha?: number;
   floor?: number;
   key?: string;
@@ -186,6 +189,7 @@ export class WorldRenderer {
   private readonly shadows = new ShadowLayer();
   private readonly drawing = new DrawCache(900, 24000, 150, 16);
   private detail = 1.15;
+  private facadeDetail = 1.15;
   private chunkSplits = new ChunkSplitMemory();
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
   private debrisPoses = new Map<number, string>();
@@ -260,7 +264,7 @@ export class WorldRenderer {
   invalidate(): void {
     this.ambient.reset();
     this.drawing.clear();
-    this.detail = this.zoom;
+    this.facadeDetail = this.detail = this.zoom;
     this.shadows.clear();
     // Cached receiver functions close over this scene's tower envelopes.
     this.staticBuildingCmds = new WeakMap();
@@ -401,7 +405,7 @@ export class WorldRenderer {
       this.weather.reset("");
       this.weatherTown = town;
       this.drawing.clear();
-      this.detail = this.zoom;
+      this.facadeDetail = this.detail = this.zoom;
       this.skyline = undefined;
       this.shadows.clear();
     }
@@ -424,6 +428,7 @@ export class WorldRenderer {
     this.fades.begin();
     const view = this.debug;
     this.detail = detailZoom(this.zoom, this.detail);
+    this.facadeDetail = facadeZoom(this.detail, this.facadeDetail, dt);
     this.sites.visible = view.sites;
     this.nhood.visible = view.graph;
     this.world.clear();
@@ -485,7 +490,7 @@ export class WorldRenderer {
       if (view.terrain) {
         paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
         this.landscape = paintLandscape(this.terrainLayer, frame);
-        this.terrainChunksRebuilt = frame.terrainCounts.chunks;
+        this.terrainChunksRebuilt = town.network.grade ? 0 : frame.terrainCounts.chunks;
         this.terrainUploadBytes = this.landscape.bytes;
       }
       this.terrainKey = tKey;
@@ -502,7 +507,11 @@ export class WorldRenderer {
     }
     this.terrainLayer.visible = view.terrain;
     if (this.landscape) {
-      if ("cull" in this.landscape) this.landscape.cull(this);
+      if ("cull" in this.landscape) {
+        const prepared = this.landscape.cull(this);
+        this.terrainChunksRebuilt += prepared.chunks;
+        this.terrainUploadBytes += prepared.bytes;
+      }
       this.waveTime += frame.dt;
       const { glints } = this.landscape;
       for (let i = 0; i < glints.length; i++) {
@@ -608,7 +617,7 @@ export class WorldRenderer {
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
     const shadowTop = b.silos?.reduce((h, s) => Math.max(h, s.definition.height), z1) ?? z1;
-    const distant = view.overview || distantBuilding(this.detail, b.id);
+    const distant = view.overview || distantBuilding(this.facadeDetail, b.id);
     let animating: boolean | undefined;
     if (this.shadows.visible(this, b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, shadowTop)) {
       animating = b.coreCollapse?.phase === "falling" || this.moving(b, frame);
@@ -656,7 +665,8 @@ export class WorldRenderer {
     const plan = this.planStandingBuilding(frame, b, bw, bd, animating, distant);
     const lightKey = this.skyline?.forBuilding(b)?.key ?? "";
     const visBefore = frame.visible;
-    const buildKey = `${b.visualRevision}:${plan.lod}:${frame.viewSig}:${plan.needsInterior ? 1 : 0}:${plan.needsDetails ? 1 : 0}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
+    const paint = `${b.visualRevision}:${frame.viewSig}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
+    const buildKey = `${plan.lod}:${+plan.needsInterior}:${+plan.needsDetails}:${paint}`;
     const cacheKey = plan.live ? "" : buildKey;
     if (cacheKey && this.reuseStaticBuilding(frame, b, cacheKey, visBefore)) return;
     const nearKey = plan.live && !plan.animating ? this.nearBuildingKey(dozer, buildKey) : "";
@@ -668,7 +678,7 @@ export class WorldRenderer {
     // Moving the dozer can change the selection, split and fade of individual
     // pieces. It does not change the paint on every other wall in the building.
     // Falling poses can advance between visual revisions.
-    this.stampBuildingCmds(b, commandStart, plan.animating ? buildKey + ":motion:" + this.chunkSplits.frame : buildKey, !plan.animating);
+    this.stampBuildingCmds(b, commandStart, plan.animating ? buildKey + ":motion:" + this.chunkSplits.frame : buildKey, !plan.animating, paint);
     // Live decks still bake painter order here. Static decks keep per-piece commands
     // so submit-time culling can reveal floors without waiting on a cache rebuild.
     if (b.openDecks && plan.live) this.bakeLiveDecks(commandStart);
@@ -867,7 +877,9 @@ export class WorldRenderer {
       frame.visible++;
       this.cmds.push({
         // Trimmed and bare walls are different drawings of the same run.
-        key: `building:${b.id}:wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}:${s.gx1}:${s.gy1}${needsDetails ? ":t" : ""}`,
+        key: `building:${b.id}:wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}:${s.gx1}:${s.gy1}${needsDetails && b.construction.skin !== "glass" ? ":t" : ""}`,
+        fixedDetail: b.construction.skin === "glass",
+        ownPaint: b.construction.skin !== "glass",
         paintAlpha: alpha, depth: run.span.depth,
         cull: box,
         run: (g) => {
@@ -893,6 +905,7 @@ export class WorldRenderer {
     for (let i = 0; i < interiors.length; i++) {
       const cmd: Cmd = interiors[i]!;
       cmd.key = `building:${b.id}:inside:${i}`;
+      cmd.fixedDetail = true;
     }
     this.pushShown(frame, interiors);
   }
@@ -989,7 +1002,7 @@ export class WorldRenderer {
     const snow = frame.town.groundCondition === "snow";
     frame.visible++;
     this.cmds.push({
-      key: `building:${b.id}:roof:${roof.id}`, paintAlpha: alpha,
+      key: `building:${b.id}:roof:${roof.id}`, paintAlpha: alpha, ownPaint: true,
       depth: roofCommandDepth(b, roof, moved),
       cull: { x: rx, y: ry, w: rw, d: rd, z0: rz0, z1: rz1 },
       run: (g) => drawRoofBay(g, b, roof, alpha, snow, needsDetails),
@@ -1019,15 +1032,21 @@ export class WorldRenderer {
    * Adjacent pieces can share one Graphics after the painter sort. Keep an
    * exact paint version on each faded piece, including when it stands alone.
    */
-  private stampBuildingCmds(b: Building, commandStart: number, version: string, stable: boolean): void {
+  private stampBuildingCmds(b: Building, commandStart: number, version: string, stable: boolean, paint: string): void {
     const chunk = `b${b.id}`;
     for (let j = commandStart; j < this.cmds.length; j++) {
       const cmd = this.cmds[j]!;
       if (!cmd.key) cmd.key = "building:" + b.id + ":" + (j - commandStart);
       if (cmd.movingShade) continue;
-      cmd.version = cmd.paintAlpha === undefined || cmd.paintAlpha === 1 ? version : version + ":" + cmd.paintAlpha;
-      cmd.chunk = chunk;
+      // Interiors and glass panes do not use the trim flag. Preserve their
+      // paint through a LOD change, including when a run contains both kinds.
+      const v = stable && cmd.fixedDetail ? paint : version;
+      cmd.version = cmd.paintAlpha === undefined || cmd.paintAlpha === 1 ? v : v + ":" + cmd.paintAlpha;
       cmd.retain = stable && (cmd.paintAlpha === undefined || cmd.paintAlpha === 1);
+      // A passing car or a sliver revealed at a viewport edge can change the
+      // membership of a whole painter run. Keep costly facades and roof bays
+      // individually addressable. Cheap glass and slab cells still batch.
+      if (!cmd.ownPaint || !cmd.retain || b.openDecks) cmd.chunk = chunk;
     }
   }
 
