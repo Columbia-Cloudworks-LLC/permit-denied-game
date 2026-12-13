@@ -1,42 +1,136 @@
-// Offline smoke test, single worker. Run explicitly for a catalog or profile change.
+// Offline single-worker acceptance test. No arguments = full catalog, summer.
+// --seasonal adds one alternate season for authored and regression sites and
+// a representative of every other profile. --jsonl emits one record per run.
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { createServer } from 'vite';
 
+const args = new Set(process.argv.slice(2));
+const json = args.delete('--jsonl');
+const seasonal = args.delete('--seasonal');
+const regressions = new Set([
+  'gn-6119310', 'gn-5994330', 'gn-4229476', 'gn-4352681', 'gn-5826027', 'gn-4791259',
+  'gn-5301442', 'gn-5495380', 'gn-5513795', 'gn-4554800', 'gn-4672145', 'gn-5296013',
+  'gn-5300182', 'gn-5497914', 'gn-5550561', 'gn-4556050', 'gn-4542557', 'gn-5526337', 'gn-5529514',
+]);
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, logLevel: 'error' });
 const load = name => vite.ssrLoadModule('/src/' + name + '.ts');
+
+// Geometry only. This signature excludes transient IDs, weather and mutable renderer state.
+function signature(town) {
+  const data = [
+    town.spawnX, town.spawnY, town.spawnHeading, town.roadSpawnX, town.roadSpawnY,
+    town.buildings.map(b => [b.archetypeId, b.x, b.y, b.w, b.d, b.floors, b.campaignLandmark]),
+    town.props.map(p => [p.assetId, p.x, p.y, p.w, p.d, p.heading]),
+    town.lots.map(lot => lot.boundary),
+    town.network.segments.map(s => [s.roadClass, s.points, s.width, s.shoulder]),
+  ];
+  return createHash('sha256').update(JSON.stringify(data)).digest('hex');
+}
+
 try {
   const { createTown } = await load('world/town');
   const { DESTINATIONS } = await load('world/destinations');
-  const { placementForRules, resolveCountyLink, countyAt } = await load('game/overworld');
+  const { placementForRules, resolveCountyLink, countyAt, profileFor } = await load('game/overworld');
   const { parseSessionFromSearch } = await load('game/session');
+  const { startCampaign, retryCampaignLevel, currentLevel } = await load('game/campaignRun');
+  const { hashSeed } = await load('game/rng');
   const { biomeById } = await load('world/biomes');
   const { climateById } = await load('world/climate');
   const { availableTownValue } = await load('game/campaignValue');
   const { validateTown } = await load('world/districts');
-  const filter = new Set(process.argv.slice(2));
-  let checked = 0, failed = 0;
-  for (const site of DESTINATIONS) {
-    if (filter.size && !filter.has(site.id)) continue;
+  const { nearestLane, findRoadRoute } = await load('world/roads');
+  const { movementBlocked, terrainTraversalAt } = await load('world/terrainFeatures');
+  const { spawnPointClear } = await load('world/rural');
+  const { DOZER } = await load('game/constants');
+  const { postcard } = await load('render/postcard');
+  const profiles = new Set();
+  const photos = new Set();
+  let checked = 0, failed = 0, alternates = 0;
+
+  function check(site, season, weather) {
+    const result = { id: site.id, name: site.name, district: site.districtId, seed: site.seed,
+      profile: profileFor(site).id, season, weather, issues: [] };
     try {
-      const search = '?mode=challenge&season=summer&weather=clear&destination=' + site.id;
+      const search = `?mode=challenge&season=${season}&weather=${weather}&destination=${site.id}`;
       const rules = parseSessionFromSearch(search);
       resolveCountyLink(rules, search);
       const regional = placementForRules(rules);
       const county = countyAt(rules.regionId, rules.countyIndex, rules.destinationId);
-      if (rules.destinationId !== site.id || rules.seed !== site.seed || regional.cityPlan?.id !== site.planId) throw Error('Site mismatch');
+      if (rules.destinationId !== site.id || county.destinationId !== site.id || rules.seed !== site.seed ||
+          site.seed !== hashSeed(site.primary ? site.districtId : site.id) || regional.cityPlan?.id !== site.planId ||
+          county.id !== site.districtId || rules.level !== county.level.id || rules.season !== season ||
+          rules.weather !== weather || rules.kind !== 'challenge') throw Error('Site mismatch');
+
+      const retry = retryCampaignLevel({
+        ...startCampaign(rules.seed), levelIndex: county.level.index - 1, season, biomeId: rules.biomeId,
+        county: { regionId: rules.regionId, index: rules.countyIndex, destinationId: rules.destinationId, weather, mapSeed: rules.seed },
+      });
+      if (retry.levelSeed !== site.seed || retry.county.destinationId !== site.id ||
+          currentLevel(retry).id !== rules.level || retry.season !== season || retry.county.weather !== weather ||
+          retry.biomeId !== rules.biomeId) throw Error('Retry changed site');
+
+      const photo = postcard(site);
+      const expected = site.planId && site.primary ? 'prints/' + site.regionId + '-' + site.index : 'photos/' + site.id;
+      if (!photo.version || photo.src !== '/atlas/' + expected + '.webp?v=' + photo.version ||
+          !existsSync('public/atlas/' + expected + '.webp') || !existsSync('public' + photo.fallback)) throw Error('Missing or incorrect postcard');
+      if (season === 'summer' && photos.has(photo.src)) throw Error('Shared postcard');
+      photos.add(photo.src);
+
+      const start = performance.now();
       const town = createTown({ seed: rules.seed, district: rules.district, campaign: county.level, regional,
         season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId), climate: climateById(rules.climateId) });
+      const generationMs = Math.round(performance.now() - start);
       const problems = validateTown(town).issues;
-      if (!town.buildings.some(b => b.campaignLandmark)) throw Error('No objective');
-      if (availableTownValue(town) < county.level.dollarTarget) throw Error('Unreachable cash target');
-      if (problems.length) throw Error(JSON.stringify(problems.slice(0, 3)));
+      result.issues.push(...problems);
+      const objective = town.buildings.find(b => b.campaignLandmark);
+      if (!objective || !objective.cells.length || objective.archetypeId !== county.level.landmark.buildingId) throw Error('Wrong or missing objective');
+      const cash = availableTownValue(town);
+      if (!(cash >= county.level.dollarTarget)) throw Error('Unreachable cash target');
+      const { minX, minY, maxX, maxY, spawnX, spawnY, network } = town;
+      if (![minX, minY, maxX, maxY].every(Number.isFinite) ||
+          !(spawnX > minX && spawnX < maxX && spawnY > minY && spawnY < maxY &&
+          town.roadSpawnX > minX && town.roadSpawnX < maxX && town.roadSpawnY > minY && town.roadSpawnY < maxY)) throw Error('Bad spawn bounds');
+      // A step from rest with body clearance, without needing to demolish anything.
+      const exits = Array.from({ length: 8 }, (_, n) => n * Math.PI / 4).filter(angle => {
+        const x = spawnX + Math.cos(angle), y = spawnY + Math.sin(angle);
+        return x > minX && x < maxX && y > minY && y < maxY &&
+          spawnPointClear(town.buildings, town.props, x, y, DOZER.radius) &&
+          !movementBlocked(terrainTraversalAt(town.features, x, y, town.surface), town.frozen);
+      });
+      if (!exits.length) throw Error('No clear step from spawn');
+      const lot = town.lots[town.buildings.indexOf(objective)];
+      const access = network.accesses.find(a => a.lotId === lot?.id);
+      const lane = nearestLane(network, town.roadSpawnX, town.roadSpawnY);
+      const route = lane && access && findRoadRoute(network, lane.id, access.laneId);
+      if (!route) throw Error('No lane route to objective frontage');
+      Object.assign(result, { generationMs, climate: town.climate.id, biome: town.biome.id, sky: town.weather.kind,
+        cash, target: county.level.dollarTarget, objective: objective.archetypeId, exits: exits.length,
+        lanes: route.length, buildings: town.buildings.length, props: town.props.length, signature: signature(town),
+        photo: photo.src });
     } catch (error) {
-      failed++;
-      console.error(site.id, site.name, String(error).slice(0, 500));
+      result.issues.push({ code: 'acceptance', detail: String(error) });
     }
-    if (++checked % 25 === 0) console.log({ checked, failed });
+    if (result.issues.length) {
+      failed++;
+      console.error(site.id, site.name, season, JSON.stringify(result.issues));
+    }
+    if (json) console.log(JSON.stringify(result));
   }
-  console.log({ checked, failed });
-  if (failed || checked !== (filter.size || DESTINATIONS.length)) process.exitCode = 1;
+
+  for (const site of DESTINATIONS) {
+    if (args.size && !args.has(site.id)) continue;
+    check(site, 'summer', 'clear');
+    const profile = profileFor(site).id;
+    if (seasonal && (site.planId || regressions.has(site.id) || !profiles.has(profile))) {
+      profiles.add(profile);
+      const [season, weather] = [['winter', 'precip'], ['autumn', 'fog'], ['spring', 'storm']][alternates++ % 3];
+      check(site, season, weather);
+    }
+    if (++checked % 25 === 0) console.error({ checked, alternates, failed });
+  }
+  console.error({ checked, alternates, failed });
+  if (failed || checked !== (args.size || DESTINATIONS.length)) process.exitCode = 1;
 } finally {
   await vite.close();
 }
