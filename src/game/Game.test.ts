@@ -161,7 +161,7 @@ describe('sandbox play', () => {
     for (const part of ['effects=reduced', 'weather=storm', 'region=US-IA', 'county=2', 'level=village']) expect(location.search).toContain(part);
     await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IA', countyIndex: 4, weather: 'clear', effects: 'on', mapSeed: 7 });
     expect(internal.campaign?.levelIndex).toBe(CAMPAIGN_LEVELS.findIndex(level => level.id === 'suburb'));
-    expect(internal.campaign?.county).toEqual({ regionId: 'US-IA', index: 4, weather: 'clear', mapSeed: 7 });
+    expect(internal.campaign?.county).toEqual({ regionId: 'US-IA', index: 4, destinationId: 'gn-4862034', weather: 'clear', mapSeed: 7 });
     expect(internal.campaign?.season).toBe('summer');
   });
 
@@ -268,7 +268,7 @@ describe('time challenge', () => {
     await internal.hud.onStart!({ kind: 'challenge', season: 'spring', regionId: 'US-IA', countyIndex: 2, weather: 'storm', effects: 'on', mapSeed: 9 });
     game.jumpCampaignLevel('city-downtown');
     expect(internal.campaign?.levelIndex).toBe(5);
-    expect(internal.campaign?.county).toEqual({ regionId: 'US-IA', index: 6, weather: countyWeather(9, 'spring', 'US-IA', 6), mapSeed: 9 });
+    expect(internal.campaign?.county).toEqual({ regionId: 'US-IA', index: 6, destinationId: 'gn-4852832', weather: countyWeather(9, 'spring', 'US-IA', 6), mapSeed: 9 });
     expect(internal.town.seed).toBe(countySeed('US-IA', 6));
     expect(location.search).toContain('county=6');
     // Winning the jumped-to level clears County 6, never the county the run started on.
@@ -289,7 +289,7 @@ describe('time challenge', () => {
     expect(internal.town.seed).not.toBe(countySeed('US-OR', 3));
     game.setSession('challenge');
     expect(internal.campaign?.levelIndex).toBe(2);
-    expect(internal.campaign?.county).toEqual({ regionId: 'US-OR', index: 3, weather: 'fog', mapSeed: 21 });
+    expect(internal.campaign?.county).toEqual({ regionId: 'US-OR', index: 3, destinationId: 'gn-5747882', weather: 'fog', mapSeed: 21 });
     expect(internal.campaign?.season).toBe('winter');
     expect(internal.town.seed).toBe(countySeed('US-OR', 3));
     expect(internal.town.weather).toMatchObject({ condition: 'fog' });
