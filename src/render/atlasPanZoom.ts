@@ -202,7 +202,7 @@ export class PanZoom {
       if (this.panning) this.panBy(next.x - last.x, next.y - last.y);
     }
     this.pointers.set(e.pointerId, next);
-    if (this.panning) this.viewport.classList.add('panning');
+    if (this.panning && !this.viewport.classList.contains('panning')) this.viewport.classList.add('panning');
   }
 
   private up(e: PointerEvent): void {
