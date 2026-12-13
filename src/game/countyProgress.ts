@@ -1,3 +1,5 @@
+import { destinationFor } from '../world/destinations';
+import { rememberStop } from './lastStop';
 import { CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, countyId } from '../world/counties';
 import type { SessionKind } from './session';
 
@@ -39,6 +41,7 @@ export function resetSharedCountyProgress(store?: ProgressStore): CountyProgress
 }
 
 export class CountyProgress {
+  private readonly completed = new Set<string>();
   private readonly cleared = new Set<string>();
 
   constructor(private readonly store: ProgressStore | undefined = defaultStore()) {
@@ -47,8 +50,18 @@ export class CountyProgress {
 
   private load(): void {
     try {
-      const parsed = JSON.parse(this.store?.getItem(STORAGE_KEY) ?? 'null') as { cleared?: unknown } | null;
+      const parsed = JSON.parse(this.store?.getItem(STORAGE_KEY) ?? 'null') as { cleared?: unknown; places?: unknown } | null;
       if (Array.isArray(parsed?.cleared)) for (const id of parsed.cleared) if (typeof id === 'string') this.cleared.add(id);
+      if (Array.isArray(parsed?.places)) {
+        for (const id of parsed.places) if (typeof id === 'string') this.completed.add(id);
+      } else {
+        // v1 saves predate the index. Credit only the original stop of each cleared district.
+        for (const key of this.cleared) {
+          const [region, index] = key.split('#');
+          const stop = destinationFor(region, Number(index));
+          if (stop) this.completed.add(stop.id);
+        }
+      }
     } catch {
       // Corrupt or unreadable progress starts clean rather than blocking the menu.
     }
@@ -56,7 +69,7 @@ export class CountyProgress {
 
   private save(): void {
     try {
-      this.store?.setItem(STORAGE_KEY, JSON.stringify({ cleared: [...this.cleared].sort() }));
+      this.store?.setItem(STORAGE_KEY, JSON.stringify({ cleared: [...this.cleared].sort(), places: [...this.completed].sort() }));
     } catch {
       // Quota or blocked storage: keep the in-memory record for this session.
     }
@@ -66,9 +79,12 @@ export class CountyProgress {
     return this.cleared.has(countyId(regionId, index));
   }
 
-  markCleared(regionId: string, index: number): void {
+  visited(id: string): boolean { return this.completed.has(id); }
+
+  markCleared(regionId: string, index: number, place = destinationFor(regionId, index)?.id): void {
     const id = countyId(regionId, index);
-    if (this.cleared.has(id)) return;
+    if (this.cleared.has(id) && (!place || this.completed.has(place))) return;
+    if (place) this.completed.add(place);
     this.cleared.add(id);
     this.save();
   }
@@ -76,6 +92,8 @@ export class CountyProgress {
   /** Erase every clear: the map goes back to unstamped and every capitol locks again. */
   clearAll(): void {
     this.cleared.clear();
+    this.completed.clear();
+    rememberStop();
     this.save();
   }
 

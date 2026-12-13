@@ -1,3 +1,4 @@
+import { destinationFor } from './destinations';
 import { campaignLevelById, type CampaignLevelDef } from '../game/campaign';
 import { hashSeed } from '../game/rng';
 import { COUNTY_ARCHETYPES, REGIONAL_FLAVORS, regionalLandmark, type CountyArchetype } from './regionalCatalog';
@@ -67,7 +68,7 @@ export function regionCounties(region: RegionDef): CountyDef[] {
     regionId: region.id,
     index: archetype.index,
     name: countyName(region, archetype),
-    shortName: archetype.id === 'capitol' ? `${region.capitol} Capitol District` : countyName(region, archetype),
+    shortName: destinationFor(region.id, archetype.index)?.name ?? (archetype.id === 'capitol' ? `${region.capitol} Capitol District` : countyName(region, archetype)),
     mapName: archetype.id === 'capitol' ? region.capitol : cityPlanFor(region.id, archetype.index)?.name ?? COUNTY_NAMES[archetype.id],
     archetype,
     level: countyLevel(region, archetype),

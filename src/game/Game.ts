@@ -686,6 +686,7 @@ class Game {
     this.bladeFlash = 0;
     this.homeYard?.reset();
     const county = campaign?.county;
+    if (county && this.runEligible) this.overworld?.recordVisit(county.regionId, county.index);
     this.runCountyCleared = !!county && !!this.countyProgress?.isCleared(county.regionId, county.index);
   }
 
@@ -1649,6 +1650,11 @@ class Game {
   }
 
   private draw(dt: number): void {
+    // The opaque atlas owns the frame. Keep HUD state fresh for departure.
+    if (this.hud.root.getElementsByClassName("map-open").length) {
+      this.hud.render(this.hudState());
+      return;
+    }
     const dock = this.hud.debugDockWidth, viewW = Math.max(160, this.app.renderer.width - dock);
     if (this.yardFocus) {
       const axis = this.input.axis();
@@ -1812,7 +1818,7 @@ private authorityHud(): HudState["authority"] {
     const level = this.levelOf(campaign);
     const landmark = landmarkDemolitionStatus(this.town.buildings, level);
     const county = campaign.county ? this.overworld?.countyAt(campaign.county.regionId, campaign.county.index) : undefined;
-    const briefingCounty = county && campaign.county ? { name: county.name, weather: campaign.county.weather } : undefined;
+    const briefingCounty = county && campaign.county ? { name: county.shortName, weather: campaign.county.weather } : undefined;
     const signatures = this.town.buildings.filter(building => building.regionalSignature).map(building => building.regionalSignature!);
     const signatureLine = signatures.length
       ? `\nRegional signatures: ${signatures.join(", ")} (+${SIGNATURE_CASH} each).`

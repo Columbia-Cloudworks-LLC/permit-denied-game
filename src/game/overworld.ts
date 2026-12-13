@@ -43,3 +43,7 @@ export function placementForRules(rules: Pick<SessionRules, 'regionId' | 'county
   const region = regionById(rules.regionId);
   return region && rules.countyIndex ? regionalPlacement(region, rules.countyIndex) : undefined;
 }
+
+export { recentPlaces, recordVisit } from './placeIndex';
+export { findPlace } from '../render/placeFinder';
+export { destinationFor } from '../world/destinations';
