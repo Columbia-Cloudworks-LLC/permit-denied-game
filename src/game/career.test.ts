@@ -214,3 +214,32 @@ it('resets the career in place to a stock profile and persists it', () => {
   expect(JSON.parse(data.get(PROFILE_KEY)!)).toEqual(emptyProfile());
   expect(notified).toBe(2);
 });
+
+it('keeps a garage intact across an unreadable session and an interrupted write', () => {
+  const garage = emptyProfile();
+  garage.walletBalance = 3456;
+  garage.coreUpgrades.ballast = 4;
+  garage.attachments.unlockedTiers.seismic_ripper = 2;
+  garage.attachments.equippedAuxSlot = 'seismic_ripper';
+  garage.cosmetics.unlockedIds.push('livery:gold');
+  garage.cosmetics.activeLiveryId = 'livery:gold';
+  let saved = JSON.stringify(garage);
+  let blocked = true, full = false;
+  const storage = {
+    getItem() { if (blocked) throw Error('read denied'); return saved; },
+    setItem(_key: string, next: string) { if (full) throw Error('quota'); saved = next; },
+  };
+  const temporary = new CareerStore(storage);
+  blocked = false;
+  temporary.bank(90, 1, 0);
+  expect(temporary.profile.walletBalance).toBe(90);
+  const restored = new CareerStore(storage);
+  expect(restored.profile).toEqual(garage);
+  full = true;
+  restored.bank(50, 2, 0);
+  expect(JSON.parse(saved)).toEqual(garage);
+  full = false;
+  restored.bank(20, 3, 0);
+  expect(new CareerStore(storage).profile).toEqual({ ...garage,
+    walletBalance: 3526, lifetimeEarnedCash: 70, lifetimeCellsDestroyed: 5 });
+});

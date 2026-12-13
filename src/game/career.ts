@@ -271,13 +271,18 @@ function defaultBackend(): CareerStoreBackend | undefined {
 /** The page's one career record. Storage failures keep the record in memory for this page. */
 export class CareerStore {
   profile: PlayerCareerProfile;
+  private writable = true;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly backend: CareerStoreBackend | undefined = defaultBackend()) {
     let raw: unknown = null;
     try {
       raw = JSON.parse(this.backend?.getItem(PROFILE_KEY) ?? 'null');
+      if (raw && typeof raw === 'object' && 'version' in raw && raw.version !== 1) this.writable = false;
     } catch {
+      // A transient read failure must not turn a stock session into a
+      // replacement for a saved garage. Only explicit reset may discard it.
+      this.writable = false;
       raw = null;
     }
     this.profile = normalizeProfile(raw);
@@ -290,7 +295,7 @@ export class CareerStore {
 
   private commit(): void {
     try {
-      this.backend?.setItem(PROFILE_KEY, JSON.stringify(this.profile));
+      if (this.writable) this.backend?.setItem(PROFILE_KEY, JSON.stringify(this.profile));
     } catch {
       // Quota or blocked storage: the in-memory profile still holds this page's progress.
     }
@@ -321,6 +326,7 @@ export class CareerStore {
   /** Erase the career: wallet, upgrades, attachments and liveries go back to a stock dozer. */
   reset(): void {
     // In place: the game and the shop hold this same record.
+    this.writable = true;
     Object.assign(this.profile, emptyProfile());
     this.commit();
   }
