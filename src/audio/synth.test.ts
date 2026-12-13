@@ -172,3 +172,18 @@ it('gates machine-break cues so a collapsing plant room cannot stack voices', as
   bus.refrigerantHiss(1);
   expect(ctx.sources.length + ctx.oscillators.length - before).toBe(6);
 });
+
+it('keeps interactions usable when the browser cannot start its audio device', async () => {
+  const close = vi.fn(async () => {});
+  class DeviceMissing extends FakeContext {
+    override async resume(): Promise<void> { throw new Error('Audio output unavailable'); }
+    close = close;
+  }
+  vi.stubGlobal('window', { AudioContext: DeviceMissing });
+  const bus = new AudioBus();
+  await bus.unlock();
+  bus.switchClick();
+  await bus.unlock();
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(FakeContext.created).toHaveLength(1);
+});

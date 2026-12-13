@@ -7,7 +7,7 @@
 import { Rng } from '../game/rng';
 import { facadeDetailPose, type FacadeDetailDef } from '../structure/facadeDetails';
 import { roofCoverage } from '../structure/roof';
-import type { Building } from '../structure/types';
+import { cellPresent, type Building } from '../structure/types';
 import { spawnAsset } from './catalog';
 import type { BrandSpec, RegionalLayout, RegionalPlacement } from './regionalPlacement';
 
@@ -146,9 +146,9 @@ export function dressTravelPlaza(layout: RegionalLayout, seed: number): number {
   let placed = 0;
   for (const row of [0.3, 0.7]) for (let i = 0; i < perRow; i++) {
     const x = canopy.x + w * (i + 0.5) / perRow, y = canopy.y + d * row;
-    // A column stands on its own cell; a pump there slides half a cell toward the canopy's middle.
-    const column = !!canopy.grid[0]?.[Math.floor((x - canopy.x) / canopy.cellSize)]?.[Math.floor((y - canopy.y) / canopy.cellSize)];
-    const pump = spawnAsset('fuel-pump', x - 0.3, y + (column ? (row < 0.5 ? 1 : -1) * canopy.cellSize * 0.75 : 0) - 0.3);
+    // A column stands on its own cell; a pump there slides three quarters of a cell toward the canopy's middle.
+    const column = canopy.grid[0]?.[Math.floor((x - canopy.x) / canopy.cellSize)]?.[Math.floor((y - canopy.y) / canopy.cellSize)];
+    const pump = spawnAsset('fuel-pump', x - 0.3, y + (column && cellPresent(column) ? (row < 0.5 ? 1 : -1) * canopy.cellSize * 0.75 : 0) - 0.3);
     layout.props.push(pump);
     placed++;
   }

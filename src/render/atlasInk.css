@@ -1,0 +1,54 @@
+.atlas .atlas-paper { transform: none; }
+.atlas-plate {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
+}
+.atlas-plate > .atlas-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.atlas-viewport > .atlas-map {
+  transform-origin: top left;
+  overflow: visible;
+}
+.atlas .atlas-map .atlas-relief { opacity: .42; }
+.atlas-ink {
+  pointer-events: none;
+}
+.atlas-ink .atlas-hover {
+  fill: #ffdb1d6b;
+  stroke: #efb91b;
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.atlas-ink .atlas-pencil {
+  fill: none;
+  stroke: #c21c12;
+  stroke-width: calc(var(--pen, 3.1) * var(--units, 1));
+  stroke-linecap: round;
+}
+.atlas .atlas-map .atlas-selection.draw {
+  animation: none;
+  stroke: #683d21;
+  stroke-dasharray: .035 .025;
+  stroke-width: calc(var(--pen, 3.1) * var(--units, 1) * .55);
+  vector-effect: none;
+}
+.atlas-map :is(.atlas-region, .atlas-county) { transition: none; }
+.atlas-map :is(.atlas-labels, .atlas-insets, .atlas-county-labels, .atlas-capitols) { pointer-events: none; }
+.atlas-map .atlas-hwy.major { stroke: #a4463a; stroke-width: .95px; }
+.atlas-map .atlas-region { stroke: #4e4235; stroke-width: .9px; }
+.atlas-map .atlas-ocean { fill: #bed5d7; }
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-ink .atlas-pencil {
+    stroke-dasharray: 1;
+    animation: atlas-scribble 128ms cubic-bezier(.33,.12,.24,.98) backwards;
+  }
+  .atlas .atlas-paper { animation-duration: 160ms; }
+  .atlas .atlas-flap, .atlas .atlas-flap-front::after { animation-duration: 380ms; animation-delay: 45ms; }
+  .atlas .atlas-sheet .atlas-flap, .atlas .atlas-sheet .atlas-flap-front::after { animation-duration: 200ms; animation-delay: 0s; }
+}

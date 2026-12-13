@@ -280,6 +280,8 @@ const toPoly = (ring: PlanPolygon) => ring.map(([x, y]) => ({ x, y }));
 
 /** A plan's drawn-only dressing, carried on the town for the renderer. */
 export interface CityDecor {
+  /** Authored plantings use the farm block budget instead of ordinary lot dressing. */
+  farms?: readonly CityPlanFarm[];
   fountains: readonly CityPlanFountain[];
   canopies: readonly CityPlanCanopy[];
   /** Rail lines: the renderer draws the track, and the town parks the cars on it. */
@@ -299,8 +301,9 @@ export interface CityDecor {
 }
 
 export function planDecor(plan: CityPlan | undefined): CityDecor | undefined {
-  if (!plan?.fountains?.length && !plan?.canopies?.length && !plan?.rails?.length && !plan?.monorails?.length && !plan?.ferries?.length && !plan?.bridges?.length && !plan?.props?.length && !plan?.gimmicks?.length) return undefined;
+  if (!plan?.farms?.length && !plan?.fountains?.length && !plan?.canopies?.length && !plan?.rails?.length && !plan?.monorails?.length && !plan?.ferries?.length && !plan?.bridges?.length && !plan?.props?.length && !plan?.gimmicks?.length) return undefined;
   return {
+    farms: plan.farms,
     fountains: plan.fountains ?? [], canopies: plan.canopies ?? [], rails: plan.rails ?? [], monorails: plan.monorails ?? [], ferries: plan.ferries ?? [], bridges: plan.bridges ?? [],
     props: plan.props ?? [], gimmicks: plan.gimmicks ?? [], landmarks: plan.gimmicks?.length ? plan.landmarks : [],
   };

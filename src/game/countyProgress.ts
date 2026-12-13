@@ -1,3 +1,6 @@
+import { parseAtlasRecord } from './atlasStorage';
+import { destinationById, destinationFor } from '../world/destinations';
+import { rememberStop } from './lastStop';
 import { CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, countyId } from '../world/counties';
 import type { SessionKind } from './session';
 
@@ -39,26 +42,58 @@ export function resetSharedCountyProgress(store?: ProgressStore): CountyProgress
 }
 
 export class CountyProgress {
+  private readonly completed = new Set<string>();
   private readonly cleared = new Set<string>();
 
   constructor(private readonly store: ProgressStore | undefined = defaultStore()) {
     this.load();
   }
 
+  // A blocked read can recover while the page is still open. Never overwrite an
+  // unread record with an empty one. Merge it before the first successful write.
+  private unread = false;
+
   private load(): void {
     try {
-      const parsed = JSON.parse(this.store?.getItem(STORAGE_KEY) ?? 'null') as { cleared?: unknown } | null;
-      if (Array.isArray(parsed?.cleared)) for (const id of parsed.cleared) if (typeof id === 'string') this.cleared.add(id);
+      const parsed = parseAtlasRecord(this.store?.getItem(STORAGE_KEY) ?? null) as { cleared?: unknown; places?: unknown } | null;
+      const represented = new Set<string>();
+      if (Array.isArray(parsed?.places)) {
+        for (const id of parsed.places) {
+          if (typeof id !== 'string') continue;
+          this.completed.add(id);
+          const site = destinationById(id);
+          if (site) {
+            represented.add(site.districtId);
+            this.cleared.add(site.districtId);
+          }
+        }
+      }
+      if (Array.isArray(parsed?.cleared)) {
+        for (const key of parsed.cleared) {
+          if (typeof key !== 'string') continue;
+          this.cleared.add(key);
+          // Legacy district records had no stop IDs. Never infer a primary clear
+          // when an identified sibling already accounts for the same district.
+          if (represented.has(key)) continue;
+          const [region, index] = key.split('#');
+          const site = destinationFor(region, Number(index));
+          if (site?.districtId === key) this.completed.add(site.id);
+        }
+      }
+      this.unread = false;
     } catch {
-      // Corrupt or unreadable progress starts clean rather than blocking the menu.
+      this.unread = true;
     }
   }
 
   private save(): void {
+    if (this.unread) return;
     try {
-      this.store?.setItem(STORAGE_KEY, JSON.stringify({ cleared: [...this.cleared].sort() }));
+      // One atomic localStorage entry, including both sets. The previous valid
+      // entry survives a quota error. A later save retries all in-memory clears.
+      this.store?.setItem(STORAGE_KEY, JSON.stringify({ cleared: [...this.cleared].sort(), places: [...this.completed].sort() }));
     } catch {
-      // Quota or blocked storage: keep the in-memory record for this session.
+      // Storage unavailable. The shared map still reflects the current session.
     }
   }
 
@@ -66,16 +101,26 @@ export class CountyProgress {
     return this.cleared.has(countyId(regionId, index));
   }
 
-  markCleared(regionId: string, index: number): void {
+  visited(id: string): boolean { return this.completed.has(id); }
+
+  /** Quote this win against the district ledger before recording the new clear.
+   * A blocked read at dispatch can have recovered by the time the run finishes. */
+  markCleared(regionId: string, index: number, place = destinationFor(regionId, index)?.id): 'repeat' | 'first' {
+    if (this.unread) this.load();
     const id = countyId(regionId, index);
-    if (this.cleared.has(id)) return;
+    const repeat = this.cleared.has(id);
+    if (place) this.completed.add(place);
     this.cleared.add(id);
     this.save();
+    return repeat ? 'repeat' : 'first';
   }
 
   /** Erase every clear: the map goes back to unstamped and every capitol locks again. */
   clearAll(): void {
     this.cleared.clear();
+    this.completed.clear();
+    this.unread = false;
+    rememberStop();
     this.save();
   }
 

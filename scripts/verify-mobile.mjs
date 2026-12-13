@@ -42,11 +42,12 @@ async function deployFirstCounty(page) {
   await page.locator('.atlas-sheet [data-pick=mode][data-value=sandbox]').tap();
   assert.equal(await page.locator('.atlas-sheet [data-pick=mode][aria-pressed=true]').getAttribute('data-value'), 'sandbox');
   assert.equal(await page.locator('.atlas-sheet .atlas-flap').count(), 0, 'A mode change redraws the sheet without refolding it');
-  // Labels let taps through to the county cell underneath, as on a real phone.
-  const label = await page.locator('[data-county-label="1"] .num').boundingBox();
+  // Tap the visible destination marker.
+  const label = await page.locator('[data-district="1"]').boundingBox();
   await page.touchscreen.tap(label.x + label.width / 2, label.y + label.height / 2);
   assert.equal(await page.locator('.atlas-sheet [data-county-index="1"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(await go.innerText(), 'Go to Farmstead County');
+  assert.equal(await go.innerText(), 'Start engine');
+  assert.equal(await go.getAttribute('aria-label'), 'Start engine in ' + await page.locator('#county-card-title').textContent());
   await page.screenshot({ path: `${output}/atlas-sheet.png` });
   await go.tap();
 }
@@ -68,6 +69,8 @@ async function assertTouchPan(page) {
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 7 }] });
   for (let step = 1; step <= 12; step++) await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + step * 10, y, id: 7 }] });
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  // The lightweight ink layer tracks the live gesture. Let the detailed map catch up.
+  await page.waitForFunction(() => !document.querySelector('.atlas-plate').style.willChange);
   const after = await view();
   const rect = await svg.boundingBox();
   const pxPerUnit = Math.min(rect.width / before[2], rect.height / before[3]);
@@ -162,6 +165,7 @@ try {
   // The page states the run's objective; dozer stats moved to the Home Yard's Heavy Shop.
   assert.match(await page.locator('.equipment-details').innerText(),/Sandbox · demolish freely/);
   await page.getByRole('button',{name:'Back',exact:true}).click();
+  await page.locator('[data-nav=settings]').click();
   await page.locator('.operator-menu').getByRole('button',{name:'Debug',exact:true}).click();
   await page.getByRole('checkbox',{name:'Freeze Simulation',exact:true}).check();
   await page.getByRole('button',{name:'Step One Frame',exact:true}).click();
@@ -173,6 +177,7 @@ try {
   await page.locator('.mobile-hud').waitFor({state:'visible'});
 
   await page.getByRole('button',{name:'Pause',exact:true}).filter({visible:true}).click();
+  await page.locator('[data-nav=settings]').click();
   await page.locator('.operator-menu').getByRole('button',{name:'Debug',exact:true}).click();
   await page.getByRole('tab',{name:'Session',exact:true}).click();
   await page.getByRole('button',{name:'Brick Building Demolition',exact:true}).click();

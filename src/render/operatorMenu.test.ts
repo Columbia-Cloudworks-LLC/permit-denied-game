@@ -122,12 +122,26 @@ it('single-click selects a region and shows its seven county badges; Go opens th
   const mark = menu.root.querySelector('.atlas-macro .atlas-hover')!;
   expect(mark.hasAttribute('hidden')).toBe(false);
   expect(mark.getAttribute('d')).toBe(menu.root.querySelector(region('US-OH'))!.getAttribute('d'));
+  const ohio = menu.root.querySelector(region('US-OH'))!;
+  const stroke = menu.root.querySelector('.atlas-pencil')!;
+  expect(stroke.getAttribute('d')).toMatch(/^M[\d.-]+ [\d.-]+C/);
+  ohio.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
+  expect(menu.root.querySelector('.atlas-pencil')).toBeNull();
+  expect(mark.hasAttribute('hidden')).toBe(true);
+  ohio.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+  expect(menu.root.querySelector('.atlas-pencil')).not.toBe(stroke);
+  for (const path of menu.root.querySelectorAll('[data-region-id]')) {
+    path.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    expect(menu.root.querySelectorAll('.atlas-pencil')).toHaveLength(1);
+    expect(mark.getAttribute('d')).toBe(path.getAttribute('d'));
+  }
+  expect(menu.root.querySelector('.atlas-selection')).toBe(loop);
   const badges = [...menu.root.querySelectorAll<HTMLElement>('[data-atlas-bar="macro"] [data-county-slot]')];
   expect(badges.map(b => b.dataset.countySlot)).toEqual(['1', '2', '3', '4', '5', '6', '7']);
   expect(badges.map(b => b.dataset.countyCompleted)).toEqual(['false', 'true', 'false', 'false', 'true', 'false', 'false']);
   expect(badges[6]!.classList.contains('capitol')).toBe(true);
   expect(badges[6]!.classList.contains('locked')).toBe(true);
-  expect(badges[6]!.getAttribute('aria-label')).toContain("Springfield Capitol District — Governor's Mansion. Locked");
+  expect(badges[6]!.getAttribute('aria-label')).toContain("County 7: Springfield. Locked");
   expect(badges[1]!.getAttribute('aria-label')).toContain('Cleared');
   expect(go().disabled).toBe(false);
   expect(go().textContent).toBe('Go to Illinois');
@@ -245,16 +259,15 @@ it('circles the picked county and shows its facts as icon rows', async () => {
   await settle();
   // Nothing picked yet: no card, and no circle.
   expect(menu.root.querySelector('.county-card')).toBeNull();
-  expect(menu.root.querySelector('.atlas-sheet .atlas-selection')!.hasAttribute('hidden')).toBe(true);
-  tap(county(2));
-  const loop = menu.root.querySelector('.atlas-sheet .atlas-selection')!;
-  expect(loop.hasAttribute('hidden')).toBe(false);
-  expect(loop.getAttribute('d')).toMatch(/^M[\d.-]+ [\d.-]+C/);
+  expect(menu.root.querySelectorAll('[data-stop-id]')).toHaveLength(7);
+  expect(menu.root.querySelector('[data-stop-id][aria-pressed=true]')).toBeNull();
+  tap('[data-district="2"]');
+  expect(menu.root.querySelector('[data-district="2"]')!.getAttribute('aria-pressed')).toBe('true');
   const facts = [...menu.root.querySelectorAll('.county-card .county-facts dt')].map(dt => dt.textContent);
   expect(facts).toEqual(['Objective', 'Earn', 'County clock', 'Threat tier', 'Command HQ', 'Region', 'Climate', 'Watch for', 'Establishments']);
   expect(menu.root.querySelectorAll('.county-card .county-facts dt svg')).toHaveLength(9);
   tap(county(4));
-  expect(menu.root.querySelector('.atlas-sheet .atlas-selection')!.getAttribute('d')).not.toBe(loop.getAttribute('d'));
+  expect(menu.root.querySelector('[data-stop-id][aria-pressed=true]')!.getAttribute('data-district')).toBe('4');
 });
 
 it('double-click opens a region, and double-click on an open county deploys it', async () => {
@@ -265,8 +278,8 @@ it('double-click opens a region, and double-click on an open county deploys it',
   expect(heading()).toBe('Ohio');
   tap(county(4));
   expect(actions.start).not.toHaveBeenCalled();
-  expect(go().textContent).toBe('Go to Suburban County');
-  expect(go().getAttribute('aria-label')).toBe('Go to Ohio Suburban County');
+  expect(go().textContent).toBe('Start engine');
+  expect(go().getAttribute('aria-label')).toBe('Start engine in Hamilton');
   tap(county(4));
   expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({ kind: 'challenge', regionId: 'US-OH', countyIndex: 4 }));
 });
@@ -280,11 +293,11 @@ it('deploys a sandbox county with its rolled weather, and only the sheet changes
   mode('sandbox');
   expect(menu.root.querySelector('#county-weather')).toBeNull();
   tap(county(1));
-  expect(menu.root.querySelector('#county-card-title')!.textContent).toBe('Texas Farmstead County');
-  expect(go().textContent).toBe('Go to Farmstead County');
+  expect(menu.root.querySelector('#county-card-title')!.textContent).toBe('Lake Tanglewood');
+  expect(go().textContent).toBe('Start engine');
   tap(county(7));
-  expect(menu.root.querySelector('#county-card-title')!.textContent).toBe("Austin Capitol District — Governor's Mansion");
-  expect(go().textContent).toBe('Go to Austin');
+  expect(menu.root.querySelector('#county-card-title')!.textContent).toBe("Texas State Capitol");
+  expect(go().textContent).toBe('Start engine');
   expect(go().disabled).toBe(false);
   expect(menu.root.querySelector('.atlas-bar [data-county-slot="7"]')).not.toBeNull();
   const rolled = menu.root.querySelector<HTMLSelectElement>('#county-weather')!.value;
@@ -412,10 +425,19 @@ it('pauses on the running setup and routes each action', () => {
   menu.show('pause', { session: 'challenge', season: 'spring', effects: 'off', regionId: 'US-IL' });
   expect(heading()).toBe('Paused');
   for (const action of ['resume', 'restart', 'debug', 'title', 'mute'] as const) {
+    if (action === 'debug') {
+      expect(menu.root.querySelector('[data-menu-action=debug]')).toBeNull();
+      button('[data-nav=settings]').click();
+    }
     button(`[data-menu-action="${action}"]`).click();
+    if (action === 'debug') menu.back();
+    if (action === 'restart' || action === 'title') {
+      expect(actions[action]).not.toHaveBeenCalled();
+      button('[data-menu-action=leave]').click();
+    }
     expect(actions[action]).toHaveBeenCalledOnce();
   }
-  expect(menu.root.querySelector('.caution')).not.toBeNull();
+  expect(menu.root.querySelector('.run-ends')).toBeNull();
 });
 
 /** Pause-menu map buttons load the chunk the same way Open Map does. */
@@ -437,7 +459,7 @@ it('opens the state map over a paused run without ending it, and resumes from th
   expect(menu.root.querySelector(county(3))!.classList.contains('current')).toBe(true);
   expect(menu.root.querySelector(county(3))!.classList.contains('selected')).toBe(true);
   expect(menu.root.querySelector<HTMLSelectElement>('#county-weather')!.value).toBe('fog');
-  expect(go().textContent).toBe('Resume Works County');
+  expect(go().textContent).toBe('Resume Bay City');
   expect(actions.start).not.toHaveBeenCalled();
   expect(actions.title).not.toHaveBeenCalled();
   go().click();
@@ -463,6 +485,8 @@ it('browses the world map from pause, warns before replacing the run, and steps 
   openRegion('US-OH');
   tap(county(2));
   go().click();
+  expect(actions.start).not.toHaveBeenCalled();
+  button('[data-menu-action=leave]').click();
   expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({ kind: 'challenge', season: 'winter', regionId: 'US-OH', countyIndex: 2, mapSeed: 42 }));
 });
 
@@ -486,7 +510,7 @@ it('offers Resume and Restart only in the run\'s own mode', async () => {
   expect(actions.start).not.toHaveBeenCalled();
   // An open county in the other mode deploys fresh, with the replace warning.
   tap(county(2));
-  expect(go().textContent).toMatch(/^Go to /);
+  expect(go().textContent).toBe('Start engine');
   expect(menu.root.querySelector('#deploy-replace-note')).not.toBeNull();
   // Back in the run's mode, Resume returns.
   mode('sandbox');
@@ -501,6 +525,7 @@ it('restarts the running county from its card with the chosen weather', async ()
   await pauseMap('state-map');
   select('county-weather', 'clear');
   button('.county-card [data-menu-action="deploy"]').click();
+  button('[data-menu-action=leave]').click();
   expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({ regionId: 'US-MI', countyIndex: 3, weather: 'clear', effects: 'reduced' }));
 });
 
@@ -515,6 +540,7 @@ it('keeps the run season on the run maps: the other season keys do nothing', asy
   expect(go().disabled).toBe(true);
   tap(county(3));
   button('.county-card [data-menu-action="deploy"]').click();
+  button('[data-menu-action=leave]').click();
   expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'challenge', season: 'winter', effects: 'reduced', regionId: 'US-MI', countyIndex: 3, weather: 'fog' }));
 });
 
@@ -550,7 +576,7 @@ it('sweeps the maps away for a loading card, then starts the county once it has 
     expect(atlas.classList.contains('leaving')).toBe(true);
     const card = atlas.querySelector('.atlas-splash')!;
     expect(card.getAttribute('role')).toBe('status');
-    expect(card.querySelector('h2')!.textContent).toBe('Ohio Highway County');
+    expect(card.querySelector('h2')!.textContent).toBe('Mount Carmel');
     expect(card.textContent).toContain('Time Challenge');
     // The level build can hold the page, so it waits for the card to be on screen.
     expect(actions.start).not.toHaveBeenCalled();
@@ -575,6 +601,8 @@ it('clears progress only from the main menu, and only after a confirmation that 
   expect(menu.root.querySelector('[data-nav="reset"]')).toBeNull();
   menu.show(null);
   menu.show('title');
+  expect(menu.root.querySelector('[data-nav="reset"]')).toBeNull();
+  button('[data-nav="settings"]').click();
   button('[data-nav="reset"]').click();
   expect(heading()).toBe('Clear Progress');
   expect(actions.clearProgress).not.toHaveBeenCalled();
@@ -584,10 +612,10 @@ it('clears progress only from the main menu, and only after a confirmation that 
   expect(text).toMatch(/banked cash, Heavy Shop upgrades/);
   // Backing out, by button or Escape, erases nothing.
   button('.reset-actions [data-nav="back"]').click();
-  expect(heading()).toBe(TITLE);
+  expect(heading()).toBe('Settings');
   button('[data-nav="reset"]').click();
   key(menu.root, { key: 'Escape' });
-  expect(heading()).toBe(TITLE);
+  expect(heading()).toBe('Settings');
   expect(actions.clearProgress).not.toHaveBeenCalled();
   button('[data-nav="reset"]').click();
   button('[data-menu-action="clear-progress"]').click();
@@ -645,6 +673,8 @@ it('reflects mute state and the pending build on the home page', () => {
   expect(button('[data-menu-action="mute"]').getAttribute('aria-pressed')).toBe('false');
   menu.setUpdateAvailable(true);
   button('[data-menu-action="pwa-update"]').click();
+  expect(actions.pwaUpdate).not.toHaveBeenCalled();
+  button('[data-menu-action=leave]').click();
   expect(actions.pwaUpdate).toHaveBeenCalledOnce();
   menu.setUpdateAvailable(false);
   expect(menu.root.querySelector('.pwa-update')).toBeNull();
@@ -675,9 +705,11 @@ it('wraps Tab within the visible controls, and parks focus on the heading when n
   rects.mockRestore();
 });
 
-it('reaches the Home Yard from the world and state maps, not from the title page', async () => {
+it('reaches the Home Yard from the world and state maps and the title page', async () => {
   menu.show('title');
-  expect(menu.root.querySelector('[data-menu-action="home-yard"]')).toBeNull();
+  button('[data-menu-action=home-yard]').click();
+  expect(actions.homeYard).toHaveBeenCalledOnce();
+  actions.homeYard.mockClear();
   await openMap();
   button('.atlas-back [data-menu-action="home-yard"]').click();
   expect(actions.homeYard).toHaveBeenCalledTimes(1);
@@ -688,9 +720,19 @@ it('reaches the Home Yard from the world and state maps, not from the title page
   expect(actions.homeYard).toHaveBeenCalledTimes(2);
 });
 
-it('offers Bail Out to Yard from the pause menu during a run', () => {
-  menu.show('pause', running);
-  button('[data-menu-action="home-yard"]').click();
+it('quotes the current settlement and restores focus when a bailout is canceled', () => {
+  menu.show('pause', { ...running, escrow: 12345, bank: 1234, clock: 222, place: 'Hamilton' });
+  expect(menu.root.querySelector('.pause-ledger')!.textContent).toMatch(/Hamilton.*03:42.*12,345/s);
+  const yard = button('[data-menu-action="home-yard"]');
+  yard.focus();
+  yard.click();
+  expect(document.activeElement).toBe(button('[data-menu-action=stay]'));
+  expect(menu.root.querySelector('#exit-message')!.textContent).toContain('$1,234');
+  key(menu.root, { key: 'Escape' });
+  expect(actions.homeYard).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(yard);
+  yard.click();
+  button('[data-menu-action=leave]').click();
   expect(actions.homeYard).toHaveBeenCalledTimes(1);
 });
 
@@ -781,4 +823,17 @@ it('keeps traffic demand in Sandbox across county changes and out of Time Challe
   expect(choice()).toBeNull();
   go().click();
   expect(actions.start.mock.calls.at(-1)![0].traffic).toBeUndefined();
+});
+
+it('remembers new-trip defaults and keeps the sandbox override out of challenge', () => {
+  menu.show('title');
+  button('[data-nav=settings]').click();
+  select('skip-stamp', 'skip');
+  select('default-effects', 'reduced');
+  select('county-traffic', 'busy');
+  expect(localStorage.getItem('pd.skipStamp')).toBe('true');
+  expect(localStorage.getItem('pd.weatherDetail')).toBe('reduced');
+  expect(localStorage.getItem('pd.sandboxTraffic')).toBe('busy');
+  menu.back();
+  expect(menu.root.querySelector('.permit-ready')).not.toBeNull();
 });

@@ -5,7 +5,22 @@
 import { MENU_LABELS as L } from '../game/menuLabels';
 import { version } from '../../package.json';
 
-export const CONTROLS_HTML = `<dl class="control-list"><div><dt>W / S or ↑ / ↓</dt><dd>Drive forward / reverse</dd></div><div><dt>A / D or ← / →</dt><dd>Steer left / right</dd></div><div><dt>Hold SPACE</dt><dd>Power the blade</dd></div><div><dt>Esc / Pause</dt><dd>Pause / Resume</dd></div><div><dt>R</dt><dd>${L.restart}</dd></div><div><dt>N</dt><dd>${L.newLayout}</dd></div><div><dt>Q</dt><dd>Fire the blade-slot attachment</dd></div><div><dt>SHIFT</dt><dd>Fire the aux-slot attachment</dd></div><div><dt>T</dt><dd>Home Yard: rebuild the proving ground</dd></div><div><dt>M</dt><dd>Toggle sound</dd></div></dl><div class="instruction-card"><strong>Touch Controls</strong><p>Drag the left stick to drive and steer. Hold the right POWER BLADE button while driving. Release the stick to coast. Release the blade to finish the current push.</p></div><p class="fine-print">Watch ENGINE HEAT and TRACK STRESS. Above 65%, release the blade or back off rubble. In sandbox these gauges remain advisory.</p>`;
+function bindings(title: string, rows: string[][]): string {
+  return `<h2>${title}</h2><dl class="control-list">${rows.map(([action, ...keys]) =>
+    `<div><dt>${keys.map(key => `<kbd>${key}</kbd>`).join(' ')}</dt><dd>${action}</dd></div>`).join('')}</dl>`;
+}
+
+export const CONTROLS_HTML = `<div class="desk-manual">
+${bindings('Drive', [
+  ['Forward / reverse', 'W', 'S', '↑', '↓'], ['Steer', 'A', 'D', '←', '→'],
+  ['Power blade · hold', 'Space'], ['Blade attachment', 'Q'], ['Auxiliary attachment', 'Shift'],
+])}
+${bindings('Site', [
+  ['Pause / resume', 'Esc'], [L.restart, 'R'], [L.newLayout, 'N'],
+  ['Rebuild proving ground in Home Yard', 'T'], ['Sound', 'M'],
+])}
+<h2>Touch</h2><p>Drag the left stick to steer. Release to coast. Hold Power Blade to push, then release to finish the push.</p>
+<p class="fine-print">Above 65% heat or track stress, release the blade or back off rubble. In Sandbox the gauges are advisory.</p></div>`;
 
 /** `publisher` is the nameplate link the menu footer already carries. */
 export function aboutHtml(publisher: string): string {

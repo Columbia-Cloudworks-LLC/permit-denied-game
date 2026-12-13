@@ -70,3 +70,29 @@ it('clears every county and persists the empty record', () => {
   expect(progress.isUnlocked('challenge', 'US-IL', 7)).toBe(false);
   expect(new CountyProgress(store).clearedCount('US-IL')).toBe(0);
 });
+
+it('merges historical district saves after a temporarily unreadable first visit', () => {
+  let blocked = true;
+  let saved = JSON.stringify({ cleared: ['US-IL#6'] });
+  const store = {
+    getItem() { if (blocked) throw Error(); return saved; },
+    setItem(_key: string, next: string) { saved = next; },
+  };
+  const page = new CountyProgress(store);
+  page.markCleared('US-IL', 2);
+  expect(JSON.parse(saved).cleared).toEqual(['US-IL#6']);
+  blocked = false;
+  page.markCleared('US-IL', 1);
+  const next = new CountyProgress(store);
+  expect(next.visited('gn-4887398')).toBe(true);
+  expect(next.clearedCount('US-IL')).toBe(3);
+});
+
+it('persists the next clear after malformed progress without writing on load', () => {
+  const key = 'permit-denied.county-progress.v1';
+  const store = memoryStore({ [key]: '{' });
+  const progress = new CountyProgress(store);
+  expect(store.data[key]).toBe('{');
+  progress.markCleared('US-IL', 6);
+  expect(new CountyProgress(store).isCleared('US-IL', 6)).toBe(true);
+});

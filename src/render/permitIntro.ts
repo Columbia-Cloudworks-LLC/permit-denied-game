@@ -42,16 +42,16 @@ export class PermitIntro {
     const later = (delay: number, action: () => void) => {
       this.timers.push(window.setTimeout(action, delay));
     };
-    later(620, () => paper.classList.add('permit-hit'));
-    later(790, () => sound('stamp', 0));
-    let at = 1060;
+    later(315, () => paper.classList.add('permit-hit'));
+    later(435, () => sound('stamp', 0));
+    let at = 610;
     [...TAGLINE].forEach((character, index) => {
       later(at, () => {
         paper.classList.add('permit-typing');
         text.textContent = TAGLINE.slice(0, index + 1);
         if (character !== ' ') sound('key', index);
       });
-      at += character === ' ' ? 110 : character === '.' ? 160 : 55 + (index % 3) * 16;
+      at += character === ' ' ? 55 : character === '.' ? 85 : 31 + (index % 3) * 9;
     });
     later(at + 150, () => { paper.classList.remove('permit-typing'); paper.classList.add('permit-ready'); });
   }

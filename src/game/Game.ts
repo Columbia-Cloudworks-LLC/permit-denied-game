@@ -686,6 +686,8 @@ class Game {
     this.bladeFlash = 0;
     this.homeYard?.reset();
     const county = campaign?.county;
+    const { regionId, countyIndex } = this.rules;
+    if (regionId && countyIndex && this.runPays()) this.overworld?.recordVisit(regionId, countyIndex);
     this.runCountyCleared = !!county && !!this.countyProgress?.isCleared(county.regionId, county.index);
   }
 
@@ -729,14 +731,11 @@ class Game {
     return this.runEligible && !this.replayRun;
   }
 
-  /** Settle escrow into the wallet once per run, whichever way the run ends. */
-  private settleOpenRun(outcome: SettlementOutcome): void {
-    if (this.settled || !this.runPays()) return;
-    this.settled = true;
-    if (this.escrow <= 0 && outcome !== "win") return;
+  /** Pause quotes the same settlement as checkout without touching the ledger. */
+  private quoteSettlement(outcome: SettlementOutcome): Settlement {
     const challenge = !!this.campaign && showCampaignHud(this.rules, this.campaign);
     const county = this.campaign?.county;
-    const settlement = settleRun({
+    return settleRun({
       mode: challenge ? "challenge" : "sandbox",
       outcome,
       escrow: this.escrow,
@@ -746,6 +745,14 @@ class Game {
       hazardPay: this.risk?.hazardPay,
       guardRelief: this.town.authority?.relief === "beaten",
     });
+  }
+
+  /** Settle escrow into the wallet once per run, whichever way the run ends. */
+  private settleOpenRun(outcome: SettlementOutcome): void {
+    if (this.settled || !this.runPays()) return;
+    this.settled = true;
+    if (this.escrow <= 0 && outcome !== "win") return;
+    const settlement = this.quoteSettlement(outcome);
     this.settlement = settlement;
     this.bankedUntil = performance.now() + 6000;
     const brands = this.town.buildings.filter(b => b.brandId && b.collapseBonusPaid).map(b => b.brandId!);
@@ -1264,7 +1271,10 @@ class Game {
       alreadyComplete: campaign.complete,
     });
     const death = applyCampaignOutcome(campaign, outcome);
-    if (outcome === 'win' && campaign.county) this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index);
+    if (outcome === 'win' && campaign.county && this.runPays()) {
+      const clear = this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index);
+      if (clear === 'repeat') this.runCountyCleared = true;
+    }
     if (outcome !== 'continue') this.finish(death ?? '', outcome === 'win');
   }
 
@@ -1644,6 +1654,11 @@ class Game {
   }
 
   private draw(dt: number): void {
+    // The opaque atlas owns the frame. Keep HUD state fresh for departure.
+    if (this.hud.root.getElementsByClassName("map-open").length) {
+      this.hud.render(this.hudState());
+      return;
+    }
     const dock = this.hud.debugDockWidth, viewW = Math.max(160, this.app.renderer.width - dock);
     if (this.yardFocus) {
       const axis = this.input.axis();
@@ -1757,6 +1772,12 @@ private authorityHud(): HudState["authority"] {
       muted: this.audio.muted,
       heat: this.dozer.heat,
       track: this.dozer.track,
+      pauseRun: this.mode === "pause" ? {
+        escrow: this.escrow,
+        bank: !this.settled && this.runPays() && this.escrow > 0 ? this.quoteSettlement("bailout").payout : 0,
+        place: this.rules.regionId && this.rules.countyIndex
+          ? this.overworld?.countyAt(this.rules.regionId, this.rules.countyIndex)?.shortName : undefined,
+      } : undefined,
       overlay: this.mode === "play" || this.mode === "shop" ? "none" : this.mode,
       home: !!this.rules.home,
       death: this.death,
@@ -1801,7 +1822,7 @@ private authorityHud(): HudState["authority"] {
     const level = this.levelOf(campaign);
     const landmark = landmarkDemolitionStatus(this.town.buildings, level);
     const county = campaign.county ? this.overworld?.countyAt(campaign.county.regionId, campaign.county.index) : undefined;
-    const briefingCounty = county && campaign.county ? { name: county.name, weather: campaign.county.weather } : undefined;
+    const briefingCounty = county && campaign.county ? { name: county.shortName, weather: campaign.county.weather } : undefined;
     const signatures = this.town.buildings.filter(building => building.regionalSignature).map(building => building.regionalSignature!);
     const signatureLine = signatures.length
       ? `\nRegional signatures: ${signatures.join(", ")} (+${SIGNATURE_CASH} each).`

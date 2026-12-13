@@ -1,5 +1,5 @@
 /**
- * Pan and zoom for one atlas SVG by rewriting its viewBox: wheel zooms toward the cursor, drag
+ * Pan and zoom for one atlas SVG with a composited preview and a crisp settled viewBox: wheel zooms toward the cursor, drag
  * pans, two fingers pinch, and the corner buttons step or reset. A press that moves less than
  * DRAG_PX is a click; anything farther is a pan and its click is swallowed, so dragging the map
  * never changes the selection.
@@ -9,9 +9,21 @@ export interface View { x: number; y: number; w: number; h: number }
 
 export const DRAG_PX = 5;
 const STEP = 1.6;
+// Refresh the detailed plate during long zooms before individual pixels dominate the labels.
+// Hysteresis is implicit: every new impression starts at a relative scale of one.
+const MAX_STRETCH = 2.3;
+const SETTLE_MS = 120;
 
 export class PanZoom {
   view: View;
+  /** Move overlays with the plate, or rebuild at the new scale on an empty transform. */
+  decorations?: (view: View, transform: string) => void;
+  private painted!: View;
+  private frame = 0;
+  private idle?: ReturnType<typeof setTimeout>;
+  private rect?: DOMRect;
+  private readonly plate: HTMLElement | SVGSVGElement;
+  private readonly ink: SVGSVGElement | null;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private start?: { x: number; y: number };
   private panning = false;
@@ -25,10 +37,16 @@ export class PanZoom {
     initial?: View,
     private readonly maxZoom = 24,
   ) {
+    // Scaling the root SVG itself forces Chromium to recompute every non-scaling
+    // coastline stroke during pinch and rasterize hundreds of tiles during pan.
+    // On the continental map, move its HTML layer and leave SVG geometry at rest.
+    this.plate = svg.closest<HTMLElement>('.atlas-plate') ?? svg;
+    this.ink = viewport.querySelector('.atlas-ink');
     this.view = initial ? { ...initial } : { ...base };
     this.clamp();
-    this.apply();
+    this.commit();
     const opts = { signal: this.abort.signal };
+    window.addEventListener('resize', () => this.commit(), opts);
     viewport.addEventListener('pointerdown', e => this.down(e), opts);
     viewport.addEventListener('pointermove', e => this.move(e), opts);
     for (const type of ['pointerup', 'pointercancel'] as const) viewport.addEventListener(type, e => this.up(e), opts);
@@ -52,6 +70,7 @@ export class PanZoom {
   }
 
   destroy(): void {
+    this.cancel();
     this.abort.abort();
   }
 
@@ -61,37 +80,40 @@ export class PanZoom {
 
   reset(): void {
     this.view = { ...this.base };
-    this.apply();
+    this.commit();
   }
 
   /** Zoom by `factor` (> 1 zooms in) keeping the SVG point (cx, cy) fixed on screen. */
-  zoomBy(factor: number, cx = this.view.x + this.view.w / 2, cy = this.view.y + this.view.h / 2): void {
+  zoomBy(factor: number, cx = this.view.x + this.view.w / 2, cy = this.view.y + this.view.h / 2, gesture = false): void {
     const minW = this.base.w / this.maxZoom;
     const w = Math.min(this.base.w, Math.max(minW, this.view.w / factor));
+    if (gesture && w === this.view.w) return;
     const scale = w / this.view.w;
     this.view = { x: cx - (cx - this.view.x) * scale, y: cy - (cy - this.view.y) * scale, w, h: this.view.h * scale };
     this.clamp();
-    this.apply();
+    if (gesture) this.preview();
+    else this.commit();
   }
 
   /** Pan by a screen-pixel delta. */
   panBy(dx: number, dy: number): void {
     const s = this.pixelScale();
+    const { x, y } = this.view;
     this.view.x -= dx / s;
     this.view.y -= dy / s;
     this.clamp();
-    this.apply();
+    if (x !== this.view.x || y !== this.view.y) this.preview();
   }
 
   /** SVG units per screen pixel inverted: screen px per unit under `xMidYMid meet`. */
   private pixelScale(): number {
-    const rect = this.svg.getBoundingClientRect();
+    const rect = this.bounds();
     if (!rect.width || !rect.height) return 1;
     return Math.min(rect.width / this.view.w, rect.height / this.view.h);
   }
 
   private toSvg(clientX: number, clientY: number): [number, number] {
-    const rect = this.svg.getBoundingClientRect();
+    const rect = this.bounds();
     if (!rect.width || !rect.height || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return [this.view.x + this.view.w / 2, this.view.y + this.view.h / 2];
     const s = Math.min(rect.width / this.view.w, rect.height / this.view.h);
     const ox = (rect.width - this.view.w * s) / 2, oy = (rect.height - this.view.h * s) / 2;
@@ -105,22 +127,77 @@ export class PanZoom {
     view.y = Math.min(base.y + base.h - view.h, Math.max(base.y, view.y));
   }
 
-  private apply(): void {
+  // One layout read per gesture. Read the stationary host, never the scaled SVG.
+  private bounds(): DOMRect {
+    return this.rect ??= (this.svg.classList.contains('atlas-map') ? this.viewport : this.svg).getBoundingClientRect();
+  }
+
+  private cancel(): void {
+    if (this.frame) cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.rect = undefined;
+    clearTimeout(this.idle);
+  }
+
+  // Input mutates one authoritative view immediately. During a gesture the compositor moves
+  // the last sharp impression, sparing thousands of coast and road segments a repaint.
+  private preview(): void {
+    if (typeof requestAnimationFrame !== 'function') return this.commit();
+    if (this.frame) return;
+    clearTimeout(this.idle);
+    if (!this.plate.style.willChange) this.plate.style.willChange = 'transform';
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      const rect = this.bounds();
+      const k = this.painted.w / this.view.w;
+      if (k > MAX_STRETCH || k < 1 / MAX_STRETCH) return this.commit();
+      const s = this.pixelScale();
+      // xMidYMid meet scales the *letterbox* too. Offset the old origin relative to
+      // the actual printed map, not the outer window, or settling jumps by half the
+      // change in printed width/height (hundreds of pixels even for modest zooms).
+      const left = (rect.width - this.view.w * s) / 2;
+      const top = (rect.height - this.view.h * s) / 2;
+      const x = left * (1 - k) + (this.painted.x - this.view.x) * s;
+      const y = top * (1 - k) + (this.painted.y - this.view.y) * s;
+      this.plate.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`;
+      this.syncInk();
+      this.decorations?.(this.view, this.plate.style.transform);
+      this.idle = setTimeout(() => this.commit(), SETTLE_MS);
+    });
+  }
+
+  private syncInk(): void {
     const { x, y, w, h } = this.view;
-    const r = (v: number) => Math.round(v * 1000) / 1000;
-    this.svg.setAttribute('viewBox', `${r(x)} ${r(y)} ${r(w)} ${r(h)}`);
-    this.viewport.dataset.zoomed = String(this.zoom > 1.001);
-    // Labels and pins shrink in map units as the map zooms, so on screen they grow only gently.
+    this.ink?.style.setProperty('--units', String(1 / this.zoom));
+    this.ink?.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+    const zoomed = String(this.zoom > 1.001);
+    if (this.viewport.dataset.zoomed !== zoomed) this.viewport.dataset.zoomed = zoomed;
+  }
+
+  private commit(): void {
+    this.cancel();
+    this.painted = { ...this.view };
+    this.plate.style.transform = '';
+    this.plate.style.willChange = '';
+    const { x, y, w, h } = this.view;
+    this.svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+    this.syncInk();
+    this.svg.style.setProperty('--units', String(1 / this.zoom));
     this.svg.style.setProperty('--label-scale', String(Math.round(this.zoom ** -0.6 * 1000) / 1000));
+    this.decorations?.(this.view, '');
   }
 
   private down(e: PointerEvent): void {
+    if (!this.pointers.size) { this.swallowClick = false; this.rect = undefined; }
     if ((e.target as Element).closest('.atlas-zoom') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size === 2) {
+      this.panning = true;
+      this.viewport.classList.add('panning');
+    }
     if (this.pointers.size === 1) {
       this.start = { x: e.clientX, y: e.clientY };
       this.panning = false;
-      this.swallowClick = false;
     }
   }
 
@@ -129,12 +206,14 @@ export class PanZoom {
     if (!last) return;
     const next = { x: e.clientX, y: e.clientY };
     if (this.pointers.size >= 2) {
-      const [a, b] = [...this.pointers.entries()];
-      const other = a![0] === e.pointerId ? b![1] : a![1];
+      const pair = this.pointers.values();
+      const a = pair.next().value!, b = pair.next().value!;
+      if (last !== a && last !== b) return;
+      const other = a === last ? b : a;
       const before = Math.hypot(last.x - other.x, last.y - other.y);
       const after = Math.hypot(next.x - other.x, next.y - other.y);
-      const mid = this.toSvg((next.x + other.x) / 2, (next.y + other.y) / 2);
-      if (before > 0 && after > 0) this.zoomBy(after / before, mid[0], mid[1]);
+      const mid = this.toSvg((last.x + other.x) / 2, (last.y + other.y) / 2);
+      if (before > 0 && after > 0) this.zoomBy(after / before, mid[0], mid[1], true);
       this.panBy((next.x - last.x) / 2, (next.y - last.y) / 2);
       this.panning = true;
     } else if (this.start) {
@@ -145,7 +224,7 @@ export class PanZoom {
       if (this.panning) this.panBy(next.x - last.x, next.y - last.y);
     }
     this.pointers.set(e.pointerId, next);
-    if (this.panning) this.viewport.classList.add('panning');
+    if (this.panning && !this.viewport.classList.contains('panning')) this.viewport.classList.add('panning');
   }
 
   private up(e: PointerEvent): void {
@@ -155,15 +234,13 @@ export class PanZoom {
       this.panning = false;
       this.start = undefined;
       this.viewport.classList.remove('panning');
-      // A pan that ends off the map leaves no click behind to swallow.
-      if (this.swallowClick) setTimeout(() => { this.swallowClick = false; }, 400);
     }
   }
 
   private wheel(e: WheelEvent): void {
     e.preventDefault();
     const [cx, cy] = this.toSvg(e.clientX, e.clientY);
-    const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    this.zoomBy(Math.exp(-delta * 0.0015), cx, cy);
+    const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.bounds().height : 1);
+    this.zoomBy(Math.exp(-delta * 0.0015), cx, cy, true);
   }
 }

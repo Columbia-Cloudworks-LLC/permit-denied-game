@@ -1,6 +1,8 @@
+import { sceneryBudgetIssue } from "./sceneryBudget";
 import { campaignLevelById } from "../game/campaign";
 import { DRESSING } from "../game/constants";
 import { aabbOverlap, convexOverlap, pointInAabb } from "../game/math";
+import { validFuelIsland } from "./fuelIsland";
 import { buildingOccupy } from "./dressing";
 import type { DistrictId } from "../game/session";
 import type { Building, Lot, Prop } from "../structure/types";
@@ -164,11 +166,8 @@ function propIssues(town: Town, issues: DistrictIssue[]): void {
   const budget = town.campaignLevel
     ? campaignLevelById(town.campaignLevel).generation.dressingBudget
     : DRESSING.districtMax[town.district];
-  // An island's coconut groves stand outside the dressing budget (`plantPalmGroves`).
-  const groves = town.climate.landscape === "tropical-island" ? town.props.filter((p) => p.assetId === "coconut-palm").length : 0;
-  if (town.props.length - groves > budget) {
-    issues.push({ code: "density", detail: `${town.props.length} assets exceeds ${budget}` });
-  }
+  const detail = sceneryBudgetIssue(town, budget);
+  if (detail) issues.push({ code: "density", detail });
 }
 
 /** Building `i` stays in bounds, off streets, clear of later buildings, and free of standing props. */
@@ -196,12 +195,14 @@ function buildingPlacementIssues(town: Town, i: number, issues: DistrictIssue[])
       issues.push({ code: "overlap", detail: `${a.name} crowds ${b.name}` });
     }
   }
-  for (const p of town.props) if (!p.broken) propBuildingIssues(p, a, occupied, issues);
+  for (const p of town.props) if (!p.broken) propBuildingIssues(town, p, a, occupied, issues);
 }
 
-function propBuildingIssues(p: Prop, a: Building, occupied: readonly { x: number; y: number; w: number; d: number }[], issues: DistrictIssue[]): void {
+function propBuildingIssues(town: Town, p: Prop, a: Building, occupied: readonly { x: number; y: number; w: number; d: number }[], issues: DistrictIssue[]): void {
   for (const box of occupied) {
     if (aabbOverlap(p.x, p.y, p.w, p.d, box.x, box.y, box.w, box.d)) {
+      // Only the first box is the roof envelope. Decorative boxes are always solid.
+      if (box === occupied[0] && validFuelIsland(town, a, p, box)) continue;
       issues.push({ code: "prop-building", detail: `${p.assetId} intersects ${a.name}` });
     }
   }

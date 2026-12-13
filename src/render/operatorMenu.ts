@@ -1,3 +1,6 @@
+import { lastStop } from '../game/lastStop';
+import './dispatchDesk.css';
+import { clockValue } from './instrumentValues';
 import { isDensity, preferredTraffic, rememberTraffic, TRAFFIC } from '../game/trafficPreference';
 import { TITLE } from '../game/constants';
 import { PermitIntro, permitDocument, type PermitSound } from './permitIntro';
@@ -9,10 +12,10 @@ import { isWeatherCondition, isWeatherDetail, SEASONS, type SeasonId, type Weath
 import type { CountyViewState } from './overworldMap';
 import type { AtlasData } from '../world/atlas';
 import type { AtlasState, AtlasView } from './atlasView';
-import { MENU_LABELS as L } from '../game/menuLabels';
+import { MENU_LABELS as L, MODE_LABELS } from '../game/menuLabels';
 import { labeledMenuButton, MENU_ICONS, soundButtonContent } from './menuIcons';
 
-type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'equipment' | 'reset';
+type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'equipment' | 'settings' | 'reset';
 
 /** The running game's setup, adopted when the pause menu opens. */
 export interface MenuSetup {
@@ -26,6 +29,11 @@ export interface MenuSetup {
   mapSeed?: number;
   /** The Home Yard is running: the pause menu offers no bailout, dispatch replaces nothing. */
   home?: boolean;
+  place?: string;
+  clock?: number;
+  elapsedClock?: boolean;
+  escrow?: number;
+  bank?: number;
 }
 
 /** The county run the pause menu was opened over. Browsing the map never ends it. */
@@ -67,7 +75,15 @@ const DOUBLE_MS = 450;
 /** The confirmation behind the main menu's Clear Progress: what goes, what stays, and no way back. */
 const RESET_HTML = `<p class="caution run-ends">${MENU_ICONS.caution}<span>This erases your saved progress in this browser. It cannot be undone.</span></p><dl class="reset-list"><div><dt>Erased</dt><dd>Every county you have cleared: the atlas goes back to unmarked and every capitol locks again.</dd></div><div><dt>Erased</dt><dd>Your career: banked cash, Heavy Shop upgrades, Skunkworks attachments, liveries and range tiers. The dozer goes back to stock.</dd></div><div><dt>Kept</dt><dd>Sound and privacy settings.</dd></div></dl><div class="reset-actions"><button class="primary" data-nav="back">Keep My Progress</button><button class="danger" data-menu-action="clear-progress">Erase Everything</button></div>`;
 
-/** A square menu tile: glyph over a short label. */
+const dollars = (value = 0) => '$' + Math.floor(value).toLocaleString('en-US');
+
+function preference(key: string): string | null {
+  try { return localStorage.getItem('pd.' + key); } catch { return null; }
+}
+
+function remember(key: string, value: string): void {
+  try { localStorage.setItem('pd.' + key, value); } catch { /* Keep in-session changes. */ }
+}
 function tile(attrs: string, icon: string, label: string, extra = ''): string {
   return `<button type="button" class="menu-tile" ${attrs}>${icon}<span>${label}</span>${extra}</button>`;
 }
@@ -114,14 +130,24 @@ export class OperatorMenu {
   private readonly intro = new PermitIntro();
   private introVersion = 0;
 
-  private playIntro(): void {
+  private paused?: MenuSetup;
+  private confirm?: { action: () => void; focus: Element | null };
+  private introduced = false;
+  private skipStamp = preference('skipStamp') === 'true';
+  private defaultEffects = preference('weatherDetail') ?? 'on';
+
+  private playIntro(skip = false): void {
     const paper = this.body.querySelector<HTMLElement>('.permit-paper');
     if (paper) this.intro.play(paper, (kind, index) => {
       if (!document.hidden) this.actions.titleSound(kind, index);
-    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }, skip || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
   private replayIntro(): void {
+    if (!this.body.querySelector('.permit-ready')) {
+      this.playIntro(true);
+      return;
+    }
     const version = ++this.introVersion;
     const play = () => { if (version === this.introVersion && this.mode === 'title' && this.page === 'home') this.playIntro(); };
     void this.actions.unlockSound().then(play, play);
@@ -151,7 +177,7 @@ export class OperatorMenu {
   }
 
   private onClick(e: MouseEvent): void {
-    if (this.leaving) return;
+    if (this.leaving || (this.confirm && !(e.target as Element).closest('.exit-slip'))) return;
     if ((e.target as Element).closest('[data-replay-permit]')) { this.replayIntro(); return; }
     if (this.pickMapTarget(e.target as Element, 'click')) { this.actions.click(); return; }
     const button = (e.target as Element).closest<HTMLButtonElement>('button');
@@ -168,21 +194,35 @@ export class OperatorMenu {
 
   private readonly menuActs: Record<string, () => void> = {
     resume: () => this.actions.resume(),
-    restart: () => this.actions.restart(),
+    restart: () => this.checkOut('Restart this site?', 'Restart', () => this.actions.restart()),
+    stay: () => this.dismiss(),
+    leave: () => {
+      const pending = this.confirm;
+      this.dismiss();
+      pending?.action();
+    },
     debug: () => this.actions.debug?.(),
-    title: () => this.actions.title(),
+    title: () => this.checkOut('Return to main menu?', 'Leave', () => this.actions.title()),
     mute: () => this.actions.mute(),
-    'pwa-update': () => this.actions.pwaUpdate?.(),
+    'pwa-update': () => this.checkOut('Reload the game?', 'Reload', () => this.actions.pwaUpdate?.(), true),
+    revisit: () => this.openMap(true),
+    gazetteer: () => this.world.findPlace(this.world.sharedCountyProgress(), this.session, place => {
+      this.regionId = place.regionId;
+      this.countyIndex = place.index;
+      this.lastPick = undefined;
+      this.navigate('region');
+      this.body.querySelector<SVGElement>(`.atlas-sheet [data-county-index="${place.index}"]`)?.focus({ preventScroll: true });
+    }),
     'open-map': () => this.openMap(),
     'world-map': () => this.openRunMap('overworld'),
     'state-map': () => this.openRunMap('region'),
     'open-region': () => this.openRegion(),
     'cycle-weather': () => this.cycleWeather(),
     deploy: () => this.deploy(),
-    'home-yard': () => this.actions.homeYard?.(),
+    'home-yard': () => this.checkOut('Return to Home Yard?', 'Leave', () => this.actions.homeYard?.()),
     'clear-progress': () => {
       this.actions.clearProgress?.();
-      this.body.innerHTML = '<p class="reset-done" role="status">Progress cleared. The atlas is unmarked and the dozer is stock again.</p><button class="primary" data-nav="back">Back to the Main Menu</button>';
+      this.body.innerHTML = '<p class="reset-done" role="status">Progress cleared. The atlas is unmarked and the dozer is stock again.</p><button class="primary" data-nav="home">Back to the Main Menu</button>';
       this.body.querySelector<HTMLElement>('button')?.focus();
     },
   };
@@ -193,6 +233,17 @@ export class OperatorMenu {
    * a region opens its state sheet, an unlocked county deploys.
    */
   private pickMapTarget(target: Element, via: 'click' | 'key'): boolean {
+    const stop = target.closest<HTMLElement>('[data-stop-id]');
+    if (stop && this.page === 'region') {
+      const index = Number(stop.dataset.district);
+      const now = performance.now();
+      const key = stop.dataset.stopId!;
+      const double = this.lastPick?.key === key && now - this.lastPick.at < DOUBLE_MS;
+      this.lastPick = double ? undefined : { key, at: now };
+      this.selectCounty(index);
+      if (double) this.isRunningCounty(index) ? this.actions.resume() : this.deploy();
+      return true;
+    }
     const region = target.closest<SVGElement>('[data-region-id]');
     const county = target.closest<SVGElement>('[data-county-index]');
     const key = this.page === 'overworld' && region?.dataset.regionId ? `r:${region.dataset.regionId}`
@@ -228,7 +279,7 @@ export class OperatorMenu {
   }
 
   /** Play, New Game, or the lowboy ramp: a fresh atlas with fresh county weather and nothing picked. */
-  private openMap(): void {
+  private openMap(revisit = false): void {
     const request = ++this.mapRequest;
     void this.loadMap().then(() => {
       // A double click, or Back and back again while the atlas loads, leaves only the newest
@@ -240,7 +291,13 @@ export class OperatorMenu {
       this.regionId = undefined;
       this.countyIndex = undefined;
       this.runMap = false;
-      this.navigate('overworld');
+      this.effects = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
+      const stop = revisit && this.world.recentPlaces()[0];
+      if (stop) {
+        this.regionId = stop.regionId;
+        this.countyIndex = stop.index;
+      }
+      this.navigate(stop ? 'region' : 'overworld');
     });
   }
 
@@ -319,6 +376,34 @@ export class OperatorMenu {
     return { kind: this.session, traffic: this.traffic, season: this.season, selected: this.countyIndex, current, weather: index => this.countyWeather(index) };
   }
 
+  /** Keep the paused atlas mounted so cancel restores the same view, selection and focus. */
+  private checkOut(question: string, label: string, action: () => void, reload = false): void {
+    if (!this.paused || this.home) { action(); return; }
+    if (this.confirm) return;
+    this.confirm = { action, focus: document.activeElement };
+    const dialog = document.createElement('div');
+    dialog.className = 'exit-slip';
+    dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'exit-title');
+    dialog.setAttribute('aria-describedby', 'exit-message');
+    dialog.innerHTML = `<section><h2 id="exit-title">${question}</h2>
+      <p id="exit-message">This run will end. ${reload ? 'Unbanked cash will be lost.' : "You'll bank <b>" + dollars(this.paused.bank) + "</b>."}</p>
+      <div><button class="primary" data-menu-action="stay">Stay</button><button data-menu-action="leave">${label}</button></div></section>`;
+    this.mapRequest++;
+    this.root.querySelector('.console-panel')!.setAttribute('inert', '');
+    this.root.append(dialog);
+    dialog.querySelector('button')!.focus();
+  }
+
+  private dismiss(): void {
+    const focus = this.confirm?.focus;
+    this.confirm = undefined;
+    this.root.querySelector('.exit-slip')?.remove();
+    this.root.querySelector('.console-panel')!.removeAttribute('inert');
+    if (focus instanceof HTMLElement || focus instanceof SVGElement) focus.focus();
+  }
+
   private deploy(): void {
     if (!this.regionId || !this.countyIndex || !this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) return;
     const deployment: CountyDeployment = {
@@ -328,8 +413,10 @@ export class OperatorMenu {
     };
     // The maps slide away and a loading card holds the screen until the level takes over.
     const start = () => this.actions.start(deployment);
-    if (this.atlasView) this.atlasView.depart(this.atlasState(), deployment.weather, start);
-    else start();
+    this.checkOut('Start a new run?', 'Start', () => {
+      if (this.atlasView) this.atlasView.depart(this.atlasState(), deployment.weather, start);
+      else start();
+    });
   }
 
   /** The maps are leaving for a county: nothing on them should answer any more. */
@@ -356,11 +443,21 @@ export class OperatorMenu {
       this.refreshSheet('#county-weather');
     },
     'county-traffic': value => {
-      if (this.session !== 'sandbox' || !isDensity(value)) return;
+      if ((this.page !== 'settings' && this.session !== 'sandbox') || !isDensity(value)) return;
       this.traffic = value;
       rememberTraffic(value);
       const note = this.body.querySelector('#traffic-hint');
       if (note) note.textContent = TRAFFIC[value][2];
+    },
+    'default-effects': value => {
+      if (!isWeatherDetail(value)) return;
+      this.defaultEffects = value;
+      if (this.mode === 'title' || this.home) this.effects = value;
+      remember('weatherDetail', value);
+    },
+    'skip-stamp': value => {
+      this.skipStamp = value === 'skip';
+      remember('skipStamp', String(this.skipStamp));
     },
     'county-effects': value => { if (isWeatherDetail(value)) this.effects = value; },
   };
@@ -396,10 +493,14 @@ export class OperatorMenu {
   }
 
   show(mode: 'title' | 'pause' | null, setup: MenuSetup = { session: 'sandbox' }): void {
+    // A resubmission on the Equipment page may spend escrow while time is stopped.
+    this.paused = mode === 'pause' ? setup : undefined;
     if (this.mode === mode) return;
+    this.mapRequest++;
+    if (this.confirm) this.dismiss();
     // Pause opens on the running game's setup; the title menu starts from the defaults.
     if (mode === 'pause') this.adoptSetup(setup, true);
-    if (mode === 'title') this.adoptSetup({ session: 'challenge', season: 'summer', effects: 'on' }, false);
+    if (mode === 'title') this.adoptSetup({ session: 'challenge', season: 'summer', effects: isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on' }, false);
     this.runMap = false;
     this.mode = mode;
     this.root.hidden = !mode;
@@ -421,6 +522,7 @@ export class OperatorMenu {
 
   /** Hand focus back to an open debug binder, else to the game canvas. */
   private close(): void {
+    this.root.classList.remove('map-open');
     this.actions.page?.(null);
     this.atlasView?.reset();
     this.introVersion++;
@@ -437,7 +539,8 @@ export class OperatorMenu {
 
   back(): void {
     if (this.leaving) return;
-    const parent: Partial<Record<Page, Page>> = { region: 'overworld' };
+    if (this.confirm) { this.dismiss(); return; }
+    const parent: Partial<Record<Page, Page>> = { region: 'overworld', reset: 'settings' };
     if (this.page !== 'home') this.navigate(parent[this.page] ?? 'home');
     else if (this.mode === 'pause') this.actions.resume();
   }
@@ -445,7 +548,7 @@ export class OperatorMenu {
   syncMuted(muted: boolean): void {
     this.muted = muted;
     const button = this.root.querySelector<HTMLButtonElement>('[data-menu-action="mute"]');
-    if (button) {
+    if (button && button.getAttribute('aria-pressed') !== String(!muted)) {
       button.innerHTML = soundButtonContent(muted);
       button.setAttribute('aria-pressed', String(!muted));
       button.setAttribute('aria-label', muted ? L.soundOff : L.soundOn);
@@ -504,6 +607,7 @@ export class OperatorMenu {
     this.introVersion++;
     this.intro.stop();
     this.actions.page?.(null);
+    this.mapRequest++;
     this.page = page;
     this.root.classList.toggle('title-open', this.mode === 'title' && page === 'home');
     const titlePage = this.mode === 'title' && page === 'home';
@@ -511,10 +615,11 @@ export class OperatorMenu {
     // Map pages carry their own Back in the bottom action bar.
     this.root.querySelector<HTMLButtonElement>('.menu-heading [data-nav="back"]')!.hidden = page === 'home' || mapPage;
     this.root.classList.toggle('map-open', mapPage);
+    this.root.classList.toggle('pause-open', this.mode === 'pause' && page === 'home');
     // Any other page replaces the body: let go of the detached map and its pan/zoom listeners.
     if (!mapPage) this.atlasView?.reset();
     if (mapPage) this.progress = this.world.sharedCountyProgress();
-    const titles = { home: this.mode === 'title' ? TITLE : 'Paused', overworld: 'North America', region: page === 'region' ? this.world.regionById(this.regionId)!.name : '', controls: L.controls, about: L.about, equipment: 'Equipment & Objective', reset: 'Clear Progress' };
+    const titles = { home: this.mode === 'title' ? TITLE : 'Paused', overworld: 'North America', region: page === 'region' ? this.world.regionById(this.regionId)!.name : '', controls: L.controls, about: L.about, equipment: 'Equipment & Objective', settings: 'Settings', reset: 'Clear Progress' };
     this.heading.textContent = titles[page];
     this.root.querySelector<HTMLElement>('.nameplate')!.hidden = !titlePage && page !== 'about';
     this.pages[page]();
@@ -523,17 +628,45 @@ export class OperatorMenu {
     this.syncMuted(this.muted);
     this.heading.focus();
     this.root.querySelector('.console-panel')!.scrollTop = 0;
-    if (titlePage) this.playIntro();
+    if (titlePage) {
+      this.playIntro(this.introduced || this.skipStamp);
+      this.introduced = true;
+    }
   }
 
   private readonly pages: Record<Page, () => void> = {
-    home: () => { this.body.innerHTML = this.homeHtml(); },
+    home: () => {
+      this.body.innerHTML = this.homeHtml();
+      const revisit = this.body.querySelector<HTMLButtonElement>('.menu-recent');
+      if (revisit) {
+        const stop = lastStop();
+        if (stop) {
+          revisit.textContent = 'Revisit ' + stop.name + ' · ' + stop.regionId.slice(3);
+          revisit.hidden = false;
+        }
+      }
+      const place = this.body.querySelector('.pause-place');
+      if (place) place.textContent = this.home ? 'Home Yard' : this.paused?.place && this.paused.place !== 'County' ? this.paused.place : 'Demolition site';
+    },
+    settings: () => {
+      this.body.innerHTML = `<div class="desk-settings">
+        <button data-menu-action="mute"></button>
+        <label>Title animation<select id="skip-stamp"><option value="show">Play once</option><option value="skip">Skip</option></select></label>
+        <label>Weather effects for new trips<select id="default-effects"><option value="on">Full</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
+        <label>Sandbox traffic<select id="county-traffic">${Object.entries(TRAFFIC).map(([key, [name]]) => `<option value="${key}">${name}</option>`).join('')}</select></label>
+        ${this.mode === 'title' ? '<button data-nav="reset">Clear progress…</button>' : `<button class="desk-debug" data-menu-action="debug">${MENU_ICONS.wrench}${L.debug}</button>`}
+      </div>`;
+      this.body.querySelector<HTMLSelectElement>('#default-effects')!.value = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
+      this.body.querySelector<HTMLSelectElement>('#skip-stamp')!.value = this.skipStamp ? 'skip' : 'show';
+      this.body.querySelector<HTMLSelectElement>('#county-traffic')!.value = this.traffic;
+    },
     reset: () => { this.body.innerHTML = RESET_HTML; },
     equipment: () => { this.body.innerHTML = '<div class="equipment-details"></div><h2>Permit Application</h2><p class="fine-print">Resubmitting spends cash on a county processing fee.</p><div class="menu-permit-host"></div>'; },
     overworld: () => this.showAtlas(false),
     region: () => this.showAtlas(true),
     controls: () => this.infoPage('controls', pages => pages.CONTROLS_HTML),
-    about: () => this.infoPage('about', pages => pages.aboutHtml(publisher), () => {
+    about: () => this.infoPage('about', pages => pages.aboutHtml(publisher) + facebookLink, () => {
+      this.body.querySelector<HTMLAnchorElement>('[data-facebook-link]')?.setAttribute('href', facebookUrl);
       // The notices are 16 kB of licence text behind a collapsed disclosure; they load with the page, not at startup.
       const pre = this.body.querySelector('pre')!;
       void import('./thirdPartyNotices.txt?raw').then((notices) => { pre.textContent = notices.default; });
@@ -551,19 +684,36 @@ export class OperatorMenu {
   }
 
   private homeHtml(): string {
-    const tools = `<nav class="menu-tools" aria-label="Game menu"><button data-nav="controls" aria-label="${L.controls}" title="${L.controls}">${labeledMenuButton(MENU_ICONS.gamepad, L.controls)}</button><button data-menu-action="mute" title="Sound">${soundButtonContent(false)}</button><button data-nav="about" aria-label="${L.about}" title="${L.about}">${labeledMenuButton(MENU_ICONS.about, L.about)}</button>${facebookLink}</nav>`;
+    const tools = `<nav class="desk-tools" aria-label="Game menu">
+      <button data-nav="settings">Settings</button>
+      <button data-nav="controls">${labeledMenuButton(MENU_ICONS.gamepad, L.controls)}</button>
+      <button data-nav="about">${L.about}</button>
+      <button data-menu-action="mute" title="Sound"></button>
+    </nav>`;
     if (this.mode === 'title') {
-      return `${permitDocument()}<button class="ignition primary" data-menu-action="open-map"><span class="ignition-symbol" aria-hidden="true">${MENU_ICONS.power}</span><span>${L.play}</span><span aria-hidden="true">↗</span></button>${tools}<button class="menu-minor" data-nav="reset">Clear progress…</button>${this.updatePromptHtml()}`;
+      return `${permitDocument()}<div class="desk-keys">
+        <button class="ignition primary" data-menu-action="open-map">${MENU_ICONS.map}<span>${L.play}</span><span aria-hidden="true">↗</span></button>
+        <button hidden class="menu-recent" data-menu-action="revisit"></button>
+        <button class="yard-key" data-menu-action="home-yard">${MENU_ICONS.yard} Home Yard</button>
+        ${tools}${this.updatePromptHtml()}</div>`;
     }
-    // Every tile but the maps ends the run; one caution line says so instead of a paragraph each.
-    // There is no New Game here: a run is replaced only by deploying another county from its maps.
-    // The Home Yard keeps Dispatch, which replaces nothing.
-    const ends = this.home ? '' : `<p class="caution run-ends" aria-hidden="true">${MENU_ICONS.caution}<span>Restart, Yard and Main Menu end this run. Yard banks 20% of escrow (25% in Sandbox).</span></p>`;
-    const help = `<p class="sr-only" id="restart-help">Start this site over with the same layout. Resets cash, demolition, and the permit application, and banks bailout salvage.</p><p class="sr-only" id="bailout-help">Ends this run and banks 20% of escrow (25% in Sandbox).</p><p class="sr-only" id="main-menu-help">Returning to the main menu ends this game. You cannot resume it.</p>`;
-    return `<button class="primary menu-resume" data-menu-action="resume">${MENU_ICONS.play}<span>${L.resume}</span></button>
-<div class="mobile-menu-links menu-grid"><button data-nav="equipment">${MENU_ICONS.clipboard}<span>Equipment & Objective</span></button><button data-menu-action="debug">${MENU_ICONS.wrench}<span>${L.debug}</span></button></div>
-<div class="menu-tiles">${this.running ? tile('data-menu-action="state-map"', MENU_ICONS.map, L.stateMap) : ''}${tile('data-menu-action="world-map"', MENU_ICONS.globe, L.worldMap)}${tile('data-menu-action="restart" aria-describedby="restart-help"', MENU_ICONS.restart, L.restart)}${this.home ? tile('data-menu-action="open-map"', MENU_ICONS.map, 'Dispatch') : ''}${this.home ? '' : tile('data-menu-action="home-yard" aria-describedby="bailout-help"', MENU_ICONS.yard, 'Bail Out to Yard')}${tile('data-menu-action="title" aria-describedby="main-menu-help"', MENU_ICONS.exit, L.mainMenu)}</div>
-${ends}${help}${tools}${this.updatePromptHtml()}`;
+    const setup = this.paused!;
+    const clock = clockValue(setup.clock ?? 0, !!setup.elapsedClock);
+    return `<header class="pause-ledger">
+      <div><strong class="pause-place"></strong>${this.home ? '' : MODE_LABELS[setup.session]}</div>
+      ${this.home ? '' : `<div><strong aria-label="${clock.accessible}">${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
+      <div><strong>${dollars(setup.escrow)}</strong>Earned</div>`}
+    </header>
+    <button class="primary menu-resume" data-menu-action="resume">${MENU_ICONS.play}<span>${L.resume}</span></button>
+    <div class="desk-actions">
+      ${this.running ? tile('data-menu-action="state-map"', MENU_ICONS.map, L.stateMap) : ''}
+      ${!this.running ? tile('data-menu-action="world-map"', MENU_ICONS.globe, L.worldMap) : ''}
+      ${this.home ? tile('data-menu-action="open-map"', MENU_ICONS.map, 'Dispatch') : tile('data-menu-action="home-yard"', MENU_ICONS.yard, 'Home Yard')}
+      ${tile('data-menu-action="restart"', MENU_ICONS.restart, L.restart)}
+      ${tile('data-menu-action="title"', MENU_ICONS.exit, L.mainMenu)}
+    </div>
+    <div class="desk-extras">${this.running ? tile('data-menu-action="world-map"', MENU_ICONS.globe, L.worldMap) : ''}<button data-nav="equipment" aria-label="Equipment & Objective">${MENU_ICONS.clipboard}<span>Equipment &amp; Objective</span></button></div>
+    ${tools}${this.updatePromptHtml()}`;
   }
 
   private updatePromptHtml(): string {

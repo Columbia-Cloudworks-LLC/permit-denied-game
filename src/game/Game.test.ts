@@ -285,6 +285,7 @@ describe('time challenge', () => {
 
   it('keeps an overworld county when Debug switches Sandbox to Time Challenge', async () => {
     await internal.hud.onStart!({ kind: 'sandbox', season: 'winter', regionId: 'US-OR', countyIndex: 3, weather: 'fog', effects: 'on', mapSeed: 21 });
+    expect((await import('./lastStop')).lastStop()).toMatchObject({ regionId: 'US-OR', index: 3 });
     key('n'); frames(1);
     expect(internal.town.seed).not.toBe(countySeed('US-OR', 3));
     game.setSession('challenge');
@@ -579,6 +580,35 @@ describe('career: escrow settlement and the Home Yard', () => {
   const park = (zone: { x: number; y: number; w: number; d: number }) => {
     Object.assign(internal.dozer, { x: zone.x + zone.w / 2, y: zone.y + zone.d / 2, vx: 0, vy: 0 });
   };
+
+  it('applies repeat pay when a previously unreadable district recovers before settlement', async () => {
+    const { CountyProgress } = await import('./countyProgress');
+    let blocked = true;
+    let saved = JSON.stringify({ cleared: ['US-IL#6'] });
+    const store = {
+      getItem() { if (blocked) throw Error('reading blocked'); return saved; },
+      setItem(_key: string, value: string) { saved = value; },
+    };
+    const host = internal as unknown as {
+      countyProgress: InstanceType<typeof CountyProgress>;
+      judgeCampaign(run: unknown): void;
+      settlement: import('./career').Settlement;
+    };
+    host.countyProgress = new CountyProgress(store);
+    await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 6,
+      weather: 'clear', effects: 'on', mapSeed: 9 });
+    expect(host.countyProgress.isCleared('US-IL', 6)).toBe(false);
+    const before = career().profile.walletBalance;
+    inner().earn(1000);
+    blocked = false;
+    internal.campaign!.complete = true;
+    host.judgeCampaign(internal.campaign);
+    expect(host.settlement.replayMul).toBe(0.5);
+    expect(career().profile.walletBalance - before).toBe(host.settlement.payout);
+    const restored = new CountyProgress(store);
+    expect(restored.totalCleared()).toBe(1);
+    expect(restored.visited('gn-4887398')).toBe(true);
+  });
 
   it('banks 20% of escrow when a Time Challenge run fails', async () => {
     game.setSession('challenge');

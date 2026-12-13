@@ -1,3 +1,5 @@
+import { StopLayer } from './stopLayer';
+import './atlasInk.css';
 import type { CountyProgress } from '../game/countyProgress';
 import type { SessionKind } from '../game/session';
 import type { AtlasData } from '../world/atlas';
@@ -10,7 +12,7 @@ import {
   atlasSheetHtml,
   coverHtml,
   countyCardHtml,
-  countyScribble,
+
   macroBarHtml,
   regionLabel,
   regionScribble,
@@ -41,20 +43,31 @@ export interface AtlasState {
  * overworld chunk so none of it weighs on startup.
  */
 export class AtlasView {
+  private hovered?: Element;
+  private readonly loops = new WeakMap<Element, () => string>();
+  private opened = false;
+  // Session-only. Restore a paused trip, never a new search or a different destination.
+  private departure?: { atlas: AtlasData; id: string; index: number; macro: View; sheet: View };
   private macroZoom?: PanZoom;
+  private stops?: StopLayer;
   private sheetZoom?: PanZoom;
   /** Refit each map's paper when its window changes shape. */
   private readonly resizes = new Map<Element, ResizeObserver>();
 
   constructor(private readonly body: HTMLElement) {
     for (const type of ['pointerover', 'focusin'] as const) body.addEventListener(type, e => this.hover(e.target));
+    body.addEventListener('pointerout', e => this.hover(e.relatedTarget));
+    body.addEventListener('pointercancel', () => this.hover(null));
+    body.addEventListener('pointerup', e => { if (e.pointerType === 'touch') this.hover(null); });
     body.addEventListener('pointerleave', () => this.hover(null));
     body.addEventListener('focusout', () => this.hover(null));
   }
 
   /** Forget the view and zoom for a fresh map visit. */
   reset(): void {
+    this.hover(null);
     this.macroZoom?.destroy();
+    this.stops = undefined;
     this.sheetZoom?.destroy();
     this.macroZoom = this.sheetZoom = undefined;
     for (const observer of this.resizes.values()) observer.disconnect();
@@ -62,32 +75,43 @@ export class AtlasView {
   }
 
   show(sheet: boolean, s: AtlasState): void {
+    this.hover(null);
     // Straight to a state sheet (Pause → State Map): the atlas under it has no reason to unfold
     // first. It slides up already open, and the sheet unfolds over it a beat later.
     const both = sheet && !this.body.querySelector('.atlas-macro');
     if (!this.body.querySelector('.atlas-macro')) this.renderMacro(s, both);
     else if (s.regionId) this.selectRegion(s);
+    this.stops = undefined;
     this.sheetZoom?.destroy();
     this.sheetZoom = undefined;
-    this.body.querySelector('.atlas-sheet')?.remove();
-    if (sheet) this.renderSheet(s, undefined, both);
+    this.removeSheet();
+    if (sheet) this.renderSheet(s, both ? this.returnView(s)?.sheet : undefined, both);
     this.body.querySelector('.atlas')!.classList.toggle('sheet-open', sheet);
     // The dimmed continental map stays mounted under the sheet but out of reach.
     this.body.querySelector<HTMLElement>('.atlas-macro')!.inert = sheet;
   }
 
+  private returnView(s: AtlasState) {
+    const stop = this.departure;
+    return stop && s.run.current && s.atlas === stop.atlas && s.regionId === stop.id &&
+      s.view.selected === stop.index ? stop : undefined;
+  }
+
   /** `open`: arrive already unfolded, sliding up from the bottom edge. */
   private renderMacro(s: AtlasState, open = false): void {
-    const kept = this.macroZoom?.view;
+    const kept = this.macroZoom?.view ?? this.returnView(s)?.macro;
     this.macroZoom?.destroy();
     this.body.innerHTML = `<div class="atlas">${atlasMacroHtml(s.atlas, REGIONS, s.progress, { season: s.season, locked: s.seasonLocked }, regionById(s.regionId))}</div>`;
     const viewport = this.body.querySelector<HTMLElement>('[data-pan-zoom="macro"]')!;
     const [x, y, w, h] = s.atlas.viewBox;
+    this.installInk(viewport, s.atlas);
     this.macroZoom = new PanZoom(viewport, viewport.querySelector('svg')!, { x, y, w, h }, kept);
     this.watchPaper(viewport, { x, y, w, h });
-    this.fitPens();
     if (open) this.body.querySelector('.atlas-macro')!.classList.add('risen');
-    else this.unfold('.atlas-macro', coverHtml());
+    else if (!this.opened) {
+      this.unfold('.atlas-macro', coverHtml());
+      this.opened = true;
+    }
   }
 
   /** `kept`: redraw a sheet that is already open (a mode change) where it lies, without unfolding it again. */
@@ -96,9 +120,10 @@ export class AtlasView {
     this.body.querySelector('.atlas')!.insertAdjacentHTML('beforeend', atlasSheetHtml(s.atlas, region, REGIONS, s.progress, s.view, s.effects, s.run));
     const viewport = this.body.querySelector<HTMLElement>('[data-pan-zoom="sheet"]')!;
     const [x, y, w, h] = sheetViewBox(s.atlas.regions[region.id]!);
+    this.installInk(viewport, s.atlas, region.id);
     this.sheetZoom = new PanZoom(viewport, viewport.querySelector('svg')!, { x, y, w, h }, kept);
     this.watchPaper(viewport, { x, y, w, h });
-    this.fitPens();
+    this.stops = new StopLayer(viewport, this.sheetZoom, s);
     if (late) this.body.querySelector('.atlas-sheet')!.classList.add('late');
     if (kept) this.body.querySelector('.atlas-sheet')!.classList.add('settled');
     else this.unfold('.atlas-sheet', coverHtml(region));
@@ -135,21 +160,28 @@ export class AtlasView {
       path.classList.toggle('selected', on);
       path.setAttribute('aria-pressed', String(on));
     }
-    const shape = s.atlas.regions[s.regionId ?? ''];
-    if (shape && s.view.selected) this.scribble('.atlas-sheet', countyScribble(shape, s.view.selected, s.regionId!));
     this.refreshSheet(s);
+    // Measure after the ticket and controls take space, before a second rapid tap.
+    this.stops?.select(s);
   }
 
-  /** Fit the paper to this map now, and again whenever its window is resized. */
-  private watchPaper(viewport: HTMLElement, base: View): void {
+  private removeSheet() {
+    this.body.querySelector('.atlas-sheet')?.remove();
     for (const [seen, observer] of this.resizes) {
       if (seen.isConnected) continue;
       observer.disconnect();
       this.resizes.delete(seen);
     }
+  }
+
+  /** Fit the paper to this map now, and again whenever its window is resized. */
+  private watchPaper(viewport: HTMLElement, base: View): void {
     this.fitPaper(viewport, base);
     if (typeof ResizeObserver !== 'function') return;
-    const observer = new ResizeObserver(() => this.fitPaper(viewport, base));
+    const observer = new ResizeObserver(() => {
+      this.fitPaper(viewport, base);
+      if (viewport.dataset.panZoom === 'sheet') this.stops?.layout();
+    });
     observer.observe(viewport);
     this.resizes.set(viewport, observer);
   }
@@ -164,6 +196,13 @@ export class AtlasView {
     const relief = viewport.querySelector('.atlas-relief');
     const width = viewport.clientWidth, height = viewport.clientHeight;
     if (!relief || !width || !height) return;
+    // SVG non-scaling strokes break normalized dash lengths in Chromium. Express thickness
+    // in map units instead, keeping the draw-on animation complete even at maximum zoom.
+    const scale = Math.min(width / base.w, height / base.h);
+    viewport.style.setProperty('--pen', String(3.1 / scale));
+    // Raise names above hairline size on small sheets. Zoom reveals full detail.
+    const length = scale * Math.max(base.w, base.h);
+    viewport.style.setProperty('--lettering', String(Math.min(1.6, Math.max(1, 400 / length))));
     const w = Math.max(base.w, base.h * width / height), h = Math.max(base.h, base.w * height / width);
     const x = base.x - (w - base.w) / 2, y = base.y - (h - base.h) / 2;
     const flip = relief.getAttribute('data-flip') ?? '';
@@ -198,10 +237,19 @@ export class AtlasView {
     flap.lastElementChild!.append(page);
     paper.append(flap);
     paper.classList.add('folding');
-    const land = () => { flap.remove(); paper.classList.remove('folding'); };
+    const stop = new AbortController();
+    const land = () => {
+      stop.abort();
+      clearTimeout(timer);
+      flap.remove();
+      paper.classList.remove('folding');
+    };
+    for (const event of ['wheel', 'pointerdown', 'keydown']) {
+      paper.addEventListener(event, land, { capture: true, signal: stop.signal });
+    }
     flap.addEventListener('animationend', e => { if (e.target === flap) land(); });
     // No animation events without a layout engine, and none if the tab is hidden: land regardless.
-    setTimeout(land, 2200);
+    const timer = setTimeout(land, 900);
   }
 
   /**
@@ -215,6 +263,10 @@ export class AtlasView {
     // Nothing laid out (no layout engine, or the menu is not on screen): nothing to sweep or paint.
     if (!atlas || !region || !s.view.selected || !(atlas as HTMLElement).clientWidth) { then(); return true; }
     if (atlas.classList.contains('leaving')) return false;
+    if (this.macroZoom && this.sheetZoom) {
+      this.departure = { atlas: s.atlas, id: region.id, index: s.view.selected,
+        macro: { ...this.macroZoom.view }, sheet: { ...this.sheetZoom.view } };
+    }
     atlas.classList.add('leaving');
     atlas.insertAdjacentHTML('beforeend', splashHtml(region, s.view.selected, s.kind, s.season, weather));
     for (const part of atlas.querySelectorAll<HTMLElement>('.atlas-macro, .atlas-sheet')) part.inert = true;
@@ -228,7 +280,7 @@ export class AtlasView {
     };
     setTimeout(restore, 20000);
     const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(then, still ? 60 : 460);
+    setTimeout(then, still ? 32 : 180);
     return true;
   }
 
@@ -240,49 +292,62 @@ export class AtlasView {
   /** Redraw the open sheet for the other mode, keeping its zoom, and put focus back on the mode switch. */
   setMode(s: AtlasState): void {
     const kept = this.sheetZoom?.view;
+    this.hover(null);
+    this.stops = undefined;
     this.sheetZoom?.destroy();
-    this.body.querySelector('.atlas-sheet')?.remove();
+    this.removeSheet();
     this.renderSheet(s, kept);
     this.body.querySelector<HTMLElement>('.atlas-sheet [data-pick="mode"][aria-pressed="true"]')?.focus();
   }
 
-  private fitPens(): void {
-    for (const loop of this.body.querySelectorAll('.atlas-selection:not([hidden])')) this.penWidth(loop);
-  }
-
-  /** Scrawl the selection circle afresh: a new node restarts its draw-on animation. */
+  /** Persistent choice has its own thin, dashed stroke, distinct from temporary ink. */
   private scribble(scope: string, d: string): void {
     const old = this.body.querySelector(`${scope} .atlas-selection`);
     if (!old) return;
-    const next = old.cloneNode(false) as Element;
-    next.setAttribute('d', d);
-    next.removeAttribute('hidden');
-    next.classList.add('draw');
-    old.replaceWith(next);
-    this.penWidth(next);
+    const loop = old.cloneNode(false) as Element;
+    loop.setAttribute('d', d);
+    loop.removeAttribute('hidden');
+    loop.classList.add('draw');
+    old.replaceWith(loop);
   }
 
-  /**
-   * Keep the pencil line about as thick on a phone as on a desktop. Its width is in map units
-   * (so the draw-on dash animation stays exact), sized here from how large the map is on screen.
-   */
-  private penWidth(loop: Element): void {
-    const svg = loop.closest('svg') as SVGSVGElement | null;
-    const scale = svg?.getScreenCTM?.()?.a;
-    if (!svg || !scale) return;
-    const labelScale = Number(svg.style.getPropertyValue('--label-scale')) || 1;
-    (loop as SVGElement).style.setProperty('--sw', String(Math.round(3.4 / scale / labelScale * 1000) / 1000));
+  /** Keep animated ink on its own surface. No coastlines, texture, or roads to repaint. */
+  private installInk(viewport: HTMLElement, atlas: AtlasData, region?: string): void {
+    const svg = viewport.querySelector('svg')!;
+    const ink = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ink.classList.add('atlas-ink');
+    ink.setAttribute('aria-hidden', 'true');
+    const highlight = svg.querySelector('.atlas-hover')!;
+    if (region) highlight.setAttribute('clip-path', 'url(#atlas-sheet-clip)');
+    ink.append(highlight);
+    // The highlight stays at viewport resolution, independent of the moving plate.
+    (svg.closest('.atlas-plate') ?? svg).after(ink);
+    for (const shape of svg.querySelectorAll<SVGElement>('[data-region-id]')) {
+      let cached: string | undefined;
+      this.loops.set(shape, () => cached ??= regionScribble(atlas, shape.dataset.regionId!));
+    }
   }
 
-  /** Lay the highlighter over whichever region or county is under the pointer or holds focus. */
   private hover(target: EventTarget | null): void {
     const shape = target instanceof Element ? target.closest('[data-region-id], [data-county-index]') : null;
-    for (const mark of this.body.querySelectorAll('.atlas-hover')) {
-      const mine = !!shape && mark.closest('svg') === shape.closest('svg');
-      if (mine) mark.setAttribute('d', shape.getAttribute('d')!);
-      mark.toggleAttribute('hidden', !mine);
-      mark.classList.toggle('locked', mine && shape.classList.contains('locked'));
-    }
+    if (this.hovered === (shape ?? undefined)) return;
+    const previous = this.hovered?.closest('.atlas-viewport')?.querySelector('.atlas-ink');
+    previous?.querySelector('.atlas-hover')?.setAttribute('hidden', '');
+    previous?.querySelector('.atlas-pencil')?.remove();
+    this.hovered = undefined;
+    if (!shape) return;
+    const loop = this.loops.get(shape);
+    const ink = shape.closest('.atlas-viewport')?.querySelector('.atlas-ink');
+    if (!loop || !ink) return;
+    this.hovered = shape;
+    const mark = ink.querySelector('.atlas-hover')!;
+    mark.setAttribute('d', shape.getAttribute('d')!);
+    mark.removeAttribute('hidden');
+    const stroke = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    stroke.classList.add('atlas-pencil');
+    stroke.setAttribute('d', loop());
+    stroke.setAttribute('pathLength', '1');
+    ink.append(stroke);
   }
 
   /** Redraw the sheet's card and bar in place, then put focus back on the control that changed it. */

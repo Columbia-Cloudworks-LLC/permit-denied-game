@@ -67,6 +67,19 @@ export class AudioBus {
 
   async unlock(): Promise<void> {
     if (this.started) return;
+    this.started = true;
+    try {
+      await this.startAudio();
+    } catch {
+      // WebKit may expose AudioContext even without an available output
+      // device. Keep menu input usable and avoid allocating a graph per tap.
+      const context = this.ctx;
+      this.ctx = null;
+      if (context && context.state !== "closed") await context.close().catch(() => {});
+    }
+  }
+
+  private async startAudio(): Promise<void> {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new Ctx();
     this.master = this.ctx.createGain();
@@ -110,7 +123,6 @@ export class AudioBus {
     this.ambientFilter.connect(this.ambientGain);
     this.ambientGain.connect(this.master);
     this.ambient.start();
-    this.started = true;
     if (this.ctx.state === "suspended") await this.ctx.resume();
   }
 

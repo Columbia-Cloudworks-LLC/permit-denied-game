@@ -17,6 +17,7 @@ try {
   await page.waitForTimeout(250);
   if (await page.locator('[data-act=begin]').isVisible()) await page.locator('[data-act=begin]').click();
   await page.getByRole('button', { name: 'Pause', exact: true }).filter({ visible: true }).click();
+  await page.locator('[data-nav=settings]').click();
   await page.locator('[data-menu-action=debug]').click();
   await page.waitForFunction(() => window.__pd.inspect().debug.freeze && !document.querySelector('#debug-panel').hidden);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'debug-panel', 'Keyboard focus follows the paused Debug transition');
@@ -94,6 +95,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(map.x + map.width / 2 + 90, map.y + map.height / 2 + 40, { steps: 6 });
   await page.mouse.up();
+  await page.waitForFunction(() => !document.querySelector('.atlas-plate').style.willChange);
   assert.notEqual(await page.locator('.overworld-map').getAttribute('viewBox'), before, 'Zoom and drag move the view');
   assert.equal(await page.locator('[data-region-id][aria-pressed=true]').count(), 0, 'Dragging must not select');
   await page.locator('[data-zoom=reset]').first().click();
@@ -101,6 +103,7 @@ try {
   // Small states are clickable once zoomed in.
   await page.locator('.atlas-macro .atlas-viewport').hover({ position: { x: map.width * 0.73, y: map.height * 0.62 } });
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -240);
+  await page.waitForFunction(() => !document.querySelector('.atlas-plate').style.willChange);
   await page.locator('[data-region-id="US-RI"]').click();
   assert.equal(await go.innerText(), 'Go to Rhode Island');
   assert.equal(await page.locator('[data-atlas-bar=macro] [data-county-slot]').count(), 7);
@@ -125,16 +128,17 @@ try {
   for (const selector of ['.atlas-cartouche', '.atlas-macro > .atlas-bar', '.atlas-macro .atlas-zoom']) {
     assert.equal(await page.locator(selector).evaluate(el => getComputedStyle(el).visibility), 'hidden', `${selector} hides under the sheet`);
   }
-  /** Click a county where the player would: on its printed number, which lets clicks through to the cell. */
+  /** Click a county where the player would: on its own destination marker. */
   const pickCounty = async index => {
-    const label = await page.locator(`[data-county-label="${index}"] .num`).boundingBox();
+    const label = await page.locator(`[data-district="${index}"]`).boundingBox();
     await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2);
     assert.equal(await page.locator(`.atlas-sheet [data-county-index="${index}"]`).getAttribute('aria-pressed'), 'true', `County ${index} selected`);
   };
   await pickCounty(7);
   assert.equal(await go.isDisabled(), true, 'Capitol stays locked until Counties 1-6 clear');
   await pickCounty(2);
-  assert.match(await go.innerText(), /^Go to [A-Za-z ]+ County$/, 'The CTA uses the concise county name');
+  assert.equal(await go.innerText(), 'Start engine');
+  assert.equal(await go.getAttribute('aria-label'), 'Start engine in ' + await page.locator('#county-card-title').textContent());
   const traffic = page.locator('#county-traffic');
   assert.equal(await traffic.count(), 0);
   await page.locator('.atlas-sheet [data-pick=mode][data-value=sandbox]').click();

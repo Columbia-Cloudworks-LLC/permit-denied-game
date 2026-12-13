@@ -23,6 +23,8 @@ export class YardPanel {
   private filtered: YardAsset[] = [];
   private plan: YardBay[] = [];
   private timer = 0;
+  private readonly pins = new Set<string>();
+  private pinnedOnly = false;
   /** Climate and season presets: regional roofs, wall palettes, rooftop kits and snow on the next test map. */
   private fillPresets(): void {
     const climate = this.el<HTMLSelectElement>('[data-climate]'), season = this.el<HTMLSelectElement>('[data-season]');
@@ -46,6 +48,8 @@ export class YardPanel {
       <input data-search aria-label="Search assets" placeholder="Search name or stable ID">
       <div class="yard-filters"><label>Category<select data-category aria-label="Category"></select></label><label>Material<select data-material aria-label="Material"></select></label><label>Destruction profile<select data-profile aria-label="Destruction profile"></select></label></div>
       <label>Asset<select data-assets aria-label="Asset picker"></select></label>
+      <div class="yard-row"><button data-pin aria-pressed="false">Pin asset</button><button data-pins aria-pressed="false">Pinned only</button><button data-copy>Copy ID</button></div>
+      <output data-asset-info></output>
       <div class="yard-filters"><label>Climate preset<select data-climate aria-label="Climate preset"></select></label><label>Season<select data-season aria-label="Preset season"></select></label></div>
       <div class="yard-row"><label>Variant <input data-variant type="number" value="0" min="0" aria-label="Variant"></label><button class="binder-primary" data-test>Test This Asset</button></div>
       <p data-status role="status"></p>
@@ -83,6 +87,21 @@ export class YardPanel {
     this.el('[data-assets]').addEventListener('change', () => {
       state.assetId = this.el<HTMLSelectElement>('[data-assets]').value; state.variant = 0; state.instanceKey = undefined;
       this.syncVariant(); this.cancel(); this.refreshInstances();
+    });
+    this.action('pin', () => {
+      if (this.pins.has(state.assetId)) this.pins.delete(state.assetId);
+      else this.pins.add(state.assetId);
+      this.filter(true);
+    });
+    this.action('pins', () => {
+      this.pinnedOnly = !this.pinnedOnly;
+      this.el('[data-pins]').setAttribute('aria-pressed', String(this.pinnedOnly));
+      this.filter(true);
+    });
+    this.action('copy', () => {
+      const id = state.assetId;
+      if (!navigator.clipboard) return this.status(id);
+      void navigator.clipboard.writeText(id).then(() => this.status('Copied ' + id), () => this.status(id));
     });
     this.fillPresets();
     this.el('[data-variant]').addEventListener('input', () => { state.variant = this.number('variant'); this.cancel(); });
@@ -166,7 +185,7 @@ export class YardPanel {
   }
   private filter(fromInput = false): void {
     const q = this.state.search.toLowerCase();
-    this.filtered = this.assets.filter(a => assetSearchText(a).includes(q) &&
+    this.filtered = this.assets.filter(a => (!this.pinnedOnly || this.pins.has(a.id)) && assetSearchText(a).includes(q) &&
       FILTER_FIELDS.every(([field, key]) => !this.state[field] || a[key] === this.state[field]));
     if (fromInput && !this.filtered.some(a => a.id === this.state.assetId)) {
       this.state.assetId = this.filtered[0]?.id ?? ''; this.state.variant = 0; this.state.instanceKey = undefined;
@@ -179,6 +198,10 @@ export class YardPanel {
     this.syncVariant(); this.cancel(); this.refreshInstances();
   }
   private syncVariant(): void {
+    const asset = this.assets.find(a => a.id === this.state.assetId);
+    for (const selector of ['[data-pin]', '[data-copy]']) this.el<HTMLButtonElement>(selector).disabled = !asset;
+    this.el('[data-pin]').setAttribute('aria-pressed', String(this.pins.has(this.state.assetId)));
+    this.el('[data-asset-info]').textContent = asset ? [asset.id, asset.material, asset.destruction, asset.variants + ' variants'].join(' · ') : 'No match';
     const input = this.el<HTMLInputElement>('[data-variant]'); input.value = String(this.state.variant);
     input.max = String((this.assets.find(a => a.id === this.state.assetId)?.variants ?? 1) - 1);
   }
