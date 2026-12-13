@@ -1090,7 +1090,8 @@ dt { color: #d9b96f; font: bold 11px/1.5 var(--mono); } dd { margin: 0; color: #
 }
 #debug-atlas :is(select,input,img) { width:100%; margin:0 0 6px }
 #debug-atlas dl { display:grid; grid-template-columns:auto 1fr; margin:0; font:12px/1.5 var(--mono) }
-#debug-atlas :is(dt,dd) { padding:4px 0; margin:0; border-bottom:1px dotted #978970 }
+#debug-atlas :is(dt,dd) { color:#29332d; font:inherit; padding:4px 0; margin:0; border-bottom:1px dotted #978970 }
+#debug-atlas dt { color:#783722; font-weight:bold }
 #debug-atlas dd { text-align:right; user-select:text; overflow-wrap:anywhere }
 #debug-atlas a { display:block; padding:14px 0; color:#24504a; font-weight:bold }
 #hud-root #debug-panel [data-test] { background:#ffcf67 }
