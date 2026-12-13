@@ -62,3 +62,13 @@ All 441 sites match the source jurisdiction and their assigned printed district 
 | Kalapana | US-HI#2 | 0.218 |
 | Annapolis | US-MD#7 | 0.196 |
 | New York City | US-NY#6 | 0.312 |
+
+## Dispatch, progress and postcards
+
+The first edition has one playable stop per district. Existing deep links, challenges, seeds and the career economy still use the district. Search normalizes accents, matches aliases and region codes, then pages the results. Surprise me draws from unlocked matches and prefers uncleared stops. Only entering a run writes a bookmark. The title page reads a compact recent-stop record and resolves the latest ID when the overworld loads.
+
+The v1 county record keeps its original cleared array. On a legacy read, each known cleared district credits its inaugural destination in memory. The next progress write includes the separate places array. Unknown district and place keys survive round trips. The profile is untouched. Before adding a second stop in a district, carry the chosen ID through deployment, replay, deep links and settlement and give it a distinct seed. Keep the original district lookup for old saves and links.
+
+To refresh the photographs, build the game, start a local preview and run `ATLAS_URL=http://localhost:4173 node scripts/atlas-prints.mjs`. The script renders seven representative district samples and a location-specific frame for each authored plan. Review the WebPs before committing. Add a matching plate when promoting a plan. Missing images leave the paper label and objectives operable. The PWA caches these small prints and the credits with the atlas.
+
+For camera measurements run `DEBUG_TEST_URL=http://localhost:4173 node scripts/measure-atlas.mjs after` against the preview. Repeat on the baseline checkout with the same script and dimensions. The benchmark uses synthetic wheel and pointer sequences with CDP throttling. Compare frame intervals on the same machine and report other load.
