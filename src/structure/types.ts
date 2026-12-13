@@ -451,6 +451,8 @@ export interface TreeMotion {
 }
 
 export interface Prop {
+  /** A destructible billboard or service mast with site-specific geometry. */
+  ridgePanel?: string;
   worn?: boolean;
   /** Extra household dressing earns no cash, including reused catalog assets. */
   residential?: boolean;

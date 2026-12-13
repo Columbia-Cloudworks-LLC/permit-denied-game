@@ -1,3 +1,4 @@
+import { heightAt, type Relief } from "./elevation";
 import { aabbOverlap, clamp, convexOverlap, len, lerp, pointBounds, wrapAngle } from "../game/math";
 import { SpatialHash } from "../sim/spatial";
 import type { JunctionType, RoadClass, RoadSurfaceKind } from "../structure/types";
@@ -55,6 +56,7 @@ export interface RoadAccess {
 }
 
 export interface TerrainField {
+  relief?: boolean;
   ox: number;
   oy: number;
   cell: number;
@@ -89,6 +91,8 @@ export interface RoadMeshQuad {
 }
 
 export interface RoadNetwork {
+  /** Only at-grade ribbons share the engineered land. Higher layers keep their own deck. */
+  grade?: Relief;
   nodes: RoadNode[];
   segments: RoadSegment[];
   lanes: Lane[];
@@ -103,6 +107,7 @@ export function emptyTerrain(ox: number, oy: number, w: number, d: number, cell 
 }
 
 export function terrainHeightAt(field: TerrainField, x: number, y: number): number {
+  if (field.relief) return heightAt(field, x, y);
   const fx = (x - field.ox) / field.cell;
   const fy = (y - field.oy) / field.cell;
   const x0 = clamp(Math.floor(fx), 0, field.cols - 1);
@@ -352,7 +357,7 @@ export function roadSurfaceAt(
     if (hit.dist <= half && hit.dist < best.dist) {
       best = {
         on: true,
-        elev: hit.elev,
+        elev: network.grade && !seg.layer ? heightAt(network.grade, x, y) : hit.elev,
         layer: seg.layer,
         segmentId: seg.id,
         heading: hit.heading,
@@ -383,7 +388,7 @@ export function projectPointToRoad(
       best = {
         x: hit.x,
         y: hit.y,
-        elev: hit.elev,
+        elev: network.grade && !seg.layer ? heightAt(network.grade, hit.x, hit.y) : hit.elev,
         heading: hit.heading,
         segmentId: seg.id,
         on: hit.dist <= seg.width * 0.5 + seg.shoulder,
