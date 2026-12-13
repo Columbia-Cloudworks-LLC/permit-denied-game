@@ -7,6 +7,8 @@ import { createDozer } from '../vehicle/dozer';
 import { createTraffic, policeActive, requestPolice, trafficConfigFor } from '../vehicle/traffic';
 import { stepVehicleWorld } from '../vehicle/world';
 import { createTown, type Town } from '../world/town';
+import { gradeTown } from '../world/grading';
+import { heightAt } from '../world/elevation';
 import { createAuthority, hqStatus, towAuthorityWrecks } from './authority';
 import { stepWorld } from './worldSim';
 
@@ -40,6 +42,22 @@ afterEach(() => new Promise<void>(resolve => setTimeout(resolve, 0)));
 const units = (town: Town) => town.vehicles.filter(v => v.traffic?.role === 'police');
 
 describe('command HQ placement', () => {
+  it.each([3, 5, 7])('seats post-survey additions on the fitted site in county %i', index => {
+    const town = createTown({ district: 'd30', seed: 19, campaign: CAMPAIGN_LEVELS[index - 1]! });
+    const slope = (x: number, y: number) => 8 + x * .04 + y * .015;
+    const field = gradeTown(town, slope, slope);
+    const props = town.props.length, fleet = town.vehicles.length;
+    const authority = createAuthority(town, authorityProfile(index));
+    expect(town.props.length).toBeGreaterThan(props);
+    if (index === 5) expect(authority.station).not.toBeNull();
+    for (const p of town.props.slice(props)) {
+      expect(p.elev).toBeCloseTo(heightAt(field, p.x + p.w / 2, p.y + p.d / 2));
+    }
+    for (const v of town.vehicles.slice(fleet)) {
+      expect(v.elev).toBeCloseTo(heightAt(field, v.x, v.y));
+    }
+  });
+
   it('gives every county its tier\'s HQ, apart from the landmark', () => {
     for (let index = 1; index <= 7; index++) {
       const town = createTown({ district: 'd30', seed: 19, campaign: CAMPAIGN_LEVELS[index - 1]! });

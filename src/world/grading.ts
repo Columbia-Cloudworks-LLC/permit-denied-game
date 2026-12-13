@@ -42,14 +42,45 @@ function ribbons(f: Relief, segments: RoadSegment[], profile: Profile) {
   }
 }
 
-function platforms(town: Town, f: Relief, profile: Profile) {
+/** A frontage can be only a few units deep. Reserve the first two units
+ * for the public lane and fit the pad to the run left beyond its lip. */
+function drivewayEntries(town: Town, profile: Profile) {
+  const entries = [];
+  for (const s of town.network.segments) {
+    if (s.layer || s.roadClass !== "driveway") continue;
+    const a = s.points[0], b = s.points.at(-1)!;
+    const length = Math.hypot(a.x - b.x, a.y - b.y);
+    if (length <= 2) continue;
+    for (const building of town.buildings) {
+      const distance = (p: typeof a) => Math.hypot(
+        Math.max(0, building.x - p.x, p.x - building.x - building.w * building.cellSize),
+        Math.max(0, building.y - p.y, p.y - building.y - building.d * building.cellSize));
+      const [street, entry] = distance(a) > distance(b) ? [a, b] : [b, a];
+      const gap = distance(entry);
+      if (gap > 1.3) continue;
+      const lip = profile(street.x + (entry.x - street.x) * 2 / length, street.y + (entry.y - street.y) * 2 / length);
+      entries.push({ s, street, building, length, lip, run: Math.max(.5, length + gap - 2.6) });
+      break;
+    }
+  }
+  return entries;
+}
+
+type Entries = ReturnType<typeof drivewayEntries>;
+
+function platforms(town: Town, f: Relief, profile: Profile, entries: Entries) {
   for (const b of town.buildings) {
     const x0 = Math.floor(b.x), x1 = Math.ceil(b.x + b.w * b.cellSize);
     const y0 = Math.floor(b.y), y1 = Math.ceil(b.y + b.d * b.cellSize);
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const street = profile(cx, cy);
     const bench = f.dry && b.campaignLandmark ? 1.32 : 0;
-    b.elev = Math.fround(street + bench + clamp((heightAt(f, cx, cy) - street) * .54, -.45, .88));
+    let datum = street + bench + clamp((heightAt(f, cx, cy) - street) * .54, -.45, .88);
+    for (const drive of entries) if (drive.building === b) {
+      const rise = drive.run * .26;
+      datum = clamp(datum, drive.lip - rise, drive.lip + rise);
+    }
+    b.elev = Math.fround(datum);
     forBox(f, x0 - 3, y0 - 3, x1 + 3, y1 + 3, (i, x, y) => {
       const dist = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
       if (!dist) {
@@ -63,32 +94,20 @@ function platforms(town: Town, f: Relief, profile: Profile) {
 }
 
 /** Join the entry lip to the road shoulder, leaving each through lane on its profile. */
-function approaches(town: Town, f: Relief, profile: Profile) {
-  for (const s of town.network.segments) {
-    if (s.layer || s.roadClass !== "driveway") continue;
+function approaches(f: Relief, profile: Profile, entries: Entries) {
+  for (const {s, street, building, length, run} of entries) {
     const a = s.points[0], b = s.points.at(-1)!;
-    const length = Math.hypot(a.x - b.x, a.y - b.y);
-    if (length < 3.5) continue;
-    for (const building of town.buildings) {
-      const distance = (p: typeof a) => Math.hypot(
-        Math.max(0, building.x - p.x, p.x - building.x - building.w * building.cellSize),
-        Math.max(0, building.y - p.y, p.y - building.y - building.d * building.cellSize));
-      const [street, entry] = distance(a) > distance(b) ? [a, b] : [b, a];
-      const gap = distance(entry);
-      if (gap > 1.3) continue;
-      const reach = s.width * .5 + 1;
-      forBox(f, Math.min(a.x,b.x)-reach, Math.min(a.y,b.y)-reach,
-        Math.max(a.x,b.x)+reach, Math.max(a.y,b.y)+reach, (i, x, y) => {
-          if (f.grade[i] === Grade.Pad) return;
-          const hit = projectPointToPolyline(s.points, x, y);
-          const along = (street === a ? hit.t : 1 - hit.t) * length;
-          if (hit.dist >= reach || along <= 2) return;
-          const mix = smooth((along - 2) / Math.max(1, length + gap - 2.6));
-          const z = profile(x,y) * (1 - mix) + building.elev * mix;
-          f.height[i] += (z - f.height[i]) * smooth(reach - hit.dist);
-        });
-      break;
-    }
+    const reach = s.width * .5 + 1;
+    forBox(f, Math.min(a.x,b.x)-reach, Math.min(a.y,b.y)-reach,
+      Math.max(a.x,b.x)+reach, Math.max(a.y,b.y)+reach, (i, x, y) => {
+        if (f.grade[i] === Grade.Pad) return;
+        const hit = projectPointToPolyline(s.points, x, y);
+        const along = (street === a ? hit.t : 1 - hit.t) * length;
+        if (hit.dist >= reach || along <= 2) return;
+        const mix = smooth((along - 2) / run);
+        const z = profile(x,y) * (1 - mix) + building.elev * mix;
+        f.height[i] += (z - f.height[i]) * smooth(reach - hit.dist);
+      });
   }
 }
 
@@ -139,8 +158,9 @@ export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = 
   const grid = town.surface!;
   const f = createRelief(grid.ox, grid.oy, grid.cols, grid.rows, natural, dry);
   ribbons(f, town.network.segments, profile);
-  platforms(town, f, profile);
-  approaches(town, f, profile);
+  const entries = drivewayEntries(town, profile);
+  platforms(town, f, profile, entries);
+  approaches(f, profile, entries);
   forBox(f, f.ox, f.oy, f.ox + f.cols - 1, f.oy + f.rows - 1, (i, x, y) => {
     if (surfaceAt(grid, x - .5, y - .5) === "water" || surfaceAt(grid, x + .5, y - .5) === "water" ||
         surfaceAt(grid, x - .5, y + .5) === "water" || surfaceAt(grid, x + .5, y + .5) === "water") {

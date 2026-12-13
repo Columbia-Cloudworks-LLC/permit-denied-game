@@ -52,6 +52,16 @@ describe("two roads occupying the same plan area", () => {
     expect(heightAt(t.network.grade!,16,16)).toBe(4);
   });
 
+  it("resamples the final footprint after a contact pushes a car across the slope", () => {
+    const {t,d,fx} = crossing();
+    const a = createVehicle("car",15.9,16), b = createVehicle("car",16.95,16);
+    for (const car of [a,b]) Object.assign(car,{sleeping:false,elev:heightAt(t.terrain,car.x,car.y)});
+    t.vehicles = [a,b];
+    stepVehicleWorld(t,d,fx,[],SIM_DT);
+    expect(Math.abs(a.x-15.9) + Math.abs(b.x-16.95)).toBeGreaterThan(.001);
+    for (const car of [a,b]) expect(car.elev).toBeCloseTo(heightAt(t.terrain,car.x,car.y),6);
+  });
+
   it("runs two independent cars through a crossing without contact and repeats exactly", () => {
     function run() {
       const {t,d,fx} = crossing();

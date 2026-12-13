@@ -627,8 +627,12 @@ function dozerOnTerrain(town: Town, dozer: Dozer, particles: ParticlePool, event
     }
   }
   if (town.network.grade) {
-    dozer.elev = heightAt(town.network.grade, dozer.x, dozer.y);
-    dozer.gradePitch = contactPlane(town.network.grade, dozer.x, dozer.y, dozer.heading).pitch;
+    // Street endpoints include a traffic buffer beyond the surveyed ground.
+    const f = town.network.grade;
+    clampDozer(dozer, f.ox + DOZER.radius, f.oy + DOZER.radius,
+      f.ox + f.cols - 1 - DOZER.radius, f.oy + f.rows - 1 - DOZER.radius);
+    dozer.elev = heightAt(f, dozer.x, dozer.y);
+    dozer.gradePitch = contactPlane(f, dozer.x, dozer.y, dozer.heading).pitch;
   }
   if (dozerSpeed(dozer) > 1.15) leaveSeasonalTrack(town, dozer.x, dozer.y, dozer.heading);
   if (town.features.some((feature) => feature.kind === "field")) {

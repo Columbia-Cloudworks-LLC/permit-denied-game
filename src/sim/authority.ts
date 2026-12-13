@@ -11,6 +11,7 @@ import { vehicleDefinition } from '../vehicle/definitions';
 import { garrisonUnit, orderUnit, policeActive, postUnit, requestPolice } from '../vehicle/traffic';
 import type { TrafficPost, VehicleState } from '../vehicle/types';
 import { spawnAsset } from '../world/catalog';
+import { heightAt, seatOnTerrain } from '../world/elevation';
 import { polylineLength, roadSurfaceAt, samplePolyline } from '../world/roads';
 import type { Town } from '../world/town';
 
@@ -113,6 +114,14 @@ function boxFree(town: Town, box: Box, ignore?: Building): boolean {
   return Math.hypot(box.x + box.w / 2 - town.spawnX, box.y + box.d / 2 - town.spawnY) > 4;
 }
 
+/** Dispatch runs after grading, including any later roadside placements. */
+function addSiteProp(town: Town, state: AuthorityState, p: Prop): void {
+  const field = town.network.grade;
+  if (field) p.elev = heightAt(field, p.x + p.w / 2, p.y + p.d / 2);
+  town.props.push(p);
+  state.propsAdded = true;
+}
+
 /** Stand one barrier centred at a point, lying along x or along y. Returns it, or null when the spot is taken. */
 function placeBarrier(town: Town, state: AuthorityState, assetId: string, cx: number, cy: number, alongY: boolean, ignore?: Building): Prop | null {
   const prop = spawnAsset(assetId, 0, 0);
@@ -125,8 +134,7 @@ function placeBarrier(town: Town, state: AuthorityState, assetId: string, cx: nu
   prop.x = cx - prop.w / 2;
   prop.y = cy - prop.d / 2;
   if (!boxFree(town, prop, ignore)) return null;
-  town.props.push(prop);
-  state.propsAdded = true;
+  addSiteProp(town, state, prop);
   return prop;
 }
 
@@ -158,9 +166,8 @@ function fortify(town: Town, state: AuthorityState, hq: Building): void {
     const at = { ...spot, ...pad };
     if (!boxFree(town, at, hq) || roadSurfaceAt(town.network, at.x + pad.w / 2, at.y + pad.d / 2).on) continue;
     const station = spawnAsset('spotter-station', at.x, at.y);
-    town.props.push(station);
+    addSiteProp(town, state, station);
     state.station = station;
-    state.propsAdded = true;
     // The helicopter's fuel bladder sits beside its pad.
     placeFuel(town, state, 'fuel-bladder', [{ x: at.x + pad.w / 2, y: at.y - 1.3 }, { x: at.x + pad.w / 2, y: at.y + pad.d + 1.3 }], hq);
     return;
@@ -196,7 +203,7 @@ interface RoadPoint { x: number; y: number; heading: number; width: number }
 function roadPoints(town: Town): RoadPoint[] {
   const out: RoadPoint[] = [];
   for (const seg of town.network.segments) {
-    if (seg.roadClass === 'driveway' || seg.roadClass === 'ramp') continue;
+    if (seg.roadClass === 'driveway' || seg.roadClass === 'ramp' || (town.network.grade && seg.layer)) continue;
     const steps = Math.floor(polylineLength(seg.points) / 2.4);
     // Keep clear of the junctions at either end.
     for (let i = 2; i < steps - 1; i++) {
@@ -216,6 +223,7 @@ function blockRoad(town: Town, state: AuthorityState, at: RoadPoint, assetId: st
   if (vehicleId) {
     if (town.vehicles.some(v => Math.hypot(v.x - at.x, v.y - at.y) < 5)) return false;
     const truck = createVehicle(vehicleId, at.x, at.y, Math.atan2(py, px), state.rng.int(0, 1));
+    if (town.network.grade) seatOnTerrain(town.network.grade, truck);
     town.vehicles.push(truck);
     placed = true;
     for (const side of [-1, 1]) placed = !!placeBarrier(town, state, assetId, at.x + px * side * (reach + 1.6), at.y + py * side * (reach + 1.6), alongY) || placed;

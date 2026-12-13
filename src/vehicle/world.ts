@@ -223,6 +223,14 @@ export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePo
     const ctx: SubstepContext = { town, dozer, fixed, particles, events, dynamic, candidates: [], nearby: [], hits: [], pending: new Map(), solvedPairs: new Set(), sub, bladeMul, engineMul };
     for (let step = 0; step < steps; step++)
         runSubstep(ctx, particles);
+    // A later contact can push either member of an already solved pair.
+    // Resolve the final footprint without applying drag or gravity twice.
+    const field = town.network.grade;
+    if (field) for (const v of town.vehicles) {
+        if (v.layer || v.afloat || v.dropSpeed !== undefined) continue;
+        const pile = town.pile.heightAt(v.x, v.y);
+        v.elev = heightAt(field, v.x, v.y) + (pile > 0 ? Math.min(pile, vehicleDefinition(v.definitionId).drive.clearance) : 0);
+    }
     stepRailCars(town, dt, particles, events);
     stepFerries(town, dt, particles, events);
     const moving = town.rubble.filter(r => !r.sleeping);

@@ -68,6 +68,25 @@ describe("playable terrain studies", () => {
     }
   });
 
+  it.each([43179, 22367, 43180])("keeps short steep driveways traversable on survey %i", seed => {
+    const town = generate("urban", seed), f = town.network.grade!;
+    let drives = 0, steepest = 0;
+    for (const s of town.network.segments) {
+      if (s.roadClass !== "driveway") continue;
+      drives++;
+      let p = s.points[0];
+      for (let i = 1; i <= 120; i++) {
+        const q = samplePolyline(s.points, i / 120);
+        const distance = Math.hypot(q.x - p.x, q.y - p.y);
+        if (distance > 1e-5) steepest = Math.max(steepest,
+          Math.abs(heightAt(f, q.x, q.y) - heightAt(f, p.x, p.y)) / distance);
+        p = q;
+      }
+    }
+    expect(drives).toBeGreaterThan(0);
+    expect(steepest).toBeLessThan(.5);
+  });
+
   it("replaces just the affected terrain mesh and preserves the rest of the view", () => {
     const t = generate("farmland"), f = t.network.grade!, d = createDozer(9,9,0);
     const r = new WorldRenderer(), fx = new ParticlePool();
@@ -89,6 +108,19 @@ describe("playable terrain studies", () => {
     } finally {
       r.invalidate();
       r.root.destroy({children:true});
+    }
+  });
+
+  it("keeps the player's tracks on the survey at all four road exits", () => {
+    const t = generate("urban"), f = t.network.grade!, fx = new ParticlePool();
+    for (const [x, y, angle] of [[1,72,Math.PI], [72,1,-Math.PI/2], [143,72,0], [72,143,Math.PI/2]]) {
+      const d = createDozer(x,y,angle);
+      for (let i = 0; i < 60; i++) {
+        stepDozer(d, {throttle:1,steer:0,blade:false}, SIM_DT);
+        stepWorld(t,d,fx,SIM_DT);
+      }
+      expect(Math.min(d.x-f.ox, d.y-f.oy, f.ox+f.cols-1-d.x, f.oy+f.rows-1-d.y)).toBeGreaterThanOrEqual(.91);
+      expect(d.elev).toBeCloseTo(heightAt(f,d.x,d.y));
     }
   });
 
