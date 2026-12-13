@@ -95,7 +95,7 @@ const ORCHARD_PITCH_DEFAULT: readonly [number, number] = [2.6, 2.8];
 /** Bare ground kept between an orchard's outer trees and the edge of its block. */
 const ORCHARD_HEADLAND = 1.2;
 /** Trees in one generated orchard block, and in one a city plan draws. */
-const ORCHARD_TREES = { generated: 24, authored: 40 } as const;
+export const ORCHARD_TREES = { generated: 24, authored: 40 } as const;
 
 /** Ground a landform may never cover, nor crowd. */
 const BLOCKING: ReadonlySet<number> = new Set([
