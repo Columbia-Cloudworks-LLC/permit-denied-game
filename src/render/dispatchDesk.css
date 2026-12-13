@@ -61,9 +61,9 @@
 }
 .title-open .permit-stamp { font-size: clamp(46px,10vw,74px); top: 47%; }
 .title-open .permit-verdict { bottom: 48px; }
-.title-open .permit-enter { animation-duration: .32s; }
-.title-open .permit-hit .permit-stamp { animation-duration: .25s; }
-.title-open .permit-hit .permit-form { animation-delay: .12s; }
+:is(.title-open,.permit-logo) .permit-enter { animation-duration: .32s; }
+:is(.title-open,.permit-logo) .permit-hit .permit-stamp { animation-duration: .25s; }
+:is(.title-open,.permit-logo) .permit-hit .permit-form { animation-delay: .12s; }
 .title-open .desk-keys { position: relative; border-top: 5px solid #0e120e; }
 #hud-root .operator-menu :is(.ignition,.menu-resume,.yard-key,.menu-recent) {
   display: flex;
@@ -203,3 +203,57 @@
   .title-open .desk-keys { border: 0; }
   .desk-tools [data-nav=controls] .menu-btn-icon { display: none; }
 }
+/* Frame the parked rig without running another scene or changing the camera. */
+@media (min-width: 960px) {
+  body:has(.operator-menu.title-open:not([hidden])) #game-root canvas {
+    transform: translateX(20vw) scale(1.8);
+  }
+  .operator-menu.title-open { background: linear-gradient(100deg,#12160dd4,#1b1a0d1c 68%,#45361e45); }
+  .title-open .permit-form-title { padding-top: 6px; }
+  .title-open .permit-stamp { top: 48%; }
+}
+@media (max-width: 550px) and (max-height: 690px) {
+  .title-open .permit-request { border: 0; }
+  .title-open .permit-stamp { font-size: 40px; top: 46%; }
+  .title-open .permit-form-title { padding: 4px 0; }
+}
+@media (min-width: 551px) and (max-height: 525px) {
+  #hud-root .operator-menu.pause-open .console-panel {
+    width: min(850px,100%);
+    padding: 10px 14px;
+  }
+  .operator-menu.pause-open .menu-heading { margin-bottom: 8px; padding-bottom: 8px; }
+  .pause-open .menu-body {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 8px;
+    align-items: center;
+  }
+  .pause-open .pause-ledger { grid-column: 1/-1; margin: 0; padding: 6px 12px; }
+  .pause-open .pause-ledger strong { font-size: 16px; }
+  .pause-open .desk-actions { grid-column: 2; grid-row: 2/4; margin: 0; gap: 4px; }
+  #hud-root .pause-open .desk-actions .menu-tile { min-height: 54px; gap: 3px; padding: 4px; font-size: 12px; }
+  .pause-open .desk-extras { margin: 0; padding: 0; border: 0; }
+  .pause-open .desk-tools { grid-column: 1/-1; margin: 0; border-top: 1px solid #666d58; }
+  #hud-root .operator-menu .menu-resume { margin: 0; }
+}
+
+@media (min-width: 960px) and (max-height: 660px) {
+  body:not(.touch-ui):has(.operator-menu.title-open:not([hidden])) #game-root canvas {
+    transform: translate(20vw, 8vh) scale(1.84);
+  }
+}
+@media (min-width: 551px) and (max-height: 525px) {
+  #hud-root .operator-menu.title-open .ignition { margin: 0 !important; min-height: 48px; padding: 8px 14px !important; }
+  #hud-root .operator-menu.title-open .menu-recent { min-height: 44px; padding: 4px; margin-top: 6px; }
+}
+/* The atlas overrides the traffic picker with paper colors. Keep all desk fields on enamel. */
+#hud-root .desk-settings #county-traffic {
+  min-height: 44px;
+  background: #111914;
+  color: var(--cream);
+  border: 1px solid #697264;
+  padding: 12px;
+  font: 14px var(--mono);
+}
+#hud-root .desk-settings #county-traffic:focus-visible { outline-color: var(--brass); }

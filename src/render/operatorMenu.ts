@@ -280,6 +280,7 @@ export class OperatorMenu {
       this.regionId = undefined;
       this.countyIndex = undefined;
       this.runMap = false;
+      this.effects = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
       const stop = revisit && this.world.recentPlaces()[0];
       if (stop) {
         this.regionId = stop.regionId;
@@ -481,10 +482,11 @@ export class OperatorMenu {
   }
 
   show(mode: 'title' | 'pause' | null, setup: MenuSetup = { session: 'sandbox' }): void {
+    // A resubmission on the Equipment page may spend escrow while time is stopped.
+    this.paused = mode === 'pause' ? setup : undefined;
     if (this.mode === mode) return;
     this.mapRequest++;
     if (this.confirm) this.dismiss();
-    this.paused = mode === 'pause' ? setup : undefined;
     // Pause opens on the running game's setup; the title menu starts from the defaults.
     if (mode === 'pause') this.adoptSetup(setup, true);
     if (mode === 'title') this.adoptSetup({ session: 'challenge', season: 'summer', effects: isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on' }, false);
@@ -509,6 +511,7 @@ export class OperatorMenu {
 
   /** Hand focus back to an open debug binder, else to the game canvas. */
   private close(): void {
+    this.root.classList.remove('map-open');
     this.actions.page?.(null);
     this.atlasView?.reset();
     this.introVersion++;
