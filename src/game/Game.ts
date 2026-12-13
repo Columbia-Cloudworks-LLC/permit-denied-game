@@ -419,7 +419,7 @@ class Game {
     this.shake.reset();
     this.renderer.bowlingStrikes.clear();
     this.renderer.cashPopups.clear();
-    this.renderer.invalidate();
+    this.renderer.invalidate(this.app.renderer.limits?.maxBatchableTextures);
     this.birds = [];
     this.resetRun(ranch);
     this.perf.reset();

@@ -1,3 +1,4 @@
+import { trimIdleDrawings } from "./graphicsCapacity";
 import { Skyline, shadeDeck, shadeFacade } from "./skyline";
 import { standOfPines } from "./hillside";
 import { currentGround, onGround, onTracks } from "./groundProjection";
@@ -263,7 +264,7 @@ export class WorldRenderer {
     this.root.sortableChildren = false;
   }
 
-  invalidate(): void {
+  invalidate(maxTextures?: number): void {
     this.ambient.reset();
     this.drawing.clear();
     this.facadeDetail = this.detail = this.zoom;
@@ -275,6 +276,10 @@ export class WorldRenderer {
     this.skyline = undefined;
     this.groundKey = "";
     this.groundDetails.clear();
+    if (maxTextures) {
+      clearTerrainLayer(this.terrainLayer);
+      trimIdleDrawings(maxTextures);
+    }
     this.featureSource = undefined;
     this.terrainKey = "";
     this.terrainSource = undefined;
