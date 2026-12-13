@@ -1270,7 +1270,10 @@ class Game {
       alreadyComplete: campaign.complete,
     });
     const death = applyCampaignOutcome(campaign, outcome);
-    if (outcome === 'win' && campaign.county) this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index);
+    if (outcome === 'win' && campaign.county && this.runPays()) {
+      const clear = this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index);
+      if (clear === 'repeat') this.runCountyCleared = true;
+    }
     if (outcome !== 'continue') this.finish(death ?? '', outcome === 'win');
   }
 

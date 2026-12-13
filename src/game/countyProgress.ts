@@ -86,7 +86,6 @@ export class CountyProgress {
   }
 
   private save(): void {
-    if (this.unread) this.load();
     if (this.unread) return;
     try {
       // One atomic localStorage entry, including both sets. The previous valid
@@ -103,12 +102,16 @@ export class CountyProgress {
 
   visited(id: string): boolean { return this.completed.has(id); }
 
-  markCleared(regionId: string, index: number, place = destinationFor(regionId, index)?.id): void {
+  /** Quote this win against the district ledger before recording the new clear.
+   * A blocked read at dispatch can have recovered by the time the run finishes. */
+  markCleared(regionId: string, index: number, place = destinationFor(regionId, index)?.id): 'repeat' | 'first' {
+    if (this.unread) this.load();
     const id = countyId(regionId, index);
-    if (this.cleared.has(id) && (!place || this.completed.has(place))) return;
+    const repeat = this.cleared.has(id);
     if (place) this.completed.add(place);
     this.cleared.add(id);
     this.save();
+    return repeat ? 'repeat' : 'first';
   }
 
   /** Erase every clear: the map goes back to unstamped and every capitol locks again. */
