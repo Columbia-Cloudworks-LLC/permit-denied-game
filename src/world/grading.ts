@@ -114,8 +114,8 @@ function track(f: Relief, survey: readonly [number, number][]) {
     if (hit.dist > 4) return;
     const u = clamp((length * hit.t - 3) / (length-4),0,1);
     const h = from + (to-from) * (.72*u + .28*smooth(u));
-    f.height[i] += (h - f.height[i]) * smooth((4-hit.dist)/2.75);
-    if (hit.dist < 1.32) f.grade[i] = Grade.Trail;
+    f.height[i] += (h - f.height[i]) * smooth((4-hit.dist)/2);
+    if (hit.dist < 2) f.grade[i] = Grade.Trail;
   });
   f.trail = line;
 }
@@ -126,7 +126,8 @@ function shapeBackslopes(f: Relief) {
   const step = f.cols + 1;
   const flexible = (i: number) => f.grade[i] === Grade.Natural || f.grade[i] === Grade.Trail;
   for (let i = f.height.length - 1; i >= step; i--) {
-    if (i % f.cols && flexible(i - step)) f.height[i - step] = Math.max(f.height[i - step], f.height[i] - 1.19);
+    // Cut the ridge ahead of a track instead of lifting the track into the ridge.
+    if (i % f.cols && f.grade[i - step] === Grade.Natural) f.height[i - step] = Math.max(f.height[i - step], f.height[i] - 1.19);
   }
   for (let i = step; i < f.height.length; i++) {
     if (i % f.cols && flexible(i)) f.height[i] = Math.min(f.height[i], f.height[i - step] + 1.19);

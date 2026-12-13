@@ -99,6 +99,30 @@ describe("playable terrain studies", () => {
     expect(generate("hollywood",43180).network.grade!.natural[900]).not.toBe(a.natural[900]);
   });
 
+  it("drives from the basin over the gravel bend to the transmitter", () => {
+    const t = generate("hollywood"), fx = new ParticlePool();
+    const d = createDozer(t.spawnX, t.spawnY, t.spawnHeading);
+    const approach = [[77,88],[78.5,79],[80,70.4],[75,61.6]];
+    const route = [...approach,...studies.hollywood.trail!];
+    let next = 0;
+    for (let i=0; i<30/SIM_DT && next<route.length; i++) {
+      const [x,y] = route[next];
+      const paved = next < approach.length;
+      if (Math.hypot(x-d.x, y-d.y) < (paved ? 3.4 : next<6 ? 1.9 : 1.28)) {
+        next++;
+        continue;
+      }
+      const diff = Math.atan2(y-d.y,x-d.x)-d.heading;
+      const turn = Math.atan2(Math.sin(diff), Math.cos(diff));
+      const steer = Math.max(-1,Math.min(1,turn*2.45));
+      const throttle = (paved ? .77 : .86) * Math.max(.17,1-Math.abs(turn)*.57);
+      stepDozer(d,{throttle,steer,blade:!paved},SIM_DT);
+      stepWorld(t,d,fx,SIM_DT);
+    }
+    expect(next).toBe(route.length);
+    expect(d.elev).toBeGreaterThan(24);
+  }, 15000);
+
   it("climbs the drive, demolishes the facade and deposits rubble without regrading the site", () => {
     const t = generate("hollywood"), f = t.network.grade!, before = f.revision;
     const d = createDozer(67.3,87,-Math.PI/2), fx = new ParticlePool();

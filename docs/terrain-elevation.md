@@ -30,7 +30,7 @@ window.__pd.terrainAtScreen(800, 450) // renderer coordinates in a 1600 × 900 c
 
 ## Engineering and visibility
 
-Natural shapes combine spines, washes, swales and broad profiles with a seeded phase. Street offsets bend the plan polyline. The second profile sets engineered road levels, with eased approaches to flatter junctions. Fit ribbons, pads, driveway approaches, water and optional gravel track in that order. Lock vertices touching water. A free-form site still needs validation for incompatible constraints.
+Natural shapes combine spines, washes, swales and broad profiles with a seeded phase. Street offsets bend the plan polyline. The second profile sets engineered road levels, with eased approaches to flatter junctions. Fit ribbons, pads, driveway approaches, water and optional gravel track in that order. Lock vertices touching water. The gravel bed holds its centerline grade while the uphill bank is cut back. The Mount Lee route test drives from spawn to the mast with normal steering, traction and collision. A free-form site still needs validation for incompatible constraints.
 
 At unit zoom the camera projects to (22(x − y), 11(x + y) − 14z). Picking first removes the Pixi root transform. Each ray has constant x − y and rises 22/14 per diagonal cell. Walk cell intervals from the near end and solve the linear crossing, including folded test fields. A miss outside the site is allowed. The query returns the ground under an object, even when that object obscures the ground. The minimap, traffic routing and steering keep their plan view.
 
