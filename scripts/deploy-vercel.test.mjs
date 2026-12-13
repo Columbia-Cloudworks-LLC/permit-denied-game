@@ -125,3 +125,32 @@ test('large releases negotiate missing digests, deduplicate files and upload ori
   assert.equal(uploads, 1);
   assert.equal(requests, 2);
 });
+
+test('retry only transient file failures and never replay an ambiguous deployment', async () => {
+  const credentials = { token: 'test', teamId: 'team' };
+  const data = Buffer.from([0, 255, 32]);
+  let calls = 0;
+  await uploadFile(credentials, 'digest', data, async (_url, options) => {
+    assert.deepEqual(options.body, data);
+    calls++;
+    return new Response(null, { status: calls === 1 ? 429 : 200, headers: { 'retry-after': '0.01' } });
+  });
+  assert.equal(calls, 2);
+  calls = 0;
+  await assert.rejects(uploadFile(credentials, 'digest', data, async () => {
+    calls++;
+    return new Response(null, { status: 403 });
+  }), /HTTP 403/);
+  assert.equal(calls, 1);
+  calls = 0;
+  const payload = { files: [{ file: 'atlas', data: Buffer.alloc(6_000_000).toString('base64') }] };
+  const unexpected = () => assert.fail('Never upload an unrequested file');
+  await assert.rejects(createDeployment(async () => {
+    calls++;
+    throw new TypeError('connection closed');
+  }, payload, unexpected), /connection closed/);
+  assert.equal(calls, 1);
+  await assert.rejects(createDeployment(async () => {
+    throw Object.assign(new Error('invalid list'), { missingFiles: ['not-in-the-build'] });
+  }, payload, unexpected), /invalid list/);
+});

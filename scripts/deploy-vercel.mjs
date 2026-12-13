@@ -81,12 +81,22 @@ export async function uploadFile({ token, teamId }, sha, bytes, request = fetch)
   const url = new URL('https://api.vercel.com/v2/files');
   url.searchParams.set('teamId', teamId);
   for (let attempt = 0; ; attempt++) {
-    const response = await request(url, {
-      method: 'POST', body: bytes, signal: AbortSignal.timeout(60000),
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream',
-        'Content-Length': String(bytes.length), 'x-vercel-digest': sha },
-    });
-    await response.arrayBuffer();
+    // File uploads are content-addressed. Retrying the same digest is safe,
+    // unlike retrying an ambiguous deployment creation.
+    let response;
+    try {
+      response = await request(url, {
+        method: 'POST', body: bytes, signal: AbortSignal.timeout(60000),
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream',
+          'Content-Length': String(bytes.length), 'x-vercel-digest': sha },
+      });
+      await response.arrayBuffer();
+    } catch (error) {
+      if (attempt >= 4 || !(error instanceof TypeError ||
+          (error instanceof Error && error.name === 'TimeoutError'))) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt));
+      continue;
+    }
     if (response.ok) return;
     if (attempt >= 4 || (response.status !== 429 && response.status < 500)) {
       throw new Error(`File upload failed for ${sha} (HTTP ${response.status})`);
