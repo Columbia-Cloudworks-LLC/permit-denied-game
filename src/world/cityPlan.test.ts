@@ -37,6 +37,14 @@ it('lists a real-world site for every planned city, and no others', () => {
   expect(Object.keys(CITY_SITES).sort()).toEqual(Object.keys(CITY_PLANS).sort());
 });
 
+it('opens Mount Lee as Los Angeles from California Downtown', () => {
+  const { county, town } = buildCity('US-CA');
+  expect(county.mapName).toBe('Los Angeles');
+  expect(town.network.grade).toBeDefined();
+  expect(town.props.map(p => p.ridgePanel).filter(Boolean).join('')).toBe('HOLLYWOODmast');
+  expect(countyAt('US-CA', 7)?.mapName).toBe('Sacramento');
+});
+
 describe.each(Object.keys(CITY_PLANS))('city plan %s', regionId => {
   const { town, county, plan } = buildCity(regionId);
 
