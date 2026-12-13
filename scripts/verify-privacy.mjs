@@ -17,9 +17,7 @@ async function deployFirstCounty(page) {
   await go.click();
   await page.locator('.atlas-sheet').waitFor();
   await page.waitForFunction(() => !document.querySelector('.atlas-flap') && document.querySelector('.atlas-sheet').getAnimations({ subtree: true }).every(a => a.playState === 'finished'));
-  // County labels let clicks through to the county cell underneath.
-  const label = await page.locator('[data-county-label="1"] .num').boundingBox();
-  await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2);
+  await page.locator('.atlas-sheet [data-district="1"]').click();
   await go.click();
 }
 
