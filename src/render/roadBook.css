@@ -1,4 +1,6 @@
 .place-finder {
+  /* Use light native input chrome on paper, including WebKit search controls. */
+  color-scheme:light;
   color:#302821; background:#faf0da; width:min(490px,94vw); max-height:91dvh;
   padding:16px; border:4px double #382c21; box-shadow:0 14px 48px #120b0877;
   font: bold 14px/1.3 var(--mono,monospace);
@@ -9,6 +11,7 @@
 .place-finder header { font:900 24px Georgia,serif; text-transform:uppercase; border-bottom:3px solid }
 .place-finder button,.place-finder input { padding:10px; min-height:44px; font:inherit; background:none; color:inherit; border:0; cursor:pointer }
 .place-finder input { font-size:16px; background:white; border:1px solid; cursor:text; width:100% }
+.place-finder input::placeholder { color:#635d55; opacity:1 }
 .place-finder nav button { flex:1; border:1px solid #473723 }
 .place-finder [data-random] { background:#efbd4a }
 .place-finder [aria-pressed=true] { color:#fff6dc; background:#264443 }
