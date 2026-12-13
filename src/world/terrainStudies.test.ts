@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { destroyProp } from "../sim/assets";
+import { spawnAsset } from "./catalog";
+import { describe, expect, it, vi } from "vitest";
 import { WorldRenderer } from "../render/WorldRenderer";
 import { SIM_DT } from "../game/constants";
 import { campaignLevelById } from "../game/campaign";
@@ -209,6 +211,41 @@ describe("playable terrain studies", () => {
     expect(t.rubble.some(r=>r.elev<1 && heightAt(f,r.x,r.y)>5)).toBe(true);
     expect(f.revision).toBe(before);
   }, 15000);
+
+  it("keeps catalog fragments relative to the surveyed ground", () => {
+    const t = createTown();
+    t.terrain = t.network.grade = createRelief(0, 0, 64, 64, () => 10);
+    const sign = spawnAsset("billboard", 12, 12);
+    sign.elev = 10;
+    t.props = [sign];
+    t.rubble = [];
+    destroyProp(t, sign, new ParticlePool(), [], 11, 12);
+    expect(t.rubble.length).toBeGreaterThan(0);
+    for (const piece of t.rubble) expect(piece.elev).toBe(0);
+  });
+
+  it("emits collision sparks at the same local height on raised ground", () => {
+    function impact(height: number) {
+      const t = createTown(), fx = new ParticlePool(), driver = createDozer(2, 2, 0);
+      t.props = [];
+      t.buildings = [];
+      t.roadCar = null;
+      t.terrain = t.network.grade = createRelief(0, 0, 64, 64, () => height);
+      const wreck = createVehicle("car", 14, 10), car = createVehicle("car", 11.5, 10);
+      wreck.status = "wreck";
+      wreck.sleeping = true;
+      car.sleeping = false;
+      car.vx = 6;
+      car.elev = wreck.elev = height;
+      t.vehicles = [wreck, car];
+      const burst = vi.spyOn(fx, "burst");
+      for (let i = 0; i < 90 && !burst.mock.calls.length; i++) stepVehicleWorld(t, driver, fx, [], SIM_DT);
+      const hit = burst.mock.calls.find(([kind]) => kind === "metal");
+      expect(hit).toBeDefined();
+      return hit![3];
+    }
+    expect(impact(10)).toBeCloseTo(impact(0));
+  });
 
   it("separates collisions by elevation, seats road vehicles, and nudges fragments downhill", () => {
     const t = createTown();

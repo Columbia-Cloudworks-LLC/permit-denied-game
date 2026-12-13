@@ -71,7 +71,7 @@ export function destroyProp(
 function spawnFromRecipe(town: Town, prop: Prop, def: AssetDef, nx: number, ny: number): void {
   if (fellTree(town, prop, def, nx, ny)) return;
   if (def.destruction === 'crush' && def.debris.pileMass > 0) town.pile.addMass(prop.x + prop.w / 2, prop.y + prop.d / 2, def.debris.pileMass, def.material);
-  for (const fragment of objectFragments(def, { ...prop, h: def.footprint.h }, nx, ny)) {
+  for (const fragment of objectFragments(def, { ...prop, elev: town.network.grade ? 0 : prop.elev, h: def.footprint.h }, nx, ny)) {
     addDebrisBody(town, { ...fragment, heading: Math.atan2(ny, nx) });
   }
 }

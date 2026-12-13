@@ -320,8 +320,12 @@ function runSubstep(ctx: SubstepContext, particles: ParticlePool): void {
             stepVehicleSubstep(ctx, v);
     for (const [v, list] of ctx.pending) {
         hitVehicle(v, list);
-        if (list.some(c => c.impulse > 1))
-            particles.burst('metal', list[0]!.x, list[0]!.y, list[0]!.z, .12, v.yardOwner);
+        if (list.some(c => c.impulse > 1)) {
+            const { x, y, z } = list[0]!;
+            // Contacts use world heights. The particle renderer adds the ground back.
+            const ground = town.network.grade ? heightAt(town.network.grade, x, y) : 0;
+            particles.burst('metal', x, y, Math.max(0, z - ground), .12, v.yardOwner);
+        }
     }
 }
 /** Pay out a vehicle's wreck bounty once, as a cash event. */
