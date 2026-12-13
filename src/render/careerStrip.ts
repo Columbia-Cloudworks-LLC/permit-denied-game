@@ -4,6 +4,7 @@ export interface CareerStripState {
   /** Home Yard: the banked wallet and the zone hint. */
   home?: { wallet: number; hint: string };
   /** County run: escrow, live multiplier, and the combo chain. */
+  arcade?: import("../game/arcade").ArcadeRun;
   run?: { escrow: number; multiplier: number; comboCells: number; comboFill: number };
   rig: RigReadout;
   /** Settlement shown on the results card. */
@@ -67,6 +68,7 @@ export class CareerStrip {
   private readonly wallet = el('div', 'career-cell', '<span class="instrument-label">BANKED</span><strong></strong>');
   private readonly hint = el('div', 'career-hint');
   private readonly escrow = el('div', 'career-cell', '<span class="instrument-label">ESCROW</span><strong></strong>');
+  private readonly points = el('div', 'career-cell arcade-score', '<strong></strong><span class="career-combo"><i></i></span><small></small>');
   private readonly salvage = el('div', 'career-cell', '<span class="instrument-label">SALVAGE</span><strong></strong><span class="career-combo"><i></i></span><small></small>');
   private readonly blade = new RigButton('blade');
   private readonly aux = new RigButton('aux');
@@ -76,7 +78,7 @@ export class CareerStrip {
   constructor(host: HTMLElement) {
     this.root.setAttribute('aria-live', 'polite');
     this.banked.hidden = true;
-    this.root.append(this.wallet, this.hint, this.escrow, this.salvage, this.blade.root, this.aux.root);
+    this.root.append(this.wallet, this.hint, this.escrow, this.salvage, this.points, this.blade.root, this.aux.root);
     host.append(this.root, this.banked);
     this.root.addEventListener('click', e => {
       const slot = (e.target as Element).closest<HTMLElement>('[data-rig]')?.dataset.rig;
@@ -103,6 +105,14 @@ export class CareerStrip {
       combo.hidden = !chained;
       combo.querySelector('i')!.style.width = `${Math.round(s.run.comboFill * 100)}%`;
       setText(this.salvage.querySelector('small')!, chained ? `${s.run.comboCells} CHAIN` : '');
+    }
+    const a = s.arcade;
+    this.points.hidden = !a?.score;
+    if (a?.score) {
+      setText(this.points.querySelector('strong')!, a.multiplier + '×  ' + a.score.toLocaleString('en-US') + ' pts');
+      setText(this.points.querySelector('small')!, a.streak ? a.tier : 'BEST ' + a.bestMultiplier + '×');
+      this.points.querySelector('i')!.style.width = Math.round(a.fill * 100) + '%';
+      this.points.style.setProperty('--rank', a.multiplier >= 12 ? '#ff8354' : a.multiplier >= 5 ? '#ffca54' : '#a9e5c0');
     }
     this.blade.update(s.rig.blade, s.bladeFlash);
     this.aux.update(s.rig.aux, false);

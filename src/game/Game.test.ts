@@ -685,3 +685,33 @@ describe('career: escrow settlement and the Home Yard', () => {
     await vi.waitFor(() => expect(document.querySelector('.atlas-macro')).not.toBeNull());
   });
 });
+
+describe('county contract desk', () => {
+  it('refits on selection, keeps the order on retry and restores the original town on Standard', async () => {
+    await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 1,
+      destinationId: 'gn-4243951', weather: 'clear', effects: 'on', mapSeed: 17 });
+    frames(1);
+    const choose = (job: string) => {
+      const select = hud('#work-order') as HTMLSelectElement;
+      select.value = job;
+      select.dispatchEvent(new Event('change'));
+      frames(1);
+      expect((hud('#work-order') as HTMLSelectElement).value).toBe(job);
+    };
+    expect(internal.town).not.toHaveProperty('exhibit.kind');
+    const seed = internal.town.seed;
+    choose('big');
+    expect(internal.town).toHaveProperty('exhibit.kind', 'cow');
+    expect(hud('.campaign-briefing').textContent).toContain('Salvage limit');
+    hud('[data-act="begin"]').click();
+    frames(2);
+    expect(internal.mode).toBe('play');
+    internal.hud.onRestart!();
+    frames(1);
+    expect((hud('#work-order') as HTMLSelectElement).value).toBe('big');
+    choose('standard');
+    expect(internal.town).not.toHaveProperty('exhibit.kind');
+    expect(internal.town.seed).toBe(seed);
+    expect(hud('.campaign-briefing').textContent).toContain('Landmark');
+  });
+});
