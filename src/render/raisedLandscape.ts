@@ -3,7 +3,7 @@ import { clamp } from "../game/math";
 import { Grade, heightAt, type Relief } from "../world/elevation";
 import { screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
 import { SURFACE_ID } from "../world/terrain";
-import { landscapeMarks, landscapeMaterials, landscapeMesh, landscapePixels, noise, paintLandscapeMarks, type LandscapeRect } from "./landscape";
+import { landscapeGlints, landscapeMaterials, landscapeMesh, landscapePixels, noise, paintLandscapeMarks, type LandscapeRect } from "./landscape";
 import { hillsideDetail } from "./hillside";
 import { daylight } from "./lighting";
 import type { RenderFrame } from "./renderFrame";
@@ -162,13 +162,21 @@ export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
     details.context.batchMode = "no-batch";
     return pixels.data.byteLength;
   }
-  const marks = landscapeMarks(layer);
+  // Pixi reuses drawing buffers at their largest capacity. A single
+  // survey-wide path grew another multi-MiB pool entry on each restart.
+  // Split contiguous cells in their original paint order, below all glints.
+  const cellsPerBatch = 1024;
+  const groups = Array.from({ length: Math.ceil(surface.surface.length / cellsPerBatch) },
+    () => layer.addChild(new Graphics()));
+  const glints = landscapeGlints(layer);
+  const marks = groups.map(ground => ({ ground, glints }));
   const paintMarks = () => paintLandscapeMarks(surface, materials.depth, condition, town.look, tone, false, 1,
-    () => marks, (x, y) => heightAt(f, x, y));
+    (x, y) => marks[Math.floor(((y - surface.oy) * surface.cols + x - surface.ox) / cellsPerBatch)],
+    (x, y) => heightAt(f, x, y));
   paintMarks();
   let revision = f.revision;
   return {
-    glints: marks.glints,
+    glints,
     bytes: 0,
     activity() {
       let visibleRelief=0, groundTriangles=0, preparedRelief=0;
@@ -209,8 +217,8 @@ export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
           bytes += prepare(slot);
           chunks++;
         }
-        marks.ground.clear();
-        for (const g of marks.glints) g.clear();
+        for (const g of groups) g.clear();
+        for (const g of glints) g.clear();
         paintMarks();
         revision = f.revision;
       }

@@ -1,11 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { emptyGrassGrid, SURFACE_ID } from "../world/terrain";
 import { SOILS } from "../world/climate";
-import { landscapePixels } from "./landscape";
+import { createRelief } from "../world/elevation";
+import { terrainGeometry } from "./raisedLandscape";
+import { landscapeMesh, landscapePixels } from "./landscape";
 
 const tone = { key: "green", frozen: false, island: false, arid: false, soil: SOILS["dark-loam"] };
 
 describe("cached landscape", () => {
+  it("releases a relief mesh from the renderer before removing its geometry listeners", () => {
+    const pixels = landscapePixels(emptyGrassGrid(0, 0, 16, 16), "clear", "summer", tone);
+    const tile = { x: 0, y: 0, w: 16, d: 16 };
+    const geometry = terrainGeometry(createRelief(0, 0, 16, 16, () => 1), tile, pixels.rect);
+    const mesh = landscapeMesh(pixels, tile, geometry);
+    const texture = mesh.texture;
+    let unloads = 0;
+    geometry.on("unload", () => {
+      expect(geometry.buffers.length).toBeGreaterThan(0);
+      unloads++;
+    });
+    mesh.destroy();
+    expect(unloads).toBe(1);
+    expect(texture.destroyed).toBe(true);
+  });
+
   it("anchors grass to world coordinates independently of tile variants and crop bounds", () => {
     const big = emptyGrassGrid(-5, -5, 5, 5);
     const small = emptyGrassGrid(-2, -2, 2, 2);

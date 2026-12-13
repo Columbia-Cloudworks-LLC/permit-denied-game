@@ -180,17 +180,21 @@ export function landscapeMesh({ data, width, height, rect }: ReturnType<typeof l
   });
   const mesh = new Mesh({ geometry, texture });
   mesh.once("destroyed", () => {
+    // Pixi removes geometry listeners before its final unload. Notify the
+    // renderer while it can still unregister the VAO and the managed entry.
+    gridGeometry?.unload();
     geometry.destroy(true);
     texture.destroy(true);
   });
   return mesh;
 }
 
+export function landscapeGlints(layer: Container) {
+  return Array.from({ length: 3 }, () => layer.addChild(new Graphics()));
+}
+
 export function landscapeMarks(layer: Container) {
-  return {
-    ground: layer.addChild(new Graphics()),
-    glints: Array.from({ length: 3 }, () => layer.addChild(new Graphics())),
-  };
+  return { ground: layer.addChild(new Graphics()), glints: landscapeGlints(layer) };
 }
 
 export function paintLandscapeMarks(grid: SurfaceGrid, depth: Uint8Array, condition: GroundCondition, season: SeasonId,
