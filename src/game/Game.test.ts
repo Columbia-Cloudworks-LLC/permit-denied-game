@@ -285,6 +285,7 @@ describe('time challenge', () => {
 
   it('keeps an overworld county when Debug switches Sandbox to Time Challenge', async () => {
     await internal.hud.onStart!({ kind: 'sandbox', season: 'winter', regionId: 'US-OR', countyIndex: 3, weather: 'fog', effects: 'on', mapSeed: 21 });
+    expect((await import('./lastStop')).lastStop()).toMatchObject({ regionId: 'US-OR', index: 3 });
     key('n'); frames(1);
     expect(internal.town.seed).not.toBe(countySeed('US-OR', 3));
     game.setSession('challenge');
