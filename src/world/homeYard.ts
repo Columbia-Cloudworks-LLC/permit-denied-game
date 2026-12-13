@@ -1,3 +1,5 @@
+import { installSouvenirs } from '../render/souvenirs';
+import { records } from '../game/recordBook';
 import type { HomeYardLayoutInputs } from '../game/session';
 import { createBuilding, createBuildingFromArchetype } from '../structure/building';
 import { archetypeById } from './archetypes';
@@ -124,6 +126,7 @@ export function populateHomeYard(town: Town, options: HomeYardOptions): Town {
       ...laneZones.map(z => ({ x: z.x + 0.5, y: z.y + z.d - 2.2, w: z.w - 1, d: 1.6, color: 0x6b5a3a, label: z.label })),
     ],
   };
+  installSouvenirs(layout, records.data.souvenirs);
   town.home = layout;
   town.debrisOwnerAt = (x, y) => laneZones.find(z => inside(z, x, y))?.key;
   town.pile.ownerAt = town.debrisOwnerAt;

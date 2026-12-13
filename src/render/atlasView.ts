@@ -1,3 +1,4 @@
+import { openRecordTab } from './recordPage';
 import { toggleFavorite } from '../game/journal';
 import { StopLayer } from './stopLayer';
 import './atlasInk.css';
@@ -56,6 +57,9 @@ export class AtlasView {
   private readonly resizes = new Map<Element, ResizeObserver>();
 
   constructor(private readonly body: HTMLElement) {
+    body.addEventListener('toggle', e => {
+      if (e.target instanceof HTMLDetailsElement && e.target.dataset.ledger) openRecordTab(e.target);
+    }, true);
     body.addEventListener('click', e => {
       const target = e.target as Element;
       if (target.closest('.see-print')) {

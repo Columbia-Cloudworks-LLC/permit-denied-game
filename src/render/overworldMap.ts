@@ -1,3 +1,4 @@
+import { recordTab } from './recordPage';
 import { journal } from '../game/journal';
 import { profileFor } from '../world/placeProfiles';
 import { postcard } from './postcard';
@@ -459,6 +460,7 @@ ${print}<h3 id="county-card-title">${escapeHtml(county.shortName)}</h3>
 <p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(place.primary ? county.archetype.label : profileFor(place).label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
 <dl class="credits-list county-facts job-target">${objective}</dl>
 ${traffic}
+${recordTab(place.id)}
 <details class="dossier-facts"><summary>Field notes</summary>
 <dl class="credits-list county-facts">
 ${fact(ICO.shield, 'Threat tier', escapeHtml(response.tierLabel))}
