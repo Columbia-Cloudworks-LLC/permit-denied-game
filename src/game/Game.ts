@@ -155,6 +155,8 @@ class Game {
   }
   private towerOverview = true;
   private yardFocus?: YardBay;
+  private meter?: ReturnType<typeof import("../debug/fieldMeter").mountMeter>;
+  private diagnostics = false;
   private perfEl: HTMLElement | null = null;
   private perfExportAt = 0;
   private rules: SessionRules = parseSessionFromSearch(
@@ -267,6 +269,7 @@ class Game {
     this.perf.enabled = new URLSearchParams(window.location.search).get("perf") === "1";
     if (this.perf.enabled) this.ensurePerfOverlay();
     const params = new URLSearchParams(window.location.search);
+    this.diagnostics = params.get("diagnostics") === "1";
     if (this.rules.terrainStudy) {
       this.studies = await import("../world/terrainStudies");
       this.app.canvas.addEventListener("wheel", event => {
@@ -302,6 +305,15 @@ class Game {
       reset: (kind) => this.reset(kind),
     }, window.location.search);
     this.attachDebugBridge();
+    if (this.diagnostics) {
+      const { mountMeter } = await import("../debug/fieldMeter");
+      this.meter = mountMeter(this.app,this.renderer,()=>({
+        town:this.town, dropped:this.droppedSimSec,
+        map:this.rules.terrainStudy ?? (this.rules.regionId
+          ? this.rules.regionId + " / " + this.rules.countyIndex : this.rules.level ?? this.rules.district),
+        traffic:this.rules.traffic ?? "default",
+      }));
+    }
     startRuntimeTicker(this.app, (dt) => this.frame(dt));
   }
 
@@ -385,9 +397,10 @@ class Game {
   }
 
   reset(kind: "same" | "new" = "same"): void {
+    this.meter?.stopOnReset();
     this.settleOpenRun("bailout");
     this.stopPlaythrough();
-    setAnalyticsTestSession(!!this.rules.testMap || !!this.rules.towerTest || this.perf.enabled);
+    setAnalyticsTestSession(this.diagnostics || !!this.rules.testMap || !!this.rules.towerTest || this.perf.enabled);
     this.analytics.reset(this.elapsed > 0);
     this.towerOverview = true;
     const keepSetup = !!this.rules.testMap;
@@ -921,6 +934,7 @@ class Game {
     }
     const previous = new URLSearchParams(location.search);
     carryDebugQuery(previous, params);
+    if (this.diagnostics) params.set("diagnostics","1");
     history.replaceState(null, '', '?' + params);
   }
 
@@ -940,7 +954,7 @@ class Game {
   }
 
   private frame(realDt: number): void {
-    if (this.blockedByTerms()) return;
+    if (this.blockedByTerms()) { this.meter?.interrupt(); return; }
     this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
     const now = performance.now();
     const frameMs = this.perf.markFrameStart(now);
@@ -954,6 +968,7 @@ class Game {
     this.draw(realDt);
     this.recordPerf(frameMs, simCpuMs, performance.now() - prepStart);
     this.paintPerf();
+    this.meter?.frame(now, this.elapsed, this.mode === "play" && !this.renderer.debug.freeze);
   }
 
   /** Until the terms are accepted, or while the privacy dialog is open, hold everything and only draw. */
@@ -1062,7 +1077,7 @@ class Game {
 
   private step(dt: number): void {
     if (!termsAccepted() || privacyOpen()) return;
-    setAnalyticsTestSession(!!this.rules.testMap || !!this.rules.towerTest || this.perf.enabled || this.renderer.debug.freeze || this.playthrough.replaying);
+    setAnalyticsTestSession(this.diagnostics || !!this.rules.testMap || !!this.rules.towerTest || this.perf.enabled || this.renderer.debug.freeze || this.playthrough.replaying);
     this.analytics.step(dt, this.rules.job ? 'brick-job' : this.rules.kind, this.rules.district);
     this.applyReplayActions();
     this.useAbilities();
@@ -1837,6 +1852,7 @@ private authorityHud(): HudState["authority"] {
   }
 
   destroy(): void {
+    this.meter?.destroy();
     this.touch?.destroy();
     this.detachInput?.();
     this.app.destroy();

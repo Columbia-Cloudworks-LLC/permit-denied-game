@@ -353,6 +353,12 @@ export class WorldRenderer {
     }];
   }
 
+  /** Diagnostic snapshot only. No tile traversal in the normal frame loop. */
+  terrainActivity() {
+    return this.landscape && "activity" in this.landscape ? this.landscape.activity()
+      : {visibleRelief:0, groundTriangles:0, preparedRelief:0};
+  }
+
   submittedKeys(): string[] {
     return this.drawing.keys();
   }

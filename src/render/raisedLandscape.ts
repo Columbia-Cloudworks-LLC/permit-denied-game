@@ -170,6 +170,16 @@ export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
   return {
     glints: marks.glints,
     bytes: 0,
+    activity() {
+      let visibleRelief=0, groundTriangles=0, preparedRelief=0;
+      for (const {group,tile} of slots) {
+        if (group.children.length) preparedRelief++;
+        if (!group.visible) continue;
+        visibleRelief++;
+        groundTriangles += tile.w * tile.d * 2;
+      }
+      return {visibleRelief, groundTriangles, preparedRelief};
+    },
     cull(cam: { viewW: number; viewH: number; camX: number; camY: number; zoom: number }) {
       let bytes = 0, chunks = 0;
       const inView = (slot: typeof slots[number], padding: number) =>
