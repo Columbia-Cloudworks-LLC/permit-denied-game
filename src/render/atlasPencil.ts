@@ -65,4 +65,3 @@ export const PENCIL: Record<string, readonly [number, number, number, number, nu
   'CA-NU': [607, 256, 93, 76, -33],
   'CA-YT': [358, 249, 40, 83, 17],
 };
-

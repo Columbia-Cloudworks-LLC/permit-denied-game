@@ -112,3 +112,19 @@
   .atlas-sheet .road-print { width:32% }
   .atlas-sheet .atlas-bar-intel .hazard-pay { order:1; font-size:10px; padding:2px }
 }
+
+/* Names come forward at fit. Stamps return at the first zoom step. */
+@media(max-width:900px),(max-height:550px) {
+  .county-map .county-label .ls { transform:scale(calc(var(--lettering, 1) * var(--label-scale, 1))) }
+  [data-zoomed=false] .county-label :is(.county-lock,.county-stamp) { visibility:hidden }
+  .atlas-sheet .county-label .name { font-weight:bold; font-style:normal }
+  .atlas-sheet .county-label.locked .num { fill:#932d1b }
+}
+.atlas.leaving .atlas-paper,.atlas.leaving .atlas-bar { animation-duration:175ms }
+@media(max-height:550px) and (orientation:landscape) {
+  /* Stack mode keys beside the map, away from western labels. */
+  .atlas-sheet .atlas-mode { flex-direction:column }
+  .atlas-sheet .atlas-sheet-body:has(.county-card) { padding-left:54px }
+  .atlas-sheet .atlas-sheet-body:has(.county-card) .atlas-zoom { right:calc(12px - 35vw) }
+  #hud-root .atlas-sheet .atlas-mode button + button { border:2px solid var(--atlas-ink); border-top:0 }
+}

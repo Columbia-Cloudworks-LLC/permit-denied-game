@@ -45,6 +45,8 @@ export class AtlasView {
   private hovered?: Element;
   private readonly loops = new WeakMap<Element, () => string>();
   private opened = false;
+  // Session-only. Restore a paused trip, never a new search or a different destination.
+  private departure?: { atlas: AtlasData; id: string; index: number; macro: View; sheet: View };
   private macroZoom?: PanZoom;
   private sheetZoom?: PanZoom;
   /** Refit each map's paper when its window changes shape. */
@@ -79,15 +81,21 @@ export class AtlasView {
     this.sheetZoom?.destroy();
     this.sheetZoom = undefined;
     this.body.querySelector('.atlas-sheet')?.remove();
-    if (sheet) this.renderSheet(s, undefined, both);
+    if (sheet) this.renderSheet(s, both ? this.returnView(s)?.sheet : undefined, both);
     this.body.querySelector('.atlas')!.classList.toggle('sheet-open', sheet);
     // The dimmed continental map stays mounted under the sheet but out of reach.
     this.body.querySelector<HTMLElement>('.atlas-macro')!.inert = sheet;
   }
 
+  private returnView(s: AtlasState) {
+    const stop = this.departure;
+    return stop && s.run.current && s.atlas === stop.atlas && s.regionId === stop.id &&
+      s.view.selected === stop.index ? stop : undefined;
+  }
+
   /** `open`: arrive already unfolded, sliding up from the bottom edge. */
   private renderMacro(s: AtlasState, open = false): void {
-    const kept = this.macroZoom?.view;
+    const kept = this.macroZoom?.view ?? this.returnView(s)?.macro;
     this.macroZoom?.destroy();
     this.body.innerHTML = `<div class="atlas">${atlasMacroHtml(s.atlas, REGIONS, s.progress, { season: s.season, locked: s.seasonLocked }, regionById(s.regionId))}</div>`;
     const viewport = this.body.querySelector<HTMLElement>('[data-pan-zoom="macro"]')!;
@@ -180,6 +188,9 @@ export class AtlasView {
     // in map units instead, keeping the draw-on animation complete even at maximum zoom.
     const scale = Math.min(width / base.w, height / base.h);
     viewport.style.setProperty('--pen', String(3.1 / scale));
+    // Raise names above hairline size on small sheets. Zoom reveals full detail.
+    const length = scale * Math.max(base.w, base.h);
+    viewport.style.setProperty('--lettering', String(Math.min(1.6, Math.max(1, 400 / length))));
     const w = Math.max(base.w, base.h * width / height), h = Math.max(base.h, base.w * height / width);
     const x = base.x - (w - base.w) / 2, y = base.y - (h - base.h) / 2;
     const flip = relief.getAttribute('data-flip') ?? '';
@@ -240,6 +251,10 @@ export class AtlasView {
     // Nothing laid out (no layout engine, or the menu is not on screen): nothing to sweep or paint.
     if (!atlas || !region || !s.view.selected || !(atlas as HTMLElement).clientWidth) { then(); return true; }
     if (atlas.classList.contains('leaving')) return false;
+    if (this.macroZoom && this.sheetZoom) {
+      this.departure = { atlas: s.atlas, id: region.id, index: s.view.selected,
+        macro: { ...this.macroZoom.view }, sheet: { ...this.sheetZoom.view } };
+    }
     atlas.classList.add('leaving');
     atlas.insertAdjacentHTML('beforeend', splashHtml(region, s.view.selected, s.kind, s.season, weather));
     for (const part of atlas.querySelectorAll<HTMLElement>('.atlas-macro, .atlas-sheet')) part.inert = true;
@@ -253,7 +268,7 @@ export class AtlasView {
     };
     setTimeout(restore, 20000);
     const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(then, still ? 60 : 460);
+    setTimeout(then, still ? 32 : 180);
     return true;
   }
 
