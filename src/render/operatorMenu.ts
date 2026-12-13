@@ -26,6 +26,11 @@ export interface MenuSetup {
   mapSeed?: number;
   /** The Home Yard is running: the pause menu offers no bailout, dispatch replaces nothing. */
   home?: boolean;
+  place?: string;
+  clock?: number;
+  elapsedClock?: boolean;
+  escrow?: number;
+  bank?: number;
 }
 
 /** The county run the pause menu was opened over. Browsing the map never ends it. */

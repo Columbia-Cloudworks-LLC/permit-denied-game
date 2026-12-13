@@ -729,14 +729,11 @@ class Game {
     return this.runEligible && !this.replayRun;
   }
 
-  /** Settle escrow into the wallet once per run, whichever way the run ends. */
-  private settleOpenRun(outcome: SettlementOutcome): void {
-    if (this.settled || !this.runPays()) return;
-    this.settled = true;
-    if (this.escrow <= 0 && outcome !== "win") return;
+  /** Pause quotes the same settlement as checkout without touching the ledger. */
+  private quoteSettlement(outcome: SettlementOutcome): Settlement {
     const challenge = !!this.campaign && showCampaignHud(this.rules, this.campaign);
     const county = this.campaign?.county;
-    const settlement = settleRun({
+    return settleRun({
       mode: challenge ? "challenge" : "sandbox",
       outcome,
       escrow: this.escrow,
@@ -746,6 +743,14 @@ class Game {
       hazardPay: this.risk?.hazardPay,
       guardRelief: this.town.authority?.relief === "beaten",
     });
+  }
+
+  /** Settle escrow into the wallet once per run, whichever way the run ends. */
+  private settleOpenRun(outcome: SettlementOutcome): void {
+    if (this.settled || !this.runPays()) return;
+    this.settled = true;
+    if (this.escrow <= 0 && outcome !== "win") return;
+    const settlement = this.quoteSettlement(outcome);
     this.settlement = settlement;
     this.bankedUntil = performance.now() + 6000;
     const brands = this.town.buildings.filter(b => b.brandId && b.collapseBonusPaid).map(b => b.brandId!);
@@ -1757,6 +1762,12 @@ private authorityHud(): HudState["authority"] {
       muted: this.audio.muted,
       heat: this.dozer.heat,
       track: this.dozer.track,
+      pauseRun: this.mode === "pause" ? {
+        escrow: this.escrow,
+        bank: !this.settled && this.runPays() && this.escrow > 0 ? this.quoteSettlement("bailout").payout : 0,
+        place: this.rules.regionId && this.rules.countyIndex
+          ? this.overworld?.countyAt(this.rules.regionId, this.rules.countyIndex)?.shortName : undefined,
+      } : undefined,
       overlay: this.mode === "play" || this.mode === "shop" ? "none" : this.mode,
       home: !!this.rules.home,
       death: this.death,

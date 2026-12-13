@@ -68,6 +68,7 @@ export interface HudState {
   heat: number;
   track: number;
   overlay: OverlayMode;
+  pauseRun?: { escrow: number; bank: number; place?: string };
   death: string | null;
   won: boolean;
   campaign?: CampaignHud;
@@ -521,7 +522,10 @@ export class Hud {
       this.renderedModal = modal;
     }
     this.renderTestControls(s);
-    this.menu.show(s.overlay === 'title' || s.overlay === 'pause' ? s.overlay : null, { session: s.session, season: s.season, effects: s.weatherDetail, regionId: s.regionId, countyIndex: s.countyIndex, weather: s.weather, mapSeed: s.mapSeed, home: s.home });
+    this.menu.show(s.overlay === 'title' || s.overlay === 'pause' ? s.overlay : null, { session: s.session, season: s.season, effects: s.weatherDetail, regionId: s.regionId, countyIndex: s.countyIndex, weather: s.weather, mapSeed: s.mapSeed, home: s.home,
+      ...s.pauseRun, place: s.pauseRun?.place ?? s.testMapName ?? s.campaign?.levelName ?? s.levelCard?.levelName,
+      clock: elapsedClock ? s.elapsed : s.timeLeft, elapsedClock,
+    });
     this.menu.syncMuted(s.muted);
     this.renderMobile(s, elapsedClock, advisory);
     this.renderOverlay(s);
