@@ -10,20 +10,25 @@ const out = process.env.OUT || 'artifacts/atlas';
 const url = process.env.ATLAS_URL || 'http://localhost:4173';
 const runs = Number(process.env.ATLAS_RUNS || 3);
 const duration = Number(process.env.ATLAS_MS || 3200);
+// Restrict expensive endurance runs to the three continuous gestures plus rapid reversal.
+// The default seven-scenario protocol and timings stay comparable with the original reports.
+const sustained = process.env.ATLAS_SUSTAINED === '1';
+const gestures = sustained ? ['wheel','pan','pinch','reverse'] : ['wheel','pan','scrub','combined','pinch','stateZoom','selection'];
 const rates = (process.env.ATLAS_RATES || '1,4').split(',').map(Number);
 assert.ok(runs >= 1 && duration >= 500 && rates.every(rate => rate >= 1));
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch();
 const viewport = { width: 1440, height: 900 };
-const report = { name, url, runs, duration, viewport, chromium: browser.version(), samples: [], lifecycle: [], summary: [] };
+const report = { name, url, runs, duration, viewport, gestures, chromium: browser.version(), samples: [], lifecycle: [], summary: [] };
 const round = n => Math.round(n * 100) / 100;
 const percentile = (a, q) => a.slice().sort((x,y) => x - y)[Math.max(0, Math.ceil(q * a.length) - 1)];
 const median = a => percentile(a, 0.5);
 
-async function sample({ kind, duration }) {
+async function sample({ kind, duration, sustained }) {
   const root = document.querySelector(kind === 'stateZoom' || kind === 'selection' ? '.atlas-sheet' : '.atlas-macro');
   const svg = root.querySelector('svg.atlas-map');
-  const host = svg.parentElement;
+  const host = svg.closest('.atlas-viewport');
+  const plate = svg.closest('.atlas-plate') ?? svg;
   const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const targets = Array.from(svg.querySelectorAll('[data-region-id]'));
@@ -34,6 +39,9 @@ async function sample({ kind, duration }) {
   const pointer = (type, clientX, pointerId = 1) => host.dispatchEvent(new PointerEvent(type, {
     pointerId, clientX, clientY: y, bubbles: true, pointerType: kind === 'pinch' ? 'touch' : 'mouse'
   }));
+  // A synthetic drag has no trailing browser click. In the sustained sequence the
+  // next gesture can therefore start with the guard against accidental selection armed.
+  if (sustained) root.querySelector('[data-zoom=reset]').click();
   root.querySelector('[data-zoom=reset]').click();
   if (kind === 'pan') for (let i = 0; i < 3; i++) root.querySelector('[data-zoom=in]').click();
   await wait(240);
@@ -55,9 +63,10 @@ async function sample({ kind, duration }) {
   while (last - start < duration) {
     const t = last - start;
     const before = performance.now();
-    if (['wheel', 'combined', 'stateZoom'].includes(kind)) {
+    if (['wheel', 'combined', 'stateZoom', 'reverse'].includes(kind)) {
       for (let k = 0; k < 4; k++) {
-        const deltaY = t % 1600 < 800 ? -6 : 6;
+        const half = kind === 'reverse' ? 160 : 800;
+        const deltaY = t % (half * 2) < half ? -6 : 6;
         host.dispatchEvent(new WheelEvent('wheel', { clientX: x + 60, clientY: y + 45, deltaY, bubbles: true, cancelable: true }));
       }
     }
@@ -94,10 +103,10 @@ async function sample({ kind, duration }) {
   if (kind === 'selection' && !root.querySelector('.county-card')) throw Error('No destination card');
   // Compare the geographical location at a fixed client point before and after refinement.
   const anchor = new DOMPoint(x + 60, y + 45).matrixTransform(svg.getScreenCTM().inverse());
-  const stretch = new DOMMatrix(getComputedStyle(svg).transform).a;
+  const stretch = new DOMMatrix(getComputedStyle(plate).transform).a;
   const started = performance.now();
-  while (svg.style.willChange && performance.now() - started < 3000) await frame();
-  if (svg.style.willChange) throw Error('Camera failed to settle');
+  while (plate.style.willChange && performance.now() - started < 3000) await frame();
+  if (plate.style.willChange) throw Error('Camera failed to settle');
   const settleMs = performance.now() - started;
   const settled = anchor.matrixTransform(svg.getScreenCTM());
   const driftPx = Math.hypot(settled.x - x - 60, settled.y - y - 45);
@@ -112,6 +121,10 @@ try {
   await page.routeWebSocket('**/*', () => {});
   await page.goto(url, { timeout: 90000 });
   report.build = await page.locator('script[src*="@vite/client"]').count() ? 'development' : 'production';
+  const system = await browser.newBrowserCDPSession();
+  const { gpu } = await system.send('SystemInfo.getInfo');
+  report.graphics = { renderer: gpu.auxAttributes?.glRenderer, features: gpu.featureStatus, dpr: await page.evaluate(() => devicePixelRatio) };
+  await system.detach();
   const cdp = await page.context().newCDPSession(page);
   const open = async () => {
     await page.locator('[data-menu-action=open-map]').click();
@@ -132,7 +145,7 @@ try {
   for (const rate of rates) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate });
     for (let run = 1; run <= runs; run++) {
-      for (const kind of ['wheel','pan','scrub','combined','pinch','stateZoom','selection']) {
+      for (const kind of gestures) {
         if (kind === 'stateZoom') {
           await page.locator('.atlas-macro [data-zoom=reset]').click();
           await page.locator('[data-region-id="US-IL"]').click();
@@ -140,9 +153,9 @@ try {
           await page.waitForSelector('.atlas-sheet');
           await page.waitForFunction(() => !document.querySelector('.atlas-flap'));
         }
-        const { intervals, inputMs, writes, tasks, stretch, settleMs, driftPx, changes } = await page.evaluate(sample, { kind, duration });
+        const { intervals, inputMs, writes, tasks, stretch, settleMs, driftPx, changes } = await page.evaluate(sample, { kind, duration, sustained });
         const ms = intervals.reduce((a,b) => a + b, 0);
-        const row = { rate, run, kind, frames: intervals.length, ms: round(ms), fps: round(1000 * intervals.length / ms),
+        const row = { rate, run, kind, intervals: intervals.map(round), frames: intervals.length, ms: round(ms), fps: round(1000 * intervals.length / ms),
           p05fps: round(1000 / percentile(intervals, .95)), p50ms: round(median(intervals)), p95ms: round(percentile(intervals, .95)),
           p99ms: round(percentile(intervals,.99)), slow33: intervals.filter(t => t > 33.4).length, slow50: intervals.filter(t => t > 50).length,
           longTasks: tasks.length, longestTaskMs: Math.max(...tasks, 0), inputMs: round(inputMs), writes, changes,
@@ -151,7 +164,7 @@ try {
         report.samples.push(row);
 
       }
-      await page.locator('.atlas-sheet [data-nav=back]').click();
+      if (!sustained) await page.locator('.atlas-sheet [data-nav=back]').click();
       const t0 = performance.now();
       for (const query of ['nyc','chicago','san','il','zzzzz']) {
         await page.locator('.atlas-macro .find-stop').click();
@@ -175,7 +188,7 @@ try {
     for (const kind of new Set(report.samples.map(s => s.kind))) {
       const rows = report.samples.filter(s => s.kind === kind && s.rate === rate);
       const summary = { rate, kind };
-      for (const key of ['fps','p05fps','p50ms','p95ms','p99ms','slow33','slow50','longTasks','writes','settleMs']) summary[key] = median(rows.map(s => s[key]));
+      for (const key of ['fps','p05fps','p50ms','p95ms','p99ms','slow33','slow50','longTasks','inputMs','writes','settleMs']) summary[key] = median(rows.map(s => s[key]));
       summary.maxDriftPx = Math.max(...rows.map(s => s.driftPx));
       report.summary.push(summary);
     }

@@ -70,7 +70,7 @@ async function assertTouchPan(page) {
   for (let step = 1; step <= 12; step++) await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + step * 10, y, id: 7 }] });
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   // The lightweight ink layer tracks the live gesture. Let the detailed map catch up.
-  await page.waitForFunction(() => !document.querySelector('.overworld-map').style.willChange);
+  await page.waitForFunction(() => !document.querySelector('.atlas-plate').style.willChange);
   const after = await view();
   const rect = await svg.boundingBox();
   const pxPerUnit = Math.min(rect.width / before[2], rect.height / before[3]);

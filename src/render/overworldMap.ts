@@ -343,7 +343,7 @@ export function atlasMacroHtml(atlas: AtlasData, regions: readonly RegionDef[], 
   const fallback = atlas.schematic ? '<p class="atlas-note">Road atlas unavailable offline: showing the schematic map.</p>' : '';
   return `<div class="atlas-macro${atlas.schematic ? ' schematic' : ''}">
 <div class="atlas-paper"><div class="atlas-cartouche"><p class="atlas-title">North America</p><p class="atlas-subtitle">The Great American Road Atlas · No. 01</p>${seasonPickerHtml(season)}<p class="atlas-front-key"><span class="atlas-legend">Route key</span>${FRONT_STATES.map(frontChip).join('')}</p>${fallback}</div>
-<div class="atlas-viewport" data-pan-zoom="macro">${atlasMacroSvg(atlas, regions, progress, selected?.id)}${ZOOM_CONTROLS}</div></div>
+<div class="atlas-viewport" data-pan-zoom="macro"><div class="atlas-plate">${atlasMacroSvg(atlas, regions, progress, selected?.id)}</div>${ZOOM_CONTROLS}</div></div>
 <div class="atlas-bar" data-atlas-bar="macro">${macroBarHtml(selected, progress)}</div>
 </div>`;
 }

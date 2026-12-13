@@ -359,7 +359,8 @@ export class AtlasView {
     const highlight = svg.querySelector('.atlas-hover')!;
     if (region) highlight.setAttribute('clip-path', 'url(#atlas-sheet-clip)');
     ink.append(highlight);
-    svg.after(ink);
+    // The highlight stays at viewport resolution, independent of the moving plate.
+    (svg.closest('.atlas-plate') ?? svg).after(ink);
     for (const shape of svg.querySelectorAll<SVGElement>('[data-region-id]')) {
       let cached: string | undefined;
       this.loops.set(shape, () => cached ??= regionScribble(atlas, shape.dataset.regionId!));

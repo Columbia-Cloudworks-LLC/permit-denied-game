@@ -22,6 +22,7 @@ export class PanZoom {
   private frame = 0;
   private idle?: ReturnType<typeof setTimeout>;
   private rect?: DOMRect;
+  private readonly plate: HTMLElement | SVGSVGElement;
   private readonly ink: SVGSVGElement | null;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private start?: { x: number; y: number };
@@ -36,6 +37,10 @@ export class PanZoom {
     initial?: View,
     private readonly maxZoom = 24,
   ) {
+    // Scaling the root SVG itself forces Chromium to recompute every non-scaling
+    // coastline stroke during pinch and rasterize hundreds of tiles during pan.
+    // On the continental map, move its HTML layer and leave SVG geometry at rest.
+    this.plate = svg.closest<HTMLElement>('.atlas-plate') ?? svg;
     this.ink = viewport.querySelector('.atlas-ink');
     this.view = initial ? { ...initial } : { ...base };
     this.clamp();
@@ -140,7 +145,7 @@ export class PanZoom {
     if (typeof requestAnimationFrame !== 'function') return this.commit();
     if (this.frame) return;
     clearTimeout(this.idle);
-    if (!this.svg.style.willChange) this.svg.style.willChange = 'transform';
+    if (!this.plate.style.willChange) this.plate.style.willChange = 'transform';
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       const rect = this.bounds();
@@ -154,9 +159,9 @@ export class PanZoom {
       const top = (rect.height - this.view.h * s) / 2;
       const x = left * (1 - k) + (this.painted.x - this.view.x) * s;
       const y = top * (1 - k) + (this.painted.y - this.view.y) * s;
-      this.svg.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`;
+      this.plate.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`;
       this.syncInk();
-      this.decorations?.(this.view, this.svg.style.transform);
+      this.decorations?.(this.view, this.plate.style.transform);
       this.idle = setTimeout(() => this.commit(), SETTLE_MS);
     });
   }
@@ -172,8 +177,8 @@ export class PanZoom {
   private commit(): void {
     this.cancel();
     this.painted = { ...this.view };
-    this.svg.style.transform = '';
-    this.svg.style.willChange = '';
+    this.plate.style.transform = '';
+    this.plate.style.willChange = '';
     const { x, y, w, h } = this.view;
     this.svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
     this.syncInk();
