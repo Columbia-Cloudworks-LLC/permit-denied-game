@@ -20,8 +20,7 @@ import { siloCommands } from './silos';
 /** Fill colours a Graphics recorded, in draw order. */
 function fills(g: Graphics): number[] {
   return g.context.instructions
-    .filter((instruction) => instruction.action === 'fill')
-    .map((instruction) => (instruction.data as { style: { color: number } }).style.color);
+    .filter(i => i.action !== "stroke").map(i => i.action === "texture" ? i.data.style : i.data.style.color);
 }
 
 function draw(run: (g: Graphics) => void): number[] {

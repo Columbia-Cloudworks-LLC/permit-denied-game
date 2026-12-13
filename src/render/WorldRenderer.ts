@@ -1,7 +1,7 @@
 import { Skyline, shadeDeck, shadeFacade } from "./skyline";
 import { ShadowLayer } from "./shadowLayer";
 import { cast, sweep } from "./shadowGeometry";
-import { drawVehicleAssembly, vehicleRenderGroups } from './modularVehicle';
+import { drawVehicleAssembly, vehiclePaint, vehicleRenderGroups } from './modularVehicle';
 import { BowlingStrikes } from './bowlingStrikes';
 import { CashPopups } from './cashPopups';
 import { PileHintLayer } from './pileHints';
@@ -17,7 +17,8 @@ import { Container, Graphics, Text } from "pixi.js";
 import { emptyGrassGrid, TERRAIN_GEN_VERSION } from "../world/terrain";
 import { drawForestGarnish, drawForestMass, planForestGarnish, planForestMasses, type ForestGarnish, type ForestMass } from "./forestCanopy";
 import { chunkCount, clearTerrainLayer, paintTerrainSkirt } from "./terrainTiles";
-import { paintLandscape } from "./landscape";
+import { paintLandscape } from "./liveTerrain";
+import { GroundDetails } from "./groundDetails";
 import { DOZER, FLOOR_Z, ISO_Z } from "../game/constants";
 import { depthKey, screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
 import type { ParticlePool } from "../fx/particles";
@@ -32,7 +33,7 @@ import { drawCatalogProp, PropPaintVersions } from "./assets";
 import { getAsset } from "../world/catalog";
 import { crownAlpha, crownPlacement, drawResidentialTree } from "./residentialTrees";
 import { interiorCmds, roofCommandDepth } from "./interiorDraw";
-import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
+import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox } from "./drawIso";
 import { hazeVeil, presentationTint, SeasonWeather } from "../fx/seasonWeather";
 import { groundTone } from "./coverPalette";
 import { blastFlash, daylight, daylightPreset, setSunlight, sunlightFor } from "./lighting";
@@ -53,6 +54,8 @@ import {
   buildingAnimating,
   buildingIsLive,
   buildingLod,
+  detailZoom,
+  distantBuilding,
   buildingNeedsDetails,
   buildingNeedsInterior,
   ChunkSplitMemory,
@@ -62,11 +65,11 @@ import {
   type BuildingLod,
 } from "./buildingLod";
 import type { RenderFrame } from "./renderFrame";
-import { drawResidentialDrive, drawResidentialEntry } from "./residentialAccessDraw";
-import { drawCollapsedSite, drawRoadFinish, drawCover, drawTerrainFeatures } from "./groundDraw";
+import { drawCollapsedSite, drawCover } from "./groundDraw";
 import { drawMesaSlice, mesaHeight, planMesaSlices, type MesaSlice } from "./landformDraw";
 import { chimneyWorld, drawChimney, drawRoofBay } from "./roofDraw";
 import { deckHasFrontParapet, drawDeckFrontParapet, drawFlatDeck } from "./roofFinish";
+import { AmbientActivity, type ActivityHost } from "./ambientActivity";
 import { drawRooftopFixture, rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
 import { rooftopCells, rooftopClearance, rooftopPose } from "../structure/rooftop";
 import {
@@ -105,15 +108,18 @@ interface NearBuildingDraw {
 }
 
 interface Cmd {
+  activity?: ActivityHost;
   /** Opacity baked into geometry, independent of display-object alpha. */
   paintAlpha?: number;
   alpha?: number;
   floor?: number;
   key?: string;
   version?: string | number;
+  offsetX?: number;
   offsetY?: number;
   mobile?: boolean;
   movingShade?: boolean;
+  retain?: boolean;
   chunk?: string;
   depth: number;
   run: (g: Graphics) => void;
@@ -123,15 +129,21 @@ interface Cmd {
 export class WorldRenderer {
   readonly root = new Container();
   readonly bowlingStrikes = new BowlingStrikes();
+  readonly ambient = new AmbientActivity();
   readonly cashPopups = new CashPopups();
   yardPreview: YardBay[] = [];
   yardPreviewValid = true;
   private yardLabels: Text[] = [];
   private yardLabelKey = "";
   private readonly terrainLayer = new Container();
-  private glints?: Graphics[];
+  private landscape?: ReturnType<typeof paintLandscape>;
+  private terrainSource?: Town["surface"];
+  private terrainChunksRebuilt = 0;
+  private terrainUploadBytes = 0;
   private waveTime = 0;
   private readonly ground = new Graphics();
+  private readonly groundDetails = new GroundDetails();
+  private featureSource?: Town["features"];
   private readonly sites = new Graphics();
   private readonly marks = new MarkLayer();
   private readonly nhood = new Container();
@@ -157,7 +169,8 @@ export class WorldRenderer {
   }
 
   private readonly shadows = new ShadowLayer();
-  private readonly drawing = new DrawCache();
+  private readonly drawing = new DrawCache(900, 24000, 150, 16);
+  private detail = 1.15;
   private chunkSplits = new ChunkSplitMemory();
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
   private debrisPoses = new Map<number, string>();
@@ -212,6 +225,10 @@ export class WorldRenderer {
     terrainChunks: 0,
     terrainCells: 0,
     groundRebuilds: 0,
+    terrainChunksRebuilt: 0,
+    terrainUploadBytes: 0,
+    roadQuadsRebuilt: 0,
+    fieldsRebuilt: 0,
     pileTilesRebuilt: 0,
     markBucketsRebuilt: 0,
   };
@@ -219,21 +236,27 @@ export class WorldRenderer {
 
   constructor() {
     this.nhood.addChild(this.nhoodGfx);
-    this.root.addChild(this.terrainLayer, this.ground, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
+    this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.groundDetails.root, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
     this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
     this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
   }
 
   invalidate(): void {
+    this.ambient.reset();
     this.drawing.clear();
+    this.detail = this.zoom;
     this.shadows.clear();
     // Cached receiver functions close over this scene's tower envelopes.
     this.staticBuildingCmds = new WeakMap();
     this.nearBuildingCmds = new WeakMap();
     this.skyline = undefined;
     this.groundKey = "";
+    this.groundDetails.clear();
+    this.featureSource = undefined;
     this.terrainKey = "";
+    this.terrainSource = undefined;
+    this.landscape = undefined;
     this.garnishKey = "";
     this.garnish = [];
     this.forestMasses = [];
@@ -325,6 +348,7 @@ export class WorldRenderer {
     this.passNhood(frame);
     this.passBuildings(frame);
     this.passProps(frame);
+    this.passAmbient(frame);
     this.passGarnish(frame);
     this.passLandforms(frame);
     this.passCityDecor(frame);
@@ -353,6 +377,8 @@ export class WorldRenderer {
     if (this.weatherTown !== town) {
       this.weather.reset("");
       this.weatherTown = town;
+      this.drawing.clear();
+      this.detail = this.zoom;
       this.skyline = undefined;
       this.shadows.clear();
     }
@@ -373,6 +399,7 @@ export class WorldRenderer {
     this.drawFlash(town);
     this.fades.begin();
     const view = this.debug;
+    this.detail = detailZoom(this.zoom, this.detail);
     this.sites.visible = view.sites;
     this.nhood.visible = view.graph;
     this.world.clear();
@@ -383,7 +410,7 @@ export class WorldRenderer {
     return {
       town, dozer, particles, birds, dt, showPlayer, view,
       total: 0, visible: 0, occluded: false, groundRebuilds: 0, surfaceGeometry: 0,
-      hideDressing: view.overview || this.zoom < 0.55,
+      hideDressing: view.overview || this.detail < .55,
       viewSig: debugViewSignature(view),
       condition: town.groundCondition,
       tone: groundTone(town),
@@ -422,29 +449,41 @@ export class WorldRenderer {
   /** Terrain atlas chunks and forest garnish plan. */
   private passTerrain(frame: RenderFrame): void {
     const { town, view } = frame;
-    const tKey = `${view.terrain}:${TERRAIN_GEN_VERSION}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.stampRevision}:${town.seed}:${frame.condition}:${town.look}:${frame.tone.key}`;
-    if (tKey !== this.terrainKey) {
+    const revision = frame.surface.stampRevision - (frame.surface.bridgeRevision ?? 0);
+    const replaced = this.terrainSource !== town.surface;
+    this.terrainSource = town.surface;
+    this.terrainChunksRebuilt = this.terrainUploadBytes = 0;
+    const tKey = `${view.terrain}:${TERRAIN_GEN_VERSION}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.ox}:${frame.surface.oy}:${revision}:${town.seed}:${frame.condition}:${town.look}:${frame.tone.key}`;
+    if (replaced || tKey !== this.terrainKey) {
       this.terrainLayer.visible = view.terrain;
       clearTerrainLayer(this.terrainLayer);
-      this.glints = undefined;
+      this.landscape = undefined;
       if (view.terrain) {
         paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
-        this.glints = paintLandscape(this.terrainLayer, frame.surface, frame.condition, town.look, frame.tone, town.ground, town.campaignLevel === "city-downtown" || !!town.cityDecor);
+        this.landscape = paintLandscape(this.terrainLayer, frame);
+        this.terrainChunksRebuilt = frame.terrainCounts.chunks;
+        this.terrainUploadBytes = this.landscape.bytes;
       }
       this.terrainKey = tKey;
       frame.groundRebuilds++;
+    } else if (this.landscape) {
+      const update = this.landscape.update();
+      this.terrainChunksRebuilt = update.chunks;
+      this.terrainUploadBytes = update.bytes;
     }
     this.terrainLayer.visible = view.terrain;
-    if (this.glints) {
+    if (this.landscape) {
       this.waveTime += frame.dt;
-      for (let i = 0; i < this.glints.length; i++) {
-        const layer = this.glints[i]!, phase = this.waveTime * (1.53 + i * .23) + i * 2.1;
+      const { glints } = this.landscape;
+      for (let i = 0; i < glints.length; i++) {
+        const group = i % 3;
+        const layer = glints[i]!, phase = this.waveTime * (1.53 + group * .23) + group * 2.1;
         layer.alpha = .43 + .36 * Math.sin(phase);
         layer.x = 2.4 * Math.sin(phase * .74);
       }
     }
-    const garnishKey = `${town.look}:${town.seed}:${town.biome.id}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.cols}x${frame.surface.rows}:${frame.surface.stampRevision}`;
-    if (garnishKey !== this.garnishKey) {
+    const garnishKey = `${town.look}:${town.seed}:${town.biome.id}:${frame.surface.ox}:${frame.surface.oy}:${frame.surface.cols}x${frame.surface.rows}:${revision}`;
+    if (replaced || garnishKey !== this.garnishKey) {
       this.shadows.clear();
       this.garnish = planForestGarnish(frame.surface, town.biome, town.seed, town.look);
       this.forestMasses = planForestMasses(frame.surface, town.biome, town.seed);
@@ -456,49 +495,17 @@ export class WorldRenderer {
   private passGround(frame: RenderFrame): void {
     const { town, view } = frame;
     const gKey = groundKey(frame);
-    if (gKey === this.groundKey) return;
-    this.ground.clear();
-    frame.groundRebuilds++;
-    if (view.terrain) {
-      for (const patch of groundCovers(town)) {
+    const reset = gKey !== this.groundKey || this.featureSource !== town.features;
+    if (reset) {
+      this.ground.clear();
+      frame.groundRebuilds++;
+      if (view.terrain) for (const patch of groundCovers(town)) {
         if (patch.w !== 6.2 && patch.z !== -0.02) drawCover(this.ground, patch, frame.condition, town.look, frame.tone);
       }
-      drawTerrainFeatures(this.ground, town.features ?? [], frame.condition, town.look);
+      this.featureSource = town.features;
+      this.groundKey = gKey;
     }
-    if (view.roads) this.drawRoads(town);
-    if (view.terrain) for (const lot of town.lots) {
-      if (lot.access) drawResidentialEntry(this.ground, lot, town.groundCondition === "snow");
-    }
-    this.groundKey = gKey;
-  }
-
-  private drawRoads(town: Town): void {
-    const mesh = town.network.mesh;
-    if (!mesh.length) {
-      for (const road of town.roads) drawGroundPoly(this.ground, road.x, road.y, road.w, road.d, PAL.asphalt);
-      return;
-    }
-    const drives = new Map(town.lots.filter(l => l.access).map(l => [l.drivewayId, l]));
-    // RoadMeshQuad x/y are world centers; drawOrientedGround uses the same convention.
-    for (const q of mesh) {
-      const lot = q.drivewayId && drives.get(q.drivewayId);
-      if (lot) {
-        drawResidentialDrive(this.ground, q, lot, town);
-        continue;
-      }
-      const alpha = q.kind === "mark" ? 0.72 : 1;
-      if (q.poly && q.poly.length >= 3) {
-        drawWorldPoly(
-          this.ground,
-          q.poly.map((p) => ({ x: p.x, y: p.y, z: q.z })),
-          q.color,
-          alpha,
-        );
-      } else {
-        drawOrientedGround(this.ground, q.x, q.y, q.heading, q.w, q.d, q.color, alpha, q.z);
-      }
-      drawRoadFinish(this.ground, q);
-    }
+    this.groundDetails.update(frame, reset);
   }
 
   /** Persistent collapsed-site footprints. */
@@ -551,10 +558,11 @@ export class WorldRenderer {
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
     const shadowTop = b.silos?.reduce((h, s) => Math.max(h, s.definition.height), z1) ?? z1;
+    const distant = view.overview || distantBuilding(this.detail, b.id);
     let animating: boolean | undefined;
     if (this.shadows.visible(this, b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, shadowTop)) {
       animating = b.coreCollapse?.phase === "falling" || this.moving(b, frame);
-      this.shadows.structure(b, view, view.details && !frame.hideDressing, animating, frame.town);
+      this.shadows.structure(b, view, view.details && !distant, animating, frame.town);
     }
     if (!this.visibleBox(b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, -0.4, z1)) return;
     if (buildingHidesDozer(dozer, b)) frame.occluded = true;
@@ -567,7 +575,7 @@ export class WorldRenderer {
     // The aggregate mound owns the finished visual; a ground slab must not paint over it.
     if (b.coreCollapse?.phase === 'settled') return;
     if (b.coreCollapse?.phase === 'falling') this.pushCoreCollapse(frame, b, bw, bd);
-    else this.drawStandingBuilding(frame, b, bw, bd, commandStart, animating ?? this.moving(b, frame));
+    else this.drawStandingBuilding(frame, b, bw, bd, commandStart, animating ?? this.moving(b, frame), distant);
   }
 
   private pushShown(frame: RenderFrame, commands: Cmd[]): void {
@@ -593,9 +601,9 @@ export class WorldRenderer {
     }
   }
 
-  private drawStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, commandStart: number, animating: boolean): void {
+  private drawStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, commandStart: number, animating: boolean, distant: boolean): void {
     const { town, dozer } = frame;
-    const plan = this.planStandingBuilding(frame, b, bw, bd, animating);
+    const plan = this.planStandingBuilding(frame, b, bw, bd, animating, distant);
     const lightKey = this.skyline?.forBuilding(b)?.key ?? "";
     const visBefore = frame.visible;
     const buildKey = `${b.visualRevision}:${plan.lod}:${frame.viewSig}:${plan.needsInterior ? 1 : 0}:${plan.needsDetails ? 1 : 0}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
@@ -610,7 +618,7 @@ export class WorldRenderer {
     // Moving the dozer can change the selection, split and fade of individual
     // pieces. It does not change the paint on every other wall in the building.
     // Falling poses can advance between visual revisions.
-    this.stampBuildingCmds(b, commandStart, plan.animating ? buildKey + ":motion:" + this.chunkSplits.frame : buildKey);
+    this.stampBuildingCmds(b, commandStart, plan.animating ? buildKey + ":motion:" + this.chunkSplits.frame : buildKey, !plan.animating);
     // Live decks still bake painter order here. Static decks keep per-piece commands
     // so submit-time culling can reveal floors without waiting on a cache rebuild.
     if (b.openDecks && plan.live) this.bakeLiveDecks(commandStart);
@@ -621,10 +629,10 @@ export class WorldRenderer {
   }
 
   /** Level of detail for one building, plus its ground-layer outline. */
-  private planStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, animating: boolean): BuildingPlan {
+  private planStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, animating: boolean, distant: boolean): BuildingPlan {
     const { dozer, view } = frame;
     const near = dozer.x > b.x - 6 && dozer.x < b.x + bw + 6 && dozer.y > b.y - 6 && dozer.y < b.y + bd + 6;
-    const lod = buildingLod(near, view.overview, this.zoom);
+    const lod = buildingLod(near, distant);
     // A damaged shell holding still between revisions stays on the static cache.
     const live = buildingIsLive(lod, animating);
     const plan = { lod, animating, live, needsInterior: lod === "near" || (this.settled.get(b)?.needsInterior ?? buildingNeedsInterior(b, view, lod)), needsDetails: buildingNeedsDetails(view, lod) };
@@ -815,9 +823,6 @@ export class WorldRenderer {
         run: (g) => {
           drawWallSpan(g, b, run.span, alpha, needsDetails, view.roofs);
           if (!moving) shadeFacade(g, b, run.span, alpha, receiver);
-          // Recesses and shade bands can push otherwise tiny window runs
-          // past Pixi's auto-batch threshold. Keep modest runs together.
-          g.context.batchMode = g.context.instructions.length <= 88 ? "batch" : "auto";
         },
       });
       if (moving && (s.dir === "south" ? daylight().dy : daylight().dx) < 0) {
@@ -915,6 +920,7 @@ export class WorldRenderer {
     const cs = b.cellSize, cells = rooftopCells(fixture), last = cells[cells.length - 1]!;
     this.cmds.push({
       key: `building:${b.id}:gear:${fixture.id}`, paintAlpha: alpha,
+      activity: !pose.riding && fixture.state === "mounted" ? { b, fixture, z: pose.z } : undefined,
       // Just past the front corner of the cell it stands on: over its deck, under that deck's near parapet.
       depth: depthKey(b.x + (last.gx + 1) * cs, b.y + (last.gy + 1) * cs, pose.z) + 6,
       cull: { x: box.x, y: box.y, w: box.w, d: box.d, z0: pose.z - .6, z1: top },
@@ -945,7 +951,7 @@ export class WorldRenderer {
     if (!ch) return;
     frame.visible++;
     this.cmds.push({
-      depth: depthKey(ch.x, ch.y, ch.z + 0.4),
+      depth: depthKey(ch.x, ch.y, ch.z + 0.4), activity: { b, z: ch.z + .85 },
       cull: { x: ch.x, y: ch.y, w: 0.32, d: 0.32, z0: ch.z, z1: ch.z + 0.85 },
       run: (g) => drawChimney(g, ch, 1, b),
     });
@@ -963,7 +969,7 @@ export class WorldRenderer {
    * Adjacent pieces can share one Graphics after the painter sort. Keep an
    * exact paint version on each faded piece, including when it stands alone.
    */
-  private stampBuildingCmds(b: Building, commandStart: number, version: string): void {
+  private stampBuildingCmds(b: Building, commandStart: number, version: string, stable: boolean): void {
     const chunk = `b${b.id}`;
     for (let j = commandStart; j < this.cmds.length; j++) {
       const cmd = this.cmds[j]!;
@@ -971,6 +977,7 @@ export class WorldRenderer {
       if (cmd.movingShade) continue;
       cmd.version = cmd.paintAlpha === undefined || cmd.paintAlpha === 1 ? version : version + ":" + cmd.paintAlpha;
       cmd.chunk = chunk;
+      cmd.retain = stable && (cmd.paintAlpha === undefined || cmd.paintAlpha === 1);
     }
   }
 
@@ -997,25 +1004,31 @@ export class WorldRenderer {
         const detail = this.zoom >= .93;
         const treeVersion = version + ":" + +detail;
         this.cmds.push({
-          key: "prop:" + p.id, version: treeVersion,
+          key: "prop:" + p.id, version: treeVersion, retain: !p.broken,
           depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + .4),
           alpha: .54 + .46 * alpha,
           run: g => drawResidentialTree(g, p, town.look, "wood", detail),
         }, {
-          key: "crown:" + p.id, version: treeVersion,
+          key: "crown:" + p.id, version: treeVersion, retain: !p.broken,
           depth: depthKey(tip.front, 0, tip.z), alpha,
           run: g => drawResidentialTree(g, p, town.look, "leaves", detail),
         });
         continue;
       }
       this.cmds.push({
-        key: 'prop:' + p.id, version,
+        key: 'prop:' + p.id, version, retain: !p.broken,
+        activity: p.assetId === "foundation-bed" ? p : undefined,
         alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
           ? .37 : 1,
         depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4),
         run: (g) => drawCatalogProp(g, p, town.look),
       });
     }
+  }
+
+  /** Read the culled hosts before adding movers. Their paint versions stay static. */
+  private passAmbient(frame: RenderFrame): void {
+    this.ambient.draw(frame, this, this.cmds, this.groundOverlays);
   }
 
   /** Forest canopy garnish. */
@@ -1175,18 +1188,19 @@ export class WorldRenderer {
 
     for(const load of town.yard?.loads??[]){const v=load.vehicle;this.cmds.push({key:'yard-load:'+v.id,mobile:true,version:[v.x,v.y,v.heading,load.z].join(':'),depth:depthKey(v.x,v.y,load.z)+3000,run:g=>drawOrientedIsoBox(g,v.x,v.y,v.heading,3.5,2.2,load.z,.25,0x9da5a0,0x565d5a,0x7c8580)});}
     for (const v of view.vehicles ? town.vehicles : []) {
-      let version: string | undefined;
+      let paint: ReturnType<typeof vehiclePaint> | undefined;
       for (const group of vehicleRenderGroups(v)) {
         frame.total++;
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom, 240)) continue;
-        if (version === undefined) {
-          version = [v.revision, v.x, v.y, v.heading, v.elev, v.pitch, v.roll, v.steer, v.scale, v.debugParts].join(':');
-          this.shadows.vehicle(v, version);
+        if (!paint) {
+          paint = vehiclePaint(v, this.zoom, frame.dozer);
+          this.shadows.vehicle(paint.model, paint.version, paint.offsetX, paint.offsetY);
         }
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom)) continue;
         frame.visible++;
-        this.cmds.push({ key: 'vehicle:' + v.id + ':' + group.roots.join(','), mobile: true, version,
-          depth: group.depth, run: g => drawVehicleAssembly(g, v, group.roots) });
+        const { model, version, offsetX, offsetY } = paint;
+        this.cmds.push({ key: 'vehicle:' + v.id + ':' + group.roots.join(','), mobile: true, version, offsetX, offsetY,
+          depth: group.depth, run: g => drawVehicleAssembly(g, model, group.roots, model !== v) });
       }
     }
     if (view.vehicles && frame.showPlayer) this.pushPlayer(frame);
@@ -1324,6 +1338,10 @@ export class WorldRenderer {
       terrainChunks: frame.terrainCounts.chunks,
       terrainCells: frame.terrainCounts.cells,
       groundRebuilds: frame.groundRebuilds,
+      terrainChunksRebuilt: this.terrainChunksRebuilt,
+      terrainUploadBytes: this.terrainUploadBytes,
+      roadQuadsRebuilt: this.groundDetails.roadQuadsRebuilt,
+      fieldsRebuilt: this.groundDetails.fieldsRebuilt,
       pileTilesRebuilt: this.pileHints.rebuilt,
       markBucketsRebuilt: this.marks.rebuilt,
     };
@@ -1418,7 +1436,7 @@ function deckBarriers(b: Building, gx: number, gy: number, x: number, y: number)
 }
 
 function groundKey({ town, view, condition, tone }: RenderFrame): string {
-  return `${view.terrain}:${view.roads}:${town.district}:${town.seed}:${town.lots.length}:${town.network.mesh.length}:${town.ground.length}:${town.features?.length ?? 0}:${town.featureRevision ?? 0}:${condition}:${town.look}:${tone.key}`;
+  return `${view.terrain}:${view.roads}:${town.district}:${town.seed}:${town.lots.length}:${town.ground.length}:${town.features?.length ?? 0}:${condition}:${town.look}:${tone.key}`;
 }
 
 /** Authored ground patches, or a plain lot cover per lot when a town has none. */

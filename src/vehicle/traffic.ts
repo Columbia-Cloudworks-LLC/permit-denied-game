@@ -6,10 +6,9 @@ import { Rng } from '../game/rng';
 import type { CampaignLevelId } from '../game/campaign';
 import type { DistrictId } from '../game/session';
 import { cellPresent, cellWorldBox, type WorldEvent } from '../structure/types';
-import { edgeExitNodes } from '../world/edgeRoads';
+import { publicReach, trafficGateways, type Gateway } from './gateways';
 import { indexNetwork, offsetPoint, polylineLength, roadSurfaceAt, samplePolyline, type Lane, type RoadNetwork, type RoadSegment } from '../world/roads';
 import { policeMayLeaveRoad, rockBetween } from '../world/routing';
-import { traversalAt } from '../world/terrain';
 import type { Town } from '../world/town';
 import { dozerSpeed, type Dozer } from './dozer';
 import { vehicleDefinition } from './definitions';
@@ -35,7 +34,17 @@ export interface TrafficConfig {
   city: boolean;
 }
 
-interface Exit { x: number; y: number; inbound: string; outbound: string }
+type RouteFailure = 'returnOnly' | 'deadEnd' | 'disconnected' | 'bridge' | 'blocked' | 'invalid' | 'unexpected';
+interface FailedSearch { time: number; lane: string; reason: RouteFailure; recoveryId?: number; cut: string[] }
+
+function trafficStats() {
+  return {
+    seeded: 0, entries: 0, exits: 0, reroutes: 0, failedRoutes: 0, recoveries: 0,
+    failures: { returnOnly: 0, deadEnd: 0, disconnected: 0, bridge: 0, blocked: 0, invalid: 0, unexpected: 0 },
+    failedAdmissions: 0, failedRecoveries: 0, skippedRetries: 0, blockedOrigins: 0, examples: [] as FailedSearch[],
+    waiting: 0, waits: 0, waitSeconds: 0, maxWait: 0, junctionSeconds: {} as Record<string, number>,
+  };
+}
 
 export interface TrafficState {
   config: TrafficConfig;
@@ -48,11 +57,26 @@ export interface TrafficState {
   dispatch: readonly (readonly [string, number])[];
   /** Units ordered by id (a truck for an open line slot); they enter ahead of the wave mix. */
   ordered: string[];
-  exits: Exit[];
+  exits: Gateway[];
+  stats: ReturnType<typeof trafficStats>;
+  /** Failed searches by start lane and admission policy, bounded by twice the lane count. */
+  cuts: Map<string, string[]>;
+  /** Traffic costs are local. A fallen bridge is forbidden, a truck can be passed. */
   laneBlocked: Set<string>;
+  closed: Set<string>;
+  congestion: Map<string, number>;
+  barriers: Obstacle[];
+  /** Only lane points in changing pile tiles need elevation probes. */
+  samples: RoadSample[];
+  sampleGrid: SpatialHash<RoadSample>;
+  pileRevision: number;
+  roadsRevision: number;
+  searchTick: number;
+  tick: number;
+  /** Optional developer observer. Never retain per-tick traces in a live town. */
+  onWait?: (record: JunctionWait) => void;
+  queues: Map<number, { node: Junction; since: number; tick: number }>;
   blockT: number;
-  /** Standing props on the pavement, refreshed with the blocked lanes. */
-  roadProps: Town['props'];
   /** Junction node and the civilians crossing it now; several may hold it when their movements do not cross. */
   junctions: Map<string, JunctionHold[]>;
   /** Braced units knocked off their line so far, and steps the dozer has spent stalled against one: the director voices both. */
@@ -66,8 +90,16 @@ export interface TrafficState {
 
 type Point = { x: number; y: number };
 
-/** One car's claim on a junction: when it joined, when its platoon first took the junction, the road it comes in on and the line it drives across. */
-interface JunctionHold { id: number; at: number; since: number; from: string; line: Point[] }
+/** An approach and its path through the box. A turning body needs extra lateral clearance. */
+interface Movement { from: string; line: Point[]; sweep: number }
+/** An active claim remembers when the driver entered and when its platoon began. */
+interface JunctionHold extends Movement { id: number; at: number; since: number }
+
+type WaitReason = 'queue' | 'obstruction' | 'priority' | 'reservation' | 'occupied';
+interface WaitConflict { reason: WaitReason; blocker: string }
+export interface JunctionWait extends WaitConflict {
+  id: number; node: string; approach: string; departure: string; gap: number; required: number;
+}
 
 /** Cruise speed by road class, scaled up from posted limits so a car can outrun the dozer. */
 const CRUISE: Record<RoadSegment['roadClass'], number> = {
@@ -94,7 +126,7 @@ const DOZER_LEAD = 0.6;
 /** Lane points dropped each side of a turn. */
 const CORNER_TRIM = 2;
 /** Most a car moves off its lane's centre toward the kerb. */
-const KERB_PAD = 0.3;
+const KERB_PAD = 0.36;
 /** Distance over which a car off its line gets back onto it. */
 const STRAIGHTEN = 5;
 /** Clear air a driver leaves beside something it goes around. */
@@ -115,13 +147,25 @@ export function trafficConfigFor(town: Pick<Town, 'campaignLevel' | 'district'>)
 
 /** Traffic for a generated town; null when it has no road out to the edge. */
 export function createTraffic(town: Town, config: TrafficConfig): TrafficState | null {
-  const exits = findExits(town);
+  const exits = trafficGateways(town);
   if (!exits.length) return null;
   const state: TrafficState = {
+    stats: trafficStats(), cuts: new Map(), congestion: new Map(), closed: new Set(), barriers: [], tick: 0, queues: new Map(),
+    samples: [], sampleGrid: new SpatialHash(8), pileRevision: -1, roadsRevision: -1, searchTick: -1,
     config, rng: new Rng(town.seed ^ 0x7af1c), time: 0, spawnT: 1,
-    policeQueued: 0, dispatch: [['police-cruiser', 1]], ordered: [], exits, laneBlocked: new Set(), blockT: 0, roadProps: [], junctions: new Map(), breaches: 0, stalls: 0, stalled: false, runUp: 0,
+    policeQueued: 0, dispatch: [['police-cruiser', 1]], ordered: [], exits, laneBlocked: new Set(), blockT: 0, junctions: new Map(), breaches: 0, stalls: 0, stalled: false, runUp: 0,
   };
+  for (const lane of town.network.lanes) {
+    if (laneClass(town.network, lane) === 'driveway') continue;
+    for (const p of lanePoints(town.network, lane.id)) {
+      const sample = { ...p, lane: lane.id, revision: -1, height: 0 };
+      state.samples.push(sample);
+      state.sampleGrid.insert(p.x, p.y, 0, 0, sample);
+    }
+  }
+  refreshBlocked(town, state);
   seedTraffic(town, state);
+  state.stats.seeded = civilians(town);
   return state;
 }
 
@@ -183,23 +227,6 @@ export function orderUnit(state: TrafficState, id: string): void {
   state.policeQueued++;
 }
 
-function findExits(town: Town): Exit[] {
-  const idx = indexNetwork(town.network);
-  const exits: Exit[] = [];
-  for (const n of edgeExitNodes(town.network, town)) {
-    const seg = idx.segmentById.get(n.segmentIds[0]!);
-    if (!seg) continue;
-    let inbound = '', outbound = '';
-    for (const id of seg.laneIds) {
-      const lane = idx.laneById.get(id)!;
-      if ((seg.endId === n.id) === (lane.dir === 1)) outbound = id;
-      else inbound = id;
-    }
-    if (inbound && outbound) exits.push({ x: n.x, y: n.y, inbound, outbound });
-  }
-  return exits;
-}
-
 // ---------------------------------------------------------------- lane geometry
 
 const laneCache = new WeakMap<RoadNetwork, Map<string, { x: number; y: number }[]>>();
@@ -237,7 +264,7 @@ function oppositeLane(network: RoadNetwork, laneId: string): string | undefined 
 
 // ---------------------------------------------------------------- routing
 
-interface RouteCost { avoidX?: number; avoidY?: number; police: boolean; blocked: ReadonlySet<string> }
+interface RouteCost { requireClear?: boolean; avoidX?: number; avoidY?: number; police: boolean; state: TrafficState }
 
 /** Cheapest lane sequence from `start` by Dijkstra over lane links; costs are seconds plus penalties. */
 function routeFrom(network: RoadNetwork, start: string, cost: RouteCost): { dist: Map<string, number>; prev: Map<string, string> } {
@@ -265,12 +292,15 @@ function routeFrom(network: RoadNetwork, start: string, cost: RouteCost): { dist
 }
 
 function laneCost(network: RoadNetwork, from: Lane, lane: Lane, cost: RouteCost): number {
-  const pts = lanePoints(network, lane.id), length = (pts.length - 1) * POINT_STEP;
   const cls = laneClass(network, lane);
+  if (cost.state.closed.has(lane.id) || (cost.requireClear && cost.state.laneBlocked.has(lane.id))) return Infinity;
+  if (!cost.police && (cls === 'driveway' || from.segmentId === lane.segmentId)) return Infinity;
+  const pts = lanePoints(network, lane.id), length = (pts.length - 1) * POINT_STEP;
   let c = length / (cost.police ? POLICE_CRUISE : CRUISE[cls]);
   if (cls === 'driveway') c += cost.police ? 2 : 60;
   if (from.segmentId === lane.segmentId) c += cost.police ? 3 : 25;
-  if (cost.blocked.has(lane.id)) c += cost.police ? 8 : 120;
+  if (cost.state.laneBlocked.has(lane.id)) c += cost.police ? 8 : 60;
+  if (!cost.police) c += cost.state.congestion.get(lane.id) ?? 0;
   if (cost.avoidX !== undefined && cost.avoidY !== undefined) {
     const near = pts.some(p => Math.hypot(p.x - cost.avoidX!, p.y - cost.avoidY!) < 7);
     if (near) c += 150;
@@ -317,13 +347,76 @@ function heapPop(h: [number, string][]): [number, string] {
   return top;
 }
 
+/** Admission needs an entirely clear trip. Recovery may negotiate a soft
+ * obstruction or return to the originating gateway. Cache these separately.
+ * An empty cut is a topological failure. Otherwise any new route must cross
+ * the old search frontier, so unrelated changes needn't invalidate the miss. */
+function canSearch(network: RoadNetwork, state: TrafficState, lane: string, recoveryId?: number): boolean {
+  if (!indexNetwork(network).laneById.has(lane)) {
+    recordFailure(state, lane, 'invalid', [], recoveryId);
+    return false;
+  }
+  const key = recoveryId === undefined ? lane : 'r:' + lane;
+  const cut = state.cuts.get(key);
+  if (!cut) return true;
+  const blocked = recoveryId === undefined ? state.laneBlocked : state.closed;
+  if (cut.every(id => blocked.has(id))) {
+    state.stats.skippedRetries++;
+    return false;
+  }
+  state.cuts.delete(key);
+  return true;
+}
+
+function recordFailure(state: TrafficState, lane: string, reason: RouteFailure, cut: string[], recoveryId?: number): void {
+  const stats = state.stats;
+  stats.failedRoutes++;
+  if (recoveryId === undefined) stats.failedAdmissions++;
+  else stats.failedRecoveries++;
+  stats.failures[reason]++;
+  if (stats.examples.length < 8) stats.examples.push({ time: state.time, lane, reason, recoveryId, cut: cut.slice(0, 6) });
+}
+
+function noRoute(network: RoadNetwork, state: TrafficState, lane: string, dist: Map<string, number>, recoveryId?: number): void {
+  const admit = recoveryId === undefined;
+  const reach = publicReach(network, lane);
+  const possible = state.exits.filter(e => reach.has(e.outbound));
+  const cut = new Set<string>();
+  let reason: RouteFailure;
+  if (!possible.some(e => !admit || e.inbound !== lane)) {
+    const reverse = oppositeLane(network, lane);
+    const back = reverse && publicReach(network, reverse);
+    reason = possible.length ? 'returnOnly' : back && state.exits.some(e => back.has(e.outbound)) ? 'deadEnd' : 'disconnected';
+  } else {
+    const idx = indexNetwork(network);
+    const blocked = admit ? state.laneBlocked : state.closed;
+    for (const id of dist.keys()) {
+      const from = idx.laneById.get(id)!;
+      for (const nextId of from.next) {
+        const next = idx.laneById.get(nextId);
+        if (next && blocked.has(nextId) && !dist.has(nextId) && next.segmentId !== from.segmentId
+          && laneClass(network, next) !== 'driveway') cut.add(nextId);
+      }
+    }
+    reason = !cut.size ? 'unexpected' : [...cut].every(id => state.closed.has(id)) ? 'bridge' : 'blocked';
+  }
+  if (reason !== 'unexpected') state.cuts.set(admit ? lane : 'r:' + lane, [...cut]);
+  recordFailure(state, lane, reason, [...cut], recoveryId);
+}
+
 /** Replace the agent's route from its current lane, keeping the points still ahead on that lane. */
 function replan(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, startLane?: string): void {
   const network = town.network;
-  const current = startLane ?? a.lanes[a.path[a.pathIndex]?.lane ?? 0] ?? a.exitLane;
+  const at = a.path[a.pathIndex]?.lane ?? 0;
+  const current = startLane ?? a.lanes[at] ?? a.exitLane;
+  if (a.role === 'civilian' && !canSearch(network, state, current, v.id)) {
+    if (startLane) setPath(network, v, a, [current], true);
+    return;
+  }
+  if (a.role === 'civilian') state.searchTick = state.tick;
   const aware = state.time - a.sawAt < MEMORY;
   const cost: RouteCost = {
-    police: a.role === 'police', blocked: state.laneBlocked,
+    police: a.role === 'police', state,
     ...(a.role === 'civilian' && aware ? { avoidX: a.sawX, avoidY: a.sawY } : {}),
   };
   const { dist, prev } = routeFrom(network, current, cost);
@@ -335,9 +428,18 @@ function replan(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgen
       const d = (dist.get(e.outbound) ?? Infinity) + (e.outbound === a.exitLane ? 0 : 45);
       if (d < best) { best = d; target = e.outbound; }
     }
-    if (target) a.exitLane = target;
+    if (!target) {
+      noRoute(network, state, current, dist, v.id);
+      // Retain the old path toward the obstacle, where the local driver can turn around.
+      if (!startLane) return;
+    } else a.exitLane = target;
   }
   const lanes = target ? unwind(prev, current, target) : [current];
+  if (a.role === 'civilian' && target && a.path.length) {
+    const changed = a.lanes.length - at !== lanes.length || lanes.some((id, i) => a.lanes[at + i] !== id);
+    if (!changed && !startLane) return;
+    if (changed) state.stats.reroutes++;
+  }
   setPath(network, v, a, lanes, startLane !== undefined);
 }
 
@@ -375,7 +477,7 @@ function setPath(network: RoadNetwork, v: VehicleState, a: TrafficAgent, lanes: 
     const pad = lane && seg ? clamp(seg.width * 0.5 - Math.abs(lane.offset) - hw - 0.05, 0, KERB_PAD) * Math.sign(lane.offset) * lane.dir : 0;
     // Lanes meet at the middle of a junction, which makes every turn a hook. Leaving out the last
     // stretch in and the first stretch out turns it into a corner a car can follow without swinging wide.
-    const trim = pts.length > CORNER_TRIM * 4;
+    const trim = pts.length > CORNER_TRIM * 2 + 1;
     const from = trim && li > 0 && turnsOnto(network, lanes[li - 1]!, id) ? CORNER_TRIM : 0;
     const to = trim && li < lanes.length - 1 && turnsOnto(network, id, lanes[li + 1]!) ? pts.length - CORNER_TRIM : pts.length;
     for (let i = from; i < to; i++) {
@@ -393,16 +495,24 @@ function setPath(network: RoadNetwork, v: VehicleState, a: TrafficAgent, lanes: 
     if (!fresh && dx * f + dy * g < -0.5) continue;
     if (d < bestD) { bestD = d; best = i; }
   }
+  // A late detour can trim the end of the approach behind a driver already
+  // turning. Resume at that corner, never at the origin of the whole lane.
+  if (!Number.isFinite(bestD) && a.role === 'civilian') {
+    const next = path.findIndex(p => p.lane > 0);
+    if (next > 0) best = next - 1;
+  }
   a.pathIndex = best;
 }
 
 // ---------------------------------------------------------------- spawning
 
-const CIVILIAN_MIX: readonly [string, number][] = [['car', 45], ['hatchback', 20], ['pickup', 20], ['panel-van', 10], ['box-truck', 5]];
+const CIVILIAN_MIX: readonly [string, number][] = [['car', 39], ['hatchback', 17], ['pickup', 29], ['panel-van', 11], ['box-truck', 4]];
+const CITY_MIX: readonly [string, number][] = [['car', 39], ['hatchback', 25], ['pickup', 14], ['panel-van', 15], ['box-truck', 5], ['bus', 2]];
+const FINISHES = [0x9e4242, 0xd8d0bb, 0x325570, 0x497467, 0x625a60, 0xd99738, 0x363943, 0xa2afbb];
 
 function pickCivilian(state: TrafficState): string {
-  const mix = state.config.city ? [...CIVILIAN_MIX, ['bus', 6] as [string, number]] : CIVILIAN_MIX;
-  let roll = state.rng.next() * mix.reduce((n, [, w]) => n + w, 0);
+  const mix = state.config.city ? CITY_MIX : CIVILIAN_MIX;
+  let roll = state.rng.next() * 100;
   for (const [id, w] of mix) if ((roll -= w) <= 0) return id;
   return 'car';
 }
@@ -430,17 +540,45 @@ function spotClear(town: Town, x: number, y: number, radius: number, onLane = fa
   return !town.vehicles.some(v => !(onLane && onDriveway(v)) && Math.hypot(v.x - x, v.y - y) < radius);
 }
 
+/** Pick among reachable, clear destinations only. Avoiding trivial returns at entry and
+ * precomputing the route here saves the old second whole-network search after each spawn. */
+function trip(network: RoadNetwork, state: TrafficState, lane: string): string[] | undefined {
+  if (state.laneBlocked.has(lane)) { state.stats.blockedOrigins++; return; }
+  if (!canSearch(network, state, lane)) return;
+  const { dist, prev } = routeFrom(network, lane, { police: false, state, requireClear: true });
+  const options = state.exits.filter(e => e.inbound !== lane && dist.has(e.outbound));
+  if (!options.length) { noRoute(network, state, lane, dist); return; }
+  const exit = state.rng.pick(options);
+  return unwind(prev, lane, exit.outbound);
+}
+
 /** Place a vehicle on a lane at point `at`, heading along it. */
 function placeOnLane(town: Town, state: TrafficState, id: string, role: TrafficRole, laneId: string, at: number): VehicleState | null {
   const pts = lanePoints(town.network, laneId);
   if (pts.length < 3) return null;
   const i = clamp(at, 0, pts.length - 2), p = pts[i]!, q = pts[i + 1]!;
-  if (!spotClear(town, p.x, p.y, 4, true)) return null;
+  const radius = vehicleDefinition(id).length * 0.5;
+  if (!spotClear(town, p.x, p.y, Math.max(4.6, radius + 2.8), true)
+      || state.barriers.some(o => !o.prop?.broken && boxDistance(o, p.x, p.y) < 0.8)) return null;
+  const route = role === 'civilian' ? trip(town.network, state, laneId) : undefined;
+  if (role === 'civilian' && !route) return null;
   const heading = Math.atan2(q.y - p.y, q.x - p.x);
+  // Leave room for the opposing vehicle on both the entry and its continuation.
+  // A pickup and van can wedge nose to nose even on a straight 2.8-unit road.
+  if (route && vehicleDefinition(id).width > 1.2) {
+    const idx = indexNetwork(town.network);
+    let narrowest = Infinity;
+    for (const l of route) {
+      const segment = idx.segmentById.get(idx.laneById.get(l)!.segmentId)!;
+      narrowest = Math.min(narrowest, segment.width);
+    }
+    if (narrowest < 3.2) id = 'car';
+    else if ((id === 'bus' && narrowest < 4.5) || (id === 'box-truck' && narrowest < 3.5)) id = 'panel-van';
+  }
   const v = createVehicle(id, p.x, p.y, heading, state.rng.int(0, 1));
   const lane = indexNetwork(town.network).laneById.get(laneId)!;
   const cruise = role === 'police' ? POLICE_CRUISE : CRUISE[laneClass(town.network, lane)] * state.rng.range(0.9, 1.1);
-  const exit = role === 'civilian' ? state.rng.pick(state.exits).outbound : laneId;
+  const exit = route?.at(-1) ?? laneId;
   const a = newAgent(role, exit, cruise);
   v.traffic = a;
   v.autonomous = true;
@@ -455,8 +593,10 @@ function placeOnLane(town: Town, state: TrafficState, id: string, role: TrafficR
     if (unitOf(v).flanks) a.flank = FLANKS[v.id % FLANKS.length]!;
   }
   town.vehicles.push(v);
-  replan(town, state, v, a, laneId);
-  a.pathIndex = Math.max(a.pathIndex, i);
+  if (route) {
+    if (id !== 'bus' && state.rng.chance(0.4)) a.paint = state.rng.pick(FINISHES);
+    setPath(town.network, v, a, route, true);
+  } else replan(town, state, v, a, laneId);
   return v;
 }
 
@@ -475,10 +615,7 @@ function spawnAtEdge(town: Town, state: TrafficState, dozer: Dozer, role: Traffi
     const v = placeOnLane(town, state, ordered ?? (role === 'police' ? pickUnit(state) : pickCivilian(state)), role, e.inbound, 2);
     if (v) {
       if (ordered) state.ordered.shift();
-      if (role === 'civilian') {
-        const others = state.exits.filter(o => o !== e);
-        if (others.length) { v.traffic!.exitLane = state.rng.pick(others).outbound; replan(town, state, v, v.traffic!); }
-      }
+      if (role === 'civilian') state.stats.entries++;
       return v;
     }
   }
@@ -487,13 +624,14 @@ function spawnAtEdge(town: Town, state: TrafficState, dozer: Dozer, role: Traffi
 
 /** Start with some cars already on public lanes, clear of the dozer's spawn. */
 function seedTraffic(town: Town, state: TrafficState): void {
-  const idx = indexNetwork(town.network);
   const lanes = town.network.lanes.filter(l => laneClass(town.network, l) !== 'driveway' && lanePoints(town.network, l.id).length > 6);
-  const want = Math.round(state.config.civilians * 0.6);
+  // Reserve storage for turning and through movements. Only count usable public roads.
+  const space = lanes.reduce((n, l) => n + Math.max(0, lanePoints(town.network, l.id).length - 5), 0);
+  const want = Math.min(Math.round(state.config.civilians * 0.6), Math.floor(space / 6));
   for (let tries = 0; tries < want * 6 && civilians(town) < want && lanes.length; tries++) {
     const lane = state.rng.pick(lanes), pts = lanePoints(town.network, lane.id);
-    const at = state.rng.int(1, pts.length - 3), p = pts[at]!;
-    if (Math.hypot(p.x - town.spawnX, p.y - town.spawnY) < 14 || !idx.laneById.has(lane.id)) continue;
+    const at = state.rng.int(3, pts.length - 4), p = pts[at]!;
+    if (Math.hypot(p.x - town.spawnX, p.y - town.spawnY) < 14) continue;
     placeOnLane(town, state, pickCivilian(state), 'civilian', lane.id, at);
   }
 }
@@ -509,7 +647,10 @@ function stepSpawns(town: Town, state: TrafficState, dozer: Dozer, dt: number): 
   state.spawnT -= dt;
   if (state.spawnT <= 0) {
     state.spawnT = (26 / Math.max(1, state.config.civilians)) * state.rng.range(0.6, 1.4);
-    if (civilians(town) < state.config.civilians) spawnAtEdge(town, state, dozer, 'civilian');
+    const count = civilians(town);
+    // Stop feeding a standstill. Re-evaluate as soon as the entrance or queues drain.
+    if (count < state.config.civilians && (count < 6 || town.vehicles.filter(v => isAgent(v, 'civilian') && v.traffic!.stuckT > 3).length * 2 < count))
+      spawnAtEdge(town, state, dozer, 'civilian');
   }
   if (state.policeQueued > 0 && spawnAtEdge(town, state, dozer, 'police')) state.policeQueued--;
 }
@@ -562,7 +703,8 @@ function segmentHitsBox(x0: number, y0: number, x1: number, y1: number, box: { x
 
 // ---------------------------------------------------------------- driving
 
-interface Obstacle { x: number; y: number; heading: number; hl: number; hw: number; vx: number; vy: number; speed: number; key: string; agent?: TrafficAgent; dozer?: boolean }
+interface RoadSample extends Point { lane: string; revision: number; height: number }
+interface Obstacle { prop?: Town['props'][number]; x: number; y: number; heading: number; hl: number; hw: number; vx: number; vy: number; speed: number; key: string; agent?: TrafficAgent; dozer?: boolean }
 
 interface Obstacles {
   all: Obstacle[];
@@ -573,12 +715,12 @@ interface Obstacles {
   near: Obstacle[];
 }
 
-function obstacles(town: Town, dozer: Dozer, roadProps: readonly Town['props'][number][]): Obstacles {
+function obstacles(town: Town, dozer: Dozer, state: TrafficState): Obstacles {
   const live = new Set<number>();
   const out: Obstacle[] = town.vehicles.map(v => {
     if (v.status === 'operational') live.add(v.id);
     const d = vehicleDefinition(v.definitionId);
-    return { x: v.x, y: v.y, heading: v.heading, hl: d.length * v.scale * 0.5, hw: d.width * v.scale * 0.5, vx: v.vx, vy: v.vy, speed: Math.hypot(v.vx, v.vy), key: `v${v.id}`, agent: v.traffic && v.status === 'operational' ? v.traffic : undefined };
+    return { x: v.x, y: v.y, heading: v.heading, hl: d.length * v.scale * 0.5, hw: d.width * v.scale * 0.5, vx: v.vx, vy: v.vy, speed: Math.hypot(v.vx, v.vy), key: `v${v.id}`, agent: v.traffic && v.status === 'operational' && !v.traffic.braced ? v.traffic : undefined };
   });
   // The dozer's box runs from its tail to the blade edge and is as wide as the blade.
   const front = DOZER.bladeReach + DOZER.bladeDepth, mid = (front - DOZER.length * 0.5) * 0.5;
@@ -588,7 +730,7 @@ function obstacles(town: Town, dozer: Dozer, roadProps: readonly Town['props'][n
   out.push(blade);
   // A dozer on the move also blocks the spot it is about to reach.
   if (body.speed > 2) out.push({ x: bx + dozer.vx * DOZER_LEAD, y: by + dozer.vy * DOZER_LEAD, ...body });
-  for (const p of roadProps) if (!p.broken) out.push({ x: p.x + p.w / 2, y: p.y + p.d / 2, heading: 0, hl: p.w / 2, hw: p.d / 2, vx: 0, vy: 0, speed: 0, key: `p${p.id}` });
+  for (const o of state.barriers) if (!o.prop?.broken) out.push(o);
   // Keep the linear walk for small populations. Large fleets index centres,
   // the same points tested by pathGap, once per decision step.
   const grid = out.length >= 96 ? new SpatialHash<number>(16) : undefined;
@@ -610,7 +752,7 @@ function nearbyObstacles(obs: Obstacles, v: VehicleState, radius: number, skip: 
   const n = grid ? indices.length : all.length;
   for (let i = 0; i < n; i++) {
     const o = all[grid ? indices[i]! : i]!, dx = o.x - v.x, dy = o.y - v.y;
-    if (Math.abs(dx) < radius && Math.abs(dy) < radius && o.key !== self && o.key !== skip && Math.hypot(dx, dy) < radius) near.push(o);
+    if (Math.abs(dx) < radius && Math.abs(dy) < radius && o.key !== self && o.key !== skip && dx * dx + dy * dy < radius * radius) near.push(o);
   }
   return near;
 }
@@ -619,7 +761,8 @@ function nearbyObstacles(obs: Obstacles, v: VehicleState, radius: number, skip: 
 function boxDistance(o: Obstacle, x: number, y: number): number {
   const dx = x - o.x, dy = y - o.y, c = Math.cos(o.heading), s = Math.sin(o.heading);
   const a = Math.abs(dx * c + dy * s) - o.hl, b = Math.abs(-dx * s + dy * c) - o.hw;
-  return Math.hypot(Math.max(0, a), Math.max(0, b)) + Math.min(0, Math.max(a, b));
+  if (a <= 0 || b <= 0) return Math.max(a, b);
+  return Math.sqrt(a * a + b * b);
 }
 
 /**
@@ -636,7 +779,7 @@ function pathGap(v: VehicleState, a: TrafficAgent, obs: Obstacles, reach: number
   const p0 = a.path[Math.max(0, a.pathIndex - 1)], p1 = a.path[a.pathIndex];
   let px = v.x, py = v.y, ex = 0, ey = 0;
   if (p0 && p1 && p0 !== p1) {
-    const dx = p1.x - p0.x, dy = p1.y - p0.y, t = ((v.x - p0.x) * dx + (v.y - p0.y) * dy) / (dx * dx + dy * dy);
+    const dx = p1.x - p0.x, dy = p1.y - p0.y, t = ((v.x - p0.x) * dx + (v.y - p0.y) * dy) / (dx * dx + dy * dy || 1);
     px = p0.x + dx * t; py = p0.y + dy * t;
     ex = v.x - px; ey = v.y - py;
     const e = Math.hypot(ex, ey);
@@ -669,12 +812,15 @@ function pathGap(v: VehicleState, a: TrafficAgent, obs: Obstacles, reach: number
 function pursue(v: VehicleState, a: TrafficAgent, speed: number): { steer: number; turnAhead: number; askew: number } {
   const d = vehicleDefinition(v.definitionId), wb = d.drive.wheelbase * v.scale;
   const f = Math.cos(v.heading), g = Math.sin(v.heading);
+  // A glancing impact or a tight turn may put the next point behind the bumper.
+  // Never skip the rest of a route merely because the driver is facing away.
   while (a.pathIndex < a.path.length - 1) {
     const p = a.path[a.pathIndex]!, dx = p.x - v.x, dy = p.y - v.y;
-    if (Math.hypot(dx, dy) < 1 || dx * f + dy * g < 0) a.pathIndex++;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 1 || (d2 < 9 && dx * f + dy * g < 0)) a.pathIndex++;
     else break;
   }
-  const look = clamp(Math.abs(speed) * 0.42 + 1.6, 1.8, 5.5);
+  const look = clamp(Math.abs(speed) * 0.3 + 1.4, 1.8, 4.2);
   let target = a.path[a.path.length - 1]!;
   for (let i = a.pathIndex; i < a.path.length; i++) {
     if (Math.hypot(a.path[i]!.x - v.x, a.path[i]!.y - v.y) >= look) { target = a.path[i]!; break; }
@@ -712,12 +858,21 @@ function onRoad(town: Town, x: number, y: number): boolean {
 
 const clusterCache = new WeakMap<RoadNetwork, Map<string, string>>();
 
+/** A driveway cuts the host lane for access, but has no civilian through movement to reserve. */
+function publicJunction(network: RoadNetwork, node: RoadNetwork['nodes'][number]): boolean {
+  if (node.segmentIds.length < 3) return false;
+  const idx = indexNetwork(network);
+  let n = 0;
+  for (const id of node.segmentIds) if (idx.segmentById.get(id)?.roadClass !== 'driveway' && ++n >= 3) return true;
+  return false;
+}
+
 /** Junction nodes within a few units of each other share one reservation, keyed by the first node id. */
 function junctionCluster(network: RoadNetwork, nodeId: string): string {
   let map = clusterCache.get(network);
   if (!map) {
     map = new Map();
-    const junctions = network.nodes.filter(n => n.segmentIds.length >= 3);
+    const junctions = network.nodes.filter(n => publicJunction(network, n));
     for (const n of junctions) {
       if (map.has(n.id)) continue;
       const stack = [n];
@@ -736,7 +891,7 @@ function junctionCluster(network: RoadNetwork, nodeId: string): string {
   return map.get(nodeId) ?? nodeId;
 }
 
-interface Junction { id: string; x: number; y: number; along: number; radius: number; from: string; line: Point[] }
+interface Junction extends Movement { bend: boolean; id: string; x: number; y: number; along: number; radius: number; approach: string; departure: string }
 
 /** Shortest distance between two line segments; zero when they cross. */
 function segmentGap(a: Point, b: Point, c: Point, d: Point): number {
@@ -764,24 +919,73 @@ function junctionRadius(network: RoadNetwork, node: RoadNetwork['nodes'][number]
   return Math.max(...node.segmentIds.map(id => idx.segmentById.get(id)?.width ?? 3)) * 0.5 + 0.6;
 }
 
-/** The junctions (three or more roads meeting) the route crosses within `reach` along the path, nearest first. */
-function junctionsAhead(town: Town, v: VehicleState, a: TrafficAgent, reach: number): Junction[] {
-  const idx = indexNetwork(town.network), out: Junction[] = [];
-  let walked = 0, px = v.x, py = v.y;
-  for (let i = a.pathIndex; i < a.path.length && walked < reach; i++) {
-    const p = a.path[i]!;
-    walked += Math.hypot(p.x - px, p.y - py);
-    px = p.x; py = p.y;
+// Immutable path identity changes on replan. Locate crossings and measure arc lengths
+// once, leaving only one distance to update per approach on the hot path.
+const crossingCache = new WeakMap<TrafficAgent['path'], {
+  lengths: Float64Array; crossings: { index: number; distance: number; junction: Junction }[];
+}>();
+
+function routeCrossings(town: Town, v: VehicleState, a: TrafficAgent) {
+  const shape = vehicleDefinition(v.definitionId);
+  const sweep = Math.hypot(shape.length, shape.width) * 0.5 * v.scale;
+  const idx = indexNetwork(town.network);
+  const lengths = new Float64Array(a.path.length);
+  const crossings: { index: number; distance: number; junction: Junction }[] = [];
+  for (let i = 0; i < a.path.length; i++) {
+    const p = a.path[i]!, prev = a.path[i - 1];
+    if (prev) lengths[i] = lengths[i - 1]! + Math.hypot(p.x - prev.x, p.y - prev.y);
     const next = a.path[i + 1];
     if (!next || next.lane === p.lane) continue;
     const lane = idx.laneById.get(a.lanes[p.lane]!), seg = lane && idx.segmentById.get(lane.segmentId);
     const node = seg && idx.nodeById.get(lane!.dir === 1 ? seg.endId : seg.startId);
-    if (!node || node.segmentIds.length < 3) continue;
+    if (!node) continue;
+    // A tight, two-arm street corner also needs one turning vehicle at a time.
+    const bend = !publicJunction(town.network, node);
+    const departure = a.lanes[next.lane]!, turn = turnsOnto(town.network, lane!.id, departure);
+    if (bend && !turn) continue;
     // The line driven across: a couple of points back down the lane in, the lane ends, and a couple of points up the lane out.
     const line = [a.path[Math.max(0, i - 2)]!, p, next, a.path[Math.min(a.path.length - 1, i + 3)]!];
-    out.push({ id: junctionCluster(town.network, node.id), x: node.x, y: node.y, along: walked + Math.hypot(node.x - p.x, node.y - p.y), radius: junctionRadius(town.network, node), from: seg!.id, line });
+    crossings.push({ index: i, distance: lengths[i]! + Math.hypot(node.x - p.x, node.y - p.y),
+      junction: { bend, id: junctionCluster(town.network, node.id), x: node.x, y: node.y, along: 0,
+        radius: junctionRadius(town.network, node), from: seg!.id, approach: lane!.id,
+        departure, line, sweep: turn ? sweep : 0 } });
+  }
+  const plan = { lengths, crossings };
+  crossingCache.set(a.path, plan);
+  return plan;
+}
+
+function junctionsAhead(town: Town, v: VehicleState, a: TrafficAgent, reach: number): Junction[] {
+  const { crossings, lengths } = crossingCache.get(a.path) ?? routeCrossings(town, v, a);
+  const out: Junction[] = [], p = a.path[a.pathIndex]!;
+  const at = lengths[a.pathIndex]! - Math.hypot(p.x - v.x, p.y - v.y);
+  for (const c of crossings) {
+    if (c.index < a.pathIndex) continue;
+    if (lengths[c.index]! - at >= reach) break;
+    c.junction.along = c.distance - at;
+    out.push(c.junction);
   }
   return out;
+}
+
+function turnsAcrossCentre(line: Point[]): boolean {
+  const [a, b, c, d] = line;
+  return (b!.x - a!.x) * (d!.y - c!.y) > (b!.y - a!.y) * (d!.x - c!.x);
+}
+
+/** Opposing turning cars rotate their corners into the space between their
+ * centre lines. Reserve the turning envelopes, using the half-diagonal of each
+ * body. Through lanes and turns around opposite kerbs can still run together. */
+function pathsConflict(a: Movement, b: Movement): boolean {
+  let gap = LINE_GAP;
+  if (a.sweep && b.sweep) {
+    const p = a.line, q = b.line;
+    const dot = (p[1]!.x - p[0]!.x) * (q[1]!.x - q[0]!.x) + (p[1]!.y - p[0]!.y) * (q[1]!.y - q[0]!.y);
+    // Only turn pairs crossing the road centre need the extra clearance.
+    // Kerb turns on narrow streets can otherwise keep each other queued.
+    if (dot < 0 && turnsAcrossCentre(p) && turnsAcrossCentre(q)) gap = Math.max(gap, a.sweep + b.sweep);
+  }
+  return linesCross(a.line, b.line, gap);
 }
 
 /**
@@ -790,30 +994,42 @@ function junctionsAhead(town: Town, v: VehicleState, a: TrafficAgent, reach: num
  */
 function flowsTogether(h: JunctionHold, j: Junction, now: number): boolean {
   if (h.from === j.from) return now - h.since < PLATOON;
-  return !linesCross(h.line, j.line);
+  return !j.bend && !pathsConflict(h, j);
 }
 
-/** Nothing crossing this car's line holds the junction or stands in it. */
-function junctionFree(town: Town, state: TrafficState, v: VehicleState, j: Junction, obs: Obstacles): boolean {
+/** First reason a ready driver is denied access to a crossing. */
+function junctionConflict(town: Town, state: TrafficState, v: VehicleState, j: Junction, obs: Obstacles): WaitConflict | undefined {
+  // Give the longest waiting ready approach its turn once conflicting reservations clear.
+  // Don't serialize parallel lanes or let a blocked downstream approach hold up the street.
+  const order = state.queues.get(v.id)?.since ?? state.time;
+  for (const [id, q] of state.queues) {
+    if (q.node.id !== j.id || q.node.from === j.from || q.since >= order || state.time - q.since < 1) continue;
+    // Both directions at a tight bend share a single reservation even
+    // when the two lines are separate. Apply the same rule to the queue
+    // so a newer approach cannot keep taking the older driver's turn.
+    if (j.bend || pathsConflict(j, q.node)) return { reason: 'priority', blocker: `v${id}` };
+  }
   const live = (state.junctions.get(j.id) ?? []).filter(h => h.id !== v.id && state.time - h.at < 10 && obs.live.has(h.id));
-  if (!live.every(h => flowsTogether(h, j, state.time))) return false;
+  for (const h of live) if (!flowsTogether(h, j, state.time)) return { reason: 'reservation', blocker: `v${h.id}` };
   // Someone standing in the junction with no matching claim closes only the lines that run over them.
-  return !town.vehicles.some(o => o !== v && o.traffic && o.status === 'operational' && Math.hypot(o.x - j.x, o.y - j.y) < j.radius &&
+  const occupant = town.vehicles.find(o => o !== v && o.traffic && o.status === 'operational' && Math.hypot(o.x - j.x, o.y - j.y) < j.radius &&
     !live.some(h => h.id === o.id && flowsTogether(h, j, state.time)) && linesCross([o, o], j.line, STANDING_GAP));
+  if (occupant) return { reason: 'occupied', blocker: `v${occupant.id}` };
 }
 /**
  * Take the coming junction when nothing crossing it is in the way and there is room to drive
  * clear of it; otherwise the speed that stops short of it. Junctions too close together to stop
  * between are taken as one, so nobody waits inside a junction for the next.
  */
-function yieldAtJunction(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: Obstacles, speed: number, skip: string): number {
+function yieldAtJunction(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: Obstacles, speed: number, skip: string, dt: number): number {
   const half = vehicleDefinition(v.definitionId).length * v.scale * 0.5;
-  const reach = 6 + Math.max(0, speed) * speed / 18 + half;
+  const reach = 6.5 + Math.max(0, speed) * speed / 18 + half;
   const ahead = junctionsAhead(town, v, a, reach + 16);
+  if (!ahead.length && !state.junctions.size) return Infinity;
   const mine = (id: string) => !!state.junctions.get(id)?.some(h => h.id === v.id);
   // Stopped short of the next junction: give it up so cross traffic is not held for nothing.
   const waiting = a.stuckT > 0.4 && !!ahead[0] && ahead[0].along > ahead[0].radius + half + 0.5;
-  releaseJunctions(town, state, v, half, new Set(waiting ? [] : ahead.map(j => j.id)));
+  releaseJunctions(town, state, v, half, waiting ? [] : ahead);
   const k = ahead.findIndex(j => !mine(j.id));
   const first = ahead[k];
   if (!first || first.along > reach) return Infinity;
@@ -824,30 +1040,61 @@ function yieldAtJunction(town: Town, state: TrafficState, v: VehicleState, a: Tr
     chain.push(next);
   }
   const need = chain.filter((j, i) => !mine(j.id) && chain.findIndex(q => q.id === j.id) === i);
-  let open = need.every(j => junctionFree(town, state, v, j, obs));
-  if (open) {
-    // Don't block the box: something stopped beyond has to leave room to pull clear of the last junction.
-    const last = chain[chain.length - 1]!, room = last.along + last.radius + half + 0.3;
-    const beyond = pathGap(v, a, obs, room, a.swerve, skip);
-    // Only a queue is worth waiting out; a wreck or the dozer past the junction is dealt with once there.
-    open = !beyond.blocker?.agent || beyond.gap >= room || beyond.blocker.speed > 1.5;
+  const last = chain[chain.length - 1]!, room = last.along + last.radius + half + 0.3;
+  const beyond = pathGap(v, a, obs, room, a.swerve, skip);
+  // Reserve only if we fit beyond the box. A stopped vehicle or an impassable
+  // span can't promise storage. A lead car already clearing the junction can.
+  const ready = !beyond.blocker || beyond.gap >= room || beyond.blocker.speed > 1.5;
+  let denied: WaitConflict | undefined;
+  if (!ready) denied = { reason: beyond.blocker!.agent ? 'queue' : 'obstruction', blocker: beyond.blocker!.key };
+  else for (const j of need) {
+    denied = junctionConflict(town, state, v, j, obs);
+    if (denied) break;
   }
-  if (!open) return Math.sqrt(2 * 9 * Math.max(0, first.along - first.radius - half - 1));
+  if (denied) {
+    const limit = Math.sqrt(2 * 9 * Math.max(0, first.along - first.radius - half - 1.4));
+    if (limit < 0.5 && Math.abs(speed) < 0.5) {
+      state.onWait?.({ id: v.id, node: first.id, approach: first.approach, departure: first.departure,
+        gap: beyond.gap, required: room, reason: denied.reason, blocker: denied.blocker });
+      const stats = state.stats;
+      if (a.waitingAt !== first.id) { stats.waits++; a.junctionWait = 0; }
+      a.waitingAt = first.id;
+      a.junctionWait = (a.junctionWait ?? 0) + dt;
+      stats.waiting++;
+      stats.waitSeconds += dt;
+      stats.maxWait = Math.max(stats.maxWait, a.junctionWait);
+      stats.junctionSeconds[first.id] = (stats.junctionSeconds[first.id] ?? 0) + dt;
+      if (!ready && beyond.blocker && !beyond.blocker.agent && a.junctionWait > 6 && state.time - a.turnAt > 12) {
+        a.sawX = beyond.blocker.x; a.sawY = beyond.blocker.y; a.sawAt = state.time;
+        startTurn(state, v, a);
+      }
+      if (ready) {
+        const q = state.queues.get(v.id);
+        if (q?.node === first) q.tick = state.tick;
+        else state.queues.set(v.id, { node: first, since: state.time, tick: state.tick });
+      }
+    }
+    return limit;
+  }
+  state.queues.delete(v.id);
+  a.waitingAt = undefined;
   for (const j of need) {
     const holds = state.junctions.get(j.id) ?? [];
     // A follower inherits the platoon's start, so a long stream still yields to the side road.
     const since = holds.reduce((t, h) => h.from === j.from ? Math.min(t, h.since) : t, state.time);
-    holds.push({ id: v.id, at: state.time, since, from: j.from, line: j.line });
+    holds.push({ id: v.id, at: state.time, since, from: j.from, line: j.line, sweep: j.sweep });
     state.junctions.set(j.id, holds);
   }
   return Infinity;
 }
 
 /** Let go of any junction this car holds once it is out of the box and not headed back into it. */
-function releaseJunctions(town: Town, state: TrafficState, v: VehicleState, half: number, keep: ReadonlySet<string>): void {
+function releaseJunctions(town: Town, state: TrafficState, v: VehicleState, half: number, keep: Junction[]): void {
   for (const [id, holds] of state.junctions) {
-    if (keep.has(id) || !holds.some(h => h.id === v.id)) continue;
-    const inside = town.network.nodes.some(n => n.segmentIds.length >= 3 && junctionCluster(town.network, n.id) === id &&
+    const claim = holds.find(h => h.id === v.id);
+    // Rerouting may retain the same junction but request a completely different turn.
+    if (!claim || keep.some(j => j.id === id && j.line === claim.line)) continue;
+    const inside = town.network.nodes.some(n => (n.id === id || (n.segmentIds.length >= 3 && junctionCluster(town.network, n.id) === id)) &&
       Math.hypot(n.x - v.x, n.y - v.y) < junctionRadius(town.network, n) + half + 0.3);
     if (inside) continue;
     const rest = holds.filter(h => h.id !== v.id);
@@ -926,11 +1173,11 @@ function handleBlocker(town: Town, state: TrafficState, v: VehicleState, a: Traf
     return true;
   }
   // Stopped traffic is waited out unless it has plainly broken down; only wrecks, props and the dozer turn a car back.
-  const still = blocker.agent ? blocker.agent.stuckT > 8 : blocker.speed < 1.2;
+  const still = !blocker.agent && blocker.speed < 1.2;
   if (!still || Math.abs(speedNow) > 0.8) { a.waitT = 0; return false; }
   a.waitT += dt;
   if (a.waitT < (blocker.dozer ? 0.6 : 1.2)) return false;
-  const way = passOffset(town, v, blocker, obs);
+  const way = blocker.key.startsWith('span:') ? undefined : passOffset(town, v, blocker, obs);
   if (way) {
     a.pass = way.offset; a.passKey = blocker.key; a.passX = blocker.x; a.passY = blocker.y; a.passR = way.reach;
     a.waitT = 0; a.stuckT = 0; a.modeT = 0;
@@ -948,14 +1195,20 @@ function handleBlocker(town: Town, state: TrafficState, v: VehicleState, a: Traf
   return false;
 }
 
-function stepCivilian(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, dozer: Dozer, obs: Obstacles, dt: number): boolean {
+function stepCivilian(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: Obstacles, dt: number): boolean {
   const d = vehicleDefinition(v.definitionId), f = Math.cos(v.heading), g = Math.sin(v.heading);
   const half = d.length * v.scale * 0.5, hw = d.width * v.scale * 0.5, self = `v${v.id}`;
   a.modeT += dt;
 
+  if (a.mode === 'turn-forward' || a.mode === 'turn-reverse' || a.mode === 'recoil') {
+    a.waitingAt = undefined;
+    releaseJunctions(town, state, v, half, []);
+  }
   if (a.mode === 'turn-forward' || a.mode === 'turn-reverse') return threePointTurn(town, state, v, a, obs, half);
   if (a.mode === 'recoil') {
-    drive(v, -2.5, 0);
+    const tx = v.x - f * (half + 0.8), ty = v.y - g * (half + 0.8);
+    const room = onRoad(town, tx, ty) && !obs.all.some(o => o.key !== self && boxDistance(o, tx, ty) < hw + 0.2);
+    drive(v, room ? -2.5 : 0, 0);
     if (a.modeT > 0.8) {
       a.modeT = 0;
       if (a.pass) a.mode = 'pass';
@@ -971,30 +1224,33 @@ function stepCivilian(town: Town, state: TrafficState, v: VehicleState, a: Traff
     if (!o || behind || a.modeT > 9) endPass(a);
   }
 
+  checkRoute(town, state, v, a);
   const speedNow = forwardSpeed(v);
   // Only a dozer right beside the car matters off the path: ease off and lean away from it.
   const beside = dozerBeside(town, v, obs, half, hw);
   a.swerve += clamp((a.mode === 'pass' ? a.pass : beside ?? 0) - a.swerve, -dt * 2.2, dt * 2.2);
   const { steer, turnAhead, askew } = pursue(v, a, speedNow);
   // Slow for the bend ahead, and hold that until the car is square in its lane again.
-  let target = a.cruise * Math.max(0.32, 1 - turnAhead / 1.5) * clamp(1.25 - askew / 0.8, 0.35, 1);
+  let target = a.cruise * Math.max(0.32, (1 - turnAhead / 1.5) * clamp(1.25 - askew / 0.8, 0.35, 1));
   if (a.mode === 'pass') target = Math.min(target, 3.5);
   if (beside !== undefined) target = Math.min(target, 4);
   a.pushT = Math.max(0, a.pushT - dt);
   if (a.pushT > 0) target = Math.min(target, 2.5);
-  const reach = 3 + Math.max(0, speedNow) * 1.3;
+  const reach = 4 + Math.max(0, speedNow) * 1.3;
   const skip = a.mode === 'pass' ? a.passKey : a.pushT > 0 ? a.pushKey : '';
   const { gap, blocker } = pathGap(v, a, obs, Math.min(24, reach), a.swerve, skip);
   if (blocker) {
     // Hold well back from anything that is not traffic, to leave room to steer around it.
-    const standoff = blocker.agent ? 0.8 : 2.4, lead = Math.max(0, blocker.vx * f + blocker.vy * g);
+    const standoff = blocker.agent ? 1 : 2.4, lead = Math.max(0, blocker.vx * f + blocker.vy * g);
     // Slow enough to stop behind it even if it brakes hard.
     target = Math.min(target, Math.sqrt(lead * lead * 0.7 + 2 * 9 * Math.max(0, gap - standoff)));
     // Behind moving traffic, settle at a time gap instead of riding its bumper.
     if (blocker.agent && lead > 0.5) target = Math.min(target, Math.max(0, lead + (gap - standoff - 0.45 * Math.max(0, speedNow)) * 1.5));
   }
   a.blockedBy = blocker?.key ?? '';
-  target = Math.min(target, yieldAtJunction(town, state, v, a, obs, speedNow, skip));
+  const limit = yieldAtJunction(town, state, v, a, obs, speedNow, skip, dt);
+  if (limit > 0.5 || Math.abs(speedNow) >= 0.5) a.waitingAt = undefined;
+  target = Math.min(target, limit);
   if (target < 0.3 && Math.abs(speedNow) < 0.3) a.stuckT += dt; else a.stuckT = Math.max(0, a.stuckT - dt * 2);
 
   if (a.mode === 'cruise' && blocker && gap < 6) {
@@ -1013,19 +1269,31 @@ function stepCivilian(town: Town, state: TrafficState, v: VehicleState, a: Traff
     }
   }
   // A longer lock-up with no clear pair to blame: ease past whoever is in front.
-  if (a.stuckT > 10 && blocker?.agent && a.pushT <= 0) { a.pushT = 2.5; a.pushKey = blocker.key; a.stuckT = 6; }
+  if (a.stuckT > 10 && blocker?.agent && a.pushT <= 0 && Math.cos(blocker.heading - v.heading) < 0.3) { a.pushT = 2.5; a.pushKey = blocker.key; a.stuckT = 6; }
   // Pressing on but going nowhere: something unseen holds the car. Back off and try again.
   a.jamT = target > 1 && Math.abs(speedNow) < 0.3 ? a.jamT + dt : 0;
-  if (a.jamT > 2) { a.jamT = 0; a.mode = 'recoil'; a.modeT = 0; return true; }
+  if (a.jamT > 2) {
+    a.jamT = 0;
+    if (++a.backoffs >= 3) { a.backoffs = 0; return startTurn(state, v, a); }
+    a.mode = 'recoil'; a.modeT = 0; return true;
+  }
   // The way round has closed: drop back into the lane and think again.
   if (a.mode === 'pass' && a.stuckT > 2.5) endPass(a);
-  if (a.stuckT > 6 && state.time >= a.repathAt) { a.repathAt = state.time + 3; replan(town, state, v, a); }
-  if (a.stuckT > 30 && Math.hypot(v.x - dozer.x, v.y - dozer.y) > 25) return false;
+  if (a.stuckT > 6 && state.time >= a.repathAt && (state.tick + v.id) % 18 === 0 && state.searchTick !== state.tick) {
+    a.repathAt = state.time + 3;
+    replan(town, state, v, a);
+  }
+  if (a.stuckT > 2) a.delayed = true;
+  if (speedNow > 3 && a.stuckT === 0) {
+    a.backoffs = 0;
+    if (a.delayed) { a.delayed = false; state.stats.recoveries++; }
+  }
 
   drive(v, target, steer);
   // Leave the map at the exit.
   const end = a.path[a.path.length - 1];
-  if (end && a.pathIndex >= a.path.length - 3 && a.lanes[a.lanes.length - 1] === a.exitLane && state.exits.some(e => Math.hypot(e.x - v.x, e.y - v.y) < 3.5)) return false;
+  if (end && a.pathIndex >= a.path.length - 3 && a.lanes[a.lanes.length - 1] === a.exitLane &&
+      state.exits.some(e => e.outbound === a.exitLane && Math.hypot(e.x - v.x, e.y - v.y) < 3.5)) return false;
   if (a.pathIndex >= a.path.length - 1 && end && Math.hypot(end.x - v.x, end.y - v.y) < 2) replan(town, state, v, a);
   return true;
 }
@@ -1250,22 +1518,93 @@ export function startleTraffic(town: Town, x: number, y: number, radius: number)
   return startled;
 }
 
-/** Lanes buried under rubble or wrecks, or cut by a fallen bridge span; refreshed about once a second. */
-function refreshBlocked(town: Town, state: TrafficState): void {
+/** Reprice only lanes alongside stationary obstructions. Expensive pile reads belong to
+ * changed tiles, and no driver searches for a route just because a prop has changed. */
+function refreshBlocked(town: Town, state: TrafficState, dozer?: Dozer): void {
   state.laneBlocked.clear();
-  state.roadProps = town.props.filter(p => !p.broken && onRoad(town, p.x + p.w / 2, p.y + p.d / 2));
-  const wrecks: { x: number; y: number }[] = town.vehicles.filter(v => v.status !== 'operational');
-  for (const p of state.roadProps) wrecks.push({ x: p.x + p.w / 2, y: p.y + p.d / 2 });
-  const cut = !!town.roadBridges?.some(bridge => bridge.spans.some(span => span.phase === 'down'));
-  for (const lane of town.network.lanes) {
-    const pts = lanePoints(town.network, lane.id);
-    for (let i = 0; i < pts.length; i += 2) {
-      const p = pts[i]!;
-      if (town.pile.heightAt(p.x, p.y) > 0.35 || (cut && traversalAt(town.surface, p.x, p.y) === 'water') || wrecks.some(w => Math.hypot(w.x - p.x, w.y - p.y) < 1.2)) {
-        state.laneBlocked.add(lane.id);
-        break;
+  state.closed.clear();
+  state.barriers.length = 0;
+  state.roadsRevision = town.featureRevision;
+  const near: RoadSample[] = [];
+  function mark(o: Obstacle, permanent = false): boolean {
+    let relevant = false;
+    const r = o.hl + o.hw + 1;
+    for (const p of state.sampleGrid.query(o.x - r, o.y - r, r * 2, r * 2, near)) {
+      const distance = boxDistance(o, p.x, p.y);
+      if (distance > 1.25) continue;
+      relevant = true;
+      if (distance > 0.92) continue;
+      state.laneBlocked.add(p.lane);
+      if (permanent) state.closed.add(p.lane);
+    }
+    return relevant;
+  }
+  const barrier = (key: string, x: number, y: number, hl: number, hw: number, heading = 0): Obstacle =>
+    ({ key, x, y, hl, hw, heading, vx: 0, vy: 0, speed: 0 });
+
+  for (const p of town.props) {
+    if (p.broken) continue;
+    const o = barrier(`p${p.id}`, p.x + p.w / 2, p.y + p.d / 2, p.w / 2, p.d / 2, p.parcelAligned ? 0 : p.heading);
+    o.prop = p;
+    if (mark(o)) state.barriers.push(o);
+  }
+  if (dozer && dozerSpeed(dozer) < 1)
+    mark(barrier('dozer', dozer.x, dozer.y, DOZER.length / 2, DOZER.bladeHalf * (dozer.bladeWidthMul ?? 1), dozer.heading));
+
+  state.congestion.clear();
+  for (const v of town.vehicles) {
+    const a = v.traffic;
+    if (a && v.status === 'operational' && !a.braced) {
+      const lane = a.lanes[a.path[a.pathIndex]?.lane ?? 0];
+      if (lane && a.stuckT > 1) state.congestion.set(lane, Math.min(20, (state.congestion.get(lane) ?? 0) + 4));
+    } else if (!onDriveway(v) && Math.hypot(v.vx, v.vy) < 1) {
+      const d = vehicleDefinition(v.definitionId);
+      mark(barrier('car', v.x, v.y, d.length * v.scale / 2, d.width * v.scale / 2, v.heading));
+    }
+  }
+  for (const b of town.roadBridges ?? []) for (const s of b.spans) {
+    if (s.phase === 'up') continue;
+    // Short adjacent boxes so centre-based driver queries see even the ends of long gaps.
+    const n = Math.ceil((s.to - s.from) / 4), length = (s.to - s.from) / n;
+    for (let i = 0; i < n; i++) {
+      const along = s.from + length * (i + 0.5), x = b.bridge.axis === 'x';
+      const o = barrier(`span:${b.bridge.at}:${along}`, x ? along : b.bridge.at, x ? b.bridge.at : along, length / 2, b.half + 0.5, x ? 0 : Math.PI / 2);
+      mark(o, true);
+      state.barriers.push(o);
+    }
+  }
+  for (const r of town.rubble) {
+    if (r.skin !== 'log' && (r.layer !== 'remnant' || r.thickness < 0.4 || r.w * r.d < 1)) continue;
+    const o = barrier(`debris:${r.id}`, r.x, r.y, r.w / 2, r.d / 2, r.heading);
+    if (mark(o)) state.barriers.push(o);
+  }
+  const changed = town.pile.revision !== state.pileRevision;
+  state.pileRevision = town.pile.revision;
+  for (const p of state.samples) {
+    if (changed) {
+      const revision = town.pile.tileRevisionAt(p.x, p.y);
+      if (p.revision !== revision) {
+        p.height = town.pile.heightAt(p.x, p.y);
+        p.revision = revision;
       }
     }
+    if (p.height > 0.35) state.laneBlocked.add(p.lane);
+    if (p.height > 0.6) state.barriers.push(barrier(`pile:${p.x}:${p.y}`, p.x, p.y, 0.5, 0.5));
+  }
+}
+
+/** One deterministic slot per driver for non-urgent route checks. Never change course
+ * in the middle of a crossing. Perception, reservations and physics stay at 60 Hz. */
+function checkRoute(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent): void {
+  if (a.mode !== 'cruise' || a.repathAt > state.time || (state.tick + v.id) % 18 || state.searchTick === state.tick) return;
+  const here = a.path[a.pathIndex]?.lane ?? 0;
+  if (here > 0 && a.path[a.pathIndex - 2]?.lane !== here) return;
+  for (let i = here + 1; i < a.lanes.length; i++) {
+    const lane = a.lanes[i]!;
+    if (!state.laneBlocked.has(lane) && !(a.stuckT > 3 && state.congestion.has(lane))) continue;
+    a.repathAt = state.time + 3;
+    replan(town, state, v, a);
+    break;
   }
 }
 
@@ -1277,9 +1616,14 @@ export function stepTraffic(town: Town, dozer: Dozer, dt: number): void {
   state.stalled = false;
   state.runUp = dozerSpeed(dozer) >= DOZER.maxSpeed * RUN_SPEED ? Math.min(RUN_SECONDS, state.runUp + dt) : Math.max(0, state.runUp - dt * 3);
   state.blockT -= dt;
-  if (state.blockT <= 0) { state.blockT = 1; refreshBlocked(town, state); }
+  state.tick++;
+  state.stats.waiting = 0;
+  if (state.blockT <= 0 || state.roadsRevision !== town.featureRevision || (state.tick % 9 === 0 && state.pileRevision !== town.pile.revision)) {
+    state.blockT = 0.5;
+    refreshBlocked(town, state, dozer);
+  }
   stepSpawns(town, state, dozer, dt);
-  const obs = obstacles(town, dozer, state.roadProps);
+  const obs = obstacles(town, dozer, state);
   const gone = new Set<VehicleState>();
   for (const v of town.vehicles) {
     const a = v.traffic;
@@ -1287,12 +1631,14 @@ export function stepTraffic(town: Town, dozer: Dozer, dt: number): void {
     if (v.status !== 'operational') { v.control = undefined; continue; }
     a.hitCd = Math.max(0, a.hitCd - dt);
     if (a.role === 'police') stepPolice(town, state, v, a, dozer, obs, dt);
-    else if (!stepCivilian(town, state, v, a, dozer, obs, dt)) gone.add(v);
+    else if (!stepCivilian(town, state, v, a, obs, dt)) gone.add(v);
   }
   if (gone.size) {
+    state.stats.exits += gone.size;
     for (const v of gone) obs.live.delete(v.id);
     town.vehicles = town.vehicles.filter(v => !gone.has(v));
   }
+  for (const [id, q] of state.queues) if (q.tick !== state.tick) state.queues.delete(id);
   for (const [id, holds] of state.junctions) {
     const live = holds.filter(h => state.time - h.at <= 10 && obs.live.has(h.id));
     if (live.length) state.junctions.set(id, live); else state.junctions.delete(id);

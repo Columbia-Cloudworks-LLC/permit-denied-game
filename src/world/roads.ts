@@ -16,6 +16,8 @@ export interface RoadNode {
   elev: number;
   segmentIds: string[];
   junction: JunctionType;
+  /** Continuation at the authored boundary, inside the simulation's margin. */
+  gateway?: boolean;
 }
 
 export interface RoadSegment {

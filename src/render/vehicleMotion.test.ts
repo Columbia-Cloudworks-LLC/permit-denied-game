@@ -1,0 +1,109 @@
+import type { Graphics } from 'pixi.js';
+import { expect, it } from 'vitest';
+import { ParticlePool } from '../fx/particles';
+import { VEHICLES } from '../vehicle/definitions';
+import { createDozer } from '../vehicle/dozer';
+import { createVehicle, hitVehicle, partPose } from '../vehicle/runtime';
+import type { TrafficAgent } from '../vehicle/types';
+import { worldToScreen } from '../world/iso';
+import { createTown } from '../world/town';
+import { WorldRenderer } from './WorldRenderer';
+import { vehicleFaces, vehiclePaint } from './modularVehicle';
+
+function moving(id: string) {
+    const v = createVehicle(id, 13.14, 5.6);
+    v.sleeping = false;
+    v.traffic = { role: 'civilian', paint: 0x315e3c } as TrafficAgent;
+    return v;
+}
+
+it('moves body, cast and contact shadows together without repainting the shape on straight roads', () => {
+    const renderer = new WorldRenderer();
+    const town = createTown(), v = moving('panel-van');
+    town.vehicles = [v];
+    town.buildings = []; town.props = []; town.lots = []; town.ground = [];
+    const dozer = createDozer(-100, -100, 0), particles = new ParticlePool();
+    renderer.debug.effects = false;
+    renderer.zoom = 1;
+    renderer.layout(1200, 900, 0, 0);
+    const draw = () => renderer.draw(town, dozer, particles, [], 1, false);
+    type Cache = { entries: Map<string, { graphic: Graphics }> };
+    const { drawing, shadows } = renderer as unknown as { drawing: Cache; shadows: { direct: Cache; ao: Cache } };
+    draw();
+    const objects = [
+        drawing.entries.get('vehicle:' + v.id + ':')!.graphic,
+        shadows.direct.entries.get('v' + v.id)!.graphic,
+        shadows.ao.entries.get('v' + v.id)!.graphic,
+    ];
+    const shapes = objects.map(g => g.context.instructions[0]);
+    v.x += .1;
+    v.y += .03;
+    v.revision++;
+    v.odo += .1;
+    v.heading = 1e-6;
+    draw();
+    const offset = worldToScreen(v.x, v.y);
+    for (const [i, graphic] of objects.entries()) {
+        expect(graphic.context.instructions[0]).toBe(shapes[i]);
+        expect(graphic.x).toBeCloseTo(offset.x);
+        expect(graphic.y).toBeCloseTo(offset.y);
+    }
+    v.heading = .12;
+    draw();
+    for (const [i, graphic] of objects.entries()) expect(graphic.context.instructions[0]).not.toBe(shapes[i]);
+    renderer.zoom = 1.8;
+    draw();
+    for (const graphic of objects) expect([graphic.x, graphic.y]).toEqual([0, 0]);
+    renderer.invalidate();
+    expect(objects.every(g => g.destroyed)).toBe(true);
+    renderer.root.destroy({ children: true });
+});
+
+it('keeps road poses within half a screen pixel through turns without changing the physics pose', () => {
+    const zoom = 1.35;
+    for (const d of VEHICLES.filter(d => d.family === 'truck' || d.family === 'passenger')) {
+        const v = moving(d.id);
+        let worst = 0;
+        for (let step = 0; step < 100; step++) {
+            const heading = v.heading = (step / 50 - 1) * Math.PI;
+            const steer = v.steer = Math.sin(step) * .65;
+            const { model, offsetX, offsetY } = vehiclePaint(v, zoom);
+            expect(model).not.toBe(v);
+            expect(v.heading).toBe(heading);
+            expect(v.steer).toBe(steer);
+            for (let i = 0; i < v.parts.length; i++) {
+                const a = partPose(v, i), b = partPose(model, i);
+                for (const x of [-a.length / 2, a.length / 2]) for (const y of [-a.width / 2, a.width / 2]) {
+                    const corner = (q: typeof a) => worldToScreen(
+                        q.x + x * Math.cos(q.heading) - y * Math.sin(q.heading),
+                        q.y + x * Math.sin(q.heading) + y * Math.cos(q.heading), q.z);
+                    const exact = corner(a), local = corner(b);
+                    worst = Math.max(worst, zoom * Math.hypot(exact.x - local.x - offsetX, exact.y - local.y - offsetY));
+                }
+            }
+        }
+        expect(worst, d.id).toBeLessThan(.5);
+    }
+});
+
+it('tracks paint, elevation and steering, switching to full detail for impacts, diagnostics and close zoom', () => {
+    const v = moving('car'), initial = vehiclePaint(v, 1);
+    const colors = vehicleFaces(initial.model).map(f => f.color);
+    v.traffic!.paint = 0xdf4046;
+    const red = vehiclePaint(v, 1);
+    expect(red.version).not.toBe(initial.version);
+    expect(vehicleFaces(red.model).map(f => f.color)).not.toEqual(colors);
+    v.elev = .4;
+    const ramp = vehiclePaint(v, 1);
+    expect(ramp.version).not.toBe(red.version);
+    v.steer = .25;
+    expect(vehiclePaint(v, 1).version).not.toBe(ramp.version);
+    expect(vehiclePaint(v, 2).model).toBe(v);
+    expect(vehiclePaint(v, 1, { x: v.x + 2, y: v.y }).model).toBe(v);
+    v.debugParts = true;
+    expect(vehiclePaint(v, 1).model).toBe(v);
+    v.debugParts = false;
+    hitVehicle(v, [{ x: v.x, y: v.y, z: 1, nx: 1, ny: 0, nz: 0, impulse: 6, source: 'dozer' }]);
+    expect(v.compact.target).toBeGreaterThan(0);
+    expect(vehiclePaint(v, 1).model).toBe(v);
+});

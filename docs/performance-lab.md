@@ -35,7 +35,7 @@ npm run perf -- --dev dense --county IL5 --camera 50,49,1 --zoom 1.25 --daylight
 - Defaults are 25 idle warm-up frames at one step per frame and 20 seconds of live driving. Override `--warmup`, `--seconds`, `--seed`, `--county` (such as WI4), `--country CA`, `--camera x,y,z`, `--season`, `--weather`, `--daylight`, or `--zoom`. Hard-coded driving approaches and lot cameras apply to the default seeds. Check actual starts, damage, targets, elapsed simulation time and odometer on any override.
 - Driving alternates four seconds forward with six in reverse. Overviews pan. `--historical` uses the earlier hidden-HUD layout, drives during warmup and feeds raw display deltas as in capture-neighborhoods. Regular live runs use the runtime's 50 ms input cap and the unmodified catch-up budget. Never pool the modes.
 - Production works with ordinary maps, the single-building minimum, driving, camera traversal and fixed replays. Direct damage, synthetic racks, traffic controls and restarts require `--dev`. The Wisconsin tower fixtures remove ground cells on the first measured tick. The Minnesota grove uses the game's prop destruction path. Synthetic vehicle/prop grids intentionally overlap lots and can cause contacts. Treat them as stress loads only.
-- Minnesota Downtown has four functional exits. Test 1, 1.5, 2, 3 and 4 separately and compare moving populations. The lab attaches traffic before the regular garrison using the same profile. Authored Chicago and Manhattan currently lack qualifying edge exits. A higher cap does not guarantee higher throughput.
+- Minnesota Downtown has four functional exits. Test 1, 1.5, 2, 3 and 4 separately and compare moving populations. The lab attaches traffic before the regular garrison using the same profile. Authored Chicago and Manhattan resolve plan continuations inside the world margin. On the PR 242 baseline both have zero exits. A higher cap does not guarantee higher throughput.
 - `--fixed N` drives exactly N frames of one 60 Hz step each after warmup. The HUD is hidden, only cosmetic shake noise is seeded, and frame pacing is deliberately omitted. `--capture` saves the last frame. `--film` saves every third fixed tick as a PNG for 20 fps playback. Never time the resulting movie. Compare the SHA-256 of state samples and diff the captures independently. The digest covers dozer motion, cash, objectives, broken prop IDs, vehicle identities and poses, cell damage counts, collapse phases and rubble. It is a regression signal, not a complete save.
 
 ## Interpret the numbers
@@ -59,3 +59,64 @@ npm run perf -- --dev restarts --variant ticker --cycles 25 --ticks 60 --natural
 The default WI3 route controls a stock machine with the blade down for 720 fixed steps per reset, forward for the first 132. Preparation and full modes draw every 18 ticks including tick zero, and once at the end. The one-tick probe isolates replacement. The ticker variant runs Pixi normally for ticks/60 seconds per reset. Other variants are `sim`, `prepare`, `new` (successive layouts), `menu` (pause/resume), `home` (yard/sandbox), and `campaign` (debug jumps through six levels). Menu, home and campaign render a transition frame each cycle. These are lifecycle probes, not timed playthroughs or simulated campaign wins.
 
 The default probe uses CDP garbage collection after each cycle. `--natural` observes without forcing it. Compare like for like. The data separates JS used bytes, backing storage, DOM listeners/nodes, non-null Pixi-managed objects and synchronous reset/preparation/submit times. Resource counts are specific to this Pixi version and unavailable fields are null. None is a measurement of total process memory or VRAM. To inspect a suspected leak use a separate page and compare heap snapshots after early and late cycles. Do not collect snapshots during frame-time runs.
+
+## Circulation survey
+
+Use Node with the project dependencies installed. A default survey runs every authored plan and nine procedural controls for 120 simulated seconds each. Narrow the list with CODES, change the duration with SECONDS_RUN, or use SECONDS_RUN=0 for just the graphs. SEED overrides the county seed. Keep timings isolated from other loads.
+
+```sh
+mkdir -p artifacts
+OUT=artifacts/survey.json npx vite-node scripts/perf/circulation.ts
+CODES=MN6 MULT=1,1.25,1.5,2,3,4 SECONDS_RUN=120 OUT=artifacts/mn.json npx vite-node scripts/perf/circulation.ts
+CODES=MN6,WI4 SEED=72531142 MULT=1,1.5 SECONDS_RUN=90 OUT=artifacts/repeat.json npx vite-node scripts/perf/circulation.ts
+OUT=artifacts/paint.json npx vite-node scripts/perf/vehicle-paint.ts
+```
+
+The survey uses an idle dozer, the Sandbox garrison, real traffic decisions, rigid vehicle contacts and settlement at 60 Hz. It omits later waves and other world steps. The same script can be copied to 0127ffe for a comparison. It counts removals within four units of a gateway independently and separates removals elsewhere. On the new build compare those counts with the driver's own completed trips. Cars already in town at the start can also exit. Vehicles disabled by damage remain in the world. The number of distinct IDs alone cannot measure throughput.
+
+Road entries list segment ID, class, directed lane IDs and centerline points. Components ignore private drives, and gateway pairs are ordered reachable destinations. A bridge in the bridges list is breakable. Flow is the number of moving samples on a lane. Every quarter second the survey samples operational civilians, speed above 0.5 and a stuck timer over five seconds. Distance integrates sampled speed in world units. The series stores second, population, moving, stalled and cumulative completions. The wait clock counts stops at the junction limit, including unfinished episodes. Divide waitSeconds by waits for observed seconds per episode. Raw contacts can repeat across physics ticks and include objects other than cars. Damaged counts distinct civilians with visible part damage.
+
+## Browser stress cases
+
+```sh
+npm run perf -- --dev rush midtown strip sound afternoon idle --seconds 60 --out artifacts/street
+npm run perf -- --dev blocked detour bridge parking tower gridlock --seconds 30 --out artifacts/events
+npm run perf -- --dev active --seconds 180 --out artifacts/long
+npm run perf -- --dev rush --ambient off --seconds 15 --out artifacts/off
+npm run perf -- --dev rush --ambient normal --seconds 15 --out artifacts/normal
+npm run perf -- --dev rush --ambient stress --seconds 15 --out artifacts/stress
+npm run perf -- --dev traffic --preset deserted --out artifacts/quiet
+```
+
+A preset uses the same link as a player. A raw multiplier instead uses the lab attachment hook. The lab records the actual selected config. The blocked scene drives the dozer after five seconds, releasing the throttle at seven. Detour deposits two owned piles at Chicago junctions at five seconds and removes that mass at seventeen. The fixture checks that both locations actually registered braking hazards before removal. Compare pileLanes over time to separate the high deposits from unrelated stationary obstacles in blocked. Bridge breaks an Austin pier using the game's normal damage path. Parking gives the two closest driveway cars opposing impulses. Tower hits the base of the nearest supported tower after three seconds. These interventions use elapsed simulation time. Check the final bridge phases, target states, events and per-sample lane data before interpreting a route.
+
+The active scene also samples Pixi resource counts. Population rows include visible moving centers before occlusion, queue counts and submitted ambient groups. The diagnostic ambientPrep timer is nested in preparation. It excludes later Pixi drawing of queued effects. Compare full preparation and frame intervals across the three modes. No camera data enters driving decisions.
+
+## Direct canvas films
+
+```sh
+SHOTS='[{"id":"strip","name":"minute","seconds":60,"preset":"gridlock","start":[47,161.5,0],"camera":[56,164,3],"zoom":0.96,"holdDispatch":true},{"id":"rooftops","skip":5,"seconds":8}]' PORT=5173 OUT=artifacts/film node scripts/perf/film.mjs
+ffmpeg -framerate 30 -i artifacts/film/minute/%05d.jpg -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart artifacts/minute.mp4
+```
+
+Use --edge on Windows. The driver warms three steps, then calls two separate fixed 60 Hz simulation advances per 30 Hz presentation to avoid live catch-up clipping. It reads the WebGL canvas immediately after submission. Skip is a pre-roll in whole seconds. The JSON includes pre-roll and verifies the total tick count. The optional --scout mode fast-forwards to a single preview and can test additional camera tuples in a shot's views array. Neither path measures live performance. The optional holdDispatch flag in the fixed development take defers reinforcements and new roadblocks to avoid a police ram. It leaves the original garrison, civilians, the player and physics in place. Live timings use normal dispatch.
+
+## Alternating populated runs
+
+`scripts/perf/compare-driving.mjs` takes a JSON array in RUNS. Each entry creates a fresh page. Keep all servers on loopback, run one tab at a time and pause builds during live measurements. The same script can drive a second server on another revision. Use the real commit for each revision field. Append `--edge` for the Windows Edge lab. Start with two development servers. For example, use a source archive of 90276f6 at port 5281 and the current checkout at port 5282.
+
+```sh
+export REVISION=$(git rev-parse HEAD)
+export PORT=5282
+RUNS='[{"id":"chicago","name":"first","port":5281,"revision":"90276f6","cameraMode":"follow","seconds":30,"warmup":60},{"id":"chicago","name":"second","cameraMode":"follow","seconds":30,"warmup":60}]' OUT=artifacts/follow node scripts/perf/compare-driving.mjs
+RUNS='[{"id":"chicago","idle":true,"cameraMode":"track","trace":true},{"id":"bridge","seconds":8,"trace":true},{"id":"multi","delay":3,"cameraMode":"track","focusCamera":true,"preset":"rush"},{"id":"pool","disturbance":"yard","preset":"rush"}]' OUT=artifacts/diagnosis node scripts/perf/compare-driving.mjs
+RUNS='[{"id":"active","seconds":900,"warmup":80,"endurance":true}]' OUT=artifacts/endurance node scripts/perf/compare-driving.mjs
+```
+
+- Repeat the first pair for `manhattan` and `vegas`, reversing the order between pairs. Run three pairs per city. Use the median of the three run values and include full ranges, individual traces and all slow frames. Use 5 pairs of `bridge`. For a production check serve both production builds on separate ports and pass `production:true` on ordinary driving scenes. Do not request a dev-only injection there.
+- The default aim tracks the player directly unless the scene has a fixed view. `follow` restores the game's own camera. `fixed` holds the start location. `track` moves through a reversing arc, `overview` traverses a wider area, `zoom` cycles continuously from 0.42 to 1.30, `threshold` crosses 0.55 by 0.025 each way and `wideThreshold` by 0.085. `focusCamera` centers the arc on the intervention. `idle` holds player input. Otherwise the driver pushes forward for four seconds and reverses for six, repeating. Check both the integrated positions and the maximum excursion. This is a repeated street traverse.
+- `trace` wraps passes, actual command paints, display-list mutations and WebGL calls. Wrapping costs time. Compare like modes. The command build, ordering, shading and paint measurements overlap. CPU frame time includes simulation, HUD, camera, preparation, submission and the residual. Timer queries report asynchronous GPU time when available. Never sum GPU time with CPU time. An interval ends when a frame starts. Inspect the preceding work when diagnosing a long interval.
+- `noPolice`, `noShadows`, `hideTraffic`, `ambient:"off"` and `preset:"deserted"` are separate experiments. Only the first removes police and disables further dispatch. Only the third hides traffic during dynamic drawing while leaving vehicle simulation active. Compare its fixed 300-step digest with a visible control at the same demand. Normal gameplay has no benchmark branches. `trace` and raw multipliers are useful with the [capacity fixtures](capacity.md).
+- Use the [terrain counters](terrain-invalidation.md) beside the span phases, clipped seconds, simulation drops and measured intervals. Check commanded destruction against actual final phases. The yard case directly damages the pool and nearby objects. The multiple tower case starts three failures on the same tick. Neither measures player skill.
+- `endurance` keeps the full interval series, 10-second CPU and GPU window totals, and half-second snapshots of live vehicles, reservations, queues, paint, shadow and Pixi resources. The lab collects garbage just before warm-up and after recording, never inside the measured interval. The observer itself owns samples and a set of seen IDs. End heap includes the loaded scene and measurement overhead. Post-reset tests use a different workload. No count here measures total VRAM.
+- For the traffic cross-check use the [circulation survey](#circulation-survey) with `SEEDS=43179,57223` on procedural plans and `SECONDS_RUN=240` on Seattle, Omaha, Honolulu and Ontario. Count completed trips at verified exits. Keep denied admission attempts separate from failed searches by active drivers. The [campaign survey](authority-survey.md) uses the actual authority and objective rules with scripted steering.

@@ -75,7 +75,7 @@ it('draws a rooftop sign above its canopy roof and removes it with the roof', ()
 function wallColors(b: Building, span: WallSpan, detail: boolean): number[] {
   const g = new Graphics();
   drawWallSpan(g, b, span, 1, detail);
-  return g.context.instructions.filter(i => i.action === 'fill').map(i => (i.data as { style: { color: number } }).style.color);
+  return g.context.instructions.filter(i => i.action !== "stroke").map(i => i.action === "texture" ? i.data.style : i.data.style.color);
 }
 
 const buildById = (id: string) => createBuildingFromDefinition(ARCHETYPES.find(a => a.id === id)!, id, 10, 12);

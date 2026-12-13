@@ -1,3 +1,4 @@
+import { isDensity, type Density } from './trafficPreference';
 import type { CampaignLevelId } from './campaign';
 import type { TestMapRequest } from '../world/testMapRequest';
 import type { BiomeId } from '../world/biomes';
@@ -68,6 +69,7 @@ export const DEFAULT_DISTRICT_SEEDS: Record<DistrictId, number> = {
 };
 
 export interface SessionRules {
+  traffic?: Density;
   testMap?: TestMapRequest;
   towerTest?: boolean;
   job?: boolean;
@@ -108,6 +110,7 @@ export interface SessionRules {
 
 /** What the county card hands the game: mode, the locked season, and the chosen county and sky. */
 export interface CountyDeployment {
+  traffic?: Density;
   kind: SessionKind;
   season: SeasonId;
   regionId: string;
@@ -170,6 +173,8 @@ function applyLookLinks(rules: SessionRules, params: URLSearchParams): void {
   const climate = params.get("climate");
   if (isClimateId(climate)) rules.climateId = climate;
   const effects = params.get("effects");
+  const traffic = params.get('traffic');
+  if (rules.kind === 'sandbox' && isDensity(traffic)) rules.traffic = traffic;
   if (effects && isWeatherDetail(effects)) rules.weatherDetail = effects;
 }
 

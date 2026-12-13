@@ -46,10 +46,16 @@ export function waterLight(x: number, y: number): number {
 
 // A bank mask interpolated independently of the ground pigments keeps
 // shallow water bright even beside dark soil. The shore stays within a cell.
-export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[] = []) {
+export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[] = [],
+  scale = Math.min(7, Math.floor(2048 / Math.max(grid.cols, grid.rows))), window?: LandscapeRect) {
   const { cols, rows, surface, ox, oy } = grid;
-  const scale = Math.min(7, Math.floor(2048 / Math.max(cols, rows)));
-  const width = cols * scale, height = rows * scale;
+  // The depth sweeps use the whole sampling halo. Only one extra texel on each side
+  // of the visible patch is needed for linear filtering, including at fractional zoom.
+  const left = window ? Math.max(0, (window.x - ox) * scale - 1) : 0;
+  const top = window ? Math.max(0, (window.y - oy) * scale - 1) : 0;
+  const right = window ? Math.min(cols * scale, (window.x + window.w - ox) * scale + 1) : cols * scale;
+  const bottom = window ? Math.min(rows * scale, (window.y + window.d - oy) * scale + 1) : rows * scale;
+  const width = right - left, height = bottom - top;
   const data = new Uint8ClampedArray(width * height * 4);
   const pigment = new Uint32Array(surface.length);
   const depth = new Uint8Array(surface.length);
@@ -102,9 +108,9 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
       depth[i] = Math.min(depth[i]!, 1 + (edge ? 6 : depth[i - step]!), 1 + (depth[i - step * cols] ?? 6));
     }
   }
-  for (let py = 0, k = 0; py < height; py++) {
+  for (let py = top, k = 0; py < bottom; py++) {
     const y = (py + 0.5) / scale + oy;
-    for (let px = 0; px < width; px++) {
+    for (let px = left; px < right; px++) {
       const x = (px + 0.5) / scale + ox;
       const broad = noise(x * 0.115, y * 0.115) - 0.5;
       const fine = noise(x * 0.81, y * 0.81) - 0.5;
@@ -142,22 +148,27 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
       data[k++] = 255;
     }
   }
-  return { data, width, height, depth };
+  return { data, width, height, depth,
+    rect: { x: ox + left / scale, y: oy + top / scale, w: width / scale, d: height / scale } };
 }
 
-export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: GroundCondition, season: SeasonId, tone: GroundTone, patches: readonly GroundPatch[], urban = false) {
-  const { data, width, height, depth } = landscapePixels(grid, condition, season, tone, patches);
+export interface LandscapeRect { x: number; y: number; w: number; d: number }
+
+/** A complete base or a smaller opaque patch. A guard band outside bounds supplies filter taps. */
+export function landscapeMesh({ data, width, height, rect }: ReturnType<typeof landscapePixels>,
+  { x, y, w, d }: LandscapeRect = rect) {
   const texture = new Texture({ source: new BufferImageSource({
     format: "rgba8unorm", resource: new Uint8Array(data.buffer), width, height, scaleMode: "linear",
   }) });
-  const { ox, oy, cols, rows, surface } = grid;
   const corners = [
-    worldToScreen(ox, oy), worldToScreen(ox + cols, oy),
-    worldToScreen(ox + cols, oy + rows), worldToScreen(ox, oy + rows),
+    worldToScreen(x, y), worldToScreen(x + w, y),
+    worldToScreen(x + w, y + d), worldToScreen(x, y + d),
   ];
+  const u = (x - rect.x) / rect.w, v = (y - rect.y) / rect.d;
+  const right = u + w / rect.w, bottom = v + d / rect.d;
   const geometry = new MeshGeometry({
     positions: new Float32Array(corners.flatMap(p => [p.x, p.y])),
-    uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
+    uvs: new Float32Array([u, v, right, v, right, bottom, u, bottom]),
     indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
   });
   const mesh = new Mesh({ geometry, texture });
@@ -165,12 +176,21 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
     geometry.destroy(true);
     texture.destroy(true);
   });
-  layer.addChild(mesh);
-  const ground = layer.addChild(new Graphics());
-  const glints = Array.from({ length: 3 }, () => layer.addChild(new Graphics()));
+  return mesh;
+}
+
+export function landscapeMarks(layer: Container) {
+  return {
+    ground: layer.addChild(new Graphics()),
+    glints: Array.from({ length: 3 }, () => layer.addChild(new Graphics())),
+  };
+}
+
+export function paintLandscapeMarks(grid: SurfaceGrid, depth: Uint8Array, condition: GroundCondition, season: SeasonId,
+  tone: GroundTone, urban: boolean, density: number, at: (x: number, y: number) => ReturnType<typeof landscapeMarks> | undefined) {
+  const { ox, oy, cols, surface } = grid;
   const sun = daylight();
   // Flat details live below lots, roads, tracks and rubble. Thin out large maps.
-  const density = Math.min(1, 24000 / surface.length);
   for (let i = 0; i < surface.length; i++) {
     const x = ox + i % cols, y = oy + Math.floor(i / cols);
     const r = hash(x, y), s = hash(y, x + 27);
@@ -178,6 +198,9 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
     const margin = !urban && !tone.frozen && (id === ID["wet-edge"] || depth[i] === 1);
     const colony = margin && noise(x * 0.26, y * 0.26) > 0.53;
     if (r > density * (margin ? colony ? 0.88 : 0.055 : 0.28)) continue;
+    const target = at(x, y);
+    if (!target) continue;
+    const { ground, glints } = target;
     const p = worldToScreen(x + 0.28 + s * 0.44, y + 0.31 + r * 0.43);
     const mark = (dx: number, dy: number, w: number, h: number, color: number, alpha: number) =>
       ground.ellipse(p.x + dx, p.y + dy, w, h).fill({ color, alpha });
@@ -222,5 +245,4 @@ export function paintLandscape(layer: Container, grid: SurfaceGrid, condition: G
       }
     }
   }
-  return glints;
 }

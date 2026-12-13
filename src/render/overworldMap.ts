@@ -1,3 +1,4 @@
+import { TRAFFIC, type Density } from '../game/trafficPreference';
 import type { CountyProgress } from '../game/countyProgress';
 import type { SessionKind } from '../game/session';
 import type { AtlasData, AtlasRegion } from '../world/atlas';
@@ -31,6 +32,7 @@ export function escapeHtml(text: string): string {
 }
 
 export interface CountyViewState {
+  traffic?: Density;
   kind: SessionKind;
   season: SeasonId;
   /** The selected county, if any. */
@@ -450,11 +452,18 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const runNote = run.current
     ? `<p class="county-current">${ICO.playing}Playing now</p><button type="button" data-menu-action="deploy" aria-describedby="deploy-replace-note">Restart County ${county.index}</button><p class="caution" id="deploy-replace-note">${ICO.caution}Restarting resets this county's cash and demolition.</p>`
     : run.replacing && status !== 'locked' ? `<p class="caution" id="deploy-replace-note">${ICO.caution}Deploying ends your current county run.</p>` : '';
+  const density = view.traffic ?? 'normal';
+  const traffic = view.kind === 'sandbox' ? `<div class="traffic-choice">
+<label for="county-traffic">Traffic</label>
+<select id="county-traffic" aria-describedby="traffic-hint traffic-start">${Object.entries(TRAFFIC).map(([id, [name]]) =>
+    `<option value="${id}"${id === density ? ' selected' : ''}>${name}</option>`).join('')}</select>
+<p class="fine-print"><span id="traffic-hint" aria-live="polite">${TRAFFIC[density][2]}</span> <span id="traffic-start">${run.current ? 'Restart County to apply.' : 'Applies on dispatch.'}</span></p></div>` : '';
   // Phones start with the facts folded so the dossier does not cover the county map.
   const open = typeof matchMedia !== 'function' || !matchMedia('(max-width: 760px)').matches;
   return `<section class="county-card dossier ${status}${holdout ? ' holdout' : ''}" aria-labelledby="county-card-title">
 <h3 id="county-card-title">${escapeHtml(county.name)}</h3>
 <p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(county.archetype.label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
+${traffic}
 <details class="dossier-facts"${open ? ' open' : ''}><summary>County intel</summary>
 <dl class="credits-list county-facts">
 ${objective}

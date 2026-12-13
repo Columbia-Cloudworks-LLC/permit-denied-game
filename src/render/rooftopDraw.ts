@@ -106,6 +106,29 @@ function oriented(f: RooftopFixture, a: number, c: number, da: number, dc: numbe
   return alongX(f) ? [a, c, da, dc] : [c, a, dc, da];
 }
 
+/** Along-axis centres, two radii and deck offset shared by the fixed
+ * guard rings and the separately animated impellers. The small RTU
+ * always faces south, including on a north-south equipment row. */
+const FANS: Partial<Record<RooftopKind, [number[], number, number, number]>> = {
+  rtu: [[.68], .24, .3, .6],
+  "rtu-large": [[.3, .72], .15, .3, .74],
+  "condenser-bank": [[.14, .38, .62, .86], .1, .34, .54],
+  chiller: [[.2, .5, .8], .12, .32, .78],
+  "cooling-tower": [[.28, .72], .17 * .82, .34 * .82, 1.23],
+};
+
+export function hasFans(kind: RooftopKind): boolean {
+  return !!FANS[kind];
+}
+
+export function eachFan(f: RooftopFixture, visit: (u: number, v: number, ru: number, rv: number, z: number) => void): void {
+  const [centres, along, across, z] = FANS[f.kind]!;
+  for (const a of centres) {
+    if (alongX(f) || f.kind === "rtu") visit(a, .5, along, across, z);
+    else visit(.5, a, across, along, z);
+  }
+}
+
 const PAINTERS: Record<RooftopKind, Painter> = {
   "exhaust-hood": (pen) => {
     pen.box(0.08, 0.08, 0.84, 0.84, 0, 0.14, CURB);
@@ -134,7 +157,6 @@ const PAINTERS: Record<RooftopKind, Painter> = {
     pen.east(0.1, 0.8, 0.16, 0.54, shade(PAL.louver, 1.2));
     pen.louvers(0.18, 0.54, GALV.left);
     if (pen.detail) pen.top(.04, .04, .92, .032, .605, daylight().highlight, .84);
-    pen.fan(0.68, 0.5, 0.24, 0.3, 0.6);
     if (pen.detail) pen.south(0.64, 0.26, 0.2, 0.5, GALV.right);
   },
   "rtu-large": (pen, _b, f) => {
@@ -143,7 +165,6 @@ const PAINTERS: Record<RooftopKind, Painter> = {
     pen.south(0.05, 0.9, 0.2, 0.68, PAL.louver);
     pen.east(0.05, 0.9, 0.2, 0.68, shade(PAL.louver, 1.2));
     pen.louvers(0.22, 0.68, GALV.left);
-    for (const a of [0.3, 0.72]) { const [u, v] = oriented(f, a, 0.5, 0, 0); pen.fan(u, v, alongX(f) ? 0.15 : 0.3, alongX(f) ? 0.3 : 0.15, 0.74); }
     pen.box(...oriented(f, 0, 0.2, 0.1, 0.6), 0.3, 0.3, GALV);
   },
   "condenser-bank": (pen, _b, f) => {
@@ -152,7 +173,6 @@ const PAINTERS: Record<RooftopKind, Painter> = {
     pen.south(0.03, 0.94, 0.18, 0.5, PAL.louver);
     pen.east(0.03, 0.94, 0.18, 0.5, shade(PAL.louver, 1.2));
     pen.louvers(0.2, 0.5, GALV.left, 0.06);
-    for (const a of [0.14, 0.38, 0.62, 0.86]) { const [u, v] = oriented(f, a, 0.5, 0, 0); pen.fan(u, v, alongX(f) ? 0.1 : 0.34, alongX(f) ? 0.34 : 0.1, 0.54); }
   },
   chiller: (pen, _b, f) => {
     pen.box(0, 0, 1, 1, 0, 0.08, CURB);
@@ -160,7 +180,6 @@ const PAINTERS: Record<RooftopKind, Painter> = {
     pen.south(0.05, 0.9, 0.16, 0.7, PAL.louver);
     pen.east(0.05, 0.9, 0.16, 0.7, shade(PAL.louver, 1.2));
     pen.louvers(0.18, 0.7, GALV.left);
-    for (const a of [0.2, 0.5, 0.8]) { const [u, v] = oriented(f, a, 0.5, 0, 0); pen.fan(u, v, alongX(f) ? 0.12 : 0.32, alongX(f) ? 0.32 : 0.12, 0.78); }
     if (pen.detail) pen.box(...oriented(f, 0.9, 0.3, 0.12, 0.4), 0.2, 0.36, { top: 0xd8d2b0, left: 0x8c8768, right: 0xb2ac8a });
   },
   bulkhead: (pen, b) => {
@@ -183,7 +202,6 @@ const PAINTERS: Record<RooftopKind, Painter> = {
       const [u, v] = oriented(f, a, 0.5, 0, 0);
       const ru = alongX(f) ? 0.17 : 0.34, rv = alongX(f) ? 0.34 : 0.17;
       pen.box(u - ru, v - rv, ru * 2, rv * 2, 1.09, 0.14, DARK);
-      pen.fan(u, v, ru * 0.82, rv * 0.82, 1.23);
     }
   },
   "vent-stack": (pen) => {
@@ -260,7 +278,9 @@ export function drawRooftopFixture(g: Graphics, b: Building, fixture: RooftopFix
   if (!rooftopVisibleAt(fixture.kind, detail)) return;
   const pose = rooftopPose(b, fixture);
   if (!pose) return;
-  PAINTERS[fixture.kind](new GearPen(g, pose, alpha, detail, snow), b, fixture, pose);
+  const pen = new GearPen(g, pose, alpha, detail, snow);
+  PAINTERS[fixture.kind](pen, b, fixture, pose);
+  if (hasFans(fixture.kind)) eachFan(fixture, (u, v, ru, rv, z) => pen.fan(u, v, ru, rv, z));
 }
 
 /** Height of a fixture kind above its deck, for cull boxes. */

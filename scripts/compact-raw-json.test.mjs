@@ -64,3 +64,21 @@ describe("production key dictionary", () => {
     assert.equal(packKeys(literal), literal);
   });
 });
+
+it("links only identical compact content and keeps each original raw path importable", async () => {
+  const plugin = compactRawJson();
+  await plugin.buildStart();
+  let shared = 0;
+  for await (const path of glob("src/world/{data,landmarkData}/**/*.json")) {
+    const file = fileURLToPath(new URL("../" + path.replaceAll("\\", "/"), import.meta.url));
+    const module = await plugin.load(file + "?raw");
+    const link = /^export \{ default \} from "(.*)\?raw"$/.exec(module);
+    if (!link) continue;
+    const owner = fileURLToPath(new URL(".." + link[1], import.meta.url));
+    assert.notEqual(owner, file);
+    assert.equal(compactJsonText(await readFile(file, "utf8")), compactJsonText(await readFile(owner, "utf8")));
+    assert.doesNotMatch(await plugin.load(owner + "?raw"), /export \{/);
+    shared++;
+  }
+  assert.ok(shared > 0);
+});

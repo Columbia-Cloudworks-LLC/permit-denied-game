@@ -1,3 +1,4 @@
+import { solidFace } from "./solidFace";
 import { Graphics } from "pixi.js";
 import { orientedRect } from "../game/math";
 import type { Material } from "../structure/types";
@@ -86,8 +87,7 @@ export function drawOrientedIsoBox(
     BOX_LID[k] = (wx + wy) * ISO_H - (z0 + h * (slope ? (hw - c) / width : 1)) * ISO_Z;
   }
   boxSides(g, z0 + h * 0.5, left, right, alpha);
-  g.poly([BOX_SX[0]!, BOX_LID[0]!, BOX_SX[1]!, BOX_LID[1]!, BOX_SX[2]!, BOX_LID[2]!, BOX_SX[3]!, BOX_LID[3]!]);
-  g.fill({ color: illuminate(top, .58), alpha });
+  solidFace(g, BOX_SX[0]!, BOX_LID[0]!, BOX_SX[1]!, BOX_LID[1]!, BOX_SX[3]!, BOX_LID[3]!, illuminate(top, .58), alpha);
 }
 
 /** A box shows at most two side faces; paint the farther one first. */
@@ -118,8 +118,13 @@ function boxFace(g: Graphics, i0: number, left: number, right: number, alpha: nu
   const ny = -(BOX_WX[i1]! - BOX_WX[i0]!);
   const nl = Math.hypot(nx, ny) || 1;
   const t = (nx / nl - ny / nl) * 0.5 + 0.5;
+  const color = illuminate(mixHex(left, right, .5 + (t - .5) * .52), sideLight(nx / nl, ny / nl));
+  if (Math.abs((BOX_BOT[i0]! - BOX_LID[i0]!) - (BOX_BOT[i1]! - BOX_LID[i1]!)) < 1e-9) {
+    solidFace(g, BOX_SX[i0]!, BOX_LID[i0]!, BOX_SX[i1]!, BOX_LID[i1]!, BOX_SX[i0]!, BOX_BOT[i0]!, color, alpha);
+    return;
+  }
   g.poly([BOX_SX[i0]!, BOX_LID[i0]!, BOX_SX[i1]!, BOX_LID[i1]!, BOX_SX[i1]!, BOX_BOT[i1]!, BOX_SX[i0]!, BOX_BOT[i0]!]);
-  g.fill({ color: illuminate(mixHex(left, right, .5 + (t - .5) * .52), sideLight(nx / nl, ny / nl)), alpha });
+  g.fill({ color, alpha });
 }
 
 export function drawIsoBox(
@@ -141,17 +146,11 @@ export function drawIsoBox(
   const t11 = worldToScreen(x + w, y + d, z0 + h);
   const t01 = worldToScreen(x, y + d, z0 + h);
   const b10 = worldToScreen(x + w, y, z0);
-  const b11 = worldToScreen(x + w, y + d, z0);
   const b01 = worldToScreen(x, y + d, z0);
 
-  g.poly([t10.x, t10.y, t11.x, t11.y, b11.x, b11.y, b10.x, b10.y]);
-  g.fill({ color: illuminate(right, sideLight(1, 0), .68), alpha });
-  g.poly([t01.x, t01.y, t11.x, t11.y, b11.x, b11.y, b01.x, b01.y]);
-  g.fill({ color: illuminate(left, sideLight(0, 1), .68), alpha });
-  if (drawTop) {
-    g.poly([t00.x, t00.y, t10.x, t10.y, t11.x, t11.y, t01.x, t01.y]);
-    g.fill({ color: illuminate(top, .58), alpha });
-  }
+  solidFace(g, t10.x, t10.y, t11.x, t11.y, b10.x, b10.y, illuminate(right, sideLight(1, 0), .68), alpha);
+  solidFace(g, t01.x, t01.y, t11.x, t11.y, b01.x, b01.y, illuminate(left, sideLight(0, 1), .68), alpha);
+  if (drawTop) solidFace(g, t00.x, t00.y, t10.x, t10.y, t01.x, t01.y, illuminate(top, .58), alpha);
 }
 
 export function drawFaceWindow(
@@ -178,10 +177,8 @@ export function drawFaceWindow(
   };
   const a = p(u0, v1);
   const b = p(u1, v1);
-  const c = p(u1, v0);
   const e = p(u0, v0);
-  g.poly([a.x, a.y, b.x, b.y, c.x, c.y, e.x, e.y]);
-  g.fill({ color, alpha });
+  solidFace(g, a.x, a.y, b.x, b.y, e.x, e.y, color, alpha);
 }
 
 /** @deprecated Use roofSlopeLight — fixed sun, not camera facing. */

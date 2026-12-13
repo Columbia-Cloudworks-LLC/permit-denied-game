@@ -18,7 +18,20 @@ export function debugViewSignature(view: DebugView): string {
   ].join("");
 }
 
-export function buildingLod(near: boolean, overview: boolean, zoom: number): BuildingLod {
+/** A shallow reversal must not invalidate a whole scene. On zoom-in, detail
+ * always catches up at the original street threshold. This only selects art,
+ * never the camera position, simulation or input. */
+export function detailZoom(zoom: number, previous: number): number {
+  return Math.max(zoom, Math.min(previous, zoom + .03));
+}
+
+/** Spread distant changes across the overview band, keeping every building
+ * at least as detailed as it was before. The same lot and shadow switch together. */
+export function distantBuilding(zoom: number, id: number): boolean {
+  return zoom < .55 - (Math.abs(id * 13) % 17) * .004;
+}
+
+export function buildingLod(near: boolean, overview: boolean, zoom = 1): BuildingLod {
   if (near) return "near";
   if (overview || zoom < 0.55) return "overview";
   return "street";
@@ -65,6 +78,7 @@ export interface ChunkCommand {
   version?: string | number;
   /** Moves through painter order frame to frame (debris, traffic, particles, dropping floors). */
   mobile?: boolean;
+  retain?: boolean;
   depth: number;
   run: (g: Graphics) => void;
 }
@@ -173,7 +187,7 @@ function emitVersionedRun<T extends ChunkCommand>(cmds: readonly T[], i: number,
     const held = memory ? memory.frame - (memory.lastSplit.get(key) ?? -Infinity) < SPLIT_HOLD_FRAMES : crossed;
     if (!held) {
       const members = cmds.slice(i, span.last + 1);
-      out.push({ ...head, key, version: chunkVersion(members), run: mergeRuns(members) });
+      out.push({ ...head, key, retain: members.every(cmd => cmd.retain), version: chunkVersion(members), run: mergeRuns(members) });
       return span.last + 1;
     }
   }

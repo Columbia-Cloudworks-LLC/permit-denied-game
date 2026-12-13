@@ -16,6 +16,6 @@ export function summary({ frames, elapsedMs, population }) {
     mean: mean(intervals), p50: percentile(50), p90: percentile(90), p95: percentile(95), p99: percentile(99),
     worst: percentile(100), above: elapsedMs ? [16.67, 33.34, 50, 100].map(above) : null,
     frame: averages(frames, ["interval"]), gpuSamples: frames.filter(f => f.gpu != null).length,
-    population: averages(population, ["physics", "at", "heap", "odo", "x", "y"]),
+    population: averages(population, ["physics", "at", "sim", "activity", "resources", "blocked", "closed", "flow", "heap", "odo", "x", "y"]),
   };
 }

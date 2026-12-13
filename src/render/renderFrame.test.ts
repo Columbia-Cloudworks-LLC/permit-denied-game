@@ -12,6 +12,7 @@ describe("named render passes", () => {
       "nhood",
       "buildings",
       "props",
+      "ambient",
       "garnish",
       "dynamics",
       "effects",

@@ -27,6 +27,8 @@ export interface CityPlanStreet {
   from: number;
   to: number;
   roadClass?: RoadClass;
+  /** Optional override for a setback continuation or a decorative dead end. */
+  gateways?: 'from' | 'to' | 'both' | 'none';
 }
 
 export interface CityPlanPark {
@@ -516,10 +518,17 @@ export function buildPlanStreets(b: RoadBuilder, plan: CityPlan): void {
     }
     const ordered = [...stops].sort((a, c) => a - c);
     const nodeAt = (along: number): RoadNode => street.axis === 'x' ? b.node(along, street.at, 0) : b.node(street.at, along, 0);
+    // Only the street's own longitudinal ends can be portals. The camera
+    // margin is added later and is deliberately not the plan boundary.
+    const limit = street.axis === 'x' ? plan.width : plan.depth;
+    const from = street.gateways ? ['from', 'both'].includes(street.gateways) : Math.abs(street.from) < eps;
+    const to = street.gateways ? ['to', 'both'].includes(street.gateways) : Math.abs(street.to - limit) < eps;
     for (let i = 0; i < ordered.length - 1; i++) {
       if (ordered[i + 1]! - ordered[i]! < 1) continue;
       const a = nodeAt(ordered[i]!);
       const c = nodeAt(ordered[i + 1]!);
+      if (from && i === 0) a.gateway = true;
+      if (to && i === ordered.length - 2) c.gateway = true;
       b.segment(a, c, linePoints(pt(a), pt(c)), { roadClass: street.roadClass ?? 'residential' });
     }
   }

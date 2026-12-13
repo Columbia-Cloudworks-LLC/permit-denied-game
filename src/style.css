@@ -989,6 +989,11 @@ dt { color: #d9b96f; font: bold 11px/1.5 var(--mono); } dd { margin: 0; color: #
 .county-card dt { color: #7d1f17; } .county-card dd { color: var(--atlas-ink); font-size: 13px; }
 .county-card .fine-print, .county-card .caution { color: #5a3a20; margin: 6px 0 0; }
 .county-card .caution { color: #9a2a1e; }
+.traffic-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; margin: 9px 0; padding: 8px 0; border-block: 1px solid #2c252056; }
+.traffic-choice label { font: bold 12px var(--mono); color: #7d1f17; text-transform: uppercase; letter-spacing: .07em; }
+#hud-root #county-traffic { width: 100%; min-width: 0; min-height: 42px; color: var(--atlas-ink); border: 1px solid #725534; background: #fffae9; padding: 6px; font: bold 14px var(--mono); }
+#hud-root #county-traffic:focus-visible { outline: 3px solid #a14a20; outline-offset: 2px; }
+.traffic-choice .fine-print { grid-column: 1 / -1; margin: 0; line-height: 1.4; }
 .county-card button { width: 100%; margin-top: 8px; }
 @media (max-width: 760px) {
   .atlas-bar { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "center center" "back go"; gap: 8px 10px; padding-top: 8px; }

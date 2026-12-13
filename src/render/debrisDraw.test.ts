@@ -19,10 +19,9 @@ function body(material: Material, layer: DebrisLayer, shape: DebrisShape, n = 7)
 /** Fill colours a body paints with, in order. */
 function fills(r: Rubble): number[] {
   const g = new Graphics();
-  const colors: number[] = [];
-  const fill = g.fill.bind(g);
-  g.fill = ((style: { color: number }) => { colors.push(style.color); return fill(style); }) as typeof g.fill;
   drawDebris(g, r);
+  const colors = g.context.instructions.filter(i => i.action !== 'stroke')
+    .map(i => i.action === 'texture' ? i.data.style : i.data.style.color);
   g.destroy();
   return colors;
 }

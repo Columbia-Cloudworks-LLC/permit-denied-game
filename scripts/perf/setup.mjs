@@ -1,9 +1,9 @@
 // Executed in the isolated game tab. Stress populations and demolition triggers
 // use the real development modules. These imports never enter the game graph.
-export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
+export async function setup({ scene: s, dev, diagnostic, fixed, historical, observe }) {
   const g = window.game;
   const { id } = s;
-  if (!dev && (s.traffic || s.towers || s.trees || s.parked || s.props || id === "damage"))
+  if (!dev && (s.traffic || s.towers || s.trees || s.disturbance || s.parked || s.props || id === "damage"))
     throw Error(id + " requires --dev");
   if (s.traffic) {
     // Override only the requested civilian cap at the normal pre-garrison
@@ -22,6 +22,12 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
   const { app, town: t, dozer: d, renderer: r } = g;
   if (s.start) g.lookAtWorld(...s.start.slice(0, 2), s.start[2] * Math.PI / 2, s.zoom);
   const player = g.dozer;
+  // A reinforcement can physically ram the parked dozer during a long take.
+  // Keep the garrison and all contacts. Only the film can defer later dispatch.
+  if (s.holdDispatch) {
+    if (!dev || !fixed || !t.authority) throw Error('Dispatch hold needs a fixed development scene with authority');
+    t.authority.waveT = t.authority.roadblockT = Infinity;
+  }
   const midpoint = b => [b.x + b.w * b.cellSize / 2, b.y + b.d * b.cellSize / 2];
   const distance = b => Math.hypot(b.x - d.x, b.y - d.y);
   const near = t.buildings.slice().sort((a, b) => distance(a) - distance(b));
@@ -29,6 +35,77 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
   let focus = lot && [lot.x + lot.w / 2, lot.y + lot.d / 2, 1.25];
   let trigger = () => {};
   let targets = [];
+  if (s.ambient) {
+    if (!r.ambient || !["normal", "stress", "off"].includes(s.ambient)) throw Error("Unknown ambient mode");
+    r.ambient.mode = s.ambient;
+  }
+  // Delayed interventions use elapsed simulation time, including on slow devices.
+  // In fixed films we can also pre-roll the same town and start the event later.
+  let delay = s.delay ?? 0, restore, restoreAt = Infinity, affected = [];
+  if (s.disturbance === "pier") {
+    const { destroyProp } = await import("/src/sim/assets.ts");
+    const bridge = t.roadBridges[0], pier = bridge.piers[1][0];
+    affected = [bridge.bridge.name];
+    delay = 5;
+    trigger = () => destroyProp(t, pier, g.particles, [], pier.x - 1, pier.y);
+  } else if (s.disturbance === "piles") {
+    // Two simultaneous road closures, then remove just the injected mass.
+    delay = 5;
+    affected = [[80, 28], [48, 28]];
+    trigger = () => {
+      // Each drop spreads across a 3 × 3 neighborhood of half-unit cells.
+      // A shallow deposit slows the tires without changing a route.
+      for (const [x, y] of affected) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++)
+        t.pile.addMass(x + i, y + j, 24, "concrete", "lab-closure");
+    };
+    restoreAt = 17;
+    restore = () => {
+      // Validate the controller's actual cached road samples, including when
+      // a new town seed or different road geometry moves the crossing.
+      const reached = affected.every(([x, y]) => t.traffic?.samples.some(p =>
+        Math.hypot(p.x - x, p.y - y) < 3 && p.height > .6 && t.traffic.laneBlocked.has(p.lane)));
+      t.pile.removeOwner("lab-closure");
+      if (!reached) throw Error("Expected a braking obstruction at each test junction");
+    };
+  } else if (s.disturbance === "dozer") {
+    delay = 5;
+    trigger = () => g.input.setTouch({ throttle: 1, steer: 0, blade: true });
+    restoreAt = 7;
+    restore = () => g.input.setTouch({ throttle: 0, steer: 0, blade: false });
+  } else if (s.disturbance === "yard") {
+    const { destroyProp } = await import("/src/sim/assets.ts");
+    const pools = t.props.filter(p => p.assetId === "yard-pool");
+    if (!pools.length) throw Error("Need a residential pool on this seed");
+    const reach = p => t.props.filter(f => !f.broken && /fence|mailbox|grill|patio|chair|shed|swing/.test(f.assetId)
+        && Math.hypot(f.x-p.x,f.y-p.y) < 14);
+    const pool = pools.sort((a,b)=>reach(b).length - reach(a).length)[0];
+    const props = [pool,...reach(pool)];
+    focus = [pool.x + pool.w/2, pool.y + pool.d/2, .6];
+    affected = props.map(p => [p.id,p.assetId]);
+    delay = 3;
+    trigger = () => {
+      for (const p of props) if (!p.broken) destroyProp(t,p,g.particles,[],p.x-1,p.y);
+    };
+  } else if (s.disturbance === "parked") {
+    const cars = t.vehicles.filter(v => v.residential && v.sleeping);
+    const radius = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const pair = cars.flatMap((a, i) => cars.slice(i + 1).map(b => [a, b])).sort(
+      ([a, b], [c, d]) => radius(a, b) - radius(c, d))[0];
+    if (!pair) throw Error("Insufficient parked cars");
+    const [a, b] = pair;
+    focus = [(a.x + b.x) / 2, (a.y + b.y) / 2, .8];
+    affected = pair.map(v => v.id);
+    delay = 2;
+    trigger = () => {
+      const len = radius(a, b);
+      for (const v of pair) {
+        v.vx = (b.x - a.x) / len * (v === a ? 12 : -3);
+        v.vy = (b.y - a.y) / len * (v === a ? 12 : -3);
+        v.sleeping = false;
+        v.revision++;
+      }
+    };
+  }
   if (s.towers || s.focus === "damage") {
     const { applyCellDamage } = await import("/src/structure/building.ts");
     const tall = near.filter(b => b.coreCollapse);
@@ -109,8 +186,8 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
   }
 
   const start = [player.x, player.y];
-  const ctl = window.lab = { trigger, targets, elapsed: 0, start, focus };
-  if (dev && diagnostic) ctl.vehicleStats = (await import("/src/vehicle/world.ts")).vehicleStats;
+  const ctl = window.lab = { trigger, targets, elapsed: 0, start, focus, delay, restoreAt, restore, affected };
+  if (dev && (diagnostic || observe)) ctl.vehicleStats = (await import("/src/vehicle/world.ts")).vehicleStats;
   g.aimCamera = () => {
     const a = ctl.elapsed;
     let [x, y, z] = focus ?? [player.x, player.y, .4];
@@ -127,7 +204,7 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical }) {
     r.camY = ((x + y) * 11 - z * 14) * zoom;
   };
   return {
-    start, focus, zoom: s.zoom, buildings: t.buildings.length, props: t.props.length, vehicles: t.vehicles.length,
+    start, focus, affected, delay, zoom: s.zoom, buildings: t.buildings.length, props: t.props.length, vehicles: t.vehicles.length,
     requested: t.traffic?.config.civilians ?? 0, exits: t.traffic?.exits.length ?? 0, targets: targets.map(b => b.id),
   };
 }

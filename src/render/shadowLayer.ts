@@ -22,8 +22,8 @@ interface Camera { viewW: number; viewH: number; camX: number; camY: number; zoo
  * Contacts are independent of the direct beam, even under cloud cover. */
 export class ShadowLayer {
   readonly root = new Container();
-  private readonly direct = new DrawCache();
-  private readonly ao = new DrawCache();
+  private readonly direct = new DrawCache(360, 12000);
+  private readonly ao = new DrawCache(360, 12000);
   private readonly silhouettes: CachedDraw[] = [];
   private readonly contacts: CachedDraw[] = [];
   private bases = new WeakMap<Building, number>();
@@ -97,14 +97,14 @@ export class ShadowLayer {
     const version = moving ? undefined : [b.visualRevision, +view.walls, +view.roofs, +view.gear, +detail, view.maxFloor].join(":");
     let runs: ReturnType<typeof shadowColumns> | undefined;
     const columns = () => runs ??= view.walls ? mergeColumns(shadowColumns(b, view.maxFloor)) : [];
-    this.silhouettes.push({ key, version, run: g => drawStructureShade(g, b, view, detail, columns()) });
-    if (view.walls) this.contacts.push({ key, version, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
+    this.silhouettes.push({ key, version, retain: !moving, run: g => drawStructureShade(g, b, view, detail, columns()) });
+    if (view.walls) this.contacts.push({ key, version, retain: !moving, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
   }
 
   prop(p: Prop, season: SeasonId, version: string | number): void {
     const key = "p" + p.id;
-    this.silhouettes.push({ key, version, run: g => propShade(g, p, season) });
-    if (p.elev < .3) this.contacts.push({ key, version, run: g => {
+    this.silhouettes.push({ key, version, retain: !p.broken, run: g => propShade(g, p, season) });
+    if (p.elev < .3) this.contacts.push({ key, version, retain: !p.broken, run: g => {
       const round = p.assetId === "yard-pool" || p.assetId === "trampoline" || p.assetId === "paddling-pool";
       const size = p.crown?.girth ?? (p.tree ? .42 : round ? p.w * .61 : undefined);
       contact(g, p.x + p.w / 2, p.y + p.d / 2, size ?? p.w, size ?? p.d, p.parcelAligned ? 0 : p.heading, p.tree || p.crown ? 1.23 : round || p.assetId === "chain-fence" ? .46 : .92);
@@ -113,14 +113,14 @@ export class ShadowLayer {
 
   forest(tree: ForestGarnish): void {
     const key = "f" + tree.seed;
-    this.silhouettes.push({ key, version: 1, run: g => forestShade(g, tree) });
-    this.contacts.push({ key, version: 1, run: g => contact(g, tree.x, tree.y, .64 * tree.scale, .61 * tree.scale, tree.heading) });
+    this.silhouettes.push({ key, version: 1, retain: true, run: g => forestShade(g, tree) });
+    this.contacts.push({ key, version: 1, retain: true, run: g => contact(g, tree.x, tree.y, .64 * tree.scale, .61 * tree.scale, tree.heading) });
   }
 
-  vehicle(v: VehicleState, version: string): void {
+  vehicle(v: VehicleState, version: string, offsetX = 0, offsetY = 0): void {
     const key = "v" + v.id;
-    this.silhouettes.push({ key, version, run: g => vehicleShade(g, v, false) });
-    this.contacts.push({ key, version, run: g => vehicleShade(g, v, true) });
+    this.silhouettes.push({ key, version, offsetX, offsetY, run: g => vehicleShade(g, v, false) });
+    this.contacts.push({ key, version, offsetX, offsetY, run: g => vehicleShade(g, v, true) });
   }
 
   player(d: Dozer): void {

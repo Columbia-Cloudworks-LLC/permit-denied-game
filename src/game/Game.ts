@@ -33,6 +33,7 @@ import type { Bird, BirdFlush, WorldEvent } from "../structure/types";
 import { batFromFlush, weaveBat } from "../fx/bats";
 import { createDozer, dozerForward, dozerSpeed, stepDozer } from "../vehicle/dozer";
 import { createRoadVehicle, replaceRoadVehicle } from "../vehicle/roadVehicle";
+import { trafficDemand } from "./trafficPreference";
 import { createTraffic, requestPolice, trafficConfigFor } from "../vehicle/traffic";
 import { createAuthority, towAuthorityWrecks } from "../sim/authority";
 import { AUTHORITY_NOTICE_SECONDS, authorityNotice, authorityProfile, authorityReadout } from "./authority";
@@ -543,6 +544,7 @@ class Game {
     this.rules = gameSetupRules(deploy.kind, "d10", this.rules.seed, county.level.id);
     Object.assign(this.rules, {
       seed: county.seed, season: deploy.season, seasonSelection: deploy.season, seasonExplicit: true,
+      traffic: deploy.kind === "sandbox" ? deploy.traffic : undefined,
       weatherDetail: deploy.effects, weather: deploy.weather, mapSeed: deploy.mapSeed,
       regionId: region.id, countyIndex: county.index, ...countyEnvironment(region, county.index),
     });
@@ -577,7 +579,9 @@ class Game {
    */
   private attachTraffic(): void {
     if (this.rules.testMap || this.rules.towerTest || this.rules.demo || this.rules.job || this.rules.home) return;
-    this.town.traffic = createTraffic(this.town, trafficConfigFor(this.town));
+    const traffic = trafficConfigFor(this.town);
+    traffic.civilians = trafficDemand(traffic.civilians, this.rules.kind, this.rules.traffic);
+    this.town.traffic = createTraffic(this.town, traffic);
     const level = CAMPAIGN_LEVELS.find(entry => entry.id === this.town.campaignLevel);
     if (!level) return;
     const profile = authorityProfile(level.index, { metro: !!this.town.cityDecor && level.id === "city-downtown", challenge: this.rules.kind === "challenge" });
@@ -874,6 +878,7 @@ class Game {
       params.set('season', this.rules.season);
       if (this.rules.biomeId) params.set('biome', this.rules.biomeId);
       if (this.rules.climateId) params.set('climate', this.rules.climateId);
+      if (this.rules.kind === 'sandbox' && this.rules.traffic) params.set('traffic', this.rules.traffic);
       if (this.rules.weatherDetail !== 'on') params.set('effects', this.rules.weatherDetail);
       if (this.rules.weather) params.set('weather', this.rules.weather);
       if (this.rules.regionId && this.rules.countyIndex) {
