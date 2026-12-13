@@ -24,6 +24,8 @@ import { regionById } from './regions';
 import { aabbOverlapsRoad, publicStreetsReachable } from './roads';
 import { surfaceAt, traversalAt } from './terrain';
 import { validateFeatureLayout, type FieldFeature } from './terrainFeatures';
+import { sceneryBudgetIssue, sceneryCounts } from './sceneryBudget';
+import { ORCHARD_TREES, PALM_GROVES } from './landforms';
 import { createTown, type Town } from './town';
 
 const PLANS = COUNTY_PLANS['US-HI']!;
@@ -457,6 +459,26 @@ describe('island farms', () => {
     const row = treesIn(hanalei, patch).filter((tree, _, all) => tree.y === all[0]!.y).map(tree => tree.x).sort((a, b) => a - b);
     expect(row.length).toBeGreaterThanOrEqual(6);
     for (let k = 1; k < row.length; k++) expect(row[k]! - row[k - 1]!).toBeCloseTo(2.2);
+  });
+
+  it('charges only planned tree species inside a bounded orchard to that planting', () => {
+    const town = shared(1);
+    const totals = sceneryCounts(town);
+    expect(totals.trees).toHaveLength(3);
+    expect(totals.trees.every(n => n > 0 && n <= ORCHARD_TREES.authored)).toBe(true);
+    expect(totals.grove + totals.orchard + totals.dressing).toBe(town.props.length);
+    expect(sceneryBudgetIssue(town, countyAt('US-HI', 1)!.level.generation.dressingBudget)).toBeUndefined();
+    expect(sceneryBudgetIssue(town, totals.dressing - 1)).toMatch(/dressing assets/);
+
+    const tree = town.props.find(p => p.assetId === 'banana-plant')!;
+    const probe = { ...town, props: [tree] };
+    expect(sceneryBudgetIssue(probe, 0)).toBeUndefined();
+    expect(sceneryBudgetIssue({ ...probe, cityDecor: undefined }, 0)).toMatch(/dressing assets/);
+    expect(sceneryBudgetIssue({ ...probe, props: [{ ...tree, x: town.minX }] }, 0)).toMatch(/dressing assets/);
+    expect(sceneryBudgetIssue({ ...probe, props: [{ ...tree, assetId: 'coffee-shrub' }] }, 0)).toMatch(/dressing assets/);
+    expect(sceneryBudgetIssue({ ...probe, props: Array(ORCHARD_TREES.authored + 1).fill(tree) }, 170)).toMatch(/orchard block/);
+    const palm = town.props.find(p => p.assetId === 'coconut-palm')!;
+    expect(sceneryBudgetIssue({ ...probe, props: Array(PALM_GROVES.cap + 1).fill(palm) }, 0)).toMatch(/dressing assets/);
   });
 
   it('pays for mowing a pineapple field like any other', () => {
