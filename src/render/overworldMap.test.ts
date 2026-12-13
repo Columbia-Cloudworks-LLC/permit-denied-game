@@ -180,7 +180,7 @@ describe('demolition front', () => {
     expect(drawn()).toContain('front-untouched');
     progress.markCleared(region.id, 2);
     expect(regionFront(region.id, progress)).toBe('contested');
-    expect(regionLabel(region, progress)).toBe('Colorado, 1 of 7 counties cleared, Active Front');
+    expect(regionLabel(region, progress)).toBe('Colorado, 1 of 7 counties cleared, In progress');
     expect(drawn()).toContain('front-contested');
     for (let index = 1; index <= 6; index++) progress.markCleared(region.id, index);
     expect(regionFront(region.id, progress)).toBe('holdout');
@@ -195,7 +195,7 @@ describe('demolition front', () => {
   it('keys the four front states on the atlas and names the selected region\'s', async () => {
     const { atlasMacroHtml, macroBarHtml, atlas, REGIONS, region, progress } = await load();
     const html = atlasMacroHtml(atlas, REGIONS, progress, { season: 'summer', locked: false });
-    for (const label of ['Demolition Front', 'Untouched', 'Active Front', 'Capitol Holdout Ready', 'Cleared']) expect(html).toContain(label);
+    for (const label of ['Route key', 'Open', 'In progress', 'Capital unlocked', 'Completed']) expect(html).toContain(label);
     progress.markCleared(region.id, 1);
     expect(macroBarHtml(region, progress)).toContain('front-chip front-contested');
   });

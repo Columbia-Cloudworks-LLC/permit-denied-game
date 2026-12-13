@@ -72,3 +72,9 @@ The v1 county record keeps its original cleared array. On a legacy read, each kn
 To refresh the photographs, build the game, start a local preview and run `ATLAS_URL=http://localhost:4173 node scripts/atlas-prints.mjs`. The script renders seven representative district samples and a location-specific frame for each authored plan. Review the WebPs before committing. Add a matching plate when promoting a plan. Missing images leave the paper label and objectives operable. The PWA caches these small prints and the credits with the atlas.
 
 For camera measurements run `DEBUG_TEST_URL=http://localhost:4173 node scripts/measure-atlas.mjs after` against the preview. Repeat on the baseline checkout with the same script and dimensions. The benchmark uses synthetic wheel and pointer sequences with CDP throttling. Compare frame intervals on the same machine and report other load.
+
+### Regional interaction checks
+
+Regional sheets project each point into CSS pixels. Native buttons remain targetable beyond generalized shores. Nearby targets spread into free space with a line back to the source point. Labels yield before markers, with first choice of free space for the selection. During a gesture the whole overlay follows the paper, then resolves collisions on settle or resize.
+
+Run scripts/verify-atlas-pins.mjs against a served game to check real screen hits. Run ATLAS_URL=http://localhost:4173 ATLAS_RUNS=3 node scripts/bench-atlas.mjs production-quiet after building and starting preview on a quiet host. Keep development, production and concurrent reports separate. The benchmark uses synthetic browser inputs and a CPU throttle. It cannot measure real device touch latency.

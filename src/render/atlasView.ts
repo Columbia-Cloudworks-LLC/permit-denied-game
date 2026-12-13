@@ -1,3 +1,4 @@
+import { StopLayer } from './stopLayer';
 import './atlasInk.css';
 import type { CountyProgress } from '../game/countyProgress';
 import type { SessionKind } from '../game/session';
@@ -11,7 +12,7 @@ import {
   atlasSheetHtml,
   coverHtml,
   countyCardHtml,
-  countyScribble,
+
   macroBarHtml,
   regionLabel,
   regionScribble,
@@ -48,6 +49,7 @@ export class AtlasView {
   // Session-only. Restore a paused trip, never a new search or a different destination.
   private departure?: { atlas: AtlasData; id: string; index: number; macro: View; sheet: View };
   private macroZoom?: PanZoom;
+  private stops?: StopLayer;
   private sheetZoom?: PanZoom;
   /** Refit each map's paper when its window changes shape. */
   private readonly resizes = new Map<Element, ResizeObserver>();
@@ -65,6 +67,7 @@ export class AtlasView {
   reset(): void {
     this.hover(null);
     this.macroZoom?.destroy();
+    this.stops = undefined;
     this.sheetZoom?.destroy();
     this.macroZoom = this.sheetZoom = undefined;
     for (const observer of this.resizes.values()) observer.disconnect();
@@ -78,9 +81,10 @@ export class AtlasView {
     const both = sheet && !this.body.querySelector('.atlas-macro');
     if (!this.body.querySelector('.atlas-macro')) this.renderMacro(s, both);
     else if (s.regionId) this.selectRegion(s);
+    this.stops = undefined;
     this.sheetZoom?.destroy();
     this.sheetZoom = undefined;
-    this.body.querySelector('.atlas-sheet')?.remove();
+    this.removeSheet();
     if (sheet) this.renderSheet(s, both ? this.returnView(s)?.sheet : undefined, both);
     this.body.querySelector('.atlas')!.classList.toggle('sheet-open', sheet);
     // The dimmed continental map stays mounted under the sheet but out of reach.
@@ -119,6 +123,7 @@ export class AtlasView {
     this.installInk(viewport, s.atlas, region.id);
     this.sheetZoom = new PanZoom(viewport, viewport.querySelector('svg')!, { x, y, w, h }, kept);
     this.watchPaper(viewport, { x, y, w, h });
+    this.stops = new StopLayer(viewport, this.sheetZoom, s);
     if (late) this.body.querySelector('.atlas-sheet')!.classList.add('late');
     if (kept) this.body.querySelector('.atlas-sheet')!.classList.add('settled');
     else this.unfold('.atlas-sheet', coverHtml(region));
@@ -155,21 +160,27 @@ export class AtlasView {
       path.classList.toggle('selected', on);
       path.setAttribute('aria-pressed', String(on));
     }
-    const shape = s.atlas.regions[s.regionId ?? ''];
-    if (shape && s.view.selected) this.scribble('.atlas-sheet', countyScribble(shape, s.view.selected, s.regionId!));
+    this.stops?.select(s);
     this.refreshSheet(s);
   }
 
-  /** Fit the paper to this map now, and again whenever its window is resized. */
-  private watchPaper(viewport: HTMLElement, base: View): void {
+  private removeSheet() {
+    this.body.querySelector('.atlas-sheet')?.remove();
     for (const [seen, observer] of this.resizes) {
       if (seen.isConnected) continue;
       observer.disconnect();
       this.resizes.delete(seen);
     }
+  }
+
+  /** Fit the paper to this map now, and again whenever its window is resized. */
+  private watchPaper(viewport: HTMLElement, base: View): void {
     this.fitPaper(viewport, base);
     if (typeof ResizeObserver !== 'function') return;
-    const observer = new ResizeObserver(() => this.fitPaper(viewport, base));
+    const observer = new ResizeObserver(() => {
+      this.fitPaper(viewport, base);
+      if (viewport.dataset.panZoom === 'sheet') this.stops?.layout();
+    });
     observer.observe(viewport);
     this.resizes.set(viewport, observer);
   }
@@ -281,8 +292,9 @@ export class AtlasView {
   setMode(s: AtlasState): void {
     const kept = this.sheetZoom?.view;
     this.hover(null);
+    this.stops = undefined;
     this.sheetZoom?.destroy();
-    this.body.querySelector('.atlas-sheet')?.remove();
+    this.removeSheet();
     this.renderSheet(s, kept);
     this.body.querySelector<HTMLElement>('.atlas-sheet [data-pick="mode"][aria-pressed="true"]')?.focus();
   }
@@ -308,11 +320,9 @@ export class AtlasView {
     if (region) highlight.setAttribute('clip-path', 'url(#atlas-sheet-clip)');
     ink.append(highlight);
     svg.after(ink);
-    for (const shape of svg.querySelectorAll<SVGElement>('[data-region-id], [data-county-index]')) {
+    for (const shape of svg.querySelectorAll<SVGElement>('[data-region-id]')) {
       let cached: string | undefined;
-      this.loops.set(shape, () => cached ??= region
-        ? countyScribble(atlas.regions[region]!, Number(shape.dataset.countyIndex), region)
-        : regionScribble(atlas, shape.dataset.regionId!));
+      this.loops.set(shape, () => cached ??= regionScribble(atlas, shape.dataset.regionId!));
     }
   }
 

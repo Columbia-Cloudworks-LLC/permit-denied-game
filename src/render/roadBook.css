@@ -128,3 +128,67 @@
   .atlas-sheet .atlas-sheet-body:has(.county-card) .atlas-zoom { right:calc(12px - 35vw) }
   #hud-root .atlas-sheet .atlas-mode button + button { border:2px solid var(--atlas-ink); border-top:0 }
 }
+
+/* A registration layer above the sheet, in CSS pixels. */
+.stop-layer { position:absolute; inset:0; overflow:hidden; transform-origin:0 0; pointer-events:none }
+#hud-root .stop-layer .stop-target {
+ position:absolute; display:grid; place-items:center; pointer-events:auto; touch-action:none;
+ width:var(--hit); height:var(--hit); min-height:0; min-width:0; padding:0; border:0; background:none;
+ box-shadow:none; transform:translate(-50%,-50%); overflow:visible; color:#28241e; text-transform:none; letter-spacing:0;
+}
+#hud-root .stop-layer [hidden] { display:none }
+.stop-target::before { content:''; width:11px; height:11px; background:#9d261c; border:2px solid ivory; border-radius:50%; box-shadow:0 0 0 1px #602b1c }
+.stop-target.completed::before { background:#165942 }
+.stop-target.sealed::before { border-radius:1px; transform:rotate(45deg); background:#433924 }
+.stop-text { position:absolute; font:bold var(--type-size)/1.2 Georgia,serif; white-space:nowrap; text-shadow:0 0 3px #fff9dd,1px 1px #fff9dd,-1px -1px #fff9dd,1px -1px #fff9dd,-1px 1px #fff9dd; padding:4px 5px }
+.stop-stem { position:absolute; left:50%; top:50%; height:1px; background:#623324; transform-origin:left; pointer-events:none; z-index:-1 }
+.stop-stem::after { content:''; width:4px; height:4px; border-radius:50%; position:absolute; right:-2px; top:-2px; background:#912014 }
+.stop-target:is(:hover,:focus-visible,[aria-pressed=true]) .stop-text { color:#531f16; background:#ffdb67; text-shadow:none }
+.stop-target:is(:hover,:focus-visible,[aria-pressed=true])::after { content:''; position:absolute; width:74%; height:64%; border-radius:56% 44% 48% 52%; border:3px solid #c42c19; transform:rotate(-22deg); pointer-events:none }
+.stop-target[aria-pressed=true]::before { background:#ffce37; box-shadow:0 0 0 2px #982011 }
+.atlas .county-map .atlas-county { fill:#eee1bc; stroke:#927b63; stroke-width:.65px; stroke-dasharray:4 5 }
+.atlas .county-map .atlas-county.cleared { fill:#dfdfb2 }
+.atlas .county-map .atlas-county.selected { fill:#f4e1a6 }
+.atlas .county-map .atlas-outline { stroke-width:1.6px; stroke:#4e4739 }
+.atlas .county-map .atlas-hwy.major { stroke-width:1.6px; stroke:#b6452c }
+.atlas .county-map .atlas-hwy.minor { stroke-width:1px; stroke:#63779c }
+.atlas .atlas-map .atlas-ocean,.atlas .atlas-map .atlas-lakes { fill:#afcfd3 }
+.atlas-sheet .atlas-paper { transform:none }
+.atlas-sheet .county-card-host { height:fit-content }
+.atlas-sheet .county-card { padding-bottom:9px }
+.atlas-sheet .dossier-status .county-no { display:none }
+@media(min-width:901px) and (min-height:551px) {
+ .atlas .atlas-sheet .atlas-paper { margin:12px 15px 10px 22px }
+ .atlas-sheet .atlas-sheet-body { padding:78px min(29vw,365px) 60px 12px }
+ .atlas-sheet .atlas-viewport { overflow:visible }
+ .atlas-sheet .atlas-viewport > svg { overflow:visible }
+ .atlas-sheet .atlas-zoom { bottom:-53px; right:0; flex-direction:row }
+ .atlas-sheet .county-card-host { width:min(27vw,345px); top:18px; right:18px; max-height:calc(100% - 38px) }
+ .atlas-sheet .county-card h3 { font-size:clamp(23px,2vw,32px) }
+ .atlas-sheet .road-print { aspect-ratio:2.05 }
+ .atlas-sheet .county-card-host:empty { display:none }
+ .atlas-sheet .atlas-sheet-body:not(:has(.county-card)) { padding-right:12px }
+}
+@media(max-width:900px),(max-height:550px) {
+ .atlas-sheet .road-print { width:40%; aspect-ratio:1.6; border-width:3px }
+ .atlas-sheet .dossier-status { display:none }
+ .atlas-sheet .road-print figcaption { font: bold 10px/1.25 monospace }
+ .atlas-sheet .county-card .job-target { display:block }
+ .atlas-sheet .county-card .job-target > div { display:inline-flex; margin-right:4px }
+ .atlas-sheet .county-card .job-target > div:first-child { width:auto }
+}
+.atlas-sheet .atlas-paper { overflow:clip; background:#e3d8bf }
+.atlas-sheet .atlas-paper.folding { overflow:visible }
+.atlas-seas { fill:#35616c; opacity:.74; text-anchor:middle; letter-spacing:.18em; font-family:Georgia,serif; font-style:italic; pointer-events:none }
+.atlas .atlas-cartouche { border-top:5px solid #893527; background:#fbf1dbf7 }
+.atlas .atlas-title { font-size:clamp(18px,2.2vw,30px) }
+.atlas .atlas-front-key { gap:6px; padding-top:6px; border-top:1px solid #998367 }
+.atlas .atlas-front-key .atlas-legend { display:none }
+.atlas .atlas-front-key .front-chip { border-radius:0; font-size:10px }
+.atlas .atlas-map .atlas-region { stroke:#494130 }
+@media(max-width:760px),(max-height:550px) {
+ .atlas .atlas-cartouche .atlas-front-key { display:none }
+ .atlas .atlas-cartouche { max-width:calc(100% - 25px); padding:6px }
+ .atlas .atlas-cartouche .atlas-note { display:block; font-size:11px }
+ .atlas-sheet .county-card-host { bottom:auto }
+}
