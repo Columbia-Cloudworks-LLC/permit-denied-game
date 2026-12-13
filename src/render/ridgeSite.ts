@@ -1,3 +1,4 @@
+import { heightAt, type Relief } from "../world/elevation";
 import type { Graphics } from "pixi.js";
 import type { Prop } from "../structure/types";
 import { worldToScreen } from "../world/iso";
@@ -22,7 +23,7 @@ const panels: Record<string, Face[]> = {
 };
 
 /** Upright folded steel. The braces run uphill, independently of the white skins. */
-export function drawRidgePanel(g: Graphics, prop: Prop) {
+export function drawRidgePanel(g: Graphics, prop: Prop, field?: Relief) {
   const x = prop.x + prop.w / 2, y = prop.y + prop.d / 2, z = prop.elev;
   const h = prop.heading, c = Math.cos(h), s = Math.sin(h);
   const at = (u: number, v: number, dz: number) => {
@@ -51,10 +52,17 @@ export function drawRidgePanel(g: Graphics, prop: Prop) {
   }
   const base = .46, height = 3.25;
   for (const u of [-.4, .4]) {
-    rod(at(u,-.78,.6), at(u,.01,3.44), 0x554536, 1.9);
-    rod(at(u,-.78,.6), at(-u,0,2.32), 0x72604b, 1.18);
-    rod(at(u,0,-.23), at(u,0,3.57), 0x403b34, 2.4);
-    rod(at(u+.025,0,.08), at(u+.025,0,3.57), 0xc4bca3, .82);
+    const foot = (v: number) => {
+      const px = x + u*c - v*s, py = y + u*s + v*c;
+      const soil = field ? heightAt(field,px,py) : z;
+      drawOrientedIsoBox(g,px,py,h,.22,.29,soil-.12,.23,0xb8a384,0x5e4936,0x887155);
+      return soil - z + .09;
+    };
+    const rear = at(u,-.78,foot(-.78)), front = foot(0);
+    rod(rear, at(u,.01,3.44), 0x554536, 1.9);
+    rod(rear, at(-u,0,2.32), 0x72604b, 1.18);
+    rod(at(u,0,front), at(u,0,3.57), 0x403b34, 2.4);
+    rod(at(u+.025,0,front), at(u+.025,0,3.57), 0xc4bca3, .82);
   }
   const faces = panels[prop.ridgePanel!];
   for (const back of [true, false]) for (const face of faces) {

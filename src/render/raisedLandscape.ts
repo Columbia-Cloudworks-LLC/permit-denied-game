@@ -70,7 +70,7 @@ function texturePatch(f: Relief, tile: LandscapeRect, frame: RenderFrame, base: 
       if (!snow && kind !== SURFACE_ID.developed && kind !== SURFACE_ID.field) {
         const n = noise(x * .58 + z * .12, y * .58) * .66 + noise(x * 2.6, y * 2.6) * .34;
         const cut = f.grade[index] !== Grade.Road ? Math.max(0, f.natural[index] - z) : 0;
-        const rock = clamp(m * .93 + cut * .22 + n * .63 - .56, 0, 1);
+        const rock = clamp(m * 1.14 + cut * .26 + n * .69 - .56, 0, 1);
         if (f.dry) {
           const grass = clamp((noise(x * .25, y * .27 + z * .21) + n * .7 - .73) * 3, 0, 1);
           const grit = 44 * (n - .48) + (r - 133) * .35;
@@ -80,7 +80,8 @@ function texturePatch(f: Relief, tile: LandscapeRect, frame: RenderFrame, base: 
         }
         if (rock > 0) {
           const seam = Math.sin(z * 1.9 + y * .71 + x * .42 + n * 5 + noise(x * .24, y * .29) * 2.5);
-          const value = (n - .5) * 94 + seam * 6 - (seam < -.92 && n < .5 ? 16 : 0);
+          const fracture = noise(x * 1.04 + z * .53, y * 1.46 + n * .9);
+          const value = (n - .5) * 91 + seam * 8 + 32 * (fracture - .5) - (seam < -.88 && fracture < .48 ? 24 : 0);
           r += rock * ((f.dry ? 174 : 137) + value - r);
           g += rock * ((f.dry ? 121 : 126) + value - g);
           b += rock * ((f.dry ? 78 : 111) + value - b);
@@ -123,14 +124,18 @@ function rim(g: Graphics, f: Relief, tile: LandscapeRect) {
   const { x, y, w, d } = tile;
   for (const east of [false, true]) {
     if (east ? x + w !== f.ox + f.cols - 1 : y + d !== f.oy + f.rows - 1) continue;
-    const corner = (i: number, base: boolean) => {
+    const corner = (i: number, depth: number) => {
       const a = x + (east ? w : i), b = y + (east ? i : d);
-      const p = worldToScreen(a, b, base ? -.05 : heightAt(f, a, b));
+      const p = worldToScreen(a, b, Math.max(-.05, heightAt(f, a, b) - depth));
       return [p.x, p.y];
     };
     for (let i = 0; i < (east ? d : w); i++) {
-      g.poly([...corner(i, false), ...corner(i + 1, false), ...corner(i + 1, true), ...corner(i, true)])
-        .fill(east ? 0x775d42 : 0x564637);
+      const band = (a: number, b: number, color: number) => {
+        g.poly([...corner(i,a),...corner(i+1,a),...corner(i+1,b),...corner(i,b)]).fill(color);
+      };
+      band(.94, Infinity, east ? 0x6d5240 : 0x524238);
+      band(.23, .94, east ? 0x896749 : 0x66513c);
+      band(0, .23, east ? 0x533d2c : 0x443429);
     }
   }
 }

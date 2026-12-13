@@ -28,8 +28,32 @@ export function onTracks(field: Relief, d: { x: number; y: number; heading: numb
 export const groundZ = (x: number, y: number) => tangent ? tangent(x, y) : receiver ? heightAt(receiver, x, y) : 0;
 export const groundPoint = (x: number, y: number, z = 0) => worldToScreen(x, y, groundZ(x, y) + z);
 
+/** Clip in plan before projection. Clamping only the height sampler
+ * leaves pavement, striping and cast shadows hanging beyond the cut. */
+function clipped(points: readonly Point[], f: Relief) {
+  const xmax = f.ox + f.cols - 1, ymax = f.oy + f.rows - 1;
+  if (points.every(p => p.x >= f.ox && p.x <= xmax && p.y >= f.oy && p.y <= ymax)) return points;
+  for (const [axis, bound, sign] of [["x",f.ox,1],["x",xmax,-1],["y",f.oy,1],["y",ymax,-1]] as const) {
+    const out: Point[] = [];
+    let a = points.at(-1)!;
+    for (const b of points) {
+      const da = sign * (a[axis] - bound), db = sign * (b[axis] - bound);
+      if (da * db < 0) {
+        const t = da / (da - db);
+        out.push({x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t, z:(a.z ?? 0)*(1-t)+(b.z ?? 0)*t});
+      }
+      if (db >= 0) out.push(b);
+      a = b;
+    }
+    if (out.length < 3) return [];
+    points = out;
+  }
+  return points;
+}
+
 /** Split outlines at a subcell cadence, including long lot boundaries and cut road shoulders. */
 export function drape(points: readonly Point[], offset = 0): number[] {
+  if (receiver && !tangent) points = clipped(points, receiver);
   let a = points[points.length - 1];
   const result: number[] = [];
   for (const b of points) {

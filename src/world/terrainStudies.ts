@@ -112,8 +112,13 @@ export const studies: Record<string, Study> = {
     shape: (x, y, p) => {
       const u = (x + y) / 2, v = (x - y) * Math.SQRT1_2;
       const ridge = 49 + smooth((abs(v) - 4) / 14) * (3 * sin(v / 12) + 2 * cos(v / 6 + p));
-      const fold = v + 5 * sin(u / 9) + 2 * sin(v / 3 + u / 6);
-      const gullies = 2.8 * abs(sin(.22 * fold + p)) + 1.1 * abs(sin(.55 * fold));
+      // Branch the side gullies at different heights. Leave the panel
+      // bench and the graded ascent readable between rock spurs.
+      const fold = v + 4.6 * sin(u / 9) + 2.2 * sin(v / 3 + u / 6);
+      const cross = sin(.19 * x + .7 * cos(.26 * y)) * cos(.24 * y + p);
+      const seam = .21 * fold + p + .87 * cross;
+      const gullies = 2.45 * abs(sin(seam)) + (1.14 + .66 * cross) *
+        abs(sin(.49 * fold + .18 * u + 1.33 * cross)) + .56 * sin(.39 * x - .11 * y + cross);
       const crest = (13 + 2 * cos(v / 16 + p)) * bell((u - ridge) / 14);
       return leeRoad(x, y) + crest + (2.9 - gullies) * smooth((91 - u) / 25) * smooth(abs(u - 56) / 8) +
         3.4 * sin(.16 * fold) * bell((u - 66) / 12) * smooth(abs(u - 56) / 8) + .85 * sin(y / 6) * cos(x / 7);

@@ -1086,12 +1086,12 @@ export class WorldRenderer {
         continue;
       }
       this.cmds.push({
-        key: 'prop:' + p.id, version, retain: !p.broken,
+        key: 'prop:' + p.id, version: p.ridgePanel ? version + ":" + town.network.grade?.revision : version, retain: !p.broken,
         activity: p.assetId === "foundation-bed" ? p : undefined,
         alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
           ? .37 : 1,
         depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4),
-        run: (g) => drawCatalogProp(g, p, town.look),
+        run: (g) => drawCatalogProp(g, p, town.look, town.network.grade),
       });
     }
   }

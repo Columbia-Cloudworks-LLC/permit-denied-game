@@ -1,56 +1,81 @@
 import type { Graphics } from "pixi.js";
+import { Rng } from "../game/rng";
+import { drape } from "./groundProjection";
 import { heightAt } from "../world/elevation";
 import { worldToScreen } from "../world/iso";
 import { pointOnRoad, type RoadPoint } from "../world/roads";
 import type { Town } from "../world/town";
 import { drawGroundPoly, drawOrientedGround } from "./drawIso";
 
-/** Dusty wheel paths cut through the scrub and join the pavement at a flared lip. */
+/** Each station is shared by both adjoining strips, even on the hairpin.
+ * The same surveyed slope carries the roadbed, wheel ruts and grit. */
 export function serviceTrack(g: Graphics, path: RoadPoint[]) {
-  for (const [offset, width, color] of [[0,2.16,0x826246],[0,1.86,0xc19768],[-.54,.29,0xab8051],[.54,.29,0xab8051]]) {
-    for (let i=1;i<path.length;i++) {
-      const a=path[i-1], b=path[i];
-      const h=Math.atan2(b.y-a.y,b.x-a.x), span=Math.hypot(b.y-a.y,b.x-a.x);
-      const x=(a.x+b.x)/2 - Math.sin(h)*offset, y=(a.y+b.y)/2 + Math.cos(h)*offset;
-      drawOrientedGround(g,x,y,h,span + width*.29,width,color,.92);
-      if (offset) drawOrientedGround(g,x+.12,y,h,.09,.06,0xf2d3a7,.7);
+  const rng = new Rng(0x607a);
+  const line = path.map((p,i) => {
+    const a=path[Math.max(0,i-1)], b=path[Math.min(path.length-1,i+1)];
+    const h=Math.atan2(b.y-a.y,b.x-a.x);
+    const w=1 + .34*Math.max(0,1-i/5) + rng.range(-.04,.04);
+    return (side: number) => ({x:p.x-Math.sin(h)*side*w,y:p.y+Math.cos(h)*side*w});
+  });
+  for (const [edge,width,color] of [[0,1.16,0x936d48],[0,1.02,0xb38c60],[0,.93,0xc39c6a],
+    [-.52,.15,0xac8156],[.52,.15,0xac8156],[0,.18,0xb99463]]) {
+    for (let i=1;i<line.length;i++) {
+      const a=line[i-1], b=line[i];
+      const strip = drape([a(edge-width),a(edge+width),b(edge+width),b(edge-width)]);
+      if (strip.length) g.poly(strip).fill({color, alpha: width < .3 ? rng.range(.32,.92) : 1});
     }
+  }
+  for (let i=1; i<line.length; i++) for (let j=0; j<8; j++) {
+    const o=rng.range(-1.11,1.11), a=line[i-1](o), b=line[i](o), t=rng.next();
+    drawOrientedGround(g,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,rng.range(-2,2),rng.range(.04,.14),.05,
+      rng.chance(.6)?0xffdfac:0x705235,.57);
   }
 }
 
-/** The downslope sides of the level bench. Each panel has two surveyed toes,
- * a battered face, a coping, and a darker construction joint at the post. */
+/** An unbroken level lip around the front two faces. The shared miter
+ * closes the downhill corner. Toe, stain and shadow follow local soil. */
 export function retainingWalls(g: Graphics, town: Town) {
   const f = town.network.grade!;
+  const urban = town.biome.id === "temperate-broadleaf";
   for (const b of town.buildings) {
     const x0 = Math.floor(b.x), y0 = Math.floor(b.y);
     const x1 = Math.ceil(b.x + b.w * b.cellSize), y1 = Math.ceil(b.y + b.d * b.cellSize);
-    const urban = town.biome.id === "temperate-broadleaf";
     if (urban) {
       drawGroundPoly(g, x0 - .35, y0 - .35, x1 - x0 + .7, y1 - y0 + .7, 0x726d64);
       drawGroundPoly(g, x0 - .24, y0 - .24, x1 - x0 + .48, y1 - y0 + .48, 0xa9a498);
     }
+    const apron = urban ? .39 : .69;
     for (const east of [false, true]) {
-      const at = (i: number, offset: number) =>
-        east ? [x1 + offset, y0 + i] as const : [x0 + i, y1 + offset] as const;
-      const point = (i: number, offset: number, dz: number | null) => {
-        const [x, y] = at(i, offset);
-        const p = worldToScreen(x, y, dz === null ? heightAt(f, x, y) - .04 : b.elev + dz);
-        return [p.x, p.y] as const;
+      const n = east ? y1-y0 : x1-x0;
+      const at = (i: number, a: number) => {
+        const along = i*(1+a/n);
+        return east ? {x:x1+a, y:y0+along} : {x:x0+along, y:y1+a};
       };
-      for (let i = 0; i < (east ? y1 - y0 : x1 - x0); i++) {
-        const [x, y] = at(i + .5, 1.13);
-        const drop = b.elev - heightAt(f, x, y);
-        if (drop < (urban ? .095 : .19) || pointOnRoad(town.network, x, y)) continue;
-        const a = point(i, .37, .13), c = point(i + 1, .37, .13);
-        const d = point(i + 1, .89, null), e = point(i, .89, null);
-        g.poly([...a,...c,...d,...e]).fill(east ? 0x958879 : 0x706861);
-        g.poly([...e,...d,...point(i+1,1.13,null),...point(i,1.13,null)]).fill({color:0x241b18,alpha:.37});
-        g.poly([...a,...point(i+.105,.37,.13),...point(i+.105,.89,null),...e])
-          .fill(east ? 0x655b50 : 0x514740);
-        g.poly([...a,...c,...point(i+1,.37,.025),...point(i,.37,.025)]).fill(east ? 0xd1bfa0 : 0xada392);
-        g.poly([...point(i,.08,.13),...point(i+1,.08,.13),...c,...a]).fill(0xddd0af);
-        if (drop > .35) g.circle((a[0]+c[0]+d[0]+e[0])/4,(a[1]+c[1]+d[1]+e[1])/4,.82).fill(0x433a32);
+      const point = (i: number, offset: number, dz?: number) => {
+        const {x,y} = at(i, offset);
+        const z = dz === undefined ? Math.min(b.elev, heightAt(f,x,y))-.035 : b.elev + dz;
+        const p = worldToScreen(x,y,z);
+        return [p.x,p.y];
+      };
+      const exposed = (i: number) => {
+        const {x,y} = at(i,apron);
+        return b.elev-heightAt(f,x,y) > .04 && !pointOnRoad(town.network,x,y,0);
+      };
+      for (let i=0; i<n; i++) {
+        if (!exposed(i+.5)) continue;
+        const a=point(i,apron,.08), c=point(i+1,apron,.08);
+        const d=point(i+1,apron), e=point(i,apron);
+        const mid=point(i+.5,apron);
+        g.poly([...e,...mid,...d,...point(i+1,apron+.19),...point(i+.5,apron+.19),...point(i,apron+.19)])
+          .fill({color:0x301e17,alpha:.38});
+        g.poly([...a,...c,...d,...mid,...e]).fill(east?0xad9980:0x7a6b60);
+        g.poly([...e,...mid,...d,d[0],d[1]-1.4,mid[0],mid[1]-1.3,e[0],e[1]-1.5])
+          .fill({color:0x483328,alpha:.48});
+        if (i%2===0) g.poly([...a,...point(i+.032,apron,.08),...point(i+.032,apron),...e])
+          .fill(east?0x726151:0x504642);
+        g.poly([...point(i,0,.045),...point(i+1,0,.045),...c,...a]).fill(urban?0xc1b8a6:0xad915e);
+        g.poly([...a,...c,...point(i+1,apron,-.025),...point(i,apron,-.025)]).fill(east?0xd4b994:0xa79783);
+        g.poly([...point(i,apron-.16,.08),...point(i+1,apron-.16,.08),...c,...a]).fill(0xe5d4af);
       }
     }
   }

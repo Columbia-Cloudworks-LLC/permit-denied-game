@@ -1,3 +1,4 @@
+import type { Relief } from "../world/elevation";
 import { drawRidgePanel } from "./ridgeSite";
 import { Graphics } from "pixi.js";
 import type { Prop } from "../structure/types";
@@ -47,8 +48,8 @@ function samePaint(a: Prop, b: Prop): boolean {
       c.radius === d.radius && c.girth === d.girth && c.height === d.height && c.bark === d.bark);
 }
 
-export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer"): void {
-  if (p.ridgePanel) return drawRidgePanel(g, p);
+export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer", field?: Relief): void {
+  if (p.ridgePanel) return drawRidgePanel(g, p, field);
   if (p.crown) return drawResidentialTree(g, p, season);
   const def = getAsset(p.assetId);
   if (def.family === "residential" && drawResidential(g, p, season)) return;

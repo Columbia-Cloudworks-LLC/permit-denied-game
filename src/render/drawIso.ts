@@ -32,6 +32,7 @@ export function drawGroundPoly(
 ): void {
   const q = currentGround() ? drape([{ x, y }, { x: x + w, y }, { x: x + w, y: y + d }, { x, y: y + d }], z)
     : isoQuad(x, y, w, d, z);
+  if (q.length < 6) return;
   g.poly(q);
   g.fill({ color, alpha });
 }
@@ -52,6 +53,7 @@ export function drawOrientedGround(
     const s = worldToScreen(p.x, p.y, z);
     return [s.x, s.y];
   });
+  if (q.length < 6) return;
   g.poly(q);
   g.fill({ color, alpha });
 }
@@ -220,6 +222,7 @@ export function drawWorldPoly(
     const p = worldToScreen(v.x, v.y, v.z);
     return [p.x, p.y];
   });
+  if (pts.length < 6) return;
   g.poly(pts);
   g.fill({ color: fill, alpha });
 }

@@ -67,7 +67,8 @@ export function spreadSweep(shape: Point[], low: number, high: number, tip: numb
 export function cast(g: Graphics, points: Point[], alpha = 1, z = 0, color = daylight().shade): void {
   if (points.length < 3) return;
   if (currentGround()) {
-    g.poly(drape(points, z)).fill({ color, alpha });
+    const outline = drape(points, z);
+    if (outline.length >= 6) g.poly(outline).fill({ color, alpha });
     return;
   }
   const vertices: number[] = [];
