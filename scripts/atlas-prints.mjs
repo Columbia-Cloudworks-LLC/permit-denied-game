@@ -16,6 +16,14 @@ if (limit !== Infinity && (!Number.isInteger(limit) || limit < 0)) throw Error("
 const ids = (process.env.PHOTO_IDS || '').split(',').filter(Boolean);
 const revision = 'summer-street-2';
 // x and y are unscaled isometric coordinates. Overrides affect just their own cache key.
+// Existing seeds whose summer streets gained frontage or wider fuel lanes.
+// Scope cache invalidation to those actual photographs, not all 985 streets.
+const revisedStreets = new Set([
+  'gn-6119310', 'gn-5994330', 'gn-5301442', 'gn-4229476', 'gn-4352681',
+  'gn-5495380', 'gn-5513795', 'gn-4554800', 'gn-4672145', 'gn-5826027',
+  'gn-5296013', 'gn-5300182', 'gn-5497914', 'gn-5550561', 'gn-4556050',
+  'gn-4542557', 'gn-5526337', 'gn-5529514', 'gn-4791259',
+]);
 const overrides = {
   'gn-5128581': { target: 'liberty-statue', zoom: .62, rise: 36 },
   'gn-5368361': { x: 0, y: 880, zoom: .61 }, // Mount Lee
@@ -166,7 +174,8 @@ try {
     const plan = destinationPlan(site);
     const key = plan ? JSON.stringify(plan, (_, v) => typeof v === 'function' ? v.toString() : v)
       : site.primary ? null : profileFor(site);
-    const recipe = !plan && site.index === 7 ? revision + '-civic-2' : revision;
+    const recipe = !plan && revisedStreets.has(site.id) ? revision + '-frontage-1'
+      : !plan && site.index === 7 ? revision + '-civic-2' : revision;
     const version = hash(JSON.stringify([recipe, site.id, site.seed, site.regionId, site.index, key, preset]));
     const file = plan && site.primary ? prints + '/' + site.regionId + '-' + site.index + '.webp' : out + '/' + site.id + '.webp';
     const records = plan ? authored : index;
