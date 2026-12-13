@@ -208,7 +208,15 @@
  #hud-root .road-print .keep-place { width:29px; height:29px; font-size:21px; top:-7px; right:-6px }
  .atlas-sheet .road-print figcaption { font-size:9px }
 }
-.place-finder nav select { font:inherit; min-height:44px; padding:4px; background:#fffaf1; color:#193a35; border:1px solid; max-width:49% }
+.place-finder nav select {
+  /* Mobile WebKit can paint a dark system bezel behind the dark ink. */
+  appearance:none; font:inherit; min-height:44px; padding:4px 21px 4px 6px;
+  background:#fffaf1 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='%23193a35' d='M0 0h10L5 6z'/%3E%3C/svg%3E") no-repeat right 6px center;
+  color:#193a35; border:1px solid; max-width:49%
+}
+@media (forced-colors:active) {
+  .place-finder nav select { appearance:auto; background-image:none; padding-right:4px }
+}
 .place-finder .places button span { min-width:0; overflow-wrap:anywhere }
 @media(max-height:440px),(max-width:380px){
  .place-finder { padding:8px; font-size:12px; max-height:98dvh }
