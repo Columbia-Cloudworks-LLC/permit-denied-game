@@ -102,3 +102,25 @@ it('pinches with two pointers', () => {
   viewport.dispatchEvent(pointer('pointermove', 700, 250, 2));
   expect(pz.zoom).toBeCloseTo(1.5, 1);
 });
+
+it('tracks the point below the old pinch midpoint as the fingers move', () => {
+  const pz = new PanZoom(viewport, svg, { x: 0, y: 0, w: 1000, h: 500 });
+  viewport.dispatchEvent(pointer('pointerdown', 400, 250, 1));
+  viewport.dispatchEvent(pointer('pointerdown', 600, 250, 2));
+  viewport.dispatchEvent(pointer('pointermove', 700, 250, 2));
+  expect(pz.view.x + 550 / pz.zoom).toBeCloseTo(500, 6);
+  pz.destroy();
+});
+
+it('coalesces wheel bursts and cancels a pending preview on reset', () => {
+  const schedule = vi.spyOn(window, 'requestAnimationFrame');
+  const pz = new PanZoom(viewport, svg, { x: 0, y: 0, w: 1000, h: 500 });
+  for (let i = 0; i < 5; i++) viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -20, bubbles: true }));
+  expect(schedule).toHaveBeenCalledOnce();
+  expect(pz.zoom).toBeCloseTo(Math.exp(0.15));
+  pz.reset();
+  expect(svg.style.transform).toBe('');
+  expect(pz.zoom).toBe(1);
+  pz.destroy();
+  schedule.mockRestore();
+});
