@@ -156,6 +156,7 @@ export class WorldRenderer {
   private waveTime = 0;
   private readonly ground = new Graphics();
   private base = 0;
+  private readonly raisedPieces = new WeakMap<Cmd, Cmd>();
   private readonly groundDetails = new GroundDetails();
   private featureSource?: Town["features"];
   private readonly sites = new Graphics();
@@ -584,7 +585,13 @@ export class WorldRenderer {
         // their offset when the renderer coalesces pieces of one building.
         for (let i = start; i < this.cmds.length; i++) {
           const c = this.cmds[i];
-          this.cmds[i] = { ...c, offsetY: (c.offsetY ?? 0) - b.elev * ISO_Z, depth: c.depth + b.elev * 2 };
+          let lifted = c.retain ? this.raisedPieces.get(c) : undefined;
+          const offsetY = (c.offsetY ?? 0) - b.elev * ISO_Z;
+          if (!lifted || lifted.offsetY !== offsetY) {
+            lifted = { ...c, offsetY, depth: c.depth + b.elev * 2 };
+            if (c.retain) this.raisedPieces.set(c, lifted);
+          }
+          this.cmds[i] = lifted;
         }
       } else this.drawBuilding(frame, b);
     }
@@ -1239,8 +1246,11 @@ export class WorldRenderer {
         frame.total++;
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom, 240)) continue;
         if (!paint) {
-          paint = vehiclePaint(v, town.network.grade ? Math.max(1.36, this.zoom) : this.zoom, frame.dozer);
-          this.shadows.vehicle(paint.model, paint.version, paint.offsetX, paint.offsetY);
+          paint = vehiclePaint(v, this.zoom, frame.dozer);
+          if (town.network.grade && paint.model !== v) {
+            // Body geometry is local. Cast against the receiver under the real vehicle.
+            this.shadows.vehicle(v, [paint.version, v.x, v.y, v.elev, v.heading, v.steer, v.pitch, v.roll].join(':'));
+          } else this.shadows.vehicle(paint.model, paint.version, paint.offsetX, paint.offsetY);
         }
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom)) continue;
         frame.visible++;
