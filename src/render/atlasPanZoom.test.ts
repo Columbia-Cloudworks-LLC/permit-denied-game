@@ -175,3 +175,34 @@ it.each([[1000,500],[1440,500],[1000,900]])('keeps the cursor still across previ
     pz.destroy();
   }
 });
+
+it('moves only the continental plate until settlement and keeps ink pinned to the viewport', () => {
+  const plate = document.createElement('div');
+  plate.className = 'atlas-plate';
+  svg.before(plate);
+  plate.append(svg);
+  svg.classList.add('atlas-map');
+  const ink = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ink.classList.add('atlas-ink');
+  plate.after(ink);
+  vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(svg.getBoundingClientRect());
+  const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(42);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const pz = new PanZoom(viewport, svg, { x: 0, y: 0, w: 1000, h: 500 });
+  try {
+    pz.zoomBy(2, 300, 200, true);
+    frame.mock.calls[0]![0](0);
+    expect(plate.style.transform).toBe('translate3d(-300px, -200px, 0) scale(2)');
+    expect(svg.style.transform).toBe('');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 1000 500');
+    expect(ink.getAttribute('viewBox')).toBe('150 100 500 250');
+    vi.advanceTimersByTime(125);
+    expect(plate.style.transform).toBe('');
+    expect(plate.style.willChange).toBe('');
+    expect(svg.getAttribute('viewBox')).toBe(ink.getAttribute('viewBox'));
+  } finally {
+    pz.destroy();
+    vi.useRealTimers();
+    frame.mockRestore();
+  }
+});

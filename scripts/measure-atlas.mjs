@@ -27,7 +27,7 @@ try {
       await page.waitForTimeout(350);
       const result = await page.evaluate(async kind => {
         const svg = document.querySelector('.overworld-map');
-        const target = svg.parentElement;
+        const target = svg.closest('.atlas-viewport');
         let writes=0, input=0;
         const observer = new MutationObserver(records => writes+=records.length);
         observer.observe(svg,{attributes:true, attributeFilter:['viewBox']});

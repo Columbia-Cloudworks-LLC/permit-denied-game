@@ -1,4 +1,15 @@
 .atlas .atlas-paper { transform: none; }
+.atlas-plate {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
+}
+.atlas-plate > .atlas-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
 .atlas-viewport > .atlas-map {
   transform-origin: top left;
   overflow: visible;
