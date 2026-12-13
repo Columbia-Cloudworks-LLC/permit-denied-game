@@ -36,6 +36,7 @@ export interface CampaignRun {
 }
 
 export interface CampaignCounty {
+  destinationId?: string;
   regionId: string;
   index: number;
   weather: WeatherConditionId;

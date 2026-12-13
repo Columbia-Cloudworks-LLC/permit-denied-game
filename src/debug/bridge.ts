@@ -110,6 +110,7 @@ export interface TownDebugSnapshot {
 }
 
 export interface BinderInspectSnapshot {
+  destinationId?: string;
   mode: PlayMode;
   seed: number;
   request: TestMapRequest | undefined;

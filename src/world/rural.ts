@@ -148,7 +148,9 @@ export function generateRuralLayout(
   if (!campaign) return generate(seed);
   return runWithParcelProfile(campaign.generation.parcel, campaign.generation.parcel, () => {
     if (!campaign.composition) return withCampaignSeed(generate(seed), seed);
-    const attempts = campaign.composition.placementAttempts;
+    // Exhaust the original sequence first. Some regional mixes (Clyde River)
+    // need more candidate blocks to meet the same skyline and diversity rules.
+    const attempts = campaign.composition.placementAttempts * (environment?.regional?.regionId ? 3 : 1);
     const errors: string[] = [];
     for (let attempt = 0; attempt < attempts; attempt++) {
       const attemptSeed = seed ^ (attempt * 0x9e3779b9);

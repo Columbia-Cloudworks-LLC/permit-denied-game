@@ -23,9 +23,9 @@ describe('road atlas', () => {
     const record = new CountyProgress(store);
     expect(record.isUnlocked('challenge', 'US-IL', 7)).toBe(true);
     expect(record.visited(destinationFor('US-IL', 6)!.id)).toBe(true);
-    record.markCleared('US-IL', 6, 'second-site');
+    record.markCleared('US-IL', 6, 'gn-4883817');
     const loaded = new CountyProgress(store);
-    expect(loaded.visited('second-site')).toBe(true);
+    expect(loaded.visited('gn-4883817')).toBe(true);
     expect(loaded.clearedCount('US-IL')).toBe(6);
     expect(loaded.totalCleared()).toBe(7);
     expect(data.get('permit_denied_profile_v1')).toBe(profile);
