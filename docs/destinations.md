@@ -1,12 +1,12 @@
 # Road atlas field guide
 
-The first edition covers all 441 campaign districts in 50 states and 13 Canadian provinces and territories. Fifteen destinations run authored plans. The other 426 use the existing deterministic generator. The gazetteer anchors the place on the atlas. Streets, climate, traffic, vegetation, landmarks and weather in play are game interpretations. The seven campaign districts have no administrative standing.
+The Living Atlas covers 1,000 real sites in all 441 campaign districts across 50 states and 13 Canadian provinces and territories. The United States has 795 sites and Canada has 205. Fifteen destinations run authored plans. The other 985 use the existing deterministic generator. The gazetteer anchors the place on the atlas. Streets, climate, traffic, vegetation, landmarks and weather in play are game interpretations. Campaign districts have no administrative standing.
 
 ## How the index works
 
-The compact source of record is [places.tsv](../scripts/atlas/places.tsv). Each UTF-8 line contains the decimal GeoNames feature number, source name, ISO-style region key, longitude and latitude in WGS84 degrees, population (0 if unknown), feature code, district number, then optional search terms in separate tab-delimited fields. Keep the first seven fields unchanged from the export. The player sees the authored plan's name when present. The original name remains searchable.
+[places.tsv](../scripts/atlas/places.tsv) fixes the 441 primary sites. [extra.tsv](../scripts/atlas/extra.tsv) adds 559 independent destinations. Each UTF-8 line contains the decimal GeoNames feature number, source name, ISO-style region key, longitude and latitude in WGS84 degrees, population (0 if unknown), feature code, district number, then optional search terms in separate tab-delimited fields. Keep the first seven fields unchanged from the export. The player sees the authored plan's name when present. The original name remains searchable.
 
-A site uses its own `gn-<feature number>` identity through renaming, review and plan upgrades. Preserve published IDs, including when upstream records are retired. The district key remains the save and economy unit. Primary sites inherit the existing district seed and plan. The flat list and ID lookup in [destinations.ts](../src/world/destinations.ts) are independent of the district lookup. The current importer checks one primary site per district. Before adding secondary sites, use a separate primary assignment, give new sites independent seeds and plans, and preserve completed primary IDs. Never rerank an existing ID into another save slot automatically.
+A site uses its own `gn-<feature number>` identity through renaming, review and plan upgrades. Preserve published IDs, including when upstream records are retired. The district key remains the save and economy unit. Primary sites inherit the existing district seed and plan. The flat list and ID lookup in [destinations.ts](../src/world/destinations.ts) are independent of the district lookup. Use `destinationFor(region, index)` for a legacy link. Pass the third argument for an exact ID. Invalid or mismatched explicit IDs return no site. An optional site's layout seed is `hashSeed(site.id)`. The compiler checks uniqueness across both ledgers. A sibling can clear the shared district without crediting the primary site individually. A legacy district-only clear maps to the primary when no identified sibling represents that clear.
 
 The catalogue stays in the lazy overworld module. The generated array is bundled, so search works without fetching a separate gazetteer. A schematic atlas uses its own label coordinates when the detailed map is unavailable.
 
@@ -42,13 +42,49 @@ python3 scripts/atlas/import.py artifacts --audit
 python3 scripts/atlas/import.py artifacts > artifacts/candidates.tsv
 ```
 
-The audit checks all selected source fields. An audit on a newer extract may flag real upstream changes. Review them individually. To curate a place, find its record in the candidates, check the country, region, feature type and intended local context, then append its district index and any search terms. Prefer a range of settlement sizes. We used district-scale population targets and proximity to a printable label to shortlist localities. The national files add small settlements absent from the cities list. Population estimates have different vintages and never determine career payouts.
+The audit checks all selected source fields. An audit on a newer extract may flag real upstream changes. Review them individually. Population estimates have different vintages and never determine career payouts.
 
-Reserve district 7 for the seat of government. In Austin the Capitol building and downtown have separate source IDs. In Honolulu the Capitol plan uses Washington Place. The Kalapana site represents a named area. To promote a generated site, follow [city plan authoring](city-plans.md), retaining its gazetteer row, ID, seed and district. Update the plan mapping test and review the label and leader line on a phone as well as desktop.
+## Adding a locality
+
+1. Run the extractor above. Check the region, feature type and named locality against the GeoNames entry. Prefer settlements outside existing clusters. Where the source has no population, retain 0 and allow the unknown-size profile.
+2. Copy its seven source fields into [extra.tsv](../scripts/atlas/extra.tsv). Append the intended district number, then optional search terms, separated by tabs. Use the same feature ID exactly once. Preserve the primary ledger and every previously published assignment.
+3. Run the compiler. A district mismatch reports the actual containing district. Find another site if that district already has three stops. Never move coordinates to silence a check. Investigate coastal rejections against the source and shoreline before considering the narrow, explicit exception mechanism.
+4. Review the profile in [placeProfiles.ts](../src/world/placeProfiles.ts). The default combines regional conditions, latitude and population bands to bias the existing generator. For a researched exception, key the change to the stable ID and verify two identical runs, an adjacent site and both modes. Existing primary sites keep their original generation settings.
+5. Update the expected catalogue count in the destination test and any coverage reports. Run the checks above, including the archive audit. The primary assignment checksum should stay unchanged.
+
+We curated the expansion using places inside the printed district, first emphasizing geographic separation and representation across regions, then combining regional landmarks and different population bands. There are 61 districts with one site, 201 with two and 179 with three. Rural districts and northern territories can have few suitable candidates. All districts remain playable. The 28 optional sites in district 7 share that district's unlock. They include Montréal, Vancouver, Detroit and San Francisco. Only the primary seat stands for the region's legacy Capitol stop.
+
+## Promoting a site to an authored plan
+
+Follow [city plan authoring](city-plans.md) for the actual layout. Import your plan into the lazy destinations module and add the stable GeoNames ID to `sitePlans`. The resolver checks this registry first. The original district plan is available only to the primary site. Keep the site's original ledger row, alias history, seed rule and district. For example, promoting Aurora would use `'gn-4883817': AURORA` and would leave Chicago and Joliet unchanged. Never register a sibling as its district's default plan.
+
+Update the plan mapping assertion, check its objective and landmark package, and verify the exact site ID in every placement and replay path. Test overrides with both a primary and an optional sibling. Check that a historic clear and a recent-stop bookmark still resolve to that same ID. The original Austin and Capitol sites have separate source IDs, the Honolulu Capitol plan uses Washington Place, and Kalapana represents a named area.
+
+## Photographs and map review
+
+For a generated site, run the photographer from the repository root. This example limits the work to one place.
+
+```sh
+PHOTO_IDS=gn-4883817 PHOTO_WORKERS=1 node scripts/atlas-prints.mjs
+```
+
+The photographer uses the game's Sandbox dispatch. Check the resulting WebP and [photo index](../src/render/photoIndex.ts) together. Adjust the camera in the script's `overrides` table if the view is obstructed and rerun. Its version includes the seed, profile and camera override. Change the revision when the rendering recipe changes. Authored plans are excluded from automated generation. For an authored promotion, replace the old generated image with a reviewed in-game capture of the plan under `public/atlas/photos/<destination-id>.webp` and update the image version in the index. Verify [postcard selection](../src/render/postcard.ts) and the visibly labeled fallback with the image unavailable.
+
+Start the local game with `npm run dev`. In another terminal run the browser checks. The default address is http://127.0.0.1:5173 and `DEBUG_TEST_URL` overrides it.
+
+```sh
+node scripts/verify-atlas-pins.mjs
+node scripts/verify-atlas-pins.mjs --touch
+REGIONS=US-IL node scripts/verify-atlas-pins.mjs --launch-all
+```
+
+These checks open each geographic sheet by keyboard and click actual marker centers. The touch pass uses Chromium phone emulation. The last example dispatches every Illinois stop in Sandbox and verifies its link and running seed. Use `--launch` for the ten coastal regression cases. Use `--before` exclusively against the original 441-dot build. Check the same places through search, keyboard, pause and restart. Verify the capital lock, a sibling clear and the absence of duplicate district rewards. Inspect crowded coastlines on portrait and landscape screens. Refine candidate label positions in [stopLayer.ts](../src/render/stopLayer.ts) while preserving the geographic anchor.
+
+Before publishing, review the ledger diff, compiled rows, photographs, index, attribution and save compatibility together. Run `npm test`, `npm run build` and the applicable integration matrices. Check the pull request preview and CI. Keep review screenshots and downloaded archives out of Git.
 
 ## Shoreline exceptions
 
-All 441 sites match the source jurisdiction and their assigned printed district polygon. At this scale the generalized land mask contains 431 of them. The ten sites below retain their actual coordinates just outside the simplified shoreline. They remain selectable through their inland district labels. The compiler limits deviations to less than one atlas unit, requires an explicit feature ID for each exception, and rejects obsolete entries.
+All 1,000 sites match the source jurisdiction and their assigned printed district polygon. At this scale the generalized land mask contains 990 of them. The ten sites below retain their actual coordinates just outside the simplified shoreline. They remain selectable through independent button targets. The compiler limits deviations to less than one atlas unit, requires an explicit feature ID for each exception, and rejects obsolete entries.
 
 | Place | District | Distance to printed coast in atlas units |
 | --- | --- | ---: |

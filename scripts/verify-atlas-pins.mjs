@@ -16,7 +16,7 @@ const touch = process.argv.includes('--touch');
 const all = process.argv.includes('--launch-all');
 const launch = all || process.argv.includes('--launch');
 const subset = process.env.REGIONS?.split(',');
-const places = PLACES.filter(row => !subset || subset.includes(row[2]));
+const places = PLACES.filter(row => (!before || row[11]) && (!subset || subset.includes(row[2])));
 assert(places.length, 'No matching places');
 assert(!(before && launch), 'Launch checks require the new interactive markers');
 const base = process.env.DEBUG_TEST_URL || 'http://127.0.0.1:5173';
@@ -50,7 +50,9 @@ async function sheet(page, region) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 }
 
-async function select(page, [number, name, region, index]) {
+async function select(page, row) {
+  const [number, name, region, index] = row;
+  const primary = row[11];
   const id = 'gn-' + number;
   const marker = before ? page.locator('.atlas-sheet .stop-pin').nth(index - 1) :
     page.locator('.atlas-sheet button[data-stop-id="' + id + '"]');
@@ -69,10 +71,11 @@ async function select(page, [number, name, region, index]) {
     index: Number(document.querySelector('.atlas-sheet [data-county-index][aria-pressed=true]')?.dataset.countyIndex),
     pin: document.querySelector('.atlas-sheet button[data-stop-id][aria-pressed=true]')?.dataset.stopId,
     title: document.querySelector('#county-card-title')?.textContent,
+    card: document.querySelector('.county-card')?.dataset.place,
   }));
   const pass = info.width > 0 && info.height > 0 && !!actual.title &&
-    (before ? actual.index === index && info.previous !== String(index) : actual.pin === id && info.hit === id && actual.title === info.caption);
-  return { id, name, region, index, coastal: coastal.has(number), ...info, actual, pass };
+    (before ? actual.index === index && info.previous !== String(index) : actual.pin === id && info.hit === id && actual.title === info.caption && actual.card === id);
+  return { id, name, region, index, primary, coastal: coastal.has(number), ...info, actual, pass };
 }
 
 try {
@@ -81,11 +84,11 @@ try {
     await sheet(page, region);
     // Reproduce Star Lake -> NYC, not an already selected NYC giving a false positive.
     if (region === 'US-NY') {
-      const rank = row => row[3] === 1 ? 0 : row[3] === 6 ? 1 : 2;
+      const rank = row => row[0] === 5128581 ? 1 : row[3] === 1 && row[11] ? 0 : 2;
       rows.sort((a, b) => rank(a) - rank(b));
     }
     // Separate the neighboring Honolulu markers, so a miss cannot preselect the next target.
-    if (region === 'US-HI') rows.unshift(rows.pop());
+    if (region === 'US-HI') rows.unshift(...rows.splice(6, 1));
     for (const row of rows) {
       const result = await select(page, row);
       results.push(result);
@@ -113,8 +116,11 @@ try {
       const params = new URL(page.url()).searchParams;
       assert.equal(params.get('region'), row[2]);
       assert.equal(params.get('county'), String(row[3]));
-      const expected = hashSeed(row[2] + '#' + row[3]);
+      if (!picked.primary || params.has('destination')) assert.equal(params.get('destination'), picked.id);
+      const expected = hashSeed(picked.primary ? row[2] + '#' + row[3] : picked.id);
+      assert.equal(params.get('seed'), String(expected));
       await page.waitForFunction(seed => window.__pd?.ready() && window.__pd.inspect().seed === seed, expected, { timeout: 60000 });
+      assert.equal(await page.evaluate(() => window.__pd.inspect().destinationId), picked.id);
       results.find(result => result.id === picked.id).launchedSeed = expected;
       console.log('Launched', row[1], expected);
       await page.close();

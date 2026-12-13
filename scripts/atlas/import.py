@@ -7,8 +7,13 @@ from zipfile import ZipFile
 PROVINCES = dict(enumerate('AB BC MB NB NL _ NS ON PE QC SK YT NT NU'.split(), 1))
 EXTRA = {'5854788', '4736260', '5847768'}  # Washington Place, Texas State Capitol and Kalapana
 PPL = {'PPL', 'PPLL', 'PPLA', 'PPLA2', 'PPLA3', 'PPLA4', 'PPLC'}
-source = Path(__file__).with_name('places.tsv')
-locked = {line.split('\t')[0]: line.split('\t')[:7] for line in source.read_text(encoding='utf-8').splitlines()}
+locked = {}
+for filename in ('places.tsv', 'extra.tsv'):
+    for line in Path(__file__).with_name(filename).read_text(encoding='utf-8').splitlines():
+        fields = line.split('\t')
+        if fields[0] in locked:
+            raise ValueError(f'Duplicate site: {fields[0]}')
+        locked[fields[0]] = fields[:7]
 seen = set()
 for name in ('cities500', 'US', 'CA'):
     with ZipFile(Path(argv[1]) / (name + '.zip')) as archive:
