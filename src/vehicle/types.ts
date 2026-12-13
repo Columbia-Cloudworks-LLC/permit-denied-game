@@ -82,6 +82,7 @@ export interface Compaction {
     top: number;
 }
 export interface VehicleState extends RoadVehicle {
+    grade?: { pitch: number; roll: number };
     compact: Compaction;
     scale: number;
     id: number;

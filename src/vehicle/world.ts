@@ -11,6 +11,7 @@ import { SpatialHash } from '../sim/spatial';
 import { destroyProp } from '../sim/assets';
 import { hitObject } from '../sim/objectBehavior';
 import { getAsset } from '../world/catalog';
+import { contactPlane, heightAt } from '../world/elevation';
 import { bladePoints, type Dozer } from './dozer';
 import { createVehicle, hitVehicle, onDriveway, partPose, detachedRoot, pushMass, stepVehicle, stepDetached, FERRY, RAIL } from './runtime';
 import { ferryShore, noteFerryHit, stepFerries } from './ferry';
@@ -225,7 +226,7 @@ export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePo
     stepFerries(town, dt, particles, events);
     const moving = town.rubble.filter(r => !r.sleeping);
     for (const v of town.vehicles) {
-        if (moving.length) hitByRubble(moving, v);
+        if (moving.length) hitByRubble(town, moving, v);
         cash += collectWreckCash(v, events);
     }
     const budget = { remaining: Math.max(0, DEBRIS.activeCap - moving.length) };
@@ -410,11 +411,11 @@ function buildingBoxes(b: Town['buildings'][number]): VehicleBox[] {
     for (const c of b.cells)
         if (c.floor === 0 && c.hp > 0) {
             const q = cellWorldBox(b, c);
-            boxes.push({ x: q.x + q.w / 2, y: q.y + q.d / 2, w: q.w, d: q.d, z: 0, h: 2, heading: 0 });
+            boxes.push({ x: q.x + q.w / 2, y: q.y + q.d / 2, w: q.w, d: q.d, z: b.elev, h: 2, heading: 0 });
         }
     for (const f of b.fixtures)
         if (!f.broken && f.floor === 0)
-            boxes.push({ x: f.x + f.w / 2, y: f.y + f.d / 2, w: f.w, d: f.d, z: 0, h: f.h, heading: 0 });
+            boxes.push({ x: f.x + f.w / 2, y: f.y + f.d / 2, w: f.w, d: f.d, z: b.elev, h: f.h, heading: 0 });
     return boxes;
 }
 /** Parked vehicles far from the dozer, with no loose parts in motion, skip the substep. */
@@ -455,6 +456,7 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
     // The waypoint follower alone consumes this nose probe. Through traffic
     // and police already have direct controls from the driver's path check.
     const followsRoute = v.autonomous && !v.control && v.waypoints.length > 0;
+    if (town.network.grade && !v.layer) v.grade = contactPlane(town.network.grade, v.x, v.y, v.heading);
     stepVehicle(v, sub, followsRoute && obstacleAhead(ctx, v, d));
     if (v.afloat) {
       // A hull belongs on the water: adrift it is stopped at the shore, moored it does not move at all.
@@ -674,7 +676,8 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
     if (press <= 0)
         return;
     for (const pt of bladePoints(dozer)) {
-        const point: VehicleBox = { x: pt.x, y: pt.y, w: .16, d: .16, z: dozer.bladeDown ? .05 : .4, h: .5, heading: dozer.heading };
+        const point: VehicleBox = { x: pt.x, y: pt.y, w: .16, d: .16, z: (dozer.bladeDown ? .05 : .4) +
+            (ctx.town.network.grade ? heightAt(ctx.town.network.grade, pt.x, pt.y) : 0), h: .5, heading: dozer.heading };
         if (!boxContact(point, a))
             continue;
         // The blade reaches a braced unit before the tracks do: it holds or breaks here.
@@ -686,7 +689,7 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
     }
 }
 /** Moving debris strikes the first part it touches and bounces off it. */
-function hitByRubble(moving: Town['rubble'], v: VehicleState): void {
+function hitByRubble(town: Town, moving: Town['rubble'], v: VehicleState): void {
     // Part boxes are costly to pose, so they are built once and again only after a hit deforms the vehicle.
     let boxes: VehicleBox[] | undefined;
     const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
@@ -696,7 +699,7 @@ function hitByRubble(moving: Town['rubble'], v: VehicleState): void {
         const reach = Math.hypot(r.w, r.d) * .5 + .01;
         if (r.x + reach < bounds.minX || r.x - reach > bounds.maxX || r.y + reach < bounds.minY || r.y - reach > bounds.maxY)
             continue;
-        if (strikeVehicle(v, boxes, r))
+        if (strikeVehicle(v, boxes, r, town.network.grade ? heightAt(town.network.grade, r.x, r.y) : 0))
             boxes = undefined;
     }
 }
@@ -712,14 +715,14 @@ function boundBoxes(boxes: VehicleBox[], bounds: { minX: number; minY: number; m
     return boxes;
 }
 /** The first part an awake body overlaps takes the hit and nudges the body off; true when one did. */
-function strikeVehicle(v: VehicleState, boxes: VehicleBox[], r: Town['rubble'][number]): boolean {
-    const other = { x: r.x, y: r.y, w: r.w, d: r.d, z: r.elev, h: r.thickness, heading: r.heading };
+function strikeVehicle(v: VehicleState, boxes: VehicleBox[], r: Town['rubble'][number], base: number): boolean {
+    const other = { x: r.x, y: r.y, w: r.w, d: r.d, z: base + r.elev, h: r.thickness, heading: r.heading };
     for (const b of boxes) {
         const hit = boxContact(b, other);
         if (!hit)
             continue;
         const impulse = Math.max(0, -((r.vx - v.vx) * hit.nx + (r.vy - v.vy) * hit.ny)) + Math.max(0, -r.vz) * r.mass;
-        hitVehicle(v, [{ x: r.x, y: r.y, z: r.elev, nx: -hit.nx, ny: -hit.ny, nz: r.vz < -.5 ? -1 : 0, impulse, source: `debris:${r.id}` }]);
+        hitVehicle(v, [{ x: r.x, y: r.y, z: other.z, nx: -hit.nx, ny: -hit.ny, nz: r.vz < -.5 ? -1 : 0, impulse, source: `debris:${r.id}` }]);
         r.vx += hit.nx * .1;
         r.vy += hit.ny * .1;
         r.vz = Math.max(r.vz, 0);

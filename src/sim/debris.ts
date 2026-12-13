@@ -1,3 +1,4 @@
+import { gradient } from "../world/elevation";
 import { vehicleDefinition } from '../vehicle/definitions';
 import { MATERIALS } from '../structure/materials';
 import { DEBRIS, DOZER } from "../game/constants";
@@ -1118,6 +1119,16 @@ function slideBody(town: Town, r: Rubble, airborne: boolean, dt: number): void {
     r.omega *= 1 - 0.6 * dt;
   } else {
     if (r.layer === "fragment" && town.pile.compactAt(r.x, r.y) < 0.72) {
+      // Only awake, unconsolidated fragments creep. Cap the force on scarps.
+      if (town.network.grade) {
+        const { dx, dy } = gradient(town.network.grade, r.x, r.y);
+        const slope = Math.hypot(dx, dy);
+        if (slope > .23) {
+          const impulse = Math.min(3.6, (slope - .23) * 7) * dt / slope;
+          r.vx -= dx * impulse;
+          r.vy -= dy * impulse;
+        }
+      }
       // Below the angle of repose a fragment stays where it lies.
       const sx = town.pile.slopeX(r.x, r.y), sy = town.pile.slopeY(r.x, r.y);
       if (sx * sx + sy * sy > 0.05) {

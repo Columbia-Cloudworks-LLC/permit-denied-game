@@ -100,7 +100,7 @@ export function partPose(v: VehicleState, index: number): PartPose {
     const cos = Math.cos(v.heading), sin = Math.sin(v.heading);
     at.x = v.x + cos * p.x - sin * p.y;
     at.y = v.y + sin * p.x + cos * p.y;
-    at.z = v.elev + Math.max(0, p.z + v.pitch * p.x + v.roll * p.y);
+    at.z = v.elev + Math.max(v.grade ? -.8 : 0, p.z + v.pitch * p.x + v.roll * p.y);
     at.heading = v.heading;
     if (p.parent) {
         const pi = p.parent === 'frame' ? 0 : mounts.get(d.id)!.parents[index]!;
@@ -151,7 +151,7 @@ function followParent(v: VehicleState, at: { x: number; y: number; z: number; he
     }
     at.x += Math.cos(at.heading) * ps.bendX - Math.sin(at.heading) * ps.bendY;
     at.y += Math.sin(at.heading) * ps.bendX + Math.cos(at.heading) * ps.bendY;
-    at.z = Math.max(v.elev, at.z - ps.crush * pp.height * pp.deform * .5);
+    at.z = Math.max(v.elev - (v.grade ? .8 : 0), at.z - ps.crush * pp.height * pp.deform * .5);
 }
 function steeredWheel(d: VehicleDef, p: PartDef): boolean {
     if (p.role !== 'wheel' || p.id.startsWith('trailer'))
@@ -579,8 +579,8 @@ function settleSuspension(v: VehicleState, d: VehicleDef, dt: number, f: number,
     // A derailed car lies over toward the side it left the track on: that side of the body goes down.
     const seat = v.rail?.derailed ? v.rail : undefined;
     const tip = seat ? -Math.sign((seat.axis === 'x' ? f : -g) * seat.side || 1) * RAIL.tip : 0;
-    v.roll = approach(v.roll, clamp(roll, -.22, .22) + tip, dt * (seat ? 1.6 : .6));
-    v.pitch = approach(v.pitch, clamp(pitch, -.16, .16), dt * .6);
+    v.roll = approach(v.roll, clamp(roll, -.22, .22) + tip + (v.grade?.roll ?? 0), dt * (seat ? 1.6 : .6));
+    v.pitch = approach(v.pitch, clamp(pitch, -.16, .16) + (v.grade?.pitch ?? 0), dt * (v.grade ? 1.5 : .6));
 }
 export function stepDetached(v: VehicleState, dt: number, budget: {
     remaining: number;

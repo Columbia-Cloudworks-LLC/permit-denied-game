@@ -78,7 +78,7 @@ function shedFruit(town: Town, prop: Prop, spec: TreeSpec, tree: TreeMotion, til
       y: cy + fy * fruit.along + fx * fruit.across + tree.dirY * out,
       w: Math.max(0.16, fruit.len), d: Math.max(0.16, fruit.wid), thickness: Math.max(0.14, fruit.h),
       material: 'wood', layer: 'fragment', shape: 'chunk', skin: 'fruit', tint: fruit.top, mass: 0.12,
-      elev: prop.elev + Math.max(0.2, z * cos),
+      elev: (town.network.grade ? 0 : prop.elev) + Math.max(0.2, z * cos),
       vx: Math.cos(spin) * 0.7 + tree.dirX * 0.5, vy: Math.sin(spin) * 0.7 + tree.dirY * 0.5,
       heading: spin,
     });
@@ -117,7 +117,7 @@ function landTree(town: Town, prop: Prop, def: AssetDef, spec: TreeSpec, tree: T
   addDebrisBody(town, {
     x: cx + tree.dirX * length / 2, y: cy + tree.dirY * length / 2,
     w: length, d: girth, thickness: girth, material: 'wood', layer: 'remnant', shape: 'beam', skin: 'log', tint: tone,
-    mass: Math.max(0.4, def.mass * TREE.logMass), elev: prop.elev, heading, vx: tree.dirX * 0.6, vy: tree.dirY * 0.6,
+    mass: Math.max(0.4, def.mass * TREE.logMass), elev: (town.network.grade ? 0 : prop.elev), heading, vx: tree.dirX * 0.6, vy: tree.dirY * 0.6,
   });
   const tipX = cx + tree.dirX * spec.crown.z, tipY = cy + tree.dirY * spec.crown.z;
   for (let i = 0; i < spec.crown.litter; i++) {
@@ -126,7 +126,7 @@ function landTree(town: Town, prop: Prop, def: AssetDef, spec: TreeSpec, tree: T
       x: tipX + Math.cos(turn) * reach, y: tipY + Math.sin(turn) * reach,
       w: Math.max(0.3, spec.crown.spread * 0.55), d: Math.max(0.2, spec.crown.spread * 0.3), thickness: 0.12,
       material: 'wood', layer: 'fragment', shape: 'panel', skin: 'leaf', tint: spec.crown.tone, mass: 0.1,
-      elev: prop.elev, heading: turn, vx: Math.cos(turn) * 0.8, vy: Math.sin(turn) * 0.8,
+      elev: (town.network.grade ? 0 : prop.elev), heading: turn, vx: Math.cos(turn) * 0.8, vy: Math.sin(turn) * 0.8,
     });
   }
   shedFruit(town, prop, spec, tree, Math.PI / 2);

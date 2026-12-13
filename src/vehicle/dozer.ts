@@ -20,6 +20,9 @@ export interface Dozer {
   track: number;
   lastImpact: number;
   odo: number;
+  /** Absolute terrain contact and longitudinal grade on relief maps only. */
+  elev?: number;
+  gradePitch?: number;
   /** Presentation only: radians of nose-down chassis pitch; negative squats the rear. */
   pitch: number;
   pitchVel: number;
@@ -206,11 +209,13 @@ function nextAlongSpeed(d: Dozer, input: DriveInput, along: number, scrub: numbe
   if (input.boost) return approach(along, input.boost.speed, (input.boost.speed / 0.35) * dt);
   const throttle = input.throttle;
   if (throttle === 0) return approach(along, 0, (DOZER.coast + DOZER.scrubDecel * scrub) * dt) + (d.pushT > 0 ? DOZER.pushForce * dt : 0);
-  const reach = 1 - DOZER.scrubSlow * scrub;
+  // Grade acts on powered travel only. The service brake and speed cap still hold downhill.
+  const grade = d.gradePitch ? clamp(d.gradePitch * Math.sign(throttle) * .85, -.08, .34) : 0;
+  const reach = (1 - DOZER.scrubSlow * scrub) * (1 - grade);
   const target = (throttle > 0 ? (input.topSpeed ?? DOZER.maxSpeed) * Math.min(1, throttle) : DOZER.maxReverse * Math.max(-1, throttle)) * reach;
   const scrubbing = scrub > 0 && Math.sign(along) === Math.sign(target) && Math.abs(along) > Math.abs(target);
   const acc = scrubbing ? DOZER.scrubDecel : throttle > 0 ? (input.accel ?? DOZER.accel) : DOZER.reverseAccel;
-  const next = approach(along, target, acc * dt);
+  const next = approach(along, target, acc * dt * (1 - grade));
   return d.pushT > 0 && throttle > 0 ? next + DOZER.pushForce * dt : next;
 }
 

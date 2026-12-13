@@ -4,6 +4,7 @@ import { applyMonumentCrush, applyMonumentImpact, applyMonumentRoll } from './mo
 import { applyRailHits } from './railImpact';
 import { stepMonorails } from './monorail';
 import { stepRoadBridges } from './roadBridge';
+import { contactPlane, gradient, heightAt } from "../world/elevation";
 import { applyGroundDrag, stepPlanGimmicks } from './planGimmick';
 import { roundRadius } from './yardBreaks';
 import { shakeTree, stepTrees } from './trees';
@@ -226,6 +227,24 @@ export function stepWorld(
   const birds: BirdFlush[] = [];
   let cash = 0;
 
+  const relief = town.network.grade;
+  if (relief) {
+    // Slide along an uncut scarp. Reverse motion and the graded roads stay available.
+    const x = dozer.motionStartX ?? dozer.x, y = dozer.motionStartY ?? dozer.y;
+    const { dx, dy } = gradient(relief, x, y, .55);
+    const square = dx * dx + dy * dy;
+    if (square > 1.1) {
+      const gain = ((dozer.x - x) * dx + (dozer.y - y) * dy) / square;
+      if (gain > 0) {
+        dozer.x -= dx * gain;
+        dozer.y -= dy * gain;
+        const climb = Math.max(0, (dozer.vx * dx + dozer.vy * dy) / square);
+        dozer.vx -= dx * climb;
+        dozer.vy -= dy * climb;
+      }
+    }
+    dozer.elev = heightAt(relief, dozer.x, dozer.y);
+  }
   resistCorePile(town, dozer, dt);
 
   migrateVehicles(town);
@@ -399,8 +418,15 @@ function shrugOffDrag(dozer: Dozer, fx: number, fy: number, alongBefore: number,
   dozer.vy += fy * lost * cut;
 }
 
+/** The blade cannot grind a wall a storey above the tracks, even at adjacent x/y. */
+function beyondReach(d: Dozer, ref: SolidRef) {
+  const base = ref.building?.elev ?? ref.prop?.elev;
+  return d.elev !== undefined && base !== undefined && Math.abs(d.elev - base) > 1.15;
+}
+
 /** The dozer body shoves into a nearby solid; returns cash earned. */
 function bodyContact(c: DozerContact, ref: SolidRef): number {
+  if (c.town.network.grade && beyondReach(c.dozer, ref)) return 0;
   if (ref.kind === "cell") return ramCell(c, ref);
   if (ref.kind === "prop") {
     bumpProp(c, ref.prop);
@@ -476,6 +502,7 @@ function bumpProp(c: DozerContact, p: Prop | undefined): void {
 
 /** The blade edge grinds whatever solid a blade point is inside; returns cash earned. */
 function bladeContact(c: DozerContact, ref: SolidRef): number {
+  if (c.town.network.grade && beyondReach(c.dozer, ref)) return 0;
   if (ref.kind === "cell") return grindCell(c, ref);
   const { dozer, speed } = c;
   if (ref.kind === "prop") {
@@ -598,6 +625,10 @@ function dozerOnTerrain(town: Town, dozer: Dozer, particles: ParticlePool, event
       dozer.vx *= 0.28;
       dozer.vy *= 0.28;
     }
+  }
+  if (town.network.grade) {
+    dozer.elev = heightAt(town.network.grade, dozer.x, dozer.y);
+    dozer.gradePitch = contactPlane(town.network.grade, dozer.x, dozer.y, dozer.heading).pitch;
   }
   if (dozerSpeed(dozer) > 1.15) leaveSeasonalTrack(town, dozer.x, dozer.y, dozer.heading);
   if (town.features.some((feature) => feature.kind === "field")) {
