@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdir, readFile, appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,17 +40,70 @@ export async function staticDeploymentFiles(directory) {
   return files;
 }
 
+// The deployment JSON has a 10 MB limit. For large builds submit a digest
+// manifest, then send just the compiled files Vercel does not already have.
+export async function createDeployment(api, payload, upload) {
+  const create = files => api('/v13/deployments', { ...payload, files });
+  if (Buffer.byteLength(JSON.stringify(payload)) < 8_000_000) return create(payload.files);
+  const content = new Map();
+  const manifest = payload.files.map(({ file, data }) => {
+    const bytes = Buffer.from(data, 'base64');
+    const sha = createHash('sha1').update(bytes).digest('hex');
+    content.set(sha, bytes);
+    return { file, sha, size: bytes.length };
+  });
+  // A server may request missing hashes in batches. Never retry creation on
+  // an ambiguous network failure or upload paths supplied by a remote response.
+  for (;;) {
+    try {
+      return await create(manifest);
+    } catch (error) {
+      if (!Array.isArray(error.missingFiles) || !error.missingFiles.length) throw error;
+      const missing = [...new Set(error.missingFiles)];
+      if (!missing.every(sha => content.has(sha))) throw error;
+      console.log('Uploading %d missing build files', missing.length);
+      async function worker() {
+        while (missing.length) {
+          const sha = missing.pop();
+          await upload(sha, content.get(sha));
+          content.delete(sha);
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(8, missing.length) }, worker));
+    }
+  }
+}
+
+export async function uploadFile({ token, teamId }, sha, bytes, request = fetch) {
+  const url = new URL('https://api.vercel.com/v2/files');
+  url.searchParams.set('teamId', teamId);
+  for (let attempt = 0; ; attempt++) {
+    const response = await request(url, {
+      method: 'POST', body: bytes, signal: AbortSignal.timeout(60000),
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream',
+        'Content-Length': String(bytes.length), 'x-vercel-digest': sha },
+    });
+    await response.arrayBuffer();
+    if (response.ok) return;
+    if (attempt >= 4 || (response.status !== 429 && response.status < 500)) {
+      throw new Error(`File upload failed for ${sha} (HTTP ${response.status})`);
+    }
+    const seconds = Number(response.headers.get('retry-after')) || 2 ** attempt;
+    await new Promise(resolve => setTimeout(resolve, Math.min(60, seconds) * 1000));
+  }
+}
+
 export async function deploy() {
   const { token, teamId, projectId, target } = deploymentConfig(process.env);
   const vercel = vercelApi({ token, teamId });
   const api = async (endpoint, body) => (await vercel(endpoint, { method: body ? 'POST' : 'GET', body })).data;
   const project = await api(`/v9/projects/${projectId}`);
   const files = await staticDeploymentFiles('dist');
-  const deployment = await api('/v13/deployments', {
+  const deployment = await createDeployment(api, {
     version: 2, name: project.name, project: projectId, files,
     ...(target === 'production' ? { target: 'production' } : {}),
     meta: { githubCommitSha: process.env.DEPLOY_SHA || '', githubCommitRef: process.env.DEPLOY_BRANCH || '' },
-  });
+  }, (sha, bytes) => uploadFile({ token, teamId }, sha, bytes));
   console.log(`Vercel deployment created: ${deployment.id}`);
   for (let attempt = 0; attempt < 120; attempt++) {
     const result = await api(`/v13/deployments/${deployment.id}`);
