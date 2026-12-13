@@ -1,3 +1,4 @@
+import { journal } from '../game/journal';
 import { recentPlaces, searchPlaces } from '../game/placeIndex';
 import type { CountyProgress } from '../game/countyProgress';
 import type { SessionKind } from '../game/session';
@@ -11,12 +12,20 @@ export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (
   dialog.setAttribute('aria-label', 'Road atlas index');
   dialog.innerHTML = `<header><b>Road atlas index</b><button aria-label="Close search">×</button></header>
     <input autofocus type="search" aria-label="Find a place" placeholder="Town, state or province" autocomplete="off">
-    <nav><button data-random>Surprise me</button><button data-plans aria-pressed="false">Authored</button></nav>
+    <nav><button data-random>Surprise me</button><select aria-label="Browse stops">
+      <option value="all">All places</option><option value="favorites">★ Favorites</option><option value="recent">Recent</option>
+      <option value="fresh">Unvisited</option><option value="authored">Authored</option><option value="generated">Generated</option>
+      <option value="done">Completed</option></select></nav>
     <output></output><div class="places"></div>
     <a href="/atlas/credits.txt" target="_blank" rel="noopener">Places adapted from GeoNames (CC BY 4.0)</a>`;
   const input = dialog.querySelector('input')!;
   const results = dialog.querySelector<HTMLElement>('.places')!;
-  const plans = dialog.querySelector<HTMLButtonElement>('[data-plans]')!;
+  const filter = dialog.querySelector('select')!;
+  const { visits, favorites } = journal();
+  const visited = (d: Destination) => visits.has(d.id) || progress.visited(d.id);
+  const seen = DESTINATIONS.filter(visited);
+  const regions = new Set(seen.map(d => d.regionId)).size;
+  const completed = seen.filter(d => progress.visited(d.id)).length;
   const unlocked = (d: Destination) => progress.isUnlocked(mode, d.regionId, d.index);
   const go = (d: Destination) => {
     dialog.close();
@@ -25,17 +34,28 @@ export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (
   let matches: readonly Destination[] = [];
   const refresh = () => {
     const recent = recentPlaces();
-    const all = plans.ariaPressed === 'true' ? DESTINATIONS.filter(d => d.planId) :
-      [...recent, ...DESTINATIONS.filter(d => !recent.includes(d))];
-    matches = input.value.trim() ? searchPlaces(input.value).filter(d => plans.ariaPressed !== 'true' || d.planId) : all;
-    dialog.querySelector('output')!.textContent = matches.length ? matches.length + (matches.length === 1 ? ' stop' : ' stops') : 'No stops found. Try a region code.';
+    const all = input.value.trim() ? searchPlaces(input.value) : [...recent, ...DESTINATIONS.filter(d => !recent.includes(d))];
+    matches = all.filter(d => {
+      switch (filter.value) {
+        case 'all': return true;
+        case 'favorites': return favorites.has(d.id);
+        case 'recent': return recent.includes(d);
+        case 'fresh': return !visited(d);
+        case 'done': return progress.visited(d.id);
+        default: return d.status === filter.value;
+      }
+    });
+    const stats = seen.length && !input.value && filter.value === 'all' ?
+      ' · ' + seen.length + ' visited · ' + completed + ' cleared · ' + regions + (regions === 1 ? ' region' : ' regions') : '';
+    dialog.querySelector('output')!.textContent = matches.length ? matches.length + (matches.length === 1 ? ' stop' : ' stops') + stats :
+      filter.value === 'favorites' && !input.value ? 'Star a postcard to keep it here.' : 'No stops found. Try another search.';
     results.replaceChildren();
     results.scrollTop = 0;
     let offset = 0;
     function appendPage() {
       for (const d of matches.slice(offset, offset + 32)) {
         const row = document.createElement('button');
-        row.innerHTML = `<span>${escapeHtml(d.name)}<small>${escapeHtml(regionById(d.regionId)!.name)} · ${d.regionId} · District ${d.index}</small></span>
+        row.innerHTML = `<span>${favorites.has(d.id) ? '★ ' : ''}${escapeHtml(d.name)}<small>${escapeHtml(regionById(d.regionId)!.name)} · ${d.regionId} · District ${d.index}</small></span>
           <em>${!unlocked(d) ? 'Locked' : progress.visited(d.id) ? 'Cleared' : recent.includes(d) ? 'Recent' : d.planId ? 'Authored' : ''}</em>`;
         row.onclick = () => go(d);
         results.append(row);
@@ -55,11 +75,11 @@ export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (
     appendPage();
   };
   input.oninput = refresh;
-  plans.onclick = () => { plans.ariaPressed = String(plans.ariaPressed !== 'true'); refresh(); };
+  filter.onchange = refresh;
   dialog.querySelector<HTMLButtonElement>('header button')!.onclick = () => dialog.close();
   dialog.querySelector<HTMLButtonElement>('[data-random]')!.onclick = () => {
     const pool = matches.filter(unlocked);
-    const fresh = pool.filter(d => !progress.visited(d.id));
+    const fresh = pool.filter(d => !visited(d));
     const choices = fresh.length ? fresh : pool;
     if (choices.length) go(choices[Math.floor(Math.random() * choices.length)]);
     else dialog.querySelector('output')!.textContent = 'No open stops. Try another search.';
@@ -67,7 +87,7 @@ export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (
   dialog.onkeydown = e => {
     if (e.key === 'Escape') { e.preventDefault(); dialog.close(); }
     e.stopPropagation();
-    if (e.isComposing) return;
+    if (e.isComposing || e.target === filter) return;
     if (e.key === 'Enter' && e.target === input && matches.length) {
       e.preventDefault();
       go(matches[0]);

@@ -101,11 +101,13 @@ All 1,000 sites match the source jurisdiction and their assigned printed distric
 
 ## Dispatch, progress and postcards
 
-The first edition has one playable stop per district. Existing deep links, challenges, seeds and the career economy still use the district. Search normalizes accents, matches aliases and region codes, then pages the results. Surprise me draws from unlocked matches and prefers uncleared stops. Only entering a run writes a bookmark. The title page reads a compact recent-stop record and resolves the latest ID when the overworld loads.
+Each of the 441 districts has an established stop and up to two alternatives. A new dispatch carries a stable ID. Regional unlocks and first-win rewards count districts. See [procedural profiles](profiles.md). Search normalizes accents, matches aliases and region codes, then pages the results. Surprise me draws from unlocked matches and prefers unvisited stops. Only entering a run writes a bookmark. The title page reads a compact recent-stop record and resolves the latest ID when the overworld loads.
 
-The v1 county record keeps its original cleared array. On a legacy read, each known cleared district credits its inaugural destination in memory. The next progress write includes the separate places array. Unknown district and place keys survive round trips. The profile is untouched. Before adding a second stop in a district, carry the chosen ID through deployment, replay, deep links and settlement and give it a distinct seed. Keep the original district lookup for old saves and links.
+A link such as `/?region=US-IL&county=6&destination=gn-4883817&mode=sandbox` names Aurora. Omitting the destination preserves Chicago. See [save compatibility](atlas-saves.md). Run `ATLAS_URL=http://localhost:4173 node scripts/verify-living-atlas.mjs` against preview for three neighboring sites, including pause, favorites, mode selection and actual running seed checks.
 
-To refresh the photographs, build the game, start a local preview and run `ATLAS_URL=http://localhost:4173 node scripts/atlas-prints.mjs`. The script renders seven representative district samples and a location-specific frame for each authored plan. Review the WebPs before committing. Add a matching plate when promoting a plan. Missing images leave the paper label and objectives operable. The PWA caches these small prints and the credits with the atlas.
+See [photography](photography.md) for incremental renders. The seven representative district prints remain offline fallbacks. Enlarge the card to review the photograph. A missing image falls back to a labeled sample, leaving controls operable.
+
+When reviewing labels, adjust the candidate offsets and collision bounds in `src/render/stopLayer.ts`. Keep the source position intact. Zoom and resize before and after selecting neighboring names. Check each label center against its owning stop in the browser. Do not change geography to resolve a collision.
 
 For camera measurements run `DEBUG_TEST_URL=http://localhost:4173 node scripts/measure-atlas.mjs after` against the preview. Repeat on the baseline checkout with the same script and dimensions. The benchmark uses synthetic wheel and pointer sequences with CDP throttling. Compare frame intervals on the same machine and report other load.
 

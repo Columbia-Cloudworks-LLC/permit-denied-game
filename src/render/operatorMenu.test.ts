@@ -188,7 +188,7 @@ it('defaults to Time Challenge, switches mode on the state sheet, and deploys wh
   expect(menu.root.querySelector(county(7))!.classList.contains('locked')).toBe(false);
   expect(menu.root.querySelector(county(7))!.getAttribute('aria-pressed')).toBe('true');
   expect(go().disabled).toBe(false);
-  expect([...menu.root.querySelectorAll('.county-card .county-facts dt')].map(dt => dt.textContent)).toEqual(['Landmark', 'Threat tier', 'Command HQ', 'Region', 'Climate', 'Watch for', 'Establishments']);
+  expect([...menu.root.querySelectorAll('.county-card .county-facts dt')].map(dt => dt.textContent)).toEqual(['Landmark', 'Threat tier', 'Command HQ', 'Region', 'Layout', 'District', 'Climate', 'Watch for', 'Establishments']);
   go().click();
   expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'sandbox', season: 'autumn', regionId: 'US-IL', countyIndex: 7 }));
   // The choice carries to the next sheet opened from this map.
@@ -259,13 +259,13 @@ it('circles the picked county and shows its facts as icon rows', async () => {
   await settle();
   // Nothing picked yet: no card, and no circle.
   expect(menu.root.querySelector('.county-card')).toBeNull();
-  expect(menu.root.querySelectorAll('[data-stop-id]')).toHaveLength(7);
+  expect(menu.root.querySelectorAll('[data-stop-id]')).toHaveLength(16);
   expect(menu.root.querySelector('[data-stop-id][aria-pressed=true]')).toBeNull();
   tap('[data-district="2"]');
   expect(menu.root.querySelector('[data-district="2"]')!.getAttribute('aria-pressed')).toBe('true');
   const facts = [...menu.root.querySelectorAll('.county-card .county-facts dt')].map(dt => dt.textContent);
-  expect(facts).toEqual(['Objective', 'Earn', 'County clock', 'Threat tier', 'Command HQ', 'Region', 'Climate', 'Watch for', 'Establishments']);
-  expect(menu.root.querySelectorAll('.county-card .county-facts dt svg')).toHaveLength(9);
+  expect(facts).toEqual(['Objective', 'Earn', 'County clock', 'Threat tier', 'Command HQ', 'Region', 'Layout', 'District', 'Climate', 'Watch for', 'Establishments']);
+  expect(menu.root.querySelectorAll('.county-card .county-facts dt svg')).toHaveLength(facts.length);
   tap(county(4));
   expect(menu.root.querySelector('[data-stop-id][aria-pressed=true]')!.getAttribute('data-district')).toBe('4');
 });
@@ -303,7 +303,7 @@ it('deploys a sandbox county with its rolled weather, and only the sheet changes
   const rolled = menu.root.querySelector<HTMLSelectElement>('#county-weather')!.value;
   expect(rolled).toBe(countyWeather(1234, 'autumn', 'US-TX', 7));
   go().click();
-  expect(actions.start).toHaveBeenLastCalledWith({ kind: 'sandbox', season: 'autumn', regionId: 'US-TX', countyIndex: 7, weather: rolled, effects: 'on', mapSeed: 1234 });
+  expect(actions.start).toHaveBeenLastCalledWith({ kind: 'sandbox', season: 'autumn', regionId: 'US-TX', countyIndex: 7, destinationId: 'gn-4736260', weather: rolled, effects: 'on', mapSeed: 1234 });
   select('county-weather', 'fog');
   select('county-effects', 'reduced');
   expect(document.activeElement?.id).toBe('county-weather');
@@ -496,7 +496,7 @@ it('offers Resume and Restart only in the run\'s own mode', async () => {
   await pauseMap('state-map');
   expect(pressed('mode')).toEqual(['sandbox']);
   expect(go().textContent).toMatch(/^Resume /);
-  expect(menu.root.querySelector('.county-card [data-menu-action="deploy"]')!.textContent).toBe('Restart County 7');
+  expect(menu.root.querySelector('.county-card [data-menu-action="deploy"]')!.textContent).toBe('Restart Lansing');
   mode('challenge');
   // The run's county is now a locked Time Challenge county: no Resume, no Restart that does nothing.
   expect(menu.root.querySelector(county(7))!.classList.contains('current')).toBe(true);
@@ -836,4 +836,26 @@ it('remembers new-trip defaults and keeps the sandbox override out of challenge'
   expect(localStorage.getItem('pd.sandboxTraffic')).toBe('busy');
   menu.back();
   expect(menu.root.querySelector('.permit-ready')).not.toBeNull();
+});
+
+it('keeps three Illinois stops distinct across marker picks, mode changes, dispatch and pause', async () => {
+  menu.show('title');
+  await openMap();
+  openRegion('US-IL');
+  for (const [id, name] of [['4887398', 'Chicago'], ['4883817', 'Aurora'], ['4898015', 'Joliet']]) {
+    tap(`[data-stop-id="gn-${id}"]`);
+    expect(menu.root.querySelectorAll('[data-stop-id][aria-pressed=true]')).toHaveLength(1);
+    expect(menu.root.querySelector('#county-card-title')!.textContent).toBe(name);
+    expect(go().getAttribute('aria-label')).toBe('Start engine in ' + name);
+  }
+  mode('sandbox');
+  expect(menu.root.querySelector('.county-card')?.getAttribute('data-place')).toBe('gn-4898015');
+  go().click();
+  expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({ destinationId: 'gn-4898015', countyIndex: 6, kind: 'sandbox' }));
+  menu.show('pause', { ...running, regionId: 'US-IL', countyIndex: 6, destinationId: 'gn-4883817' });
+  await pauseMap('state-map');
+  expect(go().textContent).toBe('Resume Aurora');
+  tap('[data-stop-id="gn-4887398"]');
+  expect(go().textContent).toBe('Start engine');
+  expect(menu.root.querySelector('#deploy-replace-note')).not.toBeNull();
 });

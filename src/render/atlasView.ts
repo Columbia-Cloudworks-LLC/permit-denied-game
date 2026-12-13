@@ -1,3 +1,4 @@
+import { toggleFavorite } from '../game/journal';
 import { StopLayer } from './stopLayer';
 import './atlasInk.css';
 import type { CountyProgress } from '../game/countyProgress';
@@ -47,7 +48,7 @@ export class AtlasView {
   private readonly loops = new WeakMap<Element, () => string>();
   private opened = false;
   // Session-only. Restore a paused trip, never a new search or a different destination.
-  private departure?: { atlas: AtlasData; id: string; index: number; macro: View; sheet: View };
+  private departure?: { atlas: AtlasData; id: string; index: number; destinationId?: string; macro: View; sheet: View };
   private macroZoom?: PanZoom;
   private stops?: StopLayer;
   private sheetZoom?: PanZoom;
@@ -55,6 +56,44 @@ export class AtlasView {
   private readonly resizes = new Map<Element, ResizeObserver>();
 
   constructor(private readonly body: HTMLElement) {
+    body.addEventListener('click', e => {
+      const target = e.target as Element;
+      if (target.closest('.see-print')) {
+        const card = target.closest('.county-card')!;
+        const viewer = document.createElement('dialog');
+        viewer.className = 'print-viewer';
+        const close = document.createElement('button');
+        close.textContent = 'Close ×';
+        const caption = card.querySelector('h3')!.textContent + ' · ' + card.querySelector('figcaption')!.textContent;
+        viewer.setAttribute('aria-label', caption);
+        viewer.append(card.querySelector('img')!.cloneNode(), close, caption);
+        viewer.onclick = () => viewer.close();
+        viewer.onkeydown = event => event.stopPropagation();
+        viewer.onclose = () => viewer.remove();
+        document.body.append(viewer);
+        viewer.showModal();
+        return;
+      }
+      const button = target.closest<HTMLButtonElement>('[data-favorite]');
+      if (!button) return;
+      const active = toggleFavorite(button.dataset.favorite!);
+      button.setAttribute('aria-pressed', String(active));
+      button.textContent = active ? '★' : '☆';
+    });
+    body.addEventListener('error', e => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.dataset.fallback) return;
+      const caption = img.closest('figure')?.querySelector('figcaption');
+      if (img.getAttribute('src') !== img.dataset.fallback) {
+        if (caption) caption.textContent = 'Sample layout';
+        img.src = img.dataset.fallback;
+      } else {
+        img.hidden = true;
+        const button = img.closest('button');
+        if (button) button.disabled = true;
+        if (caption) caption.textContent = 'Preview unavailable';
+      }
+    }, true);
     for (const type of ['pointerover', 'focusin'] as const) body.addEventListener(type, e => this.hover(e.target));
     body.addEventListener('pointerout', e => this.hover(e.relatedTarget));
     body.addEventListener('pointercancel', () => this.hover(null));
@@ -94,7 +133,7 @@ export class AtlasView {
   private returnView(s: AtlasState) {
     const stop = this.departure;
     return stop && s.run.current && s.atlas === stop.atlas && s.regionId === stop.id &&
-      s.view.selected === stop.index ? stop : undefined;
+      s.view.selected === stop.index && s.view.destinationId === stop.destinationId ? stop : undefined;
   }
 
   /** `open`: arrive already unfolded, sliding up from the bottom edge. */
@@ -264,11 +303,11 @@ export class AtlasView {
     if (!atlas || !region || !s.view.selected || !(atlas as HTMLElement).clientWidth) { then(); return true; }
     if (atlas.classList.contains('leaving')) return false;
     if (this.macroZoom && this.sheetZoom) {
-      this.departure = { atlas: s.atlas, id: region.id, index: s.view.selected,
+      this.departure = { atlas: s.atlas, id: region.id, index: s.view.selected, destinationId: s.view.destinationId,
         macro: { ...this.macroZoom.view }, sheet: { ...this.sheetZoom.view } };
     }
     atlas.classList.add('leaving');
-    atlas.insertAdjacentHTML('beforeend', splashHtml(region, s.view.selected, s.kind, s.season, weather));
+    atlas.insertAdjacentHTML('beforeend', splashHtml(region, s.view.selected, s.kind, s.season, weather, s.view.destinationId));
     for (const part of atlas.querySelectorAll<HTMLElement>('.atlas-macro, .atlas-sheet')) part.inert = true;
     // If the level never takes over (a failed load), put the maps back rather than strand the card.
     const restore = () => {
@@ -354,7 +393,11 @@ export class AtlasView {
     const region = regionById(s.regionId);
     if (!region) return;
     const card = this.body.querySelector('.atlas-sheet .county-card-host');
-    if (card) card.innerHTML = countyCardHtml(region, s.progress, s.view, s.run);
+    if (card) {
+      const prior = card.querySelector<HTMLElement>('[data-place]')?.dataset.place;
+      card.innerHTML = countyCardHtml(region, s.progress, s.view, s.run);
+      if (prior !== s.view.destinationId) card.scrollTop = 0;
+    }
     const bar = this.body.querySelector('[data-atlas-bar="sheet"]');
     if (bar) bar.innerHTML = sheetBarHtml(region, s.progress, s.view, s.run, s.effects);
     this.syncSelects(s);
