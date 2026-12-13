@@ -521,7 +521,7 @@ class Game {
           -Math.PI / 2,
         )
       : createDozer(this.town.spawnX, this.town.spawnY, this.town.spawnHeading);
-    if (study) this.dozer.elev = this.ground(this.dozer.x, this.dozer.y);
+    if (this.town.network.grade) this.dozer.elev = this.ground(this.dozer.x, this.dozer.y);
     this.app.renderer.background.color = backdropColor(this.town);
     this.particles.reseed(this.rules.seed ^ 0x51f00d);
     this.particles.ownerAt = this.town.debrisOwnerAt;

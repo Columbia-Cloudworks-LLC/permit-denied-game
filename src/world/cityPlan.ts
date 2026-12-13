@@ -232,6 +232,8 @@ export interface CityPlanCore {
 }
 
 export interface CityPlan {
+  /** Grade the completed town after vehicles and neighborhood props are in place. */
+  fitTerrain?: (town: import('./town').Town) => void;
   id: string;
   /** The city's name: the county is called this on the atlas and the HUD. */
   name: string;

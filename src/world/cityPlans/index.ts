@@ -1,4 +1,5 @@
 import type { CityPlan } from '../cityPlan';
+import { fitStudy, studies } from '../terrainStudies';
 import { AUSTIN } from './austin';
 import { CHICAGO } from './chicago';
 import { HAWAII_COUNTIES } from './hawaii';
@@ -17,6 +18,12 @@ export const CITY_PLAN_COUNTY_INDEX = 6;
  * pins the county to the real place (then rebuild the atlas). See docs/city-plans.md.
  */
 export const CITY_PLANS: Readonly<Record<string, CityPlan>> = {
+  'US-CA': {
+    ...studies.hollywood.plan,
+    id: 'los-angeles',
+    name: 'Los Angeles',
+    fitTerrain: town => fitStudy(town, studies.hollywood),
+  },
   'US-HI': HAWAII_COUNTIES[6]!,
   'US-IL': CHICAGO,
   'US-NE': OMAHA,

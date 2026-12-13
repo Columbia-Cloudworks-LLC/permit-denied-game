@@ -172,6 +172,7 @@ export function createTown(options: TownOptions = {}): Town {
   if (town.campaignLevel || town.district === "d30" || town.district === "d100") {
     composeNeighborhoods(town, options.regional?.regionId ?? "", options.study);
   }
+  if (town.campaignLevel) options.regional?.cityPlan?.fitTerrain?.(town);
   return town;
 }
 function createTownLayout(options: TownOptions = {}): Town {
