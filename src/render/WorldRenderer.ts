@@ -190,6 +190,8 @@ export class WorldRenderer {
   private readonly drawing = new DrawCache(900, 24000, 150, 16);
   private detail = 1.15;
   private facadeDetail = 1.15;
+  private previousScale = 0;
+  private zooming = false;
   private chunkSplits = new ChunkSplitMemory();
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
   private debrisPoses = new Map<number, string>();
@@ -265,6 +267,7 @@ export class WorldRenderer {
     this.ambient.reset();
     this.drawing.clear();
     this.facadeDetail = this.detail = this.zoom;
+    this.previousScale = this.zoom;
     this.shadows.clear();
     // Cached receiver functions close over this scene's tower envelopes.
     this.staticBuildingCmds = new WeakMap();
@@ -338,6 +341,19 @@ export class WorldRenderer {
   /** Filter cached geometry against the current camera, then keep open-deck painter order. */
   private takeStaticBuildingCmds(built: Cmd[], openDecks: boolean): Cmd[] {
     const shown = built.filter((cmd) => this.cmdOnScreen(cmd));
+    // Scale changes only split cached facades at a moving viewport edge.
+    // A fully visible building keeps all of its existing painter runs.
+    if (this.zooming && !openDecks && shown.length !== built.length) {
+      let j = 0;
+      for (let i = 0; i < built.length; i++) {
+        const cmd = built[i]!;
+        if (cmd.chunk && cmd.ownPaint && cmd.retain) {
+          // A merged run may still reference the original command.
+          built[i] = { ...cmd, chunk: undefined };
+        }
+        if (cmd === shown[j]) shown[j++] = built[i]!;
+      }
+    }
     if (!openDecks || shown.length === 0) return shown;
     const decks = shown.slice().sort((a, c) => (a.floor ?? -1) - (c.floor ?? -1) || a.depth - c.depth);
     const head = decks[0]!;
@@ -412,6 +428,7 @@ export class WorldRenderer {
       this.weatherTown = town;
       this.drawing.clear();
       this.facadeDetail = this.detail = this.zoom;
+      this.previousScale = this.zoom;
       this.skyline = undefined;
       this.shadows.clear();
     }
@@ -433,6 +450,8 @@ export class WorldRenderer {
     this.drawFlash(town);
     this.fades.begin();
     const view = this.debug;
+    this.zooming = this.previousScale !== this.zoom;
+    this.previousScale = this.zoom;
     this.detail = detailZoom(this.zoom, this.detail);
     this.facadeDetail = facadeZoom(this.detail, this.facadeDetail, dt);
     this.sites.visible = view.sites;
@@ -672,7 +691,7 @@ export class WorldRenderer {
     const lightKey = this.skyline?.forBuilding(b)?.key ?? "";
     const visBefore = frame.visible;
     const paint = `${b.visualRevision}:${frame.viewSig}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
-    const buildKey = `${plan.lod}:${+plan.needsInterior}:${+plan.needsDetails}:${paint}`;
+    const buildKey = `${paint}:${plan.lod}:${+plan.needsInterior}:${+plan.needsDetails}`;
     const cacheKey = plan.live ? "" : buildKey;
     if (cacheKey && this.reuseStaticBuilding(frame, b, cacheKey, visBefore)) return;
     const nearKey = plan.live && !plan.animating ? this.nearBuildingKey(dozer, buildKey) : "";
@@ -1049,10 +1068,10 @@ export class WorldRenderer {
       const v = stable && cmd.fixedDetail ? paint : version;
       cmd.version = cmd.paintAlpha === undefined || cmd.paintAlpha === 1 ? v : v + ":" + cmd.paintAlpha;
       cmd.retain = stable && (cmd.paintAlpha === undefined || cmd.paintAlpha === 1);
-      // A passing car or a sliver revealed at a viewport edge can change the
-      // membership of a whole painter run. Keep costly facades and roof bays
-      // individually addressable. Cheap glass and slab cells still batch.
-      if (!cmd.ownPaint || !cmd.retain || b.openDecks) cmd.chunk = chunk;
+      // During a zoom, revealing one sliver can repeatedly change an entire
+      // merged run. Give newly prepared expensive pieces individual keys.
+      // A stationary camera still gets the smaller batched display list.
+      if (!this.zooming || !cmd.ownPaint || !cmd.retain || b.openDecks) cmd.chunk = chunk;
     }
   }
 
