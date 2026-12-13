@@ -22,6 +22,7 @@ import {
   currentParcel,
   expandLotToFit,
   expandStreets,
+  parcelHitsRoad,
   placeBuildingInLot,
   runWithParcelProfile,
   type NhoodDebug,
@@ -147,7 +148,17 @@ export function generateRuralLayout(
   const generate = (attemptSeed: number): RuralLayout => generateRuralLayoutInner(id, attemptSeed, topologyOverride, campaign, environment);
   if (!campaign) return generate(seed);
   return runWithParcelProfile(campaign.generation.parcel, campaign.generation.parcel, () => {
-    if (!campaign.composition) return withCampaignSeed(generate(seed), seed);
+    if (!campaign.composition) {
+      const original = generate(seed);
+      // A real frontage shortage survives a second cut on the same streets.
+      // Try exactly one alternate skeleton, only after the original fails,
+      // and preserve the original seed and layout if that also comes up short.
+      if (!environment?.regional?.cityPlan && original.diagnostic.issues.some(issue => issue.code === "capacity")) {
+        const fallback = generate(seed ^ 0x9e3779b9);
+        if (fallback.diagnostic.ok) return withCampaignSeed(fallback, seed);
+      }
+      return withCampaignSeed(original, seed);
+    }
     // Exhaust the original sequence first. Some regional mixes (Clyde River)
     // need more candidate blocks to meet the same skyline and diversity rules.
     const attempts = campaign.composition.placementAttempts * (environment?.regional?.regionId ? 3 : 1);
@@ -404,6 +415,18 @@ function placePlanLandmarks(run: RuralPlacement, plan: CityPlan): void {
   plan.landmarks.forEach((pin, index) => {
     const building = createBuildingFromArchetype(pin.buildingId, pin.label.toUpperCase(), pin.x, pin.y);
     const lot = pinnedLot(building, index, run.campaign?.id);
+    // Keep the public right of way out of the landmark's private apron.
+    // Never shrink a building, its decor, or its buildable envelope to fit.
+    const streets = run.publicSegs();
+    if (parcelHitsRoad(lot.boundary, streets)) {
+      for (const inset of [0.4, 0.2, 0.1, 0.05, 0.01]) {
+        const candidate = pinnedLot(building, index, run.campaign?.id, inset);
+        if (!parcelHitsRoad(candidate.boundary, streets)) {
+          Object.assign(lot, candidate);
+          break;
+        }
+      }
+    }
     if (!attachPinnedAccess(run, lot, building)) {
       run.issues.push({ code: "plan-landmark", detail: `${plan.id}: no street access for ${pin.buildingId}` });
       return;
@@ -431,7 +454,7 @@ const PLAN_HEART: Record<CampaignLevelId, { band: UrbanBand; role: NonNullable<L
   "governors-mansion": { band: "estate", role: "estate" },
 };
 
-function pinnedLot(building: Building, index: number, level: CampaignLevelId = "city-downtown"): Lot {
+function pinnedLot(building: Building, index: number, level: CampaignLevelId = "city-downtown", inset = 0.6): Lot {
   const heart = PLAN_HEART[level];
   const boxes = [
     { x: building.x, y: building.y, w: building.w * building.cellSize, d: building.d * building.cellSize },
@@ -441,7 +464,7 @@ function pinnedLot(building: Building, index: number, level: CampaignLevelId = "
   const minY = Math.min(...boxes.map(box => box.y));
   const maxX = Math.max(...boxes.map(box => box.x + box.w));
   const maxY = Math.max(...boxes.map(box => box.y + box.d));
-  const setbacks = { front: 0.6, side: 0.6, rear: 0.6 };
+  const setbacks = { front: inset, side: inset, rear: inset };
   return completeLot({
     id: `pin${index}`,
     x: minX - setbacks.side,
