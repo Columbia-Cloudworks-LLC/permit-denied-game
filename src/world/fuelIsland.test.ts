@@ -1,4 +1,4 @@
-import "./landmarkPack";
+import './landmarkPack';
 import { describe, expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
 import { destroyProp } from '../sim/assets';
@@ -59,7 +59,14 @@ describe('fuel islands in an open frame', () => {
     b.roofs = roofs;
     const blocker = spawnAsset('fuel-pump', -1, 0);
     blocker.d = b.d * b.cellSize;
-    town.props.push(blocker, { ...blocker, x: b.w * b.cellSize + .2, id: blocker.id + 1 });
+    // With fewer pumps the cross aisles also admit a vehicle. Seal all four edges.
+    const cross = { ...blocker, x: 0, w: b.w * b.cellSize, d: .5 };
+    town.props.push(
+      blocker,
+      { ...blocker, x: b.w * b.cellSize + .2, id: blocker.id + 1 },
+      { ...cross, y: -.7, id: blocker.id + 2 },
+      { ...cross, y: b.d * b.cellSize + .2, id: blocker.id + 3 },
+    );
     expect(conflicts().length).toBeGreaterThan(0);
   });
 });
