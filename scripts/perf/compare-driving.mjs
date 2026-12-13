@@ -12,6 +12,23 @@ import { summary } from './metrics.mjs';
 function controls(s) {
   const g = window.game, lab = window.lab, { town: t, renderer: r } = g;
   const [x, y] = lab.focus && s.focusCamera ? lab.focus : lab.start;
+  if (s.flattenStudy) {
+    if (!s.terrain || !t.network.grade) throw Error("Flat counterpart needs a graded study");
+    // Lab-only A/B. Same plan, art, seed, traffic, simulation and controls. Discard
+    // the survey before warmup and clear the first render's caches.
+    t.terrain.height.fill(0);
+    delete t.terrain.relief;
+    delete t.network.grade;
+    for (const segment of t.network.segments) for (const p of segment.points) p.elev = 0;
+    for (const p of [...t.props, ...t.buildings, ...t.network.nodes]) p.elev = 0;
+    for (const v of t.vehicles) {
+      v.elev = v.pitch = v.roll = 0;
+      delete v.grade;
+    }
+    delete g.dozer.elev;
+    delete g.dozer.gradePitch;
+    r.invalidate();
+  }
   if (s.noPolice) {
     t.vehicles = t.vehicles.filter(v => v.traffic?.role !== 'police');
     t.authority = null;

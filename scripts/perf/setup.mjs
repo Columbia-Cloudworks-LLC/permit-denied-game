@@ -201,7 +201,7 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical, obse
     }
     r.zoom = zoom;
     r.camX = (x - y) * 22 * zoom;
-    r.camY = ((x + y) * 11 - z * 14) * zoom;
+    r.camY = ((x + y) * 11 - (z + (t.network.grade ? g.ground(x, y) : 0)) * 14) * zoom;
   };
   return {
     start, focus, affected, delay, zoom: s.zoom, buildings: t.buildings.length, props: t.props.length, vehicles: t.vehicles.length,
