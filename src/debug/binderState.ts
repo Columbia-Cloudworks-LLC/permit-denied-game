@@ -1,4 +1,4 @@
-export type BinderTab = 'assets' | 'inspector' | 'session';
+export type BinderTab = 'assets' | 'inspector' | 'atlas' | 'session';
 
 /** Owned by the HUD, never by a Town. No browser storage or runtime object references. */
 export interface DebugBinderState {
@@ -22,5 +22,5 @@ export interface DebugBinderState {
 
 export function createDebugBinderState(): DebugBinderState {
   return { open: false, collapsed: false, tab: 'assets', search: '', category: '', material: '', profile: '',
-    assetId: '', variant: 0, climateId: '', season: 'summer', expanded: {}, scroll: { assets: 0, inspector: 0, session: 0 } };
+    assetId: '', variant: 0, climateId: '', season: 'summer', expanded: {}, scroll: { assets: 0, inspector: 0, atlas: 0, session: 0 } };
 }

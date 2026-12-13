@@ -90,6 +90,7 @@ export interface HudState {
 
 const TAB_ICONS = {
   assets: MENU_ICONS.cube,
+  atlas: MENU_ICONS.map,
   inspector: MENU_ICONS.eye,
   session: MENU_ICONS.clipboard,
 } as const;
@@ -174,10 +175,11 @@ export class Hud {
           <div class="debug-map"><span id="debug-map-name"></span><button type="button" id="debug-open-yard">Open All-Assets Test Map</button><button type="button" id="debug-reset-test" hidden>Reset Test</button></div>
           <div class="debug-toolbar"><label><input type="checkbox" data-debug="freeze"> Freeze Simulation</label><button type="button" id="debug-run" hidden>Run Simulation</button><button type="button" id="debug-step" disabled>Step One Frame</button></div>
           <div class="debug-tabs" role="tablist" aria-label="Debug tools">
-            ${(['assets', 'inspector', 'session'] as const).map(tab => `<button type="button" role="tab" id="debug-tab-${tab}" aria-controls="debug-${tab}" aria-selected="${tab === 'assets'}" tabindex="${tab === 'assets' ? 0 : -1}" data-debug-tab="${tab}">${TAB_ICONS[tab]}${tab[0].toUpperCase() + tab.slice(1)}</button>`).join('')}
+            ${(['assets', 'inspector', 'atlas', 'session'] as const).map(tab => `<button type="button" role="tab" id="debug-tab-${tab}" aria-controls="debug-${tab}" aria-selected="${tab === 'assets'}" tabindex="${tab === 'assets' ? 0 : -1}" data-debug-tab="${tab}">${TAB_ICONS[tab]}${tab[0].toUpperCase() + tab.slice(1)}</button>`).join('')}
           </div>
           <h3 id="binder-subsection">Asset catalog</h3>
           <div class="debug-pages">
+          <section id="debug-atlas" role="tabpanel" aria-labelledby="debug-tab-atlas" hidden></section>
           <section id="debug-inspector" role="tabpanel" aria-labelledby="debug-tab-inspector" hidden>
           <p>Hidden objects still collide and simulate.</p>
           <label class="debug-floor">Show floors <select id="debug-floor" aria-label="Show floors">
@@ -381,8 +383,17 @@ export class Hud {
       button.tabIndex = selected ? 0 : -1;
       this.root.querySelector<HTMLElement>('#debug-' + button.dataset.debugTab)!.hidden = !selected;
     });
+    if (tab === 'atlas') {
+      const host = this.root.querySelector<HTMLElement>('#debug-atlas')!;
+      if (!host.childElementCount) {
+        host.textContent = 'Loading index…';
+        void import('../debug/atlasInspector').then(({ mountInspector }) => {
+          if (!host.childElementCount) mountInspector(host);
+        }).catch(() => { host.textContent = 'Index unavailable. Reopen Atlas to retry.'; });
+      }
+    }
     pages.scrollTop = this.binder.scroll[tab];
-    this.root.querySelector('#binder-subsection')!.textContent = { assets: 'Asset catalog', inspector: 'Visibility and diagnostics', session: 'Operating session' }[tab];
+    this.root.querySelector('#binder-subsection')!.textContent = { assets: 'Asset catalog', inspector: 'Visibility and diagnostics', atlas: 'Geographic index', session: 'Operating session' }[tab];
     this.onDebugOpen?.();
   }
 

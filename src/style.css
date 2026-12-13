@@ -1080,3 +1080,23 @@ dt { color: #d9b96f; font: bold 11px/1.5 var(--mono); } dd { margin: 0; color: #
 #debug-panel .debug-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 12px 0 4px; padding: 0; list-style: none; font: 11px/1.4 var(--mono); color: #5b584a; }
 #debug-panel .debug-legend li { display: inline-flex; align-items: center; gap: 5px; }
 #debug-panel .debug-legend i { width: 12px; height: 12px; border: 1px solid #29332d; border-radius: 2px; }
+
+/* Diagnostic binder — four indexed tabs and a high contrast readout. */
+#hud-root #debug-panel .debug-tabs { gap:6px }
+#hud-root #debug-panel .debug-tabs button { min-height:52px; padding:5px 2px; border-radius:0 5px 5px 0 }
+#hud-root #debug-panel .debug-tabs [aria-selected=true] { background:#243d3a; color:#fff3cd; border-left:5px solid #efb939 }
+#debug-panel [data-asset-info], #debug-atlas .geo-count {
+  display:block; padding:10px; background:#203936; color:#e3edb5; font:12px/1.5 var(--mono); overflow-wrap:anywhere; user-select:text
+}
+#debug-atlas :is(select,input,img) { width:100%; margin:0 0 6px }
+#debug-atlas dl { display:grid; grid-template-columns:auto 1fr; margin:0; font:12px/1.5 var(--mono) }
+#debug-atlas :is(dt,dd) { padding:4px 0; margin:0; border-bottom:1px dotted #978970 }
+#debug-atlas dd { text-align:right; user-select:text; overflow-wrap:anywhere }
+#debug-atlas a { display:block; padding:14px 0; color:#24504a; font-weight:bold }
+#hud-root #debug-panel [data-test] { background:#ffcf67 }
+@media(max-height:440px) {
+  #hud-root #debug-panel .debug-tabs button { min-height:45px; padding:2px }
+}
+#debug-atlas article img { max-height:134px; object-fit:cover }
+#debug-atlas article { padding-bottom:12px }
+#debug-panel:has(#debug-atlas:not([hidden])) .debug-playthrough { display:none }
