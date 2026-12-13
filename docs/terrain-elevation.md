@@ -59,3 +59,21 @@ See the [lab recipe](performance-lab.md#terrain-studies) and the tests in `src/w
 - Level pad heights take the remaining driveway run beyond the public lane into account. This bounds short approaches in the studies. It does not guarantee that every generated parcel works. Check the final mesh, including full lane width and both directions of travel.
 - Dispatch props added after the survey sample their center when placed. Ground vehicles resample after the last contact push. Traffic can use a staging buffer outside the cutaway. The player's track center stays at least one dozer radius inside the fitted ground.
 - Raised decals use the finite survey boundary. Joined foundation faces, track margins and sign posts sample the fitted surface. Outcrops and retaining faces remain visual. The perimeter is a cutaway, with no off-map collision or horizon extension.
+
+## Built to Last (06A.3)
+
+### Drawing capacity at town changes
+
+Pixi 8 borrows a GraphicsContextRenderData from BigPool for a non-batched drawing. The batcher grows typed vertex and index storage to fit the largest drawing assigned to that slot. A LIFO slot can move from a large painting to a small shadow on the next map. Counting geometries alone misses this.
+
+Game.reset passes the renderer texture limit to WorldRenderer.invalidate. After releasing the old drawing layers, trimIdleDrawings checks out only the free stack. Keep ordinary items, replace any with more than 64 KiB of combined vertex and index capacity and return everything in reverse order. Initialize the new shell even if the next operation is pool disposal. Unload the old geometry while the renderer can still receive its notification, then destroy it. Leave checked-out drawings and the separate scene batcher alone. There is no per-frame scan or forced collection.
+
+In a matched ten-map replay on 136ba97, 247 of 961 registered batch geometries exceeded 64 KiB and held about 54 MiB of 75 MiB. After 90 accelerated minutes on the same ten-map rotation, browser backing storage at the County 2 checkpoint fell from 309.1 to 56.8 MiB. The last three cycle maxima were 73.6, 74.4 and 74.7 MiB. These are post-collection samples on desktop Edge, not transient peaks.
+
+This threshold preserves the smaller majority while bounding capacity carried across the reset by those free slots. It is neither a global allocation ceiling nor an eviction rule for the live town. Check Pixi pool initialization, destruction, buffer units, renderer registrations and context recovery again on upgrade.
+
+### Relief discovery
+
+The initial frame keeps the existing guard band. Every later frame prepares **all** missing visible patches with 64 px of padding before submission. Only a frame with no such misses may prepare a single neighbor, prioritized by normalized distance to the view. The normal guard anticipates motion. Draws 5 through 60 with a positive delta at most 1/45 second may reach beyond it up to 20 times. Zooming out also grants five draws of lookahead. The expanded search stops at a doubling of the view or the 0.42 zoom floor. The opening reserve adds at most 1,039,680 source pixel bytes plus geometry and decoration. Movement can still reach every patch. A large jump can still exceed one frame.
+
+Run graphicsCapacity.test.ts, terrainStudies.test.ts and crossing.test.ts. Alternate flat and raised maps, check registrations and compare used bytes with capacity after several cycles. Use the same draw cadence and collection points. Browser backing storage includes managed typed arrays. Keep this number separate from heap and driver memory. See the [performance lab](performance-lab.md) for timing conventions.
