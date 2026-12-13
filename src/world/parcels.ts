@@ -692,6 +692,12 @@ export function expandLotToFit(
   return evicted;
 }
 
+// The original equal-area comparator consumed one RNG draw per tie, even
+// for a campaign picker that never used the ranking. Engines disagree on
+// comparison counts. Preserve the photographed Chromium 153 sequence as
+// part of the seed format, independent of catalog size or sorting algorithm.
+const LEGACY_LOT_DRAWS: Record<Lot["zone"], number> = { residential: 5, commercial: 3, industrial: 1 };
+
 export function placeBuildingInLot(
   lot: Lot,
   rng: Rng,
@@ -701,9 +707,9 @@ export function placeBuildingInLot(
   pick?: (lot: Lot, rng: Rng, tried: ReadonlySet<string>) => Archetype | undefined,
 ): Building | null {
   const tried = new Set<string>();
-  const ranked = [...ARCHETYPES.filter((a) => a.zones[lot.zone] > 0)].sort(
-    (a, c) => a.w * a.d - c.w * c.d || pickArchetype(lot.zone, rng).w - 0,
-  );
+  for (let i = 0; i < LEGACY_LOT_DRAWS[lot.zone]; i++) rng.next();
+  const ranked = pick ? [] : ARCHETYPES.filter(a => a.zones[lot.zone] > 0)
+    .sort((a, c) => a.w * a.d - c.w * c.d);
   const attempts = pick ? ARCHETYPES.length : ranked.length;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const archetype = pick

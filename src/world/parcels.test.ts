@@ -15,6 +15,23 @@ import { createTown } from "./town";
 import { validateTown } from "./districts";
 
 describe("frontage parcels", () => {
+  it("starts the campaign picker on the photographed seed sequence in every engine", () => {
+    for (const [zone, draws] of [["residential", 5], ["commercial", 3], ["industrial", 1]] as const) {
+      const lot = completeLot({
+        id: "lot", x: 0, y: 0, w: 10, d: 10, heading: 0, zone,
+        identity: "residence", accessId: "", templateId: "",
+      });
+      const stream = new Rng(1069261538), expected = new Rng(1069261538);
+      for (let i = 0; i < draws; i++) expected.next();
+      let first: number | undefined;
+      placeBuildingInLot(lot, stream, [], [], [], (_, rng) => {
+        first = rng.next();
+        return undefined;
+      });
+      expect(first, zone).toBe(expected.next());
+    }
+  });
+
   it("records frontage, boundary, and a buildable envelope", () => {
     const b = new RoadBuilder();
     const w = b.node(0, 10);
