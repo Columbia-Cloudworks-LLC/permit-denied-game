@@ -1,10 +1,10 @@
 import { ISO_H, ISO_Z } from "../game/constants";
 import { clamp } from "../game/math";
 import { screenToWorld } from "./iso";
-import type { TerrainField } from "./roads";
+import type { RoadPoint, TerrainField } from "./roads";
 
 export const TILE = 16;
-export const enum Grade { Natural, Road, Pad, Water }
+export const enum Grade { Natural, Road, Pad, Water, Trail }
 export interface Relief extends TerrainField {
   relief: true;
   /** Engineering and water are protected from terrain brushes. */
@@ -15,6 +15,8 @@ export interface Relief extends TerrainField {
   revision: number;
   tiles: { x: number; y: number; w: number; d: number; low: number; high: number; revision: number }[];
   dry: boolean;
+  /** Service access outside the public lane graph, if present. */
+  trail?: RoadPoint[];
 }
 
 export function createRelief(ox: number, oy: number, width: number, depth: number,
@@ -101,6 +103,17 @@ export function contactPlane(f: Relief, x: number, y: number, heading: number) {
   const c = Math.cos(heading), s = Math.sin(heading);
   const k = 1 / Math.max(1, Math.hypot(dx, dy) / .48);
   return { pitch: (dx * c + dy * s) * k, roll: (dy * c - dx * s) * k };
+}
+
+/** Seat parked assemblies and newly arrived vehicles before their first simulation tick. */
+export function seatOnTerrain(f: Relief, v: {
+  x: number; y: number; heading: number; elev: number; pitch: number; roll: number;
+  grade?: { pitch: number; roll: number };
+}) {
+  v.elev = heightAt(f, v.x, v.y);
+  v.grade = contactPlane(f, v.x, v.y, v.heading);
+  v.pitch = v.grade.pitch;
+  v.roll = v.grade.roll;
 }
 
 export function terrainNormal(f: Relief, x: number, y: number) {

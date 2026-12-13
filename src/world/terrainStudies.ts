@@ -4,7 +4,7 @@ import { spawnAsset } from "./catalog";
 import type { CityPlan, CityPlanStreet, PlanPoint } from "./cityPlan";
 import { surfaceAt } from "./terrain";
 import { gradeTown, smooth } from "./grading";
-import { gradient, heightAt } from "./elevation";
+import { Grade, gradient, heightAt } from "./elevation";
 import type { RegionalPlacement } from "./regionalPlacement";
 import { pointOnRoad } from "./roads";
 import type { Town } from "./town";
@@ -26,6 +26,7 @@ interface Study {
   climateId: ClimateId;
   start: [number, number, number];
   plan: CityPlan;
+  trail?: [number, number][];
   road: (x: number, y: number) => number;
   shape: (x: number, y: number, phase: number) => number;
 }
@@ -99,6 +100,7 @@ export const studies: Record<string, Study> = {
   },
   hollywood: {
     biomeId: "subtropical-coast", climateId: "mediterranean-coast", start: [77, 97, -Math.PI / 2],
+    trail: [[70,53],[66,52],[64,50],[63,46],[61,42],[57,40],[51,41],[47,44],[46,47],[47,49],[50,49],[51,48]],
     plan: { ...common, id: "lee", name: "Mount Lee", fillCount: 21,
       ground: ["scrub", "dirt", "grass", "scrub"],
       streets: [street("y", 77, 0, 88, [-6, 5, -7, 3]), street("y", 77, 88),
@@ -153,7 +155,7 @@ function site(t: Town) {
 export function fitStudy(t: Town, study: Study) {
   const rng = new Rng(t.seed ^ 0x06a), phase = rng.next() * Math.PI * 2;
   const dry = study === studies.hollywood;
-  const f = gradeTown(t, (x, y) => Math.max(.06, study.shape(x, y, phase)), study.road, dry);
+  const f = gradeTown(t, (x, y) => Math.max(.06, study.shape(x, y, phase)), study.road, dry, study.trail);
   [t.spawnX, t.spawnY, t.spawnHeading] = study.start;
   if (dry) site(t);
   const valley = study === studies.valley;
@@ -161,6 +163,7 @@ export function fitStudy(t: Town, study: Study) {
   const limit = study === studies.farmland ? 150 : 378;
   for (let i = 0; i < attempts && t.props.length < limit; i++) {
     const x = rng.range(1, side - 1), y = rng.range(1, side - 1);
+    if (f.grade[Math.round(y-f.oy)*f.cols+Math.round(x-f.ox)] === Grade.Trail) continue;
     const kind = surfaceAt(t.surface!, x, y);
     if (kind !== "grass" && kind !== "scrub" && kind !== "dirt") continue;
     const { dx, dy } = gradient(f, x, y), grade = Math.hypot(dx, dy);

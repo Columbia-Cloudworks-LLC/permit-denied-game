@@ -1,5 +1,5 @@
 import { Container, Graphics } from "pixi.js";
-import { footways, pedestrianCrossings, retainingWalls } from "./earthworks";
+import { footways, pedestrianCrossings, retainingWalls, serviceTrack } from "./earthworks";
 import { breakableRoad } from "../sim/roadBridge";
 import type { RoadMeshQuad } from "../world/roads";
 import type { FieldFeature } from "../world/terrainFeatures";
@@ -121,6 +121,7 @@ export class GroundDetails {
     const g = run.graphics.clear();
     this.roadQuadsRebuilt += run.quads.length;
     if (town.network.grade && !run.cuttable) {
+      if (town.network.grade.trail) serviceTrack(g, town.network.grade.trail);
       footways(g, town);
       // Join curved ribbon ends below the detailed wearing course. The old
       // inscribed octagon at crossings left the four corners unpaved.

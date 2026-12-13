@@ -11,7 +11,7 @@ import { SpatialHash } from '../sim/spatial';
 import { destroyProp } from '../sim/assets';
 import { hitObject } from '../sim/objectBehavior';
 import { getAsset } from '../world/catalog';
-import { contactPlane, heightAt } from '../world/elevation';
+import { contactPlane, heightAt, seatOnTerrain } from '../world/elevation';
 import { bladePoints, type Dozer } from './dozer';
 import { createVehicle, hitVehicle, onDriveway, partPose, detachedRoot, pushMass, stepVehicle, stepDetached, FERRY, RAIL } from './runtime';
 import { ferryShore, noteFerryHit, stepFerries } from './ferry';
@@ -28,6 +28,7 @@ export function migrateVehicles(town: Town): void {
         v.scale = Math.min(p.w / def.length, p.d / def.width);
         v.lotId = p.lotId;
         v.elev = p.elev;
+        if (town.network.grade) seatOnTerrain(town.network.grade, v);
         v.yardOwner = town.debrisOwnerAt?.(v.x, v.y);
         town.vehicles.push(v);
         return false;

@@ -15,7 +15,7 @@ import {
   type DebugHost,
   type GameSnapshot,
 } from "../debug/bridge";
-import { heightAt, pickTerrain } from "../world/elevation";
+import { heightAt, pickTerrain, terrainNormal } from "../world/elevation";
 import { screenToWorld } from "../world/iso";
 import { cameraFocus } from "./camera";
 import { TouchControls } from '../render/touchControls';
@@ -54,6 +54,7 @@ import {
   fieldDamagedCount,
   fieldNoticeText,
 } from "../world/fields";
+import { surfaceAt } from "../world/terrain";
 import type { FieldFeature } from "../world/terrainFeatures";
 import {
   applyCampaignOutcome,
@@ -507,6 +508,7 @@ class Game {
           -Math.PI / 2,
         )
       : createDozer(this.town.spawnX, this.town.spawnY, this.town.spawnHeading);
+    if (study) this.dozer.elev = this.ground(this.dozer.x, this.dozer.y);
     this.app.renderer.background.color = backdropColor(this.town);
     this.particles.reseed(this.rules.seed ^ 0x51f00d);
     this.particles.ownerAt = this.town.debrisOwnerAt;
@@ -2010,7 +2012,12 @@ private authorityHud(): HudState["authority"] {
       terrainAtScreen: (x, y) => {
         const p = this.renderer.root.toLocal({ x, y });
         const f = this.town.network.grade;
-        return f ? pickTerrain(f, p.x, p.y) : { ...screenToWorld(p.x, p.y), z: 0 };
+        const hit = f ? pickTerrain(f, p.x, p.y) : { ...screenToWorld(p.x, p.y), z: 0 };
+        if (!hit) return;
+        const road = roadSurfaceAt(this.town.network, hit.x, hit.y, 0);
+        const surface = this.town.surface;
+        return { ...hit, surface: surface && surfaceAt(surface, hit.x, hit.y), road: road.segmentId,
+          normal: f ? terrainNormal(f, hit.x, hit.y) : { x: 0, y: 0, z: 1, slope: 0 } };
       },
       lookAtWorld: (x, y, heading, zoom) => this.lookAtWorld(x, y, heading, zoom),
       frameDozer: (zoom) => this.frameDozer(zoom),

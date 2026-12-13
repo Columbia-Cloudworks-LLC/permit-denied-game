@@ -1,6 +1,6 @@
 import { clamp } from "../game/math";
-import { Grade, contactPlane, createRelief, heightAt, updateBounds, type Relief } from "./elevation";
-import { projectPointToPolyline, type RoadSegment } from "./roads";
+import { Grade, seatOnTerrain, createRelief, heightAt, updateBounds, type Relief } from "./elevation";
+import { polylineLength, projectPointToPolyline, type RoadSegment } from "./roads";
 import { surfaceAt } from "./terrain";
 import type { Town } from "./town";
 
@@ -92,20 +92,49 @@ function approaches(town: Town, f: Relief, profile: Profile) {
   }
 }
 
+/** Round an unpaved service track twice. Grade by chainage, keeping the existing
+ * public road and summit endpoints. No traffic lanes are added to this track. */
+function track(f: Relief, survey: readonly [number, number][]) {
+  let line = survey.map(([x,y]) => ({ x,y,elev:0 }));
+  for (let pass=0;pass<2;pass++) {
+    const next = [line[0]];
+    for (let j=1;j<line.length;j++) {
+      const a=line[j-1], b=line[j];
+      for (const t of [.25,.75]) next.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,elev:0});
+    }
+    next.push(line.at(-1)!);
+    line = next;
+  }
+  const start = line[0], end = line.at(-1)!, length = polylineLength(line);
+  const from = heightAt(f,start.x,start.y), to = heightAt(f,end.x,end.y);
+  const xs = line.map(p => p.x), ys = line.map(p => p.y);
+  forBox(f,Math.min(...xs)-4,Math.min(...ys)-4,Math.max(...xs)+4,Math.max(...ys)+4,(i,x,y) => {
+    if (f.grade[i]) return;
+    const hit = projectPointToPolyline(line,x,y);
+    if (hit.dist > 4) return;
+    const u = clamp((length * hit.t - 3) / (length-4),0,1);
+    const h = from + (to-from) * (.72*u + .28*smooth(u));
+    f.height[i] += (h - f.height[i]) * smooth((4-hit.dist)/2.75);
+    if (hit.dist < 1.32) f.grade[i] = Grade.Trail;
+  });
+  f.trail = line;
+}
+
 /** The view ray rises 22/14 units per diagonal cell. Taper the backs of ridges
  * toward that limit. Keep steep, camera-facing scarps and all engineering intact. */
 function shapeBackslopes(f: Relief) {
   const step = f.cols + 1;
+  const flexible = (i: number) => f.grade[i] === Grade.Natural || f.grade[i] === Grade.Trail;
   for (let i = f.height.length - 1; i >= step; i--) {
-    if (i % f.cols && !f.grade[i - step]) f.height[i - step] = Math.max(f.height[i - step], f.height[i] - 1.19);
+    if (i % f.cols && flexible(i - step)) f.height[i - step] = Math.max(f.height[i - step], f.height[i] - 1.19);
   }
   for (let i = step; i < f.height.length; i++) {
-    if (i % f.cols && !f.grade[i]) f.height[i] = Math.min(f.height[i], f.height[i - step] + 1.19);
+    if (i % f.cols && flexible(i)) f.height[i] = Math.min(f.height[i], f.height[i - step] + 1.19);
   }
 }
 
 /** Runs once, after subdivision and residential dressing. No second placement pass. */
-export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = false) {
+export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = false, trail?: readonly [number, number][]) {
   const grid = town.surface!;
   const f = createRelief(grid.ox, grid.oy, grid.cols, grid.rows, natural, dry);
   ribbons(f, town.network.segments, profile);
@@ -118,7 +147,9 @@ export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = 
       f.grade[i] = Grade.Water;
     }
   });
+  if (trail?.length) track(f, trail);
   shapeBackslopes(f);
+  for (const p of f.trail ?? []) p.elev = heightAt(f, p.x, p.y);
   updateBounds(f);
   town.terrain = town.network.grade = f;
   for (const s of town.network.segments) if (!s.layer) {
@@ -126,11 +157,6 @@ export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = 
   }
   for (const n of town.network.nodes) n.elev = heightAt(f, n.x, n.y);
   for (const p of town.props) p.elev = heightAt(f, p.x + p.w / 2, p.y + p.d / 2);
-  for (const v of town.vehicles) if (!v.layer) {
-    v.elev = heightAt(f, v.x, v.y);
-    v.grade = contactPlane(f, v.x, v.y, v.heading);
-    v.pitch = v.grade.pitch;
-    v.roll = v.grade.roll;
-  }
+  for (const v of town.vehicles) if (!v.layer) seatOnTerrain(f, v);
   return f;
 }

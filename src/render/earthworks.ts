@@ -1,9 +1,22 @@
 import type { Graphics } from "pixi.js";
 import { heightAt } from "../world/elevation";
 import { worldToScreen } from "../world/iso";
-import { pointOnRoad } from "../world/roads";
+import { pointOnRoad, type RoadPoint } from "../world/roads";
 import type { Town } from "../world/town";
 import { drawGroundPoly, drawOrientedGround } from "./drawIso";
+
+/** Dusty wheel paths cut through the scrub and join the pavement at a flared lip. */
+export function serviceTrack(g: Graphics, path: RoadPoint[]) {
+  for (const [offset, width, color] of [[0,2.16,0x826246],[0,1.86,0xc19768],[-.54,.29,0xab8051],[.54,.29,0xab8051]]) {
+    for (let i=1;i<path.length;i++) {
+      const a=path[i-1], b=path[i];
+      const h=Math.atan2(b.y-a.y,b.x-a.x), span=Math.hypot(b.y-a.y,b.x-a.x);
+      const x=(a.x+b.x)/2 - Math.sin(h)*offset, y=(a.y+b.y)/2 + Math.cos(h)*offset;
+      drawOrientedGround(g,x,y,h,span + width*.29,width,color,.92);
+      if (offset) drawOrientedGround(g,x+.12,y,h,.09,.06,0xf2d3a7,.7);
+    }
+  }
+}
 
 /** The downslope sides of the level bench. Each panel has two surveyed toes,
  * a battered face, a coping, and a darker construction joint at the post. */

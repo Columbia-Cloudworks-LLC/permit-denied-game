@@ -491,6 +491,11 @@ export class WorldRenderer {
       frame.groundRebuilds++;
     } else if (this.landscape) {
       const update = this.landscape.update();
+      if (town.network.grade && update.chunks) {
+        // Light rays can reach outside an edited tile. The mesh upload stays local.
+        this.shadows.clear();
+        this.marks.invalidate();
+      }
       this.terrainChunksRebuilt = update.chunks;
       this.terrainUploadBytes = update.bytes;
     }
@@ -1212,7 +1217,7 @@ export class WorldRenderer {
     const understory = tree.form === "understory";
     const alpha = objectOcclusionFade(frame.dozer, tree.x - 0.75, tree.y - 0.75, 1.5, 1.5, z, z + (understory ? 0.58 : 2.6));
     this.cmds.push({
-      key: `garnish:${tree.seed}`, offsetY: -z * ISO_Z,
+      key: `garnish:${tree.seed}`, offsetY: -z * ISO_Z, retain: !!f,
       version: `${tree.x}:${tree.y}:${tree.heading}:${tree.species}:${tree.form}:${tree.scale}:${tree.tint}:${tree.phenology}:${alpha.toFixed(2)}`,
       depth: depthKey(tree.x, tree.y, z + (understory ? 0.5 : 1.35)),
       run: (g) => drawForestGarnish(g, tree, alpha),

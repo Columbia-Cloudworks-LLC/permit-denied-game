@@ -13,6 +13,7 @@ import { DrawCache, type CachedDraw } from "./drawCache";
 import type { ForestGarnish } from "./forestCanopy";
 import { daylight } from "./lighting";
 import { dozerContact, dozerShade, forestShade, propShade, vehicleShade } from "./objectShade";
+import { heightAt } from "../world/elevation";
 import { currentGround } from "./groundProjection";
 import { contact, penumbra } from "./shadowGeometry";
 
@@ -64,9 +65,13 @@ export class ShadowLayer {
   visible(cam: Camera, x: number, y: number, w: number, d: number, height: number): boolean {
     // Include the widened sides and the extended tip even at high zoom.
     const field = this.field;
-    if (field) height *= 2;
+    const base = field ? heightAt(field, x + w / 2, y + d / 2) : 0;
+    const range = w + d + 1.5 * height;
+    const low = field ? Math.max(field.low, base - range) : 0;
+    const high = field ? Math.min(field.high, base + range) : 0;
+    if (field) height *= 2.5;
     const spread = penumbra(height);
-    const b = worldBoundsToScreen(x - spread, y - spread, w + spread * 2, d + spread * 2, field?.low, field?.high);
+    const b = worldBoundsToScreen(x - spread, y - spread, w + spread * 2, d + spread * 2, low, high);
     height += spread;
     const { dx, dy } = daylight();
     const sx = (dx - dy) * height * ISO_W, sy = (dx + dy) * height * ISO_H;
