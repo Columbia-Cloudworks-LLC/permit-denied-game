@@ -1,3 +1,4 @@
+import { yardDisplays } from "./yardDisplays";
 import { trimIdleDrawings } from "./graphicsCapacity";
 import { Skyline, shadeDeck, shadeFacade } from "./skyline";
 import { standOfPines } from "./hillside";
@@ -400,6 +401,11 @@ export class WorldRenderer {
     this.passCityDecor(frame);
     this.passDynamics(frame);
     this.passEffects(frame);
+    frame.town.exhibit?.draw((x, y, radius, depth, run, key) => {
+      if (this.visibleBox(x - radius, y - radius, radius * 2, radius * 2, -2, 24)) {
+        this.cmds.push(key ? { key, version: 1, depth, run } : { chunk: FX_CHUNK, mobile: true, depth, run });
+      }
+    });
     if (field) onGround(field, () => this.shadows.submit(this.zoom));
     else this.shadows.submit(this.zoom);
     this.submitDraw(frame);
@@ -481,6 +487,8 @@ export class WorldRenderer {
   /** Yard bay labels and placement preview. */
   private passYard(frame: RenderFrame): void {
     const { town } = frame;
+    const displays = town.home && yardDisplays.get(town.home);
+    if (displays) this.cmds.push(...displays);
     const pads = town.home?.pads ?? [];
     const yardKey = town.yard ? `${town.seed}:${town.yard.bays.map(b => b.key).join(',')}` : pads.length ? `home:${pads.map(p => `${p.label}@${p.x},${p.y}`).join('|')}` : '';
     if (yardKey !== this.yardLabelKey) {

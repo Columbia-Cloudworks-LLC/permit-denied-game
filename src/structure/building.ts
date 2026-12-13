@@ -738,11 +738,13 @@ export interface StructureStepResult {
     /** Wreckage that is lost when it comes down on open water (a bridge mast's plates). */
     sinks?: boolean;
   }[];
-  leans: { x: number; y: number; dx: number; dy: number; mag: number }[];
+  leans: { source: Building; x: number; y: number; dx: number; dy: number; mag: number }[];
   fixtureFrags: FixtureFrag[];
 }
 
 export interface StructureStepStats {
+  /** Reused by the contract to sample only actively resolving properties. */
+  changed?: Set<Building>;
   stepped: number;
   skipped: number;
 }
@@ -762,7 +764,10 @@ export function stepStructures(
   const roofSpawns: RoofDebrisSpawn[] = [];
 
   for (const building of buildings) {
-    if (stepBuildingStructure(building, dt, particles, events, result, scratch, roofSpawns)) stepped++;
+    if (stepBuildingStructure(building, dt, particles, events, result, scratch, roofSpawns)) {
+      stats?.changed?.add(building);
+      stepped++;
+    }
     else skipped++;
   }
 
@@ -884,6 +889,7 @@ function stepFallingCell(building: Building, cell: Cell, dt: number, result: Str
     cellSize: building.cellSize,
   });
   result.leans.push({
+    source: building,
     x: c.x,
     y: c.y,
     dx: cell.fallDx,

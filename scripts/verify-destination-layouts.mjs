@@ -29,6 +29,8 @@ function signature(town) {
 }
 
 try {
+  const { ArcadeRun } = await load('game/arcade');
+  const { installExhibit } = await load('world/exhibit');
   const { createTown } = await load('world/town');
   const { DESTINATIONS } = await load('world/destinations');
   const { placementForRules, resolveCountyLink, countyAt, profileFor } = await load('game/overworld');
@@ -108,6 +110,28 @@ try {
         cash, target: county.level.dollarTarget, objective: objective.archetypeId, exits: exits.length,
         lanes: route.length, buildings: town.buildings.length, props: town.props.length, signature: signature(town),
         photo: photo.src });
+
+      // Check dispatch against the untouched town first. Only after computing its
+      // original signature, verify the optional local refit and all offered jobs.
+      const brief = new ArcadeRun(town, 'standard', site.id);
+      result.jobs = brief.available;
+      result.recommended = brief.recommended;
+      if (!brief.available.includes('standard') || !brief.available.includes(brief.recommended)) throw Error('Missing dispatch option');
+      if (brief.available.includes('finale') !== (site.id === 'gn-4250542')) throw Error('Wrong finale jurisdiction');
+      installExhibit(town, site.id, brief.recommended);
+      const run = town.exhibit ? new ArcadeRun(town, brief.recommended, site.id) : brief;
+      if (town.exhibit && !town.exhibit.targets.every(b => run.targets.includes(b))) throw Error('Refit target missing');
+      for (const job of brief.available) {
+        if (job === 'standard') continue;
+        run.select(job);
+        if (run.job !== job || run.ready || !run.target || !run.objective || !run.status ||
+            !run.targets.every(b => town.buildings.includes(b) && !b.commandHq && b.cells.some(c => !c.floor && c.state === 'intact'))) {
+          throw Error('Invalid order: ' + job);
+        }
+        if (job === 'chain' && !run.targets.every(b => b.coreCollapse && run.neighbour(b) && run.neighbour(b) !== b)) {
+          throw Error('No distinct receiving facade');
+        }
+      }
     } catch (error) {
       result.issues.push({ code: 'acceptance', detail: String(error) });
     }

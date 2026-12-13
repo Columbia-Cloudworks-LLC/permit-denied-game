@@ -1,0 +1,135 @@
+import type { Graphics } from 'pixi.js';
+import { FLOOR_Z } from '../game/constants';
+import type { Building } from '../structure/types';
+import type { Emit, Exhibit, Link } from '../world/exhibit';
+import { depthKey, worldToScreen } from '../world/iso';
+import { drawCow } from './cow';
+import { drawIsoBox, drawOrientedIsoBox } from './drawIso';
+import { DetailPen } from './facadeDetails';
+
+const red = 0xcf4235, teal = 0x257779, gold = 0xf3af33, navy = 0x25364c, cream = 0xffedbc;
+
+function sign(g: Graphics, b: Building, text: string, color: number, striped: boolean) {
+  const w = b.w*b.cellSize, y = b.y+b.d*b.cellSize;
+  const z = b.elev + (b.silos ? 6.5 : b.floors*FLOOR_Z) + (b.roof==='flat' ? .4 : 1.1);
+  const pen = new DetailPen(g, (u,v,out=0) => ({x:b.x+u,y:y+out,z:z+v}),1,w);
+  for (const x of [.4,w-.65]) pen.rect(x,-1,.18,2,navy);
+  pen.box(0,0,.07,w,.22,1.55,navy);
+  pen.rect(.07,.16,w-.14,1.36,color,.25);
+  pen.rect(.1,.21,w-.2,.08,gold,.26);
+  pen.label(text,.45,.92,cream,.28,1);
+  if (striped) {
+    for (let i=0;i<12;i++) pen.box(i*w/12,.08,-.66,w/12,.72,.34,i%2 ? cream : red);
+    for (let i=0;i<10;i++) {
+      const u = w*i/10, width = w/10;
+      const sag = .54 * Math.sin(Math.PI*i/10);
+      pen.poly([[u,-.7-sag],[u+width,-.7-sag],[u+width*.5,-1.44-sag]],[gold,teal,red][i%3],.82);
+    }
+  }
+  if (color===teal) {
+    // Sun-faded ties and boards over the dark glass.
+    for (let i=0;i<3;i++) {
+      const u = .1+i*w/3, width = w/3-.2;
+      pen.poly([[u,-1.32],[u+width,-2.18],[u+width,-1.92],[u,-1.06]],0xbd885e,.32);
+      pen.poly([[u,-2.06],[u+width,-1.21],[u+width,-.98],[u,-1.83]],0xd6ac75,.34);
+    }
+  }
+}
+
+/** Baskets hang vertically even as the detached rim rolls. */
+function wheel(g: Graphics, x: number, y: number, angle: number) {
+  const radius = 92;
+  g.circle(x,y,radius).stroke({color:navy,width:10});
+  g.circle(x,y,radius-10).stroke({color:cream,width:4});
+  for (let i=0;i<12;i++) {
+    const a = i*Math.PI/6 + angle, dx = Math.cos(a)*radius, dy = Math.sin(a)*radius;
+    const accent = [red,gold,teal][i%3];
+    g.moveTo(x,y).lineTo(x+dx,y+dy).stroke({width:4,color:accent});
+    g.moveTo(x+dx-8,y+dy+13).lineTo(x+dx,y+dy).lineTo(x+dx+8,y+dy+13).stroke({width:3,color:navy});
+    g.roundRect(x+dx-11,y+dy+10,22,13,4).fill(accent).stroke({width:2,color:navy});
+    g.circle(x+dx,y+dy,4).fill(cream);
+  }
+  g.circle(x,y,17).fill(gold).stroke({color:navy,width:5});
+  g.circle(x,y,6).fill(red);
+}
+
+function walk(g: Graphics, l: Link, mall: boolean) {
+  const heading = Math.atan2(l.dy,l.dx), span = Math.hypot(l.dx,l.dy);
+  const count = Math.ceil(span / 1.4), unit = span/count;
+  for (let i=0;i<count;i++) {
+    const j = l.dx + l.dy < 0 ? count - i - 1 : i;
+    const u = (j+.5)/count;
+    const z = (mall ? 2.5 : 3.2)*(1-l.fall*l.fall);
+    const x = l.x+l.dx*u, y = l.y+l.dy*u;
+    if (i===0 || i===count-1) drawOrientedIsoBox(g,x,y,heading,.24,2,0,z,0xafa894,0x726454,0x858b76);
+    drawOrientedIsoBox(g,x,y,heading,unit,2.1,z,.22,0x8a9186,navy,teal);
+    drawOrientedIsoBox(g,x,y,heading,unit-.09,2,z+.22,1.21,0x9ad9dd,0x5599ad,0x417080,.62);
+    drawOrientedIsoBox(g,x,y,heading,unit,2.2,z+1.43,.19,mall ? 0xabdfd6 : 0xcfcac2,teal,navy);
+  }
+}
+
+function papers(g: Graphics, b: Building, age: number) {
+  for (let i=0;i<60;i++) {
+    const u = age-i*.018;
+    if (u < 0 || u > 3.6) continue;
+    const angle = i*2.39996, r = (2+i%5)*Math.sqrt(u);
+    const p = worldToScreen(b.x+b.w*b.cellSize*.5 + r*Math.cos(angle)+u,
+      b.y+b.d*b.cellSize*.5 + r*Math.sin(angle), b.elev + Math.max(.1,2+u*(10+i%4)-u*u*4));
+    const w = 4*Math.cos(6*u+angle);
+    g.poly([p.x-w,p.y-5,p.x+w,p.y-4,p.x+w+2,p.y+4,p.x-w+2,p.y+5])
+      .fill({color:i%3 ? 0xfffdf3 : 0xf4d399,alpha:Math.min(1,3.6-u)});
+  }
+}
+
+function cabinet(g: Graphics, x: number, y: number) {
+  drawIsoBox(g,x,y,1.15,.9,0,2.2,0xffce62,0xba7522,0x895422);
+  for (let i=0;i<3;i++) {
+    drawIsoBox(g,x+.06,y+.9,1,.08,i*.66+.1,.6,cream,0xe8a438,0x895422);
+    drawIsoBox(g,x+.34,y+.99,.46,.08,i*.66+.38,.12,cream,navy,navy);
+  }
+}
+
+export function drawExhibit(e: Exhibit, emit: Emit) {
+  const {kind,statue:p} = e;
+  for (let i=0;i<e.targets.length;i++) {
+    const b = e.targets[i], age = e.ages[i];
+    const x = b.x+b.w*b.cellSize/2, y = b.y+b.d*b.cellSize/2;
+    const front = depthKey(b.x+b.w*b.cellSize,b.y+b.d*b.cellSize,20);
+    if (age < 0) emit(x,y,10,front+1300,g => sign(g,b,e.signs[i],kind==='office'?navy:kind==='mall'?teal:red,kind==='fair'), 'exhibit:' + kind + ':' + b.id);
+    if (kind==='office' && age>=0 && age<4.8) emit(x,y,13,front+5000,g => papers(g,b,age));
+    if (kind==='office' && i===3 && age>=0 && e.ages.every(v => v>=0)) {
+      emit(x,y,3,front+10,g => cabinet(g,x,y));
+    }
+  }
+  for (const l of e.links) if (l.fall<1) {
+    const x = l.x+l.dx*.5, y = l.y+l.dy*.5;
+    emit(x,y,12,depthKey(x,y,4),g => walk(g,l,kind==='mall'), l.fall ? undefined : 'walk:' + l.a.id + ':' + l.b.id);
+  }
+  if (kind==='cow' || kind==='fair') {
+    const standing = e.ages[0]<0;
+    const z = standing ? FLOOR_Z : p.z;
+    const screen = worldToScreen(p.x,p.y,z);
+    emit(p.x,p.y,7,depthKey(p.x,p.y,z)+(standing ? 7800 : 1200),g => {
+      if (!standing) {
+        const q = worldToScreen(p.x,p.y);
+        g.ellipse(q.x,q.y,87,25).fill({color:0x312821,alpha:.26});
+      }
+      if (kind==='cow') drawCow(g,screen.x,screen.y,1.12,p.spin);
+      else {
+        if (standing) g.poly([screen.x-65,screen.y,screen.x,screen.y-119,screen.x+65,screen.y],false)
+          .stroke({width:12,color:teal});
+        wheel(g,screen.x,screen.y-116,standing ? e.time*.22 : p.spin);
+      }
+    }, standing && kind==='cow' ? 'exhibit:cow:figure' : undefined);
+  }
+  // A mound uses a shaded footprint and an offset sunlit cap. No sprite per kernel.
+  for (const h of e.heaps) {
+    emit(h.x,h.y,2,depthKey(h.x,h.y,h.z),g => {
+      const q = worldToScreen(h.x,h.y,h.z), r = h.size*26;
+      g.ellipse(q.x,q.y,r,r*.53).fill(0xb77621);
+      g.ellipse(q.x,q.y-4,r*.97,r*.56).fill(0xebae32);
+      g.ellipse(q.x-3,q.y-9,r*.73,r*.38).fill(0xffd261);
+      g.ellipse(q.x+3,q.y-7,4,2).fill(cream);
+    });
+  }
+}
