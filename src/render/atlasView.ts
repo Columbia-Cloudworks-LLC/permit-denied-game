@@ -160,8 +160,9 @@ export class AtlasView {
       path.classList.toggle('selected', on);
       path.setAttribute('aria-pressed', String(on));
     }
-    this.stops?.select(s);
     this.refreshSheet(s);
+    // Measure after the ticket and controls take space, before a second rapid tap.
+    this.stops?.select(s);
   }
 
   private removeSheet() {
