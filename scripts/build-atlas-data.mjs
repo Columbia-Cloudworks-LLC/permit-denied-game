@@ -148,7 +148,32 @@ function fourColor(ids, neighbors) {
 const round1 = value => Math.round(value * 10) / 10;
 const pt = ([x, y]) => [round1(x), round1(y)];
 
-export async function buildAtlas(cache) {
+// A city and its capitol can be <1 atlas unit apart. Split the tap surfaces without
+// nudging either geographic point. All control points below use the printed atlas frame,
+// and are checked against the true projected coordinates by build-destinations.mjs.
+function dispatchCells(id, cells) {
+  if (id === 'US-TX') {
+    // Bend the shared Austin / capitol edge between the two pins.
+    cells[5].splice(3, 0, [608.1, 797.6], [608.5, 797.5]);
+    cells[6].splice(3, 0, [608.5, 797.5], [608.1, 797.6]);
+  }
+  if (id !== 'US-HI') return cells.map(cell => [cell]);
+
+  // Kauai, Hawaii, Maui and Oahu. Four plans share Oahu. Two eastern Oahu
+  // districts also cover outlying portions of Hawaii to retain large tap targets.
+  const box = (x, y, right, bottom) => [[x, y], [right, y], [right, bottom], [x, bottom]];
+  return [
+    [box(25, 730, 48, 742)],
+    [cells[0]],
+    [box(68, 751, 89, 761)],
+    [cells[1], box(63.6, 739, 68, 746.5)],
+    [cells[4], box(62.8, 746.5, 68, 749)],
+    [[[48, 739], [62.3, 739], [62.3, 746.6], [62.8, 746.5], [62.8, 749], [48, 749]]],
+    [[[62.3, 739], [63.6, 739], [63.6, 746.5], [62.8, 746.5], [62.3, 746.6]], box(68, 745, 79, 751)],
+  ];
+}
+
+export async function buildAtlas(cache, visitRegion) {
   const [admin1, admin0, lakes, roads] = await Promise.all([
     source(cache, SOURCES.admin1), source(cache, SOURCES.admin0), source(cache, SOURCES.lakes), source(cache, SOURCES.roads),
   ]);
@@ -195,6 +220,8 @@ export async function buildAtlas(cache) {
   for (const region of REGIONS) {
     const { rings, capitol } = raw.get(region.id);
     const place = region.id === 'US-HI' ? fitHawaii : fit;
+    // Share the exact frame (including the Hawaii inset) with the gazetteer importer.
+    visitRegion?.(region.id, coordinate => place((region.id === 'US-HI' ? HAWAII : MAIN)(coordinate)));
     const fitted = rings.map(ring => ring.map(place));
     const cap = place(capitol);
     for (const ring of fitted) for (const p of ring) {
@@ -229,13 +256,15 @@ export async function buildAtlas(cache) {
     const labels = [...cellFor.map(i => layout.labels[i]), layout.labels[6]];
     const span = Math.max(bbox[2] - bbox[0], bbox[3] - bbox[1]);
     const cellBox = [bbox[0] - span, bbox[1] - span, bbox[2] + span, bbox[3] + span];
+    const cells = dispatchCells(region.id, voronoiCells(seeds, cellBox));
+    const anchors = region.id === 'US-HI' ? [2, 0, 3, 1, 4, 5, 6].map(i => labels[i]) : labels;
     regions[region.id] = {
       d: ringsToPath(kept),
       label: pt(labelAnchor(kept)),
       bbox: bbox.map(round1),
       capitol: pt(cap),
       tint: 0,
-      counties: voronoiCells(seeds, cellBox).map((cell, i) => ({ d: ringsToPath([cell]), label: pt(labels[i]) })),
+      counties: cells.map((cell, i) => ({ d: ringsToPath(cell), label: pt(anchors[i]) })),
     };
   }
 
