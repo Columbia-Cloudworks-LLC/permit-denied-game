@@ -22,3 +22,15 @@ it('merges visits after a blocked read without overwriting earlier stops', async
   rememberStop();
   expect(JSON.parse(saved)).toEqual([]);
 });
+
+it('replaces a malformed bookmark record on the next real visit', async () => {
+  let saved = '{';
+  vi.stubGlobal('localStorage', {
+    getItem: () => saved,
+    setItem(_key: string, next: string) { saved = next; },
+  });
+  const visit = { id: 'gn-4887398', name: 'Chicago', regionId: 'US-IL', index: 6 };
+  (await import('./lastStop')).rememberStop(visit);
+  vi.resetModules();
+  expect((await import('./lastStop')).lastStop()).toEqual(visit);
+});

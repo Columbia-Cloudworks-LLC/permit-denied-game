@@ -1,3 +1,4 @@
+import { parseAtlasRecord } from './atlasStorage';
 import { destinationById, destinationFor } from '../world/destinations';
 import { rememberStop } from './lastStop';
 import { CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, countyId } from '../world/counties';
@@ -54,7 +55,7 @@ export class CountyProgress {
 
   private load(): void {
     try {
-      const parsed = JSON.parse(this.store?.getItem(STORAGE_KEY) ?? 'null') as { cleared?: unknown; places?: unknown } | null;
+      const parsed = parseAtlasRecord(this.store?.getItem(STORAGE_KEY) ?? null) as { cleared?: unknown; places?: unknown } | null;
       const represented = new Set<string>();
       if (Array.isArray(parsed?.places)) {
         for (const id of parsed.places) {

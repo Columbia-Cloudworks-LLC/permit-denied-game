@@ -686,7 +686,8 @@ class Game {
     this.bladeFlash = 0;
     this.homeYard?.reset();
     const county = campaign?.county;
-    if (county && this.runEligible) this.overworld?.recordVisit(county.regionId, county.index);
+    const { regionId, countyIndex } = this.rules;
+    if (regionId && countyIndex && this.runPays()) this.overworld?.recordVisit(regionId, countyIndex);
     this.runCountyCleared = !!county && !!this.countyProgress?.isCleared(county.regionId, county.index);
   }
 

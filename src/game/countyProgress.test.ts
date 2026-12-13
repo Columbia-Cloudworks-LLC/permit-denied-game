@@ -87,3 +87,12 @@ it('merges historical district saves after a temporarily unreadable first visit'
   expect(next.visited('gn-4887398')).toBe(true);
   expect(next.clearedCount('US-IL')).toBe(3);
 });
+
+it('persists the next clear after malformed progress without writing on load', () => {
+  const key = 'permit-denied.county-progress.v1';
+  const store = memoryStore({ [key]: '{' });
+  const progress = new CountyProgress(store);
+  expect(store.data[key]).toBe('{');
+  progress.markCleared('US-IL', 6);
+  expect(new CountyProgress(store).isCleared('US-IL', 6)).toBe(true);
+});

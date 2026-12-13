@@ -1,3 +1,4 @@
+import { parseAtlasRecord } from './atlasStorage';
 // Startup-safe bookmark only. The atlas resolves the ID against the current gazetteer.
 interface Stop { id: string; regionId: string; index: number; name: string }
 const KEY = 'permit-denied.stops.v1';
@@ -5,7 +6,7 @@ let memory: Stop[] | undefined;
 let unread = true;
 function read(): Stop[] | undefined {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    const data = parseAtlasRecord(localStorage.getItem(KEY));
     if (Array.isArray(data)) return data.filter(s => s && typeof s.id === 'string' &&
       typeof s.name === 'string' && typeof s.regionId === 'string' && Number.isInteger(s.index)).slice(0, 8);
   } catch { return undefined; }
