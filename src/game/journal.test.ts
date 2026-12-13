@@ -42,3 +42,18 @@ it('preserves the unread journal when a storage read recovers', async () => {
   book.logVisit('gn-4898015');
   expect(JSON.parse(saved).favorites.sort()).toEqual(['gn-4883817','gn-4887398']);
 });
+
+it('persists favorites and visits after a malformed journal is read', async () => {
+  const data = new Map([['permit-denied.journal.v1', '{']]);
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  });
+  const book = await import('./journal');
+  book.toggleFavorite('gn-4883817');
+  book.logVisit('gn-4898015');
+  vi.resetModules();
+  const restored = (await import('./journal')).journal();
+  expect(restored.favorites.has('gn-4883817')).toBe(true);
+  expect(restored.visits.has('gn-4898015')).toBe(true);
+});

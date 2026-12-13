@@ -1,3 +1,4 @@
+import { parseAtlasRecord } from './atlasStorage';
 import { stops } from './lastStop';
 
 const key = 'permit-denied.journal.v1';
@@ -10,7 +11,7 @@ function load(): Journal {
     value.filter(id => typeof id === 'string' && /^gn-\d+$/.test(id)) : [];
   let saved;
   try {
-    saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+    saved = parseAtlasRecord(localStorage.getItem(key)) as { visits?: unknown; favorites?: unknown } | null;
     unread = false;
   } catch { unread = true; }
   return {
