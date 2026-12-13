@@ -413,9 +413,13 @@ it('pauses on the running setup and routes each action', () => {
   expect(heading()).toBe('Paused');
   for (const action of ['resume', 'restart', 'debug', 'title', 'mute'] as const) {
     button(`[data-menu-action="${action}"]`).click();
+    if (action === 'restart' || action === 'title') {
+      expect(actions[action]).not.toHaveBeenCalled();
+      button('[data-menu-action=leave]').click();
+    }
     expect(actions[action]).toHaveBeenCalledOnce();
   }
-  expect(menu.root.querySelector('.caution')).not.toBeNull();
+  expect(menu.root.querySelector('.run-ends')).toBeNull();
 });
 
 /** Pause-menu map buttons load the chunk the same way Open Map does. */
@@ -463,6 +467,8 @@ it('browses the world map from pause, warns before replacing the run, and steps 
   openRegion('US-OH');
   tap(county(2));
   go().click();
+  expect(actions.start).not.toHaveBeenCalled();
+  button('[data-menu-action=leave]').click();
   expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({ kind: 'challenge', season: 'winter', regionId: 'US-OH', countyIndex: 2, mapSeed: 42 }));
 });
 
@@ -501,6 +507,7 @@ it('restarts the running county from its card with the chosen weather', async ()
   await pauseMap('state-map');
   select('county-weather', 'clear');
   button('.county-card [data-menu-action="deploy"]').click();
+  button('[data-menu-action=leave]').click();
   expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({ regionId: 'US-MI', countyIndex: 3, weather: 'clear', effects: 'reduced' }));
 });
 
@@ -515,6 +522,7 @@ it('keeps the run season on the run maps: the other season keys do nothing', asy
   expect(go().disabled).toBe(true);
   tap(county(3));
   button('.county-card [data-menu-action="deploy"]').click();
+  button('[data-menu-action=leave]').click();
   expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'challenge', season: 'winter', effects: 'reduced', regionId: 'US-MI', countyIndex: 3, weather: 'fog' }));
 });
 
@@ -575,6 +583,8 @@ it('clears progress only from the main menu, and only after a confirmation that 
   expect(menu.root.querySelector('[data-nav="reset"]')).toBeNull();
   menu.show(null);
   menu.show('title');
+  expect(menu.root.querySelector('[data-nav="reset"]')).toBeNull();
+  button('[data-nav="settings"]').click();
   button('[data-nav="reset"]').click();
   expect(heading()).toBe('Clear Progress');
   expect(actions.clearProgress).not.toHaveBeenCalled();
@@ -584,10 +594,10 @@ it('clears progress only from the main menu, and only after a confirmation that 
   expect(text).toMatch(/banked cash, Heavy Shop upgrades/);
   // Backing out, by button or Escape, erases nothing.
   button('.reset-actions [data-nav="back"]').click();
-  expect(heading()).toBe(TITLE);
+  expect(heading()).toBe('Settings');
   button('[data-nav="reset"]').click();
   key(menu.root, { key: 'Escape' });
-  expect(heading()).toBe(TITLE);
+  expect(heading()).toBe('Settings');
   expect(actions.clearProgress).not.toHaveBeenCalled();
   button('[data-nav="reset"]').click();
   button('[data-menu-action="clear-progress"]').click();
@@ -645,6 +655,8 @@ it('reflects mute state and the pending build on the home page', () => {
   expect(button('[data-menu-action="mute"]').getAttribute('aria-pressed')).toBe('false');
   menu.setUpdateAvailable(true);
   button('[data-menu-action="pwa-update"]').click();
+  expect(actions.pwaUpdate).not.toHaveBeenCalled();
+  button('[data-menu-action=leave]').click();
   expect(actions.pwaUpdate).toHaveBeenCalledOnce();
   menu.setUpdateAvailable(false);
   expect(menu.root.querySelector('.pwa-update')).toBeNull();
@@ -675,9 +687,11 @@ it('wraps Tab within the visible controls, and parks focus on the heading when n
   rects.mockRestore();
 });
 
-it('reaches the Home Yard from the world and state maps, not from the title page', async () => {
+it('reaches the Home Yard from the world and state maps and the title page', async () => {
   menu.show('title');
-  expect(menu.root.querySelector('[data-menu-action="home-yard"]')).toBeNull();
+  button('[data-menu-action=home-yard]').click();
+  expect(actions.homeYard).toHaveBeenCalledOnce();
+  actions.homeYard.mockClear();
   await openMap();
   button('.atlas-back [data-menu-action="home-yard"]').click();
   expect(actions.homeYard).toHaveBeenCalledTimes(1);
@@ -688,9 +702,19 @@ it('reaches the Home Yard from the world and state maps, not from the title page
   expect(actions.homeYard).toHaveBeenCalledTimes(2);
 });
 
-it('offers Bail Out to Yard from the pause menu during a run', () => {
-  menu.show('pause', running);
-  button('[data-menu-action="home-yard"]').click();
+it('quotes the current settlement and restores focus when a bailout is canceled', () => {
+  menu.show('pause', { ...running, escrow: 12345, bank: 1234, clock: 222, place: 'Hamilton' });
+  expect(menu.root.querySelector('.pause-ledger')!.textContent).toMatch(/Hamilton.*03:42.*12,345/s);
+  const yard = button('[data-menu-action="home-yard"]');
+  yard.focus();
+  yard.click();
+  expect(document.activeElement).toBe(button('[data-menu-action=stay]'));
+  expect(menu.root.querySelector('#exit-message')!.textContent).toContain('$1,234');
+  key(menu.root, { key: 'Escape' });
+  expect(actions.homeYard).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(yard);
+  yard.click();
+  button('[data-menu-action=leave]').click();
   expect(actions.homeYard).toHaveBeenCalledTimes(1);
 });
 
@@ -781,4 +805,17 @@ it('keeps traffic demand in Sandbox across county changes and out of Time Challe
   expect(choice()).toBeNull();
   go().click();
   expect(actions.start.mock.calls.at(-1)![0].traffic).toBeUndefined();
+});
+
+it('remembers new-trip defaults and keeps the sandbox override out of challenge', () => {
+  menu.show('title');
+  button('[data-nav=settings]').click();
+  select('skip-stamp', 'skip');
+  select('default-effects', 'reduced');
+  select('county-traffic', 'busy');
+  expect(localStorage.getItem('pd.skipStamp')).toBe('true');
+  expect(localStorage.getItem('pd.weatherDetail')).toBe('reduced');
+  expect(localStorage.getItem('pd.sandboxTraffic')).toBe('busy');
+  menu.back();
+  expect(menu.root.querySelector('.permit-ready')).not.toBeNull();
 });
