@@ -349,6 +349,8 @@ export type DebrisSkin = "default" | "roofing" | "log" | "leaf" | "fruit"
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
+  /** Independent support, if any. Elevation is still relative to local ground. */
+  deckId?: string;
   yardOwner?: string;
   id: number;
   x: number;

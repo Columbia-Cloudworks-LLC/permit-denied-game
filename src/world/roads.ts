@@ -31,6 +31,9 @@ export interface RoadSegment {
   width: number;
   shoulder: number;
   layer: number;
+  /** A lost deck stops supporting bodies immediately, including in a cached index.
+   * Lane closures and any collapse animation are the owner's responsibility. */
+  supportLost?: boolean;
   laneIds: string[];
 }
 
@@ -93,6 +96,8 @@ export interface RoadMeshQuad {
 export interface RoadNetwork {
   /** Only at-grade ribbons share the engineered land. Higher layers keep their own deck. */
   grade?: Relief;
+  /** Only networks with independent, positive road layers require a deck probe. */
+  hasDecks?: boolean;
   nodes: RoadNode[];
   segments: RoadSegment[];
   lanes: Lane[];
@@ -352,6 +357,7 @@ export function roadSurfaceAt(
   idx.hash.query(x - 1.2, y - 1.2, 2.4, 2.4, nearbySegs);
   let best: RoadSurfaceHit = { on: false, elev: 0, layer: currentLayer ?? 0, segmentId: null, heading: 0, t: 0, dist: Infinity };
   const consider = (seg: RoadSegment): void => {
+    if (seg.supportLost) return;
     const hit = projectPointToPolyline(seg.points, x, y);
     const half = seg.width * 0.5 + seg.shoulder;
     if (hit.dist <= half && hit.dist < best.dist) {
@@ -372,6 +378,23 @@ export function roadSurfaceAt(
   return best;
 }
 
+/** First independent surface met while falling. A crossing below a deck
+ * never acquires it. The underlying terrain and pads remain present.
+ * The returned height is absolute, even for callers with local coordinates. */
+export function deckBelow(network: RoadNetwork, x: number, y: number, z: number) {
+  if (!network.hasDecks || !Number.isFinite(z)) return;
+  indexNetwork(network).hash.query(x - 1.2, y - 1.2, 2.4, 2.4, nearbySegs);
+  let best: { segmentId: string; layer: number; elev: number } | undefined;
+  for (const seg of nearbySegs) {
+    if (seg.layer <= 0 || seg.supportLost) continue;
+    const hit = projectPointToPolyline(seg.points, x, y);
+    if (hit.dist > seg.width * .5 + seg.shoulder || hit.elev > z + .015) continue;
+    if (!best || hit.elev > best.elev || (hit.elev === best.elev && seg.id < best.segmentId))
+      best = { segmentId: seg.id, layer: seg.layer, elev: hit.elev };
+  }
+  return best;
+}
+
 export function projectPointToRoad(
   network: RoadNetwork,
   x: number,
@@ -382,7 +405,7 @@ export function projectPointToRoad(
   idx.hash.query(x - 4, y - 4, 8, 8, nearbySegs);
   let best = { x, y, elev: 0, heading: 0, segmentId: null as string | null, on: false, dist: Infinity };
   for (const seg of nearbySegs) {
-    if (layer !== undefined && seg.layer !== layer) continue;
+    if (seg.supportLost || layer !== undefined && seg.layer !== layer) continue;
     const hit = projectPointToPolyline(seg.points, x, y);
     if (hit.dist < best.dist) {
       best = {
@@ -1615,6 +1638,7 @@ export class RoadBuilder {
       accesses: this.accesses,
       mesh: [],
     };
+    if (network.segments.some(s => s.layer > 0)) network.hasDecks = true;
     network.mesh = buildRoadMesh(network);
     return network;
   }

@@ -65,7 +65,7 @@ function platforms(town: Town, f: Relief, profile: Profile) {
 /** Join the entry lip to the road shoulder, leaving each through lane on its profile. */
 function approaches(town: Town, f: Relief, profile: Profile) {
   for (const s of town.network.segments) {
-    if (s.roadClass !== "driveway") continue;
+    if (s.layer || s.roadClass !== "driveway") continue;
     const a = s.points[0], b = s.points.at(-1)!;
     const length = Math.hypot(a.x - b.x, a.y - b.y);
     if (length < 3.5) continue;
@@ -156,7 +156,9 @@ export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = 
   for (const s of town.network.segments) if (!s.layer) {
     for (const p of s.points) p.elev = heightAt(f, p.x, p.y);
   }
-  for (const n of town.network.nodes) n.elev = heightAt(f, n.x, n.y);
+  const groundNodes = town.network.hasDecks
+    ? new Set(town.network.segments.filter(s => !s.layer).flatMap(s => [s.startId, s.endId])) : undefined;
+  for (const n of town.network.nodes) if (!groundNodes || groundNodes.has(n.id)) n.elev = heightAt(f, n.x, n.y);
   for (const p of town.props) p.elev = heightAt(f, p.x + p.w / 2, p.y + p.d / 2);
   for (const v of town.vehicles) if (!v.layer) seatOnTerrain(f, v);
   return f;

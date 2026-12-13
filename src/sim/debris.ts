@@ -1,4 +1,5 @@
-import { gradient } from "../world/elevation";
+import { gradient, heightAt } from "../world/elevation";
+import { deckBelow, terrainHeightAt } from "../world/roads";
 import { vehicleDefinition } from '../vehicle/definitions';
 import { MATERIALS } from '../structure/materials';
 import { DEBRIS, DOZER } from "../game/constants";
@@ -82,6 +83,7 @@ export function resetDebrisSim(seed = 0xdeb415): void {
   nextDebrisId = 1;
   bodyHashTown = null; bodySnapshot = []; bodyHash.clear();
   remnantHash.clear(); remnantCount = -1;
+  pairBodies.length = contactBodies.length = nearbyBodies.length = guardCars.length = 0;
   unattendedSince = new WeakMap();
   playRng.reset(seed ^ 0xdeb415);
   contacted.clear();
@@ -945,6 +947,7 @@ function bladeOf(dozer: Dozer): VehicleContact["blade"] {
 }
 
 function resolveVehicleBody(
+  town: Town,
   v: VehicleContact,
   r: Rubble,
   useBlade: boolean,
@@ -978,15 +981,16 @@ function resolveVehicleBody(
     const nl = Math.hypot(nx, ny);
     const nnx = nl > 1e-5 ? nx / nl : fx;
     const nny = nl > 1e-5 ? ny / nl : fy;
-    return finishVehicleHit(v, r, nnx, nny, onDebris.x, onDebris.y, depth, across, v.blade.hw, events, particles);
+    return finishVehicleHit(town, v, r, nnx, nny, onDebris.x, onDebris.y, depth, across, v.blade.hw, events, particles);
   }
   if (top < v.profile.clearance && r.layer === "fragment") return 0;
   const hit = circleObb(v.x, v.y, v.radius, asObb(r));
   if (!hit.hit) return 0;
-  return finishVehicleHit(v, r, -hit.nx, -hit.ny, hit.px, hit.py, hit.depth, 0, 1, events, particles);
+  return finishVehicleHit(town, v, r, -hit.nx, -hit.ny, hit.px, hit.py, hit.depth, 0, 1, events, particles);
 }
 
 function finishVehicleHit(
+  town: Town,
   v: VehicleContact,
   r: Rubble,
   nx: number,
@@ -1033,7 +1037,7 @@ function finishVehicleHit(
   const slip = Math.abs(vt);
   if (slip > 0.9 && playRng.chance(0.12)) {
     particles.spawn("dust", px, py, 0.08, 2, 0.7, 0.45);
-    addMark(townScratch, px, py, "scrape", r.material, v.heading, r.yardOwner);
+    addMark(town, px, py, "scrape", r.material, v.heading, r.yardOwner);
     events.push({ kind: "scrape", x: px, y: py, z: 0.1, mag: Math.min(1.1, slip * 0.18), material: r.material });
   } else if (jn > 0.55 && playRng.chance(0.08)) {
     events.push({ kind: "scrape", x: px, y: py, z: 0.12, mag: Math.min(0.8, jn * 0.25), material: r.material });
@@ -1041,15 +1045,18 @@ function finishVehicleHit(
   return jn * v.profile.resistanceMul;
 }
 
-let townScratch: Town;
-
 function integrateBody(town: Town, r: Rubble, particles: ParticlePool, dt: number): void {
   const support = supportHeight(town, r);
   if (r.sleeping && staysAsleep(r, support, dt)) return;
   const airborne = r.elev > support + 0.015 || r.vz > 0;
-  const impact = settleVertically(r, support, dt);
+  const impact = settleVertically(r, support, dt, !!town.network.hasDecks);
   if (impact > 0) land(town, r, impact, particles);
+  // While travelling on or falling from a deck, do not inherit the
+  // slope of a valley moving underneath the airborne body.
+  const from = town.network.hasDecks && (r.deckId || airborne)
+    ? terrainHeightAt(town.terrain, r.x, r.y) : undefined;
   slideBody(town, r, airborne && impact === 0, dt);
+  if (from !== undefined) r.elev = Math.max(0, r.elev + from - terrainHeightAt(town.terrain, r.x, r.y));
   updateSleep(r, support, dt);
 }
 
@@ -1068,9 +1075,9 @@ function staysAsleep(r: Rubble, support: number, dt: number): boolean {
 }
 
 /** Fall under gravity onto the support, or ride it within a small clearance. Returns the landing speed on touchdown. */
-function settleVertically(r: Rubble, support: number, dt: number): number {
+function settleVertically(r: Rubble, support: number, dt: number, decks: boolean): number {
   const maxRide = r.layer === "fragment" ? 0.4 : 0.12;
-  if (r.elev > MAX_AIR) {
+  if (!decks && r.elev > MAX_AIR) {
     r.elev = MAX_AIR;
     if (r.elev > support + 0.04) wake(r);
   }
@@ -1118,7 +1125,7 @@ function slideBody(town: Town, r: Rubble, airborne: boolean, dt: number): void {
     r.vy *= 1 - 0.3 * dt;
     r.omega *= 1 - 0.6 * dt;
   } else {
-    if (r.layer === "fragment" && town.pile.compactAt(r.x, r.y) < 0.72) {
+    if (!r.deckId && r.layer === "fragment" && town.pile.compactAt(r.x, r.y) < 0.72) {
       // Only awake, unconsolidated fragments creep. Cap the force on scarps.
       if (town.network.grade) {
         const { dx, dy } = gradient(town.network.grade, r.x, r.y);
@@ -1182,6 +1189,14 @@ const supportCache = new WeakMap<Rubble, SupportMemo>();
  * remnants around it, or its own pose change; fragments churning nearby do not disturb it.
  */
 function supportHeight(town: Town, r: Rubble): number {
+  // Decks can fail without changing the pile or the underlying survey.
+  // Revalidate sleepers here, before the usual ground-only memo.
+  if (town.network.hasDecks) {
+    const base = terrainHeightAt(town.terrain, r.x, r.y);
+    const deck = deckBelow(town.network, r.x, r.y, base + r.elev);
+    r.deckId = deck && deck.elev > base ? deck.segmentId : undefined;
+    if (r.deckId && deck) return deck.elev - base;
+  }
   const old = supportCache.get(r);
   const tile = town.pile.tileRevisionAt(r.x, r.y);
   if (r.sleeping && old && old.pile === town.pile && old.tile === tile && old.remnants === remnantRevision && old.x === r.x && old.y === r.y && old.elev === r.elev) return old.height;
@@ -1197,7 +1212,7 @@ function calculateSupportHeight(town: Town, r: Rubble): number {
   const ext = rubbleExtent(r);
   remnantHash.query(r.x - ext, r.y - ext, ext * 2, ext * 2, nearbyBodies);
   for (const other of nearbyBodies) {
-    if (other.elev > r.elev + 0.02) continue;
+    if (other.deckId || other.elev > r.elev + 0.02) continue;
     const dx = other.x - r.x;
     const dy = other.y - r.y;
     const reach = (Math.max(r.w, r.d) + Math.max(other.w, other.d)) * 0.42;
@@ -1439,7 +1454,6 @@ export function stepDebris(
   engineMul: number,
   dt: number,
 ): { load: number } {
-  townScratch = town;
   stepStats = emptyDebrisStats();
   debrisClock += dt;
   rebuildBodyHash(town);
@@ -1492,7 +1506,7 @@ function solveBodyContacts(town: Town): number {
   for (const r of town.rubble) if (!r.sleeping) activeIds.add(r.id);
   if (!activeIds.size) return 0;
   pairBodies.length = 0;
-  for (const r of town.rubble) if (!r.sleeping) collectPairs(r);
+  for (const r of town.rubble) if (!r.sleeping) collectPairs(town, r);
   for (let iter = 0; iter < DEBRIS.solverIters; iter++) {
     let touching = false;
     for (let i = 0; i < pairBodies.length; i += 2) {
@@ -1506,7 +1520,7 @@ function solveBodyContacts(town: Town): number {
 }
 
 /** Queue each neighbour close enough to touch `r` this step; a pair of awake bodies is queued once, by the lower id. */
-function collectPairs(r: Rubble): void {
+function collectPairs(town: Town, r: Rubble): void {
   const ext = rubbleExtent(r) + PAIR_MARGIN * 0.5;
   bodyHash.query(r.x - ext, r.y - ext, ext * 2, ext * 2, contactBodies);
   const radius = Math.hypot(r.w, r.d) * 0.5 + PAIR_MARGIN;
@@ -1514,7 +1528,13 @@ function collectPairs(r: Rubble): void {
     const other = contactBodies[i]!;
     if (other.id === r.id || (other.id < r.id && activeIds.has(other.id))) continue;
     const dx = other.x - r.x, dy = other.y - r.y, reach = radius + Math.hypot(other.w, other.d) * 0.5;
-    if (dx * dx + dy * dy <= reach * reach) pairBodies.push(r, other);
+    if (dx * dx + dy * dy > reach * reach) continue;
+    if (town.network.hasDecks) {
+      const a = terrainHeightAt(town.terrain, r.x, r.y) + r.elev;
+      const b = terrainHeightAt(town.terrain, other.x, other.y) + other.elev;
+      if (a > b + other.thickness || b > a + r.thickness) continue;
+    }
+    pairBodies.push(r, other);
   }
 }
 
@@ -1523,13 +1543,18 @@ function dozerBodyLoad(town: Town, dozer: Dozer, v: VehicleContact, events: Worl
   let load = 0;
   bodyHash.query(dozer.x - 3.2, dozer.y - 3.2, 6.4, 6.4, nearbyBodies);
   for (const r of nearbyBodies) {
+    if (town.network.hasDecks || town.network.grade) {
+      const base = town.network.grade ? heightAt(town.network.grade, r.x, r.y) : terrainHeightAt(town.terrain, r.x, r.y);
+      const z = base + r.elev - (dozer.elev ?? terrainHeightAt(town.terrain, dozer.x, dozer.y));
+      if (z > 1.15 || z + r.thickness < -.22) continue;
+    }
     let j = 0;
     if (dozer.bladeDown) {
-      j = resolveVehicleBody(v, r, true, events, particles);
+      j = resolveVehicleBody(town, v, r, true, events, particles);
       if (j > 0) contacted.add(r.id);
     }
     if (!contacted.has(r.id)) {
-      j += resolveVehicleBody(v, r, false, events, particles);
+      j += resolveVehicleBody(town, v, r, false, events, particles);
     }
     load += j;
     crushUnderTracks(town, dozer, r, events, particles, dt);
@@ -1564,9 +1589,13 @@ function carDebrisContact(town: Town, car: Town['vehicles'][number], events: Wor
   let carLoad = 0;
   bodyHash.query(car.x - 2.4, car.y - 2.4, 4.8, 4.8, nearbyBodies);
   for (const r of nearbyBodies) {
-    carLoad += resolveVehicleBody(cv, r, false, events, particles);
+    if (town.network.hasDecks || town.network.grade) {
+      const z = terrainHeightAt(town.terrain, r.x, r.y) + r.elev - car.elev;
+      if (z > def.height || z + r.thickness < -.22) continue;
+    }
+    carLoad += resolveVehicleBody(town, cv, r, false, events, particles);
   }
-  carLoad += interactWithPile(town, cv, false, events, particles, dt);
+  if (!car.layer && car.dropSpeed === undefined) carLoad += interactWithPile(town, cv, false, events, particles, dt);
   applyVehicleResistance(car, car.heading, carLoad, rp);
 }
 

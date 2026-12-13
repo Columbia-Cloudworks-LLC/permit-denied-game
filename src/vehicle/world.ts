@@ -2,7 +2,7 @@ import { AUTHORITY_UNITS, BREACH_KEEP, RUN_SECONDS, chargeForce } from '../game/
 import { clamp, distToSegment } from '../game/math';
 import { DEBRIS, DOZER } from '../game/constants';
 import type { Town } from '../world/town';
-import { terrainHeightAt, roadSurfaceAt } from '../world/roads';
+import { deckBelow, terrainHeightAt, roadSurfaceAt } from '../world/roads';
 import { resolveTraversal, terrainTraversalAt } from '../world/terrainFeatures';
 import { cellWorldBox } from '../structure/types';
 import type { WorldEvent } from '../structure/types';
@@ -308,7 +308,7 @@ function runSubstep(ctx: SubstepContext, particles: ParticlePool): void {
     ctx.pending.clear();
     ctx.solvedPairs.clear();
     for (const v of town.vehicles)
-        if (!dormant(v, dozer))
+        if (!dormant(v, dozer) || v.layer > 0 || v.dropSpeed !== undefined)
             stepVehicleSubstep(ctx, v);
     for (const [v, list] of ctx.pending) {
         hitVehicle(v, list);
@@ -457,13 +457,14 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
     // The waypoint follower alone consumes this nose probe. Through traffic
     // and police already have direct controls from the driver's path check.
     const followsRoute = v.autonomous && !v.control && v.waypoints.length > 0;
-    if (town.network.grade && !v.layer) v.grade = contactPlane(town.network.grade, v.x, v.y, v.heading);
+    if (town.network.grade) v.grade = v.layer || v.dropSpeed !== undefined
+        ? undefined : contactPlane(town.network.grade, v.x, v.y, v.heading);
     stepVehicle(v, sub, followsRoute && obstacleAhead(ctx, v, d));
     if (v.afloat) {
       // A hull belongs on the water: adrift it is stopped at the shore, moored it does not move at all.
       if (!v.afloat.moored && town.surface && !town.frozen) ferryShore(town.surface, v, prevX, prevY);
     }
-    else if ((town.surface || town.features.length) && terrainTraversalAt(town.features, v.x, v.y, town.surface) !== 'open') {
+    else if (!v.layer && v.dropSpeed === undefined && (town.surface || town.features.length) && terrainTraversalAt(town.features, v.x, v.y, town.surface) !== 'open') {
       const resolved = resolveTraversal(v.x, v.y, prevX, prevY, town.features, town.surface);
       v.x = resolved.x;
       v.y = resolved.y;
@@ -505,7 +506,31 @@ function obstacleAhead(ctx: SubstepContext, v: VehicleState, d: ReturnType<typeo
 }
 /** Ride the road or terrain, sink into rubble up to ground clearance, and drag through the excess. */
 function settleOnGround(town: Town, v: VehicleState, d: ReturnType<typeof vehicleDefinition>, sub: number): void {
-    const road = roadSurfaceAt(town.network, v.x, v.y, v.layer), ground = road.on ? road.elev : terrainHeightAt(town.terrain, v.x, v.y);
+    const { network, terrain } = town;
+    // On a surveyed map, every layer-zero road already shares the ground.
+    // A parked vehicle upstairs must still notice the loss of its span.
+    let ground: number;
+    if (v.layer > 0 || v.dropSpeed !== undefined) {
+        const road = v.layer > 0 && roadSurfaceAt(network, v.x, v.y, v.layer);
+        if (road && road.on) {
+            v.elev = road.elev;
+            return;
+        }
+        v.layer = 0;
+        ground = terrainHeightAt(terrain, v.x, v.y);
+        const deck = deckBelow(network, v.x, v.y, v.elev);
+        const stop = Math.max(ground, deck?.elev ?? -Infinity);
+        v.sleeping = false;
+        v.dropSpeed = (v.dropSpeed ?? 0) + 12 * sub;
+        v.elev = Math.max(stop, v.elev - v.dropSpeed * sub);
+        if (v.elev > stop) return;
+        v.dropSpeed = undefined;
+        if (deck && deck.elev > ground) { v.layer = deck.layer; return; }
+    } else if (network.grade && !v.layer) ground = heightAt(network.grade, v.x, v.y);
+    else {
+        const road = roadSurfaceAt(network, v.x, v.y, v.layer);
+        ground = road.on ? road.elev : terrainHeightAt(terrain, v.x, v.y);
+    }
     const pile = town.pile.heightAt(v.x, v.y), resistance = Math.max(0, pile - d.drive.clearance);
     v.vx *= Math.exp(-resistance * sub * 6 / d.drive.traction);
     v.vy *= Math.exp(-resistance * sub * 6 / d.drive.traction);
