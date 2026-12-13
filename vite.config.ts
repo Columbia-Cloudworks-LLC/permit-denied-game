@@ -66,6 +66,18 @@ export default defineConfig({
     includeManifestIcons: false,
     workbox: {
       globPatterns: ['index.html', 'assets/**/*.{js,css}', 'pwa/*.png', 'brand/favicon.ico', 'manifest.webmanifest', 'build.json', 'atlas/*.{json,webp,txt}', 'atlas/prints/*.webp'],
+      // Old print paths are content-revisioned by the precache. The generated
+      // collection keeps its query version and is fetched only on selection.
+      ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
+      runtimeCaching: [{
+        urlPattern: ({ sameOrigin, url }) => sameOrigin && /^\/atlas\/photos\/gn-\d+\.webp$/.test(url.pathname),
+        handler: 'CacheFirst',
+        options: {
+          cacheName: 'permit-denied-postcards-v1',
+          expiration: { maxEntries: 40 },
+          cacheableResponse: { statuses: [200] },
+        },
+      }],
       globIgnores: [
         '**/designer/**',
         '**/privacy/**',

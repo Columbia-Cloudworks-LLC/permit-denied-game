@@ -3,11 +3,15 @@
  * county generator, regional flavor data, progress store, road atlas loader, and map markup. Nothing in the
  * startup graph may import this module statically, or the chunk folds back into the initial JS.
  */
+import { destinationById, destinationFor } from '../world/destinations';
+import { applyProfile } from '../world/placeProfiles';
 import { countyAt, countyEnvironment } from '../world/counties';
 import { regionalPlacement } from '../world/regionalCatalog';
 import { regionById } from '../world/regions';
+import type { Playthrough } from '../debug/playthrough';
 import type { SessionRules } from './session';
 
+export { profileFor } from '../world/placeProfiles';
 export { CountyProgress, sharedCountyProgress } from './countyProgress';
 export { countyAt, countyEnvironment, countyId, countySeed, countyWeather, regionCounties } from '../world/counties';
 export { countyClimate, regionClimate } from '../world/regionClimate';
@@ -18,32 +22,52 @@ export { AtlasView } from '../render/atlasView';
 export type { CountyViewState } from '../render/overworldMap';
 
 /**
- * Fill a parsed county link from the manifest: its level, seed, and regional biome, unless the
- * link names those itself. An unknown region drops the county fields so the link plays as before.
+ * Resolve either an exact destination or an original district link. Sandbox re-rolls
+ * may carry a custom seed. Challenges retain the district objective and stop seed.
  */
 export function resolveCountyLink(rules: SessionRules, search: string): void {
-  if (!rules.regionId || !rules.countyIndex) return;
-  const county = countyAt(rules.regionId, rules.countyIndex);
-  const region = regionById(rules.regionId);
-  if (!county || !region) {
+  const params = new URLSearchParams(search);
+  const exact = rules.destinationId !== undefined;
+  const site = exact ? destinationById(rules.destinationId!)
+    : rules.regionId && rules.countyIndex ? destinationFor(rules.regionId, rules.countyIndex) : undefined;
+  if (!site || (params.has('region') && params.get('region') !== site.regionId)
+    || (params.has('county') && Number(params.get('county')) !== site.index)) {
     delete rules.regionId;
     delete rules.countyIndex;
+    delete rules.destinationId;
     return;
   }
-  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-  if (!params.has('level')) rules.level = county.level.id;
-  if (!params.has('seed')) rules.seed = county.seed;
+  rules.regionId = site.regionId;
+  rules.countyIndex = site.index;
+  rules.destinationId = site.id;
+  const county = countyAt(site.regionId, site.index, site.id)!;
+  const region = regionById(site.regionId)!;
+  if (exact || !params.has('level') || rules.kind === 'challenge') rules.level = county.level.id;
+  if (!params.has('seed') || rules.kind === 'challenge') rules.seed = county.seed;
   const environment = countyEnvironment(region, county.index);
   if (!params.has('biome')) rules.biomeId = environment.biomeId;
   if (!params.has('climate')) rules.climateId = environment.climateId;
 }
 
 /** Regional flavor for the rules' county; none on legacy level links. */
-export function placementForRules(rules: Pick<SessionRules, 'regionId' | 'countyIndex'>) {
+export function placementForRules(rules: Pick<SessionRules, 'regionId' | 'countyIndex' | 'destinationId'>) {
   const region = regionById(rules.regionId);
-  return region && rules.countyIndex ? regionalPlacement(region, rules.countyIndex) : undefined;
+  if (!region || !rules.countyIndex) return undefined;
+  const site = destinationFor(region.id, rules.countyIndex, rules.destinationId);
+  if (!site) throw new Error('Invalid destination for this district');
+  return applyProfile(regionalPlacement(region, rules.countyIndex), site);
 }
 
 export { recentPlaces, recordVisit } from './placeIndex';
 export { findPlace } from '../render/placeFinder';
 export { destinationFor } from '../world/destinations';
+
+/** Validate before replacing a live run. Old district-only recordings resolve to the original site. */
+export function validReplaySite({ rules, campaign }: Pick<Playthrough, 'rules' | 'campaign'>): boolean {
+  const county = campaign?.county;
+  if (!rules.regionId || !rules.countyIndex) return !county && rules.destinationId === undefined;
+  const site = destinationFor(rules.regionId, rules.countyIndex, rules.destinationId);
+  if (!site) return false;
+  if (!campaign) return true;
+  return !!county && destinationFor(county.regionId, county.index, county.destinationId)?.id === site.id;
+}

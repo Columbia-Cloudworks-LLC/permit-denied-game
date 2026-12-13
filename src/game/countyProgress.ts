@@ -1,5 +1,6 @@
 import { parseAtlasRecord } from './atlasStorage';
 import { destinationById, destinationFor } from '../world/destinations';
+import { clearJournal } from './journal';
 import { rememberStop } from './lastStop';
 import { CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, countyId } from '../world/counties';
 import type { SessionKind } from './session';
@@ -103,14 +104,15 @@ export class CountyProgress {
 
   visited(id: string): boolean { return this.completed.has(id); }
 
-  /** Quote this win against the district ledger before recording the new clear.
-   * A blocked read at dispatch can have recovered by the time the run finishes. */
-  markCleared(regionId: string, index: number, place = destinationFor(regionId, index)?.id): 'repeat' | 'first' {
+  /** Re-read a temporarily inaccessible record before calculating the payout.
+   * A completed sibling counts toward the same district's first-clear rate. */
+  markCleared(regionId: string, index: number, place?: string): 'first' | 'repeat' | undefined {
     if (this.unread) this.load();
-    const id = countyId(regionId, index);
-    const repeat = this.cleared.has(id);
-    if (place) this.completed.add(place);
-    this.cleared.add(id);
+    const site = destinationFor(regionId, index, place);
+    if (!site || !this.isUnlocked('challenge', regionId, index)) return;
+    const repeat = this.cleared.has(site.districtId);
+    this.completed.add(site.id);
+    this.cleared.add(site.districtId);
     this.save();
     return repeat ? 'repeat' : 'first';
   }
@@ -121,6 +123,7 @@ export class CountyProgress {
     this.completed.clear();
     this.unread = false;
     rememberStop();
+    clearJournal();
     this.save();
   }
 

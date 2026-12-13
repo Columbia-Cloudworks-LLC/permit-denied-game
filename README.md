@@ -109,9 +109,11 @@ HUD shows **BLADE UP** / **BLADE DOWN**. Deaths: **ENGINE COOKED** (heat from gr
 
 ## How it plays
 
-**Play** unfolds a North American road atlas with 441 named destinations. Hover or focus a region to draw a grease-pencil loop. Pick it and press **Go**, or double-click to open the sheet. Choose a stop and press **Start engine**. The weather controls apply to the selected stop. Switch between **Time Challenge** and **Sandbox** on the sheet.
+**Play** unfolds a North American road atlas with 1,000 named destinations. Hover or focus a region to draw a grease-pencil loop. Pick it and press **Go**, or double-click to open the sheet. Choose a stop and press **Start engine**. The weather controls apply to the selected stop. Switch between **Time Challenge** and **Sandbox** on the sheet.
 
-**Search** accepts place names, aliases and region codes. Use the arrow keys and Enter, pick a recent stop or try **Surprise me**. The title shortcut reopens the last stop for a new trip. Each real place anchors one of seven campaign districts. Fifteen have [authored plans](docs/city-plans.md). The other 426 use the existing generator and a sample photograph of that district type. See [sources, exceptions and authoring](docs/destinations.md).
+**Search** accepts names, aliases and region codes. Try `Aurora IL`, use the arrow keys and Enter, pick a recent stop or try **Surprise me**. Tap a postcard to enlarge it or star it for your favorites. Search includes filters for unvisited, completed, authored and generated places. The title shortcut reopens your last stop.
+
+Each district has one to three stops. Any Time Challenge win there counts once toward regional progress. Clear six different districts to open the capital challenge. You can still collect every individual stamp. Fifteen sites have [authored plans](docs/city-plans.md). The other 985 use the existing generator. See [sources, exceptions and authoring](docs/destinations.md).
 
 Time Challenge is seven timed levels on the same town. Each level shows its cash target and landmark on the top bar. Chip walls, breach rooms, collapse floors. The ranch house is the demolition benchmark — open `?sandbox=1&ranch=1` and see **Run** above. Full building bonuses pay more. There are no in-run upgrades: the dozer runs with whatever the Heavy Shop installed (see **Home Yard and the Heavy Shop** below).
 

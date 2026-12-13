@@ -196,3 +196,59 @@
  .atlas-sheet .county-card-host { bottom:auto }
 }
 .atlas-sheet .traffic-choice { clear:both }
+.road-print { position:relative }
+.road-print img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+.road-print figcaption { position:relative; pointer-events:none }
+#hud-root .road-print .keep-place {
+ position:absolute; right:-4px; top:-4px; padding:0; min-height:0; min-width:0; width:34px; height:34px;
+ background:#fff4da; border:1px solid; color:#783415; font:24px/1 Georgia; border-radius:50%; box-shadow:0 2px 4px #0005
+}
+#hud-root .road-print .keep-place[aria-pressed=true] { background:#ffcf4c; color:#552819 }
+@media(max-width:900px),(max-height:550px) {
+ #hud-root .road-print .keep-place { width:29px; height:29px; font-size:21px; top:-7px; right:-6px }
+ .atlas-sheet .road-print figcaption { font-size:9px }
+}
+.place-finder nav select {
+  /* Mobile WebKit can paint a dark system bezel behind the dark ink. */
+  appearance:none; font:inherit; min-height:44px; padding:4px 21px 4px 6px;
+  background:#fffaf1 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='%23193a35' d='M0 0h10L5 6z'/%3E%3C/svg%3E") no-repeat right 6px center;
+  color:#193a35; border:1px solid; max-width:49%
+}
+@media (forced-colors:active) {
+  .place-finder nav select { appearance:auto; background-image:none; padding-right:4px }
+}
+.place-finder .places button span { min-width:0; overflow-wrap:anywhere }
+@media(max-height:440px),(max-width:380px){
+ .place-finder { padding:8px; font-size:12px; max-height:98dvh }
+ .place-finder[open] { gap:4px }
+ .place-finder header { font-size:18px }
+ .place-finder a,.place-finder output { font-size:11px }
+}
+#hud-root .atlas .road-print .see-print {
+ position:absolute; inset:0; width:100%; height:100%; min-width:0; min-height:0; border:0; border-radius:0; background:transparent;
+ padding:0; cursor:zoom-in; box-shadow:none
+}
+#hud-root .atlas .road-print .keep-place { min-height:0; min-width:0; aspect-ratio:1 }
+.print-viewer { width:min(92vw,810px,148dvh); background:#fff8e1; padding:10px; font:700 17px/44px Georgia; color:#6d2c1c; border:1px solid #453627 }
+.print-viewer img { display:block; width:100%; margin-bottom:6px; cursor:zoom-out }
+.print-viewer button { float:right; min-height:44px; background:#223e39; color:#fff8e1; border:0; padding:0 16px; font:bold 14px monospace; cursor:pointer }
+.print-viewer::backdrop { background:#141615cd }
+@media(max-width:900px),(max-height:550px) {
+ .atlas-sheet .road-print { aspect-ratio:1.46 }
+ .atlas-sheet .road-print figcaption { font: bold 9px/1 monospace; padding:3px }
+}
+/* A short tablet in landscape still needs a clear east margin for the print. */
+@media(min-height:551px) and (max-width:900px) and (orientation:landscape) {
+ .atlas-sheet .atlas-sheet-body { padding:62px 10px 56px }
+ .atlas-sheet .atlas-sheet-body:has(.county-card) { padding-right:330px }
+ .atlas-sheet .county-card-host { top:62px; width:300px }
+ .atlas-sheet .atlas-viewport { overflow:visible }
+ .atlas-sheet .atlas-zoom { bottom:-48px; right:0; flex-direction:row }
+}
+@media(max-height:550px) and (orientation:landscape) {
+ .atlas .atlas-sheet .atlas-paper { margin:8px 10px }
+ .atlas-sheet .atlas-mode { left:8px; bottom:8px }
+ .atlas-sheet .atlas-mode button span { display:none }
+ #hud-root .atlas-sheet .atlas-mode button { width:44px; padding:5px; justify-content:center }
+ .atlas-sheet .atlas-sheet-body { padding-left:54px }
+}

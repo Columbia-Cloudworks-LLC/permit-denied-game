@@ -82,6 +82,7 @@ export interface HudState {
   /** Overworld region of the running county, so New Game reopens near it. */
   regionId?: string;
   countyIndex?: number;
+  destinationId?: string;
   weather?: WeatherConditionId;
   mapSeed?: number;
   /** The Home Yard is running. */
@@ -533,7 +534,7 @@ export class Hud {
       this.renderedModal = modal;
     }
     this.renderTestControls(s);
-    this.menu.show(s.overlay === 'title' || s.overlay === 'pause' ? s.overlay : null, { session: s.session, season: s.season, effects: s.weatherDetail, regionId: s.regionId, countyIndex: s.countyIndex, weather: s.weather, mapSeed: s.mapSeed, home: s.home,
+    this.menu.show(s.overlay === 'title' || s.overlay === 'pause' ? s.overlay : null, { session: s.session, season: s.season, effects: s.weatherDetail, regionId: s.regionId, countyIndex: s.countyIndex, destinationId: s.destinationId, weather: s.weather, mapSeed: s.mapSeed, home: s.home,
       ...s.pauseRun, place: s.pauseRun?.place ?? s.testMapName ?? s.campaign?.levelName ?? s.levelCard?.levelName,
       clock: elapsedClock ? s.elapsed : s.timeLeft, elapsedClock,
     });

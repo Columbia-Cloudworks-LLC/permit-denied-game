@@ -1,3 +1,6 @@
+import { journal } from '../game/journal';
+import { profileFor } from '../world/placeProfiles';
+import { postcard } from './postcard';
 import './roadBook.css';
 import { destinationFor } from '../world/destinations';
 import { PENCIL } from './atlasPencil';
@@ -5,13 +8,13 @@ import { TRAFFIC, type Density } from '../game/trafficPreference';
 import type { CountyProgress } from '../game/countyProgress';
 import type { SessionKind } from '../game/session';
 import type { AtlasData, AtlasRegion } from '../world/atlas';
-import { CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, regionCounties, type CountyDef } from '../world/counties';
+import { countyAt, CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, regionCounties, type CountyDef } from '../world/counties';
 import { hazardPayLabel, weatherRisk } from '../game/weatherRisk';
 import { authorityProfile, frontState, type FrontState } from '../game/authority';
 import { brandsForRegion, REGIONAL_FLAVORS } from '../world/regionalCatalog';
 import type { RegionDef } from '../world/regions';
 import { legalConditions } from '../world/climate';
-import { metroPlanFor } from '../world/cityPlans';
+import { CITY_PLAN_COUNTY_INDEX } from '../world/cityPlans';
 import { countyClimate } from '../world/regionClimate';
 import { MENU_ICONS, WEATHER_ICONS } from './menuIcons';
 import { weatherBadge, type WeatherBadge } from './weatherBadge';
@@ -40,6 +43,7 @@ export interface CountyViewState {
   season: SeasonId;
   /** The selected county, if any. */
   selected?: number;
+  destinationId?: string;
   /** The county being played under a paused run, if it is in this region. */
   current?: number;
   weather(index: number): WeatherConditionId;
@@ -355,8 +359,8 @@ export function coverHtml(region?: RegionDef): string {
 }
 
 /** The card shown while a county loads, after the maps have been swept off the desk. */
-export function splashHtml(region: RegionDef, index: number, kind: SessionKind, season: SeasonId, weather: WeatherConditionId): string {
-  const county = regionCounties(region)[index - 1]!;
+export function splashHtml(region: RegionDef, index: number, kind: SessionKind, season: SeasonId, weather: WeatherConditionId, destinationId?: string): string {
+  const county = countyAt(region.id, index, destinationId)!;
   const climate = countyClimate(region.id, index);
   const sky = weatherBadge(season, weather, climate);
   return `<div class="atlas-splash" role="status" aria-live="polite"><div class="splash-card"><p class="splash-kicker">Dispatching to</p><h2>${escapeHtml(county.shortName)}</h2><p class="splash-sub">${escapeHtml(region.name)} · County ${county.index} of ${COUNTIES_PER_REGION}</p><p class="map-chips"><span>${ICO[kind]}${MODE_NAMES[kind]}</span><span>${seasonIco(season, climate.allowsSnow)}${seasonLabel(season)}</span><span data-weather="${sky.icon}">${skyIco(sky)}${sky.label}</span></p><div class="splash-bar" aria-hidden="true"><i></i></div><p class="splash-note">Loading the county…</p></div></div>`;
@@ -415,8 +419,9 @@ const DETAIL_LABELS: Record<WeatherDetail, string> = { on: 'On', reduced: 'Reduc
 export function countyCardHtml(region: RegionDef, progress: CountyProgress, view: CountyViewState, run: CountyCardRun = { current: false, replacing: false }): string {
   // Nothing picked: no card. The bar's Go button already says what to do.
   if (!view.selected) return '';
-  const county = regionCounties(region)[view.selected - 1]!;
-  const status = countyStatus(county, progress, view.kind);
+  const county = countyAt(region.id, view.selected, view.destinationId)!;
+  const place = destinationFor(region.id, county.index, view.destinationId)!;
+  const status = progress.visited(place.id) ? 'cleared' : progress.isUnlocked(view.kind, region.id, county.index) ? 'open' : 'locked';
   const level = county.level;
   const flavor = REGIONAL_FLAVORS[region.flavor];
   const signatures = [...flavor.signatures, ...county.archetype.signatures].slice(0, 3).map(spec => `<li>${escapeHtml(spec.label)}</li>`).join('');
@@ -428,29 +433,30 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
       + fact(ICO.cash, 'Earn', `$${level.dollarTarget.toLocaleString('en-US')}`)
       + fact(ICO.clock, 'County clock', clock(level.timeLimit))
     : fact(ICO.target, 'Landmark', escapeHtml(level.landmark.label));
-  const response = authorityProfile(county.index, { metro: metroPlanFor(region.id, county.index), challenge: view.kind === 'challenge' });
+  const response = authorityProfile(county.index, { metro: !!place.planId && county.index === CITY_PLAN_COUNTY_INDEX, challenge: view.kind === 'challenge' });
   // The capitol is the region's last stand once the six counties around it are down.
   const holdout = county.index === CAPITOL_COUNTY_INDEX && status === 'open' && regionFront(region.id, progress) === 'holdout';
   const lockNote = status === 'locked'
     ? `<p class="caution" id="county-lock-note">${ICO.lock}Clear Counties 1–6 in ${escapeHtml(region.name)} to open the capitol.</p>`
     : '';
   const runNote = run.current
-    ? `<p class="county-current">${ICO.playing}Playing now</p><button type="button" data-menu-action="deploy" aria-describedby="deploy-replace-note">Restart County ${county.index}</button><p class="caution" id="deploy-replace-note">${ICO.caution}Restarting resets this county's cash and demolition.</p>`
+    ? `<p class="county-current">${ICO.playing}Playing now</p><button type="button" data-menu-action="deploy" aria-describedby="deploy-replace-note">Restart ${escapeHtml(county.shortName)}</button><p class="caution" id="deploy-replace-note">${ICO.caution}Restarting resets this county's cash and demolition.</p>`
     : run.replacing && status !== 'locked' ? `<p class="caution" id="deploy-replace-note">${ICO.caution}Deploying ends your current county run.</p>` : '';
   const density = view.traffic ?? 'normal';
   const traffic = view.kind === 'sandbox' ? `<div class="traffic-choice">
 <label for="county-traffic">Traffic</label>
 <select id="county-traffic" aria-describedby="traffic-hint traffic-start">${Object.entries(TRAFFIC).map(([id, [name]]) =>
     `<option value="${id}"${id === density ? ' selected' : ''}>${name}</option>`).join('')}</select>
-<p class="fine-print"><span id="traffic-hint" aria-live="polite">${TRAFFIC[density][2]}</span> <span id="traffic-start">${run.current ? 'Restart County to apply.' : 'Applies on dispatch.'}</span></p></div>` : '';
-  const place = destinationFor(region.id, county.index);
-  const authored = place?.status === 'authored';
-  const plate = authored ? region.id + '-' + county.index : 'district-' + county.index;
-  const print = `<figure class="road-print" style="background-image:url('/atlas/prints/${plate}.webp')">
-    <figcaption>${authored ? 'On location' : 'Generated · Sample layout'}</figcaption></figure>`;
-  return `<section class="county-card dossier ${status}${holdout ? ' holdout' : ''}" aria-labelledby="county-card-title">
+<p class="fine-print"><span id="traffic-hint" aria-live="polite">${TRAFFIC[density][2]}</span> <span id="traffic-start">${run.current ? 'Restart to apply.' : 'Applies on dispatch.'}</span></p></div>` : '';
+  const photo = postcard(place);
+  const favorite = journal().favorites.has(place.id);
+  const print = `<figure class="road-print">
+    <button type="button" class="see-print" aria-label="Enlarge postcard for ${escapeHtml(place.name)}"><img src="${photo.src}" data-fallback="${photo.fallback}" alt="" decoding="async"></button>
+    <figcaption>${photo.version ? place.planId ? 'On location' : 'Generated' : 'Generated · Sample layout'}</figcaption>
+    <button type="button" class="keep-place" data-favorite="${place.id}" aria-label="Favorite ${escapeHtml(place.name)}" aria-pressed="${favorite}">${favorite ? '★' : '☆'}</button></figure>`;
+  return `<section data-place="${place.id}" class="county-card dossier ${status}${holdout ? ' holdout' : ''}" aria-labelledby="county-card-title">
 ${print}<h3 id="county-card-title">${escapeHtml(county.shortName)}</h3>
-<p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(county.archetype.label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
+<p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(place.primary ? county.archetype.label : profileFor(place).label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
 <dl class="credits-list county-facts job-target">${objective}</dl>
 ${traffic}
 <details class="dossier-facts"><summary>Field notes</summary>
@@ -458,6 +464,8 @@ ${traffic}
 ${fact(ICO.shield, 'Threat tier', escapeHtml(response.tierLabel))}
 ${fact(ICO.mast, 'Command HQ', escapeHtml(response.hq.label))}
 ${fact(ICO.pin, 'Region', escapeHtml(flavor.label))}
+${fact(ICO.pin, 'Layout', escapeHtml(place.planId ? 'Authored' : profileFor(place).label))}
+${fact(ICO.shield, 'District', 'District ' + county.index + (progress.isCleared(region.id, county.index) ? ' · Cleared' : ''))}
 ${fact(ICO.weather, 'Climate', escapeHtml(countyClimate(region.id, county.index).label))}
 ${fact(ICO.eye, 'Watch for', `<ul class="watch-list">${signatures}</ul>`)}
 ${brands ? fact(ICO.shop, 'Establishments', `<ul class="watch-list brand-list">${brands}</ul>`) : ''}
@@ -481,8 +489,9 @@ export function sheetBarHtml(region: RegionDef, progress: CountyProgress, view: 
   if (!view.selected) {
     return `${back}<div class="atlas-bar-center"><p class="atlas-bar-hint sr-only">Select a county. Weather can be changed once one is picked.</p></div><button type="button" class="primary atlas-go" data-menu-action="deploy" disabled>Select a County</button>`;
   }
-  const county = regionCounties(region)[view.selected - 1]!;
-  const status = countyStatus(county, progress, view.kind);
+  const county = countyAt(region.id, view.selected, view.destinationId)!;
+  const place = destinationFor(region.id, county.index, view.destinationId)!;
+  const status = progress.visited(place.id) ? 'cleared' : progress.isUnlocked(view.kind, region.id, county.index) ? 'open' : 'locked';
   const weather = view.weather(county.index);
   const effectOptions = WEATHER_DETAILS.map(id => `<option value="${id}"${id === effects ? ' selected' : ''}>${DETAIL_LABELS[id]}</option>`).join('');
   // Only skies the county's climate can roll this season: no snow, blizzard or ice in a desert winter.

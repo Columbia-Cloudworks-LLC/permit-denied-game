@@ -28,7 +28,7 @@ function openCampaign(rules: SessionRules, search: string): CampaignRun {
   const campaign = startCampaign(rules.seed);
   const levelParam = new URLSearchParams(search).get("level");
   const linked = !!levelParam && isCampaignLevelId(levelParam);
-  const requested = linked ? levelParam : rules.level;
+  const requested = linked && !rules.destinationId ? levelParam : rules.level;
   if (requested) {
     campaign.levelIndex = CAMPAIGN_LEVELS.findIndex((level) => level.id === requested);
     if (linked) campaign.briefing = false;

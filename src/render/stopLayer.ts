@@ -27,7 +27,9 @@ export class StopLayer {
       const caption = site.name;
       button.type = 'button';
       button.dataset.stopId = site.id;
-      button.dataset.district = String(site.index);
+      button.dataset.index = String(site.index);
+      if (site.primary) button.dataset.district = String(site.index);
+      button.title = caption;
       button.className = 'stop-target' + (locked ? ' sealed' : cleared ? ' completed' : '');
       button.setAttribute('aria-label', caption + (locked ? ', locked' : cleared ? ', completed' : ''));
       name.className = 'stop-text';
@@ -48,7 +50,7 @@ export class StopLayer {
 
   select(state: AtlasState) {
     for (const { site, button } of this.stops) {
-      const active = site.index === state.view.selected;
+      const active = site.index === state.view.selected && (state.view.destinationId ? site.id === state.view.destinationId : site.primary);
       button.setAttribute('aria-pressed', String(active));
       if (active) this.selection = site.id;
     }

@@ -25,6 +25,7 @@ export interface MenuSetup {
   regionId?: string;
   /** The county being played, so the paused map can mark it and offer Resume. */
   countyIndex?: number;
+  destinationId?: string;
   weather?: WeatherConditionId;
   mapSeed?: number;
   /** The Home Yard is running: the pause menu offers no bailout, dispatch replaces nothing. */
@@ -40,6 +41,7 @@ export interface MenuSetup {
 interface RunningCounty {
   regionId: string;
   countyIndex: number;
+  destinationId?: string;
   weather: WeatherConditionId;
   mapSeed: number;
 }
@@ -73,7 +75,7 @@ const copyright = '<span>© 2026</span>' + publisher + '<span>All rights reserve
 const DOUBLE_MS = 450;
 
 /** The confirmation behind the main menu's Clear Progress: what goes, what stays, and no way back. */
-const RESET_HTML = `<p class="caution run-ends">${MENU_ICONS.caution}<span>This erases your saved progress in this browser. It cannot be undone.</span></p><dl class="reset-list"><div><dt>Erased</dt><dd>Every county you have cleared: the atlas goes back to unmarked and every capitol locks again.</dd></div><div><dt>Erased</dt><dd>Your career: banked cash, Heavy Shop upgrades, Skunkworks attachments, liveries and range tiers. The dozer goes back to stock.</dd></div><div><dt>Kept</dt><dd>Sound and privacy settings.</dd></div></dl><div class="reset-actions"><button class="primary" data-nav="back">Keep My Progress</button><button class="danger" data-menu-action="clear-progress">Erase Everything</button></div>`;
+const RESET_HTML = `<p class="caution run-ends">${MENU_ICONS.caution}<span>This erases your saved progress in this browser. It cannot be undone.</span></p><dl class="reset-list"><div><dt>Erased</dt><dd>Every county you have cleared, your travel journal and favorites: the atlas goes back to unmarked and every capitol locks again.</dd></div><div><dt>Erased</dt><dd>Your career: banked cash, Heavy Shop upgrades, Skunkworks attachments, liveries and range tiers. The dozer goes back to stock.</dd></div><div><dt>Kept</dt><dd>Sound and privacy settings.</dd></div></dl><div class="reset-actions"><button class="primary" data-nav="back">Keep My Progress</button><button class="danger" data-menu-action="clear-progress">Erase Everything</button></div>`;
 
 const dollars = (value = 0) => '$' + Math.floor(value).toLocaleString('en-US');
 
@@ -110,6 +112,7 @@ export class OperatorMenu {
   private regionId?: string;
   /** The county picked on the state sheet; none until the player picks one. */
   private countyIndex?: number;
+  private destinationId?: string;
   /** The atlas DOM, from the overworld chunk. */
   private atlasView?: AtlasView;
   /** Bumped by every map-open request, so a late load cannot clobber a newer one. */
@@ -209,9 +212,10 @@ export class OperatorMenu {
     gazetteer: () => this.world.findPlace(this.world.sharedCountyProgress(), this.session, place => {
       this.regionId = place.regionId;
       this.countyIndex = place.index;
+      this.destinationId = place.id;
       this.lastPick = undefined;
       this.navigate('region');
-      this.body.querySelector<SVGElement>(`.atlas-sheet [data-county-index="${place.index}"]`)?.focus({ preventScroll: true });
+      this.body.querySelector<HTMLElement>(`.atlas-sheet [data-stop-id="${place.id}"]`)?.focus({ preventScroll: true });
     }),
     'open-map': () => this.openMap(),
     'world-map': () => this.openRunMap('overworld'),
@@ -235,12 +239,12 @@ export class OperatorMenu {
   private pickMapTarget(target: Element, via: 'click' | 'key'): boolean {
     const stop = target.closest<HTMLElement>('[data-stop-id]');
     if (stop && this.page === 'region') {
-      const index = Number(stop.dataset.district);
+      const index = Number(stop.dataset.index);
       const now = performance.now();
       const key = stop.dataset.stopId!;
       const double = this.lastPick?.key === key && now - this.lastPick.at < DOUBLE_MS;
       this.lastPick = double ? undefined : { key, at: now };
-      this.selectCounty(index);
+      this.selectCounty(index, key);
       if (double) this.isRunningCounty(index) ? this.actions.resume() : this.deploy();
       return true;
     }
@@ -290,12 +294,14 @@ export class OperatorMenu {
       this.resetMapView();
       this.regionId = undefined;
       this.countyIndex = undefined;
+      this.destinationId = undefined;
       this.runMap = false;
       this.effects = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
       const stop = revisit && this.world.recentPlaces()[0];
       if (stop) {
         this.regionId = stop.regionId;
         this.countyIndex = stop.index;
+        this.destinationId = stop.id;
       }
       this.navigate(stop ? 'region' : 'overworld');
     });
@@ -319,11 +325,13 @@ export class OperatorMenu {
         this.mapSeed = run.mapSeed;
         this.regionId = run.regionId;
         this.countyIndex = run.countyIndex;
+        this.destinationId = run.destinationId;
         this.weatherOverrides.set(ow.countyId(run.regionId, run.countyIndex), run.weather);
       } else {
         this.mapSeed = (this.actions.mapSeed?.() ?? Math.floor(Math.random() * 0x100000000)) >>> 0;
         this.regionId = undefined;
         this.countyIndex = undefined;
+        this.destinationId = undefined;
       }
       this.runMap = true;
       this.navigate(run && target === 'region' ? 'region' : 'overworld');
@@ -346,7 +354,9 @@ export class OperatorMenu {
    * county keeps its "playing now" outline either way.
    */
   private isRunningCounty(index: number | undefined): boolean {
-    return index !== undefined && this.runCountyHere() === index && this.session === this.runningSetup?.session;
+    return index !== undefined && this.runCountyHere() === index && this.session === this.runningSetup?.session &&
+      this.world.destinationFor(this.regionId!, index, this.running?.destinationId)?.id ===
+      this.world.destinationFor(this.regionId!, index, this.destinationId)?.id;
   }
 
   /** Only the map pages read this; they render after the chunk has loaded. */
@@ -373,7 +383,7 @@ export class OperatorMenu {
 
   private countyView(): CountyViewState {
     const current = this.runCountyHere();
-    return { kind: this.session, traffic: this.traffic, season: this.season, selected: this.countyIndex, current, weather: index => this.countyWeather(index) };
+    return { kind: this.session, traffic: this.traffic, season: this.season, selected: this.countyIndex, destinationId: this.destinationId, current, weather: index => this.countyWeather(index) };
   }
 
   /** Keep the paused atlas mounted so cancel restores the same view, selection and focus. */
@@ -407,7 +417,7 @@ export class OperatorMenu {
   private deploy(): void {
     if (!this.regionId || !this.countyIndex || !this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) return;
     const deployment: CountyDeployment = {
-      kind: this.session, season: this.season, regionId: this.regionId, countyIndex: this.countyIndex,
+      kind: this.session, season: this.season, regionId: this.regionId, countyIndex: this.countyIndex, destinationId: this.destinationId,
       ...(this.session === 'sandbox' && this.traffic !== 'normal' ? { traffic: this.traffic } : {}),
       weather: this.countyWeather(this.countyIndex), effects: this.effects, mapSeed: this.mapSeed,
     };
@@ -516,7 +526,7 @@ export class OperatorMenu {
     if (setup.regionId) this.regionId = setup.regionId;
     this.runningSetup = running ? { session: this.session, season: this.season, effects: this.effects } : undefined;
     this.running = running && setup.regionId && setup.countyIndex && setup.weather
-      ? { regionId: setup.regionId, countyIndex: setup.countyIndex, weather: setup.weather, mapSeed: setup.mapSeed ?? 0 }
+      ? { regionId: setup.regionId, countyIndex: setup.countyIndex, destinationId: setup.destinationId, weather: setup.weather, mapSeed: setup.mapSeed ?? 0 }
       : undefined;
   }
 
@@ -576,7 +586,7 @@ export class OperatorMenu {
   }
 
   private selectRegion(id: string): void {
-    if (this.regionId !== id) this.countyIndex = undefined;
+    if (this.regionId !== id) { this.countyIndex = undefined; this.destinationId = undefined; }
     this.regionId = id;
     this.atlasView?.selectRegion(this.atlasState());
   }
@@ -585,7 +595,10 @@ export class OperatorMenu {
     if (this.page === 'overworld' && this.world.regionById(this.regionId)) this.navigate('region');
   }
 
-  private selectCounty(index: number): void {
+  private selectCounty(index: number, id?: string): void {
+    const place = this.world.destinationFor(this.regionId!, index, id);
+    if (!place) return;
+    this.destinationId = place.id;
     this.countyIndex = index;
     this.atlasView?.selectCounty(this.atlasState());
   }

@@ -103,6 +103,7 @@ export interface SessionRules {
   regionId?: string;
   /** County 1–7 within the region. */
   countyIndex?: number;
+  destinationId?: string;
   /** The overworld weather roll the county was deployed from; the paused map reuses it. */
   mapSeed?: number;
   /** County weather condition; absent keeps the legacy seasonal roll from the seed. */
@@ -116,6 +117,7 @@ export interface CountyDeployment {
   season: SeasonId;
   regionId: string;
   countyIndex: number;
+  destinationId?: string;
   weather: WeatherConditionId;
   effects: WeatherDetail;
   /** The overworld's weather roll, so later counties in a run keep the sky the map showed. */
@@ -152,7 +154,7 @@ export function parseSessionFromSearch(search: string): SessionRules {
   if (params.get("job") === "brick") applyBrickJob(rules);
   if (params.get("home") === "1") Object.assign(rules, homeYardRules(rules.seed));
   const study = params.get("terrain");
-  if (sandboxLink && rules.kind === "sandbox" && study && !rules.job && !rules.regionId && !rules.home && !rules.testMap && !rules.demo &&
+  if (sandboxLink && rules.kind === "sandbox" && study && !rules.job && !rules.regionId && !rules.destinationId && !rules.home && !rules.testMap && !rules.demo &&
       ["farmland", "valley", "urban", "bluff", "hollywood"].includes(study)) {
     rules.terrainStudy = study;
     rules.district = "d30";
@@ -194,7 +196,8 @@ function applyLookLinks(rules: SessionRules, params: URLSearchParams): void {
 function applyCountyLink(rules: SessionRules, params: URLSearchParams): void {
   const weather = params.get("weather");
   if (weather && isWeatherCondition(weather)) rules.weather = weather;
-  if (rules.testMap || params.get("job")) return;
+  if (rules.testMap || rules.towerTest || rules.demo || params.get("job") || params.get("home") === "1") return;
+  if (params.has("destination")) rules.destinationId = params.get("destination")!;
   const region = params.get("region") ?? "";
   const county = Number(params.get("county"));
   if (!/^(US|CA)-[A-Z]{2}$/.test(region) || !Number.isInteger(county) || county < 1 || county > 7) return;
@@ -288,5 +291,5 @@ export function sessionFailsOn(rules: SessionRules): { heat: boolean; track: boo
 /** Explicit scenario links retain their immediate-play behavior. */
 export function startsAtTitle(search: string): boolean {
   const params = new URLSearchParams(search);
-  return !['testAsset', 'yard', 'sandbox', 'mode', 'district', 'level', 'seed', 'ranch', 'demo', 'tower', 'job', 'perf', 'nhood', 'region', 'home'].some(key => params.has(key));
+  return !['testAsset', 'yard', 'sandbox', 'mode', 'district', 'level', 'seed', 'ranch', 'demo', 'tower', 'job', 'perf', 'nhood', 'region', 'destination', 'home'].some(key => params.has(key));
 }

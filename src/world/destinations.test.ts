@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { cityPlanFor } from './cityPlans';
-import { countySeed } from './counties';
-import { DESTINATIONS, destinationById, destinationFor } from './destinations';
+import { hashSeed } from '../game/rng';
+import { countyAt, countySeed } from './counties';
+import { DESTINATIONS, destinationById, destinationFor, destinationPlan } from './destinations';
 import { REGIONS } from './regions';
 
 it('keeps an independent durable identity and the original campaign seed for every primary site', () => {
@@ -51,10 +51,51 @@ it('links every authored plan to the appropriate GeoNames feature, including the
     ['gn-5263045', 'milwaukee'],
   ]);
   for (const site of DESTINATIONS) {
-    const plan = cityPlanFor(site.regionId, site.index);
+    const plan = destinationPlan(site);
     expect(site.status).toBe(plan ? 'authored' : 'generated');
     if (plan) expect(site.name).toBe(plan.name);
   }
   expect(destinationFor('US-TX', 7)!.id).toBe('gn-4736260');
   expect(destinationFor('US-IL', 2)!.name).toBe('Galena');
+});
+
+it('preserves the complete first-edition district-to-ID assignment independent of row order', () => {
+  const original = DESTINATIONS.filter(site => site.primary);
+  expect(original).toHaveLength(441);
+  const manifest = original.map(site => site.districtId + '=' + site.id).sort();
+  expect(hashSeed(manifest.join('|'))).toBe(1812284870);
+});
+
+it('resolves each optional site independently and rejects mismatched IDs instead of substituting', () => {
+  const sizes = new Map<string, number>();
+  const seeds = new Set<number>();
+  const positions = new Set<string>();
+  for (const site of DESTINATIONS) {
+    const { id, regionId, index, districtId, seed, primary } = site;
+    const district = destinationFor(regionId, index)!;
+    expect(district.primary).toBe(true);
+    expect(site === district).toBe(primary);
+    expect(destinationById(id)).toBe(site);
+    expect(destinationFor(regionId, index, id)).toBe(site);
+    expect(destinationFor(regionId, index % 7 + 1, id)).toBeUndefined();
+    expect(destinationFor('XX-XX', index, id)).toBeUndefined();
+    expect(seed).toBe(hashSeed(primary ? districtId : id));
+    const county = countyAt(regionId, index, id)!;
+    expect(county.destinationId).toBe(id);
+    expect(county.seed).toBe(seed);
+    expect(county.shortName).toBe(site.name);
+    sizes.set(districtId, (sizes.get(districtId) ?? 0) + 1);
+    seeds.add(seed);
+    positions.add(site.point.join());
+  }
+  expect(DESTINATIONS).toHaveLength(1000);
+  expect(seeds.size).toBe(DESTINATIONS.length);
+  expect(positions.size).toBe(DESTINATIONS.length);
+  expect(sizes.size).toBe(441);
+  expect(new Set(sizes.values())).toEqual(new Set([1, 2, 3]));
+  expect(destinationFor('US-IL', 6, '')).toBeUndefined();
+  expect(destinationFor('US-IL', 6, 'gn-0')).toBeUndefined();
+  expect(destinationFor('US-IL', 6, 'gn-4883817')).toMatchObject({ name: 'Aurora', status: 'generated', planId: undefined });
+  expect(destinationFor('US-IL', 6, 'gn-4898015')).toMatchObject({ name: 'Joliet', status: 'generated', planId: undefined });
+  expect(destinationFor('US-IL', 6)?.planId).toBe('chicago');
 });

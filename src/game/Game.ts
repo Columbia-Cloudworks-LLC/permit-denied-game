@@ -285,8 +285,14 @@ class Game {
     this.renderer.debug.perf = this.perf.enabled;
     this.syncDebug();
     // A county link needs the overworld manifest before the first town is built.
-    if (this.rules.regionId) {
+    if (this.rules.regionId || this.rules.destinationId !== undefined) {
       (await this.ensureOverworld()).resolveCountyLink(this.rules, window.location.search);
+      const { regionId, countyIndex, kind } = this.rules;
+      // A locked capital link remains explorable but cannot grant a challenge clear.
+      if (regionId && countyIndex && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex)) {
+        this.rules.kind = "sandbox";
+        this.syncSessionUrl();
+      }
       this.settleCountyEnvironment();
     }
     if (this.rules.home) await this.ensureHomeBase();
@@ -296,7 +302,7 @@ class Game {
       rules: this.rules,
       applyCampaign: (run) => {
         const { regionId, countyIndex } = this.rules;
-        if (run && regionId && countyIndex) run.county = { regionId, index: countyIndex, weather: this.rules.weather ?? "clear", mapSeed: this.rules.seed };
+        if (run && regionId && countyIndex) run.county = { regionId, index: countyIndex, destinationId: this.rules.destinationId, weather: this.rules.weather ?? "clear", mapSeed: this.rules.seed };
         if (run?.county) this.rules.weather = run.county.weather;
         this.campaign = run;
       },
@@ -374,13 +380,14 @@ class Game {
    */
   private carryCounty(campaign: CampaignRun): void {
     const { regionId, countyIndex } = this.rules;
-    const county = regionId && countyIndex ? this.overworld?.countyAt(regionId, countyIndex) : undefined;
+    const county = regionId && countyIndex ? this.overworld?.countyAt(regionId, countyIndex, this.rules.destinationId) : undefined;
     if (!regionId || !countyIndex || !county) return;
     const weather = this.rules.weather ?? this.town.weather.condition;
     const mapSeed = this.rules.mapSeed ?? county.seed;
     Object.assign(this.rules, { seed: county.seed, weather, mapSeed });
+    campaign.levelIndex = CAMPAIGN_LEVELS.findIndex(level => level.id === county.level.id);
     campaign.levelSeed = county.seed;
-    campaign.county = { regionId, index: countyIndex, weather, mapSeed };
+    campaign.county = { regionId, index: countyIndex, destinationId: county.destinationId, weather, mapSeed };
   }
 
   setDistrict(district: DistrictId): void {
@@ -396,7 +403,7 @@ class Game {
     this.syncSessionUrl();
   }
 
-  reset(kind: "same" | "new" = "same"): void {
+  reset(kind: "same" | "new" = "same", replay = false): void {
     this.meter?.stopOnReset();
     this.settleOpenRun("bailout");
     this.stopPlaythrough();
@@ -421,7 +428,7 @@ class Game {
     this.renderer.cashPopups.clear();
     this.renderer.invalidate(this.app.renderer.limits?.maxBatchableTextures);
     this.birds = [];
-    this.resetRun(ranch);
+    this.resetRun(ranch, replay);
     this.perf.reset();
     const spawn = cameraFocus(this.dozer.x, this.dozer.y, this.ground(this.dozer.x, this.dozer.y) + .4, this.renderer.zoom);
     this.renderer.camX = spawn.x;
@@ -445,6 +452,7 @@ class Game {
       if (county) {
         this.rules.regionId = county.regionId;
         this.rules.countyIndex = county.index;
+        this.rules.destinationId = county.destinationId;
         this.rules.weather = county.weather;
         this.rules.level = currentLevel(this.campaign).id;
       }
@@ -569,29 +577,29 @@ class Game {
     const overworld = this.overworld;
     if (!regionId || !overworld) return;
     const index = CAMPAIGN_LEVELS.findIndex(level => level.id === id) + 1;
-    const county = overworld.countyAt(regionId, index);
+    const county = overworld.countyAt(regionId, index, index === this.rules.countyIndex ? this.rules.destinationId : undefined);
     if (!county) return;
     const mapSeed = this.campaign?.county?.mapSeed ?? this.rules.mapSeed ?? this.rules.seed;
     const weather = overworld.countyWeather(mapSeed, this.rules.season, regionId, index);
-    Object.assign(this.rules, { countyIndex: index, seed: county.seed, weather, mapSeed });
+    Object.assign(this.rules, { countyIndex: index, destinationId: county.destinationId, seed: county.seed, weather, mapSeed });
     if (!this.campaign) return;
     this.campaign.levelSeed = county.seed;
-    this.campaign.county = { regionId, index, weather, mapSeed };
+    this.campaign.county = { regionId, index, destinationId: county.destinationId, weather, mapSeed };
   }
 
   /** Start the county the map's detail card deployed, in Sandbox or as a Time Challenge run. */
   private async deployCounty(deploy: CountyDeployment): Promise<void> {
-    this.settleOpenRun("bailout");
     const { countyAt, countyEnvironment, regionById } = await this.ensureOverworld();
-    const county = countyAt(deploy.regionId, deploy.countyIndex);
+    const county = countyAt(deploy.regionId, deploy.countyIndex, deploy.destinationId);
     const region = regionById(deploy.regionId);
-    if (!county || !region) return;
+    if (!county || !region || !this.countyProgress!.isUnlocked(deploy.kind, region.id, county.index)) return;
+    this.settleOpenRun("bailout");
     this.rules = gameSetupRules(deploy.kind, "d10", this.rules.seed, county.level.id);
     Object.assign(this.rules, {
       seed: county.seed, season: deploy.season, seasonSelection: deploy.season, seasonExplicit: true,
       traffic: deploy.kind === "sandbox" ? deploy.traffic : undefined,
       weatherDetail: deploy.effects, weather: deploy.weather, mapSeed: deploy.mapSeed,
-      regionId: region.id, countyIndex: county.index, ...countyEnvironment(region, county.index),
+      regionId: region.id, countyIndex: county.index, destinationId: county.destinationId, ...countyEnvironment(region, county.index),
     });
     this.campaign = null;
     if (deploy.kind === "challenge") {
@@ -599,7 +607,7 @@ class Game {
       run.levelIndex = county.level.index - 1;
       run.season = deploy.season;
       run.biomeId = this.rules.biomeId!;
-      run.county = { regionId: region.id, index: county.index, weather: deploy.weather, mapSeed: deploy.mapSeed };
+      run.county = { regionId: region.id, index: county.index, destinationId: county.destinationId, weather: deploy.weather, mapSeed: deploy.mapSeed };
       this.campaign = run;
     }
     this.reset("same");
@@ -615,7 +623,7 @@ class Game {
     const next = nextIndex ? overworld.countyAt(county.regionId, nextIndex) : undefined;
     if (!next) return advanceCampaignLevel(campaign, nextSeed(campaign.levelSeed));
     const weather = overworld.countyWeather(county.mapSeed, campaign.season, county.regionId, next.index);
-    return advanceCampaignLevel(campaign, next.seed, { levelIndex: next.level.index - 1, county: { ...county, index: next.index, weather } });
+    return advanceCampaignLevel(campaign, next.seed, { levelIndex: next.level.index - 1, county: { ...county, index: next.index, destinationId: next.destinationId, weather } });
   }
 
 /**
@@ -625,6 +633,7 @@ class Game {
   private attachTraffic(): void {
     if (this.rules.testMap || this.rules.towerTest || this.rules.demo || this.rules.job || this.rules.home) return;
     const traffic = trafficConfigFor(this.town);
+    if (this.placement?.trafficScale) traffic.civilians = Math.round(traffic.civilians * this.placement.trafficScale);
     traffic.civilians = trafficDemand(traffic.civilians, this.rules.kind, this.rules.traffic);
     this.town.traffic = createTraffic(this.town, traffic);
     const level = CAMPAIGN_LEVELS.find(entry => entry.id === this.town.campaignLevel);
@@ -645,7 +654,7 @@ class Game {
   }
 
   /** Cash, clock, job and landmark for a fresh run. */
-  private resetRun(ranch: Town["buildings"][number] | undefined): void {
+  private resetRun(ranch: Town["buildings"][number] | undefined, replay: boolean): void {
     const campaign = this.campaign;
     this.cash = campaign?.spendable ?? 0;
     this.resubmission = new Resubmission();
@@ -680,14 +689,15 @@ class Game {
     this.runCruisers = 0;
     this.risk = this.rules.weather && showCampaignHud(this.rules, campaign) ? weatherRisk(this.town.season, this.rules.weather, this.town.climate) : null;
     this.settled = false;
-    this.replayRun = false;
+    this.replayRun = replay;
     this.runEligible = !this.rules.home && !this.rules.testMap && !this.rules.job && !this.rules.towerTest && !this.rules.demo;
     this.abilityQueue = [];
     this.bladeFlash = 0;
     this.homeYard?.reset();
     const county = campaign?.county;
-    const { regionId, countyIndex } = this.rules;
-    if (regionId && countyIndex && this.runPays()) this.overworld?.recordVisit(regionId, countyIndex);
+    if (county && !this.countyProgress?.isUnlocked('challenge', county.regionId, county.index)) this.runEligible = false;
+    const { regionId, countyIndex, destinationId } = this.rules;
+    if (regionId && countyIndex && this.runPays()) this.overworld?.recordVisit(regionId, countyIndex, destinationId);
     this.runCountyCleared = !!county && !!this.countyProgress?.isCleared(county.regionId, county.index);
   }
 
@@ -937,6 +947,7 @@ class Game {
       if (this.rules.regionId && this.rules.countyIndex) {
         params.set('region', this.rules.regionId);
         params.set('county', String(this.rules.countyIndex));
+        if (this.rules.destinationId) params.set('destination', this.rules.destinationId);
       }
     }
     const previous = new URLSearchParams(location.search);
@@ -1272,7 +1283,7 @@ class Game {
     });
     const death = applyCampaignOutcome(campaign, outcome);
     if (outcome === 'win' && campaign.county && this.runPays()) {
-      const clear = this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index);
+      const clear = this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index, campaign.county.destinationId);
       if (clear === 'repeat') this.runCountyCleared = true;
     }
     if (outcome !== 'continue') this.finish(death ?? '', outcome === 'win');
@@ -1486,7 +1497,7 @@ class Game {
       loads.push(import("../world/terrainStudies").then(module => { this.studies = module; }));
     }
     if (playthrough.rules.home && !this.homeBase) loads.push(this.ensureHomeBase());
-    else if (playthrough.rules.regionId && !this.overworld) loads.push(this.ensureOverworld());
+    else if ((playthrough.rules.regionId || playthrough.rules.destinationId || playthrough.campaign?.county) && !this.overworld) loads.push(this.ensureOverworld());
     if (!loads.length) return this.beginReplay(playthrough);
     this.playthrough.note = "Loading map data for the replay…";
     return Promise.all(loads).then(
@@ -1496,6 +1507,10 @@ class Game {
   }
 
   private beginReplay(playthrough: Playthrough): void {
+    if (this.overworld && !this.overworld.validReplaySite(playthrough)) {
+      this.playthrough.note = "This recording names an unavailable or mismatched destination.";
+      return;
+    }
     this.settleOpenRun("bailout");
     this.prepareCleanRun();
     const setup = structuredClone({ rules: playthrough.rules, campaign: playthrough.campaign });
@@ -1504,11 +1519,10 @@ class Game {
     // The recording carries the environment it was played in; replay that, not the county default.
     this.settleCountyEnvironment();
     this.pendingLoadout = playthrough.loadout ?? STOCK_LOADOUT;
-    this.reset("same");
+    // Replay does not grant visits, clears or earnings, even after stopping playback.
+    this.reset("same", true);
     this.syncSessionUrl();
     this.playthrough.replay(playthrough);
-    // Replay earnings never reach the wallet, even after playback is stopped mid-run.
-    this.replayRun = true;
   }
 
   /** Recording and replay start in active play: binder closed, simulation running. */
@@ -1776,7 +1790,7 @@ private authorityHud(): HudState["authority"] {
         escrow: this.escrow,
         bank: !this.settled && this.runPays() && this.escrow > 0 ? this.quoteSettlement("bailout").payout : 0,
         place: this.rules.regionId && this.rules.countyIndex
-          ? this.overworld?.countyAt(this.rules.regionId, this.rules.countyIndex)?.shortName : undefined,
+          ? this.overworld?.destinationFor(this.rules.regionId, this.rules.countyIndex, this.rules.destinationId)?.name : undefined,
       } : undefined,
       overlay: this.mode === "play" || this.mode === "shop" ? "none" : this.mode,
       home: !!this.rules.home,
@@ -1789,6 +1803,7 @@ private authorityHud(): HudState["authority"] {
       weatherDetail: this.town.weatherDetail,
       regionId: this.rules.regionId,
       countyIndex: this.rules.countyIndex,
+      destinationId: this.rules.destinationId,
       weather: this.town.weather.condition,
       mapSeed: this.campaign?.county?.mapSeed ?? this.rules.mapSeed ?? this.rules.seed,
       seed: this.rules.seed,
@@ -1821,7 +1836,7 @@ private authorityHud(): HudState["authority"] {
   private campaignHud(campaign: CampaignRun): CampaignHud {
     const level = this.levelOf(campaign);
     const landmark = landmarkDemolitionStatus(this.town.buildings, level);
-    const county = campaign.county ? this.overworld?.countyAt(campaign.county.regionId, campaign.county.index) : undefined;
+    const county = campaign.county ? this.overworld?.countyAt(campaign.county.regionId, campaign.county.index, campaign.county.destinationId) : undefined;
     const briefingCounty = county && campaign.county ? { name: county.shortName, weather: campaign.county.weather } : undefined;
     const signatures = this.town.buildings.filter(building => building.regionalSignature).map(building => building.regionalSignature!);
     const signatureLine = signatures.length
@@ -1925,6 +1940,7 @@ private authorityHud(): HudState["authority"] {
         this.campaign = this.advanceCounty(this.campaign);
         this.rules.seed = this.campaign.levelSeed;
         this.reset("same");
+        this.syncSessionUrl();
       },
       onRetryLevel: () => {
         if (!this.campaign) return;
@@ -2111,6 +2127,7 @@ authoritySnapshot: () => {
       mode: this.mode,
       seed: this.rules.seed,
       request: this.rules.testMap,
+      destinationId: this.rules.destinationId,
       binder: structuredClone(this.hud.binder),
       debug: { ...this.renderer.debug },
       dozer: { x: this.dozer.x, y: this.dozer.y },

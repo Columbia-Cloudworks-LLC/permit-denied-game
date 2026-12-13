@@ -45,6 +45,8 @@ export interface RegionalLayout {
  */
 export interface RegionalPlacement {
   regionId?: string;
+  trafficScale?: number;
+  blockExtra?: number;
   flavor: Pick<RegionalFlavor, 'boosts' | 'signatures'>;
   archetype: Pick<CountyArchetype, 'boosts' | 'signatures'>;
   /** Boosts for this one region, on top of its flavor's (`REGION_BOOSTS`). */
@@ -73,9 +75,17 @@ export function regionalWeight(placement: RegionalPlacement | undefined, buildin
 }
 
 /** The level as this county plays it: its regional landmark when the region overrides the civic one. */
-export function regionalLevel<T extends PlayedLevel>(level: T, placement: Pick<RegionalPlacement, 'landmark' | 'cityPlan'> | undefined): T {
+export function regionalLevel<T extends PlayedLevel>(level: T, placement: Pick<RegionalPlacement, 'landmark' | 'cityPlan' | 'blockExtra'> | undefined): T {
   const plan = placement?.cityPlan;
   if (plan) return cityPlanLevel(level, plan);
+  const extra = placement?.blockExtra;
+  if (extra) {
+    const { generation } = level;
+    const { parcel } = generation;
+    level = { ...level, generation: { ...generation, parcel: { ...parcel,
+      blockW: parcel.blockW + extra, blockD: parcel.blockD + extra,
+    } } };
+  }
   return placement?.landmark ? { ...level, landmark: placement.landmark } : level;
 }
 

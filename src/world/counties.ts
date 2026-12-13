@@ -1,7 +1,8 @@
-import { destinationFor } from './destinations';
+import { destinationFor, destinationPlan, type Destination } from './destinations';
 import { campaignLevelById, type CampaignLevelDef } from '../game/campaign';
 import { hashSeed } from '../game/rng';
 import { COUNTY_ARCHETYPES, REGIONAL_FLAVORS, regionalLandmark, type CountyArchetype } from './regionalCatalog';
+import { profileFor } from './placeProfiles';
 import { regionalLevel } from './regionalPlacement';
 import { regionById, REGIONS, type RegionDef } from './regions';
 import { cityPlanFor } from './cityPlans';
@@ -12,6 +13,7 @@ export const COUNTIES_PER_REGION = 7;
 export const CAPITOL_COUNTY_INDEX = 7;
 
 export interface CountyDef {
+  destinationId: string;
   /** Stable key, e.g. `US-IL#3`. */
   id: string;
   regionId: string;
@@ -23,7 +25,7 @@ export interface CountyDef {
   mapName: string;
   archetype: CountyArchetype;
   level: CampaignLevelDef;
-  /** Layout seed: the same region and index always build the same town. */
+  /** Original district seed or the selected sibling’s independent layout seed. */
   seed: number;
 }
 
@@ -61,25 +63,38 @@ export function countyLevel(region: RegionDef, archetype: CountyArchetype): Camp
   });
 }
 
-/** The seven counties of one region; County 7 is always the capitol. */
-export function regionCounties(region: RegionDef): CountyDef[] {
-  return COUNTY_ARCHETYPES.map(archetype => ({
-    id: countyId(region.id, archetype.index),
-    regionId: region.id,
-    index: archetype.index,
-    name: countyName(region, archetype),
-    shortName: destinationFor(region.id, archetype.index)?.name ?? (archetype.id === 'capitol' ? `${region.capitol} Capitol District` : countyName(region, archetype)),
-    mapName: archetype.id === 'capitol' ? region.capitol : cityPlanFor(region.id, archetype.index)?.name ?? COUNTY_NAMES[archetype.id],
-    archetype,
-    level: countyLevel(region, archetype),
-    seed: countySeed(region.id, archetype.index),
-  }));
+const definitions = new Map<string, CountyDef>();
+
+/** A district supplies the objective. The selected place supplies its layout and plan. */
+function definition(region: RegionDef, site: Destination): CountyDef {
+  const existing = definitions.get(site.id);
+  if (existing) return existing;
+  const archetype = COUNTY_ARCHETYPES[site.index - 1]!;
+  const plan = destinationPlan(site);
+  const level = regionalLevel(campaignLevelById(archetype.levelId), {
+    landmark: regionalLandmark(region, site.index), cityPlan: plan,
+    blockExtra: site.primary ? 0 : profileFor(site).blockExtra,
+  });
+  const result = {
+    id: site.districtId, destinationId: site.id, regionId: region.id, index: site.index,
+    name: plan?.name ?? (site.primary ? countyName(region, archetype) : site.name),
+    shortName: site.name,
+    mapName: !site.primary ? site.name : archetype.id === 'capitol' ? region.capitol : plan?.name ?? COUNTY_NAMES[archetype.id],
+    archetype, level, seed: site.seed,
+  };
+  definitions.set(site.id, result);
+  return result;
 }
 
-export function countyAt(regionId: string, index: number): CountyDef | undefined {
+/** The seven original stops remain the district defaults. */
+export function regionCounties(region: RegionDef): CountyDef[] {
+  return COUNTY_ARCHETYPES.map(({index}) => definition(region, destinationFor(region.id, index)!));
+}
+
+export function countyAt(regionId: string, index: number, destinationId?: string): CountyDef | undefined {
   const region = regionById(regionId);
-  if (!region || index < 1 || index > COUNTIES_PER_REGION) return undefined;
-  return regionCounties(region)[index - 1];
+  const site = destinationFor(regionId, index, destinationId);
+  return region && site ? definition(region, site) : undefined;
 }
 
 export function allCounties(): CountyDef[] {
