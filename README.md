@@ -22,6 +22,8 @@ Separate Vite entries, not imported by the game:
 
 - `/designer/` — dev-only asset editor (`npm run designer`), a separate Vite entry the game never imports. Open any building, landmark, monument or vehicle package from the catalog as a working copy, edit it through schema forms or raw JSON, and watch it on an isolated lot drawn by the game renderer: roof and floor cutaway, damage stages, climate and season. **Test Smash** drives the dozer into the draft; **Export** writes canonical JSON, an `author-*.mjs` script and a thumbnail. Drafts are validated by the game's own package parsers and are never added to the town.
 
+Try the [terrain elevation studies](docs/terrain-elevation.md) in Sandbox. [Mount Lee](http://localhost:5173/?mode=sandbox&terrain=hollywood&seed=43179&weather=clear&season=summer&daylight=late-afternoon&traffic=normal) starts on the road below the sign. Scroll to change zoom and press **G** for the overview.
+
 Sandbox and campaign levels can be opened directly:
 
 ```

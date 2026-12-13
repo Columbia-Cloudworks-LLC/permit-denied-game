@@ -92,6 +92,20 @@ A preset uses the same link as a player. A raw multiplier instead uses the lab a
 
 The active scene also samples Pixi resource counts. Population rows include visible moving centers before occlusion, queue counts and submitted ambient groups. The diagnostic ambientPrep timer is nested in preparation. It excludes later Pixi drawing of queued effects. Compare full preparation and frame intervals across the three modes. No camera data enters driving decisions.
 
+## Terrain studies
+
+Use a production preview on the usual port. The five names use the regular game entry with a Sandbox plan link, seed 43179, normal traffic and late-afternoon light. For a fixed-step visual comparison, use the same scene, browser, controls, warmup and frame count on both builds.
+
+```sh
+npm run perf -- hollywood farmland valley urban bluff --seconds 12 --repeat 3 --out artifacts/hills
+npm run perf -- chicago manhattan vegas suburb yards --fixed 140 --capture --out artifacts/flat
+node_modules/.bin/vite-node scripts/perf/survey.ts
+```
+
+The last command times the seeded analytic function, two grid interpolation methods, normal queries, survey construction and CPU tile geometry. It also reports interpolation error, array sizes and local invalidation. Pass a local single-channel Float32 elevation TIFF as the last argument for an offline scale, grade and compression experiment. No raster is bundled. These Node timings exclude browser painting and upload.
+
+For an incremental CPU comparison in `compare-driving.mjs`, alternate the same study with and without `flattenStudy: true` in the JSON `RUNS` queue. This lab-only control clears the fitted elevations and derived caches before the timed window. Plan, density and inputs stay fixed. Relief-specific artwork, visibility and the path travelled can differ. Compare per-frame CPU medians and population as well as refresh intervals. Compare real legacy maps across two builds separately. Keep setup, restarts and dev-only event traces separate from production timing. See [terrain elevation](terrain-elevation.md) for the links and constraints.
+
 ## Direct canvas films
 
 ```sh
