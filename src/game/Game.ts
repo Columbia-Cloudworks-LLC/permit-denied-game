@@ -1224,7 +1224,7 @@ class Game {
     this.timeLeft -= dt;
     const arcade = this.arcade;
     if (arcade) {
-      this.timeLeft += arcade.step(dt);
+      this.timeLeft += arcade.step(dt, this.timeLeft <= dt);
       if (this.contract !== 'standard') this.renderer.landmarkTarget = arcade.target;
       if (!discovered && this.town.exhibit?.discovered) {
         this.audio.milestone(20);
@@ -1375,6 +1375,7 @@ class Game {
 
   private finish(death: string, won: boolean): void {
     if (this.mode === "results") return;
+    this.arcade?.flushDamage();
     if (this.campaign) this.settleOpenRun(won ? "win" : "fail");
     if (won && this.campaign) this.audio.milestone(this.campaign.victory ? 50 : 12);
     if (this.campaign?.county && this.arcade) {

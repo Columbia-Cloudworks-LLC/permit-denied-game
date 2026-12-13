@@ -280,7 +280,7 @@ export class ArcadeRun implements DamageObserver {
 
   /** Called once per fixed tick, never per render or anti-tunnelling substep.
    * Reuse the sim's active set and sample it at 20 Hz. No town-wide polling. */
-  step(dt: number): number {
+  step(dt: number, lastTick = false): number {
     if (this.job === 'big' && this.cow) {
       const p = this.cow.statue;
       const grounded = this.cow.ages[0] > 0 && p.z === 0 && p.vx === 0 && p.vy === 0;
@@ -288,13 +288,18 @@ export class ArcadeRun implements DamageObserver {
     }
     this.timer = Math.max(0, this.timer - dt);
     if (this.timer < 1e-8) this.rank = this.streak = 0;
-    if (++this.ticks % 3 || !this.changed.size) return 0;
+    if ((++this.ticks % 3 && !lastTick) || !this.changed.size) return 0;
     const before = this.structures;
-    for (const b of this.changed) this.measure(b);
-    this.changed.clear();
+    this.flushDamage();
     if (this.job !== 'overtime') return 0;
     const award = Math.min(15 * (this.structures - before), 15 * (this.overtimeGoal - 1) - this.extra);
     this.extra += award;
     return award;
+  }
+
+  /** Standard can settle between samples. Include the last impact before filing the receipt. */
+  flushDamage(): void {
+    for (const b of this.changed) this.measure(b);
+    this.changed.clear();
   }
 }

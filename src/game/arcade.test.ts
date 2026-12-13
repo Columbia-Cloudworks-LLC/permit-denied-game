@@ -187,3 +187,18 @@ it('lets the stock grain crew substitute an actual blade push for a second demol
   ticks(run);
   expect(run.ready).toBe(true);
 }, 30000);
+
+it('includes the final settled impact between samples exactly once', () => {
+  const town = createTown();
+  const run = new ArcadeRun(town);
+  const b = town.buildings[0];
+  for (const cell of b.cells) cell.state = 'gone';
+  run.changed.add(b);
+  run.step(SIM_DT);
+  expect(run.structures).toBe(0);
+  run.flushDamage();
+  const final = run.score;
+  run.flushDamage();
+  expect(run.structures).toBe(1);
+  expect(run.score).toBe(final);
+});

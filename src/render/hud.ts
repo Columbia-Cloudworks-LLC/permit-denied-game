@@ -289,7 +289,8 @@ export class Hud {
       const time = this.root.querySelector<HTMLElement>('#hud-time')!;
       if (cash.offsetWidth + time.offsetWidth + 36 > top.clientWidth) this.root.dataset.hudMode = 'text';
     }
-    if (document.documentElement.classList.contains('touch-portrait') && innerWidth < 600) {
+    if (innerWidth < 600 && this.root.dataset.hudMode === 'full') this.root.dataset.hudMode = 'compact';
+    if (innerWidth < 460) {
       this.root.dataset.hudMode = 'text';
     }
     // Landscape phones hang the meters under the readout rail (cash through clock).

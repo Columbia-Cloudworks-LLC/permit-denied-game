@@ -122,14 +122,34 @@ export function drawExhibit(e: Exhibit, emit: Emit) {
       }
     }, standing && kind==='cow' ? 'exhibit:cow:figure' : undefined);
   }
-  // A mound uses a shaded footprint and an offset sunlit cap. No sprite per kernel.
-  for (const h of e.heaps) {
+  // A few angular faces and loose kernels read as a granular slope even
+  // when the heaps overlap. Shape variation stays attached to each heap.
+  for (let i = 0; i < e.heaps.length; i++) {
+    const h = e.heaps[i];
     emit(h.x,h.y,2,depthKey(h.x,h.y,h.z),g => {
-      const q = worldToScreen(h.x,h.y,h.z), r = h.size*26;
-      g.ellipse(q.x,q.y,r,r*.53).fill(0xb77621);
-      g.ellipse(q.x,q.y-4,r*.97,r*.56).fill(0xebae32);
-      g.ellipse(q.x-3,q.y-9,r*.73,r*.38).fill(0xffd261);
-      g.ellipse(q.x+3,q.y-7,4,2).fill(cream);
+      const {x,y} = worldToScreen(h.x,h.y,h.z);
+      const r = h.size * 32, peak = x + (i % 5 - 2) * 2;
+      const top = y - r * (.45 + (i % 4) * .08);
+      const left = x - r, right = x + r, base = y + r * .35;
+      g.ellipse(x + 2, y + 2, r, r * .36).fill({color:0x684019,alpha:.35});
+      g.moveTo(left,y).lineTo(peak,top).lineTo(right,y + 2)
+        .lineTo(x + r*.56,base - 2).lineTo(x + r*.12,base + 2)
+        .lineTo(x - r*.51,base - 1).closePath().fill(0xc78a32);
+      g.moveTo(left,y).lineTo(peak,top).lineTo(x + r*.12,base + 2)
+        .lineTo(x - r*.51,base - 1).closePath().fill(0xe7b24a);
+      g.moveTo(left,y).lineTo(peak,top).lineTo(x - r*.31,base - 1)
+        .lineTo(x - r*.65,base - 4).closePath().fill(0xf7cf70);
+      for (let j=0; j<12; j++) {
+        const u = ((j*7 + i*3) % 13 - 6) / 6;
+        const v = ((j*13 + i*5) % 17) / 17;
+        g.rect(x + r*u, y + (1-Math.abs(u))*(v-.56)*r*.8, 2.3, 1.5);
+      }
+      g.fill({color:0x80501b,alpha:.58});
+      for (let j=0; j<8; j++) {
+        const u = ((j*5 + i*2) % 9 - 4) / 4;
+        g.rect(x + r*u*1.12, y + r*(.45-u*u*.26) + j%3, 2.5, 1.6);
+      }
+      g.fill(0xeec569);
     });
   }
 }
