@@ -46,7 +46,8 @@ async function deployFirstCounty(page) {
   const label = await page.locator('[data-county-label="1"] .num').boundingBox();
   await page.touchscreen.tap(label.x + label.width / 2, label.y + label.height / 2);
   assert.equal(await page.locator('.atlas-sheet [data-county-index="1"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(await go.innerText(), 'Go to Farmstead County');
+  assert.equal(await go.innerText(), 'Start engine');
+  assert.equal(await go.getAttribute('aria-label'), 'Start engine in ' + await page.locator('#county-card-title').textContent());
   await page.screenshot({ path: `${output}/atlas-sheet.png` });
   await go.tap();
 }
@@ -68,6 +69,8 @@ async function assertTouchPan(page) {
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 7 }] });
   for (let step = 1; step <= 12; step++) await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + step * 10, y, id: 7 }] });
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  // The lightweight ink layer tracks the live gesture. Let the detailed map catch up.
+  await page.waitForFunction(() => !document.querySelector('.overworld-map').style.willChange);
   const after = await view();
   const rect = await svg.boundingBox();
   const pxPerUnit = Math.min(rect.width / before[2], rect.height / before[3]);

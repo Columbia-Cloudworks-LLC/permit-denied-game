@@ -94,6 +94,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(map.x + map.width / 2 + 90, map.y + map.height / 2 + 40, { steps: 6 });
   await page.mouse.up();
+  await page.waitForFunction(() => !document.querySelector('.overworld-map').style.willChange);
   assert.notEqual(await page.locator('.overworld-map').getAttribute('viewBox'), before, 'Zoom and drag move the view');
   assert.equal(await page.locator('[data-region-id][aria-pressed=true]').count(), 0, 'Dragging must not select');
   await page.locator('[data-zoom=reset]').first().click();
@@ -101,6 +102,7 @@ try {
   // Small states are clickable once zoomed in.
   await page.locator('.atlas-macro .atlas-viewport').hover({ position: { x: map.width * 0.73, y: map.height * 0.62 } });
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -240);
+  await page.waitForFunction(() => !document.querySelector('.overworld-map').style.willChange);
   await page.locator('[data-region-id="US-RI"]').click();
   assert.equal(await go.innerText(), 'Go to Rhode Island');
   assert.equal(await page.locator('[data-atlas-bar=macro] [data-county-slot]').count(), 7);
@@ -134,7 +136,8 @@ try {
   await pickCounty(7);
   assert.equal(await go.isDisabled(), true, 'Capitol stays locked until Counties 1-6 clear');
   await pickCounty(2);
-  assert.match(await go.innerText(), /^Go to [A-Za-z ]+ County$/, 'The CTA uses the concise county name');
+  assert.equal(await go.innerText(), 'Start engine');
+  assert.equal(await go.getAttribute('aria-label'), 'Start engine in ' + await page.locator('#county-card-title').textContent());
   const traffic = page.locator('#county-traffic');
   assert.equal(await traffic.count(), 0);
   await page.locator('.atlas-sheet [data-pick=mode][data-value=sandbox]').click();
