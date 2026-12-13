@@ -547,7 +547,11 @@ class Game {
     const params = this.labParams;
     if (!site) this.contract = 'standard';
     if (site && params && !this.replayRun && !this.arcade && Object.hasOwn(JOB_NAMES, params.get('contract') ?? '')) {
-      this.contract = params.get('contract') as JobKind;
+      // Validate lab links before refitting any lot. An unsupported preset must
+      // leave Standard geometry, spawn and landmarks untouched.
+      const preview = new ArcadeRun(this.town, 'standard', site);
+      const requested = params.get('contract') as JobKind;
+      this.contract = preview.available.includes(requested) ? requested : 'standard';
     }
     if (site && this.contract !== 'standard') this.overworld?.installExhibit(this.town, site, this.contract);
     if (study) {
@@ -1171,6 +1175,8 @@ class Game {
     };
 
     const beforeHeat = this.dozer.heat, beforeTrack = this.dozer.track;
+    const tier = this.arcade?.multiplier ?? 1;
+    const discovered = this.town.exhibit?.discovered;
     const wrecksBefore = rig && kit ? this.wreckCount() : 0, cruisersBefore = this.wreckCount(true);
     // Anti-tunneling: a step that would carry the hull more than 0.45 of a cell is split, so the
     // blade sweep never skips a thin wall at Drivetrain or rocket speed.
@@ -1218,10 +1224,12 @@ class Game {
     this.timeLeft -= dt;
     const arcade = this.arcade;
     if (arcade) {
-      const tier = arcade.multiplier;
       this.timeLeft += arcade.step(dt);
       if (this.contract !== 'standard') this.renderer.landmarkTarget = arcade.target;
-      if (arcade.multiplier > tier && this.elapsed >= this.chimeAt) {
+      if (!discovered && this.town.exhibit?.discovered) {
+        this.audio.milestone(20);
+        this.chimeAt = this.elapsed + .45;
+      } else if (arcade.multiplier > tier && this.elapsed >= this.chimeAt) {
         this.audio.milestone(arcade.multiplier);
         this.chimeAt = this.elapsed + .45;
       }

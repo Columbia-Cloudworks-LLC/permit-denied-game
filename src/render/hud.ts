@@ -662,7 +662,10 @@ export class Hud {
     this.lastWon = s.won;
     this.panel.innerHTML = overlayPanelHtml(s);
     const order = this.panel.querySelector<HTMLSelectElement>('#work-order');
-    if (order) order.onchange = () => this.onContract?.(order.value as JobKind);
+    if (order && s.campaign?.contract) {
+      order.value = s.campaign.contract.selected;
+      order.onchange = () => this.onContract?.(order.value as JobKind);
+    }
     if (choice && order) order.focus();
     else this.panel.focus();
     if (s.overlay === "results" && this.report && s.won) {
