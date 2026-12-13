@@ -23,6 +23,8 @@ export async function staticDeploymentFiles(directory) {
       { src: '/manifest.webmanifest', headers: { 'cache-control': 'no-cache', 'content-type': 'application/manifest+json' }, continue: true },
       { handle: 'filesystem' },
       { src: '/designer/(.*)', status: 404 },
+      // The postcard cache must never store the HTML shell as a successful image.
+      { src: '/atlas/(.*)', status: 404 },
       { src: '/(.*)', dest: '/index.html' },
     ],
   })).toString('base64'), encoding: 'base64' }];

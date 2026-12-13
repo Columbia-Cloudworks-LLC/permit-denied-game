@@ -70,3 +70,20 @@ it('clears every county and persists the empty record', () => {
   expect(progress.isUnlocked('challenge', 'US-IL', 7)).toBe(false);
   expect(new CountyProgress(store).clearedCount('US-IL')).toBe(0);
 });
+
+it('merges historical district saves after a temporarily unreadable first visit', () => {
+  let blocked = true;
+  let saved = JSON.stringify({ cleared: ['US-IL#6'] });
+  const store = {
+    getItem() { if (blocked) throw Error(); return saved; },
+    setItem(_key: string, next: string) { saved = next; },
+  };
+  const page = new CountyProgress(store);
+  page.markCleared('US-IL', 2);
+  expect(JSON.parse(saved).cleared).toEqual(['US-IL#6']);
+  blocked = false;
+  page.markCleared('US-IL', 1);
+  const next = new CountyProgress(store);
+  expect(next.visited('gn-4887398')).toBe(true);
+  expect(next.clearedCount('US-IL')).toBe(3);
+});

@@ -22,6 +22,9 @@ test('packages static output byte-for-byte in Build Output API format', async ()
     assert.equal(config.routes.find(r => r.src === '/privacy/?').dest, '/privacy/index.html');
     assert.equal(config.routes.find(r => r.src === '/terms/?').dest, '/terms/index.html');
     assert.equal(config.routes[1].headers['referrer-policy'], 'no-referrer');
+    const atlas = config.routes.findIndex(route => route.src === '/atlas/(.*)');
+    assert.ok(atlas > config.routes.findIndex(route => route.handle === 'filesystem'));
+    assert.equal(config.routes[atlas].status, 404);
     assert.equal(config.routes.at(-1).dest, '/index.html');
   } finally { await rm(root, { recursive: true, force: true }); }
 });
