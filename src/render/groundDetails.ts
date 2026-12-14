@@ -24,6 +24,8 @@ export class GroundDetails {
   private roads: RoadRun[] = [];
   private mesh?: RoadMeshQuad[];
   private length = 0;
+  private deckShade?: Graphics;
+  private closures?: number;
   private drives = new Map<string, Town["lots"][number]>();
 
   clear() {
@@ -31,6 +33,8 @@ export class GroundDetails {
     this.fields.length = this.roads.length = 0;
     this.drives.clear();
     this.mesh = undefined;
+    this.deckShade = undefined;
+    this.closures = undefined;
   }
 
   update({ town, view, condition }: RenderFrame, reset: boolean) {
@@ -55,7 +59,7 @@ export class GroundDetails {
       if (view.roads) {
         if (town.network.grade) this.prepareStreets(this.root.addChild(new Graphics()), town);
         this.buildRoads(town);
-        if (town.network.grade) pedestrianCrossings(this.root.addChild(new Graphics()), town);
+        if (town.network.grade && !town.streetPaint) pedestrianCrossings(this.root.addChild(new Graphics()), town);
         if (town.placeGround) town.placeGround(this.root.addChild(new Graphics()), town);
       }
       if (view.terrain) {
@@ -65,6 +69,13 @@ export class GroundDetails {
           drawResidentialEntry(entries, lot, condition === "snow");
         }
       }
+      if (view.roads && town.streetPaint) town.streetPaint(this.root.addChild(new Graphics()), town);
+    }
+    const closures = town.network.interchange?.drive.closures;
+    if (view.roads && town.deckShadows && closures !== this.closures) {
+      this.deckShade ??= this.root.addChild(new Graphics());
+      town.deckShadows(this.deckShade.clear(), town);
+      this.closures = closures;
     }
     this.mesh = mesh;
     this.length = mesh.length;
@@ -126,6 +137,7 @@ export class GroundDetails {
   private prepareStreets(g: Graphics, town: Town) {
     if (town.network.grade!.trail) serviceTrack(g, town.network.grade!.trail);
     footways(g, town);
+    if (town.streetPaint) return;
     // Join curved ribbon ends below the detailed wearing course. The old
     // inscribed octagon at crossings left the four corners unpaved.
     for (const s of town.network.segments) {
@@ -148,7 +160,7 @@ export class GroundDetails {
   private paint(run: RoadRun, town: Town) {
     const g = run.graphics.clear();
     this.roadQuadsRebuilt += run.quads.length;
-    if (town.network.grade && !run.cuttable) {
+    if (town.network.grade && !run.cuttable && !town.streetPaint) {
       for (const q of run.quads) {
         if (q.kind === "pavement" && q.poly?.length === 8 && !q.drivewayId) {
           drawGroundPoly(g, q.x - q.w/2, q.y - q.d/2, q.w, q.d, q.color);
@@ -156,6 +168,7 @@ export class GroundDetails {
       }
     }
     for (const q of run.quads) {
+      if (town.streetPaint && !q.drivewayId) continue;
       const lot = q.drivewayId && this.drives.get(q.drivewayId);
       if (lot) {
         drawResidentialDrive(g, q, lot, town);

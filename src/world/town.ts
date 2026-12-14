@@ -76,8 +76,12 @@ export interface Town {
   placeDecor?: (town: Town, dozer: { x: number; y: number }, clock: number) => import('../render/cityDecor').DecorPiece[];
   /** Lazy plan's fixed, ground-conforming built landscape. No destructible parts here. */
   placeGround?: (g: import("pixi.js").Graphics, town: Town) => void;
+  perimeter?: import('./cityPlan').CityPlan['perimeter'];
   authoredRelief?: boolean;
   pavedWalks?: boolean;
+  /** Continuous public street finish, above the lot aprons on fixed city plans. */
+  streetPaint?: (g: import("pixi.js").Graphics, town: Town) => void;
+  deckShadows?: (g: import("pixi.js").Graphics, town: Town) => void;
   exhibit?: import("./exhibit").Exhibit;
   yard?: TestYard;
   /** Present only on the Home Yard. */
@@ -223,13 +227,16 @@ function createTownLayout(options: TownOptions = {}): Town {
   layout.props.push(...roadBridgeProps(roadBridges));
   const planGimmicks = layout.cityDecor ? buildPlanGimmicks(layout.cityDecor, layout.buildings) : [];
   layout.props.push(...(layout.cityDecor?.props ?? []).map(standPlanProp), ...planGimmickProps(planGimmicks));
-  const pileW = layout.maxX - layout.minX + 4;
-  const pileD = layout.maxY - layout.minY + 4;
+  const perimeter = regional?.cityPlan?.perimeter;
+  const pad = perimeter ? 0 : 2;
+  const pileW = layout.maxX - layout.minX + 2 * pad;
+  const pileD = layout.maxY - layout.minY + 2 * pad;
   return {
     ...layout,
     rubble: [],
     marks: [],
-    pile: new PileField(layout.minX - 2, layout.minY - 2, pileW, pileD),
+    perimeter,
+    pile: new PileField(layout.minX - pad, layout.minY - pad, pileW, pileD),
     vehicles: [...placeRailCars(layout.cityDecor?.rails ?? []), ...placeFerries(layout.cityDecor?.ferries ?? [])],
     ...(monorails.length ? { monorails } : {}),
     ...(roadBridges.length ? { roadBridges } : {}),

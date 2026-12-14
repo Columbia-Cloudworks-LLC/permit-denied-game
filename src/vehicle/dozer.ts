@@ -1,7 +1,19 @@
 import { DOZER } from "../game/constants";
 import { approach, clamp, circleAabb, len } from "../game/math";
 
+/** Ballistic motion belongs to the simulation. Angle is a rigid pitch around the track axle. */
+export interface FreewayFall {
+  source: string;
+  start: number;
+  elapsed: number;
+  vz: number;
+  spin: number;
+  angle: number;
+  duration: number;
+}
+
 export interface Dozer {
+  fall?: FreewayFall;
   /** One-step movement origin, consumed by world-space terrain constraints. */
   motionStartX?: number;
   motionStartY?: number;
@@ -23,6 +35,8 @@ export interface Dozer {
   /** Absolute terrain contact and longitudinal grade on relief maps only. */
   elev?: number;
   gradePitch?: number;
+  deckId?: string;
+  layer?: number;
   /** Presentation only: radians of nose-down chassis pitch; negative squats the rear. */
   pitch: number;
   pitchVel: number;
@@ -131,6 +145,20 @@ export function stepDozer(d: Dozer, input: DriveInput, dt: number): void {
   d.throttle = input.throttle;
   d.motionStartX = d.x;
   d.motionStartY = d.y;
+  if (d.fall) {
+    // No grip, engine thrust or steering in midair. Vertical contact is resolved
+    // by the interchange, which knows which pavement still exists underneath.
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    d.yaw = 0;
+    d.bladeLanded = false;
+    d.pushT = Math.max(0, d.pushT - dt);
+    d.pushCd = Math.max(0, d.pushCd - dt);
+    d.heat = Math.max(0, d.heat - DOZER.heatCool * dt);
+    d.track = Math.max(0, d.track - DOZER.trackCool * dt);
+    d.lastImpact = Math.max(0, d.lastImpact - dt);
+    return;
+  }
   stepPush(d, input, dt);
 
   const f = dozerForward(d);
@@ -273,6 +301,11 @@ export function resolveCircleSolid(
   const hit = circleAabb(d.x, d.y, DOZER.radius, x, y, w, dep);
   if (!hit.hit) return 0;
   return applyDozerImpulse(d, hit.nx, hit.ny, hit.depth, bounce);
+}
+
+/** Swept outer blade corner. A pivot at the stop must also keep the wide blade inside. */
+export function bladeClearance(d: Dozer): number {
+  return Math.hypot(DOZER.bladeReach + DOZER.bladeDepth, DOZER.bladeHalf * (d.bladeWidthMul ?? 1));
 }
 
 export function clampDozer(d: Dozer, minX: number, minY: number, maxX: number, maxY: number): void {

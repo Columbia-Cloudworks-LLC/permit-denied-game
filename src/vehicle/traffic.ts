@@ -1,3 +1,4 @@
+import { distanceInside, keepInside } from '../world/survey';
 import { seatOnTerrain } from '../world/elevation';
 import { AUTHORITY_UNITS, PIN_WEDGE, RUN_SECONDS, RUN_SPEED, STALL_TRACK, WEDGE_MAX } from '../game/authority';
 import { DOZER, POLICE_CRUISE } from '../game/constants';
@@ -72,6 +73,7 @@ export interface TrafficState {
   sampleGrid: SpatialHash<RoadSample>;
   pileRevision: number;
   roadsRevision: number;
+  deckClosures?: number;
   searchTick: number;
   tick: number;
   /** Optional developer observer. Never retain per-tick traces in a live town. */
@@ -247,7 +249,9 @@ export function lanePoints(network: RoadNetwork, laneId: string): { x: number; y
     for (let i = 0; i <= count; i++) {
       const t = lane.dir === 1 ? i / count : 1 - i / count;
       const p = samplePolyline(seg.points, t);
-      pts.push(offsetPoint(p.x, p.y, p.heading, lane.offset));
+      const point = offsetPoint(p.x, p.y, p.heading, lane.offset);
+      if (network.survey) keepInside(network.survey, point);
+      pts.push(point);
     }
   }
   cache.set(laneId, pts);
@@ -558,8 +562,15 @@ function trip(network: RoadNetwork, state: TrafficState, lane: string): string[]
 function placeOnLane(town: Town, state: TrafficState, id: string, role: TrafficRole, laneId: string, at: number): VehicleState | null {
   const pts = lanePoints(town.network, laneId);
   if (pts.length < 3) return null;
-  const i = clamp(at, 0, pts.length - 2), p = pts[i]!, q = pts[i + 1]!;
-  const radius = vehicleDefinition(id).length * 0.5;
+  const def = vehicleDefinition(id), radius = def.length * 0.5;
+  let i = clamp(at, 0, pts.length - 2);
+  if (town.perimeter) {
+    // Admit a bus only once its tail has cleared the painted continuation.
+    const clearance = Math.hypot(radius, def.width * .5);
+    while (i < pts.length - 1 && distanceInside(town, pts[i]!) < clearance) i++;
+    if (i === pts.length - 1) return null;
+  }
+  const p = pts[i]!, q = pts[i + 1]!;
   if (!spotClear(town, p.x, p.y, Math.max(4.6, radius + 2.8), true)
       || state.barriers.some(o => !o.prop?.broken && boxDistance(o, p.x, p.y) < 0.8)) return null;
   const route = role === 'civilian' ? trip(town.network, state, laneId) : undefined;
@@ -594,7 +605,8 @@ function placeOnLane(town: Town, state: TrafficState, id: string, role: TrafficR
     // Flankers split left, right and rear by turns, so a pack closes a box instead of queueing at the blade.
     if (unitOf(v).flanks) a.flank = FLANKS[v.id % FLANKS.length]!;
   }
-  if (town.network.grade && !v.layer) seatOnTerrain(town.network.grade, v);
+  if (town.network.grade && !town.network.interchange?.ride(v, lane.segmentId) && !v.layer)
+    seatOnTerrain(town.network.grade, v);
   town.vehicles.push(v);
   if (route) {
     if (id !== 'bus' && state.rng.chance(0.4)) a.paint = state.rng.pick(FINISHES);
@@ -631,8 +643,15 @@ function seedTraffic(town: Town, state: TrafficState): void {
   // Reserve storage for turning and through movements. Only count usable public roads.
   const space = lanes.reduce((n, l) => n + Math.max(0, lanePoints(town.network, l.id).length - 5), 0);
   const want = Math.min(Math.round(state.config.civilians * 0.6), Math.floor(space / 6));
+  // Long freeway decks have far fewer graph nodes per mile than the grid.
+  // Distribute some of the same civilian fleet along those longer journeys.
+  const express = town.network.interchange ? lanes.filter(l => {
+    const s = indexNetwork(town.network).segmentById.get(l.segmentId)!;
+    return s.layer && (s.width > 5 || s.layer > 1);
+  }) : [];
   for (let tries = 0; tries < want * 6 && civilians(town) < want && lanes.length; tries++) {
-    const lane = state.rng.pick(lanes), pts = lanePoints(town.network, lane.id);
+    const pool = express.length && tries < Math.ceil(want * .23) ? express : lanes;
+    const lane = state.rng.pick(pool), pts = lanePoints(town.network, lane.id);
     const at = state.rng.int(3, pts.length - 4), p = pts[at]!;
     if (Math.hypot(p.x - town.spawnX, p.y - town.spawnY) < 14) continue;
     placeOnLane(town, state, pickCivilian(state), 'civilian', lane.id, at);
@@ -707,7 +726,7 @@ function segmentHitsBox(x0: number, y0: number, x1: number, y1: number, box: { x
 // ---------------------------------------------------------------- driving
 
 interface RoadSample extends Point { lane: string; revision: number; height: number }
-interface Obstacle { prop?: Town['props'][number]; x: number; y: number; heading: number; hl: number; hw: number; vx: number; vy: number; speed: number; key: string; agent?: TrafficAgent; dozer?: boolean }
+interface Obstacle { z?: number; deck?: string; prop?: Town['props'][number]; x: number; y: number; heading: number; hl: number; hw: number; vx: number; vy: number; speed: number; key: string; agent?: TrafficAgent; dozer?: boolean }
 
 interface Obstacles {
   all: Obstacle[];
@@ -723,12 +742,12 @@ function obstacles(town: Town, dozer: Dozer, state: TrafficState): Obstacles {
   const out: Obstacle[] = town.vehicles.map(v => {
     if (v.status === 'operational') live.add(v.id);
     const d = vehicleDefinition(v.definitionId);
-    return { x: v.x, y: v.y, heading: v.heading, hl: d.length * v.scale * 0.5, hw: d.width * v.scale * 0.5, vx: v.vx, vy: v.vy, speed: Math.hypot(v.vx, v.vy), key: `v${v.id}`, agent: v.traffic && v.status === 'operational' && !v.traffic.braced ? v.traffic : undefined };
+    return { x: v.x, y: v.y, z: v.elev, deck: v.deckId, heading: v.heading, hl: d.length * v.scale * 0.5, hw: d.width * v.scale * 0.5, vx: v.vx, vy: v.vy, speed: Math.hypot(v.vx, v.vy), key: `v${v.id}`, agent: v.traffic && v.status === 'operational' && !v.traffic.braced ? v.traffic : undefined };
   });
   // The dozer's box runs from its tail to the blade edge and is as wide as the blade.
   const front = DOZER.bladeReach + DOZER.bladeDepth, mid = (front - DOZER.length * 0.5) * 0.5;
   const bx = dozer.x + Math.cos(dozer.heading) * mid, by = dozer.y + Math.sin(dozer.heading) * mid;
-  const body = { heading: dozer.heading, hl: (front + DOZER.length * 0.5) * 0.5, hw: DOZER.bladeHalf * (dozer.bladeWidthMul ?? 1) + 0.15, vx: dozer.vx, vy: dozer.vy, speed: dozerSpeed(dozer), key: 'dozer', dozer: true };
+  const body = { z: dozer.elev, deck: dozer.deckId, heading: dozer.heading, hl: (front + DOZER.length * 0.5) * 0.5, hw: DOZER.bladeHalf * (dozer.bladeWidthMul ?? 1) + 0.15, vx: dozer.vx, vy: dozer.vy, speed: dozerSpeed(dozer), key: 'dozer', dozer: true };
   const blade = { x: bx, y: by, ...body };
   out.push(blade);
   // A dozer on the move also blocks the spot it is about to reach.
@@ -755,6 +774,7 @@ function nearbyObstacles(obs: Obstacles, v: VehicleState, radius: number, skip: 
   const n = grid ? indices.length : all.length;
   for (let i = 0; i < n; i++) {
     const o = all[grid ? indices[i]! : i]!, dx = o.x - v.x, dy = o.y - v.y;
+    if ((v.deckId || o.deck) && v.deckId !== o.deck && Math.abs((o.z ?? o.prop?.elev ?? 0) - v.elev) > 1.5) continue;
     if (Math.abs(dx) < radius && Math.abs(dy) < radius && o.key !== self && o.key !== skip && dx * dx + dy * dy < radius * radius) near.push(o);
   }
   return near;
@@ -1528,6 +1548,7 @@ function refreshBlocked(town: Town, state: TrafficState, dozer?: Dozer): void {
   state.closed.clear();
   state.barriers.length = 0;
   state.roadsRevision = town.featureRevision;
+  state.deckClosures = town.network.interchange?.drive.closures;
   const near: RoadSample[] = [];
   function mark(o: Obstacle, permanent = false): boolean {
     let relevant = false;
@@ -1541,6 +1562,18 @@ function refreshBlocked(town: Town, state: TrafficState, dozer?: Dozer): void {
       if (permanent) state.closed.add(p.lane);
     }
     return relevant;
+  }
+  // Close only the two directed lanes owned by each failed segment. A
+  // spatial lane query here would also shut the street running underneath.
+  if (state.deckClosures) for (const p of town.network.interchange!.piers) {
+    if (p.age === undefined) continue;
+    const s = indexNetwork(town.network).segmentById.get(p.segmentId)!;
+    for (const lane of s.laneIds) {
+      state.closed.add(lane);
+      state.laneBlocked.add(lane);
+    }
+    state.barriers.push({ key: 'deck:' + s.id + ':' + p.first, x: p.x, y: p.y, heading: p.heading,
+      z: p.top + .5, deck: s.id, hl: 3.1, hw: s.width / 2, vx: 0, vy: 0, speed: 0 });
   }
   const barrier = (key: string, x: number, y: number, hl: number, hw: number, heading = 0): Obstacle =>
     ({ key, x, y, hl, hw, heading, vx: 0, vy: 0, speed: 0 });
@@ -1621,7 +1654,7 @@ export function stepTraffic(town: Town, dozer: Dozer, dt: number): void {
   state.blockT -= dt;
   state.tick++;
   state.stats.waiting = 0;
-  if (state.blockT <= 0 || state.roadsRevision !== town.featureRevision || (state.tick % 9 === 0 && state.pileRevision !== town.pile.revision)) {
+  if (state.blockT <= 0 || state.roadsRevision !== town.featureRevision || state.deckClosures !== town.network.interchange?.drive.closures || (state.tick % 9 === 0 && state.pileRevision !== town.pile.revision)) {
     state.blockT = 0.5;
     refreshBlocked(town, state, dozer);
   }

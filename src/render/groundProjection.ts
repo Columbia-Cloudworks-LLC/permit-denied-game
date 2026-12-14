@@ -16,9 +16,9 @@ export const currentGround = () => receiver;
 let tangent: ((x: number, y: number) => number) | undefined;
 
 /** A single contact plane keeps the track assembly rigid when cresting a bank. */
-export function onTracks(field: Relief, d: { x: number; y: number; heading: number }, paint: () => void) {
-  const { pitch, roll } = contactPlane(field, d.x, d.y, d.heading);
-  const c = Math.cos(d.heading), s = Math.sin(d.heading), z = heightAt(field, d.x, d.y);
+export function onTracks(field: Relief, d: { x: number; y: number; heading: number; elev?: number; deckId?: string; gradePitch?: number }, paint: () => void) {
+  const { pitch, roll } = d.deckId ? { pitch: d.gradePitch ?? 0, roll: 0 } : contactPlane(field, d.x, d.y, d.heading);
+  const c = Math.cos(d.heading), s = Math.sin(d.heading), z = d.deckId ? d.elev! : heightAt(field, d.x, d.y);
   const previous = tangent;
   tangent = (x, y) => z + (x - d.x) * (c * pitch - s * roll) + (y - d.y) * (s * pitch + c * roll);
   try { onGround(field, paint); }
@@ -54,6 +54,11 @@ function clipped(points: readonly Point[], f: Relief) {
 /** Split outlines at a subcell cadence, including long lot boundaries and cut road shoulders. */
 export function drape(points: readonly Point[], offset = 0): number[] {
   if (receiver && !tangent) points = clipped(points, receiver);
+  return drapeUnclipped(points, offset);
+}
+
+/** Visual continuations can cross the survey line. Height still clamps to the edge. */
+export function drapeUnclipped(points: readonly Point[], offset = 0): number[] {
   let a = points[points.length - 1];
   const result: number[] = [];
   for (const b of points) {

@@ -6,6 +6,7 @@ import { countyAt, countyEnvironment } from './counties';
 import { CITY_PLANS } from './cityPlans';
 import { CITY_SITES } from './cityPlanSites';
 import { biomeById } from './biomes';
+import { indexNetwork } from './roads';
 import { worldToScreen } from './iso';
 import { heightAt, pickTerrain } from './elevation';
 import { fountainJetShare, canopyBays, railChunks } from '../render/cityDecor';
@@ -51,7 +52,7 @@ describe.each(Object.keys(CITY_PLANS))('city plan %s', regionId => {
   const { town, county, plan } = buildCity(regionId);
 
   const elevation = (x: number, y: number) => heightAt(town.network.grade!, x, y);
-  it('shares one pickable survey between buildings, roads, props and the renderer', () => {
+  it('picks the graded survey and independent road decks at their rendered heights', () => {
     const f = town.network.grade!;
     expect(f).toBe(town.terrain);
     let rise = 0, pad = 0, roots = 0;
@@ -67,8 +68,18 @@ describe.each(Object.keys(CITY_PLANS))('city plan %s', regionId => {
     expect(roots).toBeLessThan(1e-5);
     for (const n of town.network.nodes) {
       if (n.x<1 || n.y<1 || n.x>=plan.width-1 || n.y>=plan.depth-1) continue;
-      const at = worldToScreen(n.x, n.y, n.elev);
-      expect(pickTerrain(f, at.x, at.y)?.z).toBeCloseTo(n.elev, 4);
+      const layers = new Set(n.segmentIds.map(id => indexNetwork(town.network).segmentById.get(id)!.layer));
+      const ground = elevation(n.x,n.y);
+      if (layers.has(0) || !layers.size) expect(n.elev).toBeCloseTo(ground, 4);
+      const at = worldToScreen(n.x, n.y, ground);
+      expect(pickTerrain(f, at.x, at.y)?.z).toBeCloseTo(ground, 4);
+      for (const layer of layers) if (layer > 0) {
+        const deck = worldToScreen(n.x, n.y, n.elev);
+        const hit = town.network.interchange!.pick(deck.x,deck.y,layer)!;
+        expect(hit.z).toBeCloseTo(n.elev,4);
+        expect(hit.x).toBeCloseTo(n.x,4);
+        expect(hit.y).toBeCloseTo(n.y,4);
+      }
     }
   });
 

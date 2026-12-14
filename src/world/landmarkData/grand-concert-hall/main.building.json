@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "grand-concert-hall",
+  "label": "WALT DISNEY CONCERT HALL",
+  "w": 11,
+  "d": 9,
+  "floors": 5,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 11650513,
+  "features": {"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark","theater"],"form":["folded"],"style":["modernist"]},
+  "campaign": {"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "sections": [
+    {"id":"foyer","role":"foyer","x":0,"y":0,"w":11,"d":9,"floor":0,"floors":1,"layout":"floor.layout.json"},
+    {"id":"auditorium","role":"auditorium","x":1,"y":1,"w":8,"d":7,"floor":1,"floors":3,"layout":"floor.layout.json"},
+    {"id":"east","role":"east","x":9,"y":2,"w":2,"d":5,"floor":1,"floors":2,"layout":"floor.layout.json"},
+    {"id":"south","role":"south","x":3,"y":8,"w":4,"d":1,"floor":1,"floors":2,"layout":"floor.layout.json"},
+    {"id":"fly","role":"fly","x":3,"y":2,"w":5,"d":4,"floor":4,"floors":1,"layout":"floor.layout.json"}
+  ],
+  "facadeDetails": [{"id":"name","kind":"signboard","floor":0,"gx":0,"gy":8,"side":"south","width":3,"text":"CONCERT"}]
+}

@@ -174,6 +174,14 @@ export class AudioBus {
     this.ambientGain.gain.setTargetAtTime(gain, now, 0.3);
   }
 
+  /** Both tracks hit together, followed by the low chassis resonance and short steel rattle. */
+  trackSlam(mag: number): void {
+    this.blip(49, .38, .12 + mag * .075, "sine");
+    this.blip(94, .106, mag * .068, "triangle");
+    this.noiseBurst(.18, .14 + mag * .05, 255);
+    this.noiseBurst(.072, mag * .045, 1420);
+  }
+
   impact(mag: number): void {
     this.blip(80, 0.09, mag * 0.18, "square");
     this.noiseBurst(0.08, mag * 0.2, 400);

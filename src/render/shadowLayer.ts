@@ -133,9 +133,9 @@ export class ShadowLayer {
   }
 
   player(d: Dozer): void {
-    const version = [d.x, d.y, d.heading, d.bladeDown].join(":");
+    const version = [d.x, d.y, d.heading, d.bladeDown, d.fall && d.elev].join(":");
     this.silhouettes.push({ key: "player", version, run: g => dozerShade(g, d) });
-    this.contacts.push({ key: "player", version, run: g => dozerContact(g, d) });
+    if (!d.fall) this.contacts.push({ key: "player", version, run: g => dozerContact(g, d) });
   }
 
   batch(key: string, version: string | number | undefined, run: (g: Graphics) => void): void {

@@ -1,5 +1,5 @@
 import { damageObservers, strikeNeighbour } from './demolition';
-import { stepVehicleWorld, migrateVehicles } from '../vehicle/world';
+import { stepVehicleWorld, migrateVehicles, boxContact, crushUnderTracks } from '../vehicle/world';
 import { applyCoreImpact } from './coreImpact';
 import { applyMonumentCrush, applyMonumentImpact, applyMonumentRoll } from './monumentImpact';
 import { applyRailHits } from './railImpact';
@@ -25,7 +25,7 @@ import {
 import { applyFixtureDamage, fixtureSolid, fixtureWorldBox, interiorFloorCoverage, type FixtureFrag } from "../structure/interior";
 import { cellPresent, cellWorldBox, type BirdFlush, type Building, type Cell, type InteriorFixture, type Prop, type WorldEvent } from "../structure/types";
 import { MATERIALS, type Material } from "../structure/materials";
-import { bladePoints, clampDozer, dozerForward, dozerSpeed, resolveCircleSolid, resolveRoundSolid, type Dozer } from "../vehicle/dozer";
+import { bladeClearance, bladePoints, clampDozer, dozerForward, dozerSpeed, resolveCircleSolid, resolveRoundSolid, type Dozer } from "../vehicle/dozer";
 import { stepRoadVehicle } from "../vehicle/roadVehicle";
 import { settleTraffic, stepTraffic } from "../vehicle/traffic";
 import { stepAuthority } from './authority';
@@ -229,12 +229,13 @@ export function stepWorld(
   let cash = 0;
 
   const relief = town.network.grade;
+  let landing = 0;
   if (relief) {
     // Slide along an uncut scarp. Reverse motion and the graded roads stay available.
     const x = dozer.motionStartX ?? dozer.x, y = dozer.motionStartY ?? dozer.y;
     const { dx, dy } = gradient(relief, x, y, .55);
     const square = dx * dx + dy * dy;
-    if (square > 1.1) {
+    if (!dozer.deckId && !dozer.fall && square > 1.1) {
       const gain = ((dozer.x - x) * dx + (dozer.y - y) * dy) / square;
       if (gain > 0) {
         dozer.x -= dx * gain;
@@ -244,9 +245,11 @@ export function stepWorld(
         dozer.vy -= dy * climb;
       }
     }
-    dozer.elev = heightAt(relief, dozer.x, dozer.y);
+    const stack = town.network.interchange;
+    if (stack) landing = stack.step({ d: dozer, dt, fx: particles, events });
+    else dozer.elev = heightAt(relief, dozer.x, dozer.y);
   }
-  resistCorePile(town, dozer, dt);
+  if (!dozer.fall && !dozer.deckId) resistCorePile(town, dozer, dt);
 
   migrateVehicles(town);
   if (town.authority?.propsAdded) {
@@ -264,8 +267,11 @@ export function stepWorld(
   const contact = prepareContact(town, dozer, particles, events, bladeMul, dt);
   const pts = bladePoints(dozer);
 
-  for (const ref of nearby) cash += bodyContact(contact, ref);
-  for (const pt of pts) cash = bladePointContacts(world, contact, pt, cash);
+  if (landing) cash += landOnSolids(contact, nearby, landing);
+  else if (!dozer.fall) {
+    for (const ref of nearby) cash += bodyContact(contact, ref);
+    for (const pt of pts) cash = bladePointContacts(world, contact, pt, cash);
+  }
   cash = clearDestroyedProps(contact, birds, cash);
   cash += stepHazards(town, dozer, particles, events, dt);
 
@@ -274,7 +280,7 @@ export function stepWorld(
   cash = settleStructures(world, town, dozer, particles, events, dt, structStats, cash);
 
   if (retireStructures(town, dozer, dt) > 0) world.buildingHash = undefined;
-  roughenOverCollapsedSite(town, dozer, dt);
+  if (!dozer.fall && !dozer.deckId) roughenOverCollapsedSite(town, dozer, dt);
 
   const debris = stepDebris(town, dozer, particles, events, engineMul, dt);
 
@@ -291,15 +297,15 @@ export function stepWorld(
     cash += pieces.cash;
     if (pieces.added) invalidateWorldCollision();
   }
-  applyGroundDrag(town, dozer, dt);
+  if (!dozer.fall && !dozer.deckId) applyGroundDrag(town, dozer, dt);
   stepTrees(town, dt, particles, events);
   if (town.yardBreaks?.length) stepYardBreaks(town, particles, dt);
   settleTraffic(town, dozer, events, dt);
   shrugOffDrag(dozer, fwd.x, fwd.y, alongBefore, contact.solid || !!town.traffic?.stalled);
 
   clampDozer(dozer, town.minX + 0.8, town.minY + 0.8, town.maxX - 0.8, town.maxY - 0.8);
-  if (town.surface || town.features.length) cash = dozerOnTerrain(town, dozer, particles, events, dt, cash);
-  emitDozerCues(town, dozer, particles, events, dt);
+  if (!dozer.fall && (town.surface || town.features.length)) cash = dozerOnTerrain(town, dozer, particles, events, dt, cash);
+  if (!dozer.fall && !landing && !dozer.deckId) emitDozerCues(town, dozer, particles, events, dt);
   particles.step(dt);
   depositSettledParticles(town, particles);
 
@@ -428,6 +434,28 @@ function shrugOffDrag(dozer: Dozer, fx: number, fy: number, alongBefore: number,
   if (lost <= 0) return;
   dozer.vx += fx * lost * cut;
   dozer.vy += fy * lost * cut;
+}
+
+/** Sweep the oriented tread print once, before normal contacts could push the
+ * machine off the object. Only the receiving floor takes the downward blow. */
+function landOnSolids(c: DozerContact, nearby: SolidRef[], speed: number): number {
+  const { town, dozer: d, particles, events } = c;
+  const tracks = { x: d.x, y: d.y, w: DOZER.length, d: DOZER.width + .12, heading: d.heading, z: d.elev! - .34, h: .82 };
+  crushUnderTracks(town, tracks, speed);
+  let cash = 0;
+  for (const ref of nearby) {
+    const base = ref.prop?.elev ?? ref.building?.elev ?? heightAt(town.network.grade!, ref.x, ref.y);
+    if (!boxContact(tracks, { x: ref.x + ref.w / 2, y: ref.y + ref.d / 2, w: ref.w, d: ref.d, z: base, h: .48, heading: 0 })) continue;
+    if (ref.prop && !ref.prop.broken) ref.prop.hp = 0;
+    if (ref.cell && ref.building && cellPresent(ref.cell))
+      cash += applyCellDamage(ref.building, ref.cell, ref.cell.hp + 500, 0, 1, particles, events);
+    if (ref.fixture && ref.building && !ref.fixture.broken) {
+      const hit = applyFixtureDamage(ref.building, ref.fixture, ref.fixture.hp + 500, 0, 1, particles, events, true);
+      spawnFixtureFrags(town, hit.frags);
+      cash += hit.cash;
+    }
+  }
+  return cash;
 }
 
 /** The blade cannot grind a wall a storey above the tracks, even at adjacent x/y. */
@@ -641,10 +669,12 @@ function dozerOnTerrain(town: Town, dozer: Dozer, particles: ParticlePool, event
   if (town.network.grade) {
     // Street endpoints include a traffic buffer beyond the surveyed ground.
     const f = town.network.grade;
-    clampDozer(dozer, f.ox + DOZER.radius, f.oy + DOZER.radius,
-      f.ox + f.cols - 1 - DOZER.radius, f.oy + f.rows - 1 - DOZER.radius);
-    dozer.elev = heightAt(f, dozer.x, dozer.y);
-    dozer.gradePitch = contactPlane(f, dozer.x, dozer.y, dozer.heading).pitch;
+    const inset = town.perimeter ? bladeClearance(dozer) : DOZER.radius;
+    clampDozer(dozer, f.ox + inset, f.oy + inset, f.ox + f.cols - 1 - inset, f.oy + f.rows - 1 - inset);
+    if (!town.network.interchange?.ride(dozer)) {
+      dozer.elev = heightAt(f, dozer.x, dozer.y);
+      dozer.gradePitch = contactPlane(f, dozer.x, dozer.y, dozer.heading).pitch;
+    }
   }
   if (dozerSpeed(dozer) > 1.15) leaveSeasonalTrack(town, dozer.x, dozer.y, dozer.heading);
   if (town.features.some((feature) => feature.kind === "field")) {

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "wilshire-sail",
+  "label": "WILSHIRE GRAND",
+  "w": 8,
+  "d": 9,
+  "floors": 37,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 4288912,
+  "features": {"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark","office"],"form":["sail"],"style":["modernist"]},
+  "campaign": {"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "coreCollapse": {"supports":[{"x":4,"y":4,"weight":2},{"x":3,"y":3,"weight":1},{"x":5,"y":3,"weight":1},{"x":3,"y":5,"weight":1},{"x":5,"y":5,"weight":1}],"capacityThreshold":0.45,"warningDuration":1.2,"duration":5.5},
+  "sections": [
+    {"id":"hotel","role":"hotel","x":0,"y":0,"w":8,"d":9,"floor":0,"floors":3,"layout":"entry.layout.json"},
+    {"id":"glass","role":"glass","x":1,"y":1,"w":6,"d":7,"floor":3,"floors":23,"layout":"floor.layout.json"},
+    {"id":"sail","role":"sail","x":1,"y":1,"w":5,"d":6,"floor":26,"floors":4,"layout":"floor.layout.json"},
+    {"id":"blade","role":"blade","x":1,"y":1,"w":3,"d":5,"floor":30,"floors":2,"layout":"floor.layout.json"},
+    {"id":"fin","role":"fin","x":1,"y":1,"w":2,"d":3,"floor":32,"floors":1,"layout":"floor.layout.json"},
+    {"id":"mast","role":"mast","x":1,"y":1,"w":1,"d":1,"floor":33,"floors":4,"layout":"floor.layout.json"}
+  ],
+  "facadeDetails": [{"id":"name","kind":"signboard","floor":0,"gx":0,"gy":8,"side":"south","width":3,"text":"GRAND"}]
+}

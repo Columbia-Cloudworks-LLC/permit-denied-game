@@ -1,3 +1,4 @@
+import { keepInside } from '../world/survey';
 import { AUTHORITY_UNITS, BREACH_KEEP, RUN_SECONDS, chargeForce } from '../game/authority';
 import { clamp, distToSegment } from '../game/math';
 import { DEBRIS, DOZER } from '../game/constants';
@@ -13,7 +14,7 @@ import { hitObject } from '../sim/objectBehavior';
 import { getAsset } from '../world/catalog';
 import { contactPlane, heightAt, seatOnTerrain } from '../world/elevation';
 import { bladePoints, type Dozer } from './dozer';
-import { createVehicle, hitVehicle, onDriveway, partPose, detachedRoot, pushMass, stepVehicle, stepDetached, FERRY, RAIL } from './runtime';
+import { createVehicle, hitVehicle, wreckFromAbove, onDriveway, partPose, detachedRoot, pushMass, stepVehicle, stepDetached, FERRY, RAIL } from './runtime';
 import { ferryShore, noteFerryHit, stepFerries } from './ferry';
 import { noteRailHit, stepRailCars } from './rail';
 import { vehicleDefinition, VEHICLES } from './definitions';
@@ -116,6 +117,15 @@ function axisOverlap(a: VehicleBox, b: VehicleBox, x: number, y: number): { nx: 
         return;
     const sign = dist >= 0 ? 1 : -1;
     return { nx: x * sign, ny: y * sign, depth: overlap };
+}
+/** A roof under a tread takes the load. A car below an intact landing deck does not. */
+export function crushUnderTracks(town: Town, tracks: VehicleBox, speed: number): void {
+    for (const v of town.vehicles) {
+        if (!v.alive || v.status === 'wreck' || Math.abs(v.elev - (tracks.z + .34)) > .82) continue;
+        const def = vehicleDefinition(v.definitionId);
+        if (!boxContact(tracks, { x: v.x, y: v.y, w: def.length * v.scale, d: def.width * v.scale, heading: v.heading, z: v.elev, h: .8 })) continue;
+        wreckFromAbove(v, speed);
+    }
 }
 // Reject remote structural loads without posing every part of every pristine driveway car.
 function outsideLoad(v: VehicleState, x0: number, y0: number, x1: number, y1: number, radius: number): boolean {
@@ -244,7 +254,15 @@ export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePo
     for (const v of town.vehicles) {
         stepDetached(v, dt, budget, support);
         if (!v.sleeping) vehicleStats.active++;
-        for (const part of v.parts) if (part.detached && !part.sleeping) vehicleStats.detached++;
+        for (let i = 0; i < v.parts.length; i++) {
+            const part = v.parts[i]!;
+            if (!part.detached) continue;
+            if (town.perimeter) {
+                const p = vehicleDefinition(v.definitionId).parts[i]!;
+                keepInside(town, part, Math.hypot(p.length, p.width) * v.scale / 2);
+            }
+            if (!part.sleeping) vehicleStats.detached++;
+        }
     }
     vehicleStats.sleeping = town.vehicles.length - vehicleStats.active;
     return cash;
@@ -469,7 +487,7 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
     // The waypoint follower alone consumes this nose probe. Through traffic
     // and police already have direct controls from the driver's path check.
     const followsRoute = v.autonomous && !v.control && v.waypoints.length > 0;
-    if (town.network.grade) v.grade = v.layer || v.dropSpeed !== undefined
+    if (town.network.grade) v.grade = v.deckId ? { pitch: v.gradePitch ?? 0, roll: 0 } : v.layer || v.dropSpeed !== undefined
         ? undefined : contactPlane(town.network.grade, v.x, v.y, v.heading);
     stepVehicle(v, sub, followsRoute && obstacleAhead(ctx, v, d));
     if (v.afloat) {
@@ -498,13 +516,13 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
         // Test each part (including a distant loose wheel) against the current
         // dozer position. Another contact can move the dozer mid-substep.
         const reach = DOZER.bladeReach + DOZER.bladeDepth + DOZER.bladeHalf * (ctx.dozer.bladeWidthMul ?? 1) + .16;
-        if (Math.abs(a.x - ctx.dozer.x) <= bounds.w / 2 + reach && Math.abs(a.y - ctx.dozer.y) <= bounds.d / 2 + reach) {
+        if (!ctx.dozer.fall && Math.abs(a.x - ctx.dozer.x) <= bounds.w / 2 + reach && Math.abs(a.y - ctx.dozer.y) <= bounds.d / 2 + reach) {
             dozerContact(ctx, v, a);
             bladeContacts(ctx, v, a);
         }
     }
-    v.x = clamp(v.x, town.minX + d.width, town.maxX - d.width);
-    v.y = clamp(v.y, town.minY + d.width, town.maxY - d.width);
+    const margin = town.perimeter ? Math.hypot(d.length, d.width) * v.scale / 2 : d.width;
+    keepInside(town, v, margin);
 }
 /** Whether a short box just ahead of the nose touches anything solid or another vehicle. */
 function obstacleAhead(ctx: SubstepContext, v: VehicleState, d: ReturnType<typeof vehicleDefinition>): boolean {
@@ -519,6 +537,7 @@ function obstacleAhead(ctx: SubstepContext, v: VehicleState, d: ReturnType<typeo
 /** Ride the road or terrain, sink into rubble up to ground clearance, and drag through the excess. */
 function settleOnGround(town: Town, v: VehicleState, d: ReturnType<typeof vehicleDefinition>, sub: number): void {
     const { network, terrain } = town;
+    if (v.dropSpeed === undefined && network.interchange?.ride(v)) return;
     // On a surveyed map, every layer-zero road already shares the ground.
     // A parked vehicle upstairs must still notice the loss of its span.
     let ground: number;
@@ -536,8 +555,13 @@ function settleOnGround(town: Town, v: VehicleState, d: ReturnType<typeof vehicl
         v.dropSpeed = (v.dropSpeed ?? 0) + 12 * sub;
         v.elev = Math.max(stop, v.elev - v.dropSpeed * sub);
         if (v.elev > stop) return;
+        if (network.interchange && v.dropSpeed > 3) wreckFromAbove(v, v.dropSpeed);
         v.dropSpeed = undefined;
-        if (deck && deck.elev > ground) { v.layer = deck.layer; return; }
+        if (deck && deck.elev > ground) {
+            v.layer = deck.layer;
+            if (network.interchange) v.deckId = deck.segmentId;
+            return;
+        }
     } else if (network.grade && !v.layer) ground = heightAt(network.grade, v.x, v.y);
     else {
         const road = roadSurfaceAt(network, v.x, v.y, v.layer);
@@ -676,7 +700,7 @@ function lineHolds(ctx: SubstepContext, v: VehicleState, nx: number, ny: number)
 /** The dozer body shoves a part above its deck; the lighter side gives way more. A dozer that is not driving at the part is only a wall to it. */
 function dozerContact(ctx: SubstepContext, v: VehicleState, a: VehicleBox): void {
     const { dozer, town } = ctx;
-    const dozerBox: VehicleBox = { x: dozer.x, y: dozer.y, w: DOZER.radius * 1.6, d: DOZER.radius * 1.6, z: terrainHeightAt(town.terrain, dozer.x, dozer.y), h: .65, heading: dozer.heading };
+    const dozerBox: VehicleBox = { x: dozer.x, y: dozer.y, w: DOZER.radius * 1.6, d: DOZER.radius * 1.6, z: dozer.elev ?? terrainHeightAt(town.terrain, dozer.x, dozer.y), h: .65, heading: dozer.heading };
     const hit = boxContact(dozerBox, a);
     if (!hit || a.z + a.h <= dozerBox.z + .25)
         return;
@@ -715,7 +739,7 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
         return;
     for (const pt of bladePoints(dozer)) {
         const point: VehicleBox = { x: pt.x, y: pt.y, w: .16, d: .16, z: (dozer.bladeDown ? .05 : .4) +
-            (ctx.town.network.grade ? heightAt(ctx.town.network.grade, pt.x, pt.y) : 0), h: .5, heading: dozer.heading };
+            (dozer.deckId ? dozer.elev! : ctx.town.network.grade ? heightAt(ctx.town.network.grade, pt.x, pt.y) : 0), h: .5, heading: dozer.heading };
         if (!boxContact(point, a))
             continue;
         // The blade reaches a braced unit before the tracks do: it holds or breaks here.

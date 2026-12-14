@@ -19,6 +19,7 @@ export function sidewalkProp(town: Town, assetId: string, x: number, y: number) 
     || town.props.some(q => touches(q.x, q.y, q.w, q.d))
     || town.vehicles.some(v => Math.hypot(v.x - x, v.y - y) < 2)) return;
   p.elev = heightAt(town.terrain, x, y);
-  if (assetId === 'desert-palm' || assetId === 'sabal-palm') p.drawPalm = fanPalm;
+  if (assetId === 'desert-palm' || assetId === 'sabal-palm') p.drawSiteProp = fanPalm;
   town.props.push(p);
+  return p;
 }

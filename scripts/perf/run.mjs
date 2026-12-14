@@ -11,7 +11,7 @@ import { restarts } from "./restarts.mjs";
 import { summary } from "./metrics.mjs";
 
 const strings = "port revision out seconds warmup fixed seed county country season weather daylight zoom camera traffic parked props variant cycles ticks repeat ambient preset";
-const flags = "dev edge plain diagnostic historical capture film natural list";
+const flags = "dev edge plain diagnostic historical capture film natural list noPerimeterArt";
 const { values, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries([
   ...strings.split(" ").map(k => [k, { type: "string" }]),
   ...flags.split(" ").map(k => [k, { type: "boolean" }]),
@@ -38,7 +38,7 @@ const options = {
   warmup: number("warmup", 25), seconds: number("seconds", 20), film: !!film,
   ticks: number("ticks", 720), cycles: number("cycles", 10), gc: !values.natural, variant: values.variant ?? "full",
 };
-const overrides = {};
+const overrides = values.noPerimeterArt ? { noPerimeterArt: true } : {};
 if (values.traffic && values.preset) throw Error("Choose a multiplier or a preset");
 for (const key of ["seed", "traffic", "parked", "props", "zoom"]) if (values[key] != null) overrides[key] = number(key);
 for (const key of ["county", "country", "daylight", "season", "weather", "ambient", "preset"]) if (values[key]) overrides[key] = values[key];

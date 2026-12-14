@@ -232,6 +232,12 @@ export interface CityPlanCore {
 }
 
 export interface CityPlan {
+  /** End simulation at the survey. Only the renderer receives scenery beyond it. */
+  perimeter?: {
+    band: number;
+    backdrop(layer: import('pixi.js').Container, field: import('./elevation').Relief, network: import('./roads').RoadNetwork): void;
+    tape(g: import('pixi.js').Graphics, field: import('./elevation').Relief, x: number, y: number, inset: number): void;
+  };
   /** Narrow frontage and shallow lots for short, two-sided city blocks. */
   shortBlocks?: boolean | 'narrow';
   /** Shallow fronts and side yards for attached and pre-automobile blocks. */
@@ -275,6 +281,8 @@ export interface CityPlan {
   props?: readonly CityPlanProp[];
   gimmicks?: readonly CityPlanGimmick[];
   streets: readonly CityPlanStreet[];
+  /** At-grade slip roads. Their two endpoints split the adjoining streets into junctions. */
+  ramps?: readonly (readonly PlanPoint[])[];
   parks: readonly CityPlanPark[];
   /** Pinned landmarks. The first is the county's objective; the rest pay as regional signatures. */
   landmarks: readonly CityPlanLandmark[];
@@ -534,6 +542,12 @@ export function buildPlanStreets(b: RoadBuilder, plan: CityPlan): void {
       if (other.axis === street.axis) continue;
       if (within(other.at, street) && within(street.at, other)) stops.add(other.at);
     }
+    for (const ramp of plan.ramps ?? []) {
+      for (const [x, y] of [ramp[0], ramp.at(-1)!]) {
+        const along = street.axis === 'x' ? x : y, across = street.axis === 'x' ? y : x;
+        if (Math.abs(across - street.at) < eps && within(along, street)) stops.add(along);
+      }
+    }
     const ordered = [...stops].sort((a, c) => a - c);
     const nodeAt = (along: number): RoadNode => street.axis === 'x' ? b.node(along, street.at, 0) : b.node(street.at, along, 0);
     // Only the street's own longitudinal ends can be portals. The camera
@@ -559,6 +573,10 @@ export function buildPlanStreets(b: RoadBuilder, plan: CityPlan): void {
       }
       b.segment(a, c, points, { roadClass: street.roadClass ?? 'residential' });
     }
+  }
+  for (const ramp of plan.ramps ?? []) {
+    const points = ramp.map(([x, y]) => ({ x, y, elev: 0 }));
+    b.segment(b.node(...ramp[0]), b.node(...ramp.at(-1)!), points, { roadClass: 'ramp' });
   }
   b.normalizeJunctions();
 }

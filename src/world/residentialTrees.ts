@@ -25,7 +25,7 @@ const forms: Record<string, ResidentialCrown["form"]> = {
 
 /** Vary silhouettes inside the biome's own species, without advancing any
  * placement stream. A veteran can predate its house by several generations. */
-export function dressCanopy(p: Prop, t: Town, profile: Household, old: boolean): void {
+export function dressCanopy(p: Prop, t: Town, profile: Pick<Household, "seed" | "community" | "age" | "interest" | "maintenance">, old: boolean): void {
   let form = forms[p.assetId];
   if (!form) return;
   const seed = mixSeed(profile.seed ^ Math.imul(Math.round(p.x * 64), 15731) ^ Math.round(p.y * 64));

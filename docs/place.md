@@ -6,7 +6,7 @@ The reference build is b0d87af, including The County Strikes Back. Each site use
 | --- | --- | --- | --- |
 | [Seattle](place-seattle.md) | Finger piers to Third and the eastern crest | Lower market, arcade, passenger hall, working sheds | Two benches compress the market |
 | [Chicago](place-central.md) | Low river drive between bridge approaches | Mart, bridge houses, steel towers | Separate entrances, no overlapping decks |
-| [Los Angeles](place-boulevards.md) | Canyon loop to palm-lined boulevard | Theatre, radial studios, hillside houses | No downtown skyline in Hollywood |
+| [Los Angeles](place-boulevards.md) | Canyon loop, boulevards, Downtown and the LA River | Theatre, radial studios, Bunker Hill, civic square and a three-level interchange | Keep the summit drive open and the coastal backdrop outside the simulation |
 | [New York City](place-boulevards.md) | Hudson approaches to park knolls | Masonry walls, spire, loft roofs | Abridged island and harbor |
 | [Milwaukee](place-central.md) | River street to high bank and pavilion | Brewery masonry, moving sunshade | Shortened wing cycle |
 | [Omaha](place-central.md) | Western benches to low floodplain | Market canopies, station hall | Level rail alignment |
