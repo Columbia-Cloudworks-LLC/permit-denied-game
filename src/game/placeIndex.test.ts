@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CountyProgress } from './countyProgress';
-import { searchPlaces } from './placeIndex';
+import { matchesHome, searchPlaces } from './placeIndex';
 import { destinationFor } from '../world/destinations';
 
 describe('road atlas', () => {
@@ -10,6 +10,15 @@ describe('road atlas', () => {
     expect(searchPlaces('IL').slice(0, 7).every(d => d.regionId === 'US-IL')).toBe(true);
     expect(searchPlaces('British Columbia').length).toBeGreaterThanOrEqual(7);
     expect(searchPlaces('zzzzzz')).toEqual([]);
+  });
+
+  it('resolves the Home shortcut independently of campaign search and New Mexico', () => {
+    for (const alias of ['Home', 'México', 'Mexico', 'MX', 'Villa Porvenir', 'HOME YARD', 'Porvenir', 'casa']) {
+      expect(matchesHome(alias), alias).toBe(true);
+    }
+    for (const place of ['', 'New Mexico', 'NM', 'Homewood', 'Ontario']) expect(matchesHome(place)).toBe(false);
+    expect(searchPlaces('New Mexico')[0].regionId).toBe('US-NM');
+    expect(searchPlaces('')).toHaveLength(1000);
   });
 
   it('maps legacy clears to the original destinations, retaining unknown records and career', () => {

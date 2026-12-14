@@ -10,6 +10,22 @@ A site uses its own `gn-<feature number>` identity through renaming, review and 
 
 The catalogue stays in the lazy overworld module. The generated array is bundled, so search works without fetching a separate gazetteer. A schematic atlas uses its own label coordinates when the detailed map is unavailable.
 
+## Mexico and the Home Yard
+
+Villa Porvenir uses one independent `mexico` shape in the atlas file. The builder extracts all 16 Mexican rings from the same pinned Natural Earth 1:50m country layer, including Baja California and Cozumel. It lengthens the sheet south after projecting the campaign regions and Hawaii inset. The existing site coordinates and saved district keys stay fixed. The yard dot at 26° N, 98.9° W represents a fictional workshop near the lower Río Bravo in Tamaulipas.
+
+The continental SVG gives the country itself the Home action. Inland water sits over the hit surface. The little garage, tree, handwritten label and grease pencil pass pointer events through to the map. A read-only career snapshot adds a water tower at stage 3 and more rooftops at stage 5. Visiting the atlas never advances the town's newspaper or consumes deliveries.
+
+One click, tap, Enter or Space uses the existing Home Yard checkout. Canceling the settlement leaves the same map mounted. Picking Mexico while dispatching from the yard resumes the parked machine. The state sheet retains its Home shortcut. An unavailable or stale geographic asset falls back to a labeled Home tile below Texas. Under All places, try `México`, `MX`, `Home Yard` or `Villa Porvenir`. The shortcut stays outside recent stops, completion totals, random jobs and the 1,000 real destinations. Future Mexican sites can use independent markers over this base without making Home into a district.
+
+For a browser check, start a game server and run the following command from the repository root.
+
+```sh
+ATLAS_URL=http://localhost:5173 OUT=artifacts/atlas-home node scripts/verify-atlas-home.mjs
+```
+
+The script uses clean Chromium contexts to check geographic hits, a zoomed mainland click, a two-finger gesture and Baja tap on an emulated phone, offline keyboard entry and search aliases. It saves two screenshots and the uncut desktop recording. The coordinates in the checks belong to this projected plate. Revisit them if the geographic fit changes.
+
 ## Rebuild and check
 
 Use Node 24 from the repository root. The atlas builder verifies the pinned Natural Earth files in `node_modules/.cache/natural-earth` and fills missing cache entries on first use. Once cached, these commands run offline.

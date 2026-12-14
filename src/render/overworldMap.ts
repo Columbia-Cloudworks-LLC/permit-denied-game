@@ -1,3 +1,4 @@
+import { porvenirStage } from '../game/porvenirProgress';
 import { recordTab } from './recordPage';
 import { journal } from '../game/journal';
 import { profileFor } from '../world/placeProfiles';
@@ -257,10 +258,48 @@ export function regionLabel(region: RegionDef, progress: CountyProgress): string
   return `${region.name}, ${progress.clearedCount(region.id)} of ${COUNTIES_PER_REGION} counties cleared, ${FRONT_LABEL[regionFront(region.id, progress)]}`;
 }
 
+// The garage hangs just southwest of the survey dot to keep the Texas line readable.
+// The label and illustration are ink only. All pointer hits go to the actual coastline.
+function homeSymbol(atlas: AtlasData, stage: number): string {
+  const { label: [lx, ly], yard: [x, y] } = atlas.mexico;
+  return `<g aria-hidden="true" pointer-events="none">
+    <g class="atlas-labels" transform="translate(${lx} ${ly}) rotate(${atlas.schematic ? 0 : 21})">
+      <text class="ls country-name" font-size="${atlas.schematic ? 12 : 16}">MÉXICO</text>
+    </g>
+    <g class="atlas-hometown" pointer-events="none" transform="translate(${x} ${y})">
+      <g class="yard-sketch" fill="#f8e5b0" stroke="#423426" stroke-width="1.3" stroke-linejoin="round">
+        <circle r="2" fill="#ba3925" stroke="#fff6d5"/>
+        <path d="M-2 1l-6 5M-22 15h26"/>
+        ${stage >= 3 ? `<path d="M-21 14l1-13h5l1 13m-7-10 6 8m-6 0 6-8M-23-3l6-3 5 3v5h-11z" fill="#85b4ad"/>` : ''}
+        ${stage >= 5 ? `<path d="M-31 15V7l5-4 6 4v8zm29 0V6l5-4 6 4v9z" fill="#e39b51"/><path d="M-28 10h4v5h-4zm30 0h4v5H2z" fill="#396267"/>` : ''}
+        <path d="M-16 15V6l7-4 7 4v9z"/>
+        <path fill="#bf482f" d="M-19 7l10-6L1 7h-4l-6-3-6 3z"/>
+        <path d="M-13 15V9h8v6z" fill="#5b8582"/>
+        <path d="M-12 11h6m-6 2h6" stroke="#fff1c8" stroke-width=".65"/>
+        <path d="M2 15v-4"/><path d="M-1 10Q-2 5 2 5Q6 5 5 10Q3 13-1 10Z" fill="#729259"/>
+      </g>
+    </g>
+  </g>`;
+}
+
+/** Hand-lettered on the independent ink surface so hovering never repaints the plate. */
+export function homeInk(atlas: AtlasData): string {
+  const [x, y] = atlas.mexico.yard;
+  const yOffset = atlas.schematic ? -7 : 3;
+  return `<g class="home-ink" transform="translate(${x} ${y})">
+    <g class="yard-sketch" fill="none" stroke="#b52016" stroke-linecap="round" stroke-linejoin="round">
+      <path class="atlas-pencil" pathLength="1" d="${scribbleCircle([-29, -6, 13, 22], 'Villa Porvenir', 0, .55, -8)}"/>
+      <g transform="translate(20 ${yOffset}) rotate(-8) scale(${atlas.schematic ? .76 : 1.15})" stroke-width="2.7">
+        <path d="M0 17L4 0M10 17L14-1M1 9L14 7M25 1C14 1 13 21 22 17S33-2 23 1M32 17L38 0L39 12L49 0L45 18M65-1L55 1L51 17L62 16M54 9L62 7M-1 23Q32 18 68 21"/>
+      </g>
+    </g>
+  </g>`;
+}
+
 /** The continental atlas. `selected` gets a grease-pencil circle scrawled around it. */
 export function atlasMacroSvg(atlas: AtlasData, regions: readonly RegionDef[], progress: CountyProgress, selected?: string): string {
   const [vx, vy, vw, vh] = atlas.viewBox;
-  // Tab order follows the map, north to south in bands and west to east within each band, not
+  // After the Home shortcut, tab order follows the map, north to south in bands and west to east within each band, not
   // the manifest's alphabet.
   const band = vh / 14;
   const ordered = [...regions].sort((a, b) => {
@@ -289,16 +328,18 @@ export function atlasMacroSvg(atlas: AtlasData, regions: readonly RegionDef[], p
   // The hover highlight and the selection scribble are their own paths over every neighbor, so
   // no sibling region paints across them. Plain strokes: no filters on a map this large.
   const selection = scribbleSvg(selected ? regionScribble(atlas, selected) : '', vw * 0.0026);
-  return `<svg class="atlas-map overworld-map" viewBox="${vx} ${vy} ${vw} ${vh}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="North America road atlas: 50 states and 13 provinces and territories. Select one, then Go.">
+  return `<svg class="atlas-map overworld-map" viewBox="${vx} ${vy} ${vw} ${vh}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="North America road atlas: 50 states and 13 provinces and territories. Select one, then Go. Mexico opens the Home Yard.">
 <rect class="atlas-ocean" x="${vx - vw}" y="${vy - vh}" width="${vw * 3}" height="${vh * 3}"/>
 <path class="atlas-graticule" d="${atlas.graticule}"/>
 <path class="atlas-context" d="${atlas.context}"/>
+<path class="atlas-mexico" data-atlas-home role="button" tabindex="0" aria-label="México · Villa Porvenir · Home Yard" fill-rule="evenodd" d="${atlas.mexico.d}"><title>Villa Porvenir · Home Yard</title></path>
 <g class="atlas-regions">${paths}</g>
 <path class="atlas-hover" hidden/>
 <path class="atlas-lakes" d="${atlas.lakes}"/>
 <path class="atlas-hwy minor" d="${atlas.highways.minor}"/>
 <path class="atlas-hwy major" d="${atlas.highways.major}"/>
 ${selection}
+${homeSymbol(atlas, porvenirStage())}
 <g class="atlas-capitols" aria-hidden="true">${capitols}</g>
 <g class="atlas-labels" aria-hidden="true" stroke-width="1.1">${labels}</g>
 ${atlas.schematic ? '' : `<g class="atlas-seas" aria-hidden="true">
@@ -324,8 +365,11 @@ function countyBadgesHtml(region: RegionDef, progress: CountyProgress, kind: Ses
   return `<ol class="county-badges" aria-label="${escapeHtml(region.name)}: ${progress.clearedCount(region.id)} of 7 counties cleared">${badges}</ol>`;
 }
 
-/** Back and Home Yard share the bar's left cell on both map pages. */
-const ATLAS_NAV = `<div class="atlas-back"><button type="button" class="icon-btn" data-nav="back" aria-label="Back" title="Back">${ICO.back}</button><button type="button" class="icon-btn" data-menu-action="home-yard" aria-label="Home Yard" title="Home Yard">${ICO.yard}</button><button type="button" class="icon-btn find-stop" data-menu-action="gazetteer" aria-label="Search places" title="Search places">${ico('<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>')}<span>Search</span></button></div>`;
+/** Only a state sheet needs the separate yard shortcut. */
+function atlasNav(sheet = false): string {
+  const yard = sheet ? `<button type="button" class="icon-btn" data-menu-action="home-yard" aria-label="Home Yard" title="Home Yard">${ICO.yard}</button>` : '';
+  return `<div class="atlas-back"><button type="button" class="icon-btn" data-nav="back" aria-label="Back" title="Back">${ICO.back}</button>${yard}<button type="button" class="icon-btn find-stop" data-menu-action="gazetteer" aria-label="Search places" title="Search places">${ico('<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>')}<span>Search</span></button></div>`;
+}
 const GO_ARROW = `<span class="atlas-go-arrow">${ICO.go}</span>`;
 
 /** Back · county badges · Go to region. */
@@ -337,7 +381,7 @@ export function macroBarHtml(region: RegionDef | undefined, progress: CountyProg
   const go = region
     ? `<button type="button" class="primary atlas-go" data-menu-action="open-region">Go to ${escapeHtml(region.name)}${GO_ARROW}</button>`
     : '<button type="button" class="primary atlas-go" data-menu-action="open-region" disabled>Select a State or Province</button>';
-  return `${ATLAS_NAV}<div class="atlas-bar-center">${center}</div>${go}`;
+  return `${atlasNav()}<div class="atlas-bar-center">${center}</div>${go}`;
 }
 
 export function atlasMacroHtml(atlas: AtlasData, regions: readonly RegionDef[], progress: CountyProgress, season: MapSeason, selected?: RegionDef): string {
@@ -395,7 +439,7 @@ function sheetSvg(atlas: AtlasData, region: RegionDef, regions: readonly RegionD
   return `<svg class="atlas-map county-map" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${escapeHtml(region.name)}: select a destination.">
 <defs><clipPath id="atlas-sheet-clip"><path d="${shape.d}"/></clipPath></defs>
 <rect class="atlas-ocean" x="${n(vx - vw)}" y="${n(vy - vh)}" width="${n(vw * 3)}" height="${n(vh * 3)}"/>
-<path class="atlas-context" d="${atlas.context}"/>
+<path class="atlas-context" d="${atlas.context}${atlas.mexico.d}"/>
 <g class="atlas-neighbors">${near}</g>
 <g clip-path="url(#atlas-sheet-clip)"><g class="atlas-counties">${cells}</g><path class="atlas-hover" hidden/><path class="atlas-hwy minor" d="${atlas.highways.minor}"/><path class="atlas-hwy major" d="${atlas.highways.major}"/></g>
 <path class="atlas-lakes" d="${atlas.lakes}"/>
@@ -487,7 +531,7 @@ export function countyConditions(regionId: string, index: number, season: Season
 
 /** Back · selected county badge and weather · Go to county (or Resume it). */
 export function sheetBarHtml(region: RegionDef, progress: CountyProgress, view: CountyViewState, run: CountyCardRun, effects: WeatherDetail = 'on'): string {
-  const back = ATLAS_NAV;
+  const back = atlasNav(true);
   if (!view.selected) {
     return `${back}<div class="atlas-bar-center"><p class="atlas-bar-hint sr-only">Select a county. Weather can be changed once one is picked.</p></div><button type="button" class="primary atlas-go" data-menu-action="deploy" disabled>Select a County</button>`;
   }

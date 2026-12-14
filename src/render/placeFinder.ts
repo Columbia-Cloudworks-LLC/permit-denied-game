@@ -1,12 +1,12 @@
 import { journal } from '../game/journal';
-import { recentPlaces, searchPlaces } from '../game/placeIndex';
+import { matchesHome, recentPlaces, searchPlaces } from '../game/placeIndex';
 import type { CountyProgress } from '../game/countyProgress';
 import type { SessionKind } from '../game/session';
 import { DESTINATIONS, type Destination } from '../world/destinations';
 import { regionById } from '../world/regions';
 import { escapeHtml } from './overworldMap';
 
-export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (place: Destination) => void): void {
+export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (place: Destination) => void, home: () => void): void {
   const dialog = document.createElement('dialog');
   dialog.className = 'place-finder';
   dialog.setAttribute('aria-label', 'Road atlas index');
@@ -31,6 +31,9 @@ export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (
     dialog.close();
     choose(d);
   };
+  const yard = document.createElement('button');
+  yard.innerHTML = '<span>Villa Porvenir<small>México · MX</small></span><em>Home Yard</em>';
+  yard.onclick = () => { dialog.close(); home(); };
   let matches: readonly Destination[] = [];
   const refresh = () => {
     const recent = recentPlaces();
@@ -50,6 +53,12 @@ export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (
     dialog.querySelector('output')!.textContent = matches.length ? matches.length + (matches.length === 1 ? ' stop' : ' stops') + stats :
       filter.value === 'favorites' && !input.value ? 'Star a postcard to keep it here.' : 'No stops found. Try another search.';
     results.replaceChildren();
+    const showHome = filter.value === 'all' && matchesHome(input.value);
+    if (showHome) {
+      results.append(yard);
+      const output = dialog.querySelector('output')!;
+      output.textContent = 'Home Yard' + (matches.length ? ' · ' + output.textContent : '');
+    }
     results.scrollTop = 0;
     let offset = 0;
     function appendPage() {
@@ -67,7 +76,7 @@ export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (
         more.onclick = () => {
           more.remove();
           appendPage();
-          (results.children[offset - 32] as HTMLElement)?.focus();
+          (results.children[offset - 32 + Number(showHome)] as HTMLElement)?.focus();
         };
         results.append(more);
       }
@@ -88,9 +97,9 @@ export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (
     if (e.key === 'Escape') { e.preventDefault(); dialog.close(); }
     e.stopPropagation();
     if (e.isComposing || e.target === filter) return;
-    if (e.key === 'Enter' && e.target === input && matches.length) {
+    if (e.key === 'Enter' && e.target === input && results.firstElementChild) {
       e.preventDefault();
-      go(matches[0]);
+      (results.firstElementChild as HTMLButtonElement).click();
     } else if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
       e.preventDefault();
       const node = e.target as HTMLElement;

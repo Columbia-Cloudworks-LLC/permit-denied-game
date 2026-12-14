@@ -216,14 +216,14 @@ export class OperatorMenu {
       this.lastPick = undefined;
       this.navigate('region');
       this.body.querySelector<HTMLElement>(`.atlas-sheet [data-stop-id="${place.id}"]`)?.focus({ preventScroll: true });
-    }),
+    }, () => this.menuActs['home-yard']()),
     'open-map': () => this.openMap(),
     'world-map': () => this.openRunMap('overworld'),
     'state-map': () => this.openRunMap('region'),
     'open-region': () => this.openRegion(),
     'cycle-weather': () => this.cycleWeather(),
     deploy: () => this.deploy(),
-    'home-yard': () => this.checkOut('Return to Home Yard?', 'Leave', () => this.actions.homeYard?.()),
+    'home-yard': () => this.home ? this.actions.resume() : this.checkOut('Return to Home Yard?', 'Leave', () => this.actions.homeYard?.()),
     'clear-progress': () => {
       this.actions.clearProgress?.();
       this.body.innerHTML = '<p class="reset-done" role="status">Progress cleared. The atlas is unmarked and the dozer is stock again.</p><button class="primary" data-nav="home">Back to the Main Menu</button>';
@@ -237,6 +237,11 @@ export class OperatorMenu {
    * a region opens its state sheet, an unlocked county deploys.
    */
   private pickMapTarget(target: Element, via: 'click' | 'key'): boolean {
+    if (this.page === 'overworld' && target.closest('[data-atlas-home]')) {
+      this.lastPick = undefined;
+      this.menuActs['home-yard']();
+      return true;
+    }
     const stop = target.closest<HTMLElement>('[data-stop-id]');
     if (stop && this.page === 'region') {
       const index = Number(stop.dataset.index);
@@ -479,7 +484,7 @@ export class OperatorMenu {
       if (!e.repeat) this.replayIntro();
       return;
     }
-    if (['Enter', ' '].includes(e.key) && target.matches('[data-region-id], [data-county-index]')) {
+    if (['Enter', ' '].includes(e.key) && target.matches('[data-region-id], [data-county-index], [data-atlas-home]')) {
       e.preventDefault();
       if (!e.repeat && this.pickMapTarget(target, 'key')) this.actions.click();
       return;
