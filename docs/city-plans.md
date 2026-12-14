@@ -4,7 +4,8 @@ A city plan makes one region's Downtown county (County 6) a real place in miniat
 
 | Region | City | Plan | Landmarks |
 | --- | --- | --- | --- |
-| `US-IL` | Chicago | `src/world/cityPlans/chicago.ts` | Willis Tower (objective), Hancock Tower, Navy Pier, Field Museum, Shedd Aquarium, Adler Planetarium |
+| `US-CA` | Los Angeles | `src/world/cityPlans/losAngeles.ts` | Mount Lee, the Hollywood hillside letters, Vine Street Studios and the movie palace |
+| `US-IL` | Chicago | `src/world/cityPlans/chicago.ts` | Willis Tower (objective), Hancock Tower, the Mart, Navy Pier, Field Museum, Shedd Aquarium, Adler Planetarium |
 | `US-NE` | Omaha | `src/world/cityPlans/omaha.ts` | First National Tower (objective), WoodmenLife Tower, Union Station, Joslyn Art Museum, Saint Cecilia Cathedral, the Bob Kerrey Pedestrian Bridge, a riverfront grain elevator |
 | `US-NV` | Las Vegas | `src/world/cityPlans/lasVegas.ts` | The Strat (objective), the Sphere, the Venetian, Caesars Palace, the Bellagio and its fountain lake, the Eiffel Tower, the High Roller, the Luxor pyramid and its sphinx, the Welcome sign |
 | `US-NY` | New York City | `src/world/cityPlans/newYorkCity.ts` | Empire State Tower (objective), Chrysler Spire Tower, One World Tower, Flatiron Wedge, Statue of Liberty |
@@ -85,7 +86,7 @@ A plan's `ferries` float a `state-ferry` at each berth. A moored hull holds its 
 
 Berth a ferry with one rail half a unit over the edge of a pier the dozer can drive on, so the blade reaches it, and open water on its other side as far as the shore it should hit. Keep the water's edge on whole units: the surface grid is one unit square. Seattle moors one against the south side of three finger piers, 13 units across a slip from the next pier down, so a ferry rammed from Pier 59 takes the Great Wheel's plinth out from under it. Tuning is `FERRY` in `src/vehicle/runtime.ts`; the berth and grounding rules are `src/vehicle/ferry.ts`, the damage is `applyRailHits` (`src/sim/railImpact.ts`), and `src/world/seattle.test.ts` covers both mechanics on the real map.
 
-The existing county plans use flat gameplay. The [terrain studies](terrain-elevation.md) opt into fitted ground separately. Seattle's hills are likewise told by its low blocks north of Denny Way and east of 7th Avenue. Omaha's climb from the river to the cathedral is told by its bands of streets and what stands in them, not by height.
+The fifteen authored destinations use the shared terrain fitter. The [terrain studies](terrain-elevation.md) also remain available separately. Follow the [field guide](place.md) for routes, reference sources and the treatment of steep blocks.
 
 ## Road bridges
 
