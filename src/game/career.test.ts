@@ -243,3 +243,15 @@ it('keeps a garage intact across an unreadable session and an interrupted write'
   expect(new CareerStore(storage).profile).toEqual({ ...garage,
     walletBalance: 3526, lifetimeEarnedCash: 70, lifetimeCellsDestroyed: 5 });
 });
+
+it('ties specialty clock awards to actual salvage without multiplying score or first-clear bounties', () => {
+  const first = { mode: 'challenge', outcome: 'win', escrow: 1000, timeRemaining: 300,
+    replay: false, capitolFirstClear: false } as const;
+  expect(settleRun(first).timeBonus).toBe(300 * TIME_BONUS_PER_SECOND);
+  const quick = { ...first, specialty: true };
+  expect(settleRun(quick).payout).toBe(1250);
+  expect(settleRun({ ...quick, replay: true }).payout).toBe(625);
+  expect(settleRun({ ...quick, timeRemaining: 1 }).timeBonus).toBe(TIME_BONUS_PER_SECOND);
+  expect(settleRun({ ...quick, capitolFirstClear: true }).payout).toBe(1250 + CAPITOL_BOUNTY);
+  expect(settleRun({ ...quick, outcome: 'fail' }).payout).toBe(200);
+});

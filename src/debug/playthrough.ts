@@ -41,6 +41,9 @@ export interface PlaythroughDigest {
 }
 
 export interface PlaythroughSetup {
+  /** Absent on historical Standard recordings. */
+  contract?: import('../game/arcade').JobKind;
+  finaleSeconds?: number;
   rules: SessionRules;
   campaign: CampaignRun | null;
   /** Career stats and attachments the run used; absent on older recordings (the stock machine). */

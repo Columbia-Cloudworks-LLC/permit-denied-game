@@ -71,6 +71,7 @@ export interface HomeYardLayout {
 }
 
 export interface Town {
+  exhibit?: import("./exhibit").Exhibit;
   yard?: TestYard;
   /** Present only on the Home Yard. */
   home?: HomeYardLayout;

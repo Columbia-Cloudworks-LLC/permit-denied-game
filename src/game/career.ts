@@ -206,6 +206,8 @@ export interface SettlementInput {
   outcome: SettlementOutcome;
   escrow: number;
   timeRemaining: number;
+  /** Short orders can finish with almost the entire county clock left. */
+  specialty?: boolean;
   /** True when this county had already been cleared before this run. */
   replay: boolean;
   /** First clear of a capitol (County 7) county. */
@@ -244,7 +246,9 @@ export function settleRun(input: SettlementInput): Settlement {
   const replayMul = input.replay ? 0.5 : 1;
   const pay = hazard ? ' · hazard pay +$' + hazard.toLocaleString('en-US') : '';
   if (input.outcome === 'win') {
-    const timeBonus = Math.floor(TIME_BONUS_PER_SECOND * Math.max(0, input.timeRemaining));
+    const clock = TIME_BONUS_PER_SECOND * Math.max(0, input.timeRemaining);
+    // A single quick knockdown cannot cash out a full five-minute clock.
+    const timeBonus = Math.floor(input.specialty ? Math.min(clock, base * .25) : clock);
     const bounty = input.capitolFirstClear ? CAPITOL_BOUNTY : 0;
     const relief = input.guardRelief ? GUARD_RELIEF_BONUS : 0;
     const payout = Math.floor((escrow + timeBonus + relief) * replayMul) + bounty;

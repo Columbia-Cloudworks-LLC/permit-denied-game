@@ -1,0 +1,130 @@
+import type { Graphics } from 'pixi.js';
+import type { ParticlePool } from '../fx/particles';
+import type { JobKind } from '../game/arcade';
+import { createBuildingFromDefinition } from '../structure/building';
+import type { Building, WorldEvent } from '../structure/types';
+import type { Dozer } from '../vehicle/dozer';
+import { stepExhibit } from '../sim/exhibit';
+import { drawExhibit } from '../render/exhibit';
+import { archetypeById } from './archetypes';
+import type { Town } from './town';
+
+const locations = {
+  'gn-4235980': 'grain', 'gn-4243951': 'cow', 'gn-4915703': 'fair',
+  'gn-4233813': 'mall', 'gn-4250542': 'office',
+} as const;
+type Kind = typeof locations[keyof typeof locations];
+type Tenant = [lot: string, title: string, sign: string, refit?: string];
+
+// A temporary lease, applied only to a fresh specialty instance. All roads,
+// jurisdiction assets, the regular job and the atlas photograph stay original.
+const leases: Record<Kind, Tenant[]> = {
+  grain: [['lot10', 'The Great Grain Avalanche', 'CORN RESERVE']],
+  cow: [['lot10', 'Gladys • World’s Largest Fiberglass Cow', 'WORLD RECORD MILK', 'service-station-canopy']],
+  mall: [
+    ['lot0', 'Dead Mall • Anchor Store', 'MALL CLOSED'],
+    ['lot3', 'Permanent Clearance', 'CLEARANCE', 'laundromat'],
+    ['lot2', 'Food Court of Appeals', 'FOOD COURT'],
+    ['lot1', 'Vacancy Outfitters', 'VACANCY', 'storefront'],
+  ],
+  fair: [
+    ['lot1', 'County Fair • Wheel of Cheese', 'COUNTY FAIR', 'service-station-canopy'],
+    ['lot2', 'Exhibition Hall', 'PRIZE HOGS', 'small-grocery'],
+    ['lot0', 'Everything Fried', 'FRIED CORN'],
+    ['lot20', 'Bureau of Ribbons', 'BLUE RIBBON'],
+  ],
+  office: [
+    ['estate-3', 'Department of Permit Applications', 'APPLICATIONS'],
+    ['estate-1', 'Office of Application Processing', 'PROCESSING'],
+    ['estate-2', 'Bureau of Pending Decisions', 'PENDING'],
+    ['estate-0', 'Department of Redundancy Department', 'FINAL APPROVAL'],
+  ],
+};
+
+export type Emit = (x: number, y: number, radius: number, depth: number, run: (g: Graphics) => void, key?: string) => void;
+export interface Heap {
+  x: number; y: number; vx: number; vy: number; z: number; vz: number; size: number;
+}
+export interface Link {
+  a: Building; b: Building; x: number; y: number; dx: number; dy: number;
+  fall: number; from?: Building;
+}
+export interface Exhibit {
+  kind: Kind;
+  job: JobKind;
+  targets: Building[];
+  signs: string[];
+  discovered: boolean;
+  pushed?: boolean;
+  time: number;
+  trussStrain: number;
+  ages: number[];
+  revisions: number[];
+  links: Link[];
+  heaps: Heap[];
+  statue: Heap & { spin: number; contact: number };
+  step(dozer: Dozer, dt: number, events: WorldEvent[], particles: ParticlePool): number;
+  draw(emit: Emit): void;
+}
+
+export function center(b: Building) {
+  return { x: b.x + b.cellSize * b.w / 2, y: b.y + b.cellSize * b.d / 2 };
+}
+
+/** Pull both ends of the skywalk back to the outside wall. */
+function link(a: Building, b: Building): Link {
+  const p = center(a), q = center(b);
+  const dx = q.x - p.x, dy = q.y - p.y;
+  const inset = (host: Building) => .5 * host.cellSize / Math.max(Math.abs(dx)/host.w, Math.abs(dy)/host.d);
+  const u = inset(a), span = 1 - u - inset(b);
+  return { a, b, x: p.x + dx*u, y: p.y + dy*u, dx: dx*span, dy: dy*span, fall: 0 };
+}
+
+function refit(town: Town, b: Building, id: string, name: string) {
+  const lot = town.lots.find(l => l.id === b.lotId)!;
+  const spec = archetypeById(id);
+  const w = spec.w * b.cellSize, d = spec.d * b.cellSize;
+  if (!lot || w > lot.w - .5 || d > lot.d - .5) return b;
+  // A trussed center spine carries the oversized attraction. A pass down
+  // the middle can sever its base, unlike a four-corner fuel canopy.
+  const frame = spec.canopy ? {...spec, canopy: {columns: [
+    {x:1,y:1},{x:6,y:1},{x:1,y:5},{x:6,y:5},
+    {x:0,y:3},{x:3,y:3},{x:4,y:3},{x:7,y:3},
+  ]}} : spec;
+  const replacement = createBuildingFromDefinition(frame, name, lot.x + (lot.w-w)/2, lot.y + (lot.d-d)/2);
+  replacement.lotId = lot.id;
+  replacement.elev = b.elev;
+  replacement.facadeDetails = replacement.facadeDetails.filter(d => d.kind !== 'rooftop-sign');
+  town.buildings[town.buildings.indexOf(b)] = replacement;
+  town.props = town.props.filter(p => p.lotId !== lot.id || p.x+p.w < replacement.x-.3 ||
+    p.y+p.d < replacement.y-.3 || p.x > replacement.x+w+.3 || p.y > replacement.y+d+.3);
+  return replacement;
+}
+
+export function installExhibit(town: Town, destinationId: string | undefined, job: JobKind): void {
+  const kind = locations[destinationId as keyof typeof locations];
+  if (!kind || job === 'standard' || town.exhibit || (kind === 'office' && job !== 'finale')) return;
+  const tenants = leases[kind];
+  const hosts = tenants.map(([id]) => town.buildings.find(b => b.lotId === id && !b.commandHq));
+  if (hosts.some(b => !b)) return;
+  const targets = tenants.map(([, name,, id], i) => {
+    const host = hosts[i]!;
+    const b = id ? refit(town, host, id, name) : host;
+    b.name = name;
+    b.fasciaColor = kind === 'office' ? 0x254463 : kind === 'mall' ? 0x208486 : 0xba4029;
+    if (kind === 'mall') { b.wallColor = 0xd3b79d; b.powerOut = true; }
+    b.visualRevision++;
+    return b;
+  });
+  const c = center(targets[0]);
+  town.spawnHeading = Math.atan2(c.y - town.spawnY, c.x - town.spawnX);
+  const edges = kind === 'office' ? [[0,3],[1,3],[2,3]] : kind === 'mall' ? [[0,1],[1,2],[2,3],[3,0]] : [];
+  town.exhibit = {
+    kind, job: kind === 'office' ? 'finale' : kind === 'grain' || kind === 'cow' ? 'big' : 'sweep', targets, discovered: false, signs: tenants.map(t => t[2]), time: 0, trussStrain: 0,
+    ages: targets.map(() => -1), revisions: targets.map(() => -1), links: edges.map(([a,b]) => link(targets[a], targets[b])),
+    heaps: [], statue: { ...c, vx: 0, vy: 0, vz: 0, z: 0, size: 2, spin: 0, contact: 0 },
+    step(dozer, dt, events, particles) { return stepExhibit(town, this, dozer, dt, events, particles); },
+    draw(emit) { drawExhibit(this, emit); },
+  };
+  town.visualRevision++;
+}

@@ -360,6 +360,15 @@ export class AudioBus {
     this.noiseBurst(.12,.12,1800);
   }
 
+  /** Two resonant steel notes. Higher tiers open the upper harmonic. */
+  milestone(tier: number): void {
+    if (this.muted || this.ctx?.state !== 'running') return;
+    const note = tier === 1 ? 116 : tier < 5 ? 294 : tier < 12 ? 392 : tier < 20 ? 494 : 587;
+    this.blip(note, .18, .11, 'triangle');
+    this.blip(note * 1.5, .26, .075, 'sine');
+    if (tier >= 8) this.blip(note * 2, .42, .045, 'sine');
+  }
+
   cash(): void {
     this.blip(660, 0.08, 0.09, "square");
     this.blip(880, 0.1, 0.07, "square");

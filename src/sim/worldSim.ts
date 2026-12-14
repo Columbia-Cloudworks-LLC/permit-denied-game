@@ -1,3 +1,4 @@
+import { damageObservers, strikeNeighbour } from './demolition';
 import { stepVehicleWorld, migrateVehicles } from '../vehicle/world';
 import { applyCoreImpact } from './coreImpact';
 import { applyMonumentCrush, applyMonumentImpact, applyMonumentRoll } from './monumentImpact';
@@ -268,7 +269,8 @@ export function stepWorld(
   cash = clearDestroyedProps(contact, birds, cash);
   cash += stepHazards(town, dozer, particles, events, dt);
 
-  const structStats: StructureStepStats = { stepped: 0, skipped: 0 };
+  cash += town.exhibit?.step(dozer, dt, events, particles) ?? 0;
+  const structStats: StructureStepStats = { stepped: 0, skipped: 0, changed: damageObservers.get(town)?.changed };
   cash = settleStructures(world, town, dozer, particles, events, dt, structStats, cash);
 
   if (retireStructures(town, dozer, dt) > 0) world.buildingHash = undefined;
@@ -355,7 +357,13 @@ function clearDestroyedProps(c: DozerContact, birds: BirdFlush[], cash: number):
 function settleStructures(world: WorldCollision, town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEvent[], dt: number, structStats: StructureStepStats, cash: number): number {
   const struct = stepStructures(town.buildings, dt, particles, events, structStats);
   cash += struct.cash;
-  for (const impact of struct.coreImpacts) applyCoreImpact(town, dozer, particles, impact, events);
+  const observer = damageObservers.get(town);
+  for (const impact of struct.coreImpacts) {
+    applyCoreImpact(town, dozer, particles, impact, events);
+    if (observer && impact.pulse === Math.floor(impact.building.floors / 2)) {
+      cash += strikeNeighbour(observer, impact.building, particles, events);
+    }
+  }
   for (const impact of struct.monumentImpacts) {
     if (impact.rolling) cash += applyMonumentRoll(town, dozer, impact, particles, events);
     else {
@@ -384,7 +392,11 @@ function settleStructures(world: WorldCollision, town: Town, dozer: Dozer, parti
   const { nearbyBuildings } = world;
   for (const lean of struct.leans) {
     world.buildingHash.query(lean.x - 3.2, lean.y - 3.2, 6.4, 6.4, nearbyBuildings);
-    for (const other of nearbyBuildings) cash = leanInto(other, lean, particles, events, cash);
+    for (const other of nearbyBuildings) {
+      const before = cash;
+      cash = leanInto(other, lean, particles, events, cash);
+      if (cash > before && other !== lean.source) observer?.secondary(lean.source, other);
+    }
   }
   return payCollapseBonuses(town, events, cash);
 }

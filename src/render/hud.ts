@@ -1,3 +1,4 @@
+import { JOB_NAMES, type JobKind } from '../game/arcade';
 import { version as buildVersion } from '../../package.json';
 import { clockValue } from './instrumentValues';
 import { CashCounter } from './cashCounter';
@@ -31,6 +32,8 @@ export interface CampaignHud {
   landmarkProgress: number;
   landmarkReady: boolean;
   dollarsReady: boolean;
+  contract?: { site?: string; selected: JobKind; status?: string; title: string; objective?: string;
+    recommended: JobKind; options: readonly JobKind[]; bonus?: number; district: number; cleared: number };
   briefing: string;
   victory: boolean;
   complete: boolean;
@@ -102,6 +105,7 @@ const DEBUG_LEGEND: readonly (readonly [string, string])[] = [
 ];
 
 export class Hud {
+  report?: (panel: HTMLElement) => void;
   readonly root: HTMLElement;
   readonly assetsHost: HTMLElement;
   readonly permitLogo: PermitLogo;
@@ -130,6 +134,7 @@ export class Hud {
   onHomeYard?: () => void;
   /** Main menu → Clear Progress, confirmed: erase county clears and the career profile. */
   onClearProgress?: () => void | Promise<void>;
+  onContract?: (job: JobKind) => void;
   onBeginLevel?: () => void;
   onNextLevel?: () => void;
   onRetryLevel?: () => void;
@@ -264,7 +269,7 @@ export class Hud {
 
   /** Tab wraps between the first and last enabled panel buttons. */
   private trapPanelFocus(e: KeyboardEvent): void {
-    const buttons = [...this.panel.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+    const buttons = [...this.panel.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled)')];
     const first = buttons[0], last = buttons.at(-1);
     const from = document.activeElement;
     const edge = e.shiftKey ? first : last;
@@ -283,6 +288,10 @@ export class Hud {
       const cash = this.root.querySelector<HTMLElement>('#hud-cash')!;
       const time = this.root.querySelector<HTMLElement>('#hud-time')!;
       if (cash.offsetWidth + time.offsetWidth + 36 > top.clientWidth) this.root.dataset.hudMode = 'text';
+    }
+    if (innerWidth < 600 && this.root.dataset.hudMode === 'full') this.root.dataset.hudMode = 'compact';
+    if (innerWidth < 460) {
+      this.root.dataset.hudMode = 'text';
     }
     // Landscape phones hang the meters under the readout rail (cash through clock).
     const readouts = top.querySelector('.cash-stat')!.getBoundingClientRect().left;
@@ -564,7 +573,7 @@ export class Hud {
 
   /** County, season and sky on one line: the sky's label and glyph follow the county's climate. */
   private renderCampaign(campaign: CampaignHud, season: SeasonId | undefined, weather: WeatherBadge | undefined): void {
-    this.cashTarget.textContent = `of $${campaign.dollarTarget.toLocaleString('en-US')} ${campaign.dollarsReady ? 'DONE' : ''}`;
+    this.cashTarget.textContent = campaign.contract?.objective ? "JOB CASH" : `of $${campaign.dollarTarget.toLocaleString('en-US')} ${campaign.dollarsReady ? 'DONE' : ''}`;
     const seasonName = season ? ` · ${season[0]!.toUpperCase()}${season.slice(1)}` : '';
     const line = `${campaign.levelIndex}/7 ${campaign.levelName}${seasonName}${weather ? ` · ${weather.label}` : ''}`;
     if (line !== this.levelLine) {
@@ -574,7 +583,7 @@ export class Hud {
       label.dataset.weather = weather?.icon ?? '';
       if (weather) label.insertAdjacentHTML('beforeend', WEATHER_ICONS[weather.icon]);
     }
-    this.root.querySelector('#hud-campaign-dollars')!.textContent = `$${Math.floor(campaign.levelEarned).toLocaleString('en-US')}`;
+    this.root.querySelector('#hud-campaign-dollars')!.textContent = campaign.contract?.objective ? (campaign.contract.selected === 'finale' ? 'Final approval' : JOB_NAMES[campaign.contract.selected]) : `$${Math.floor(campaign.levelEarned).toLocaleString('en-US')}`;
     this.root.querySelector('#hud-landmark')!.textContent = landmarkText(campaign);
   }
 
@@ -646,15 +655,33 @@ export class Hud {
     }
     this.overlay.classList.add("show");
     const unchanged = s.overlay === this.lastOverlay && s.death === this.lastDeath && s.won === this.lastWon;
-    if (unchanged && this.panel.querySelector("button")) return;
+    const choice = this.panel.querySelector<HTMLSelectElement>('#work-order');
+    if (unchanged && this.panel.querySelector("button") &&
+        (!choice || choice.dataset.job === s.campaign?.contract?.selected)) return;
     this.lastOverlay = s.overlay;
     this.lastDeath = s.death;
     this.lastWon = s.won;
     this.panel.innerHTML = overlayPanelHtml(s);
-    this.panel.focus();
+    const order = this.panel.querySelector<HTMLSelectElement>('#work-order');
+    if (order && s.campaign?.contract) {
+      order.value = s.campaign.contract.selected;
+      order.onchange = () => this.onContract?.(order.value as JobKind);
+    }
+    if (choice && order) order.focus();
+    else this.panel.focus();
+    if (s.overlay === "results" && this.report && s.won) {
+      const retry = document.createElement("button");
+      retry.textContent = "Retry";
+      retry.dataset.act = "retry";
+      this.panel.querySelector(".choices button")?.after(retry);
+    }
     this.panel.querySelectorAll("button").forEach((btn) => {
       btn.addEventListener("click", () => this.onPanelButton(btn));
     });
+    if (s.overlay === "results" && this.report) {
+      this.report(this.panel);
+      this.report = undefined;
+    }
   }
 
   private hideOverlay(overlay: OverlayMode): void {
@@ -736,7 +763,7 @@ function markSessionButton(el: HTMLButtonElement, session: SessionKind, levelId:
 }
 
 function landmarkText(campaign: CampaignHud): string {
-  return `${campaign.landmarkName} ${Math.floor(campaign.landmarkProgress * 100)}%${campaign.landmarkReady ? ' DOWN' : ''}`;
+  return campaign.contract?.status ?? `${campaign.landmarkName} ${Math.floor(campaign.landmarkProgress * 100)}%${campaign.landmarkReady ? ' DOWN' : ''}`;
 }
 
 /** The most urgent operating warning, else any field notice. */
@@ -754,6 +781,7 @@ function hudWeather(s: HudState): WeatherBadge | undefined {
 
 function mobileTarget(s: HudState, elapsedClock: boolean): string {
   const campaign = s.campaign;
+  if (campaign?.contract?.objective) return (campaign.contract.selected === 'finale' ? 'Final approval' : JOB_NAMES[campaign.contract.selected]);
   if (campaign) return `${campaign.levelIndex}/7 ${campaign.dollarsReady ? 'CASH DONE' : `of $${campaign.dollarTarget.toLocaleString('en-US')}`}`;
   return elapsedClock ? 'Cash' : `of $${CASH_TARGET.toLocaleString('en-US')}`;
 }
@@ -766,6 +794,7 @@ function mobileJob(s: HudState): string {
 
 function objectiveText(s: HudState): string {
   if (s.job) return s.job.instruction + '\nRemove 90% of the structure.';
+  if (s.campaign?.contract?.objective) return s.campaign.contract.objective;
   if (s.campaign) return `${s.campaign.levelName}: demolish ${s.campaign.landmarkName} and earn $${s.campaign.dollarTarget.toLocaleString('en-US')}.`;
   return s.session === 'challenge' ? `Earn $${CASH_TARGET.toLocaleString('en-US')} before the county clock expires.` : 'Sandbox · demolish freely.';
 }
@@ -774,9 +803,39 @@ function equipmentDetails(s: HudState): string {
   return objectiveText(s);
 }
 
+const ROUTE_NOTES: Record<string, string> = {
+  'gn-4235980': 'Great Grain Avalanche · Break the bin and push the spill.',
+  'gn-4243951': 'World’s Largest Fiberglass Cow · Mind the hooves.',
+  'gn-4893384': 'Galena · Find a downhill line through the storefronts.',
+  'gn-4907959': 'Rockford · Take a long run at the first corner.',
+  'gn-4905687': 'Peoria · Work the edge of the block first.',
+  'gn-4914570': 'Urbana · Cut across the block to keep a streak alive.',
+  'gn-4885164': 'Bloomington · Save a straightaway for the clock.',
+  'gn-4915703': 'County Fair · The midway has closed for good.',
+  'gn-4233813': 'Dead Mall · The food court is now a drive-through.',
+  'gn-4251841': 'Upper Alton · Follow the gold pin through the development.',
+  'gn-4243899': 'Marion · Aim low and take out the supports.',
+  'gn-4235193': 'Carbondale · A second pass can finish a sagging roof.',
+  'gn-4887398': 'Chicago Domino Effect · Choose Chain Reaction.',
+  'gn-4883817': 'Aurora · Line up the next block before the roof falls.',
+  'gn-4898015': 'Joliet · Go wide and sweep back across the lots.',
+  'gn-4250542': 'Department of Redundancy Department · Select the finale to settle your application.',
+};
+
+function workOrder(c: CampaignHud['contract']): string {
+  if (!c) return '';
+  const note = c.selected === 'finale' ? 'All offices condemned. No appointments necessary.' : ROUTE_NOTES[c.site ?? ''];
+  const options = c.options.map(job => `<option value="${job}" ${job === c.selected ? 'selected' : ''}>${JOB_NAMES[job]}${job === c.recommended ? ' ★' : ''}</option>`).join('');
+  return `<div class="work-order"><label for="work-order">Contract · ${c.cleared}/7 cleared</label>
+    <select id="work-order" data-job="${c.selected}">${options}</select>
+    <small>${note ?? '★ Local pick · Any contract clears this district.'}
+    ${c.bonus !== undefined ? (c.district === 7 ? ' Finale time credit +' + c.bonus + 's.' : ' Specialty wins add 10s per district to Springfield (' + c.bonus + '/30s).') : ''}</small></div>`;
+}
+
 function overlayPanelHtml(s: HudState): string {
   if (s.overlay === "briefing" && s.campaign) return `
         <h2 id="result-heading">${s.campaign.levelName}</h2>
+        ${workOrder(s.campaign.contract)}
         <p class="campaign-briefing">${s.campaign.briefing.replaceAll('\n', '<br>')}</p>
         <div class="choices">
           <button class="primary" type="button" data-act="begin">${L.beginLevel}</button>
@@ -795,6 +854,7 @@ function resultHeadline(s: HudState): string {
 function resultBody(s: HudState): string {
   const campaign = s.campaign;
   if (!campaign) return `CASH $${Math.floor(s.cash)} &nbsp; TIME ${formatTime(MATCH_SECONDS - s.timeLeft)}`;
+  if (campaign.contract?.objective) return campaign.contract.title + " · " + campaign.contract.status;
   return `${campaign.levelName} · $${Math.floor(campaign.levelEarned).toLocaleString('en-US')} / $${campaign.dollarTarget.toLocaleString('en-US')}<br>${campaign.landmarkName} ${campaign.landmarkReady ? 'DOWN' : `${Math.floor(campaign.landmarkProgress * 100)}%`}${campaign.victory ? `<br>Campaign total $${Math.floor(campaign.campaignEarned).toLocaleString('en-US')}` : ''}`;
 }
 

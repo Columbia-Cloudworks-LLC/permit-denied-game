@@ -71,3 +71,7 @@ export function validReplaySite({ rules, campaign }: Pick<Playthrough, 'rules' |
   if (!campaign) return true;
   return !!county && destinationFor(county.regionId, county.index, county.destinationId)?.id === site.id;
 }
+
+export { finishRewards, clearRewards, finaleBonus } from './rewards';
+
+export { installExhibit } from '../world/exhibit';

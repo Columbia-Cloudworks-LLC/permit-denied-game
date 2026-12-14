@@ -1101,3 +1101,40 @@ dt { color: #d9b96f; font: bold 11px/1.5 var(--mono); } dd { margin: 0; color: #
 #debug-atlas article img { max-height:134px; object-fit:cover }
 #debug-atlas article { padding-bottom:12px }
 #debug-panel:has(#debug-atlas:not([hidden])) .debug-playthrough { display:none }
+
+.work-order { display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; padding:12px 0; margin-top:12px; border-block:1px dashed #92977a; }
+.work-order label { font:bold 12px var(--mono); text-transform:uppercase; color:#efe7cc }
+.work-order select { flex:1; min-width:0; flex-basis:200px; max-width:100%; font:bold 15px Arial,sans-serif; padding:8px; background:#f1e7cc; color:#293029; border:1px solid #989069; border-radius:2px }
+.work-order small { flex-basis:100%; font:13px/1.45 Arial,sans-serif; color:#e5ce8d }
+.arcade-score { border-color:var(--rank); color:var(--rank); min-width:116px }
+.arcade-score .career-combo i { background:var(--rank) }
+.arcade-score small { text-transform:uppercase; color:var(--rank) }
+@media(max-width:700px),(max-height:500px){
+  .career-strip { gap:3px; left:6px; max-width:calc(100% - 12px) }
+  .career-cell { padding:3px 5px }
+  .career-cell strong { font-size:11px }
+  .arcade-score { min-width:88px }
+  .arcade-score small { font-size:8px }
+}
+
+/* Keep the objective, engine meters and attachment buttons on distinct rows. */
+.touch-ui #hud-root .career-rig { min-width:0; min-height:44px; padding:4px 6px; font-size:10px }
+.touch-ui #hud-root .career-rig .instrument-label { font-size:8px; letter-spacing:0 }
+.touch-ui .career-strip:has(.arcade-score:not([hidden])) .career-cell:not(.arcade-score) { display:none }
+.touch-ui .career-strip { gap:4px }
+@media (max-width:599px) {
+  #hud-root[data-hud-mode=text] .mobile-readouts { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 44px 44px }
+  #hud-root[data-hud-mode=text] .mobile-readouts > div { grid-column:auto }
+  #hud-root[data-hud-mode=text] :is(#mobile-debug,#mobile-pause) { grid-column:auto; grid-row:1; width:44px; min-height:44px }
+  #hud-root[data-hud-mode=text] #mobile-debug { grid-column:3 }
+  #hud-root[data-hud-mode=text] #mobile-pause { grid-column:4 }
+  #hud-root[data-hud-mode=text] .career-strip { top:calc(max(6px,env(safe-area-inset-top)) + 73px); left:12px; max-width:calc(100% - 24px) }
+  #hud-root[data-hud-mode=text] .mobile-notices { top:calc(100% + 56px) }
+  .touch-portrait .career-strip:has(.career-rig:not([hidden])) .career-cell:not(.arcade-score) { display:none }
+  .touch-portrait .career-rig { max-width:29vw }
+  .touch-portrait .arcade-score { max-width:30vw; overflow-wrap:anywhere }
+}
+@media(max-height:500px) {
+  .touch-ui .career-strip { top:calc(max(6px,env(safe-area-inset-top)) + var(--top-panel-height) + 4px); left:12px; max-width:calc(100% - var(--readout-width,360px) - 32px) }
+  .touch-ui .career-strip:has(.career-rig:not([hidden])) .career-cell:not(.arcade-score) { display:none }
+}
