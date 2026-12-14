@@ -13,7 +13,7 @@ try {
   await injectConsent(page);
   await page.route('**/src/main.ts*', async route => {
     const response = await route.fetch();
-    const body = (await response.text()).replace('void boot()', 'void boot().then(g => {g.app.stop(); window.game = g})');
+    const body = (await response.text()).replaceAll('void boot()', 'void boot().then(g => {g.app.stop(); window.game = g})');
     await route.fulfill({ response, body });
   });
   const site = 'gn-4883817'; // Aurora, a sibling of the Chicago plan

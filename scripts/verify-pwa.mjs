@@ -24,7 +24,7 @@ export async function verifyPwaBuild(root = 'dist') {
   const manifest = await readManifest(root);
   assertWebAppManifest(manifest);
   await verifyIcons(root, manifest.icons);
-  await verifyServiceWorker(root);
+  await verifyServiceWorker(root, html);
   await verifyServiceWorkerRegistration(root, html);
   console.log('PWA manifest, icons, and service worker verified');
 }
@@ -57,7 +57,7 @@ async function verifyIcons(root, icons) {
 }
 
 /** The worker precaches the shell and keeps the other pages off the game's navigation fallback. */
-async function verifyServiceWorker(root) {
+async function verifyServiceWorker(root, html) {
   const swPath = path.join(root, SERVICE_WORKER_FILE);
   await access(swPath);
   const sw = await readFile(swPath, 'utf8');
@@ -66,6 +66,10 @@ async function verifyServiceWorker(root) {
   }
   if (!['designer', 'privacy', 'terms'].every(page => sw.includes(page))) {
     throw new Error('Service worker must keep designer, privacy, and terms off the game navigation fallback');
+  }
+  // Excluding a shared chunk by page name can leave an installed game unable to boot.
+  for (const [, asset] of html.matchAll(/(?:href|src)="\/?(assets\/[^"]+\.(?:js|css))"/g)) {
+    if (!sw.includes(asset)) throw new Error('Missing offline game asset: ' + asset);
   }
 }
 
