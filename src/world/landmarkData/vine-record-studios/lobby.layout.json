@@ -1,0 +1,8 @@
+{
+  "partitions": false,
+  "rooms": [
+    {"id": "lobby", "kind": "retail", "floor": 0, "x": 0, "y": 0, "w": 1, "d": 1, "finish": "tile", "contents": [
+      {"id": "desk", "kind": "counter", "x": 0.15, "y": 0.5, "w": 0.24, "d": 0.09, "h": 1, "rotation": 0}
+    ]}
+  ]
+}

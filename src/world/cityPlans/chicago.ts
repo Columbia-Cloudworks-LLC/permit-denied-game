@@ -1,3 +1,4 @@
+import { fitChicago } from './central/chicagoRiver';
 import type { CityPlan } from '../cityPlan';
 
 /**
@@ -10,6 +11,7 @@ import type { CityPlan } from '../cityPlan';
  */
 export const CHICAGO: CityPlan = {
   id: 'chicago',
+  fitTerrain: fitChicago,
   name: 'Chicago',
   width: 168,
   depth: 200,
@@ -34,6 +36,9 @@ export const CHICAGO: CityPlan = {
     { axis: 'y', at: 112, from: 0, to: 200 },
     // West over the north branch
     { axis: 'x', at: 28, from: 0, to: 112 },
+    // A parallel low service route along the south bank.
+    // Each 32-unit reach rises to a level crossing. No overlapping lanes.
+    { axis: 'x', at: 70, from: 16, to: 112, roadClass: 'service' },
     // Navy Pier
     { axis: 'x', at: 48.5, from: 112, to: 160 },
     { axis: 'x', at: 82, from: 16, to: 112 },
@@ -44,11 +49,14 @@ export const CHICAGO: CityPlan = {
     { axis: 'x', at: 172, from: 0, to: 162 },
   ],
   parks: [
+    { name: 'Riverwalk', x: 10, y: 66, w: 117, d: 2.5, cover: 'gravel' },
+    { name: 'Wolf Point embankment', x: 12, y: 56, w: 112, d: 3, cover: 'gravel' },
     { name: 'Grant Park', x: 114, y: 84, w: 24, d: 62, trees: 44 },
   ],
   landmarks: [
     { buildingId: 'willis-bundle-tower', label: 'Willis Tower', x: 20, y: 128.5 },
     { buildingId: 'hancock-taper-tower', label: 'Hancock Tower', x: 100.4, y: 12 },
+    { buildingId: 'river-mart', label: 'Merchandise Mart', x: 20.5, y: 41.7 },
     { buildingId: 'navy-pier-hall', label: 'Navy Pier', x: 130, y: 51.4 },
     { buildingId: 'field-museum-hall', label: 'Field Museum', x: 116, y: 161.4 },
     { buildingId: 'shedd-aquarium-rotunda', label: 'Shedd Aquarium', x: 126, y: 174.6 },
@@ -60,7 +68,11 @@ export const CHICAGO: CityPlan = {
     // Magnificent Mile
     { x: 98, y: 22, r: 14 },
   ],
-  fillCount: 48,
+  frontages: [
+    { x: 15, y: 38, w: 98, d: 22, types: ['office-stepped-ten', 'twin-office-building', 'laundry-lofts', 'office-compact-twelve'], limit: 6 },
+    { x: 16, y: 72, w: 95, d: 9, types: ['storefront', 'corner-shop', 'rivertown'], limit: 4 },
+  ],
+  fillCount: 53,
   dollarTarget: 15000,
   timeLimit: 350,
   block: { w: 32, d: 30 },

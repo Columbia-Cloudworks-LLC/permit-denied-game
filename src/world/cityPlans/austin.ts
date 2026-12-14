@@ -1,3 +1,4 @@
+import { fitAustin } from './central/terraces';
 import type { CityPlan } from '../cityPlan';
 
 /**
@@ -11,7 +12,7 @@ import type { CityPlan } from '../cityPlan';
  * Chavez Street (y = 138) carry the downtown core; the power plant is on the lake at the west end
  * of it, with the retaining wall on the shore below.
  *
- * The world is flat. The limestone that the real city climbs is told by three bluffs of standing
+ * Three outcrops on the lower banks keep their traversability as standing
  * rock: Shoal Creek's on the north bank west of Lamar, Zilker's across the lake from it, and the
  * Travis Heights bluff east of the interstate. Four moonlight towers stand in the squares and
  * parks either side of the lake.
@@ -30,8 +31,13 @@ export const AUSTIN: CityPlan = {
   water: [
     // Lady Bird Lake
     [[0, LAKE.north], [176, LAKE.north], [176, LAKE.south], [0, LAKE.south]],
+    // Shoal Creek, behind the turbine hall, upstream of the outlet.
+    [[36,83],[38,83],[39,98],[42,109],[44,124],[44,140],[42,146],[39,146],
+      [42,139],[42,116],[40,109],[37,98]],
   ],
   streets: [
+    // A quieter parallel between Sixth and the shore through the east blocks.
+    { axis: 'x', at: 125, from: 124, to: 150, roadClass: 'service' },
     // Lamar Boulevard, over the lake
     { axis: 'y', at: 20, from: 0, to: 216, roadClass: 'arterial' },
     // Guadalupe Street, and South 1st Street over the lake
@@ -84,7 +90,7 @@ export const AUSTIN: CityPlan = {
     { buildingId: 'sunset-granite-capitol', label: 'Texas State Capitol', x: 85.9, y: 39, clear: 1, view: 16 },
     { buildingId: 'university-main-tower', label: 'UT Tower', x: 92.8, y: 14 },
     { buildingId: 'folded-crown-tower', label: 'Frost Bank Tower', x: 103, y: 118 },
-    { buildingId: 'deco-power-plant', label: 'Seaholm Power Plant', x: 24.6, y: 120 },
+    { buildingId: 'deco-power-plant', label: 'Seaholm Power Plant', x: 23.8, y: 120 },
     { buildingId: 'bluff-retaining-wall', label: 'Lady Bird Lake Retaining Wall', x: 52, y: 142.6 },
     { buildingId: 'moonlight-tower', label: 'Wooldridge Square Moonlight Tower', x: 64, y: 72 },
     { buildingId: 'moonlight-tower', label: 'Zilker Park Moonlight Tower', x: 32, y: 180 },
@@ -97,7 +103,14 @@ export const AUSTIN: CityPlan = {
     // South Congress
     { x: CONGRESS, y: 190, r: 10 },
   ],
-  fillCount: 50,
+  shortBlocks: true,
+  fitTerrain: fitAustin,
+  frontages: [
+    { x: 52, y: 40, w: 86, d: 86, limit: 8, types: ['residence-tower','needle-office','crown-apartments'] },
+    { x: 101, y: 97, w: 71, d: 29, limit: 6, types: ['corner-shop','bakery-walkup','brick-brewpub','laundry-lofts'] },
+    { x: 70, y: 178, w: 50, d: 35, limit: 5, types: ['storefront','rivertown','market-apartments'] },
+  ],
+  fillCount: 51,
   dollarTarget: 16000,
   timeLimit: 360,
   block: { w: 26, d: 26 },

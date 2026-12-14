@@ -1,3 +1,4 @@
+import { fitMilwaukee } from './central/terraces';
 import type { CityPlan } from '../cityPlan';
 
 /**
@@ -25,6 +26,8 @@ export const MILWAUKEE: CityPlan = {
     [[0, 150], [176, 150], [176, 157], [0, 157]],
   ],
   streets: [
+    // The East Bank RiverWalk shares the first bridge aprons.
+    { axis: 'y', at: 71, from: 48, to: 136, roadClass: 'service' },
     // The far-west avenue stops at the ballpark and picks up again on the south side
     { axis: 'y', at: 16, from: 0, to: 108 },
     { axis: 'y', at: 16, from: 182, to: 208 },
@@ -66,7 +69,12 @@ export const MILWAUKEE: CityPlan = {
     // Westown
     { x: 34, y: 62, r: 14 },
   ],
-  fillCount: 44,
+  fitTerrain: fitMilwaukee,
+  frontages: [
+    { x: 1, y: 1, w: 52, d: 52, limit: 6, types: ['brick-brewpub','laundry-lofts','market-apartments'] },
+    { x: 68, y: 95, w: 43, d: 52, limit: 6, types: ['bakery-walkup','laundry-lofts','warehouse'] },
+  ],
+  fillCount: 47,
   dollarTarget: 15000,
   timeLimit: 350,
   block: { w: 32, d: 30 },

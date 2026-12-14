@@ -1,11 +1,12 @@
+import { fitOmaha } from './central/terraces';
 import type { CityPlan } from '../cityPlan';
 
 /**
  * Downtown Omaha in miniature, north at the top of the plan. The Missouri River is the east
  * side, and the city climbs away from it to the west in four bands: the riverfront and rail
  * yards east of 8th Street (x = 126), the Old Market round 10th Street (x = 98), the tower core
- * between x = 46 and x = 98, and Midtown out to the cathedral on the west edge. The ground is
- * flat; the climb is told by what stands on it. Dodge Street (y = 88) runs from the west edge to
+ * between x = 46 and x = 98, and Midtown out to the cathedral on the west edge. The grade follows
+ * Dodge, flattening into the cut for the tracks. Dodge Street (y = 88) runs from the west edge to
  * the riverfront, and the I-480 arterial (y = 58) crosses the river on the only road bridge.
  * Carter Lake is the oxbow in the north: its three arms wrap a pocket of land (x = 110..144) that
  * two bridges reach. The freight line runs along the south side (y = 188) past Union Station,
@@ -27,6 +28,10 @@ export const OMAHA: CityPlan = {
     [[144, 0], [150, 0], [150, 40], [144, 40]],
   ],
   streets: [
+    // Continue Farnam to the river parks then turn towards the landing.
+    { axis: 'x', at: 118, from: 126, to: 134, roadClass: 'service' },
+    { axis: 'y', at: 134, from: 88, to: 118, roadClass: 'service' },
+    { axis: 'x', at: 88, from: 126, to: 134, roadClass: 'service' },
     // Midtown avenues
     { axis: 'y', at: 20, from: 0, to: 200 },
     { axis: 'y', at: 46, from: 0, to: 200 },
@@ -81,6 +86,12 @@ export const OMAHA: CityPlan = {
     { x: 80, y: 102, r: 30 },
     // The Old Market
     { x: 108, y: 150, r: 12 },
+  ],
+  fitTerrain: fitOmaha,
+  frontages: [
+    { x: 40, y: 52, w: 55, d: 65, limit: 3, types: ['residence-tower','needle-office','crown-apartments'] },
+    { x: 72, y: 120, w: 50, d: 47, limit: 7, types: ['laundry-lofts','bakery-walkup','market-apartments','rivertown'] },
+    { x: 10, y: 173, w: 82, d: 14, limit: 5, types: ['warehouse','laundry-lofts'] },
   ],
   fillCount: 46,
   dollarTarget: 16000,

@@ -1,0 +1,23 @@
+{
+  "version":1, "id":"river-mart", "label":"RIVER MART",
+  "w":20, "d":8, "floors":11, "kind":"shop", "construction":"concrete-bearing", "roof":"flat",
+  "theme":"civic", "windowStride":1, "wallColor":13416598,
+  "features":{"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones":{"residential":0,"commercial":0,"industrial":0},
+  "traits":{"use":["showroom","landmark"],"form":["setbacks"],"style":["art-deco"],"scale":["block"]},
+  "campaign":{"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core"]},
+  "partitions":false, "connections":[],
+  "sections":[
+    {"id":"mart","role":"showroom","x":0,"y":0,"w":20,"d":8,"floor":0,"floors":6,"layout":"shell.layout.json"},
+    {"id":"lofts","role":"office","x":0,"y":1,"w":20,"d":6,"floor":6,"floors":2,"layout":"shell.layout.json"},
+    {"id":"west","role":"pier","x":0,"y":4,"w":2,"d":3,"floor":8,"floors":1,"layout":"shell.layout.json"},
+    {"id":"east","role":"pier","x":18,"y":4,"w":2,"d":3,"floor":8,"floors":1,"layout":"shell.layout.json"},
+    {"id":"tower","role":"office","x":6,"y":1,"w":8,"d":6,"floor":8,"floors":2,"layout":"shell.layout.json"},
+    {"id":"crown","role":"plant","x":7,"y":2,"w":6,"d":4,"floor":10,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings":[{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "facadeDetails":[
+    {"id":"name","kind":"marquee","floor":0,"gx":8,"gy":7,"side":"south","width":4,"text":"THE MART"},
+    {"id":"dock","kind":"roll-up-door","floor":0,"gx":19,"gy":2,"side":"east","width":3}
+  ]
+}
