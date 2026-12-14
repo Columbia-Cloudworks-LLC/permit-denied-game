@@ -1420,7 +1420,7 @@ export class WorldRenderer {
     this.cmds.push({
       key: "dozer",
       mobile: true,
-      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, dozer.odo, dozer.elev, dozer.fall?.angle, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, lookKey(dozer)].join(":"),
+      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, Math.floor(dozer.motorTime * 30), dozer.odo, dozer.elev, dozer.fall?.angle, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, lookKey(dozer)].join(":"),
       // Keep the entire pose above foreground foliage, elevated structures and debris.
       depth: !frame.view.overview ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4) + (dozer.fall ? 46000 : dozer.deckId ? dozer.layer! * 17000 + 4500 : 0),
       run: (g) => {

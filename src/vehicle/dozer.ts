@@ -32,6 +32,11 @@ export interface Dozer {
   track: number;
   lastImpact: number;
   odo: number;
+  motorTime: number;
+  lift: number;
+  ornament: number;
+  ornamentSpeed: number;
+  rotor: number;
   /** Absolute terrain contact and longitudinal grade on relief maps only. */
   elev?: number;
   gradePitch?: number;
@@ -62,6 +67,7 @@ export interface Dozer {
 
 /** What the renderer needs to dress the machine; the sim never reads it. */
 export interface DozerLook {
+  outfit?: import('../game/career').Outfit;
   livery: string;
   wear: number;
   blade?: 'charging' | 'ready' | 'armed';
@@ -86,7 +92,7 @@ export function createDozer(x: number, y: number, heading: number): Dozer {
     heat: 0,
     track: 0,
     lastImpact: 0,
-    odo: 0,
+    odo: 0, motorTime: 0, lift: 1, ornament: 0, ornamentSpeed: 0, rotor: 0,
     pitch: 0,
     pitchVel: 0,
     roll: 0,
@@ -143,6 +149,11 @@ export interface DriveInput {
 
 export function stepDozer(d: Dozer, input: DriveInput, dt: number): void {
   d.throttle = input.throttle;
+  d.motorTime += dt;
+  d.rotor += dt * (2 + 17 * Math.abs(input.throttle));
+  // Loose fittings overshoot the hull. Keep this spring out of contact physics.
+  d.ornamentSpeed += (95 * (Math.min(.65, d.lastImpact * 2) - d.ornament) - 7 * d.ornamentSpeed) * dt;
+  d.ornament += d.ornamentSpeed * dt;
   d.motionStartX = d.x;
   d.motionStartY = d.y;
   if (d.fall) {
@@ -160,6 +171,8 @@ export function stepDozer(d: Dozer, input: DriveInput, dt: number): void {
     return;
   }
   stepPush(d, input, dt);
+  const target = d.bladeDown ? 0 : 1;
+  d.lift += Math.sign(target - d.lift) * Math.min(Math.abs(target - d.lift), dt * (target ? 5 : 10));
 
   const f = dozerForward(d);
   const speed = dozerSpeed(d);

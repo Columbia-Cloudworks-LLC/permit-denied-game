@@ -178,7 +178,7 @@ export class ParticlePool {
 }
 
 /** Dust takes the colour of what broke: pink mortar, grey cement, pale sawdust, rust, glass frost. */
-const DUST_TINT: Partial<Record<ParticleKind, number>> = { brick: 0xb88f7c, concrete: 0xb2aea2, wood: 0xcdab74, metal: 0x8f8880, glass: 0xdfe9ec };
+export const DUST_TINT: Partial<Record<ParticleKind, number>> = { brick: 0xb88f7c, concrete: 0xb2aea2, wood: 0xcdab74, metal: 0x8f8880, glass: 0xdfe9ec };
 
 function particleLife(kind: ParticleKind, rng: Rng): number {
   if (kind === "spark") return rng.range(0.16, 0.38);

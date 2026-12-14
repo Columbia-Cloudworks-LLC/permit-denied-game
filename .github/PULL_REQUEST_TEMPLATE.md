@@ -17,6 +17,15 @@ Fixes #
 - [ ] No secrets, backend, or `dist/` artifacts in the diff
 - [ ] Copy stays on-spec (`PERMIT DENIED`, no Heemeyer / Granby / wanted stars)
 
+## Social media
+
+<!-- Every PR, including each stack layer. Follow marketing/social/README.md.
+Run node scripts/social-links.mjs folder/clip after pushing. Paste the links below.
+Label footage as new or reused and say what it shows. -->
+
+- [ ] Linked the finished post, clean gameplay, kit and shared cards
+- [ ] Checked playback, text-free gameplay, end-card URL hold and links
+
 ## Test plan
 
 - [ ] `npm test`

@@ -10,6 +10,26 @@ import { createTown } from "../world/town";
 import { coverAtPoint, emitDozerCues } from "./dozerCues";
 
 describe("dozer surface cues", () => {
+  it("puffs on idle ignition and keeps pulsing under stationary load without a turn or hit", () => {
+    const town = createTown(), dozer = createDozer(8, 8, 0), particles = new ParticlePool();
+    const soot = () => particles.items.filter(p => p.alive && p.kind === "soot").length;
+    const advance = (steps: number) => {
+      for (let i = 0; i < steps; i++) {
+        dozer.motorTime += SIM_DT;
+        emitDozerCues(town, dozer, particles, [], SIM_DT);
+      }
+    };
+    advance(20);
+    expect(soot()).toBe(1);
+    dozer.bladeDown = true;
+    dozer.throttle = 1;
+    advance(60);
+    expect(soot()).toBe(5);
+    dozer.throttle = 0;
+    advance(30);
+    expect(soot()).toBe(5);
+  });
+
   it("samples lot cover and emits bounded track marks on soft ground", () => {
     const town = createTown();
     town.ground.push({

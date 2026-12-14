@@ -1043,6 +1043,8 @@ dt { color: #d9b96f; font: bold 11px/1.5 var(--mono); } dd { margin: 0; color: #
 .career-banked strong { display: block; font: bold 22px/1.2 var(--mono); color: #b8f0a0; }
 .career-banked small { font: 11px var(--mono); color: var(--muted); }
 .heavy-shop { z-index: 32; }
+.shop-sample { display: grid; place-items: center; background: radial-gradient(ellipse, #414c42, #111813); }
+.shop-sample canvas { width: 195px; height: 150px; }
 .shop-panel { width: min(100%, 760px); }
 .shop-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .shop-head h2 { margin: 4px 0 0; font: 900 24px Arial, sans-serif; }

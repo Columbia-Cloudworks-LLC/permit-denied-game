@@ -369,6 +369,9 @@ export function fixtureSolid(building: Building, fixture: InteriorFixture, cover
 }
 
 export interface FixtureFrag {
+  skin?: import("./types").DebrisSkin;
+  vz?: number;
+  omega?: number;
   pileMass?: number;
   elev: number;
   mass: number;

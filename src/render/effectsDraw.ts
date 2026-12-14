@@ -197,6 +197,30 @@ function part(g: Graphics, r: Rubble, along: number, across: number, turn: numbe
 export function drawDebris(g: Graphics, r: Rubble): void {
   const rng = new Rng(r.seed);
   const h = Math.max(0.05, r.thickness);
+  if (r.skin === 'porcelain' || r.skin === 'drum') {
+    const p = worldToScreen(r.x, r.y, r.elev + h);
+    const w = Math.max(4, r.w * 14);
+    part(g,r,-r.w*.32,0,0,r.w*.32,r.d,0,h+.24,flat(0xdcded5));
+    g.ellipse(p.x,p.y,w,w*.59).fill(0xfff9eb);
+    g.ellipse(p.x,p.y,w*.69,w*.38).fill(r.skin === 'drum' ? 0x344958 : 0x76a7b5);
+    return;
+  }
+  if (r.skin === 'icebox' || r.skin === 'drawer') {
+    const enamel = r.skin === 'icebox' ? 0xeee8da : 0x778879;
+    part(g,r,0,0,0,r.w,r.d,0,h,flat(0x414844));
+    for (const i of [-1,1]) {
+      part(g,r,i*r.w*.25,0,i*.08,r.w*.46,r.d,h,.05,flat(enamel));
+      part(g,r,i*r.w*.25,r.d*.26,0,r.w*.22,.04,h+.05,.04,flat(0x40474b));
+    }
+    return;
+  }
+  if (r.skin === 'cushion' || r.skin === 'mattress') {
+    const cloth = r.skin === 'cushion' ? 0xc36342 : 0xebe1c7;
+    part(g,r,0,0,0,r.w,r.d,0,h,flat(shade(cloth,.7)));
+    part(g,r,0,0,0,r.w*.94,r.d*.95,h,.08,flat(cloth));
+    for (const i of [-1,1]) part(g,r,i*r.w*.22,0,0,.06,.06,h+.08,.012,flat(shade(cloth,.65)));
+    return;
+  }
   if (r.material === "glass") return drawGlassDebris(g, r, rng);
   if (r.elev < .3) drawOrientedGround(g, r.x, r.y, r.heading, r.w * 1.1, r.d * 1.1, daylight().shade, .23);
   if (r.skin === "roofing") return drawRoofingDebris(g, r, h, rng);
