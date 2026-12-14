@@ -171,7 +171,7 @@ export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
   function prepare({ tile, group }: typeof slots[number]) {
     const base = landscapePixels(surface, condition, town.look, tone, town.ground, scale, tile, materials);
     const pixels = texturePatch(f, tile, frame, base, scale);
-    rim(group.addChild(new Graphics()), f, tile);
+    if (!town.perimeter) rim(group.addChild(new Graphics()), f, tile);
     group.addChild(landscapeMesh(pixels, tile, terrainGeometry(f, tile, pixels.rect)));
     const details = group.addChild(new Graphics());
     hillsideDetail(details, f, tile, town);

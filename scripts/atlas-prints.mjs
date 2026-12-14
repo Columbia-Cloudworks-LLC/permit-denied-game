@@ -41,7 +41,7 @@ const overrides = {
   'gn-5847411': view(119, 137, 8, .38),
   'gn-5854380': view(74, 108, 10, .32),
   'gn-5128581': { target: 'liberty-statue', zoom: .62, rise: 36 },
-  'gn-5368361': { x: 0, y: 880, zoom: .61 }, // Mount Lee
+  'gn-5368361': view(107, 150, 33, .146), // Bunker Hill and the civic centre
   'gn-5506956': { target: 'desert-orb-arena', zoom: .35, rise: 115 },
   'gn-5263045': { target: 'lakefront-wing-museum', zoom: .54, rise: 48 },
   'gn-4671654': { target: 'sunset-granite-capitol', zoom: .38 },

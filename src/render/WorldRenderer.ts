@@ -23,6 +23,8 @@ import { emptyGrassGrid, TERRAIN_GEN_VERSION } from "../world/terrain";
 import { drawForestGarnish, drawForestMass, planForestGarnish, planForestMasses, type ForestGarnish, type ForestMass } from "./forestCanopy";
 import { chunkCount, clearTerrainLayer, paintTerrainSkirt } from "./terrainTiles";
 import { paintLandscape } from "./liveTerrain";
+import { distanceInside } from "../world/survey";
+import { bladeClearance } from "../vehicle/dozer";
 import { GroundDetails } from "./groundDetails";
 import { DOZER, FLOOR_Z, ISO_Z } from "../game/constants";
 import { depthKey, screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
@@ -46,6 +48,7 @@ import {
   drawFallingCell,
   drawWallSpan,
 } from "./facadeDraw";
+import { dozerContact } from "./objectShade";
 import { drawDozer, lookKey } from "./vehicles";
 import { facadeDetailCommand } from './facadeDetails';
 import { elevatedTankCommands } from './elevatedTank';
@@ -160,6 +163,8 @@ export class WorldRenderer {
   private terrainUploadBytes = 0;
   private waveTime = 0;
   private readonly ground = new Graphics();
+  private readonly tape = new Graphics();
+  private tapePose?: { x: number; y: number; inset: number; revision: number };
   private base = 0;
   private readonly raisedPieces = new WeakMap<Cmd, Cmd>();
   private readonly groundDetails = new GroundDetails();
@@ -259,7 +264,7 @@ export class WorldRenderer {
 
   constructor() {
     this.nhood.addChild(this.nhoodGfx);
-    this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.groundDetails.root, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.nhood, this.debugOverlay);
+    this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.groundDetails.root, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.tape, this.nhood, this.debugOverlay);
     this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
     this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
@@ -277,6 +282,8 @@ export class WorldRenderer {
     this.skyline = undefined;
     this.groundKey = "";
     this.groundDetails.clear();
+    this.tapePose = undefined;
+    this.tape.clear();
     if (maxTextures) {
       clearTerrainLayer(this.terrainLayer);
       trimIdleDrawings(maxTextures);
@@ -390,6 +397,17 @@ export class WorldRenderer {
     this.passYard(frame);
     this.passTerrain(frame);
     const field = town.network.grade;
+    const inset = town.perimeter ? bladeClearance(dozer) : 0;
+    if (field && town.perimeter && showPlayer && distanceInside(town, dozer) < town.perimeter.band + inset) {
+      const prev = this.tapePose;
+      if (!prev || prev.x !== dozer.x || prev.y !== dozer.y || prev.inset !== inset || prev.revision !== field.revision) {
+        town.perimeter.tape(this.tape.clear(), field, dozer.x, dozer.y, inset);
+        this.tapePose = { x: dozer.x, y: dozer.y, inset, revision: field.revision };
+      }
+    } else if (this.tapePose) {
+      this.tape.clear();
+      this.tapePose = undefined;
+    }
     if (field) onGround(field, () => this.groundPasses(frame));
     else this.groundPasses(frame);
     if (field && dozer.elev === undefined) frame.dozer = { ...dozer, elev: heightAt(field, dozer.x, dozer.y) };
@@ -526,7 +544,8 @@ export class WorldRenderer {
       clearTerrainLayer(this.terrainLayer);
       this.landscape = undefined;
       if (view.terrain) {
-        paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
+        if (town.perimeter && town.network.grade) town.perimeter.backdrop(this.terrainLayer, town.network.grade, town.network);
+        else paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
         this.landscape = paintLandscape(this.terrainLayer, frame);
         this.terrainChunksRebuilt = town.network.grade ? 0 : frame.terrainCounts.chunks;
         this.terrainUploadBytes = this.landscape.bytes;
@@ -1106,7 +1125,7 @@ export class WorldRenderer {
     for (const p of view.props && (!frame.hideDressing || town.network.grade) ? town.props : []) {
       // A felled tree is broken but still drawn until it lands.
       if (p.broken && p.tree?.fall === undefined) continue;
-      if (frame.hideDressing && !p.ridgePanel && !p.drawPalm && !p.crown && !p.tree && !["pine", "mature-tree", "oak", "sabal-palm"].includes(p.assetId)) continue;
+      if (frame.hideDressing && !p.ridgePanel && !p.drawSiteProp && !p.crown && !p.tree && !["pine", "mature-tree", "oak", "sabal-palm"].includes(p.assetId)) continue;
       frame.total++;
       const height = p.ridgePanel ? p.ridgePanel === "mast" ? 11.2 : 3.8 : p.crown?.height ?? getAsset(p.assetId).footprint.h;
       const reach = p.crown ? p.crown.radius * 1.22 + (p.tree ? height : .25) : p.tree ? height : 0;
@@ -1330,7 +1349,7 @@ export class WorldRenderer {
         frame.visible++;
         const { model, version, offsetX, offsetY } = paint;
         this.cmds.push({ key: 'vehicle:' + v.id + ':' + group.roots.join(','), mobile: true, version, offsetX, offsetY,
-          depth: group.depth, run: g => drawVehicleAssembly(g, model, group.roots, model !== v) });
+          depth: group.depth + (v.deckId ? v.layer * 17000 + 4500 : 0), run: g => drawVehicleAssembly(g, model, group.roots, model !== v) });
       }
     }
     if (view.vehicles && frame.showPlayer) this.pushPlayer(frame);
@@ -1364,24 +1383,27 @@ export class WorldRenderer {
     const field = frame.town.network.grade;
     frame.total++;
     frame.visible++;
-    this.shadows.player(dozer);
+    if (!dozer.deckId) this.shadows.player(dozer);
     // At the foot of a high-rise even a second street can be hidden by
     // the facade. Reuse the real track pose in a small locator above it.
     // Submit the vehicle only once, leaving its shadow on the road.
-    const locator = !!frame.town.authoredRelief && frame.occluded && !frame.view.overview;
+    const locator = !dozer.fall && !!frame.town.authoredRelief && (frame.occluded || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
     const emphasis = !locator && (frame.hideDressing || this.zoom < 0.7);
     this.cmds.push({
       key: "dozer",
       mobile: true,
-      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, dozer.odo, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, lookKey(dozer)].join(":"),
-      depth: locator ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4),
+      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, dozer.odo, dozer.elev, dozer.fall?.angle, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, lookKey(dozer)].join(":"),
+      depth: locator ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4) + (dozer.fall ? 46000 : dozer.deckId ? dozer.layer! * 17000 + 4500 : 0),
       run: (g) => {
         if (locator) {
           const p = worldToScreen(dozer.x, dozer.y, (dozer.elev ?? 0) + .65);
           g.ellipse(p.x, p.y, 57, 39).fill({ color: 0x101b22, alpha: .74 })
             .stroke({ color: 0xffda7c, width: 1.8 });
         }
-        if (field) onTracks(field, dozer, () => drawDozer(g, dozer, emphasis));
+        if (field && !dozer.fall) onTracks(field, dozer, () => {
+          if (dozer.deckId && !locator) dozerContact(g, dozer);
+          drawDozer(g, dozer, emphasis);
+        });
         else drawDozer(g, dozer, emphasis);
       },
     });
@@ -1444,7 +1466,9 @@ export class WorldRenderer {
     this.cmds.push({
       ...(p.settled ? { key: `particle:${i}`, version: `${settledParticleVersion(p)}:${speck ? 1 : 0}` } : { chunk: FX_CHUNK }),
       mobile: true,
-      depth: depthKey(p.x, p.y, base + p.z),
+      depth: depthKey(p.x, p.y, base + p.z) + (frame.town.network.interchange && p.z > 1.2 &&
+        (frame.dozer.deckId || frame.dozer.fall) && Math.hypot(frame.dozer.x-p.x,frame.dozer.y-p.y)<4
+        ? (frame.dozer.layer ?? 0) * 17000 + 4600 : 0),
       run: lifted(base, speck ? (g) => drawParticleSpeck(g, p) : (g) => drawParticle(g, p)),
     });
   }

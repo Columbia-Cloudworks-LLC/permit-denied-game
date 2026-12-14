@@ -10,7 +10,7 @@ type Block = [x: number, y: number, w: number, d: number];
 /** Secondary circulation inside large blocks. Reserve the whole service court
  * only when the generated buildings leave space. The last pass of actual
  * driveways and public pavements then covers the joins in these aprons. */
-export function courts(town: Town, blocks: Block[], draw: Ground) {
+export function courts(town: Town, blocks: Block[], draw: Ground, apron?: number) {
   const rows: Block[] = [];
   for (const [x, y, w, d] of blocks) {
     const add = (
@@ -41,6 +41,7 @@ export function courts(town: Town, blocks: Block[], draw: Ground) {
   }
   town.placeGround = (g, t) => {
     for (const [x, y] of rows) {
+      if (apron !== undefined) drawGroundPoly(g, x, y, 9, 5, apron, .83);
       // Head-in bays with concrete wheel stops and a yellow loading hatch.
       for (let i = 0; i <= 4; i++) {
         drawGroundPoly(g, x + i * 1.47, y + 0.15, 0.055, 2.45, 0xf6e6be, 0.84);
@@ -50,4 +51,5 @@ export function courts(town: Town, blocks: Block[], draw: Ground) {
     }
     draw(g, t);
   };
+  return rows;
 }

@@ -3,7 +3,7 @@ import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
 import { drawIsoBox, drawWorldPoly } from './drawIso';
 
-type District = 'manhattan' | 'loop' | 'sound' | 'strip';
+type District = 'manhattan' | 'loop' | 'sound' | 'strip' | 'basin';
 
 /** Reserve a small empty bay on selected towers. Never move it after a
  * breach or overlap the physical gear. The intact deck owns the relief. */
@@ -11,7 +11,7 @@ export function roofScreens(town: Town, district: District) {
   for (const b of town.buildings) {
     const choice = Math.floor(b.x * 7 + b.y * 11);
     if (b.cityLandmark || b.commandHq || b.monument || b.floors < 7 || choice % 4 === 0) continue;
-    const tank = district === 'manhattan' && !b.archetypeId.includes('office') && choice % 3 !== 0;
+    const tank = (district === 'manhattan' || district === 'basin') && !b.archetypeId.includes('office') && choice % 3 !== 0;
     const width = tank ? 2 : Math.min(4, Math.ceil(b.w / 2));
     const occupied = b.rooftop.filter(r => r.floor === b.floors - 1).flatMap(rooftopCells);
     let best = Infinity;

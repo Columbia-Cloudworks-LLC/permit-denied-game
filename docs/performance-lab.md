@@ -18,6 +18,23 @@ The default is Playwright Chromium with SwiftShader, useful for compatibility. A
 
 The local driver intercepts a single game entry during boot to stop the application ticker and access the returned Game. It checks the entry shape, blocks service workers, declines analytics in an isolated browser context and validates a full 1600 × 900 drawing buffer. No changes are written to the served application. The HUD overlays the full canvas in live mode. No capture or CDP round trips run inside the timing loop.
 
+## Los Angeles perimeter
+
+Use the production preview above. Add `--edge` for GPU-backed Edge on Windows. The control removes the two perimeter drawing callbacks in the isolated page. Both runs keep the same survey, pile grid, player clamp, traffic, seed and camera. Compare the means of `stats.frame.calls` and `stats.frame.cpu` as well as the frame intervals. `laDrive` heads south through the underpass. `laBridge` starts on the west approach and climbs east over it. The two stationary shots show the busiest tower cluster and a stop on the south edge.
+
+```sh
+npm run perf -- laEdge laDrive laBridge laDowntown --diagnostic --noPerimeterArt --out artifacts/la/control
+npm run perf -- laEdge laDrive laBridge laDowntown --diagnostic --out artifacts/la/enabled
+npm run perf -- laDrive --fixed 420 --noPerimeterArt --out artifacts/la/control-replay
+npm run perf -- laDrive --fixed 420 --out artifacts/la/enabled-replay
+node scripts/capture-los-angeles.mjs --out artifacts/la/review
+node scripts/capture-los-angeles.mjs --roads --out artifacts/la/roads
+```
+
+Compare the two fixed-run state digests separately. The capture script records poses, counts and the maximum submitted tape alpha in `captures.json`. To repeat just the south-edge comparison, pass `far approach border` after the options. All three use the same camera. Pass `interchange flyover viaduct underpass` to inspect the stack and the two playable heights at the central crossing. Use `--daylight golden-hour` to inspect the skyline in low sun.
+
+The `--roads` set includes all five channel crossings, the ramp splits, the canyon, gateway transitions, local streets and the service district. Pass individual names such as `rampWest throat walk top arterialBridge gate` to compare a change at fixed poses. The street coverage test in `src/world/hollywoodCounty.test.ts` checks the asphalt at five lateral offsets every 0.24 units or less along each public ground segment.
+
 ## Drive, stress and replay
 
 ```sh

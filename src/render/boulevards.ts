@@ -18,6 +18,8 @@ function face(g: Graphics, b: Building, s: WallSpan, alpha: number) {
   }), alpha, length * unit);
 }
 
+export { face as wallPen };
+
 export function hollywoodWall(g: Graphics, b: Building, s: WallSpan, alpha: number, detail: boolean) {
   const f = s.floor, lit = s.dir === 'east';
   if (b.archetypeId === 'vine-record-studios') {

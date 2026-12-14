@@ -2,6 +2,10 @@
 export const scenes = {
   ...Object.fromEntries(["farmland", "valley", "urban", "bluff", "hollywood"].map(terrain =>
     [terrain, { terrain, seed: 43179, zoom: .88, preset: "normal", daylight: "late-afternoon" }])),
+  laDowntown: { county: "CA6", camera: [109, 150, 25], zoom: .55, daylight: "midday", idle: true },
+  laEdge: { county: "CA6", start: [44, 223.9, 1], camera: [44, 218, 2], zoom: 1, daylight: "midday", idle: true },
+  laBridge: { county: "CA6", start: [13, 198, 0], zoom: 1, daylight: "midday" },
+  laDrive: { county: "CA6", start: [44, 192, 1], zoom: 1, daylight: "midday" },
   rush: { county: "IL6", camera: [49, 33, 1.3], zoom: 1.32, preset: "rush", idle: true },
   midtown: { county: "NY6", camera: [64, 66, 1.3], zoom: 1.12, preset: "rush", idle: true },
   strip: { county: "NV6", camera: [56, 164, 3], zoom: .96, preset: "rush", idle: true },

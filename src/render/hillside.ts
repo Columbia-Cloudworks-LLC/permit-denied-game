@@ -29,7 +29,7 @@ export function standOfPines(town: Town, f: Relief): ForestGarnish[] {
 /** A short, broken band of strata. The long axis follows the projected
  * contour, with a local dip shared by neighbouring fractures. The lower
  * facets disappear into scree instead of outlining each block. */
-function outcrop(g: Graphics, rng: Rng, u: number, v: number, dip: number, scale: number, base: number, tint: number) {
+export function outcrop(g: Graphics, rng: Rng, u: number, v: number, dip: number, scale: number, base: number, tint: number) {
   const w = scale * rng.range(8, 19), h = scale * rng.range(10, 20);
   const left = rng.range(-.91, -.46), right = rng.range(.36, .96);
   const crown = rng.range(-.55, .5), foot = rng.range(-.35, .45);

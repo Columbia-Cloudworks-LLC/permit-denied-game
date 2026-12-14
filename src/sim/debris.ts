@@ -1,3 +1,4 @@
+import { keepInside } from "../world/survey";
 import { gradient, heightAt } from "../world/elevation";
 import { deckBelow, terrainHeightAt } from "../world/roads";
 import { vehicleDefinition } from '../vehicle/definitions';
@@ -202,6 +203,7 @@ function defaultThickness(material: Material, shape: DebrisShape, layer: DebrisL
 
 export function addDebrisBody(town: Town, init: Parameters<typeof makeRubble>[0]): Rubble {
   const r = makeRubble(init);
+  if (town.perimeter) keepInside(town, r, Math.hypot(r.w, r.d) / 2);
   r.yardOwner = init.yardOwner ?? town.debrisOwnerAt?.(init.x, init.y);
   const support = town.pile.heightAt(r.x, r.y);
   r.elev = Math.max(r.elev, support);
@@ -1154,8 +1156,7 @@ function slideBody(town: Town, r: Rubble, airborne: boolean, dt: number): void {
   r.x += r.vx * dt;
   r.y += r.vy * dt;
   r.heading += r.omega * dt;
-  r.x = clamp(r.x, town.minX + 0.2, town.maxX - 0.2);
-  r.y = clamp(r.y, town.minY + 0.2, town.maxY - 0.2);
+  keepInside(town, r, town.perimeter ? Math.hypot(r.w, r.d) / 2 : .2);
 }
 
 /** Bodies resting slowly on their support long enough fall asleep. */
@@ -1474,9 +1475,12 @@ export function stepDebris(
     parked: !dozer.throttle && Math.hypot(dozer.vx, dozer.vy) < 0.05 && Math.abs(dozer.yaw) < 0.05,
   };
 
-  let load = dozerBodyLoad(town, dozer, v, events, particles, dt);
-  load += interactWithPile(town, v, dozer.bladeDown, events, particles, dt);
-  applyVehicleResistance(dozer, dozer.heading, load, profile);
+  let load = 0;
+  if (!dozer.fall && !dozer.deckId) {
+    load = dozerBodyLoad(town, dozer, v, events, particles, dt);
+    load += interactWithPile(town, v, dozer.bladeDown, events, particles, dt);
+    applyVehicleResistance(dozer, dozer.heading, load, profile);
+  }
   if (load > 0.35) dozer.lastImpact = Math.max(dozer.lastImpact, 0.05);
   rebuildBodyHash(town);
 

@@ -627,7 +627,9 @@ function finishRuralNetwork(run: RuralPlacement, urban: UrbanGeographyReport | u
     b.dropPublicRoadsAwayFromLots(keepPads, 12);
   }
   // Bounds come from the town before its edge roads, which then run out to them.
-  const bounds = ruralBounds(originX, originY, b, kept, run.surface);
+  const bounds = run.plan?.perimeter
+    ? { minX: 0, minY: 0, maxX: run.plan.width, maxY: run.plan.depth }
+    : ruralBounds(originX, originY, b, kept, run.surface);
   // A plan runs its own streets off the map; a generated exit would cross open water.
   if (!run.plan) addEdgeRoads(b, bounds, [
     ...kept,
@@ -635,6 +637,7 @@ function finishRuralNetwork(run: RuralPlacement, urban: UrbanGeographyReport | u
     ...(urban?.openSpaces ?? []).map(space => ({ x: space.x, y: space.y, w: space.w, d: space.d })),
   ]);
   const network = b.finish({ normalize: false });
+  if (run.plan?.perimeter) network.survey = bounds;
   for (const lot of kept) {
     const acc = network.accesses.find((a) => a.id === lot.accessId || a.lotId === lot.id);
     if (acc) {

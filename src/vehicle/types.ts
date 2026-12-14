@@ -84,6 +84,8 @@ export interface Compaction {
 export interface VehicleState extends RoadVehicle {
     /** Downward speed after losing an independent road. Absent on ground vehicles. */
     dropSpeed?: number;
+    deckId?: string;
+    gradePitch?: number;
     grade?: { pitch: number; roll: number };
     compact: Compaction;
     scale: number;

@@ -345,7 +345,11 @@ function spawnClear(buildings: Building[], props: Prop[], x: number, y: number):
 function pushPileCoverage(town: Town, issues: DistrictIssue[]): void {
   const pileMaxX = town.pile.ox + town.pile.cols * town.pile.cell;
   const pileMaxY = town.pile.oy + town.pile.rows * town.pile.cell;
-  if (town.pile.ox > town.minX - 0.2 || town.pile.oy > town.minY - 0.2 || pileMaxX < town.maxX || pileMaxY < town.maxY) {
+  // A surveyed perimeter has no off-site cells, even on the low sides.
+  const invalid = town.perimeter
+    ? town.pile.ox !== town.minX || town.pile.oy !== town.minY || pileMaxX !== town.maxX || pileMaxY !== town.maxY
+    : town.pile.ox > town.minX - 0.2 || town.pile.oy > town.minY - 0.2 || pileMaxX < town.maxX || pileMaxY < town.maxY;
+  if (invalid) {
     issues.push({ code: "pile", detail: "pile field does not cover the district" });
   }
 }

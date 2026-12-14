@@ -479,7 +479,7 @@ class Game {
     this.birds = [];
     this.resetRun(ranch, replay);
     this.perf.reset();
-    const spawn = cameraFocus(this.dozer.x, this.dozer.y, this.ground(this.dozer.x, this.dozer.y) + .4, this.renderer.zoom);
+    const spawn = cameraFocus(this.dozer.x, this.dozer.y, (this.dozer.elev ?? this.ground(this.dozer.x, this.dozer.y)) + .4, this.renderer.zoom);
     this.renderer.camX = spawn.x;
     this.renderer.camY = spawn.y;
     if (kind === 'new') this.syncSessionUrl();
@@ -1503,6 +1503,10 @@ class Game {
       this.shake.punch(e.mag, dir.x, dir.y, e.heft);
       this.audio.impact(e.mag);
     },
+    touchdown: (e) => {
+      this.shake.punch(e.mag, 0, 1, 1.85);
+      this.audio.trackSlam(e.mag);
+    },
     // The blade landing is a small downward thud on the camera.
     "blade-drop": (e) => { this.shake.punch(e.mag, 0, 1, 1.45); this.audio.bladeThud(e.mag); },
     "track-bind": (e) => this.trackBindSound(e),
@@ -1760,7 +1764,7 @@ class Game {
     this.yardFocus = undefined;
     this.renderer.showNhood = false;
     this.renderer.zoom = zoom;
-    const focus = cameraFocus(this.dozer.x, this.dozer.y, this.ground(this.dozer.x, this.dozer.y) + .4, zoom);
+    const focus = cameraFocus(this.dozer.x, this.dozer.y, (this.dozer.elev ?? this.ground(this.dozer.x, this.dozer.y)) + .4, zoom);
     this.renderer.camX = focus.x;
     this.renderer.camY = focus.y;
   }
@@ -1880,7 +1884,7 @@ class Game {
         this.renderer.camY *= scale;
       }
       this.renderer.zoom = this.followZoom;
-      const focus = cameraFocus(this.dozer.x, this.dozer.y, this.ground(this.dozer.x, this.dozer.y) + .4, this.renderer.zoom);
+      const focus = cameraFocus(this.dozer.x, this.dozer.y, (this.dozer.elev ?? this.ground(this.dozer.x, this.dozer.y)) + .4, this.renderer.zoom);
       this.renderer.camX += (focus.x - this.renderer.camX) * (1 - Math.exp(-6 * dt));
       this.renderer.camY += (focus.y - this.renderer.camY) * (1 - Math.exp(-6 * dt));
     }
@@ -2229,6 +2233,8 @@ private authorityHud(): HudState["authority"] {
       terrainAtScreen: (x, y) => {
         const p = this.renderer.root.toLocal({ x, y });
         const f = this.town.network.grade;
+        const deck = this.town.network.interchange?.pick(p.x, p.y);
+        if (deck) return { ...deck, surface: this.town.surface && surfaceAt(this.town.surface, deck.x, deck.y) };
         const hit = f ? pickTerrain(f, p.x, p.y) : { ...screenToWorld(p.x, p.y), z: 0 };
         if (!hit) return;
         const road = roadSurfaceAt(this.town.network, hit.x, hit.y, 0);

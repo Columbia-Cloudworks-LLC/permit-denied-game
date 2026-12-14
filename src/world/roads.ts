@@ -34,6 +34,8 @@ export interface RoadSegment {
   /** A lost deck stops supporting bodies immediately, including in a cached index.
    * Lane closures and any collapse animation are the owner's responsibility. */
   supportLost?: boolean;
+  /** Half-open ranges of unsupported polyline edges. The rest of a long viaduct still carries weight. */
+  cuts?: { first: number; end: number }[];
   laneIds: string[];
 }
 
@@ -94,10 +96,14 @@ export interface RoadMeshQuad {
 }
 
 export interface RoadNetwork {
+  /** Clip the lane offsets as well as the street centreline at a hard boundary. */
+  survey?: import('./edgeRoads').EdgeBounds;
   /** Only at-grade ribbons share the engineered land. Higher layers keep their own deck. */
   grade?: Relief;
   /** Only networks with independent, positive road layers require a deck probe. */
   hasDecks?: boolean;
+  /** Continuous paved approaches and overhead spans, separate from destructible bridges. */
+  interchange?: import('./interchange').Interchange;
   nodes: RoadNode[];
   segments: RoadSegment[];
   lanes: Lane[];
@@ -345,6 +351,10 @@ export function indexNetwork(network: RoadNetwork): RoadIndex {
   return idx;
 }
 
+export function missingSpan(s: RoadSegment, edge: number): boolean {
+  return !!s.supportLost || !!s.cuts?.some(cut => edge >= cut.first && edge < cut.end);
+}
+
 const nearbySegs: RoadSegment[] = [];
 
 export function roadSurfaceAt(
@@ -359,6 +369,7 @@ export function roadSurfaceAt(
   const consider = (seg: RoadSegment): void => {
     if (seg.supportLost) return;
     const hit = projectPointToPolyline(seg.points, x, y);
+    if (missingSpan(seg, hit.index)) return;
     const half = seg.width * 0.5 + seg.shoulder;
     if (hit.dist <= half && hit.dist < best.dist) {
       best = {
@@ -388,7 +399,7 @@ export function deckBelow(network: RoadNetwork, x: number, y: number, z: number)
   for (const seg of nearbySegs) {
     if (seg.layer <= 0 || seg.supportLost) continue;
     const hit = projectPointToPolyline(seg.points, x, y);
-    if (hit.dist > seg.width * .5 + seg.shoulder || hit.elev > z + .015) continue;
+    if (hit.dist > seg.width * .5 + seg.shoulder || hit.elev > z + .015 || missingSpan(seg, hit.index)) continue;
     if (!best || hit.elev > best.elev || (hit.elev === best.elev && seg.id < best.segmentId))
       best = { segmentId: seg.id, layer: seg.layer, elev: hit.elev };
   }
@@ -407,6 +418,7 @@ export function projectPointToRoad(
   for (const seg of nearbySegs) {
     if (seg.supportLost || layer !== undefined && seg.layer !== layer) continue;
     const hit = projectPointToPolyline(seg.points, x, y);
+    if (missingSpan(seg, hit.index)) continue;
     if (hit.dist < best.dist) {
       best = {
         x: hit.x,
@@ -1292,6 +1304,9 @@ export interface BuilderOpts {
 }
 
 export class RoadBuilder {
+  /** A named extension may append to an already normalized network without renumbering its lanes. */
+  constructor(private readonly prefix = '') {}
+
   private nodeN = 0;
   private segN = 0;
   private laneN = 0;
@@ -1312,7 +1327,7 @@ export class RoadBuilder {
       existing.elev = (existing.elev + elev) * 0.5;
       return existing;
     }
-    const node: RoadNode = { id: id ?? `n${this.nodeN++}`, x, y, elev, segmentIds: [], junction: "none" };
+    const node: RoadNode = { id: id ?? `${this.prefix}n${this.nodeN++}`, x, y, elev, segmentIds: [], junction: "none" };
     this.nodes.push(node);
     return node;
   }
@@ -1320,9 +1335,9 @@ export class RoadBuilder {
   segment(a: RoadNode, b: RoadNode, points: RoadPoint[], opts: BuilderOpts = {}): RoadSegment {
     const roadClass = opts.roadClass ?? "rural";
     const width = opts.width ?? widthFor(roadClass);
-    const id = `s${this.segN++}`;
+    const id = `${this.prefix}s${this.segN++}`;
     const laneA: Lane = {
-      id: `l${this.laneN++}`,
+      id: `${this.prefix}l${this.laneN++}`,
       segmentId: id,
       dir: 1,
       offset: -width * 0.22,
@@ -1331,7 +1346,7 @@ export class RoadBuilder {
       next: [],
     };
     const laneB: Lane = {
-      id: `l${this.laneN++}`,
+      id: `${this.prefix}l${this.laneN++}`,
       segmentId: id,
       dir: -1,
       offset: width * 0.22,
@@ -1361,7 +1376,7 @@ export class RoadBuilder {
   access(lotId: string, seg: RoadSegment, t: number, kind: RoadAccess["kind"] = "driveway"): RoadAccess {
     const p = samplePolyline(seg.points, t);
     const a: RoadAccess = {
-      id: `a${this.accessN++}`,
+      id: `${this.prefix}a${this.accessN++}`,
       lotId,
       segmentId: seg.id,
       laneId: seg.laneIds[0]!,
@@ -1626,7 +1641,7 @@ export class RoadBuilder {
     return false;
   }
 
-  finish(opts: { normalize?: boolean } = {}): RoadNetwork {
+  finish(opts: { normalize?: boolean; groundMeshOnly?: boolean } = {}): RoadNetwork {
     if (opts.normalize !== false) this.normalizeJunctions();
     for (const lane of this.lanes) lane.next = [];
     this.wireLanes();
@@ -1639,7 +1654,15 @@ export class RoadBuilder {
       mesh: [],
     };
     if (network.segments.some(s => s.layer > 0)) network.hasDecks = true;
-    network.mesh = buildRoadMesh(network);
+    // An interchange can be fitted after surveying. Ground paint is local to
+    // the receiving terrain, while the simulation keeps absolute heights.
+    network.mesh = buildRoadMesh(opts.groundMeshOnly ? {
+      ...network,
+      nodes: network.nodes.map(n => ({ ...n, elev: 0 })),
+      segments: network.segments.filter(s => !s.layer).map(s => ({
+        ...s, points: s.points.map(p => ({ ...p, elev: 0 })),
+      })),
+    } : network);
     return network;
   }
 

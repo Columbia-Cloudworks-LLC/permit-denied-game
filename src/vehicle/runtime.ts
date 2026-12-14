@@ -389,6 +389,20 @@ function settleStatus(v: VehicleState, d: VehicleDef): void {
         if (!v.residential) v.pendingCash += d.cash;
     }
 }
+/** A direct vertical load from a falling dozer or a lost bridge span. Use
+ * normal part damage, compaction and the one-shot salvage settlement. */
+export function wreckFromAbove(v: VehicleState, speed: number): void {
+    const def = vehicleDefinition(v.definitionId);
+    if (def.crushable) compactVehicle(v, 1, 0, 0, -1);
+    else hitVehicle(v, [{ x: v.x, y: v.y, z: v.elev + .35, nx: 0, ny: 0, nz: -1, impulse: speed * 9, source: 'landing' }]);
+    v.vx *= .18;
+    v.vy *= .18;
+    v.sleeping = false;
+    v.status = 'wreck';
+    v.revision++;
+    settleStatus(v, def);
+}
+
 /** Count one heavy hit against a hit-rated vehicle; true when that hit wrecks it. */
 export function countVehicleHit(v: VehicleState): boolean {
     if (v.wreckAfterHits === undefined || v.status === 'wreck')

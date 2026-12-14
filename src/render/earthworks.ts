@@ -5,7 +5,7 @@ import { Rng } from "../game/rng";
 import { drape } from "./groundProjection";
 import { heightAt } from "../world/elevation";
 import { worldToScreen } from "../world/iso";
-import { pointOnRoad, type RoadPoint } from "../world/roads";
+import { indexNetwork, pointOnRoad, type RoadPoint } from "../world/roads";
 import type { Town } from "../world/town";
 import { drawGroundPoly, drawOrientedGround } from "./drawIso";
 
@@ -93,7 +93,10 @@ export function footways(g: Graphics, town: Town) {
   const cuts = town.roadBridges?.map(span => bridgeFloodBox(span));
   for (const s of town.network.segments) {
     if (s.roadClass === "driveway" || s.layer) continue;
+    // Straight sidewalks cut across curved approaches and freeway ramps.
+    if (town.streetPaint && (s.roadClass === "highway" || s.roadClass === "ramp" || s.roadClass === "rural")) continue;
     const a = s.points[0], b = s.points.at(-1)!;
+    if (town.streetPaint && s.points.some(p => Math.abs((p.x-a.x)*(b.y-a.y)-(p.y-a.y)*(b.x-a.x)) > .01)) continue;
     if (cuts?.some(r => Math.max(a.x,b.x) >= r.x && Math.min(a.x,b.x) <= r.x+r.w &&
       Math.max(a.y,b.y) >= r.y && Math.min(a.y,b.y) <= r.y+r.d)) continue;
     if (town.authoredRelief && s.points.some(p => surfaceAt(town.surface!, p.x, p.y) === "water")) continue;
@@ -114,12 +117,12 @@ export function footways(g: Graphics, town: Town) {
 
 export function pedestrianCrossings(g: Graphics, town: Town) {
   if (!hardscape(town)) return;
+  const { segmentById } = indexNetwork(town.network);
   for (const n of town.network.nodes) {
-    if (n.segmentIds.length < 3 || n.segmentIds.filter(id =>
-      town.network.segments.some(s => s.id === id && s.roadClass !== "driveway")).length < 3) continue;
-    for (const id of n.segmentIds) {
-      const s = town.network.segments.find(s => s.id === id);
-      if (!s || s.roadClass === "driveway") continue;
+    if (n.segmentIds.length < 3) continue;
+    const streets = n.segmentIds.map(id => segmentById.get(id)!).filter(s => s.roadClass !== "driveway");
+    if (streets.length < 3 || town.perimeter && streets.some(s => s.roadClass === "highway" || s.roadClass === "ramp")) continue;
+    for (const s of streets) {
       const p = n.id === s.startId ? s.points.at(-1)! : s.points[0];
       const h = Math.atan2(p.y - n.y, p.x - n.x), c = Math.cos(h), u = Math.sin(h);
       const x = n.x + c * (s.width / 2 + .93), y = n.y + u * (s.width / 2 + .93);

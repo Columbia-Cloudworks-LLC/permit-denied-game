@@ -460,8 +460,8 @@ export interface TreeMotion {
 }
 
 export interface Prop {
-  /** Optional authored crown. The catalog still owns the trunk collision, tree motion and salvage. */
-  drawPalm?: (g: import('pixi.js').Graphics, p: Prop) => void;
+  /** Site-specific paint. The catalog still owns collision, damage, motion and salvage. */
+  drawSiteProp?: (g: import('pixi.js').Graphics, p: Prop) => void;
   /** A destructible billboard or service mast with site-specific geometry. */
   ridgePanel?: string;
   worn?: boolean;
@@ -599,7 +599,7 @@ export interface Particle {
 }
 
 export interface WorldEvent {
-  kind: "bowling-strike" | "chip" | "breach" | "collapse" | "impact" | "cash" | "snap" | "bird" | "scrape" | "crush" | "spark" | "blast" | "fuse" | "fireball" | "blackout" | "blade-drop" | "track-bind" | "machine-break";
+  kind: "touchdown" | "bowling-strike" | "chip" | "breach" | "collapse" | "impact" | "cash" | "snap" | "bird" | "scrape" | "crush" | "spark" | "blast" | "fuse" | "fireball" | "blackout" | "blade-drop" | "track-bind" | "machine-break";
   x: number;
   y: number;
   z: number;

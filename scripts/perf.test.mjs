@@ -25,6 +25,9 @@ test("lab timing distinguishes fixed workloads and real rAF deadlines", () => {
 
 test("lab boot interception requires a unique known entry", () => {
   assert.match(instrumentBoot("void boot()", true), /app.stop/);
+  const dev = 'if (lab) { isolateLab(); initPrivacy(); void boot(); } else { initPrivacy(); void boot(); }';
+  assert.equal(instrumentBoot(dev, true).split("app.stop").length, 2);
+  assert.throws(() => instrumentBoot(dev + dev, true));
   const boot = 'if(!e)throw new Error("Missing #game-root or #hud-root");const t=new G;return await t.start(i,e),t}';
   assert.match(instrumentBoot(boot, false), /t\.app\.stop\(\),window.game=t}/);
   assert.throws(() => instrumentBoot("void reboot()", true));

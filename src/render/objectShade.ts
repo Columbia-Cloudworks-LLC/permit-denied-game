@@ -116,6 +116,11 @@ export function propShade(g: Graphics, p: Prop, season: SeasonId): void {
 
 export function dozerShade(g: Graphics, d: Dozer): void {
   const h = d.heading;
+  if (d.fall) {
+    const lift = Math.max(0, d.elev! - groundZ(d.x, d.y));
+    cast(g, sweep(d.x, d.y, 2.55, 1.68, h, lift, lift + 1.12));
+    return;
+  }
   const cab = headingOffset(d.x, d.y, h, .02, -.16);
   const blade = headingOffset(d.x, d.y, h, DOZER.bladeReach - .08, 0);
   const engine = headingOffset(d.x, d.y, h, -.52, .04);

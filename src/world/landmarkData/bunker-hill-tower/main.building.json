@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "bunker-hill-tower",
+  "label": "LIBRARY TOWER",
+  "w": 9,
+  "d": 9,
+  "floors": 34,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 14405571,
+  "features": {"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark","office"],"form":["stepped"],"style":["modernist"]},
+  "campaign": {"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "coreCollapse": {"supports":[{"x":4,"y":4,"weight":2},{"x":3,"y":3,"weight":1},{"x":5,"y":3,"weight":1},{"x":3,"y":5,"weight":1},{"x":5,"y":5,"weight":1}],"capacityThreshold":0.45,"warningDuration":1.2,"duration":5.5},
+  "sections": [
+    {"id":"plaza","role":"plaza","x":0,"y":0,"w":9,"d":9,"floor":0,"floors":2,"layout":"entry.layout.json"},
+    {"id":"shaft","role":"shaft","x":1,"y":1,"w":7,"d":7,"floor":2,"floors":22,"layout":"floor.layout.json"},
+    {"id":"north","role":"north","x":3,"y":0,"w":3,"d":1,"floor":2,"floors":16,"layout":"floor.layout.json"},
+    {"id":"west","role":"west","x":0,"y":3,"w":1,"d":3,"floor":2,"floors":16,"layout":"floor.layout.json"},
+    {"id":"south","role":"south","x":3,"y":8,"w":3,"d":1,"floor":2,"floors":16,"layout":"floor.layout.json"},
+    {"id":"east","role":"east","x":8,"y":3,"w":1,"d":3,"floor":2,"floors":16,"layout":"floor.layout.json"},
+    {"id":"lantern","role":"lantern","x":2,"y":2,"w":5,"d":5,"floor":24,"floors":7,"layout":"floor.layout.json"},
+    {"id":"helideck","role":"helideck","x":3,"y":3,"w":3,"d":3,"floor":31,"floors":3,"layout":"floor.layout.json"}
+  ],
+  "facadeDetails": [{"id":"name","kind":"signboard","floor":0,"gx":0,"gy":8,"side":"south","width":3,"text":"LIBRARY"}]
+}

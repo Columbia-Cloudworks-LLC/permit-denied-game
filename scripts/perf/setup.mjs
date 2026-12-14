@@ -20,6 +20,13 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical, obse
     try { g.reset("same"); } finally { g.attachTraffic = attach; }
   }
   const { app, town: t, dozer: d, renderer: r } = g;
+  // Same surveyed bounds, grade, population and input. Suppress just the
+  // two render callbacks so fixed-step comparisons can check state parity.
+  if (s.noPerimeterArt) {
+    if (!t.perimeter) throw Error("Missing survey perimeter");
+    t.perimeter = { ...t.perimeter, backdrop() {}, tape() {} };
+    r.invalidate();
+  }
   if (s.start) g.lookAtWorld(...s.start.slice(0, 2), s.start[2] * Math.PI / 2, s.zoom);
   const player = g.dozer;
   // A reinforcement can physically ram the parked dozer during a long take.
