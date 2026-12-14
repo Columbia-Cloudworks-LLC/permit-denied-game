@@ -72,16 +72,16 @@ export function emitDozerCues(
   const f = dozerForward(dozer);
   rideTracks(town, dozer, f, dt);
   if (dozer.bladeLanded) events.push({ kind: "blade-drop", x: dozer.x + f.x * DOZER.bladeReach, y: dozer.y + f.y * DOZER.bladeReach, z: 0, mag: 0.4 + Math.min(0.3, speed * 0.04) });
-  const pivoting = Math.abs(dozer.yaw) > DOZER.steer * 0.45;
-  if (!moving && !impact && !pivoting) return;
-
-  const cover = coverAtPoint(town, dozer.x, dozer.y);
   // Cough once on ignition, then pulse under stalled throttle even at zero odometer speed.
   const straining = !moving && load && (dozer.throttle ?? 0) > .5;
   const time = dozer.motorTime;
   if ((time >= .16 && time - dt < .16) || (straining && Math.floor(time * 4) > Math.floor((time - dt) * 4))) {
     particles.spawn("soot", dozer.x - f.x*.72 - f.y*.28, dozer.y - f.y*.72 + f.x*.28, 1.55, 1, .25, 1.6);
   }
+  const pivoting = Math.abs(dozer.yaw) > DOZER.steer * 0.45;
+  if (!moving && !impact && !pivoting) return;
+
+  const cover = coverAtPoint(town, dozer.x, dozer.y);
   if (moving) movingCues(town, dozer, particles, events, cover, f, speed, load, dt);
   if (pivoting) pivotCue(town, dozer, particles, events, cover, f, speed, dt);
   if (impact) impactCue(town, dozer, particles, events, cover, f);
