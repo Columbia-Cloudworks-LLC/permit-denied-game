@@ -256,6 +256,7 @@ function applySeasonLink(rules: SessionRules, seasonParam: string | null): void 
 /** The Home Yard is a free sandbox lot of its own: no level, county, or test map. */
 /** What decides the Home Yard's buildings, vehicles and props. */
 export interface HomeYardLayoutInputs {
+  renewal?: import('./renewal').Renewal;
   /** Absent on recordings from before Villa Porvenir. */
   stage?: number;
   event?: string;

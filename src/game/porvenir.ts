@@ -1,3 +1,5 @@
+import { emptyRenewal, renewalTotal, type Renewal } from './renewal';
+import { industry, propertyName, worksStories } from './porvenirWorks';
 import { sharedCareer } from './career';
 import { sharedCountyProgress } from './countyProgress';
 import { records, TROPHIES } from './recordBook';
@@ -9,7 +11,7 @@ import './porvenir.css';
 
 export { visitPorvenir, type PorvenirVisit } from './porvenirProgress';
 
-type Section = 'news' | 'museum' | 'board';
+type Section = 'news' | 'museum' | 'board' | 'works';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string) {
   const node = document.createElement(tag);
@@ -37,7 +39,7 @@ function masthead() {
   return header;
 }
 
-function press(page: HTMLElement, visit: PorvenirVisit) {
+function press(page: HTMLElement, visit: PorvenirVisit, renewal: Renewal) {
   const picker = el('div', undefined, 'vp-strip');
   const paper = el('section');
   page.append(masthead(), picker, paper);
@@ -57,8 +59,8 @@ function press(page: HTMLElement, visit: PorvenirVisit) {
       paper.append(el('div', 'Special delivery  •  ' + visit.delivery + ' arrives at the yard. Rafa signs for it with a clean thumb.', 'vp-wire'));
     }
     const columns = el('div', undefined, 'vp-paper');
-    for (const i of order) {
-      const [desk, headline, story] = articles[i];
+    const local = current ? worksStories(renewal) : [];
+    for (const [desk, headline, story] of [...local, ...order.map(i => articles[i])]) {
       const article = el('article');
       article.append(el('small', desk), el('h3', headline), el('p', story));
       columns.append(article);
@@ -70,7 +72,7 @@ function press(page: HTMLElement, visit: PorvenirVisit) {
   print();
 }
 
-function museum(page: HTMLElement, visit: PorvenirVisit) {
+function museum(page: HTMLElement, visit: PorvenirVisit, renewal: Renewal) {
   const profile = sharedCareer().profile;
   const progress = sharedCountyProgress();
   const history = hometownHistory(profile, progress);
@@ -87,6 +89,12 @@ function museum(page: HTMLElement, visit: PorvenirVisit) {
     stats.append(stat);
   }
 
+  if (renewal.key) {
+    const plaque = el('div', undefined, 'vp-award');
+    plaque.append(el('small', 'Llave de la Ciudad  /  Municipal collection'), el('h3', 'Key to the City'),
+      el('p', 'Presented by Mayor Vera in recognition of extraordinary service to local trades.'));
+    page.append(plaque);
+  }
   const featured = el('section', undefined, 'vp-exhibit');
   const plates = el('div', undefined, 'vp-plates');
   const best = Object.entries(book.records).sort((a, b) => b[1].payout - a[1].payout);
@@ -180,6 +188,51 @@ function board(page: HTMLElement, visit: PorvenirVisit) {
   if (visit.stage >= 4) note('From the archives', 'A clipping has surfaced announcing the opening of our new post office. It is addressed to the old one. Neither building has moved.');
 }
 
+function works(page: HTMLElement, _visit: PorvenirVisit, s: Renewal) {
+  page.append(el('small', 'Municipal report  /  Villa Porvenir'), el('h2', 'The Economic Miracle'),
+    el('div', industry[s.level - 1] + '  •  ' + s.level + '/5', 'vp-wire'));
+  const total = renewalTotal(s);
+  const pending = Object.keys(s.pending ?? {});
+  const stats = el('div', undefined, 'vp-stats');
+  for (const [value, label] of [
+    [total, 'Projects'], [s.openings ?? 0, 'Reopened'], [s.peak ?? 0, 'Best visit'], [s.longest ?? 0, 'Quiet streak'],
+  ] as const) {
+    const stat = el('div');
+    stat.append(el('b', value.toLocaleString('en-US')), el('small', label));
+    stats.append(stat);
+  }
+  page.append(stats);
+  if (s.stored === false) page.append(el('small', 'Rebuilding history kept for this session only.'));
+  page.append(el('p', 'Major projects · ' + (s.majorProjects ?? 0) + '   /   New requests · ' + pending.length, 'vp-tally'));
+  if (total) page.append(el('p', 'Mayor’s estimate · ' + (total * 3 + (s.majorProjects ?? 0) * 5).toLocaleString('en-US')
+    + ' construction jobs. Includes one person to hold the other end of each ribbon.', 'vp-estimate'));
+  const table = el('table', undefined, 'vp-register');
+  const row = (...cells: string[]) => {
+    const tr = table.insertRow();
+    for (const value of cells) tr.append(el(tr.rowIndex === 0 ? 'th' : 'td', value));
+  };
+  row('Property', 'Orders', 'Status');
+  const ids = [...new Set([...Object.keys(s.lots), ...pending])].sort((a, b) =>
+    (s.lots[b]?.count ?? 0) - (s.lots[a]?.count ?? 0) || a.localeCompare(b));
+  for (const id of ids) {
+    const lot = s.lots[id];
+    row(propertyName(id), String(lot?.count ?? 0), pending.includes(id) ? 'Requested'
+      : ({ work: 'Rebuilding', open: 'Reopened', ready: 'In service' })[lot.phase]);
+  }
+  if (ids.length) {
+    const ledger = el('details');
+    ledger.append(el('summary', 'Property register  •  ' + ids.length + ' addresses'), table);
+    page.append(ledger);
+  } else page.append(el('p', 'No projects on file. The crew is down to the last two clues in the crossword.'));
+  const clips = el('div', undefined, 'vp-paper');
+  for (const [desk, title, story] of worksStories(s, true)) {
+    const clipping = el('article');
+    clipping.append(el('small', desk), el('h3', title), el('p', story));
+    clips.append(clipping);
+  }
+  page.append(clips);
+}
+
 let active: HTMLDialogElement | undefined;
 
 export function dismissPorvenir(): void {
@@ -187,22 +240,22 @@ export function dismissPorvenir(): void {
 }
 
 /** A native modal isolates drive keys and keeps focus in the reading room. */
-export function openPorvenir(visit: PorvenirVisit, close: () => void, section: Section = 'news'): void {
+export function openPorvenir(visit: PorvenirVisit, close: () => void, section: Section = 'news', renewal: Renewal = emptyRenewal()): void {
   if (active) return;
   const dialog = active = el('dialog', undefined, 'vp-reader');
   dialog.setAttribute('aria-label', 'Villa Porvenir');
   const nav = el('nav');
   const page = el('div', undefined, 'vp-page');
   page.tabIndex = 0;
-  const tabs = { news: press, museum, board };
+  const tabs = { news: press, museum, board, works };
   function select(key: Section) {
     for (const tab of nav.querySelectorAll('button[data-page]')) tab.setAttribute('aria-pressed', String(tab.getAttribute('data-page') === key));
     page.replaceChildren();
     if (visit.stored === false) page.append(el('small', 'Town history kept for this session only.'));
-    tabs[key](page, visit);
+    tabs[key](page, visit, renewal);
     page.scrollTop = 0;
   }
-  for (const [key, name] of [['news', 'News'], ['museum', 'Museum'], ['board', 'Board']] as const) {
+  for (const [key, name] of [['news', 'News'], ['works', 'Works'], ['museum', 'Museum'], ['board', 'Board']] as const) {
     const tab = button(name, () => select(key));
     tab.dataset.page = key;
     nav.append(tab);

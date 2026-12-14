@@ -89,3 +89,25 @@
   .vp-page { padding-block: 10px }
 }
 .vp-reader .vp-legend { display: block; margin-top: 6px }
+.vp-award { background: #f1ce73; border: 4px double #975a1a; margin-block: 12px; padding: 12px }
+.vp-reader .vp-tally { font: bold 14px/1.5 var(--mono); margin: 16px 0 8px }
+.vp-reader .vp-estimate { margin: 6px auto 16px; max-width: 560px; font-style: italic }
+.vp-page summary { cursor: pointer; background: #1c433b; padding: 14px; color: #fcf5dc; font: bold 14px/1.25 var(--mono) }
+.vp-register { width: 100%; text-align: start; border-collapse: collapse; font-size: 15px }
+.vp-register :is(td,th) { padding: 6px; text-align: left; border-bottom: 1px solid #847947 }
+.vp-key {
+  position: fixed; z-index: 79; top: max(12vh, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; width: min(540px, 95vw); padding: 14px;
+  background: #173932; color: #fff2cb; border: 5px double #f2c765;
+  font: 16px/1.15 Georgia, serif; box-shadow: 0 6px 24px #1118; pointer-events: none;
+}
+.vp-key button { pointer-events: auto; cursor: pointer; background: transparent; color: #ffd67a; border: 1px solid; font-size: 22px; min-width: 44px; min-height: 44px }
+.vp-key small { font: bold 11px var(--mono); letter-spacing: .06em }
+.vp-key strong { display: block; margin: 4px 0; font-size: 28px; color: #ffdc73 }
+.vp-key svg { width: 23%; flex-shrink: 0 }
+@media(max-width:420px) {
+  .vp-reader nav button { padding-inline: 4px; font-size: 11px }
+  .vp-key { padding: 7px; gap: 7px; font-size: 14px }
+  .vp-key strong { font-size: 20px }
+  .vp-key small { font-size: 9px }
+}
