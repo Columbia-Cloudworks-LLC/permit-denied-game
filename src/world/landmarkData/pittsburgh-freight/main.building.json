@@ -1,0 +1,13 @@
+{
+  "version":1,"id":"pittsburgh-freight","label":"STATION SQUARE FREIGHT HOUSE",
+  "w":16,"d":5,"floors":2,"kind":"shop","construction":"brick-mixed-use",
+  "roof":"gable","roofAxis":"x","theme":"warehouse","windowStride":2,
+  "wallColor":10171709,"fasciaColor":2965822,
+  "features":{"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones":{"residential":0,"commercial":0,"industrial":0},
+  "traits":{"use":["landmark"],"form":["long-shed"],"style":["brick-industrial"],"scale":["block"]},
+  "campaign":{"levels":{"suburb":1},"landmarkOnly":true,"urbanBands":["suburban"]},
+  "partitions":false,"connections":[],
+  "openings":[{"floor":0,"side":"south","at":0.55,"kind":"door"},{"floor":0,"side":"south","at":0.14,"kind":"loading"}],
+  "sections":[{"id":"freight","role":"shops","x":0,"y":0,"w":16,"d":5,"floor":0,"floors":2,"layout":"shed.layout.json"}]
+}

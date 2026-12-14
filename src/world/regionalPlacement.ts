@@ -105,6 +105,15 @@ const shortBlocks = {
   ],
 };
 
+// Small terraces and single-bay shops on streets laid out before automobile setbacks.
+const narrowBlocks = {
+  ...shortBlocks, minFront: 5.8, minDepth: 6.5, lotGap: .15,
+  lotClasses: [
+    { id: 'row', weight: 3, minFront: 5.8, maxFront: 7.8, minDepth: 6.5, maxDepth: 7.85 },
+    { id: 'shop', weight: 2, minFront: 8.4, maxFront: 9.6, minDepth: 7.8, maxDepth: 9.3 },
+  ],
+};
+
 const planLevels = new WeakMap<CityPlan, Map<object, object>>();
 
 /**
@@ -127,7 +136,7 @@ function cityPlanLevel<T extends PlayedLevel>(level: T, plan: CityPlan): T {
       ...level.generation,
       buildingCount: plan.fillCount + 1,
       parcel: {
-        ...level.generation.parcel, ...(plan.shortBlocks ? shortBlocks : {}),
+        ...level.generation.parcel, ...(plan.shortBlocks === 'narrow' ? narrowBlocks : plan.shortBlocks ? shortBlocks : {}),
         ...(plan.tightLots ? { setbackFront: [.55, .84], setbackRear: [.55, .86], setbackSide: [.46, .82] } : {}),
         blockW: plan.block.w, blockD: plan.block.d,
       },
