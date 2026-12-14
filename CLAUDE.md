@@ -58,6 +58,7 @@ Linux CI runs unit, integration, soak, script tests, build, PWA, and privacy. Wi
 
 - Make reasonable implementation decisions and deliver a playable slice; do not stop at a plan.
 - Do not commit unless asked. Never commit `dist/`, `*.exe`, `.env*`, `.vercel/`, or other secrets/artifacts; CI builds packages. The `PreToolUse` hook denies staging `dist/` or `*.exe` and asks before force-pushes.
+- For every PR follow [the social publishing instructions](marketing/social/README.md). Include curated MP4s under `marketing/social/` as an exception to the binary exclusion. Fill the template's social section with the finished post, gameplay, kit and card links. Label reused footage for nonvisual changes.
 - When asked to put changes on GitHub: include all remaining intentional work (minus secrets, binaries, artifacts), branch, push, open a PR with `.github/PULL_REQUEST_TEMPLATE.md`, babysit CI with `gh pr checks` until merge-ready, merge, then check out `main` and fast-forward to `origin/main`.
 - `main` is ruleset-protected: no direct pushes.
 - `/release` (`.claude/skills/release/SKILL.md`) ships one pull request and is the only version bump: `package.json` / `package-lock.json` to the next `1.0.N`, PR title `Release 1.0.N: <short what shipped>`. Docs or tooling PRs outside `/release` do not bump.

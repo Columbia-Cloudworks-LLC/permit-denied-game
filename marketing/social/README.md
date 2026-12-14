@@ -1,0 +1,34 @@
+# Permit Denied social kit
+
+Use the finished posts for sharing. Each includes original sound effects, the stamped application and the play address. The gameplay cuts include the machine and impact mix so editors can reuse them independently.
+
+| Clip | Ready to post | Gameplay only |
+| --- | --- | --- |
+| El Bulldozer | [Sombrero and mustache](heavy-metal/sombrero.mp4) | [Street approach](heavy-metal/sombrero-gameplay.mp4) |
+| Rubber Duck of Judgment | [Duck and shades](heavy-metal/duck.mp4) | [Reverse angle](heavy-metal/duck-gameplay.mp4) |
+
+[Opening stamp](cards/open.mp4) · [Standard ending](cards/close.mp4)
+
+To make a ZIP from a checkout, run `git archive --format=zip --output=artifacts/social-kit.zip HEAD:marketing/social` from the repository root after creating the ignored `artifacts` directory. Keep the ZIP and intermediate renders out of Git. These editorial assets stay outside the Vite public directory and the game download.
+
+## Every pull request
+
+1. For visible changes, record the changed gameplay or interaction on the branch. Save a clean cut and a finished post in a descriptive subfolder here, then add them to the table. Keep the shared cards in one place.
+2. For a change with nothing to show, select an existing post and matching gameplay cut. Mark them as reused and explain what the PR changes. Do this for each layer of a stack.
+3. Play through the finished clip with sound. Check framing, readability, timing and the final URL. Check the gameplay for stray captions, debug overlays and HUD text.
+4. Commit the selected new MP4s and index before pushing. After pushing, run `node scripts/social-links.mjs heavy-metal/sombrero heavy-metal/duck` from the repository root, substituting the selected clip paths without extensions. Paste the resulting Markdown into the PR template. Verify the links on GitHub and refresh them if the media changes. Use the same links in the handoff.
+5. A PR supplies materials for posting. Publish to social accounts only when explicitly requested.
+
+## Standard edit
+
+Use a vertical 1080 × 1920 timeline at 30 fps with 48 kHz audio. Export an H.264 MP4 with AAC audio, 4:2:0 pixel format and fast start.
+
+- Start with the 24-frame opening application stamped **PERMIT DENIED**.
+- Cut straight to gameplay. Keep words confined to the cards.
+- Finish with the full 141-frame closing card. The application is stamped, **The County Said No** types in, and **permitdenied.app** fades up and holds for two seconds. Preserve the sound and final hold.
+
+For a matching gameplay export with audio, assemble the post from this directory with FFmpeg. Replace the two example filenames with your new paths.
+
+```sh
+ffmpeg -i cards/open.mp4 -i feature/clip-gameplay.mp4 -i cards/close.mp4 -filter_complex "[0:v][0:a][1:v][1:a][2:v][2:a]concat=n=3:v=1:a=1[v][a]" -map "[v]" -map "[a]" -c:v libx264 -crf 17 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart feature/clip.mp4
+```

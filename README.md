@@ -72,6 +72,10 @@ Actions builds with the repository's configuration, checks the generated metadat
 
 IONOS is only the registrar. Authoritative nameservers are Cloudflare (`dee.ns.cloudflare.com`, `elliott.ns.cloudflare.com`). Game apex and `www` stay DNS-only at Vercel. A wildcard `*.permitdenied.app` CNAME also points at Vercel, so `github.permitdenied.app` already resolves and presents the existing wildcard certificate. Production deploys attach that hostname to the `permit-denied` project; the Build Output API then issues a 308 to `https://github.com/Columbia-Cloudworks-LLC/permit-denied-game` for every path on that host. The original Vercel DNS zone is retained for rollback. No backend, accounts, or API keys. Entirely client-side.
 
+## Publishing social clips with a PR
+
+Include the [social kit](marketing/social/README.md) with every pull request. Follow its capture, editing and linking instructions before opening the PR. The reusable cards and ready-to-post videos live in the repository outside the game build.
+
 ## Automated title screenshot
 
 Internal pull requests automatically capture `public/social/permit-denied-title.jpg` from the production build. The Title Screenshot workflow uses a pinned Playwright Chromium version on Ubuntu 22.04, a fresh browser session, reduced motion, and the existing 1199 × 630 social-image dimensions. It waits for the title, assets, fonts, and consecutive identical frames before saving. The image is also available as a workflow artifact.

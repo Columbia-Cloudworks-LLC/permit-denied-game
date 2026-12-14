@@ -55,7 +55,7 @@ Write the branch list and the base of each pull request down before the first co
 ## Build the chain
 
 1. Run `npm run repo:preflight`. The first branch starts from fetched `origin/main`. Later branches start from the previous layer's branch, not from `main`.
-2. Implement only that layer. Commit it. Push it: `git push -u origin <branch>`.
+2. Implement only that layer. Follow `marketing/social/README.md` for its social clips before committing. Include curated MP4s under `marketing/social/` when the layer adds visible changes. Commit it. Push it: `git push -u origin <branch>`.
 3. Open the pull request with `.github/PULL_REQUEST_TEMPLATE.md`. The first base is `main`. Every later base is the branch under it. Set `base_branch` explicitly.
 4. Confirm the GitHub diff is only that layer. `gh pr diff <number>` (or the PR files tab) must not repeat the parent layer. If it does, the base is wrong.
 5. If a lower layer changes, update the branches above it (merge or rebase that layer into its children), re-run the tests those changes affect, and check each pull request still shows only its own diff. Do not leave the chain diverged.
@@ -81,7 +81,7 @@ Validate a layer on its own preview. A preview of only the top branch does not v
 
 ## Pull request text
 
-Keep the template. Also state the layer:
+Keep the template. For each PR include verified links from `node scripts/social-links.mjs folder/clip` on that layer's branch. Label new or reused footage. Also state the layer:
 
 ```text
 Stack: 2 of 4

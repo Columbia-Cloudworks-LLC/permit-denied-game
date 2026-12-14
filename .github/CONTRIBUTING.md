@@ -13,6 +13,10 @@ A **stacked PR** (also “PR stack” or “stacked release”) is not that sing
 
 Copy to keep: `PERMIT DENIED`, `The County Said No.`, `BLADE UP` / `BLADE DOWN`, deaths `ENGINE COOKED` / `TRACK THROWN` / `COUNTY CLOCK`.
 
+## Publishing a pull request
+
+Follow the [social kit instructions](../marketing/social/README.md) for every PR, including each stack layer. Commit new gameplay and finished posts under `marketing/social/` as an exception to the binary exclusion. Link the selected clips and reusable cards in the PR body. Label reused footage for changes without a visible effect.
+
 ## Checks
 
 ```powershell
