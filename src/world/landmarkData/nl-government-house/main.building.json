@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "nl-government-house",
+  "label": "GOVERNMENT HOUSE",
+  "w": 15,
+  "d": 6,
+  "floors": 2,
+  "kind": "house",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "colonial",
+  "windowStride": 2,
+  "wallColor": 10049865,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["governors-mansion"],"form":["palladian-pavilions"],"style":["newfoundland"],"scale":["block"]},
+  "campaign": {"levels":{"governors-mansion":1},"landmarkOnly":true,"urbanBands":["estate"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"west","role":"wing","x":0,"y":1,"w":4,"d":4,"floor":0,"floors":2,"layout":"shell.layout.json"},
+    {"id":"centre","role":"hall","x":4,"y":0,"w":7,"d":6,"floor":0,"floors":2,"layout":"shell.layout.json"},
+    {"id":"east","role":"wing","x":11,"y":1,"w":4,"d":4,"floor":0,"floors":2,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}]
+}

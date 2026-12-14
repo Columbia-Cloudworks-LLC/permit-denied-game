@@ -2,6 +2,7 @@
 export const AUTHORED_VERSIONS: Record<string, string> = {
   "gn-4671654": "1a9169e66456",
   "gn-4887398": "9408fd61ec05",
+  "gn-5024719": "a03445300fc5",
   "gn-5074472": "59ebadb4261e",
   "gn-5128581": "dd47e55ceada",
   "gn-5263045": "f6dac35cc637",
@@ -14,7 +15,8 @@ export const AUTHORED_VERSIONS: Record<string, string> = {
   "gn-5854380": "d955f3abb3e9",
   "gn-5854788": "7beaf5c35afc",
   "gn-5855600": "aa68b9a05b83",
-  "gn-5856195": "57eaf273d8c0"
+  "gn-5856195": "57eaf273d8c0",
+  "gn-6324733": "d45d35f40e9f"
 };
 export const PHOTOS: Record<string, string> = {
   "gn-11126288": "e20f88b5933a",
@@ -415,7 +417,6 @@ export const PHOTOS: Record<string, string> = {
   "gn-5017822": "b6aef9efdcd1",
   "gn-5019116": "e20c467b63f8",
   "gn-5021723": "700e04244248",
-  "gn-5024719": "9c64cc4a57df",
   "gn-5025627": "1e00dac196af",
   "gn-5026416": "64b4d612d774",
   "gn-5026445": "9dc3166e9958",
@@ -972,7 +973,6 @@ export const PHOTOS: Record<string, string> = {
   "gn-6185217": "64087057c8af",
   "gn-6185377": "29f73c793c64",
   "gn-6324729": "d6721ca34913",
-  "gn-6324733": "465cff91c404",
   "gn-6325494": "8c41af23750d",
   "gn-6332439": "7ebb796726f9",
   "gn-6354908": "8c2c330bb602",

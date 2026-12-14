@@ -1218,6 +1218,10 @@ export class WorldRenderer {
     if (!view.terrain) return;
     this.decorClock += frame.dt;
     this.passMoonlight(frame);
+    if (town.placeDecor) for (const piece of town.placeDecor(town, dozer, this.decorClock)) {
+      frame.total++;
+      if (this.visibleBox(piece.x, piece.y, piece.w, piece.d, 0, piece.h)) this.pushShown(frame, [piece.cmd]);
+    }
     if (!decor) return;
     for (const state of town.planGimmicks ?? []) {
       const flood = state.def.flood, cmd = floodCommand(state, this.decorClock);

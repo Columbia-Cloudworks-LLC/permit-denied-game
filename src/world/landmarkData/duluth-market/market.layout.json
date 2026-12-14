@@ -1,0 +1,1 @@
+{"partitions":false,"rooms":[{"id":"shops","kind":"retail","floor":0,"x":0,"y":0,"w":1,"d":1,"finish":"plank","contents":[{"id":"checkout","kind":"counter","x":0.2,"y":0.4,"w":0.3,"d":0.1,"h":1,"rotation":0},{"id":"delivery","kind":"pallet","x":0.7,"y":0.2,"w":0.2,"d":0.2,"h":0.65,"rotation":0}]}]}

@@ -1,6 +1,8 @@
 import { hashSeed } from '../game/rng';
 import type { CityPlan } from './cityPlan';
 import { cityPlanFor } from './cityPlans';
+import { DULUTH } from './cityPlans/duluth';
+import { ST_JOHNS } from './cityPlans/stJohns';
 import { PLACES } from './places';
 
 export interface Destination {
@@ -31,7 +33,10 @@ export type PlaceRow = [
 ];
 
 // Promotion to an authored plan never changes a published destination or its district.
-const sitePlans: Readonly<Partial<Record<`gn-${number}`, CityPlan>>> = {};
+const sitePlans: Readonly<Partial<Record<`gn-${number}`, CityPlan>>> = {
+  'gn-5024719': DULUTH,
+  'gn-6324733': ST_JOHNS,
+};
 
 export function destinationPlan(site: Pick<Destination, 'primary' | 'id' | 'regionId' | 'index'>): CityPlan | undefined {
   const override = sitePlans[site.id as `gn-${number}`];

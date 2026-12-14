@@ -4,6 +4,7 @@
  * startup graph may import this module statically, or the chunk folds back into the initial JS.
  */
 import { destinationById, destinationFor } from '../world/destinations';
+import { prepareSiteArt } from '../world/cityPlans/siteArt';
 import { applyProfile } from '../world/placeProfiles';
 import { countyAt, countyEnvironment } from '../world/counties';
 import { regionalPlacement } from '../world/regionalCatalog';
@@ -75,3 +76,15 @@ export function validReplaySite({ rules, campaign }: Pick<Playthrough, 'rules' |
 export { finishRewards, clearRewards, finaleBonus } from './rewards';
 
 export { installExhibit } from '../world/exhibit';
+
+// Level jumps and Next Level are synchronous and may select any original
+// district within this region. Additional stops need only their own drawing.
+export async function prepareCountyArt(regionId: string, destinationId?: string): Promise<void> {
+  const ids = new Set<string>();
+  if (destinationId) ids.add(destinationId);
+  for (let index = 1; index <= 7; index++) {
+    const original = destinationFor(regionId, index);
+    if (original?.planId) ids.add(original.id);
+  }
+  await Promise.all(Array.from(ids, prepareSiteArt));
+}

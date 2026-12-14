@@ -126,7 +126,11 @@ function cityPlanLevel<T extends PlayedLevel>(level: T, plan: CityPlan): T {
     generation: {
       ...level.generation,
       buildingCount: plan.fillCount + 1,
-      parcel: { ...level.generation.parcel, ...(plan.shortBlocks ? shortBlocks : {}), blockW: plan.block.w, blockD: plan.block.d },
+      parcel: {
+        ...level.generation.parcel, ...(plan.shortBlocks ? shortBlocks : {}),
+        ...(plan.tightLots ? { setbackFront: [.55, .84], setbackRear: [.55, .86], setbackSide: [.46, .82] } : {}),
+        blockW: plan.block.w, blockD: plan.block.d,
+      },
     },
   };
   byLevel.set(level, played);

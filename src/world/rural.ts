@@ -375,7 +375,7 @@ function ruralLotPool(run: RuralPlacement, seed: number): { pool: Lot[]; urban: 
 function placeRuralBuildings(run: RuralPlacement, pool: Lot[], seed: number): void {
   const { campaign, count, kept } = run;
   if (campaign && !run.plan) placeCampaignLandmark(run, campaign, pool);
-  if (campaign) placeCommandHq(run, campaign, pool);
+  if (campaign && !run.plan?.commandPost) placeCommandHq(run, campaign, pool);
   const { lots, assignedId } = planOrdinaryLots(run, pool);
   placeOrdinaryLots(run, lots, assignedId, pool);
   if (kept.length < count && !run.plan) placeExtraFrontage(run, seed);
@@ -448,7 +448,13 @@ function planOrdinaryLots(run: RuralPlacement, pool: readonly Lot[]): { lots: Lo
  * served from the nearest street. The first is the county's objective; the others pay as signatures.
  */
 function placePlanLandmarks(run: RuralPlacement, plan: CityPlan): void {
-  plan.landmarks.forEach((pin, index) => {
+  // Fit a reserved HQ through the same lot, road clearance and driveway path.
+  // It uses one ordinary slot, and never earns a signature or objective bonus.
+  const hq = plan.commandPost && run.campaign ? authorityProfile(run.campaign.index).hq : undefined;
+  const pins = hq && plan.commandPost ? [...plan.landmarks, {
+    buildingId: hq.buildingId, label: hq.short, x: plan.commandPost[0], y: plan.commandPost[1],
+  }] : plan.landmarks;
+  pins.forEach((pin, index) => {
     const building = createBuildingFromArchetype(pin.buildingId, pin.label.toUpperCase(), pin.x, pin.y);
     const lot = pinnedLot(building, index, run.campaign?.id);
     // Keep the public right of way out of the landmark's private apron.
@@ -468,7 +474,8 @@ function placePlanLandmarks(run: RuralPlacement, plan: CityPlan): void {
       return;
     }
     building.lotId = lot.id;
-    if (index === 0) building.campaignLandmark = true;
+    if (index === plan.landmarks.length) building.commandHq = true;
+    else if (index === 0) building.campaignLandmark = true;
     else {
       building.cityLandmark = true;
       building.regionalSignature = pin.label;

@@ -1,0 +1,22 @@
+{
+  "version": 1, "id": "duluth-central", "label": "OLD CENTRAL",
+  "w": 11, "d": 5, "floors": 8, "kind": "shop", "construction": "brick-mixed-use",
+  "roof": "flat", "theme": "storefront", "windowStride": 1,
+  "wallColor": 9127489, "fasciaColor": 6963749,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "campaign": {"levels":{"township":1},"landmarkOnly":true,"urbanBands":["village-main-street"]},
+  "traits": {"use":["landmark"],"form":["clock-tower"],"style":["romanesque"],"scale":["block"]},
+  "partitions": false, "connections": [],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "sections": [
+    {"id":"wing","role":"classrooms","x":0,"y":0,"w":11,"d":5,"floor":0,"floors":3,"layout":"hall.layout.json"},
+    {"id":"clock","role":"clock","x":4,"y":2,"w":3,"d":3,"floor":3,"floors":5,"layout":"hall.layout.json"},
+    {"id":"west","role":"gable","x":0,"y":1,"w":3,"d":4,"floor":3,"floors":1,"layout":"hall.layout.json"},
+    {"id":"east","role":"gable","x":8,"y":1,"w":3,"d":4,"floor":3,"floors":1,"layout":"hall.layout.json"}
+  ],
+  "facadeDetails": [
+    {"id":"front-clock","kind":"clock-face","floor":6,"gx":4,"gy":4,"side":"south","width":3},
+    {"id":"side-clock","kind":"clock-face","floor":6,"gx":6,"gy":2,"side":"east","width":3}
+  ]
+}

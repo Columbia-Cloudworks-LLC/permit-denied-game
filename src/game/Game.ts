@@ -301,6 +301,7 @@ class Game {
     if (this.rules.regionId || this.rules.destinationId !== undefined) {
       (await this.ensureOverworld()).resolveCountyLink(this.rules, window.location.search);
       const { regionId, countyIndex, kind } = this.rules;
+      if (regionId) await this.overworld!.prepareCountyArt(regionId, this.rules.destinationId);
       // A locked capital link remains explorable but cannot grant a challenge clear.
       if (regionId && countyIndex && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex)) {
         this.rules.kind = "sandbox";
@@ -632,6 +633,7 @@ class Game {
     const county = countyAt(deploy.regionId, deploy.countyIndex, deploy.destinationId);
     const region = regionById(deploy.regionId);
     if (!county || !region || !this.countyProgress!.isUnlocked(deploy.kind, region.id, county.index)) return;
+    await this.overworld!.prepareCountyArt(region.id, county.destinationId);
     this.settleOpenRun("bailout");
     this.contract = deploy.kind === 'challenge' && county.destinationId === 'gn-4250542' ? 'finale' : 'standard';
     this.rules = gameSetupRules(deploy.kind, "d10", this.rules.seed, county.level.id);
@@ -1596,6 +1598,9 @@ class Game {
     }
     if (playthrough.rules.home && !this.homeBase) loads.push(this.ensureHomeBase());
     else if ((playthrough.rules.regionId || playthrough.rules.destinationId || playthrough.campaign?.county) && !this.overworld) loads.push(this.ensureOverworld());
+    const region = playthrough.rules.regionId ?? playthrough.campaign?.county?.regionId;
+    if (region) loads.push(this.ensureOverworld().then(world =>
+      world.prepareCountyArt(region, playthrough.rules.destinationId ?? playthrough.campaign?.county?.destinationId)));
     if (!loads.length) return this.beginReplay(playthrough);
     this.playthrough.note = "Loading map data for the replay…";
     return Promise.all(loads).then(
@@ -1921,10 +1926,11 @@ private authorityHud(): HudState["authority"] {
 
   /** The level the menu would generate, for the debug session facts. */
   private levelCard(): HudState["levelCard"] {
-    const level = generationLevel(this.rules, this.campaign);
+    const base = generationLevel(this.rules, this.campaign);
+    const level = base && this.rules.regionId ? regionalLevel(base, this.placement) : base;
     return level ? {
       levelIndex: level.index,
-      levelName: level.name,
+      levelName: this.placement?.cityPlan?.name ?? level.name,
       levelId: level.id,
       buildingCount: level.generation.buildingCount,
       landmarkName: level.landmark.label,

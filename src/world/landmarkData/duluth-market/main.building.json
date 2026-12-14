@@ -1,0 +1,21 @@
+{
+  "version": 1, "id": "duluth-market", "label": "DEWITT SEITZ MARKETPLACE",
+  "w": 7, "d": 6, "floors": 6, "kind": "shop", "construction": "brick-mixed-use",
+  "roof": "flat", "theme": "warehouse", "windowStride": 1,
+  "wallColor": 10180930, "fasciaColor": 4014395,
+  "features": {"porch":false,"awning":false,"parapet":true,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "campaign": {"levels":{"township":1},"landmarkOnly":true,"urbanBands":["village-main-street"]},
+  "traits": {"use":["furniture-market","landmark"],"form":["loft"],"style":["brick-industrial"],"scale":["block"]},
+  "partitions": false, "connections": [],
+  "openings": [{"floor":0,"side":"south","at":0.32,"kind":"door"},{"floor":0,"side":"south","at":0.8,"kind":"loading"}],
+  "sections": [
+    {"id":"market","role":"shops","x":0,"y":0,"w":7,"d":6,"floor":0,"floors":1,"layout":"market.layout.json"},
+    {"id":"lofts","role":"furniture","x":0,"y":0,"w":7,"d":6,"floor":1,"floors":4,"layout":"loft.layout.json"},
+    {"id":"hoist","role":"freight-lift","x":0,"y":1,"w":2,"d":3,"floor":5,"floors":1,"layout":"loft.layout.json"}
+  ],
+  "facadeDetails": [
+    {"id":"market-board","kind":"signboard","floor":1,"gx":1,"gy":5,"side":"south","width":4,"text":"MARKET","faceColor":2509635,"trimColor":11381324,"textColor":16641997},
+    {"id":"lift-door","kind":"roll-up-door","floor":0,"gx":5,"gy":5,"side":"south","width":2}
+  ]
+}

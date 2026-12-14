@@ -234,6 +234,10 @@ export interface CityPlanCore {
 export interface CityPlan {
   /** Narrow frontage and shallow lots for short, two-sided city blocks. */
   shortBlocks?: boolean;
+  /** Shallow fronts and side yards for attached and pre-automobile blocks. */
+  tightLots?: boolean;
+  /** Reserve the NW corner of the district HQ when narrow parcels cannot guarantee a fit. */
+  commandPost?: PlanPoint;
   /** Local building families compete for ordinary lots within these bounds. */
   frontages?: readonly {
     x: number; y: number; w: number; d: number;
