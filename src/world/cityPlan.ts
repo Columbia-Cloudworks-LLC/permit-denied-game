@@ -232,6 +232,13 @@ export interface CityPlanCore {
 }
 
 export interface CityPlan {
+  /** Narrow frontage and shallow lots for short, two-sided city blocks. */
+  shortBlocks?: boolean;
+  /** Local building families compete for ordinary lots within these bounds. */
+  frontages?: readonly {
+    x: number; y: number; w: number; d: number;
+    limit: number; types: readonly string[];
+  }[];
   /** Grade the completed town after vehicles and neighborhood props are in place. */
   fitTerrain?: (town: import('./town').Town) => void;
   id: string;

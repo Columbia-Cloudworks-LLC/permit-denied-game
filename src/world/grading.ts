@@ -93,6 +93,73 @@ function platforms(town: Town, f: Relief, profile: Profile, entries: Entries) {
   }
 }
 
+/** A shared lattice vertex cannot have two elevations. Resolve connected
+ * party-wall pads together before grading the approaches. A quay touching
+ * the water mask has a hard datum, just like the pier it stands on. */
+function weldPads(town: Town, f: Relief, keys?: Int32Array) {
+  const pads = town.buildings.map(b => ({
+    b, x: Math.floor(b.x), y: Math.floor(b.y),
+    endX: Math.ceil(b.x + b.w * b.cellSize), endY: Math.ceil(b.y + b.d * b.cellSize),
+  }));
+  const unseen = new Set(pads);
+  for (const pad of unseen) {
+    const group = [pad];
+    unseen.delete(pad);
+    let wet = false, total = 0;
+    for (const a of group) {
+      total += a.b.elev;
+      forBox(f, a.x, a.y, a.endX, a.endY, i => { if (f.grade[i] === Grade.Water) wet = true; });
+      for (const b of unseen) {
+        if (a.x > b.endX || b.x > a.endX || a.y > b.endY || b.y > a.endY) continue;
+        unseen.delete(b);
+        group.push(b);
+      }
+    }
+    if (keys) {
+      const key = (pad.y-f.oy)*f.cols + pad.x-f.ox;
+      for (const a of group) forBox(f, a.x, a.y, a.endX, a.endY, i => { keys[i] = key; });
+      if (wet) f.grade[key] = Grade.Water;
+    }
+    if (!wet && group.length === 1 && !keys) continue;
+    const z = wet ? 0 : Math.fround(total / group.length);
+    for (const a of group) {
+      a.b.elev = z;
+      forBox(f, a.x, a.y, a.endX, a.endY, i => { f.height[i] = z; });
+    }
+  }
+}
+
+/** A level pad can consume almost all the run to its uphill neighbor.
+ * Compute the lower envelope of grade cones on the lattice, with zero
+ * distance across each shared footing. The two sweep directions propagate
+ * cuts through a whole block in one pass. Never raise a water sample. */
+function terrace(town: Town, f: Relief, keys: Int32Array) {
+  const { cols, grade, height } = f;
+  let changed = true;
+  const constrain = (a: number, b: number, diagonal: boolean) => {
+    const i = keys[a], j = keys[b];
+    const road = grade[a] === Grade.Road || grade[b] === Grade.Road;
+    const limit = diagonal ? 1.18 : road ? .405 : .82;
+    if (Math.abs(height[i] - height[j]) <= limit + 1e-5) return;
+    if (height[i] > height[j]) height[i] = height[j] + limit;
+    else height[j] = height[i] + limit;
+    changed = true;
+  };
+  for (let pass = 0; changed; pass++) {
+    changed = false;
+    for (let k = 0; k < height.length; k++) {
+      const i = pass % 2 ? height.length - k - 1 : k;
+      if (i >= cols) constrain(i, i - cols, false);
+      if (i % cols) {
+        constrain(i, i - 1, false);
+        if (i >= cols) constrain(i, i - cols - 1, true);
+      }
+    }
+  }
+  for (let i = 0; i < height.length; i++) height[i] = height[keys[i]];
+  for (const b of town.buildings) b.elev = heightAt(f, Math.floor(b.x), Math.floor(b.y));
+}
+
 /** Join the entry lip to the road shoulder, leaving each through lane on its profile. */
 function approaches(f: Relief, profile: Profile, entries: Entries) {
   for (const {s, street, building, length, run} of entries) {
@@ -100,7 +167,7 @@ function approaches(f: Relief, profile: Profile, entries: Entries) {
     const reach = s.width * .5 + 1;
     forBox(f, Math.min(a.x,b.x)-reach, Math.min(a.y,b.y)-reach,
       Math.max(a.x,b.x)+reach, Math.max(a.y,b.y)+reach, (i, x, y) => {
-        if (f.grade[i] === Grade.Pad) return;
+        if (f.grade[i] === Grade.Pad || f.grade[i] === Grade.Water) return;
         const hit = projectPointToPolyline(s.points, x, y);
         const along = (street === a ? hit.t : 1 - hit.t) * length;
         if (hit.dist >= reach || along <= 2) return;
@@ -154,13 +221,13 @@ function shapeBackslopes(f: Relief) {
 }
 
 /** Runs once, after subdivision and residential dressing. No second placement pass. */
-export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = false, trail?: readonly [number, number][]) {
+export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = false, trail?: readonly [number, number][], steepBlocks = false) {
   const grid = town.surface!;
   const f = createRelief(grid.ox, grid.oy, grid.cols, grid.rows, natural, dry);
   ribbons(f, town.network.segments, profile);
   const entries = drivewayEntries(town, profile);
   platforms(town, f, profile, entries);
-  approaches(f, profile, entries);
+  if (!town.authoredRelief) approaches(f, profile, entries);
   forBox(f, f.ox, f.oy, f.ox + f.cols - 1, f.oy + f.rows - 1, (i, x, y) => {
     if (surfaceAt(grid, x - .5, y - .5) === "water" || surfaceAt(grid, x + .5, y - .5) === "water" ||
         surfaceAt(grid, x - .5, y + .5) === "water" || surfaceAt(grid, x + .5, y + .5) === "water") {
@@ -168,6 +235,12 @@ export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = 
       f.grade[i] = Grade.Water;
     }
   });
+  if (town.authoredRelief) {
+    const keys = steepBlocks ? Int32Array.from(f.height, (_, i) => i) : undefined;
+    weldPads(town, f, keys);
+    approaches(f, profile, entries);
+    if (keys) terrace(town, f, keys);
+  }
   if (trail?.length) track(f, trail);
   shapeBackslopes(f);
   for (const p of f.trail ?? []) p.elev = heightAt(f, p.x, p.y);

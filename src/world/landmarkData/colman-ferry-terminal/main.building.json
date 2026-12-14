@@ -19,6 +19,6 @@
   "wallColor": 15133156,
   "fasciaColor": 2059082,
   "traits": {"use":["ferry-terminal","landmark"],"form":["long-shed","clock-tower"],"style":["maritime"],"scale":["pier"]},
-  "sections": [{"id":"concourse","role":"concourse","x":0,"y":0,"w":14,"d":6,"floor":0,"floors":1,"layout":"lobby.layout.json"},{"id":"waiting-hall","role":"waiting-hall","x":0,"y":0,"w":14,"d":6,"floor":1,"floors":1,"layout":"shell.layout.json"},{"id":"clock-tower","role":"clock-tower","x":11,"y":2,"w":2,"d":2,"floor":2,"floors":1,"layout":"shell.layout.json"}],
-  "facadeDetails": [{"id":"name","kind":"signboard","floor":1,"gx":4,"gy":5,"side":"south","width":4,"text":"FERRIES","faceColor":2059082,"trimColor":1462330,"textColor":16777215},{"id":"clock","kind":"clock-face","floor":2,"gx":11,"gy":3,"side":"south","width":1}]
+  "sections": [{"id":"concourse","role":"concourse","x":0,"y":0,"w":14,"d":6,"floor":0,"floors":1,"layout":"lobby.layout.json"},{"id":"waiting-hall","role":"waiting-hall","x":0,"y":1,"w":14,"d":5,"floor":1,"floors":1,"layout":"shell.layout.json"},{"id":"clock-tower","role":"clock-tower","x":11,"y":2,"w":2,"d":2,"floor":2,"floors":1,"layout":"shell.layout.json"}],
+  "facadeDetails": [{"id":"name","kind":"signboard","floor":1,"gx":4,"gy":5,"side":"south","width":4,"text":"FERRIES","faceColor":2059082,"trimColor":1462330,"textColor":16777215},{"id":"clock","kind":"clock-face","floor":2,"gx":11,"gy":3,"side":"south","width":1},{"id":"west","kind":"roll-up-door","floor":0,"gx":1,"gy":5,"side":"south","width":3}]
 }

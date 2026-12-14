@@ -6,6 +6,7 @@ import {
   WALL_OCCLUDE_ALPHA,
   WALL_OCCLUDE_NEAR,
   buildingHidesDozer,
+  skylineHidesDozer,
   pieceHidesDozer,
   wallCellOcclusionFade,
   wallSpanFadeRuns,
@@ -142,4 +143,14 @@ describe("dozer hidden by in-front geometry", () => {
     const beside = dozer(b.x + b.w * b.cellSize + 4, b.y + b.d * b.cellSize * 0.5, Math.PI);
     expect(buildingHidesDozer(beside, b)).toBe(false);
   });
+});
+
+it("finds the tower across a second street only along the projected line of sight", () => {
+  const tower = createBuildingFromArchetype("residence-tower", "TOWER", 28, 28);
+  const driver = dozer(18, 18);
+  expect(buildingHidesDozer(driver, tower)).toBe(false);
+  expect(skylineHidesDozer(driver, tower)).toBe(true);
+  expect(skylineHidesDozer(dozer(1, 18), tower)).toBe(false);
+  expect(skylineHidesDozer({ ...driver, elev: tower.floors * FLOOR_Z }, tower)).toBe(false);
+  expect(skylineHidesDozer(driver, ranchAt(28, 28))).toBe(false);
 });

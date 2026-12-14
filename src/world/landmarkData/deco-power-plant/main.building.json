@@ -20,9 +20,11 @@
   "sections": [
     {"id":"turbine-hall","role":"turbine-hall","x":0,"y":3,"w":15,"d":6,"floor":0,"floors":3,"layout":"workhouse.layout.json"},
     {"id":"boiler-house","role":"boiler-house","x":3,"y":0,"w":9,"d":3,"floor":0,"floors":4,"layout":"shell.layout.json"},
-    {"id":"stack-west","role":"stack","x":4,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"},
+    {"id":"stack-west","role":"stack","x":3,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"},
+    {"id":"stack-west-inner","role":"stack","x":5,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"},
     {"id":"stack-mid","role":"stack","x":7,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"},
-    {"id":"stack-east","role":"stack","x":10,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"}
+    {"id":"stack-east-inner","role":"stack","x":9,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"},
+    {"id":"stack-east","role":"stack","x":11,"y":1,"w":1,"d":1,"floor":4,"floors":4,"layout":"shell.layout.json"}
   ],
   "openings": [{"floor":0,"side":"south","at":0.5,"kind":"loading","cell":{"x":7,"y":8}}],
   "facadeDetails": [

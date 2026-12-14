@@ -157,10 +157,10 @@ function site(t: Town) {
   stand(51, 48, "mast");
 }
 
-export function fitStudy(t: Town, study: Study) {
+export function fitStudy(t: Town, study: Study, road = study.road) {
   const rng = new Rng(t.seed ^ 0x06a), phase = rng.next() * Math.PI * 2;
   const dry = study === studies.hollywood;
-  const f = gradeTown(t, (x, y) => Math.max(.06, study.shape(x, y, phase)), study.road, dry, study.trail);
+  const f = gradeTown(t, (x, y) => Math.max(.06, study.shape(x, y, phase)), road, dry, study.trail);
   [t.spawnX, t.spawnY, t.spawnHeading] = study.start;
   if (dry) site(t);
   const valley = study === studies.valley;

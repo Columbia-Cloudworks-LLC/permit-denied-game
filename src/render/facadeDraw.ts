@@ -21,6 +21,11 @@ const STORY_H = FLOOR_Z;
  * patterns and the procedural trim of `facadeTrimPlan`.
  */
 export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false, roofs = true): void {
+  paintWall(g, b, span, alpha, detail, roofs);
+  if (span.visual === "intact") b.placeWall?.(g, b, span, alpha, detail);
+}
+
+function paintWall(g: Graphics, b: Building, span: WallSpan, alpha: number, detail: boolean, roofs: boolean) {
   if (b.construction.skin === 'glass') {
     drawGlassWallSpan(g, b, span, alpha);
     return;

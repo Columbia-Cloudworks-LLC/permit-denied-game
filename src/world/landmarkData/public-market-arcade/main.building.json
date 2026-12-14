@@ -2,7 +2,7 @@
   "version": 1,
   "id": "public-market-arcade",
   "label": "PUBLIC MARKET ARCADE",
-  "w": 16,
+  "w": 8,
   "d": 4,
   "floors": 3,
   "kind": "shop",
@@ -19,6 +19,6 @@
   "wallColor": 10129276,
   "fasciaColor": 3104080,
   "traits": {"use":["public-market","landmark"],"form":["arcade","long-shed"],"style":["vernacular"],"scale":["block"]},
-  "sections": [{"id":"arcade","role":"arcade","x":0,"y":0,"w":16,"d":4,"floor":0,"floors":1,"layout":"lobby.layout.json"},{"id":"lofts","role":"lofts","x":0,"y":0,"w":16,"d":4,"floor":1,"floors":1,"layout":"shell.layout.json"},{"id":"clock-house","role":"clock-house","x":6,"y":0,"w":4,"d":4,"floor":2,"floors":1,"layout":"shell.layout.json"}],
-  "facadeDetails": [{"id":"name","kind":"signboard","floor":2,"gx":6,"gy":3,"side":"south","width":4,"text":"PUBLIC MARKET","faceColor":2303531,"trimColor":2303531,"textColor":14693932},{"id":"clock","kind":"clock-face","floor":1,"gx":11,"gy":3,"side":"south","width":1}]
+  "sections": [{"id":"arcade","role":"arcade","x":0,"y":0,"w":8,"d":4,"floor":0,"floors":1,"layout":"lobby.layout.json"},{"id":"lofts","role":"lofts","x":0,"y":0,"w":8,"d":4,"floor":1,"floors":1,"layout":"shell.layout.json"},{"id":"clock-house","role":"clock-house","x":2,"y":0,"w":4,"d":4,"floor":2,"floors":1,"layout":"shell.layout.json"}],
+  "facadeDetails": [{"id":"name","kind":"signboard","floor":2,"gx":2,"gy":3,"side":"south","width":4,"text":"PUBLIC MARKET","faceColor":2303531,"trimColor":2303531,"textColor":14693932},{"id":"clock","kind":"clock-face","floor":1,"gx":5,"gy":3,"side":"south","width":1}]
 }

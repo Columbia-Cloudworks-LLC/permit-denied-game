@@ -2,9 +2,9 @@
   "version": 1,
   "id": "painted-church",
   "label": "STAR OF THE SEA PAINTED CHURCH",
-  "w": 5,
+  "w": 7,
   "d": 9,
-  "floors": 2,
+  "floors": 3,
   "kind": "house",
   "construction": "timber-house",
   "roof": "gable",
@@ -20,7 +20,8 @@
   "roofAxis": "y",
   "sections": [
     {"id":"nave","role":"nave","x":0,"y":0,"w":5,"d":9,"floor":0,"floors":1,"layout":"nave.layout.json"},
-    {"id":"vault","role":"vault","x":0,"y":0,"w":5,"d":9,"floor":1,"floors":1,"layout":"shell.layout.json"}
+    {"id":"vault","role":"vault","x":0,"y":0,"w":5,"d":9,"floor":1,"floors":1,"layout":"shell.layout.json"},
+    {"id":"bell-tower","role":"bell-tower","x":5,"y":7,"w":2,"d":2,"floor":0,"floors":3,"layout":"shell.layout.json"}
   ],
   "openings": [
     {"floor":0,"side":"south","at":0.5,"kind":"door"}

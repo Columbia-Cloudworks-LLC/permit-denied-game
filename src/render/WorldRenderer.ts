@@ -54,7 +54,7 @@ import { bridgePieces, canopyBayCommand, canopyBays, ferryWaterCommands, floodCo
 import { MOONLIGHT, moonlightLit, monumentSeat, monumentSweep } from '../structure/monument';
 import { siloCommands } from './silos';
 import { clearNhoodOverlay, drawNhoodOverlay } from "./nhoodOverlay";
-import { buildingHidesDozer, objectOcclusionFade, pieceHidesDozer, VisibilityFades, wallSpanFadeRuns } from "./occlusion";
+import { buildingHidesDozer, skylineHidesDozer, objectOcclusionFade, pieceHidesDozer, VisibilityFades, wallSpanFadeRuns } from "./occlusion";
 import {
   buildingAnimating,
   buildingIsLive,
@@ -563,7 +563,7 @@ export class WorldRenderer {
     if (replaced || garnishKey !== this.garnishKey) {
       this.shadows.clear();
       this.garnish = planForestGarnish(frame.surface, town.biome, town.seed, town.look);
-      if (town.network.grade && town.biome.id === "mixed-woodland") this.garnish.push(...standOfPines(town, town.network.grade));
+      if (town.network.grade && !town.authoredRelief && town.biome.id === "mixed-woodland") this.garnish.push(...standOfPines(town, town.network.grade));
       this.forestMasses = planForestMasses(frame.surface, town.biome, town.seed);
       this.garnishKey = garnishKey;
     }
@@ -646,11 +646,11 @@ export class WorldRenderer {
 
   private drawBuilding(frame: RenderFrame, b: Building): void {
     const { dozer, view } = frame;
-    const commandStart = this.cmds.length;
+    let commandStart = this.cmds.length;
     const bw = b.w * b.cellSize;
     const bd = b.d * b.cellSize;
     // Rooftop plant stands above the parapet: keep it inside the building's cull box.
-    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : .8 + rooftopClearance(b));
+    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.placeRoof ? 3.7 : 0, .8 + rooftopClearance(b)));
     // A toppling statue lies its whole height beyond the plinth; a rolling one travels its reach.
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
@@ -662,13 +662,18 @@ export class WorldRenderer {
       this.shadows.structure(b, view, view.details && !distant, animating, frame.town);
     }
     if (!this.visibleBox(b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, -0.4, z1)) return;
-    if (buildingHidesDozer(dozer, b)) frame.occluded = true;
+    if (buildingHidesDozer(dozer, b) || (frame.town.authoredRelief && !frame.occluded && skylineHidesDozer(dozer, b))) frame.occluded = true;
     if (b.elevatedTank) {
       this.pushShown(frame, elevatedTankCommands(b, view));
       return;
     }
     if (b.silos) this.pushShown(frame, siloCommands(b, view));
-    if (b.monument) this.pushShown(frame, monumentCommands(b, view));
+    if (b.monument) {
+      this.pushShown(frame, monumentCommands(b, view, this.waveTime));
+      // The pavilion is static while its sunshade pivots. Never cache a
+      // former wing angle with the wall commands behind the moving one.
+      if (b.monument.definition.figure === 'sunshade-wings') commandStart = this.cmds.length;
+    }
     // The aggregate mound owns the finished visual; a ground slab must not paint over it.
     if (b.coreCollapse?.phase === 'settled') return;
     if (b.coreCollapse?.phase === 'falling') this.pushCoreCollapse(frame, b, bw, bd);
@@ -984,13 +989,14 @@ export class WorldRenderer {
   private pushDeck({ frame, b, live, needsDetails, fadeBox }: BuildingVisit, deck: FlatDeck): void {
     const snow = frame.town.groundCondition === "snow";
     const w = deck.x1 - deck.x0, d = deck.y1 - deck.y0;
+    const top = deck.z + (b.placeRoof && deck.floor === b.floors - 1 ? 3.7 : .4);
     frame.total++;
-    if (live && !this.visibleBox(deck.x0, deck.y0, w, d, deck.z - .2, deck.z + .4)) return;
+    if (live && !this.visibleBox(deck.x0, deck.y0, w, d, deck.z - .2, top)) return;
     // A long deck's screen bounds span far more than the deck, so test only the part nearest the dozer.
     const reach = 1.4, nx = Math.max(deck.x0, Math.min(deck.x1, frame.dozer.x)), ny = Math.max(deck.y0, Math.min(deck.y1, frame.dozer.y));
     const fx = Math.max(deck.x0, nx - reach), fy = Math.max(deck.y0, ny - reach);
-    const alpha = fadeBox(`deck:${deck.floor}:${deck.gx0}:${deck.gy0}`, fx, fy, Math.min(deck.x1, nx + reach) - fx, Math.min(deck.y1, ny + reach) - fy, deck.z - .2, deck.z + .4);
-    const cull = { x: deck.x0, y: deck.y0, w, d, z0: deck.z - .2, z1: deck.z + .4 };
+    const alpha = fadeBox(`deck:${deck.floor}:${deck.gx0}:${deck.gy0}`, fx, fy, Math.min(deck.x1, nx + reach) - fx, Math.min(deck.y1, ny + reach) - fy, deck.z - .2, top);
+    const cull = { x: deck.x0, y: deck.y0, w, d, z0: deck.z - .2, z1: top };
     const key = `building:${b.id}:deck:${deck.floor}:${deck.gx0}:${deck.gy0}`;
     const options = { alpha, detail: needsDetails, snow, gear: frame.view.gear };
     frame.visible++;
@@ -1000,6 +1006,7 @@ export class WorldRenderer {
     const moving = receiver?.moving && !b.openDecks;
     this.cmds.push({ key, depth, cull, paintAlpha: alpha, run: (g) => {
       drawFlatDeck(g, b, deck, options);
+      if (options.gear) b.placeRoof?.(g, deck, alpha, snow);
       if (!moving) shadeDeck(g, deck, alpha, receiver);
     } });
     if (moving) this.cmds.push({ key: "shade:" + key, depth, cull, movingShade: true,
@@ -1096,7 +1103,7 @@ export class WorldRenderer {
     for (const p of view.props && (!frame.hideDressing || town.network.grade) ? town.props : []) {
       // A felled tree is broken but still drawn until it lands.
       if (p.broken && p.tree?.fall === undefined) continue;
-      if (frame.hideDressing && !p.ridgePanel && !p.crown && !p.tree && !["pine", "mature-tree", "oak", "sabal-palm"].includes(p.assetId)) continue;
+      if (frame.hideDressing && !p.ridgePanel && !p.drawPalm && !p.crown && !p.tree && !["pine", "mature-tree", "oak", "sabal-palm"].includes(p.assetId)) continue;
       frame.total++;
       const height = p.ridgePanel ? p.ridgePanel === "mast" ? 11.2 : 3.8 : p.crown?.height ?? getAsset(p.assetId).footprint.h;
       const reach = p.crown ? p.crown.radius * 1.22 + (p.tree ? height : .25) : p.tree ? height : 0;
@@ -1143,9 +1150,12 @@ export class WorldRenderer {
   private passGarnish(frame: RenderFrame): void {
     const { view } = frame;
     if (!view.terrain) return;
-    if (frame.hideDressing) for (const mass of this.forestMasses) this.pushForestMass(frame, mass);
+    // Flat canopy slabs cut through folded slopes. Keep the edge and a
+    // sparse, deterministic subset of crowns on their individual footings.
+    const slope = frame.town.network.grade?.stone;
+    if (frame.hideDressing && !slope) for (const mass of this.forestMasses) this.pushForestMass(frame, mass);
     for (const tree of this.garnish) {
-      if (frame.hideDressing && tree.form !== "edge") continue;
+      if (frame.hideDressing && tree.form !== "edge" && !(slope && tree.form === "interior" && tree.seed % 4 === 0)) continue;
       this.pushGarnishTree(frame, tree);
     }
   }
@@ -1153,7 +1163,7 @@ export class WorldRenderer {
   /** Mesas, buttes and outcrops: cached strips in painter order, faded when one stands over the dozer. */
   private passLandforms(frame: RenderFrame): void {
     const { town, view, dozer } = frame;
-    if (!view.terrain) return;
+    if (!view.terrain || town.network.grade?.stone) return;
     if (this.mesaSource !== town.features) {
       this.mesaSource = town.features;
       this.mesaSlices = planMesaSlices(town.features ?? []);
@@ -1348,13 +1358,25 @@ export class WorldRenderer {
     frame.total++;
     frame.visible++;
     this.shadows.player(dozer);
-    const emphasis = frame.hideDressing || this.zoom < 0.7;
+    // At the foot of a high-rise even a second street can be hidden by
+    // the facade. Reuse the real track pose in a small locator above it.
+    // Submit the vehicle only once, leaving its shadow on the road.
+    const locator = !!frame.town.authoredRelief && frame.occluded && !frame.view.overview;
+    const emphasis = !locator && (frame.hideDressing || this.zoom < 0.7);
     this.cmds.push({
       key: "dozer",
       mobile: true,
-      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, dozer.odo, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, lookKey(dozer)].join(":"),
-      depth: depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4),
-      run: (g) => field ? onTracks(field, dozer, () => drawDozer(g, dozer, emphasis)) : drawDozer(g, dozer, emphasis),
+      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, dozer.odo, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, lookKey(dozer)].join(":"),
+      depth: locator ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4),
+      run: (g) => {
+        if (locator) {
+          const p = worldToScreen(dozer.x, dozer.y, (dozer.elev ?? 0) + .65);
+          g.ellipse(p.x, p.y, 57, 39).fill({ color: 0x101b22, alpha: .74 })
+            .stroke({ color: 0xffda7c, width: 1.8 });
+        }
+        if (field) onTracks(field, dozer, () => drawDozer(g, dozer, emphasis));
+        else drawDozer(g, dozer, emphasis);
+      },
     });
   }
 
@@ -1429,7 +1451,7 @@ export class WorldRenderer {
     this.drawing.draw(submitted);
     const hidden = frame.occluded && !view.overview;
     this.dozerHidden = hidden;
-    if (hidden) {
+    if (hidden && !town.authoredRelief) {
       const fx = Math.cos(dozer.heading), fy = Math.sin(dozer.heading);
       const point = (along: number, across: number) => {
         const p = worldToScreen(dozer.x + fx * along - fy * across, dozer.y + fy * along + fx * across, .5 + (town.network.grade ? heightAt(town.network.grade, dozer.x, dozer.y) : 0));

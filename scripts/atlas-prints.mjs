@@ -24,14 +24,23 @@ const revisedStreets = new Set([
   'gn-5296013', 'gn-5300182', 'gn-5497914', 'gn-5550561', 'gn-4556050',
   'gn-4542557', 'gn-5526337', 'gn-5529514', 'gn-4791259',
 ]);
+// Aim in plan coordinates at the photographed storey or plaza, then project
+// once. Only the resulting camera participates in the plate recipe.
+const view = (x, y, z, zoom) => ({ x: (x-y)*22, y: (x+y)*11 - 14*z, zoom });
 const overrides = {
+  'gn-5809844': view(43, 129, 4, .49),
+  'gn-4887398': view(40, 55, 10, .30),
+  'gn-5855600': view(139, 72, 4, .44),
+  'gn-5847768': view(89, 56, 4, .5),
+  'gn-5847411': view(119, 137, 8, .38),
+  'gn-5854380': view(74, 108, 10, .32),
   'gn-5128581': { target: 'liberty-statue', zoom: .62, rise: 36 },
   'gn-5368361': { x: 0, y: 880, zoom: .61 }, // Mount Lee
-  'gn-5506956': { target: 'desert-orb-arena', zoom: .42, rise: 115 },
+  'gn-5506956': { target: 'desert-orb-arena', zoom: .35, rise: 115 },
   'gn-5263045': { target: 'lakefront-wing-museum', zoom: .54, rise: 48 },
   'gn-4671654': { target: 'sunset-granite-capitol', zoom: .38 },
-  'gn-5074472': { target: 'first-national-step-tower', zoom: .29 },
-  'gn-5856195': { target: 'aloha-tower', zoom: .6, rise: 75 },
+  'gn-5074472': view(110, 181, 7, .39),
+  'gn-5856195': { target: 'aloha-tower', zoom: .49, rise: 103 },
   'gn-5854788': { target: 'iolani-palace', zoom: .57 },
   'gn-5847486': { target: 'beach-pavilion', zoom: .57 },
 };
@@ -68,7 +77,7 @@ async function openStudio() {
   page.on('pageerror', e => console.error(e.message));
   await page.route('**/src/main.ts*', async route => {
     const response = await route.fetch();
-    const body = (await response.text()).replace('void boot()', 'void boot().then(g => {g.app.stop(); window.studio = g})');
+    const body = (await response.text()).replaceAll('void boot()', 'void boot().then(g => {g.app.stop(); window.studio = g})');
     await route.fulfill({ response, body });
   });
   await page.goto('http://127.0.0.1:' + port + '/?debug=1&mode=sandbox&region=US-IL&county=2&season=summer&weather=clear&daylight=golden-hour', { timeout: 90000 });
@@ -174,7 +183,7 @@ try {
     const plan = destinationPlan(site);
     const key = plan ? JSON.stringify(plan, (_, v) => typeof v === 'function' ? v.toString() : v)
       : site.primary ? null : profileFor(site);
-    const recipe = !plan && revisedStreets.has(site.id) ? revision + '-frontage-1'
+    const recipe = plan ? revision + '-place-1' : revisedStreets.has(site.id) ? revision + '-frontage-1'
       : !plan && site.index === 7 ? revision + '-civic-2' : revision;
     const version = hash(JSON.stringify([recipe, site.id, site.seed, site.regionId, site.index, key, preset]));
     const file = plan && site.primary ? prints + '/' + site.regionId + '-' + site.index + '.webp' : out + '/' + site.id + '.webp';

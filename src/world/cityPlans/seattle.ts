@@ -1,3 +1,7 @@
+import { roofScreens } from '../../render/cityRoofs';
+import { sidewalkProp } from './sidewalkProp';
+import { gradeTown, smooth } from '../grading';
+import { soundFront, soundWall } from '../../render/seattle';
 import type { CityPlan } from '../cityPlan';
 
 /**
@@ -8,10 +12,19 @@ import type { CityPlan } from '../cityPlan';
  * Dock. Each pier carries its street along the south side and its shed along the north, and a
  * ferry lies moored against the south side of the first three, across the slip from the next
  * pier down. Seattle Center is the open superblock in the north (x = 84..136, y = 14..44), and
- * the monorail runs from it down the middle of 5th Avenue (x = 110) to Pike Street. The ground
- * is flat; Queen Anne and Capitol Hill are told by the low blocks north of Denny Way (y = 44)
- * and east of 7th Avenue (x = 136), away from the two cores.
+ * the monorail runs from it down the middle of 5th Avenue (x = 110) to Pike Street.
+ * A low shelf carries the piers and Alaskan Way. First and Third each
+ * occupy a bench above it. The regraded north end falls to the Center.
  */
+function street(x: number, y: number) {
+  const lift = (lo: number, hi: number) => smooth((x - lo) / (hi - lo));
+  const north = smooth((y - 41) / 56);
+  const square = 1 - .55 * smooth((y - 167) / 25);
+  const slope = 4.8 * lift(35, 55) + 4.3 * lift(61, 81) + 3 * lift(87, 107);
+  const crown = (2.7 + 3.2 * smooth((y - 75) / 50)) * lift(114, 133) + 2 * lift(139, 159);
+  return (slope * (.55 + .45 * north) * square + crown) *
+    (1 - smooth((x - 83) / 23) * (1 - north) * (1 - lift(128, 153)));
+}
 const PIER = { west: 6, east: 27, north: 10, south: 4 } as const;
 const pier = (street: number) => [[PIER.west, street - PIER.north], [PIER.east, street - PIER.north], [PIER.east, street + PIER.south], [PIER.west, street + PIER.south]] as const;
 /** A ferry tied up along the south side of the pier on `street`, its rail just over the pier's edge. */
@@ -45,6 +58,8 @@ export const SEATTLE: CityPlan = {
     { axis: 'y', at: 110, from: 44, to: 216, roadClass: 'arterial' },
     // 7th Avenue
     { axis: 'y', at: 136, from: 0, to: 216 },
+    // Western distribution spur, parallel to the lower waterfront.
+    { axis: 'y', at: 46, from: 14, to: 74, roadClass: 'service' },
     // The freeway
     { axis: 'y', at: 162, from: 0, to: 216, roadClass: 'arterial' },
     // Mercer Street and Denny Way, either side of Seattle Center
@@ -73,12 +88,14 @@ export const SEATTLE: CityPlan = {
     { name: 'Seattle Center', x: 113.5, y: 29.5, w: 20.5, d: 11.5, trees: 10 },
     { name: 'Center House Lawn', x: 86.5, y: 16.5, w: 9, d: 14, trees: 6 },
     { name: 'Victor Steinbrueck Park', x: 36, y: 110, w: 16, d: 11, trees: 7 },
+    { name: 'Hillclimb Promenade', x: 36, y: 121, w: 18, d: 5, cover: 'gravel' },
     { name: 'Occidental Square', x: 74, y: 198, w: 8, d: 12, trees: 6 },
   ],
   landmarks: [
     { buildingId: 'saucer-needle-tower', label: 'Space Needle', x: 98, y: 19, clear: 4, view: 5 },
     { buildingId: 'smith-pyramid-tower', label: 'Smith Tower', x: 61, y: 197 },
-    { buildingId: 'public-market-arcade', label: 'Pike Place Market', x: 35.5, y: 126.8 },
+    { buildingId: 'public-market-arcade', label: 'Pike Place Market', x: 44.75, y: 126.8 },
+    { buildingId: 'market-hillclimb', label: 'Lower Market', x: 35.5, y: 126.8 },
     { buildingId: 'waterfront-great-wheel', label: 'Seattle Great Wheel', x: 8, y: 124.4 },
     { buildingId: 'science-center-arches', label: 'Pacific Science Center', x: 88, y: 33, clear: 2 },
     { buildingId: 'garden-glasshouse', label: 'Garden and Glass', x: 112.5, y: 22 },
@@ -92,7 +109,29 @@ export const SEATTLE: CityPlan = {
     // Pioneer Square
     { x: 72, y: 196, r: 10 },
   ],
-  fillCount: 58,
+  // Retain the view back across Pike. Loading fronts give way to a
+  // smaller-grained masonry district on the approach to Smith Tower.
+  frontages: [
+    { x: 85, y: 65, w: 75, d: 135, limit: 13, types: ["residence-tower", "needle-office", "crown-apartments"] },
+    { x: 34, y: 133, w: 27, d: 59, limit: 6, types: ['corner-shop', 'brick-brewpub', 'storefront'] },
+    { x: 60, y: 104, w: 23, d: 56, limit: 9, types: ['bakery-walkup', 'laundry-lofts', 'walkup-block'] },
+    { x: 60, y: 175, w: 58, d: 41, limit: 6, types: ['rivertown', 'bakery-walkup', 'market-apartments'] },
+  ],
+  shortBlocks: true,
+  fillCount: 66,
+  fitTerrain(town) {
+    town.pavedWalks = true;
+    gradeTown(town, (x, y) => Math.max(0, street(x, y) + smooth((x - 36) / 28) * (
+      1.3 * Math.sin(x / 12) * Math.sin(y / 11) + 5 * smooth((33 - y) / 33) * smooth((82 - x) / 18)
+    )), street, false, undefined, true);
+    town.placeGround = soundFront;
+    // Plane-tree rhythm on First and Third. Skip every drive and doorway.
+    for (const x of [54.58, 80.58, 87.42]) {
+      for (let y=52; y<214; y+=7.5) sidewalkProp(town, 'mature-tree', x, y);
+    }
+    roofScreens(town, 'sound');
+    for (const b of town.buildings) b.placeWall = soundWall;
+  },
   dollarTarget: 16000,
   timeLimit: 360,
   block: { w: 26, d: 30 },

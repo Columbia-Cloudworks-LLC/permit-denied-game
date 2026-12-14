@@ -14,6 +14,8 @@ export interface Relief extends TerrainField {
   high: number;
   revision: number;
   tiles: { x: number; y: number; w: number; d: number; low: number; high: number; revision: number }[];
+  /** This relief models the cliff itself. Rock cells retain traversal semantics. */
+  stone?: 'basalt' | 'tuff' | 'pahoehoe';
   dry: boolean;
   /** Service access outside the public lane graph, if present. */
   trail?: RoadPoint[];

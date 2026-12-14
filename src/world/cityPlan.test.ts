@@ -6,6 +6,8 @@ import { countyAt, countyEnvironment } from './counties';
 import { CITY_PLANS } from './cityPlans';
 import { CITY_SITES } from './cityPlanSites';
 import { biomeById } from './biomes';
+import { worldToScreen } from './iso';
+import { heightAt, pickTerrain } from './elevation';
 import { fountainJetShare, canopyBays, railChunks } from '../render/cityDecor';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { monumentSeat, SPAN_LANDING, spanPoint } from '../structure/monument';
@@ -47,6 +49,60 @@ it('opens Mount Lee as Los Angeles from California Downtown', () => {
 
 describe.each(Object.keys(CITY_PLANS))('city plan %s', regionId => {
   const { town, county, plan } = buildCity(regionId);
+
+  const elevation = (x: number, y: number) => heightAt(town.network.grade!, x, y);
+  it('shares one pickable survey between buildings, roads, props and the renderer', () => {
+    const f = town.network.grade!;
+    expect(f).toBe(town.terrain);
+    let rise = 0, pad = 0, roots = 0;
+    for (let i=f.cols+1; i<f.height.length; i++) if (i%f.cols)
+      rise = Math.max(rise, f.height[i]-f.height[i-f.cols-1]);
+    expect(rise).toBeLessThan(22/14);
+    for (const b of town.buildings) {
+      for (const x of [b.x, b.x+b.w*b.cellSize]) for (const y of [b.y, b.y+b.d*b.cellSize])
+        pad = Math.max(pad, Math.abs(elevation(x,y)-b.elev));
+    }
+    for (const p of town.props) roots = Math.max(roots, Math.abs(p.elev-elevation(p.x+p.w/2,p.y+p.d/2)));
+    expect(pad).toBeLessThan(1e-5);
+    expect(roots).toBeLessThan(1e-5);
+    for (const n of town.network.nodes) {
+      if (n.x<1 || n.y<1 || n.x>=plan.width-1 || n.y>=plan.depth-1) continue;
+      const at = worldToScreen(n.x, n.y, n.elev);
+      expect(pickTerrain(f, at.x, at.y)?.z).toBeCloseTo(n.elev, 4);
+    }
+  });
+
+  if (regionId === 'US-WA') it('climbs from level berths through two independent market terraces', () => {
+    const seat = (id: string) => town.buildings.find(b => b.archetypeId === id)!.elev;
+    expect(seat('curiosity-pier-shed')).toBe(0);
+    // One dry lattice step between level footings. Keep the split without
+    // bringing back the sheer seam across the lane between the buildings.
+    const rise = seat('public-market-arcade') - seat('market-hillclimb');
+    expect(rise).toBeGreaterThan(.75);
+    expect(rise).toBeLessThanOrEqual(.821);
+    for (let x = 32; x < 136; x++) {
+      expect(Math.abs(elevation(x + 1, 134) - elevation(x, 134))).toBeLessThan(.411);
+    }
+    expect(elevation(84,134) - elevation(32,134)).toBeGreaterThan(6);
+    expect(town.monorails![0].pylons.at(-1)!.elev).toBeGreaterThan(6);
+  });
+  if (regionId === 'US-IL') it('descends from the Loop to the low stretch of Wacker at the Mart', () => {
+    expect(elevation(32, 101) - elevation(32, 70)).toBeGreaterThan(1);
+    expect(elevation(32, 70)).toBeGreaterThan(0);
+    expect(town.buildings.some(b => b.archetypeId === 'river-mart')).toBe(true);
+  });
+  if (regionId === 'US-WI') it('crests on Prospect between the river and the low museum site', () => {
+    expect(elevation(113, 56) - elevation(63, 74)).toBeGreaterThan(2);
+    expect(elevation(113, 56) - elevation(142, 62)).toBeGreaterThan(2);
+  });
+  if (regionId === 'US-NE') it('falls from Cathedral Hill to the Missouri and levels out on the rail apron', () => {
+    expect(elevation(16, 95) - elevation(153, 95)).toBeGreaterThan(5);
+    expect(elevation(102, 188)).toBeCloseTo(0);
+  });
+  if (regionId === 'US-TX') it('descends from campus to Congress Bridge with a separate Shoal Creek hollow', () => {
+    expect(elevation(98, 14) - elevation(98, 138)).toBeGreaterThan(4);
+    expect(elevation(63, 74) - elevation(32, 70)).toBeGreaterThan(1);
+  });
 
   it('names the Downtown county for the city and plays the plan\'s level', () => {
     expect(county.name).toBe(plan.name);

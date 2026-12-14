@@ -1,3 +1,4 @@
+import { islandSurveys } from './islandTerrain';
 import type { CityPlan, CityPlanProp, PlanPoint } from '../cityPlan';
 
 /**
@@ -7,8 +8,8 @@ import type { CityPlan, CityPlanProp, PlanPoint } from '../cityPlan';
  * and the landmarks, and hangs one or two set pieces on things the dozer can break
  * (`CityPlanGimmick`, `sim/planGimmick.ts`).
  *
- * The world is flat. Pali, sea cliffs and the crater rim are bluffs of standing basalt; lava
- * fields and black sand are `talus` ground, which drives.
+ * Each plan fits its own road profile and landform. Bluff cells still mark the no-drive
+ * face of a pali, shelf or crater, while black sand and older lava remain traversable.
  */
 const prop = (assetId: string, x: number, y: number, heading = 0): CityPlanProp => ({ assetId, x, y, heading });
 const row = (assetId: string, points: readonly PlanPoint[]): CityPlanProp[] => points.map(([x, y]) => prop(assetId, x, y));
@@ -25,13 +26,21 @@ const loi = (x: number, y: number): PlanPoint[] => [[x, y], [x + 16, y], [x + 16
 
 const HANALEI: CityPlan = {
   id: 'hanalei',
+  fitTerrain: islandSurveys.hanalei,
   name: 'Hanalei Valley',
   width: 200,
   depth: 180,
-  land: [[[0, 14], [200, 14], [200, 180], [0, 180]]],
+  land: [[
+    [0, 6], [12, 10], [41, 14], [62, 15], [89, 13], [112, 8], [136, 10],
+    [171, 6], [200, 2], [200, 180], [0, 180],
+  ]],
   water: [
     // The Hanalei River, from the head of the valley to the bay
-    [[HANALEI_RIVER.west, 14], [HANALEI_RIVER.east, 14], [HANALEI_RIVER.east, 180], [HANALEI_RIVER.west, 180]],
+    [
+      [115, 6], [132, 6], [134, 27], [131, 44], [132, 57], [132, 64], [131, 86],
+      [136, 117], [133, 151], [139, 180], [125, 180], [121, 150], [124, 116],
+      [119, 86], [120, 64], [120, 57], [117, 40], [120, 23],
+    ],
     // Loʻi terraces, two rows of three
     loi(34, 128), loi(54, 128), loi(74, 128), loi(34, 148), loi(54, 148), loi(74, 148),
   ],
@@ -72,7 +81,7 @@ const HANALEI: CityPlan = {
   farms: [
     { name: 'Waiʻoli pineapple field', x: 48, y: 84, w: 46, d: 13, crop: 'pineapple' },
     { name: 'Waiʻoli banana patch', x: 48, y: 100, w: 22, d: 12, orchard: 'banana-plant' },
-    { name: 'Waiʻoli coffee rows', x: 73, y: 100, w: 13, d: 12, orchard: 'coffee-shrub' },
+    { name: 'Waiʻoli coffee rows', x: 79, y: 100, w: 15, d: 12, orchard: 'coffee-shrub' },
     { name: 'Riverbank kalo', x: 104, y: 92, w: 13, d: 24, crop: 'taro' },
     { name: 'Plantation Road mangoes', x: 137, y: 31, w: 18, d: 13, orchard: 'mango-tree' },
   ],
@@ -112,13 +121,16 @@ const COAST_ROAD = 84;
 
 const KALAPANA: CityPlan = {
   id: 'kalapana',
+  fitTerrain: islandSurveys.kalapana,
   name: 'Kalapana',
   width: 200,
   depth: 150,
-  land: [[[0, 0], [200, 0], [200, 98], [170, 108], [120, 116], [60, 122], [0, 128]]],
+  land: [[[0, 0], [200, 0], [200, 99], [188, 101], [181, 107], [166, 108], [151, 118],
+    [141, 119], [129, 112], [119, 113], [108, 120], [92, 119], [77, 115],
+    [65, 122], [37, 121], [28, 126], [0, 128]]],
   streets: [
     // The Kalapana–Kapoho coast road
-    { axis: 'x', at: COAST_ROAD, from: 0, to: 200, roadClass: 'rural' },
+    { axis: 'x', at: COAST_ROAD, from: 0, to: 200, roadClass: 'rural', offsets: [-.8, .16] },
     // The Pāhoa–Kalapana road, down to the coast
     { axis: 'y', at: 80, from: 0, to: COAST_ROAD, roadClass: 'rural' },
     { axis: 'x', at: 44, from: 20, to: 150 },
@@ -143,7 +155,14 @@ const KALAPANA: CityPlan = {
     { name: 'Kaimū macadamia orchard', x: 126, y: 19, w: 17, d: 20, orchard: 'macadamia-tree' },
   ],
   parks: [
-    { name: 'Pāhoehoe flow of 1990', x: 156, y: 4, w: 42, d: 74, cover: 'talus' },
+    { name: 'Kīpuka', x: 165, y: 52, w: 6, d: 8, trees: 3, tree: 'coconut-palm', cover: 'scrub' },
+    { name: 'Kīpuka shoulder', x: 164, y: 54, w: 9, d: 3, cover: 'scrub' },
+    { name: 'Pāhoehoe flow of 1990', x: 161, y: 0, w: 39, d: 78, cover: 'talus' },
+    { name: 'North lobe', x: 156, y: 6, w: 5, d: 18, cover: 'talus' },
+    { name: 'Road cut', x: 154, y: 34, w: 7, d: 14, cover: 'talus' },
+    { name: 'South lobe', x: 157, y: 62, w: 4, d: 13, cover: 'talus' },
+    { name: 'Hākuma shelf', x: 78, y: 109, w: 41, d: 5, cover: 'talus' },
+    { name: 'Kupapaʻu shelf', x: 10, y: 113, w: 41, d: 6, cover: 'talus' },
     { name: 'Kaimū Black Sand Beach', x: 124, y: 92, w: 40, d: 13, trees: 9, tree: 'coconut-palm', cover: 'talus' },
   ],
   landmarks: [
@@ -151,6 +170,7 @@ const KALAPANA: CityPlan = {
   ],
   props: [
     prop('fruit-stand', 70, 79), prop('shave-ice-stand', 112, 79), prop('tiki-torch', 128, 90), prop('tiki-torch', 160, 90),
+    ...row('naupaka', [[157, 31], [159, 33], [163, 66], [169, 67], [172, 70], [179, 57]]),
     ...row('basalt-boulder', [[162, 20], [180, 40], [170, 62], [190, 12]]),
   ],
   gimmicks: [
@@ -176,10 +196,11 @@ const KALAPANA: CityPlan = {
  */
 const KAHULUI: CityPlan = {
   id: 'kahului',
+  fitTerrain: islandSurveys.kahului,
   name: 'Kahului Harbor & Puʻunēnē Mill',
   width: 200,
   depth: 170,
-  land: [[[0, 30], [60, 30], [60, 12], [76, 12], [76, 30], [122, 30], [122, 8], [140, 8], [140, 30], [200, 30], [200, 170], [0, 170]]],
+  land: [[[0, 30], [60, 30], [60, 12], [76, 12], [76, 30], [122, 30], [122, 8], [140, 8], [140, 30], [174, 30], [174, 18], [192, 18], [192, 30], [200, 30], [200, 170], [0, 170]]],
   streets: [
     // Kaʻahumanu Avenue, along the harbour
     { axis: 'x', at: 44, from: 0, to: 200, roadClass: 'arterial' },
@@ -190,6 +211,9 @@ const KAHULUI: CityPlan = {
     { axis: 'y', at: 40, from: 44, to: 170 },
     // Hāna Highway
     { axis: 'y', at: 166, from: 44, to: 170, roadClass: 'rural' },
+    // Cargo apron and the parallel inland distribution road.
+    { axis: 'x', at: 64, from: 40, to: 166, roadClass: 'service' },
+    { axis: 'y', at: 183, from: 23, to: 44, roadClass: 'service' },
     // Pier 1 and Pier 2 roads
     { axis: 'y', at: 68, from: 16, to: 44, roadClass: 'service' },
     { axis: 'y', at: 131, from: 12, to: 44, roadClass: 'service' },
@@ -213,7 +237,8 @@ const KAHULUI: CityPlan = {
     { name: 'Puʻunēnē cane, mill field', x: 60, y: 128, w: 34, d: 28, crop: 'sugarcane' },
   ],
   parks: [
-    { name: 'Hoaloha Park', x: 146, y: 32, w: 32, d: 7, trees: 5, tree: 'coconut-palm' },
+    { name: 'Breakbulk apron', x: 100, y: 31, w: 19, d: 8, cover: 'gravel' },
+    { name: 'Hoaloha Park', x: 146, y: 32, w: 30, d: 7, trees: 5, tree: 'coconut-palm' },
     { name: 'Mill yard', x: 136, y: 139, w: 26, d: 17, cover: 'gravel' },
   ],
   landmarks: [
@@ -221,6 +246,8 @@ const KAHULUI: CityPlan = {
     { buildingId: 'mill-smokestack', label: 'Puʻunēnē Mill Smokestack', x: 130, y: 132, clear: 1 },
   ],
   props: [
+    ...row('mooring-bollard', [[175.5, 19.5], [190.5, 19.5]]),
+    ...row('loading-dock-bumpers', [[106,143.5], [110,143.5], [120,143.5], [124,143.5]]),
     // The fuel farm
     ...row('harbor-fuel-tank', [[84, 36], [89, 36], [94, 36]]),
     // Pier cranes
@@ -232,7 +259,10 @@ const KAHULUI: CityPlan = {
     { name: 'South molasses tanks', triggers: row('molasses-tank', [[148, 151], [156, 151]]), flood: { fluid: 'molasses', x: 134, y: 143, w: 30, d: 16 } },
   ],
   cores: [{ x: 100, y: 84, r: 40 }],
-  fillCount: 21,
+  frontages: [
+    { x: 42, y: 45, w: 120, d: 31, limit: 6, types: ['warehouse','steel-warehouse','contractor-workshop'] },
+  ],
+  fillCount: 28,
   dollarTarget: 5200,
   timeLimit: 210,
   block: { w: 42, d: 38 },
@@ -250,6 +280,7 @@ const torchRing = (y: number): PlanPoint[] => [[136.6, y - 1], [147.4, y - 1], [
 
 const KAILUA: CityPlan = {
   id: 'kailua',
+  fitTerrain: islandSurveys.kailua,
   name: 'Kailua & Lanikai',
   width: 190,
   depth: 160,
@@ -271,12 +302,17 @@ const KAILUA: CityPlan = {
     { axis: 'y', at: 20, from: 0, to: 160 },
     { axis: 'y', at: 56, from: 0, to: 160 },
     { axis: 'y', at: 92, from: 0, to: 160 },
+    // The inland leg of the Kaʻelepulu / ʻAʻalapapa–Mokulua loop.
+    { axis: 'y', at: 114, from: 80, to: 140 },
+    { axis: 'x', at: 123, from: 114, to: 130 },
+    { axis: 'x', at: 34, from: 92, to: 130 },
   ],
   // The foot of the Koʻolau, behind the town.
   woods: [
     { name: 'Koʻolau foothills', x: 0, y: 0, w: 16, d: 160 },
   ],
   parks: [
+    { name: 'Koʻolau trail reserve', x: 10, y: 1, w: 2, d: 158, cover: 'scrub' },
     { name: 'Kailua Beach', x: 134, y: 3, w: 16, d: 36, trees: 6, tree: 'coconut-palm', cover: 'sand' },
     { name: 'Kalama Beach', x: 134, y: 50, w: 17, d: 37, trees: 6, tree: 'coconut-palm', cover: 'sand' },
     { name: 'Lanikai Beach', x: 134, y: 97, w: 17, d: 25, trees: 5, tree: 'coconut-palm', cover: 'sand' },
@@ -290,6 +326,8 @@ const KAILUA: CityPlan = {
     { buildingId: 'beach-pavilion', label: 'Lanikai Beach Pavilion', x: 138, y: PAVILION_AT[2] },
   ],
   props: [
+    ...row('stone-wall', [[98, 98.5], [100.4, 98.5], [106.4, 98.5], [108.8, 98.5]]),
+    ...row('hedge', [[97.6, 99.4], [99.3, 99.4], [107.5, 99.4], [109.2, 99.4]]),
     ...PAVILION_AT.flatMap(y => row('tiki-torch', torchRing(y))),
     prop('surfboard-rack', 140, 12), prop('surfboard-rack', 141, 64), prop('surfboard-rack', 141, 108), prop('outrigger-canoe', 145, 24),
     prop('outrigger-canoe', 146, 76), prop('outrigger-canoe', 150, 146), prop('shave-ice-stand', 125.6, 75), prop('fruit-stand', 125.6, 104),
@@ -299,7 +337,7 @@ const KAILUA: CityPlan = {
     fires: [[135.4, y + 3], [149, y + 3], [142, y - 2.2], [142, y + 8.2], [137, y + 8.6], [147, y - 2.6]] as PlanPoint[],
   })),
   cores: [{ x: 92, y: 80, r: 44 }],
-  fillCount: 27,
+  fillCount: 39,
   dollarTarget: 5200,
   timeLimit: 220,
   block: { w: 36, d: 30 },
@@ -318,6 +356,7 @@ const KALAKAUA = 96;
 
 const WAIKIKI: CityPlan = {
   id: 'waikiki',
+  fitTerrain: islandSurveys.waikiki,
   name: 'Waikīkī & Diamond Head',
   width: 210,
   depth: 170,
@@ -340,6 +379,9 @@ const WAIKIKI: CityPlan = {
     { axis: 'y', at: 92, from: 44, to: KALAKAUA },
     // Kapahulu Avenue, over the canal
     { axis: 'y', at: 128, from: 0, to: KALAKAUA, roadClass: 'arterial' },
+    // Lewers / Beach Walk connection between the hotel and shopping streets.
+    { axis: 'y', at: 38, from: 70, to: 96 },
+    { axis: 'y', at: 110, from: 44, to: 70 },
     // Monsarrat Avenue, round the foot of the crater
     { axis: 'y', at: 156, from: 14, to: 152, roadClass: 'rural' },
   ],
@@ -356,6 +398,7 @@ const WAIKIKI: CityPlan = {
     { name: 'Diamond Head south slope', x: 164, y: 140, w: 46, d: 22 },
   ],
   parks: [
+    { name: 'Hotel pool terrace', x: 82.4, y: 101, w: 8, d: 9, cover: 'sand' },
     { name: 'Waikīkī Beach', x: 4, y: 115, w: 112, d: 7, trees: 8, tree: 'coconut-palm', cover: 'sand' },
     { name: 'Kapiʻolani Park', x: 132, y: 100.5, w: 18, d: 27, trees: 9, tree: 'banyan' },
     { name: 'Fort DeRussy', x: 2.5, y: 74.5, w: 13, d: 17, trees: 6, tree: 'coconut-palm' },
@@ -375,7 +418,10 @@ const WAIKIKI: CityPlan = {
     { name: 'Crater-rim scree', landmark: 1, boulders: [[156, 96], [157, 103], [155.4, 109], [151, 99], [150.4, 106]] },
   ],
   cores: [{ x: 74, y: 76, r: 40 }],
-  fillCount: 31,
+  frontages: [
+    { x: 15, y: 73, w: 107, d: 22, limit: 5, types: ['terrace-apartments','avenue-apartments','stepped-apartments'] },
+  ],
+  fillCount: 40,
   dollarTarget: 12500,
   timeLimit: 240,
   block: { w: 36, d: 26 },
@@ -393,6 +439,7 @@ const SHORE = 150;
 
 const HONOLULU: CityPlan = {
   id: 'honolulu',
+  fitTerrain: islandSurveys.honolulu,
   name: 'Honolulu',
   width: 190,
   depth: 200,
@@ -421,6 +468,10 @@ const HONOLULU: CityPlan = {
     // Alakea and Richards Streets
     { axis: 'y', at: 148, from: 0, to: NIMITZ },
     { axis: 'y', at: 178, from: 0, to: NIMITZ },
+    // Produce loading lane and two working wharf spurs.
+    { axis: 'x', at: 100, from: 14, to: 82, roadClass: 'service' },
+    { axis: 'y', at: 36, from: NIMITZ, to: 166, roadClass: 'service' },
+    { axis: 'y', at: 140, from: NIMITZ, to: 173, roadClass: 'service' },
     // Aloha Tower Drive, out along the pier
     { axis: 'y', at: 89, from: NIMITZ, to: 176, roadClass: 'service' },
   ],
@@ -453,7 +504,12 @@ const HONOLULU: CityPlan = {
     },
   ],
   cores: [{ x: 116, y: 80, r: 36 }, { x: 48, y: 72, r: 12 }],
-  fillCount: 44,
+  frontages: [
+    { x: 5, y: 43, w: 71, d: 64, limit: 8, types: ['corner-shop','storefront','brick-brewpub','bakery-walkup'] },
+    { x: 83, y: 39, w: 88, d: 71, limit: 6, types: ['needle-office','residence-tower','mid-rise-office-slab'] },
+  ],
+  shortBlocks: true,
+  fillCount: 54,
   dollarTarget: 15000,
   timeLimit: 340,
   block: { w: 34, d: 28 },
@@ -469,6 +525,7 @@ const HONOLULU: CityPlan = {
  */
 const CAPITOL_DISTRICT: CityPlan = {
   id: 'honolulu-capitol',
+  fitTerrain: islandSurveys.capitol,
   name: 'Washington Place & ʻIolani Palace',
   width: 170,
   depth: 150,
@@ -494,6 +551,7 @@ const CAPITOL_DISTRICT: CityPlan = {
     { name: 'Punchbowl slopes', x: 24, y: 0, w: 122, d: 6 },
   ],
   parks: [
+    { name: 'Washington Place west grounds', x: 50, y: 20, w: 18, d: 24, trees: 6, tree: 'banyan' },
     { name: 'Capitol Mall', x: 60, y: 80, w: 46, d: 18, trees: 6, tree: 'coconut-palm' },
     { name: 'ʻIolani Palace Grounds West', x: 38, y: 100, w: 30, d: 24, trees: 8, tree: 'banyan' },
     { name: 'ʻIolani Palace Grounds East', x: 98, y: 100, w: 30, d: 24, trees: 8, tree: 'banyan' },
@@ -505,6 +563,10 @@ const CAPITOL_DISTRICT: CityPlan = {
     { buildingId: 'iolani-palace', label: 'ʻIolani Palace', x: 74, y: 104, clear: 1 },
   ],
   props: [
+    // Open ceremonial axis from King Street, smaller garden entry opposite the pools.
+    ...[0,1,2,3,4,5,6,7].flatMap(i => row('chain-fence', [[78.6-i*2.4,124.1],[86.6+i*2.4,124.1]])),
+    ...row('stone-wall', [[78.6,123.65],[86.6,123.65],[74.1,44.5],[80.9,44.5]]),
+    ...row('hedge', [[72,44.5],[70.3,44.5],[83,44.5],[84.7,44.5]]),
     ...row('tiki-torch', [[68, 44], [88, 44], [72, 120], [94, 120]]),
     ...row('pool-coping', [[62, 57.4], [68, 57.4], [98, 57.4], [104, 57.4]]),
   ],

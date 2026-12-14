@@ -96,6 +96,15 @@ interface PlayedLevel {
   generation: { buildingCount: number; parcel: { blockW: number; blockD: number } };
 }
 
+const shortBlocks = {
+  minFront: 7.6, minDepth: 8.4, roadGap: .48, junctionClear: 2.65,
+  lotClasses: [
+    { id: "compact", weight: 3, minFront: 7.6, maxFront: 9.1, minDepth: 8.4, maxDepth: 9.6 },
+    { id: "standard", weight: 5, minFront: 9.4, maxFront: 10.2, minDepth: 9, maxDepth: 10.2 },
+    { id: "tower", weight: 7, minFront: 10.15, maxFront: 10.92, minDepth: 10.4, maxDepth: 10.85 },
+  ],
+};
+
 const planLevels = new WeakMap<CityPlan, Map<object, object>>();
 
 /**
@@ -117,7 +126,7 @@ function cityPlanLevel<T extends PlayedLevel>(level: T, plan: CityPlan): T {
     generation: {
       ...level.generation,
       buildingCount: plan.fillCount + 1,
-      parcel: { ...level.generation.parcel, blockW: plan.block.w, blockD: plan.block.d },
+      parcel: { ...level.generation.parcel, ...(plan.shortBlocks ? shortBlocks : {}), blockW: plan.block.w, blockD: plan.block.d },
     },
   };
   byLevel.set(level, played);

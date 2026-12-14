@@ -118,9 +118,9 @@ describe('Austin', () => {
     const plant = find(town, 'deco-power-plant'), at = footprint(plant);
     expect(at.x + at.w).toBeLessThan(bridge.at);
     expect(lake.north - (at.y + at.d)).toBeLessThan(18);
-    // Three stacks stand clear above the boiler house.
+    // Five stacks stand clear above the boiler house.
     const stacks = new Set(plant.cells.filter(cell => cell.floor === plant.floors - 1).map(cell => `${cell.gx},${cell.gy}`));
-    expect(stacks.size).toBe(3);
+    expect(stacks.size).toBe(5);
     const wall = footprint(find(town, 'bluff-retaining-wall'));
     expect(lake.north - (wall.y + wall.d)).toBeLessThan(2);
     expect(wall.w).toBeGreaterThan(wall.d * 6);

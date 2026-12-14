@@ -34,6 +34,7 @@
     {"id":"verandah-west","kind":"porch","floor":0,"gx":2,"gy":8,"side":"south","width":4},
     {"id":"verandah-centre","kind":"porch","floor":0,"gx":6,"gy":8,"side":"south","width":3},
     {"id":"verandah-east","kind":"porch","floor":0,"gx":9,"gy":8,"side":"south","width":4},
+    {"id":"east-steps","kind":"entry-steps","floor":0,"gx":14,"gy":3,"side":"east","width":3},
     {"id":"steps","kind":"entry-steps","floor":0,"gx":6,"gy":8,"side":"south","width":3}
   ]
 }

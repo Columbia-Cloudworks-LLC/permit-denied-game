@@ -22,6 +22,8 @@
     {"id":"west-wing","role":"wing","x":0,"y":1,"w":6,"d":8,"floor":1,"floors":5,"layout":"shell.layout.json"},
     {"id":"centre","role":"central-bay","x":6,"y":0,"w":5,"d":10,"floor":1,"floors":6,"layout":"shell.layout.json"},
     {"id":"east-wing","role":"wing","x":11,"y":1,"w":6,"d":8,"floor":1,"floors":5,"layout":"shell.layout.json"},
+    {"id":"west-turret","role":"turret","x":1,"y":6,"w":2,"d":3,"floor":6,"floors":1,"layout":"shell.layout.json"},
+    {"id":"east-turret","role":"turret","x":14,"y":6,"w":2,"d":3,"floor":6,"floors":1,"layout":"shell.layout.json"},
     {"id":"belfry","role":"bell-tower","x":7,"y":3,"w":3,"d":4,"floor":7,"floors":1,"layout":"shell.layout.json"}
   ],
   "openings": [
