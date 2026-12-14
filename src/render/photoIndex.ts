@@ -20,7 +20,7 @@ export const AUTHORED_VERSIONS: Record<string, string> = {
   "gn-5855600": "aa68b9a05b83",
   "gn-5856195": "57eaf273d8c0",
   "gn-6173331": "7365a19cd807",
-  "gn-6324733": "d45d35f40e9f"
+  "gn-6324733": "c3ef8f495381"
 };
 export const PHOTOS: Record<string, string> = {
   "gn-11126288": "e20f88b5933a",
