@@ -91,6 +91,25 @@ describe('atlas data', () => {
     expect(readFileSync(ATLAS_FILE, 'utf8').length).toBeLessThan(400_000);
   });
 
+  it('separates Mexico from the context without moving Texas or losing the islands', () => {
+    const mx = parsePath(committed.mexico.d);
+    const texas = parsePath(committed.regions['US-TX']!.d);
+    const land = parsePath(committed.context);
+    // Fixed Albers plate references: northern Baja, central Baja, Mexico City, Mérida, Cozumel.
+    const home: Point[] = [[381, 779], [389, 808], [592, 948], [735, 916], [775, 917],
+      committed.mexico.yard, committed.mexico.label];
+    for (const p of home) {
+      expect(pointInRings(p, mx)).toBe(true);
+      expect(pointInRings(p, texas)).toBe(false);
+      expect(pointInRings(p, land)).toBe(false);
+    }
+    // Gulf of California, Gulf of Mexico, Belize, Guatemala, Cuba and Austin.
+    const away: Point[] = [[415, 817], [665, 882], [761, 960], [732, 1001], [839, 867], [608, 797]];
+    for (const p of away) expect(pointInRings(p, mx)).toBe(false);
+    expect(pointInRings([608, 797], texas)).toBe(true);
+    expect(mx.flat().every(([x, y]) => x > 0 && x < committed.viewBox[2] && y > 0 && y < committed.viewBox[3])).toBe(true);
+  });
+
   it('puts every capitol and county label inside its region, and every county on the map', () => {
     for (const region of REGIONS) {
       const shape = committed.regions[region.id]!;
@@ -160,6 +179,9 @@ describe('atlas data', () => {
     expect(isAtlasData(atlas)).toBe(true);
     expect(isAtlasData({ ...atlas, regions: {} })).toBe(false);
     // Everything the renderer reads is checked, and path data cannot carry markup.
+    expect(isAtlasData({ ...committed, mexico: undefined })).toBe(false);
+    expect(isAtlasData({ ...committed, mexico: { ...committed.mexico, d: '" onclick="' } })).toBe(false);
+    expect(isAtlasData({ ...committed, mexico: { ...committed.mexico, yard: [1, NaN] } })).toBe(false);
     expect(isAtlasData({ ...committed, insets: undefined })).toBe(false);
     expect(isAtlasData({ ...committed, highways: { major: '' } })).toBe(false);
     expect(isAtlasData({ ...committed, viewBox: [0, 0, 'x', 1] })).toBe(false);
