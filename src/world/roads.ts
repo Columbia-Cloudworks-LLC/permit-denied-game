@@ -35,6 +35,8 @@ export interface RoadSegment {
    * Lane closures and any collapse animation are the owner's responsibility. */
   supportLost?: boolean;
   /** Half-open ranges of unsupported polyline edges. The rest of a long viaduct still carries weight. */
+  /** Distance from each end left flush with the intersecting street. */
+  portals?: readonly [number, number];
   cuts?: { first: number; end: number }[];
   laneIds: string[];
 }

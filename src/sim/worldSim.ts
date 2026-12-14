@@ -25,6 +25,7 @@ import {
 import { applyFixtureDamage, fixtureSolid, fixtureWorldBox, interiorFloorCoverage, type FixtureFrag } from "../structure/interior";
 import { cellPresent, cellWorldBox, type BirdFlush, type Building, type Cell, type InteriorFixture, type Prop, type WorldEvent } from "../structure/types";
 import { MATERIALS, type Material } from "../structure/materials";
+import { keepInside, playableBounds } from "../world/survey";
 import { bladeClearance, bladePoints, clampDozer, dozerForward, dozerSpeed, resolveCircleSolid, resolveRoundSolid, type Dozer } from "../vehicle/dozer";
 import { stepRoadVehicle } from "../vehicle/roadVehicle";
 import { settleTraffic, stepTraffic } from "../vehicle/traffic";
@@ -303,7 +304,7 @@ export function stepWorld(
   settleTraffic(town, dozer, events, dt);
   shrugOffDrag(dozer, fwd.x, fwd.y, alongBefore, contact.solid || !!town.traffic?.stalled);
 
-  clampDozer(dozer, town.minX + 0.8, town.minY + 0.8, town.maxX - 0.8, town.maxY - 0.8);
+  keepInside(playableBounds(town), dozer, bladeClearance(dozer));
   if (!dozer.fall && (town.surface || town.features.length)) cash = dozerOnTerrain(town, dozer, particles, events, dt, cash);
   if (!dozer.fall && !landing && !dozer.deckId) emitDozerCues(town, dozer, particles, events, dt);
   particles.step(dt);
@@ -669,7 +670,7 @@ function dozerOnTerrain(town: Town, dozer: Dozer, particles: ParticlePool, event
   if (town.network.grade) {
     // Street endpoints include a traffic buffer beyond the surveyed ground.
     const f = town.network.grade;
-    const inset = town.perimeter ? bladeClearance(dozer) : DOZER.radius;
+    const inset = bladeClearance(dozer);
     clampDozer(dozer, f.ox + inset, f.oy + inset, f.ox + f.cols - 1 - inset, f.oy + f.rows - 1 - inset);
     if (!town.network.interchange?.ride(dozer)) {
       dozer.elev = heightAt(f, dozer.x, dozer.y);

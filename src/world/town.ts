@@ -1,3 +1,4 @@
+import { paintStreetSurface } from "../render/streetSurface";
 import type { VehicleState } from '../vehicle/types';
 import type { TrafficState } from '../vehicle/traffic';
 import { composeNeighborhoods } from "./neighborhoods";
@@ -188,6 +189,13 @@ export function createTown(options: TownOptions = {}): Town {
   if (town.campaignLevel && plan?.fitTerrain) {
     town.authoredRelief = true;
     plan.fitTerrain(town);
+  }
+  if (town.campaignLevel && !town.perimeter) options.regional?.dressTown?.(town);
+  // Cuttable river bridges own their changing mesh. Keep their individual
+  // spans and authored railings independent of continuous street ribbons.
+  if (!town.streetPaint && !town.roadBridges?.length && !town.network.hasDecks &&
+      town.network.segments.length && (town.campaignLevel || town.home)) {
+    town.streetPaint = (g,t) => paintStreetSurface(g,t.network);
   }
   return town;
 }

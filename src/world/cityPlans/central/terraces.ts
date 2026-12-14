@@ -1,3 +1,4 @@
+import { viaduct } from '../viaduct';
 import { drawGroundPoly, drawOrientedGround, drawIsoBox } from '../../../render/drawIso';
 import { courts } from './courts';
 import { civic, deco, masonry } from './facades';
@@ -53,6 +54,7 @@ export function fitOmaha(t: Town) {
   t.pavedWalks = true;
   gradeTown(t, (x, y) => dodge(x, y) * (1 + 0.12 * Math.cos((x + y) / 15)), dodge);
   market(t);
+  viaduct(t,46,58,26,4.5);
 }
 export function fitAustin(t: Town) {
   t.pavedWalks = true;

@@ -1,3 +1,4 @@
+import { viaduct } from '../viaduct';
 import { roofScreens } from '../../../render/cityRoofs';
 import { courts } from './courts';
 import { sidewalkProp } from '../sidewalkProp';
@@ -112,6 +113,7 @@ const chicagoGround: NonNullable<Town['placeGround']> = (g, town) => {
 export function fitChicago(town: Town) {
   town.pavedWalks = true;
   gradeTown(town, section, section);
+  viaduct(town,80,142,32,3.5);
   // Fill only hard-stand gaps left by ordinary lots. Preserve river sightlines.
   courts(
     town,

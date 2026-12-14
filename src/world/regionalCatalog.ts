@@ -1,3 +1,4 @@
+import { dressCounty } from './dressCounty';
 import type { CampaignLevelId } from '../game/campaign';
 import type { BiomeId } from './biomes';
 // Regional landmark packages register themselves when this lazy chunk loads.
@@ -265,6 +266,7 @@ export function regionalPlacement(region: RegionRef | RegionFlavorId, countyInde
     cityPlan: typeof region === 'string' ? undefined : cityPlanFor(region.id, countyIndex),
     brands: brandsForRegion(region),
   };
+  placement.dressTown = dressCounty;
   placement.finish = (layout, seed) => finishRegionalLayout(placement, layout, seed);
   return placement;
 }

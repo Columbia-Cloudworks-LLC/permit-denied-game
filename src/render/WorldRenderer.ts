@@ -1,3 +1,6 @@
+import { regionBackdrop } from "./regionBackdrop";
+import { playableBounds } from "../world/survey";
+import { warning, band } from "./boundaryTape";
 import { yardDisplays } from "./yardDisplays";
 import { trimIdleDrawings } from "./graphicsCapacity";
 import { Skyline, shadeDeck, shadeFacade } from "./skyline";
@@ -21,12 +24,12 @@ import { drawDebugOverlay } from "./debugOverlay";
 import { Container, Graphics, Text } from "pixi.js";
 import { emptyGrassGrid, TERRAIN_GEN_VERSION } from "../world/terrain";
 import { drawForestGarnish, drawForestMass, planForestGarnish, planForestMasses, type ForestGarnish, type ForestMass } from "./forestCanopy";
-import { chunkCount, clearTerrainLayer, paintTerrainSkirt } from "./terrainTiles";
+import { chunkCount, clearTerrainLayer } from "./terrainTiles";
 import { paintLandscape } from "./liveTerrain";
 import { distanceInside } from "../world/survey";
 import { bladeClearance } from "../vehicle/dozer";
 import { GroundDetails } from "./groundDetails";
-import { DOZER, FLOOR_Z, ISO_Z } from "../game/constants";
+import { FLOOR_Z, ISO_Z } from "../game/constants";
 import { depthKey, screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
 import type { ParticlePool } from "../fx/particles";
 import { displacedRoofVerts } from "../structure/roof";
@@ -200,6 +203,7 @@ export class WorldRenderer {
   private previousScale = 0;
   private zooming = false;
   private chunkSplits = new ChunkSplitMemory();
+  private readonly towerAlpha = new Map<string, number>();
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
   private debrisPoses = new Map<number, string>();
   private readonly cmds: Cmd[] = [];
@@ -264,7 +268,7 @@ export class WorldRenderer {
 
   constructor() {
     this.nhood.addChild(this.nhoodGfx);
-    this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.groundDetails.root, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.drawing.root, this.world, this.tape, this.nhood, this.debugOverlay);
+    this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.groundDetails.root, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.tape, this.drawing.root, this.world, this.nhood, this.debugOverlay);
     this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
     this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
@@ -397,12 +401,14 @@ export class WorldRenderer {
     this.passYard(frame);
     this.passTerrain(frame);
     const field = town.network.grade;
-    const inset = town.perimeter ? bladeClearance(dozer) : 0;
-    if (field && town.perimeter && showPlayer && distanceInside(town, dozer) < town.perimeter.band + inset) {
+    const inset = bladeClearance(dozer);
+    const bounds = playableBounds(town);
+    const revision = field?.revision ?? 0;
+    if (showPlayer && !frame.view.overview && distanceInside(bounds, dozer) < band + inset) {
       const prev = this.tapePose;
-      if (!prev || prev.x !== dozer.x || prev.y !== dozer.y || prev.inset !== inset || prev.revision !== field.revision) {
-        town.perimeter.tape(this.tape.clear(), field, dozer.x, dozer.y, inset);
-        this.tapePose = { x: dozer.x, y: dozer.y, inset, revision: field.revision };
+      if (!prev || prev.x !== dozer.x || prev.y !== dozer.y || prev.inset !== inset || prev.revision !== revision) {
+        warning(this.tape.clear(), field, dozer.x, dozer.y, inset, bounds);
+        this.tapePose = { x: dozer.x, y: dozer.y, inset, revision };
       }
     } else if (this.tapePose) {
       this.tape.clear();
@@ -545,7 +551,7 @@ export class WorldRenderer {
       this.landscape = undefined;
       if (view.terrain) {
         if (town.perimeter && town.network.grade) town.perimeter.backdrop(this.terrainLayer, town.network.grade, town.network);
-        else paintTerrainSkirt(this.terrainLayer, frame.surface, frame.tone.arid ? frame.tone : undefined);
+        else regionBackdrop(this.terrainLayer, town, frame.surface, !!frame.tone.arid, frame.condition === "snow");
         this.landscape = paintLandscape(this.terrainLayer, frame);
         this.terrainChunksRebuilt = town.network.grade ? 0 : frame.terrainCounts.chunks;
         this.terrainUploadBytes = this.landscape.bytes;
@@ -636,10 +642,12 @@ export class WorldRenderer {
 
   /** Building shells, interiors, roofs, and static command cache. */
   private passBuildings(frame: RenderFrame): void {
+    this.towerAlpha.clear();
     if (!this.skyline) this.skyline = new Skyline(frame.town.buildings);
     this.skyline.update(frame.view.walls ? frame.view.maxFloor : -1);
     for (const b of frame.town.buildings) {
       if (b.ownShell) continue;
+      const firstPiece = this.cmds.length;
       if (b.retired) releaseBuildingSurfaces(b);
       // The floodplain has dozens of level pads. Their local commands already
       // have the correct depth and elevation, even at full overview.
@@ -663,6 +671,26 @@ export class WorldRenderer {
           this.cmds[i] = lifted;
         }
       } else this.drawBuilding(frame, b);
+
+      // Reveal the street behind a tall foreground wall. Use display alpha on
+      // frame-local copies, leaving retained wall, roof and collapse art alone.
+      if (firstPiece === this.cmds.length || !frame.showPlayer || frame.view.overview ||
+          b.floors < 3 || b.fullyDown || b.coreCollapse?.phase === 'falling') continue;
+      const d = frame.dozer;
+      const local = { x:d.x, y:d.y, heading:d.heading, elev: (d.elev ?? 0) - b.elev };
+      const blocked = skylineHidesDozer(local, b) || skylineHidesDozer({
+        ...local, x: d.x + Math.cos(d.heading)*2, y: d.y + Math.sin(d.heading)*2,
+      }, b);
+      if (blocked) frame.occluded = true;
+      const opacity = this.fades.sample('sky:' + b.id, blocked ? .085 : 1, frame.dt);
+      if (opacity === 1) continue;
+      // One chunk belongs to one building. Keep the original command identities
+      // until coalescing so a fade never splits or retessellates a retained run.
+      this.towerAlpha.set(`b${b.id}`, opacity);
+      for (let i = firstPiece; i < this.cmds.length; i++) {
+        const c = this.cmds[i];
+        if (!c.chunk) this.cmds[i] = { ...c, alpha: opacity * (c.alpha ?? 1) };
+      }
     }
   }
 
@@ -684,7 +712,7 @@ export class WorldRenderer {
       this.shadows.structure(b, view, view.details && !distant, animating, frame.town);
     }
     if (!this.visibleBox(b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, -0.4, z1)) return;
-    if (buildingHidesDozer(dozer, b) || (frame.town.authoredRelief && !frame.occluded && skylineHidesDozer(dozer, b))) frame.occluded = true;
+    if (buildingHidesDozer(dozer, b)) frame.occluded = true;
     if (b.elevatedTank) {
       this.pushShown(frame, elevatedTankCommands(b, view));
       return;
@@ -1387,13 +1415,14 @@ export class WorldRenderer {
     // At the foot of a high-rise even a second street can be hidden by
     // the facade. Reuse the real track pose in a small locator above it.
     // Submit the vehicle only once, leaving its shadow on the road.
-    const locator = !dozer.fall && !!frame.town.authoredRelief && (frame.occluded || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
+    const locator = !dozer.fall && ((frame.occluded && !!frame.town.perimeter) || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
     const emphasis = !locator && (frame.hideDressing || this.zoom < 0.7);
     this.cmds.push({
       key: "dozer",
       mobile: true,
       version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, dozer.odo, dozer.elev, dozer.fall?.angle, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, lookKey(dozer)].join(":"),
-      depth: locator ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4) + (dozer.fall ? 46000 : dozer.deckId ? dozer.layer! * 17000 + 4500 : 0),
+      // Keep the entire pose above foreground foliage, elevated structures and debris.
+      depth: !frame.view.overview ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4) + (dozer.fall ? 46000 : dozer.deckId ? dozer.layer! * 17000 + 4500 : 0),
       run: (g) => {
         if (locator) {
           const p = worldToScreen(dozer.x, dozer.y, (dozer.elev ?? 0) + .65);
@@ -1473,28 +1502,20 @@ export class WorldRenderer {
     });
   }
 
-  /** Depth-sort, submit, occlusion chevron, debug overlay, and stats. */
+  /** Depth-sort, submit, player visibility, debug overlay, and stats. */
   private submitDraw(frame: RenderFrame): void {
     const { town, dozer, view } = frame;
     this.cmds.sort((a, b) => a.depth - b.depth);
     this.chunkSplits.next();
     const submitted = coalesceStaticChunks(this.cmds, this.chunkSplits);
+    if (this.towerAlpha.size) for (let i = 0; i < submitted.length; i++) {
+      const c = submitted[i];
+      const alpha = c.chunk && this.towerAlpha.get(c.chunk);
+      if (alpha) submitted[i] = { ...c, alpha: alpha * (c.alpha ?? 1) };
+    }
     this.drawing.draw(submitted);
     const hidden = frame.occluded && !view.overview;
     this.dozerHidden = hidden;
-    if (hidden && !town.authoredRelief) {
-      const fx = Math.cos(dozer.heading), fy = Math.sin(dozer.heading);
-      const point = (along: number, across: number) => {
-        const p = worldToScreen(dozer.x + fx * along - fy * across, dozer.y + fy * along + fx * across, .5 + (town.network.grade ? heightAt(town.network.grade, dozer.x, dozer.y) : 0));
-        return [p.x, p.y];
-      };
-      // Same open chevron and blade edge as before; stroke scales with zoom so street camera keeps it readable.
-      const stroke = 6 / Math.max(0.4, this.zoom);
-      this.world.poly([...point(-.4, -.4), ...point(.5, 0), ...point(-.4, .4)], false);
-      this.world.stroke({ color: 0xffe39a, width: stroke, alpha: .75 });
-      this.world.poly([...point(DOZER.bladeReach, -DOZER.bladeHalf), ...point(DOZER.bladeReach, DOZER.bladeHalf)], false);
-      this.world.stroke({ color: 0xffe39a, width: stroke, alpha: .75 });
-    }
     drawDebugOverlay(this.debugOverlay, town, dozer, view);
     this.drawLandmarkMarkers();
     this.fades.end();

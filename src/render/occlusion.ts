@@ -13,6 +13,7 @@ const SCREEN_PAD = 8;
 const DOZER_Z1 = 1.48;
 
 export interface OccludeDozer {
+  bladeWidthMul?: number;
   elev?: number;
   x: number;
   y: number;
@@ -127,7 +128,7 @@ function aabbOverlap(a: ScreenAabb, b: ScreenAabb, pad: number): boolean {
 const projections = new WeakMap<OccludeDozer, OccludeDozer & { bounds: ScreenAabb }>();
 function dozerScreenAabb(d: OccludeDozer): ScreenAabb {
   const cached = projections.get(d);
-  if (cached && cached.x === d.x && cached.y === d.y && cached.heading === d.heading && cached.elev === d.elev) return cached.bounds;
+  if (cached && cached.x === d.x && cached.y === d.y && cached.heading === d.heading && cached.elev === d.elev && cached.bladeWidthMul === d.bladeWidthMul) return cached.bounds;
   const fx = Math.cos(d.heading);
   const fy = Math.sin(d.heading);
   const hl = DOZER.length * 0.5;
@@ -139,14 +140,15 @@ function dozerScreenAabb(d: OccludeDozer): ScreenAabb {
       pts.push([d.x + fx * along - fy * across, d.y + fy * along + fx * across, DOZER_Z1]);
     }
   }
-  const reach = DOZER.bladeReach;
-  for (const across of [-DOZER.bladeHalf, DOZER.bladeHalf]) {
+  const reach = DOZER.bladeReach + DOZER.bladeDepth;
+  const half = DOZER.bladeHalf * (d.bladeWidthMul ?? 1);
+  for (const across of [-half, half]) {
     pts.push([d.x + fx * reach - fy * across, d.y + fy * reach + fx * across, 0]);
     pts.push([d.x + fx * reach - fy * across, d.y + fy * reach + fx * across, 0.7]);
   }
   if (d.elev) for (const p of pts) p[2] += d.elev;
   const bounds = screenBoundsOf(pts);
-  projections.set(d, { x: d.x, y: d.y, heading: d.heading, elev: d.elev, bounds });
+  projections.set(d, { x: d.x, y: d.y, heading: d.heading, elev: d.elev, bladeWidthMul: d.bladeWidthMul, bounds });
   return bounds;
 }
 
