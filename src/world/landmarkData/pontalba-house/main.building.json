@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pontalba-house",
+  "label": "PONTALBA HOUSE",
+  "w": 5,
+  "d": 15,
+  "floors": 3,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "storefront",
+  "windowStride": 2,
+  "wallColor": 10702649,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["cast-iron-gallery"],"style":["creole"],"scale":["block"]},
+  "campaign": {"levels":{"county":1},"landmarkOnly":true,"urbanBands":["rural"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"house-0","role":"house","x":0,"y":0,"w":5,"d":3,"floor":0,"floors":3,"layout":"shell.layout.json"},
+    {"id":"house-1","role":"house","x":0,"y":3,"w":5,"d":3,"floor":0,"floors":3,"layout":"shell.layout.json"},
+    {"id":"house-2","role":"house","x":0,"y":6,"w":5,"d":3,"floor":0,"floors":3,"layout":"shell.layout.json"},
+    {"id":"house-3","role":"house","x":0,"y":9,"w":5,"d":3,"floor":0,"floors":3,"layout":"shell.layout.json"},
+    {"id":"house-4","role":"house","x":0,"y":12,"w":5,"d":3,"floor":0,"floors":3,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}]
+}

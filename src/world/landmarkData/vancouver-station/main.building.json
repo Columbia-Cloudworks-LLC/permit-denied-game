@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "vancouver-station",
+  "label": "WATERFRONT STATION",
+  "w": 16,
+  "d": 6,
+  "floors": 3,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 10243644,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["station"],"style":["beaux-arts"],"scale":["block"]},
+  "campaign": {"levels":{"governors-mansion":1},"landmarkOnly":true,"urbanBands":["estate"]},
+  "partitions": false,
+  "connections": [],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "sections": [{"id":"portico","role":"portico","x":0,"y":0,"w":16,"d":6,"floor":0,"floors":2,"layout":"hall.layout.json"},{"id":"attic","role":"attic","x":0,"y":0,"w":16,"d":5,"floor":2,"floors":1,"layout":"hall.layout.json"}]
+}

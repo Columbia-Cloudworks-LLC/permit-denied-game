@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "cabildo-arcade",
+  "label": "CABILDO",
+  "w": 7,
+  "d": 6,
+  "floors": 3,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 14792317,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["civic-arcade"],"style":["creole"],"scale":["block"]},
+  "campaign": {"levels":{"county":1},"landmarkOnly":true,"urbanBands":["rural"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"arcade","role":"gallery","x":0,"y":0,"w":7,"d":6,"floor":0,"floors":2,"layout":"shell.layout.json"},
+    {"id":"attic","role":"loft","x":0,"y":1,"w":7,"d":4,"floor":2,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}]
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "vancouver-lookout",
+  "label": "HARBOUR CENTRE",
+  "w": 8,
+  "d": 8,
+  "floors": 15,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 11451528,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["lookout"],"style":["modernist"],"scale":["block"]},
+  "campaign": {"levels":{"governors-mansion":1},"landmarkOnly":true,"urbanBands":["estate"]},
+  "partitions": false,
+  "connections": [],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "sections": [{"id":"plinth","role":"plinth","x":0,"y":0,"w":8,"d":8,"floor":0,"floors":3,"layout":"hall.layout.json"},{"id":"shaft","role":"shaft","x":1,"y":1,"w":6,"d":6,"floor":3,"floors":8,"layout":"hall.layout.json"},{"id":"neck","role":"neck","x":3,"y":3,"w":2,"d":2,"floor":11,"floors":4,"layout":"hall.layout.json"}]
+}

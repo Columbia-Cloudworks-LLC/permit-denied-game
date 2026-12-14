@@ -5,6 +5,8 @@ import { DULUTH } from './cityPlans/duluth';
 import { ST_JOHNS } from './cityPlans/stJohns';
 import { PITTSBURGH } from './cityPlans/pittsburgh';
 import { BISBEE } from './cityPlans/bisbee';
+import { NEW_ORLEANS } from './cityPlans/newOrleans';
+import { VANCOUVER } from './cityPlans/vancouver';
 import { PLACES } from './places';
 
 export interface Destination {
@@ -36,6 +38,8 @@ export type PlaceRow = [
 
 // Promotion to an authored plan never changes a published destination or its district.
 const sitePlans: Readonly<Partial<Record<`gn-${number}`, CityPlan>>> = {
+  'gn-6173331': VANCOUVER,
+  'gn-4335045': NEW_ORLEANS,
   'gn-5284905': BISBEE,
   'gn-5206379': PITTSBURGH,
   'gn-5024719': DULUTH,

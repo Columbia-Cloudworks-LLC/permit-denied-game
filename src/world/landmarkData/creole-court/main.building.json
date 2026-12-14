@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "creole-court",
+  "label": "CREOLE COURT",
+  "w": 8,
+  "d": 7,
+  "floors": 2,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "storefront",
+  "windowStride": 2,
+  "wallColor": 15121028,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["carriage-court"],"style":["creole"],"scale":["block"]},
+  "campaign": {"levels":{"county":1},"landmarkOnly":true,"urbanBands":["rural"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"rear","role":"service","x":0,"y":0,"w":8,"d":2,"floor":0,"floors":2,"layout":"shell.layout.json"},
+    {"id":"west","role":"wing","x":0,"y":2,"w":2,"d":5,"floor":0,"floors":2,"layout":"shell.layout.json"},
+    {"id":"east","role":"wing","x":6,"y":2,"w":2,"d":5,"floor":0,"floors":2,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}]
+}

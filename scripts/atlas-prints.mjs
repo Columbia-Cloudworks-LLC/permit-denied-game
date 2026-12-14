@@ -28,6 +28,8 @@ const revisedStreets = new Set([
 // once. Only the resulting camera participates in the plate recipe.
 const view = (x, y, z, zoom) => ({ x: (x-y)*22, y: (x+y)*11 - 14*z, zoom });
 const overrides = {
+  'gn-6173331': view(61, 67, 9, .225),
+  'gn-4335045': view(55, 48, 5, .32),
   'gn-5206379': view(88, 85, 14, .225),
   'gn-5284905': view(113, 103, 11, .25),
   'gn-5024719': view(54, 109, 6, .28),

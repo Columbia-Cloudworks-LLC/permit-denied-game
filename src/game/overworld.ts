@@ -6,7 +6,7 @@
 import { destinationById, destinationFor } from '../world/destinations';
 import { prepareSiteArt } from '../world/cityPlans/siteArt';
 import { applyProfile } from '../world/placeProfiles';
-import { countyAt, countyEnvironment } from '../world/counties';
+import { countyAt, countyEnvironment, COUNTIES_PER_REGION } from '../world/counties';
 import { regionalPlacement } from '../world/regionalCatalog';
 import { regionById } from '../world/regions';
 import type { Playthrough } from '../debug/playthrough';
@@ -82,7 +82,7 @@ export { installExhibit } from '../world/exhibit';
 export async function prepareCountyArt(regionId: string, destinationId?: string): Promise<void> {
   const ids = new Set<string>();
   if (destinationId) ids.add(destinationId);
-  for (let index = 1; index <= 7; index++) {
+  for (let index = 1; index <= COUNTIES_PER_REGION; index++) {
     const original = destinationFor(regionId, index);
     if (original?.planId) ids.add(original.id);
   }

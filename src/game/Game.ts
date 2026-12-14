@@ -1927,10 +1927,10 @@ private authorityHud(): HudState["authority"] {
   /** The level the menu would generate, for the debug session facts. */
   private levelCard(): HudState["levelCard"] {
     const base = generationLevel(this.rules, this.campaign);
-    const level = base && this.rules.regionId ? regionalLevel(base, this.placement) : base;
+    const level = base && this.rules.regionId && this.placement?.cityPlan ? regionalLevel(base, this.placement) : base;
     return level ? {
       levelIndex: level.index,
-      levelName: this.placement?.cityPlan?.name ?? level.name,
+      levelName: (this.rules.regionId && this.placement?.cityPlan?.name) || level.name,
       levelId: level.id,
       buildingCount: level.generation.buildingCount,
       landmarkName: level.landmark.label,
