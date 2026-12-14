@@ -1,5 +1,5 @@
 import { gradeTown, smooth } from './grading';
-import type { Renewal } from '../game/renewal';
+import { directReplacement, type Renewal } from '../game/renewal';
 import { createBuildingFromArchetype } from '../structure/building';
 import type { Building } from '../structure/types';
 import { createVehicle } from '../vehicle/runtime';
@@ -115,7 +115,7 @@ export function rebuild(t:Town,state:Renewal,stage:number) {
   const works:Building[]=[], open:Building[]=[];
   for(let i=0;i<t.buildings.length;i++){
     const b=t.buildings[i], id=b.lotId;
-    if(!id?.startsWith('vp.')||/^vp\.(rack|key|trophy|freight|display|souvenir)/.test(id))continue;
+    if(!id?.startsWith('vp.')||directReplacement(id))continue;
     const order=state.lots[id];
     if(!order)continue;
     if(order.phase==='work') {

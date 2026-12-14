@@ -154,3 +154,16 @@ it('retains in-page history after a transient read error and instantly replaces 
   page.flush();
   expect(new RenewalBook(() => store).arrive(false).lots).toEqual(state.lots);
 });
+
+it('keeps the frame budget for buildings and actually replaces damaged street fixtures', () => {
+  const page = new RenewalBook(() => memoryStore);
+  const memoryStore = memory();
+  const start = page.arrive(true);
+  for (const id of ['vp.drive','vp.wall-3','vp.trailer','vp.gate-1','vp.sign-1-4','vp.sol-sign','vp.statue'])
+    page.record(start,id,true);
+  const next=page.arrive(true);
+  expect(next.openings).toBe(5);
+  expect(next.lots['vp.statue'].phase).toBe('work');
+  expect(next.lots['vp.sol-sign'].phase).toBe('work');
+  expect(next.lots['vp.drive'].phase).toBe('open');
+});

@@ -47,6 +47,12 @@ function recognized(s: Renewal & { version: number }): boolean {
     && [s.visits, s.peak, s.peaceful, s.longest, s.majorProjects, s.openings].every(n => n === undefined || count(n));
 }
 
+// A freestanding accessory is swapped by the crew on arrival. Only sites
+// with a construction painter should use a slot in the active works list.
+export function directReplacement(id:string) {
+  return /^vp\.(rack|key|trophy|freight|display|souvenir|canopy-|sign-|site-|wall-|gate-|spare-basin-|drive$|smoker$|trailer$|spare$)/.test(id);
+}
+
 const featured = ['vp.statue', 'vp.department', 'vp.rafa', 'vp.marisol', 'vp.stadium', 'vp.pavilion',
   'vp.sol', 'vp.otra', 'vp.shop', 'vp.archive', 'vp.scoreboard', 'vp.fountain'];
 
@@ -75,7 +81,7 @@ function rebuild(state: Renewal, advance: boolean, restore: boolean) {
     if (first) credited.add(id);
     // Every third order for a familiar storefront uses a prefabricated spare.
     // Display replicas are replaced directly. They never have a framed construction site.
-    const replica = /^vp\.(rack|key|trophy|freight|display|souvenir)/.test(id);
+    const replica = directReplacement(id);
     const work = major && !restore && !replica && (first || old.phase === 'work')
       && (id === 'vp.statue' || times % 3 !== 0) && slots-- > 0;
     state.lots[id] = { count: times, major: major || !first && old.major, phase: work ? 'work' : 'open' };

@@ -11,7 +11,7 @@ const stops: Record<string, [number,number,number,number]> = {
   plaza:[99,114,0,.75], city:[91,101,0,.85], cinema:[50,135,0,1],
   sports:[39,115,Math.PI,.62], park:[145,155,Math.PI,.72], country:[-15,58,-Math.PI/2,.7],
   department:[77,164,Math.PI,.88], stadium:[23,118,-Math.PI/2,.7], scoreboard:[23,97,0,.95],
-  statue:[88,132,-Math.PI/2,1.1], bakery:[147,134,-Math.PI/2,1], rafa:[11,-14,-Math.PI/2,1],
+  statue:[87.5,131.5,-Math.PI/2,1.75], bakery:[147,134,-Math.PI/2,1], rafa:[11,-14,-Math.PI/2,1],
   range:[42,49,Math.PI/2,.72], start:[-10,-8,0,.76], east:[224,-3,Math.PI/2,.77],
   west:[216,138,Math.PI,.76], north:[-10,134,-Math.PI/2,.76],
 };

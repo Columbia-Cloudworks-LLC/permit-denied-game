@@ -99,6 +99,18 @@ export function construction(piece: Piece,b: Building,order:number) {
 
 export function reopening(piece:Piece,b:Building,count:number) {
   const w=b.w*b.cellSize, mid=b.x+w/2, y=b.y+b.d*b.cellSize;
+  // Keep the bronze and low basins visible over the ceremonial ribbon.
+  if (b.lotId==='vp.statue' || b.lotId?.startsWith('vp.fountain')) {
+    piece(mid,y+.2,w,.3,1.15,g=>{
+      if(!b.cells.every(cellPresent)) return;
+      for(const x of [mid-w*.47,mid+w*.47]) {
+        box(g,x,y+.13,0,.1,.1,1.02,steel);
+        box(g,x-.04,y+.09,1.02,.18,.18,.13,gold);
+      }
+      box(g,mid-w*.47,y+.2,.32,w*.94,.05,.13,red);
+    },false,b);
+    return;
+  }
   piece(mid,y+.33,w+1,.5,5,g=>{
     const front=b.cells.filter(c=>!c.floor&&c.gy===b.d-1);
     if(front.filter(cellPresent).length<front.length*.7)return;
@@ -176,24 +188,34 @@ export function bronze(g:Graphics,b:Building,count:number) {
   const scale=model===1?.77:model===2?.69:1;
   const casting=(u:number,v:number,z:number,w:number,d:number,h:number,c:number)=>
     part(u*scale,v*scale,1.42+z*scale,w*scale,d*scale,h*scale,c);
-  for (const side of [-1,1]) for(const end of [-1,1]){
-    const r=model===2?.38:end===1&&model===1?.39:.65;
-    const x=cx+end*1.13*scale, y=cy+side*.78*scale;
-    for(const [size,color] of [[1,dark],[.56,trim],[.26,metal]])
-      drawWorldPoly(g,Array.from({length:12},(_,i)=>({
-        x:x+size*r*scale*Math.cos(i*Math.PI/6),y:y+size*.07,z:1.42+r*scale*(1+size*Math.sin(i*Math.PI/6)),
-      })),color);
-  }
+  const wheels=(side:number)=>{
+    for(const end of [-1,1]){
+      const r=model===2?.38:end===1&&model===1?.39:.65;
+      const x=cx+end*1.13*scale, y=cy+side*.78*scale;
+      for(const [size,color] of [[1,dark],[.56,trim],[.26,metal]])
+        drawWorldPoly(g,Array.from({length:12},(_,i)=>({
+          x:x+size*r*scale*Math.cos(i*Math.PI/6),y:y+side*size*.07,z:1.42+r*scale*(1+size*Math.sin(i*Math.PI/6)),
+        })),color);
+    }
+  };
+  wheels(-1);
+  if(model===2) casting(-.78,-1.31,.13,1.6,2.62,.3,trim);
   casting(-1.24,-.61,.64,2.83,1.22,.71,metal);
   casting(-1.12,-.48,1.37,.7,.96,.19,dark);
   casting(-1.18,-.48,1.42,.18,.96,.64,dark);
   casting(.45,-.43,1.36,1.24,.86,.33,trim);
   if(model===1)casting(1.15,-.36,1.57,.14,.14,1.1,metal);
-  if(model===2)casting(-.78,-1.31,.13,1.6,2.62,.3,trim);
+  if(model===2) {
+    casting(-.18,-.06,1.33,.11,.12,.76,dark);
+    casting(-.28,-.43,2.06,.15,.86,.09,trim);
+    casting(-.38,-.43,2.06,.1,.86,.09,dark);
+    for(let j=0;j<4;j++)casting(.65+j*.22,.43,1.42,.075,.035,.18,dark);
+  }
   if(model===3) {
     casting(-1.3,-.58,1.36,1.12,1.16,1.2,dark);
     casting(-1.42,-.68,2.56,1.34,1.36,.2,metal);
     casting(1.66,-1.12,.08,.85,2.24,.14,trim);
     casting(1.62,-1.12,.19,.25,2.24,.97,metal);
   }
+  wheels(1);
 }
