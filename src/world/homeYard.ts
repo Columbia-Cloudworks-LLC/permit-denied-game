@@ -1,3 +1,5 @@
+import { populateCommunity } from './community';
+import { populateVilla, VILLA } from './villa';
 import { installSouvenirs } from '../render/souvenirs';
 import { records } from '../game/recordBook';
 import type { HomeYardLayoutInputs } from '../game/session';
@@ -18,8 +20,8 @@ import { testVehicleImpact } from './testYard';
 import type { HomeYardLayout, HomeZone, Town } from './town';
 
 /**
- * The Home Yard: the player's own construction yard between county runs. One fixed lot, not a
- * town: a service depot with the Heavy Shop apron, a fenced proving ground of respawning test
+ * The Home Yard: the player's own construction yard between county runs. One fixed lot on the north side of
+ * Villa Porvenir: a service depot with the Heavy Shop apron, a fenced proving ground of respawning test
  * lanes, a lowboy rig at the gate for dispatch, and a trophy lot that fills with county clears.
  *
  * x runs east, y runs south. Range tiers widen the lot to the east.
@@ -79,10 +81,16 @@ export function populateHomeYard(town: Town, options: HomeYardOptions): Town {
   const tier = Math.max(0, Math.min(3, options.yardTier));
   const specs = lanes().filter(l => l.tier <= tier);
   const maxX = Math.max(BASE_W, ...specs.map(l => l.x + l.w + 4));
-  town.minX = 0; town.minY = 0; town.maxX = maxX; town.maxY = H;
-  town.pile = new PileField(0, 0, maxX + 2, H + 2);
-  town.terrain = emptyTerrain(0, 0, maxX + 2, H + 2);
-  town.surface = emptyGrassGrid(0, 0, maxX + 2, H + 2);
+  if (options.stage) {
+    Object.assign(town, VILLA);
+    town.pile = new PileField(town.minX, town.minY, town.maxX-town.minX+2, town.maxY-town.minY+2);
+  } else {
+    // Older unstaged replay fixtures retain the original yard bounds.
+    town.minX = 0; town.minY = 0; town.maxX = maxX; town.maxY = H;
+    town.pile = new PileField(0, 0, maxX + 2, H + 2);
+    town.terrain = emptyTerrain(0, 0, maxX + 2, H + 2);
+    town.surface = emptyGrassGrid(0, 0, maxX + 2, H + 2);
+  }
   town.buildings = []; town.props = []; town.vehicles = []; town.roadCar = null; town.lots = [];
   const paved = tier >= 3;
   town.ground = [
@@ -132,6 +140,7 @@ export function populateHomeYard(town: Town, options: HomeYardOptions): Town {
   town.pile.ownerAt = town.debrisOwnerAt;
   town.spawnX = layout.exit.x; town.spawnY = layout.exit.y; town.spawnHeading = layout.exit.heading;
   town.roadSpawnX = 4; town.roadSpawnY = 4; town.roadSpawnHeading = 0;
+  if (options.stage) populateCommunity(town, options, populateVilla);
   town.visualRevision++;
   return town;
 }

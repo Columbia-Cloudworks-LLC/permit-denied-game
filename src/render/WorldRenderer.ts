@@ -452,7 +452,7 @@ export class WorldRenderer {
       this.root.setChildIndex(this.cashPopups.root, children.length - 1);
       this.root.setChildIndex(this.bowlingStrikes.root, children.length - 1);
     }
-    const sun = sunlightFor(town.climate, town.weather, town.look, this.preset);
+    const sun = sunlightFor(town.climate, town.weather, town.look, town.home?.daylight ?? this.preset);
     // Face and shadow colours are baked into cached geometry, so a new sun repaints everything.
     if (sun.key !== this.sunKey) { this.sunKey = sun.key; this.invalidate(); }
     setSunlight(sun);

@@ -74,7 +74,7 @@ export interface SessionRules {
   testMap?: TestMapRequest;
   towerTest?: boolean;
   job?: boolean;
-  /** The player's Home Yard: no clock, no traffic, no pay; the Heavy Shop and dispatch live here. */
+  /** The player's Home Yard: no clock, no enforcement, no pay; the Heavy Shop and dispatch live here. */
   home?: boolean;
   /**
    * The career state the yard was laid out from, fixed on entry so a reset or a recorded replay
@@ -256,6 +256,12 @@ function applySeasonLink(rules: SessionRules, seasonParam: string | null): void 
 /** The Home Yard is a free sandbox lot of its own: no level, county, or test map. */
 /** What decides the Home Yard's buildings, vehicles and props. */
 export interface HomeYardLayoutInputs {
+  /** Absent on recordings from before Villa Porvenir. */
+  stage?: number;
+  event?: string;
+  visit?: import('./porvenirProgress').PorvenirVisit;
+  sky?: 'morning' | 'midday' | 'golden-hour' | 'night';
+  conditions?: import('../world/season').WeatherConditionId;
   yardTier: number;
   countiesCleared: number;
   lifetimeEarned: number;
