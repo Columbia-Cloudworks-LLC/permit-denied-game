@@ -1,96 +1,103 @@
-import type { Town, HomeZone } from './town';
+import type { Town } from './town';
 import type { HomeYardLayoutInputs } from '../game/session';
 import { weatherPresetFor } from './season';
 import { createVehicle } from '../vehicle/runtime';
 import { migrateVehicles } from '../vehicle/world';
-import { vehicleDefinition } from '../vehicle/definitions';
 import { seatOnTerrain } from './elevation';
 import type { Dozer } from '../vehicle/dozer';
 import { fitDepot } from '../render/depot';
 import { installHall } from '../render/hall';
 import { clamp } from '../game/math';
+import { cellPresent, type Building } from '../structure/types';
+import { rebuild } from './rebuild';
+import { installDisplays } from '../render/displayStructures';
+import { recordDamage, type Renewal } from '../game/renewal';
 
-type Inventory = Pick<Town, 'buildings' | 'vehicles' | 'props'>;
+interface Parcel {
+  building: Building;
+  revision: number;
+  base: number;
+  // 0 = untouched, 1 = local repair, 2 = needs a new structure
+  recorded: number;
+}
 interface Neighborhood {
   view: Town;
-  streets: Inventory;
-  base: Inventory;
-  walls: HomeZone[];
   cars: ReturnType<typeof convoy>;
+  parked?: Town['vehicles'];
+  parcels: Parcel[];
+  closed: boolean;
 }
 
-// Scenery belongs to the renderer and has simple solid boundaries. It is never a target for
-// the structural solver, debris, attachment queries, escrow, towing or demolition statistics.
 const neighborhoods = new WeakMap<Town, Neighborhood>();
 
 export function populateCommunity(town: Town, options: HomeYardLayoutInputs,
   populate: (town: Town, stage: number, event: string) => void) {
   const stage = options.stage ?? 1;
-  const counts = [town.buildings.length, town.props.length, town.vehicles.length];
+  const shop = town.buildings[0];
+  shop.lotId='vp.shop';
   populate(town, stage, options.event ?? 'market');
   const home = town.home!;
   home.daylight = options.sky === 'night' ? 'overcast' : options.sky ?? 'golden-hour';
   town.weather = weatherPresetFor('summer', options.conditions ?? 'clear', town.climate);
-  const walls = installHall(town, options);
+  installHall(town, options);
   fitDepot(town, stage);
-  const shop = town.buildings[0];
-  walls.push({x:shop.x,y:shop.y,w:shop.w*shop.cellSize,d:shop.d*shop.cellSize});
-  // Masonry and basins, distinct from grass and drive-through canopies.
-  walls.push({x:90.5,y:108,w:6,d:6});
-  if (stage>=4) walls.push({x:78,y:108,w:6,d:6},{x:84.5,y:125.8,w:5.2,d:3.6});
-  if (stage>=5) walls.push({x:103,y:108,w:6,d:6},{x:91,y:125,w:6,d:6});
-  const streets: Inventory = {
-    buildings: town.buildings.splice(counts[0]),
-    props: town.props.splice(counts[1]),
-    vehicles: town.vehicles.splice(counts[2]),
-  };
-  const view: Town = Object.create(town);
-  Object.assign(view, streets);
-  migrateVehicles(view);
-  streets.props = view.props;
-  for (const b of streets.buildings) walls.push({x:b.x, y:b.y, w:b.w*b.cellSize, d:b.d*b.cellSize});
-  for (const v of streets.vehicles) {
-    const def = vehicleDefinition(v.definitionId);
-    const turn = Math.abs(Math.sin(v.heading)) > .7;
-    const w = (turn ? def.width : def.length)*v.scale, d = (turn ? def.length : def.width)*v.scale;
-    walls.push({x:v.x-w/2, y:v.y-d/2, w,d});
+  installDisplays(town,options);
+  rebuild(town,options.renewal ?? {lots:{},level:1,key:false},stage);
+  migrateVehicles(town);
+  // Breakaway fasteners on the town's prefab walls. Preserve material ratios, the
+  // original proving-ground specimens and the exact county tuning outside home.
+  for(const b of town.buildings) if(b.lotId?.startsWith('vp.')) {
+    for(const c of b.cells) {
+      c.hp *= .45;
+      c.maxHp *= .45;
+      if(c.cladding) { c.cladding.hp *= .45; c.cladding.maxHp *= .45; }
+    }
   }
-  const cars = convoy(stage);
-  streets.vehicles.push(...cars.map(c => c.vehicle));
-  const hood = {view, streets, walls, cars, base: {buildings: [], props: [], vehicles: []}};
-  neighborhoods.set(town, hood);
-  advanceTraffic(town, {x:town.spawnX,y:town.spawnY}, 0);
+  // Only moving traffic is scenic. Every wall and parked machine belongs to the solver.
+  const view: Town = Object.create(town);
+  const parcels = town.buildings.filter(b=>b.lotId?.startsWith('vp.')).map(building=>({
+    building, revision:building.visualRevision, base:building.cells.filter(cellPresent).length, recorded:0,
+  }));
+  neighborhoods.set(town,{view,cars:convoy(stage),parcels,closed:false});
+  advanceTraffic(town,{x:town.spawnX,y:town.spawnY},0);
 }
 
-/** Preserve frame-to-frame object identities for Pixi caches. A lane reset replaces whole arrays. */
 export function communityView(town: Town) {
   const hood = neighborhoods.get(town);
   if (!hood) return town;
-  const {view, streets, base} = hood;
-  if (base.buildings !== town.buildings || base.props !== town.props || base.vehicles !== town.vehicles) {
-    view.buildings = [...town.buildings, ...streets.buildings];
-    view.props = [...town.props, ...streets.props];
-    view.vehicles = [...town.vehicles, ...streets.vehicles];
-    hood.base = {buildings:town.buildings,props:town.props,vehicles:town.vehicles};
+  if (hood.parked !== town.vehicles) {
+    hood.view.vehicles = hood.closed ? town.vehicles : [...town.vehicles,...hood.cars.map(c=>c.vehicle)];
+    hood.parked = town.vehicles;
   }
-  return view;
+  return hood.view;
 }
 
-export function resolveCommunityContact(town: Town, d: Dozer) {
-  const hood = neighborhoods.get(town);
+/** Inspect only changed structures. A cracked wall can subsequently become a full rebuild.
+ * Each stable lot can request at most one work order per visit. */
+export function surveyDamage(town:Town, ledger?:Renewal) {
+  const hood=neighborhoods.get(town);
   if (!hood) return;
-  for (const b of hood.walls) {
-    const l = d.x-b.x+.94, r = b.x+b.w+.94-d.x, t = d.y-b.y+.94, bottom = b.y+b.d+.94-d.y;
-    const hit = Math.min(l,r,t,bottom);
-    if (hit <= 0) continue;
-    if (l === hit || r === hit) {
-      d.x += l === hit ? -hit : hit;
-      d.vx = l === hit ? Math.min(d.vx,0) : Math.max(d.vx,0);
-    } else {
-      d.y += t === hit ? -hit : hit;
-      d.vy = t === hit ? Math.min(d.vy,0) : Math.max(d.vy,0);
+  for(const site of hood.parcels) {
+    const b=site.building;
+    if(site.recorded===2 || site.revision===b.visualRevision) continue;
+    site.revision=b.visualRevision;
+    let solid=0, cracked=false;
+    for(const c of b.cells) {
+      if(cellPresent(c)) solid++;
+      if(c.state==='cracked') cracked=true;
     }
+    const lost=site.base-solid;
+    if(!b.fullyDown && !cracked && lost<=0) continue;
+    const grade=b.fullyDown || lost>=Math.min(4,Math.max(1,Math.ceil(site.base*.15))) ? 2 : 1;
+    if(grade<=site.recorded) continue;
+    site.recorded=grade;
+    if(!hood.closed) {hood.closed=true;hood.parked=undefined;}
+    if(ledger) recordDamage(ledger,b.lotId!,grade===2);
   }
+}
+
+export function workInProgress(town:Town) {
+  return neighborhoods.get(town)?.closed ?? false;
 }
 
 // Right-hand circulation. A continuous rounded rectangle keeps every turn inside the
@@ -126,7 +133,7 @@ function convoy(stage: number) {
 
 export function advanceTraffic(town: Town, d: Pick<Dozer,'x'|'y'>, dt: number) {
   const hood=neighborhoods.get(town);
-  if (!hood) return;
+  if (!hood || hood.closed) return;
   for (const car of hood.cars) {
     const v = car.vehicle;
     const ahead = lane(car.distance+4, car.reverse);

@@ -1,4 +1,6 @@
-import { advanceTraffic } from '../world/community';
+import { applyCellDamage } from '../structure/building';
+import { restoreRenewal, setLabRenewal, showKey, flushRenewal, type Renewal } from './renewal';
+import { advanceTraffic, surveyDamage, workInProgress } from '../world/community';
 import { VillageLamps } from '../render/villageLamps';
 import type { WorldRenderer } from '../render/WorldRenderer';
 import type { AudioBus } from '../audio/synth';
@@ -31,6 +33,7 @@ export interface HomeHost {
   dispatch(): void;
   sound(kind: 'click' | 'cash' | 'rumble'): void;
   invalidate(): void;
+  rebuild(renewal: Renewal): void;
 }
 
 /**
@@ -52,6 +55,8 @@ export class HomeYardController {
       this.guide.map.close();
       if (action === 'resume') host.leaveShop(undefined);
       else if (action === 'dispatch') host.dispatch();
+      else if (action === 'restore') this.restore();
+      else if (action === 'range') { this.resetRange(); host.leaveShop(undefined); }
       else if (action === 'shop') this.openShop();
       else this.read(action);
     });
@@ -67,7 +72,7 @@ export class HomeYardController {
     openPorvenir(visit,()=>{
       this.reading=false;
       this.host.leaveShop(undefined);
-    },section);
+    },section,this.host.options().renewal);
   }
 
   present(view:Town,renderer:WorldRenderer,playing:boolean) {
@@ -79,7 +84,37 @@ export class HomeYardController {
 
   hideGuide() { this.guide.button.hidden=true; }
 
+  restore() {
+    if (!this.host.town().home || !this.host.interactive()) return;
+    const state=this.host.options().renewal;
+    if (!state) return;
+    this.host.rebuild(restoreRenewal(state));
+    this.host.sound('rumble');
+  }
+
+  fixture(state:Renewal) {
+    if(import.meta.env.DEV && this.host.town().home && this.host.interactive())
+      this.host.rebuild(setLabRenewal(state));
+  }
+
+  /** The developer dock strikes the same physical cells used by the blade. */
+  testImpact(id:string,partial:boolean) {
+    if(!import.meta.env.DEV || !this.host.town().home || !this.host.interactive()) return;
+    const t=this.host.town();
+    for(const b of t.buildings) {
+      if(!b.lotId?.startsWith('vp.') || (id!=='*' && b.lotId!==id)) continue;
+      for(const c of b.cells) {
+        if(c.state!=='intact' && c.state!=='cracked') continue;
+        const force=(c.cladding?.hp??0)+(partial?c.maxHp*.6:c.maxHp*3);
+        applyCellDamage(b,c,force,.25,-1,this.host.particles,[]);
+        if(partial) break;
+      }
+    }
+    surveyDamage(t,this.host.options().renewal);
+  }
+
   destroy() {
+    flushRenewal();
     this.guide.button.remove();
     this.guide.map.remove();
     this.lamps.destroy();
@@ -89,6 +124,8 @@ export class HomeYardController {
   reset(): void {
     this.guide.button.hidden=true;
     this.lamps.reset();
+    const state=this.host.town().home && this.host.interactive() && this.host.options().renewal;
+    if(state && state.ceremony) showKey(state);
     if(this.guide.map.open) this.guide.map.close();
     Object.assign(this.latch, { apron: false, reset: false, lowboy: false });
   }
@@ -97,8 +134,10 @@ export class HomeYardController {
     const home = this.host.town().home;
     if (!home) return;
     const d = this.host.dozer(), speed = dozerSpeed(d);
-    advanceTraffic(this.host.town(),d,1/60);
-    this.band.step(this.host.audio,d,this.host.options().event ?? '',this.guide.music);
+    const town=this.host.town();
+    surveyDamage(town,this.host.interactive() ? this.host.options().renewal : undefined);
+    advanceTraffic(town,d,1/60);
+    if(!workInProgress(town)) this.band.step(this.host.audio,d,this.host.options().event ?? '',this.guide.music);
     const at = (z: HomeZone) => d.x >= z.x && d.x <= z.x + z.w && d.y >= z.y && d.y <= z.y + z.d;
     const interactive = this.host.interactive();
     if (!at(home.apron)) this.latch.apron = false;
@@ -151,6 +190,9 @@ export class HomeYardController {
     if (near(home.lowboy) < 9) return 'Halt on the orange lowboy ramp to dispatch to a county.';
     const visit=this.host.options().visit;
     if(visit) {
+      const state=this.host.options().renewal;
+      const n=state?.pending ? Object.keys(state.pending).length : 0;
+      if(n) return n+' work order'+(n===1?'':'s')+' · J for public works, restoration or dispatch.';
       if (Math.hypot(d.x-38,d.y-13)<10 || near(home.trophy)<8) return 'J · Browse your collection or read the bulletin board.';
       if (d.y<0) return 'Zona Industrial · Rafa keeps every part. Even the ones that came in two bags.';
       if (d.x>175 && d.y<82) return 'Jacaranda · The lawn on the corner has its own water bill.';

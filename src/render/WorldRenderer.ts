@@ -488,7 +488,7 @@ export class WorldRenderer {
   private passYard(frame: RenderFrame): void {
     const { town } = frame;
     const displays = town.home && yardDisplays.get(town.home);
-    if (displays) this.cmds.push(...displays);
+    if (displays) for (const display of displays) if (!display.visible || display.visible()) this.cmds.push(display);
     const pads = town.home?.pads ?? [];
     const yardKey = town.yard ? `${town.seed}:${town.yard.bays.map(b => b.key).join(',')}` : pads.length ? `home:${pads.map(p => `${p.label}@${p.x},${p.y}`).join('|')}` : '';
     if (yardKey !== this.yardLabelKey) {
@@ -620,8 +620,11 @@ export class WorldRenderer {
     if (!this.skyline) this.skyline = new Skyline(frame.town.buildings);
     this.skyline.update(frame.view.walls ? frame.view.maxFloor : -1);
     for (const b of frame.town.buildings) {
+      if (b.ownShell) continue;
       if (b.retired) releaseBuildingSurfaces(b);
-      else if (frame.town.network.grade) {
+      // The floodplain has dozens of level pads. Their local commands already
+      // have the correct depth and elevation, even at full overview.
+      else if (frame.town.network.grade && !(frame.town.home && b.elev === 0)) {
         const start = this.cmds.length;
         this.base = b.elev;
         const player = frame.dozer;

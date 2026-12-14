@@ -8,9 +8,17 @@ if (!lab) registerGamePwa();
 if (new URLSearchParams(location.search).get('capture') === '1') {
   void import('./debug/assetCapture').then(({ bootAssetCapture }) => bootAssetCapture());
 } else if (import.meta.env.DEV && lab) {
-  void import('./debug/countyLab').then(({ isolateLab }) => {
+  void (async () => {
+    // Resolve Villa presets before countyLab snapshots the test profile.
+    const query = new URLSearchParams(location.search);
+    if (query.get('lab') === 'villa' && query.has('miracle')) {
+      const { prepareVillaLab } = await import('./debug/villaPresets');
+      prepareVillaLab(query);
+      history.replaceState(history.state, '', '?' + query + location.hash);
+    }
+    const { isolateLab } = await import('./debug/countyLab');
     isolateLab();
     initPrivacy();
     void boot();
-  });
+  })();
 } else { initPrivacy(); void boot(); }

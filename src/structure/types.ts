@@ -233,6 +233,8 @@ export interface InteriorFixture {
 }
 
 export interface Building {
+  /** Authored hardware supplies its own per-cell paint through Town.placeDecor or yardDisplays. */
+  ownShell?: boolean;
   /** Local trim is drawn only with its surviving roof deck or wall span. */
   placeRoof?: (g: import("pixi.js").Graphics, deck: import("../render/buildingSurfaces").FlatDeck,
     alpha: number, snow: boolean) => void;

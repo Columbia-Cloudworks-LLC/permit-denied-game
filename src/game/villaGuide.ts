@@ -3,8 +3,8 @@ import type { PorvenirVisit } from './porvenirProgress';
 import { notices, volumes } from './porvenirPress';
 import './villaGuide.css';
 
-export type Section = 'news' | 'museum' | 'board';
-type Action = Section | 'shop' | 'dispatch' | 'resume';
+export type Section = 'news' | 'museum' | 'board' | 'works';
+type Action = Section | 'shop' | 'dispatch' | 'resume' | 'restore' | 'range';
 
 /** A paper street plan. The yellow marker is the current rig position, never a teleport. */
 export class Guide {
@@ -46,7 +46,9 @@ export class Guide {
         <button data-go="shop">Heavy Shop</button><button data-go="dispatch">Dispatch</button>
         <button data-go="news">Newspaper</button><button data-go="museum">Collection</button>
         <button data-go="board">Bulletin board</button><button data-go="radio">Plaza music · on</button>
-      </nav>`;
+        <button data-go="works">Public works</button><button data-go="range">Reset range</button>
+        <button data-go="restore">Restore entire town · free</button>
+      </nav><small>Returns you to the shop. Keeps your career, trophies and reconstruction history.</small>`;
     document.body.append(this.map);
     this.map.oncancel=e=>{e.preventDefault();select('resume');};
     this.map.onkeydown=e=>e.stopPropagation();
@@ -70,6 +72,10 @@ export class Guide {
     this.map.querySelector('#vg-ramp')!.setAttribute('x',String(host.town().home!.lowboy.x+2));
     this.map.querySelector('strong')!.textContent=visit.stage+' / 5 · '+volumes[visit.stage-1].title;
     this.map.querySelector('p')!.textContent=notices[visit.event] ?? notices.market;
+    const state=host.options().renewal;
+    const pending=Object.keys(state?.pending??{}).length;
+    if(pending) this.map.querySelector('p')!.textContent=pending+' work orders filed. Elena has already made copies.';
     this.map.showModal();
+    this.map.scrollTop=0;
   }
 }

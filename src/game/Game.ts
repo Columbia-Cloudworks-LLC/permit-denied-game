@@ -331,6 +331,12 @@ class Game {
         jump: (x,y,heading,zoom) => { this.lookAtWorld(x,y,heading,zoom); this.applyLoadout(); },
         overview: () => this.lookAtTown(),
         visit: this.rules.homeYard?.visit,
+        town: () => this.town,
+        state: () => this.rules.homeYard?.renewal ?? { lots:{}, level:1, key:false },
+        restore: () => this.homeYard?.restore(),
+        returnHome: () => this.goHome(),
+        demolish: (id,partial) => this.homeYard?.testImpact(id,partial),
+        reloadState: state => this.homeYard?.fixture(state),
         open: section => this.homeYard?.read(section),
         sample: () => ({x:this.dozer.x,y:this.dozer.y,heading:this.dozer.heading,mode:this.mode,elapsed:this.elapsed,
           home:!!this.town.home, wallet:this.career.profile.walletBalance, escrow:this.escrow, stage:this.rules.homeYard?.stage}),
@@ -445,6 +451,7 @@ class Game {
   }
 
   reset(kind: "same" | "new" = "same", replay = false): void {
+    this.homeBase?.flushRenewal();
     this.meter?.stopOnReset();
     this.settleOpenRun("bailout");
     this.stopPlaythrough();
@@ -540,7 +547,9 @@ class Game {
     }
     const homeBase = this.homeBase;
     if (this.rules.home && !homeBase) throw new Error("Home Yard built before its chunk loaded");
-    if (this.rules.home) this.rules.homeYard ??= this.liveHomeOptions();
+    if (this.rules.home) this.rules.homeYard ??= this.replayRun
+      ? {yardTier:0,countiesCleared:0,lifetimeEarned:0}
+      : this.liveHomeOptions();
     this.town = this.rules.home && homeBase ? createTown({ seed: this.rules.seed, populate: town => homeBase.populateHomeYard(town, this.homeOptions()) }) : createTown({
       towerTest: this.rules.towerTest,
       district: this.rules.district,
@@ -841,9 +850,9 @@ class Game {
     return this.rules.homeYard ?? this.liveHomeOptions();
   }
 
-  private liveHomeOptions(): HomeYardLayoutInputs {
+  private liveHomeOptions(advance=false): HomeYardLayoutInputs {
     const profile = this.career.profile;
-    return { ...this.homeBase?.arriveHome(this.labParams), yardTier: profile.cosmetics.yardTier, countiesCleared: this.countyProgress?.totalCleared() ?? 0, lifetimeEarned: profile.lifetimeEarnedCash, brands: [...profile.brandTrophies] };
+    return { ...this.homeBase?.arriveHome(this.labParams,advance), yardTier: profile.cosmetics.yardTier, countiesCleared: this.countyProgress?.totalCleared() ?? 0, lifetimeEarned: profile.lifetimeEarnedCash, brands: [...profile.brandTrophies] };
   }
 
   private async ensureHomeBase(): Promise<HomeBaseModule> {
@@ -870,7 +879,7 @@ class Game {
     this.settleOpenRun("bailout");
     await this.ensureHomeBase();
     this.campaign = null;
-    this.rules = homeYardRules(this.rules.seed, this.liveHomeOptions());
+    this.rules = homeYardRules(this.rules.seed, this.liveHomeOptions(true));
     this.reset("same");
     this.syncSessionUrl();
   }
@@ -931,9 +940,15 @@ class Game {
       hudRoot: this.hudRoot,
       particles: this.particles,
       options: () => this.homeOptions(),
+      rebuild: renewal => {
+        if (!this.rules.homeYard || this.replayRun) return;
+        this.rules.homeYard.renewal=renewal;
+        this.mode='play';
+        this.reset('same');
+      },
       // The shop and dispatch change the run outside recorded input: they end a recording, and a
       // replay never opens them.
-      interactive: () => !this.playthrough.replaying,
+      interactive: () => !this.replayRun && !this.playthrough.replaying,
       enterShop: () => {
         this.stopPlaythrough();
         this.dozer.vx = 0;
@@ -1215,7 +1230,6 @@ class Game {
     const events: WorldEvent[] = [], birds: BirdFlush[] = [];
     for (let i = 0; i < subSteps; i++) {
       stepDozer(this.dozer, driveInput, h);
-      if (this.town.home) this.homeBase?.resolveCommunityContact(this.town, this.dozer);
       const out = stepWorld(this.town, this.dozer, this.particles, h, { hitMul: burning && kit ? kit.JATO_HIT_MUL : 1 });
       cash += out.cash;
       debrisLoad = Math.max(debrisLoad, out.debrisLoad);

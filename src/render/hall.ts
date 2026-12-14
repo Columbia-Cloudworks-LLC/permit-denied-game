@@ -1,6 +1,6 @@
 import type { Graphics } from 'pixi.js';
 import type { HomeYardLayoutInputs } from '../game/session';
-import type { HomeZone, Town } from '../world/town';
+import type { Town } from '../world/town';
 import { createBuildingFromArchetype } from '../structure/building';
 import { stampBrand } from '../world/regionalBrands';
 import { createVehicle } from '../vehicle/runtime';
@@ -51,7 +51,6 @@ function trailer(g: Graphics, label: string) {
 /** The shelf remains at its original address when the archives open behind it. */
 export function installHall(t: Town, options: HomeYardLayoutInputs) {
   const stage=options.stage ?? 1, home=t.home!, shipment=options.visit?.delivery;
-  const walls: HomeZone[]=[{x:31,y:10,w:6.9,d:.65}];
   const items=yardDisplays.get(home) ?? [];
   items.push({key:'board:'+stage+':'+options.countiesCleared,depth:depthKey(34.5,10.5,1),
     run:g=>rack(g,31,10,options.countiesCleared,stage)});
@@ -83,8 +82,6 @@ export function installHall(t: Town, options: HomeYardLayoutInputs) {
     t.vehicles.push(createVehicle('pickup',52.5,15));
     items.push({key:'load:'+shipment,depth:depthKey(48,15,1),run:g=>trailer(g,shipment)});
     home.pads.push({x:45,y:16.5,w:9,d:1.8,color:red,label:shipment.toUpperCase()});
-    walls.push({x:45.5,y:14,w:5.5,d:2});
   }
   yardDisplays.set(home,items);
-  return walls;
 }

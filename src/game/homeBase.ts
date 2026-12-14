@@ -3,7 +3,8 @@
  * overlay). Loaded the first time the player rolls into the yard, so none of it counts toward the
  * initial game JS budget.
  */
+export { flushRenewal } from './renewal';
 export { arriveHome } from './homeVisit';
-export { communityView, resolveCommunityContact } from '../world/community';
+export { communityView } from '../world/community';
 export { populateHomeYard } from '../world/homeYard';
 export { HomeYardController } from './homeController';

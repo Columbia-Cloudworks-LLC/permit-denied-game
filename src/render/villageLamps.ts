@@ -36,13 +36,15 @@ export class VillageLamps {
     }
     if(!night) return;
     for(const b of view.buildings) {
-      if(!b.lotId && b.name!=='HEAVY SHOP') continue;
+      if(!b.lotId || b.retired || b.fullyDown || b.ownShell) continue;
       const w=b.w*b.cellSize,d=b.d*b.cellSize;
       for(let k=1;k<4;k++) light(b.x+k*w/4,b.y+d,1.9,24,0xffac4c);
       light(b.x+w,b.y+d*.52,1.75,18,0xffca80);
     }
+    const lost=(id:string)=>view.buildings.some(b=>b.lotId===id && (b.retired||b.fullyDown));
     const festive=[0xff7053,0xffcd69,0x7effdb];
     for(const [cx,cy] of stage>=5 ? [[93.5,111],[94,128]] : [[93.5,111]]) {
+      if(lost(cy===111?'vp.kiosk':'vp.pavilion')) continue;
       for(let i=0;i<16;i++) {
         const a=i*Math.PI/8;
         light(cx+4.14*Math.cos(a),cy+4.14*Math.sin(a),4.48,25,festive[i%3]);
@@ -52,6 +54,7 @@ export class VillageLamps {
       for(let i=0;i<5;i++) light(f.x0+i*(f.x1-f.x0)/4,f.y0,.6,48,0x56e8f5);
     }
     for(const [x,y] of [[7,94],[36,94],[6,124],[36,124]].slice(0,stage>=4?4:stage>=2?2:1)) {
+      if(!view.props.some(p=>p.assetId==='light' && !p.broken && Math.hypot(p.x-x,p.y-y)<1.5)) continue;
       for(let j=-1;j<=1;j++) light(x+j,y+.32,stage>=4?9.7:6.2,95,0xceecff);
     }
     for(const v of view.vehicles) {

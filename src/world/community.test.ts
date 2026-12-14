@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTown } from './town';
 import { populateHomeYard, resetRange } from './homeYard';
-import { advanceTraffic, communityView, resolveCommunityContact } from './community';
+import { advanceTraffic, communityView, surveyDamage } from './community';
 import { createDozer } from '../vehicle/dozer';
 
 const visit = {stage:5,event:'sports',delivery:'Pocket Holstein'};
@@ -11,19 +11,21 @@ function home() {
 }
 
 describe('Villa Porvenir service district',()=>{
-  it('keeps people’s property out of reach of every damage query and preserves it across range resets',()=>{
+  it('shares the museum with the structural solver and preserves its damage across range resets',()=>{
     const t=home(), view=communityView(t);
     const hall=view.buildings.find(b=>b.lotId==='vp.archive')!;
-    expect(t.buildings).not.toContain(hall);
-    const d=createDozer(hall.x+1,hall.y-.4,Math.PI/2);
-    d.vy=4;
-    resolveCommunityContact(t,d);
-    expect(d.vy).toBe(0);
-    expect(d.y).toBeCloseTo(hall.y-.94);
+    expect(t.buildings).toContain(hall);
+    const d=createDozer(14,22,Math.PI/2);
+    const wall=hall.cells[0];
+    wall.state='breached';
+    hall.visualRevision++;
+    surveyDamage(t);
+    expect(communityView(t).vehicles).toBe(t.vehicles);
     const old=view.buildings.find(b=>b.name==='TEST SHED')!;
     resetRange(t,d,options);
     expect(communityView(t)).toBe(view);
     expect(view.buildings).toContain(hall);
+    expect(wall.state).toBe('breached');
     expect(view.buildings).not.toContain(old);
     expect(view.buildings.filter(b=>b.name==='TEST SHED')).toHaveLength(1);
     expect(view.home!.pads.filter(p=>p.label==='POCKET HOLSTEIN')).toHaveLength(1);

@@ -177,7 +177,7 @@ function dressTrophies(town: Town, lot: HomeZone, options: HomeYardOptions): voi
     town.props.push(spawnAsset(asset, x, lot.y + 1.5));
     x += 3.2;
   }
-  dressBrandSigns(town, lot, options.brands ?? []);
+  dressBrandSigns(town, lot, options.brands ?? [], !!options.stage);
 }
 
 /** Most salvaged signs the lot hangs; the newest souvenirs win a place. */
@@ -188,7 +188,7 @@ export const TROPHY_SIGN_SLOTS = 8;
  * lot's south edge, each carrying that chain's signboard in its own colours. Unknown ids
  * (a brand since retired) are skipped.
  */
-function dressBrandSigns(town: Town, lot: HomeZone, ids: readonly string[]): void {
+function dressBrandSigns(town: Town, lot: HomeZone, ids: readonly string[], staged:boolean): void {
   const brands = ids.map(brandById).filter((spec): spec is BrandSpec => !!spec).slice(-TROPHY_SIGN_SLOTS);
   const host = archetypeById('pump-house');
   brands.forEach((spec, i) => {
@@ -201,6 +201,7 @@ function dressBrandSigns(town: Town, lot: HomeZone, ids: readonly string[]): voi
     });
     rack.fasciaColor = spec.fasciaColor;
     rack.brandId = spec.id;
+    if (staged) rack.lotId = 'vp.sign-' + spec.id;
     owners.set(rack, 'trophy');
     town.buildings.push(rack);
   });

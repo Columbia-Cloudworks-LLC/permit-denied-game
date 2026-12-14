@@ -8,7 +8,6 @@ import { archetypeById } from './archetypes';
 import { BIOME_PROFILES } from './biomes';
 import { spawnAsset } from './catalog';
 import { deriveClimate } from './climate';
-import { gradeTown, smooth } from './grading';
 import { stampBrand } from './regionalBrands';
 import { RoadBuilder } from './roads';
 import { paintSurfaceGrid } from './terrain';
@@ -277,7 +276,7 @@ export function populateVilla(t: Town, stage: number, event: string) {
     prop('oak',233,y);
     prop('shrub',232.5,y+1.6);
   }
-  for(const x of [2,30,56,75,104,123,173,199]) {
+  for(const x of [2,30,49,89,104,123,173,199]) {
     prop('oak',x,152);
     prop('hedge',x+1.45,152);
     if(stage>=3) prop('flower-border',x,150.75);
@@ -304,8 +303,5 @@ export function populateVilla(t: Town, stage: number, event: string) {
     prop(i%4?'shrub':'oak',x,-49+rng.range(0,3));
     if (stage>=5 && i%2===0) prop('garden-bench',x,168);
   }
-  const relief=(x:number,y:number) => smooth((-x-18)/37)*(2.2+1.3*Math.sin(y*.086))
-    + smooth((-y-39)/20)*2.9 + smooth((x-228)/22)*(1.3+.7*Math.cos(y*.12));
-  gradeTown(t,relief,relief);
   dressVilla(t,stage,event,frames);
 }
