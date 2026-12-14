@@ -21,6 +21,7 @@ export interface HomeHost {
   readonly audio: AudioBus;
   readonly career: CareerStore;
   readonly hudRoot: HTMLElement;
+  readonly previewRenderer?: import('pixi.js').Renderer;
   readonly particles: ParticlePool;
   options(): HomeYardOptions;
   /** False during a replay: the shop and dispatch stay shut, the range reset still runs. */
@@ -155,6 +156,7 @@ export class HomeYardController {
       resetRange: () => this.resetRange(),
       click: () => host.sound('click'),
       purchased: () => host.sound('cash'),
+      previewRenderer: host.previewRenderer,
     });
     host.career.wash();
     host.enterShop();

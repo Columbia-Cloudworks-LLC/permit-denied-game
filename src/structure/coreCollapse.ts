@@ -143,7 +143,11 @@ function collapseInterior(b: Building, s: CoreCollapseState): void {
 function advanceCoreFall(b: Building, s: CoreCollapseState, dt: number, result: StructureStepResult): void {
   s.elapsed += dt;
   const progress = Math.min(1, s.elapsed / s.definition.duration);
-  s.drop = b.floors * FLOOR_Z * progress ** 1.55;
+  // Accelerate between floors, checking momentum as each slab hits the next.
+  // This mapping stays monotone and preserves the authored duration and mass.
+  const floors = b.floors * progress ** 1.78;
+  const phase = floors - Math.floor(floors);
+  s.drop = FLOOR_Z * (floors - .105 * Math.sin(2 * Math.PI * phase));
   const pulses = Math.min(b.floors, 1 + Math.floor(s.drop / FLOOR_Z));
   while (s.pulses < pulses) {
     const mass: CoreImpact['mass'] = {};

@@ -76,6 +76,12 @@ export function emitDozerCues(
   if (!moving && !impact && !pivoting) return;
 
   const cover = coverAtPoint(town, dozer.x, dozer.y);
+  // Cough once on ignition, then pulse under stalled throttle even at zero odometer speed.
+  const straining = !moving && load && (dozer.throttle ?? 0) > .5;
+  const time = dozer.motorTime;
+  if ((time >= .16 && time - dt < .16) || (straining && Math.floor(time * 4) > Math.floor((time - dt) * 4))) {
+    particles.spawn("soot", dozer.x - f.x*.72 - f.y*.28, dozer.y - f.y*.72 + f.x*.28, 1.55, 1, .25, 1.6);
+  }
   if (moving) movingCues(town, dozer, particles, events, cover, f, speed, load, dt);
   if (pivoting) pivotCue(town, dozer, particles, events, cover, f, speed, dt);
   if (impact) impactCue(town, dozer, particles, events, cover, f);
@@ -124,8 +130,8 @@ const TRACK_SIDES = [-1, 1] as const;
 /** Exhaust under load or heat, blade sparks on pavement, tread marks and dust on soft off-road ground, scrapes on hard covers at speed. */
 function movingCues(town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEvent[], cover: CoverKind | undefined, f: { x: number; y: number }, speed: number, load: boolean, dt: number): void {
   if ((dozer.heat > 0.22 || load) && odoTick(dozer, speed, dt, 1.6)) {
-    const stackX = dozer.x - f.x * 0.72;
-    const stackY = dozer.y - f.y * 0.72;
+    const stackX = dozer.x - f.x * 0.72 - f.y * .28;
+    const stackY = dozer.y - f.y * 0.72 + f.x * .28;
     const n = dozer.heat > 0.7 ? 2 : 1;
     particles.spawn("dust", stackX, stackY, 1.15 + dozer.heat * 0.35, n, 0.18 + speed * 0.04, 0.55);
   }

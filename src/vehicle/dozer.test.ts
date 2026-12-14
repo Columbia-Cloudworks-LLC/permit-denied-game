@@ -91,6 +91,21 @@ describe("dozer track scrub and chassis roll", () => {
     expect(d.roll).toBeCloseTo(-0.02, 3);
   });
 
+  it("eases the rams independently of blade contact and settles loose fittings", () => {
+    const d = createDozer(0,0,0);
+    d.lastImpact = .35;
+    stepDozer(d, input(0,0,true), SIM_DT);
+    expect(d.bladeDown).toBe(true);
+    expect(d.lift).toBeGreaterThan(0);
+    expect(d.lift).toBeLessThan(1);
+    for (let i=0;i<10;i++) stepDozer(d,input(0,0,true),SIM_DT);
+    expect(d.lift).toBe(0);
+    expect(d.ornament).toBeGreaterThan(.1);
+    for (let i=0;i<180;i++) stepDozer(d,input(0,0),SIM_DT);
+    expect(d.lift).toBe(1);
+    expect(d.ornament).toBeCloseTo(0,2);
+  });
+
   it("flags the blade landing for one step and rocks the nose down", () => {
     const d = createDozer(10, 10, 0);
     stepDozer(d, input(0, 0, true), SIM_DT);

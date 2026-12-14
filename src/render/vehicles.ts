@@ -2,6 +2,8 @@ import { Graphics } from "pixi.js";
 import { DOZER } from "../game/constants";
 import type { Prop } from "../structure/types";
 import type { Dozer } from "../vehicle/dozer";
+import { groundPoint } from "./groundProjection";
+import { drawTrim } from "./trim";
 import { depthKey } from "../world/iso";
 import { daylight } from "./lighting";
 import { flightPainter } from "./freewayFlight";
@@ -21,7 +23,9 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
   const facing = Math.max(0, Math.cos(h) * sun.x + Math.sin(h) * sun.y);
   const flash = Math.min(1, facing * sun.direct);
   const steel = mixHex(0x8da4b8, sun.highlight, flash * .56);
-  const bladeZ = d.bladeDown ? 0.04 : 0.32;
+  const bladeZ = .04 + .28 * d.lift * d.lift * (3 - 2 * d.lift);
+  const pulse = Math.sin(d.motorTime * 32);
+  const rumble = pulse * (.012 + .024 * Math.abs(d.throttle ?? 0) + .09 * Math.exp(-4 * d.motorTime));
   const reach = DOZER.bladeReach - 0.08 + (d.bladeDown ? 0.04 : 0);
 
   if (emphasis && !flight) {
@@ -34,10 +38,11 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
     const track = headingOffset(d.x, d.y, h, -0.08, side * 0.62);
     box(g, track.x, track.y, h, 2.15, 0.4, 0.0, 0.3, PAL.dozerTrack, 0x151514, 0x33332e, 1);
     for (let i = 0; i < 6; i++) {
-      const grouserAlong = -0.92 + i * 0.36 + ((d.odo * 0.55) % 0.36);
-      if (Math.abs(grouserAlong) > 1.02) continue;
+      const travel = (d.odo - side * .62 * h) * .55;
+      const grouserAlong = -1.08 + i * .36 + (travel - Math.floor(travel / .36) * .36);
+      const wrap = Math.max(0, Math.abs(grouserAlong) - .88);
       const pad = headingOffset(track.x, track.y, h, grouserAlong, 0);
-      box(g, pad.x, pad.y, h, 0.16, 0.44, 0.22, 0.1, 0x4a4a44, 0x1a1a18, 0x3a3a36, 1);
+      box(g, pad.x, pad.y, h, 0.16, 0.44, 0.22 - wrap, 0.1, 0x4a4a44, 0x1a1a18, 0x3a3a36, 1);
       if (flight) box(g, pad.x, pad.y, h, .13, .43, -.043, .05, 0x43433f, 0x48463e, 0x24241e);
     }
     const idlerF = headingOffset(track.x, track.y, h, 0.88, 0);
@@ -50,7 +55,7 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
   const fx = Math.cos(h), fy = Math.sin(h), squash = d.lastImpact * 0.22;
   const zAt = (p: { x: number; y: number }, z: number) => {
     const dx = p.x - d.x, dy = p.y - d.y;
-    return Math.max(0, z - d.pitch * (dx * fx + dy * fy) + d.roll * (dy * fx - dx * fy) - squash);
+    return Math.max(0, z + rumble - d.pitch * (dx * fx + dy * fy) + d.roll * (dy * fx - dx * fy) - squash);
   };
 
   const belly = headingOffset(d.x, d.y, h, -0.12, 0);
@@ -75,7 +80,7 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
   const stack = headingOffset(d.x, d.y, h, -0.72, 0.28);
   box(g, stack.x, stack.y, h, 0.12, 0.12, zAt(stack, 0.94), 0.55, 0x4a4844, 0x2a2824, 0x6a6864, 1);
   const cap = headingOffset(stack.x, stack.y, h, 0, 0);
-  box(g, cap.x, cap.y, h, 0.18, 0.18, zAt(cap, 1.46), 0.08, 0x2a2824, 0x1a1814, 0x3a3834, 1);
+  box(g, cap.x, cap.y, h, 0.18, 0.18, zAt(cap, 1.46 + .045 * (pulse + 1) + .07 * Math.abs(d.throttle ?? 0)), 0.08, 0x2a2824, 0x1a1814, 0x3a3834, 1);
 
   const ripper = headingOffset(d.x, d.y, h, -1.28, 0);
   if (look?.aux === 'seismic_ripper') {
@@ -94,6 +99,10 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
       const root = headingOffset(d.x, d.y, h, 0.28, side * 0.42);
       const mid = headingOffset(d.x, d.y, h, 0.72, side * 0.5);
       box(g, root.x, root.y, h, 0.55, 0.13, zAt(root, 0.28), 0.16, dark, 0x6a5410, paint, 1);
+      // A two-stage ram, with more chrome exposed as the blade drops.
+      const rod = headingOffset(d.x, d.y, h, .66, side * .55);
+      box(g, rod.x, rod.y, h, .12, .12, zAt(rod, bladeZ + .28), .38 - .27*d.lift, steel, 0x738190, 0xf4faff, 1);
+      box(g, rod.x, rod.y, h, .16, .16, zAt(rod, .69), .2, top, dark, paint, 1);
       box(g, mid.x, mid.y, h, 0.7, 0.1, zAt(mid, bladeZ + 0.18), 0.12, PAL.blade, 0x4a4c50, 0x8a9094, 1);
     }
     for (let i = -2; i <= 2; i++) {
@@ -124,6 +133,15 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
       const post = headingOffset(cab.x, cab.y, h, .35, side * .365);
       box(g, post.x, post.y, h, .054, .065, zAt(post, .85), .52, paint, dark, paint, 1);
     }
+    for (const s of [-1, 1]) {
+      const mirror = headingOffset(cab.x, cab.y, h, .25, s * (.5 + rumble * .6));
+      box(g, mirror.x, mirror.y, h, .06, .23, zAt(mirror, 1.25), .045, dark, dark, dark, 1);
+      box(g, mirror.x, mirror.y, h, .075, .12, zAt(mirror, 1.14), .2, steel, 0x192230, 0x7791a3, 1);
+      if ((d.throttle ?? 0) < 0) {
+        const lamp = headingOffset(d.x,d.y,h,-1.06,s*.4);
+        box(g,lamp.x,lamp.y,h,.12,.16,zAt(lamp,.72),.12,0xfffbd2,0xffecaf,0xfffddd,1);
+      }
+    }
     const roof = headingOffset(d.x, d.y, h, 0.02, -0.16);
     box(g, roof.x, roof.y, h, 0.82, 0.78, zAt(roof, 1.38), 0.1, paint, dark, top, 1);
     const lightL = headingOffset(d.x, d.y, h, 0.42, -0.38);
@@ -145,6 +163,8 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
     drawCab();
   }
   flight?.paint(g);
+  const project = flight?.corner ?? groundPoint;
+  drawTrim(g, d, project(cabCenter.x, cabCenter.y, zAt(cabCenter, 1.49)));
   if (look?.cable && !flight) drawCable(g, d, look.cable);
 }
 
@@ -173,7 +193,7 @@ export function lookKey(d: Dozer): string {
   const l = d.look;
   if (!l) return '';
   const c = l.cable;
-  return [l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
+  return [l.outfit?.hat, l.outfit?.eyes, l.outfit?.nose, l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
     c ? `${c.x.toFixed(1)},${c.y.toFixed(1)}` : ''].join('/');
 }
 

@@ -1,4 +1,7 @@
-import { ATTACHMENT_IDS, CORE_MAX_LEVEL, CORE_TRACKS, skunkworksUnlocked, type AttachmentId, type AttachmentTier, type CareerStore } from '../game/career';
+import { Graphics, Rectangle, type Renderer } from 'pixi.js';
+import { createDozer, stepDozer } from '../vehicle/dozer';
+import { drawDozer } from './vehicles';
+import { SLOTS, ATTACHMENT_IDS, CORE_MAX_LEVEL, CORE_TRACKS, skunkworksUnlocked, type AttachmentId, type AttachmentTier, type CareerStore } from '../game/career';
 import {
   ATTACHMENTS,
   CORE_TRACK_NAMES,
@@ -11,7 +14,7 @@ import {
   coreTrackCost,
   coreTrackStat,
   equip,
-  setLivery,
+  setLivery, toggleTrim,
   type PurchaseResult,
 } from '../game/careerShop';
 
@@ -24,6 +27,7 @@ export interface HeavyShopActions {
   resetRange(): void;
   click(): void;
   purchased(): void;
+  previewRenderer?: Renderer;
 }
 
 /**
@@ -62,11 +66,44 @@ export class HeavyShop {
     this.root.style.display = '';
   }
 
+  /** A two-second turntable using the real painter, with no changes to the save or live rig. */
+  private preview(button: HTMLButtonElement, id: string): void {
+    const renderer = this.actions.previewRenderer;
+    const item = PRESTIGE.find(p => p.id === id);
+    if (!renderer || !item || item.kind === 'yard') return;
+    const slot = item.kind;
+    const {livery, outfit} = this.career.loadout();
+    const d = createDozer(0,0,0);
+    d.look = slot === 'livery' ? { livery:id, wear:0, outfit } :
+      { livery, wear:0, outfit: { ...outfit, [slot]: id.split(':')[1] } };
+    this.root.querySelector('.shop-sample')?.remove();
+    const sample = document.createElement('div');
+    sample.className = 'shop-sample';
+    button.closest('.shop-row')?.after(sample);
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const paint = (i: number) => {
+      if (!sample.isConnected || this.root.hidden) return;
+      if (i === 10) d.lastImpact = .4;
+      for (let tick=0; tick<5; tick++) stepDozer(d,{ throttle:0, steer:0, blade:i>=8 && i<17 },1/60);
+      d.heading = still ? .35 : i * Math.PI / 12;
+      const g = new Graphics();
+      try {
+        drawDozer(g,d);
+        const image = renderer.extract.canvas({target:g, frame:new Rectangle(-65,-60,130,100), resolution:3});
+        sample.replaceChildren(image as HTMLCanvasElement);
+      } finally { g.destroy(); }
+      if (i<24 && !still) window.setTimeout(() => paint(i+1), 83);
+    };
+    paint(0);
+    sample.scrollIntoView({block:'nearest'});
+  }
+
   private onClick(e: Event): void {
     const button = (e.target as Element).closest<HTMLButtonElement>('button');
     if (!button || button.disabled) return;
     this.actions.click();
     const d = button.dataset;
+    if (d.preview) return this.preview(button, d.preview);
     if (d.shopClose !== undefined) return this.actions.close();
     if (d.shopReset !== undefined) { this.actions.resetRange(); this.message = 'Range rebuilt.'; return this.render(); }
     if (d.shopTab) { this.tab = d.shopTab as Tab; this.message = ''; return this.render(); }
@@ -75,6 +112,7 @@ export class HeavyShop {
     else if (d.buyAttachment) result = buyAttachment(this.career, d.buyAttachment as AttachmentId);
     else if (d.equip) result = equip(this.career, d.equip === 'none' ? null : d.equip as AttachmentId, d.slot as 'blade' | 'aux');
     else if (d.buyPrestige) result = buyPrestige(this.career, d.buyPrestige);
+    else if (d.trim) result = toggleTrim(this.career, d.trim);
     else if (d.livery) result = setLivery(this.career, d.livery);
     if (!result) return;
     this.message = result.ok ? 'Installed.' : result.reason;
@@ -145,7 +183,18 @@ export class HeavyShop {
       const action = owned
         ? `<button type="button" data-livery="${id}" ${active ? 'disabled' : ''}>${active ? 'Painted' : 'Paint'}</button>`
         : `<button type="button" data-buy-prestige="${id}" ${item!.cost > p.walletBalance ? 'disabled' : ''}>${money(item!.cost)}</button>`;
-      return `<div class="shop-row"><div class="shop-row-main"><strong>${name}</strong><span class="fine-print">${item?.blurb ?? 'Factory paint.'}</span></div>${action}</div>`;
+      return `<div class="shop-row"><div class="shop-row-main"><strong>${name}</strong><span class="fine-print">${item?.blurb ?? 'Factory paint.'}</span></div><div class="shop-row-actions">${item ? `<button type="button" data-preview="${id}">Try</button>` : ''}${action}</div></div>`;
+    }).join('');
+    const trim = SLOTS.map(slot => {
+      const rows = PRESTIGE.filter(item => item.kind === slot).map(item => {
+        const owned = p.cosmetics.unlockedIds.includes(item.id);
+        const active = slot + ':' + p.cosmetics.outfit?.[slot] === item.id;
+        const action = owned
+          ? `<button type="button" data-trim="${item.id}">${active ? 'Remove' : 'Wear'}</button>`
+          : `<button type="button" data-buy-prestige="${item.id}" ${item.cost > p.walletBalance ? 'disabled' : ''}>${money(item.cost)}</button>`;
+        return `<div class="shop-row"><div class="shop-row-main"><strong>${item.name}${active ? ' · EQUIPPED' : ''}</strong><span class="fine-print">${item.blurb}</span></div><div class="shop-row-actions"><button type="button" data-preview="${item.id}">Try</button>${action}</div></div>`;
+      }).join('');
+      return `<h3 class="instrument-label">${slot.toUpperCase()}</h3>${rows}`;
     }).join('');
     const yard = PRESTIGE.filter(x => x.kind === 'yard').map(item => {
       const owned = p.cosmetics.yardTier >= item.yardTier!;
@@ -153,6 +202,6 @@ export class HeavyShop {
       return `<div class="shop-row"><div class="shop-row-main"><strong>${item.name}</strong><span class="fine-print">${item.blurb}</span></div>
         <button type="button" data-buy-prestige="${item.id}" ${owned || !next || item.cost > p.walletBalance ? 'disabled' : ''}>${owned ? 'Built' : money(item.cost)}</button></div>`;
     }).join('');
-    return `<h3 class="instrument-label">INDUSTRIAL LIVERIES</h3>${liveries}<h3 class="instrument-label">PROVING GROUND</h3>${yard}<p class="fine-print">Range upgrades appear the next time you roll into the yard.</p>`;
+    return `${trim}<h3 class="instrument-label">INDUSTRIAL LIVERIES</h3>${liveries}<h3 class="instrument-label">PROVING GROUND</h3>${yard}<p class="fine-print">Range upgrades appear the next time you roll into the yard.</p>`;
   }
 }

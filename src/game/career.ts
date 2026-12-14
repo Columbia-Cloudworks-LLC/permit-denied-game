@@ -45,6 +45,7 @@ export interface PlayerCareerProfile {
   cosmetics: {
     unlockedIds: string[];
     activeLiveryId: string;
+    outfit?: Outfit;
     yardTier: number;
   };
   wearLevel: number;
@@ -62,9 +63,17 @@ export const ATTACHMENT_SLOT: Record<AttachmentId, 'blade' | 'aux'> = {
   explosive_blade: 'blade', jato_thrusters: 'aux', seismic_ripper: 'aux', wrecking_harpoon: 'aux',
 };
 
+export const TRIM = {
+  hat: ['sombrero', 'gentleman', 'crown', 'duck', 'cone', 'propeller', 'cheese', 'cowboy'],
+  eyes: ['googly', 'shades', 'monocle'],
+  nose: ['curl', 'clown', 'teeth'],
+} as const;
+export type Slot = keyof typeof TRIM;
+export type Outfit = Partial<Record<Slot, string>>;
+export const SLOTS = Object.keys(TRIM) as Slot[];
 export const DEFAULT_LIVERY = 'livery:county-yellow';
 /** Every prestige unlock id; the shop's catalog (`careerShop.ts`) prices them. */
-export const PRESTIGE_IDS = ['livery:hazard', 'livery:black-ops', 'livery:chrome', 'livery:gold', 'yard:1', 'yard:2', 'yard:3'] as const;
+export const PRESTIGE_IDS = ['livery:hazard', 'livery:black-ops', 'livery:chrome', 'livery:gold', 'yard:1', 'yard:2', 'yard:3', ...SLOTS.flatMap(slot => TRIM[slot].map(name => slot + ':' + name))] as const;
 
 export function emptyProfile(): PlayerCareerProfile {
   return {
@@ -110,8 +119,14 @@ export function normalizeProfile(raw: unknown): PlayerCareerProfile {
   const known = new Set<string>(PRESTIGE_IDS);
   const ids = Array.isArray(r.cosmetics?.unlockedIds) ? r.cosmetics!.unlockedIds.filter((id): id is string => typeof id === 'string' && known.has(id)) : [];
   profile.cosmetics.unlockedIds = [...new Set([DEFAULT_LIVERY, ...ids])];
+  for (const slot of SLOTS) {
+    const name = r.cosmetics?.outfit?.[slot];
+    if (typeof name === 'string' && profile.cosmetics.unlockedIds.includes(slot + ':' + name)) {
+      (profile.cosmetics.outfit ??= {})[slot] = name;
+    }
+  }
   const livery = r.cosmetics?.activeLiveryId;
-  if (typeof livery === 'string' && profile.cosmetics.unlockedIds.includes(livery)) profile.cosmetics.activeLiveryId = livery;
+  if (typeof livery === 'string' && livery.startsWith('livery:') && profile.cosmetics.unlockedIds.includes(livery)) profile.cosmetics.activeLiveryId = livery;
   profile.cosmetics.yardTier = level(r.cosmetics?.yardTier, 3);
   profile.wearLevel = typeof r.wearLevel === 'number' && Number.isFinite(r.wearLevel) ? Math.max(0, Math.min(1, r.wearLevel)) : 0;
   return profile;
@@ -133,6 +148,7 @@ export interface DozerLoadout {
   comboWindow: number;
   blade: { id: BladeAttachmentId; tier: AttachmentTier } | null;
   aux: { id: AuxAttachmentId; tier: AttachmentTier } | null;
+  outfit?: Outfit;
   livery: string;
 }
 
@@ -161,6 +177,7 @@ export function careerLoadout(profile: PlayerCareerProfile): DozerLoadout {
     comboWindow: COMBO_WINDOW[salvage]!,
     blade: bladeId && bladeTier ? { id: bladeId, tier: bladeTier } : null,
     aux: auxId && auxTier ? { id: auxId, tier: auxTier } : null,
+    outfit: { ...profile.cosmetics.outfit },
     livery: profile.cosmetics.activeLiveryId,
   };
 }

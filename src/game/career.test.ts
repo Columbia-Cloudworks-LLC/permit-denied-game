@@ -17,7 +17,7 @@ import {
   type CareerStoreBackend,
 } from './career';
 import { DOZER, POLICE_CRUISE } from './constants';
-import { PRESTIGE, attachmentCost, buyAttachment, buyCore, buyPrestige, coreTrackCost, equip, setLivery } from './careerShop';
+import { PRESTIGE, attachmentCost, buyAttachment, buyCore, buyPrestige, coreTrackCost, equip, toggleTrim, setLivery } from './careerShop';
 
 function memory(initial?: string): CareerStoreBackend & { data: Map<string, string> } {
   const data = new Map<string, string>(initial ? [[PROFILE_KEY, initial]] : []);
@@ -174,6 +174,20 @@ describe('career store', () => {
     expect(equip(store, 'seismic_ripper', 'aux').ok).toBe(true);
     expect(equip(store, 'seismic_ripper', 'blade').ok).toBe(false);
     expect(store.loadout().aux).toEqual({ id: 'seismic_ripper', tier: 1 });
+  });
+
+  it('layers owned trim over paint and restores each slot independently', () => {
+    const backend = memory();
+    const store = new CareerStore(backend);
+    store.bank(10_000_000, 0, 0);
+    expect(toggleTrim(store, 'nose:curl').ok).toBe(false);
+    for (const id of ['hat:duck', 'hat:sombrero', 'eyes:googly', 'nose:curl', 'livery:gold']) {
+      expect(buyPrestige(store, id).ok).toBe(true);
+    }
+    expect(new CareerStore(backend).loadout().outfit).toEqual({hat:'sombrero', eyes:'googly', nose:'curl'});
+    expect(toggleTrim(store, 'hat:sombrero').ok).toBe(true);
+    expect(store.loadout().outfit).toEqual({eyes:'googly', nose:'curl'});
+    expect(store.loadout().livery).toBe('livery:gold');
   });
 
   it('sells range tiers in order and switches liveries only to owned paint', () => {

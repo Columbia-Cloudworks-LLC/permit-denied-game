@@ -69,11 +69,30 @@ export function attachmentCost(id: AttachmentId, tier: AttachmentTier): number {
   return price(ATTACHMENTS[id].costs[tier - 1]);
 }
 
+import { SLOTS, TRIM, type Slot } from './career';
+
+const trimCopy: Record<typeof TRIM[Slot][number], [string, number, string]> = {
+  sombrero: ['El Bulldozer', 125000, 'A woven sombrero with a springy brim. Pair with the Handlebar.'],
+  gentleman: ['The Gentleman', 175000, 'Formal demolition requires a top hat.'],
+  crown: ['County Royalty', 450000, 'A little loose around the suspension.'],
+  duck: ['Rubber Duck of Judgment', 200000, 'Bobs through every breach.'],
+  cone: ['Traffic Department', 50000, 'One less cone to pick up.'],
+  propeller: ['Flight School', 150000, 'More throttle, more spin. Still no lift.'],
+  cheese: ['The Big Cheese', 90000, 'A wedge of finest municipal cheddar.'],
+  cowboy: ['The Outlaw', 180000, 'Tips its brim in reverse.'],
+  googly: ['Googly Eyes', 25000, 'Independent suspension for each pupil.'],
+  shades: ['Blackout', 65000, 'For those bright days at the job site.'],
+  monocle: ['Eminent Domain', 100000, 'Keep a close eye on property values.'],
+  curl: ['The Handlebar', 55000, 'Two magnificent curls with a life of their own.'],
+  clown: ['Red Nose', 30000, 'Compresses on impact.'],
+  teeth: ['Buck Teeth', 40000, 'Two extra cutting edges.'],
+};
+
 export interface PrestigeItem {
   id: string;
   name: string;
   cost: number;
-  kind: 'livery' | 'yard';
+  kind: 'livery' | 'yard' | Slot;
   /** Yard tiers are bought in order. */
   yardTier?: number;
   blurb: string;
@@ -87,7 +106,23 @@ export const PRESTIGE: readonly PrestigeItem[] = [
   { id: 'yard:1', name: 'Range Tier 1', cost: price(300000), kind: 'yard', yardTier: 1, blurb: 'Adds a respawning water tower and grain elevator lane.' },
   { id: 'yard:2', name: 'Range Tier 2', cost: price(750000), kind: 'yard', yardTier: 2, blurb: 'Adds a respawning eight-story office slab pad.' },
   { id: 'yard:3', name: 'Range Tier 3', cost: price(1500000), kind: 'yard', yardTier: 3, blurb: 'Paves the yard into a floodlit concrete mega-depot.' },
+  ...SLOTS.flatMap(kind => TRIM[kind].map(key => {
+    const [name, cost, blurb] = trimCopy[key];
+    return { id: kind + ':' + key, name, kind, cost: price(cost), blurb };
+  })),
 ];
+
+export function toggleTrim(store: CareerStore, id: string): PurchaseResult {
+  const slot = SLOTS.find(s => id.startsWith(s + ':'));
+  if (!slot || !store.profile.cosmetics.unlockedIds.includes(id)) return { ok: false, reason: 'Not owned.' };
+  store.update(p => {
+    const outfit = p.cosmetics.outfit ??= {};
+    const name = id.split(':')[1];
+    if (outfit[slot] === name) delete outfit[slot];
+    else outfit[slot] = name;
+  });
+  return OK;
+}
 
 export const LIVERY_NAMES: Record<string, string> = {
   [DEFAULT_LIVERY]: 'County Yellow',
@@ -149,7 +184,8 @@ export function buyPrestige(store: CareerStore, id: string): PurchaseResult {
     profile.walletBalance -= item.cost;
     profile.cosmetics.unlockedIds.push(id);
     if (item.kind === 'yard') profile.cosmetics.yardTier = item.yardTier!;
-    else profile.cosmetics.activeLiveryId = id;
+    else if (item.kind === 'livery') profile.cosmetics.activeLiveryId = id;
+    else (profile.cosmetics.outfit ??= {})[item.kind] = id.split(':')[1];
   });
   return OK;
 }

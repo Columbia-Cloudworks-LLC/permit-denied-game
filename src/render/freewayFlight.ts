@@ -55,6 +55,7 @@ export function flightPainter(d: Dozer) {
   };
   return {
     box,
+    corner,
     paint(g: Graphics) {
       faces.sort((a, b) => a.depth - b.depth);
       for (const f of faces) g.poly(f.xy).fill({ color: f.color, alpha: f.alpha });

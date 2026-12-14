@@ -6,7 +6,7 @@ import { MATERIALS } from '../structure/materials';
 import { DEBRIS, DOZER } from "../game/constants";
 import { clamp, len } from "../game/math";
 import { Rng } from "../game/rng";
-import { isVapor, type ParticlePool } from "../fx/particles";
+import { DUST_TINT, isVapor, type ParticlePool } from "../fx/particles";
 import type {
   DebrisLayer,
   DebrisShape,
@@ -357,7 +357,9 @@ function remnantBody(
   const exactPanel = spawn.preservePanelPose && plan.shape === "panel";
   const jitter = exactPanel ? 0 : tune.jitter;
   const scale = roofing ? 0.55 : spawn.cellSize;
-  const fling = roofing ? 1 : throwScale(spawn.material) * (1 + spawn.floor * 0.18);
+  // A broad slab keeps less of the blast than chips from the same wall.
+  const inertia = 1 / Math.sqrt(1 + .48 * mass);
+  const fling = inertia * (roofing ? 1 : throwScale(spawn.material) * (1 + Math.min(4, spawn.floor) * .18));
   const ox = (rng.range(-jitter, jitter) + plan.along * dx) * scale;
   const oy = (rng.range(-jitter, jitter) + plan.along * dy) * scale;
   return {
@@ -375,7 +377,7 @@ function remnantBody(
     mass,
     vx: dx * rng.range(tune.minSpeed, tune.maxSpeed) * fling + rng.range(-0.28, 0.28),
     vy: dy * rng.range(tune.minSpeed, tune.maxSpeed) * fling + rng.range(-0.28, 0.28),
-    omega: exactPanel ? 0 : rng.range(-tune.spin, tune.spin),
+    omega: exactPanel ? 0 : rng.range(-tune.spin, tune.spin) * inertia,
     seed: rng.int(1, 0x7fffffff),
   };
 }
@@ -420,7 +422,7 @@ function fragmentBody(burst: CollapseBurst, mass: number): Parameters<typeof mak
     vx: (dx * rng.range(0.8, 2.6) + Math.cos(ang) * rng.range(0.4, 1.8)) * fling,
     vy: (dy * rng.range(0.8, 2.6) + Math.sin(ang) * rng.range(0.4, 1.8)) * fling,
     // Small pieces are kicked up and out; they arc and land after the big ones.
-    vz: rng.range(0.6, 2.4),
+    vz: rng.range(0.6, 2.4) * (spawn.material === "concrete" ? .55 : spawn.material === "wood" ? 1.25 : 1),
     omega: rng.range(-8, 8),
     seed: rng.int(1, 0x7fffffff),
   };
@@ -1089,7 +1091,8 @@ function settleVertically(r: Rubble, support: number, dt: number, decks: boolean
     if (r.elev >= support) return 0;
     const impact = -r.vz;
     r.elev = support;
-    r.vz *= -BOUNCE[r.material];
+    const heavy = r.layer === "remnant" && (r.material === "brick" || r.material === "concrete");
+    r.vz *= -BOUNCE[r.material] / (heavy ? Math.sqrt(1 + r.mass) : 1);
     if (Math.abs(r.vz) < 0.6) r.vz = 0;
     return impact;
   }
@@ -1110,10 +1113,16 @@ function land(town: Town, r: Rubble, impact: number, particles: ParticlePool): v
   const grip = Math.min(0.85, r.friction * clamp(impact / 4, 0.3, 1));
   r.vx *= 1 - grip;
   r.vy *= 1 - grip;
-  r.omega *= 0.5;
+  r.omega *= r.layer === "remnant" ? .5 / (1 + r.mass * .4) : .5;
   if (impact < 2.4 || r.layer !== "remnant" || landingPuffs >= 3) return;
   landingPuffs++;
-  particles.spawn("dust", r.x, r.y, r.elev + 0.05, 3, 1.3, 0.9, r.yardOwner);
+  const force = clamp(impact * Math.sqrt(r.mass) / 9, .3, 1.6);
+  // Two low jets at opposite edges and a slower plume through the fracture.
+  const dx = Math.cos(r.heading) * r.w * .38, dy = Math.sin(r.heading) * r.w * .38;
+  for (const side of [-1, 0, 1]) {
+    particles.spawn("dust", r.x + dx * side, r.y + dy * side, r.elev + .05,
+      1, side ? 2 * force : .5, side ? .55 : 1 + force, r.yardOwner, DUST_TINT[r.material]);
+  }
   town.pile.compactPoint(r.x, r.y, Math.min(0.12, impact * r.mass * 0.004));
 }
 

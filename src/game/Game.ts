@@ -798,6 +798,7 @@ class Game {
     const tether = aux?.tether;
     this.dozer.look = {
       livery: this.loadout.livery,
+      outfit: this.loadout.outfit,
       wear: this.rules.home ? this.career.profile.wearLevel : Math.min(1, this.runCells / 600),
       blade: this.rig?.blade?.state,
       aux: aux?.id,
@@ -938,6 +939,7 @@ class Game {
       career: this.career,
       audio: this.audio,
       hudRoot: this.hudRoot,
+      previewRenderer: this.app.renderer,
       particles: this.particles,
       options: () => this.homeOptions(),
       rebuild: renewal => {
