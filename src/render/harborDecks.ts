@@ -47,7 +47,7 @@ function stations(t: Town, s: RoadSegment, profile?: RoadPoint[]) {
   });
   // The junction node lies on the spine. Finish the ramp in the outside
   // lane, opening each parapet independently where its edge crosses the gore.
-  if (s.width < 5 && profile) {
+  if (!s.portals && s.width < 5 && profile) {
     const deck = (x: number) => projectPointToPolyline(profile, x, 198).elev;
     const ground = (x: number, y: number) => heightAt(t.terrain, x, y);
     const end = strip.at(-1)!;
@@ -190,7 +190,7 @@ function interpolate(a: Station, b: Station, t: number): Station {
 
 function span(g: Graphics, a: Station, b: Station, half: number, drive: FreewayDrive, s: RoadSegment) {
   const gaps = drive.openings;
-  const through = half > 2;
+  const through = !s.portals && half > 2;
   const x = (a.x + b.x) / 2;
   const d = ((a.join?.distance ?? Infinity) + (b.join?.distance ?? Infinity)) / 2;
   const band = (w0: number, w1: number, color: number, z0 = 0, z1 = z0, alpha = 1) =>
@@ -217,7 +217,7 @@ function span(g: Graphics, a: Station, b: Station, half: number, drive: FreewayD
       ? !gaps.some((g) => g.side === m && g.lo <= x && x <= g.hi)
       : (distance(a, m * half) + distance(b, m * half)) * 0.5 > 3.72;
   // Leave the entire cross street flush, including the rounded curb return.
-  const crossing = through && (x < 18.46 || x > 74.54);
+  const crossing = s.portals ? a.run < s.portals[0] || b.edge > s.points.length - 1 - s.portals[1] * 2 : through && (x < 18.46 || x > 74.54);
   if (!crossing && visible(light)) {
     const face = light * edge;
     const depth = Math.min(1, Math.max(0, Math.min(a.lift, b.lift)));
@@ -225,7 +225,7 @@ function span(g: Graphics, a: Station, b: Station, half: number, drive: FreewayD
     band(face, face, fascia, -0.37 * depth, -0.06 * depth);
     band(face, face, concrete, -0.12 * depth, 0.02);
   }
-  if (!through && (a.y + b.y) * 0.5 < 170.55) return;
+  if (!s.portals && !through && (a.y + b.y) * 0.5 < 170.55) return;
   if (!through && Math.max(distance(a, half), distance(a, -half), distance(b, half), distance(b, -half)) < 2.08) return;
   band(-half, half, asphalt);
   if (crossing) return;
@@ -464,7 +464,7 @@ function gantry(g: Graphics, x: number, y: number, z: number) {
   }
 }
 
-export function harborDecks(town: Town, decks: RoadSegment[], express: RoadSegment, piers: Pier[]) {
+export function harborDecks(town: Town, decks: RoadSegment[], express: RoadSegment | undefined, piers: Pier[]) {
   type Piece = DecorPiece & { cmd: import('./drawCache').CachedDraw };
   const pieces: Piece[] = [];
   const drive = town.network.interchange!.drive;
@@ -497,11 +497,11 @@ export function harborDecks(town: Town, decks: RoadSegment[], express: RoadSegme
     .flatMap((s) => s.points)
     .sort((a, b) => a.x - b.x);
   const gaps = drive.openings;
-  const ray = express.points
+  const ray = express?.points
     .slice(18, -9)
     .map((p) => ({ x: p.x + 0.27 * p.elev, y: p.y + 0.67 * p.elev, elev: p.elev }));
   for (const s of decks) {
-    const strip = insertSections(stations(town, s, profile), s.width > 5, gaps),
+    const strip = s.portals ? stations(town,s) : insertSections(stations(town, s, profile), s.width > 5, gaps),
       upper = s === express;
     for (let start = 0; start < strip.length - 1; start += 12) {
       const batch = strip.slice(start, start + 13);
@@ -516,7 +516,7 @@ export function harborDecks(town: Town, decks: RoadSegment[], express: RoadSegme
               if (b.edge === cut.first && a.edge !== b.edge) brokenEnd(g, b, s.width / 2, 1);
               if (a.edge === cut.end && a === strip.find((p) => p.edge === cut.end)) brokenEnd(g, a, s.width / 2, -1);
             }
-          if (!upper && (a.x > 47 || (s.width < 5 && a.y > 202))) overpassShade(g, a, b, s.width / 2, ray, express);
+          if (ray && express && !upper && (a.x > 47 || (s.width < 5 && a.y > 202))) overpassShade(g, a, b, s.width / 2, ray, express);
         }
       });
       for (let i = 1; i < batch.length; i++) {
@@ -531,18 +531,18 @@ export function harborDecks(town: Town, decks: RoadSegment[], express: RoadSegme
               });
             }
           }
-        if (upper && a.run > 9 && strip.at(-1)!.run - b.run > 9 && Math.floor(a.run / 14) !== Math.floor(b.run / 14))
+        if ((upper || s.portals) && a.run > 9 && strip.at(-1)!.run - b.run > 9 && Math.floor(a.run / 14) !== Math.floor(b.run / 14))
           add([a], 3, 40500, (g) => {
             if (!missingSpan(s, a.edge) && drive.panel(s.id, 1, a.edge)?.wear !== 1) lightPole(g, a, 1.9);
           });
-        if (s.width > 5 && a.x < 43 && b.x >= 43)
+        if (!s.portals && s.width > 5 && a.x < 43 && b.x >= 43)
           add([a], 5, 17500, (g) => {
             if (!missingSpan(s, a.edge) && drive.panel(s.id, -1, a.edge)?.wear !== 1) lightPole(g, a, -3.71);
           });
       }
     }
   }
-  for (const y of [178.8, 220.8]) {
+  if (express) for (const y of [178.8, 220.8]) {
     const z = heightAt(town.terrain, 44, y);
     add([{ x: 44, y, elev: z }], 8, y < 198 ? 41000 : 4650, (g) => gantry(g, 44, y, z));
   }
@@ -625,7 +625,7 @@ export function harborShadows(g: Graphics, town: Town) {
         if (missingSpan(s, j)) continue;
         const a = strip[j],
           b = strip[Math.min(strip.length - 1, j + stride)];
-        const landing = s.width > 5 ? Math.min(a.x - 16, 77 - a.x) : Math.min(a.run, strip.at(-1)!.run - b.run);
+        const landing = s.portals ? Math.min(s.portals[0] ? a.run : Infinity, s.portals[1] ? strip.at(-1)!.run - b.run : Infinity) : s.width > 5 ? Math.min(a.x - 16, 77 - a.x) : Math.min(a.run, strip.at(-1)!.run - b.run);
         const strength = Math.min(1, Math.max(0, (landing - 2.5) / 4));
         if (a.lift < 0.26 || !strength) continue;
         drawWorldPoly(

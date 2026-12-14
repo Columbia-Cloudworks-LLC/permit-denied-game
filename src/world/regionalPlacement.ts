@@ -44,6 +44,7 @@ export interface RegionalLayout {
  * never needs the 63-region manifest on ordinary links.
  */
 export interface RegionalPlacement {
+  dressTown?: (town: import('./town').Town) => void;
   regionId?: string;
   trafficScale?: number;
   blockExtra?: number;

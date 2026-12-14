@@ -46,7 +46,7 @@ function ribbon(a: RoadNode, b: RoadNode, controls: XY[], crown = 0) {
   return points;
 }
 
-function reattach(s: RoadSegment, old: RoadNode, next: RoadNode) {
+export function reattach(s: RoadSegment, old: RoadNode, next: RoadNode) {
   old.segmentIds = old.segmentIds.filter((id) => id !== s.id);
   next.segmentIds.push(s.id);
   if (s.startId === old.id) s.startId = next.id;

@@ -178,7 +178,7 @@ export class FreewayDrive {
     const offset = (d.x - h.x) * nx + (d.y - h.y) * ny;
     const side = Math.sign(offset) || 1;
     const half = s.width * 0.5;
-    const mouth = wide
+    const mouth = s.portals ? h.t * length < s.portals[0] || (1-h.t)*length < s.portals[1] : wide
       ? h.x < 18.46 || h.x > 74.54 || this.openings.some((g) => g.side === side && h.x >= g.lo && h.x <= g.hi)
       : (h.t * length < 17 && h.t < 0.5 && Math.abs(h.y + ny * side * half - 198) < 3.72) ||
         ((1 - h.t) * length < (s.layer === 2 ? 30 : 18) && Math.abs(h.x + nx * side * half - 44) < 3.72);
@@ -272,7 +272,7 @@ export class FreewayDrive {
 
   launch(d: Dozer, s: RoadSegment, kicked = false) {
     const start = d.elev!;
-    const high = s.layer === 2 && start - heightAt(this.#network.grade!, d.x, d.y) > 3.7;
+    const high = (s.layer === 2 || !!s.portals) && start - heightAt(this.#network.grade!, d.x, d.y) > 3.7;
     const vz = kicked ? 3.1 : 0;
     const spin = high ? Math.sign(dot(d.heading, d.vx, d.vy) || d.throttle || 1) : 0;
     // Predict contact to finish a full rotation before landing, even onto

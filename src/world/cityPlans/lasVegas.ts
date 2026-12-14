@@ -1,3 +1,4 @@
+import { viaduct } from './viaduct';
 import { roofScreens } from '../../render/cityRoofs';
 import type { CityPlan } from '../cityPlan';
 import { gradeTown, smooth } from '../grading';
@@ -108,6 +109,7 @@ export const LAS_VEGAS: CityPlan = {
   fitTerrain(town) {
     gradeTown(town, (x, y) => valley(x, y) * (1 + .12 * Math.sin(x / 7 + y / 12)), valley, true);
     town.placeGround = resortGround;
+    viaduct(town,60,76,32,4.9);
     roofScreens(town, 'strip');
     for (const b of town.buildings) b.placeWall = resortWall;
     for (let y = 51; y < 281; y += 5) {

@@ -433,3 +433,32 @@ it('keeps Home Yard pad paint under shadows and placement overlays above them', 
   renderer.invalidate();
   renderer.root.destroy({ children: true });
 });
+
+it('draws the full machine over a flat-map tower and restores the street facade after driving clear', () => {
+  const lot = instantiateIsolateDefinition(archetypeById('office-slab-eight'));
+  const renderer = new WorldRenderer(), particles = new ParticlePool();
+  renderer.debug.effects = false;
+  frameIsolateLot(renderer, lot.camera, 1280, 960);
+  renderer.layout(1280, 960, 0, 0);
+  const b = lot.town.buildings.find(building => building.coreCollapse)!;
+  const d = lot.dozer;
+  Object.assign(d, { x: b.x - 1, y: b.y - 1, heading: Math.PI / 4, bladeWidthMul: 1.45 });
+  const settle = () => {
+    for (let i = 0; i < 12; i++) renderer.draw(lot.town, d, particles, [], .1);
+  };
+  settle();
+  const machine = cacheEntries(renderer).get('dozer')!.graphic;
+  expect(machine.context.instructions.length).toBeGreaterThan(10);
+  expect(machine.alpha).toBe(1);
+  const walls = () => [...cacheEntries(renderer)].filter(([k]) =>
+    k.startsWith('chunk:b' + b.id + ':') || k.startsWith('building:' + b.id + ':'));
+  expect(walls().some(([, entry]) => entry.graphic.alpha < .1)).toBe(true);
+  expect(walls().every(([, entry]) => machine.parent!.getChildIndex(machine) >
+    machine.parent!.getChildIndex(entry.graphic))).toBe(true);
+  d.x = b.x + b.w * b.cellSize + 6;
+  d.y = b.y + b.d * b.cellSize + 6;
+  settle();
+  expect(walls().some(([, entry]) => entry.graphic.alpha === 1)).toBe(true);
+  renderer.invalidate();
+  renderer.root.destroy({ children: true });
+});

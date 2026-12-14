@@ -1878,15 +1878,21 @@ class Game {
     else if (this.town.roadCar && this.followRoadCamera) this.followCar(this.town.roadCar, dt);
     else if (this.renderer.showNhood) this.frameNhood(dt);
     else {
-      if (this.town.network.grade && this.renderer.zoom !== this.followZoom) {
+      if (this.renderer.zoom !== this.followZoom) {
         const scale = this.followZoom / this.renderer.zoom;
         this.renderer.camX *= scale;
         this.renderer.camY *= scale;
       }
       this.renderer.zoom = this.followZoom;
       const focus = cameraFocus(this.dozer.x, this.dozer.y, (this.dozer.elev ?? this.ground(this.dozer.x, this.dozer.y)) + .4, this.renderer.zoom);
-      this.renderer.camX += (focus.x - this.renderer.camX) * (1 - Math.exp(-6 * dt));
-      this.renderer.camY += (focus.y - this.renderer.camY) * (1 - Math.exp(-6 * dt));
+      // Limit follow lag on a narrow viewport, including vertical launch velocity.
+      const lag = Math.exp(-(this.dozer.fall ? 10 : 6) * dt);
+      const follow = (at: number, target: number, size: number) => {
+        const limit = Math.max(1, size * .28 - 64 * this.renderer.zoom);
+        return target + Math.max(-limit, Math.min(limit, (at - target) * lag));
+      };
+      this.renderer.camX = follow(this.renderer.camX, focus.x, viewW);
+      this.renderer.camY = follow(this.renderer.camY, focus.y, this.app.renderer.height);
     }
   }
 

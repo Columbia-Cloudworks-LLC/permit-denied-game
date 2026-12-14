@@ -137,7 +137,7 @@ function survey(net: RoadNetwork) {
       .map((id) => segmentById.get(id)!)
       .filter((s) => s.roadClass !== 'driveway' && (!s.layer || s.width > 5));
     const [a, b] = publicRoads;
-    if (publicRoads.length === 2 && !a.layer && !b.layer && a.width === b.width && a.roadClass === b.roadClass) {
+    if (publicRoads.length === 2 && !a.layer && !b.layer && a.width === b.width && a.surface === b.surface && a.roadClass === b.roadClass) {
       links.set(n.id, publicRoads);
       continue;
     }
@@ -346,6 +346,12 @@ function drawRun(g: Graphics, street: Street, base: boolean) {
       if (q.u - p.u > 0.0001) ribbonBand(g, p, q, a, b, color, alpha);
     }
   };
+  if (road.surface === 'gravel' || road.surface === 'dirt') {
+    if (base) band(0,length,-h-road.shoulder,h+road.shoulder,0x998568);
+    else for (const sign of [-1,1]) band(start.cut,length-end.cut,
+      sign*h*.31, sign*h*.57,0x614732,.19);
+    return;
+  }
   if (base || highway || rural) {
     for (const side of [-1, 1]) {
       let u = side > 0 ? start.right : start.left;
@@ -368,6 +374,7 @@ function drawRun(g: Graphics, street: Street, base: boolean) {
   }
   const approach = (e: End, sign: number) => {
     if (!e.cut) return 0;
+    if (length-start.cut-end.cut < 4) return e.cut;
     const at = (d: number) => (sign > 0 ? e.cut + d : length - e.cut - d);
     const stripe = (d: number, w: number, a: number, b: number, alpha: number) => {
       const x = at(d),
@@ -438,7 +445,8 @@ export function paintStreetSurface(g: Graphics, network: RoadNetwork) {
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1],
         b = path[i];
-      ribbonBand(g, a, b, -h, h, pavement.asphalt);
+      ribbonBand(g, a, b, -h, h, road.surface === 'gravel' ? 0xaa9c86 :
+        road.surface === 'dirt' ? 0xba9163 : pavement.asphalt);
     }
   }
   for (const { node, arms } of corners) returns(g, node, arms);
