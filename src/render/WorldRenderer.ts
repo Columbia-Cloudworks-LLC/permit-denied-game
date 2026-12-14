@@ -1358,13 +1358,25 @@ export class WorldRenderer {
     frame.total++;
     frame.visible++;
     this.shadows.player(dozer);
-    const emphasis = frame.hideDressing || this.zoom < 0.7;
+    // At the foot of a high-rise even a second street can be hidden by
+    // the facade. Reuse the real track pose in a small locator above it.
+    // Submit the vehicle only once, leaving its shadow on the road.
+    const locator = !!frame.town.authoredRelief && frame.occluded && !frame.view.overview;
+    const emphasis = !locator && (frame.hideDressing || this.zoom < 0.7);
     this.cmds.push({
       key: "dozer",
       mobile: true,
-      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, dozer.odo, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, lookKey(dozer)].join(":"),
-      depth: depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4),
-      run: (g) => field ? onTracks(field, dozer, () => drawDozer(g, dozer, emphasis)) : drawDozer(g, dozer, emphasis),
+      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, dozer.odo, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, lookKey(dozer)].join(":"),
+      depth: locator ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4),
+      run: (g) => {
+        if (locator) {
+          const p = worldToScreen(dozer.x, dozer.y, (dozer.elev ?? 0) + .65);
+          g.ellipse(p.x, p.y, 57, 39).fill({ color: 0x101b22, alpha: .74 })
+            .stroke({ color: 0xffda7c, width: 1.8 });
+        }
+        if (field) onTracks(field, dozer, () => drawDozer(g, dozer, emphasis));
+        else drawDozer(g, dozer, emphasis);
+      },
     });
   }
 
@@ -1439,7 +1451,7 @@ export class WorldRenderer {
     this.drawing.draw(submitted);
     const hidden = frame.occluded && !view.overview;
     this.dozerHidden = hidden;
-    if (hidden) {
+    if (hidden && !town.authoredRelief) {
       const fx = Math.cos(dozer.heading), fy = Math.sin(dozer.heading);
       const point = (along: number, across: number) => {
         const p = worldToScreen(dozer.x + fx * along - fy * across, dozer.y + fy * along + fx * across, .5 + (town.network.grade ? heightAt(town.network.grade, dozer.x, dozer.y) : 0));
@@ -1447,12 +1459,6 @@ export class WorldRenderer {
       };
       // Same open chevron and blade edge as before; stroke scales with zoom so street camera keeps it readable.
       const stroke = 6 / Math.max(0.4, this.zoom);
-      if (town.authoredRelief) {
-        this.world.poly([...point(-.4, -.4), ...point(.5, 0), ...point(-.4, .4)], false)
-          .stroke({ color: 0x151c20, width: stroke * 1.65, alpha: .8 });
-        this.world.poly([...point(DOZER.bladeReach, -DOZER.bladeHalf), ...point(DOZER.bladeReach, DOZER.bladeHalf)], false)
-          .stroke({ color: 0x151c20, width: stroke * 1.65, alpha: .8 });
-      }
       this.world.poly([...point(-.4, -.4), ...point(.5, 0), ...point(-.4, .4)], false);
       this.world.stroke({ color: 0xffe39a, width: stroke, alpha: .75 });
       this.world.poly([...point(DOZER.bladeReach, -DOZER.bladeHalf), ...point(DOZER.bladeReach, DOZER.bladeHalf)], false);
