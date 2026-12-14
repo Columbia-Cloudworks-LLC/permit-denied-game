@@ -31,9 +31,10 @@ it('keeps an independent durable identity and the original campaign seed for eve
   expect(destinationFor('US-IL', 8)).toBeUndefined();
 });
 
-it('links every authored plan to the appropriate GeoNames feature, including the Honolulu cluster', () => {
+it('keeps the original authored plans on their GeoNames features and gives every plan one owner', () => {
   const authored = DESTINATIONS.filter(s => s.status === 'authored');
-  expect(authored.map(s => [s.id, s.planId])).toEqual([
+  expect(new Set(authored.map(s => s.planId)).size).toBe(authored.length);
+  expect(authored.map(s => [s.id, s.planId])).toEqual(expect.arrayContaining([
     ['gn-5368361', 'los-angeles'],
     ['gn-5855600', 'hanalei'],
     ['gn-5847768', 'kalapana'],
@@ -49,7 +50,7 @@ it('links every authored plan to the appropriate GeoNames feature, including the
     ['gn-4671654', 'austin'],
     ['gn-5809844', 'seattle'],
     ['gn-5263045', 'milwaukee'],
-  ]);
+  ]));
   for (const site of DESTINATIONS) {
     const plan = destinationPlan(site);
     expect(site.status).toBe(plan ? 'authored' : 'generated');

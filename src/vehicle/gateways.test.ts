@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlanStreets, type CityPlan } from '../world/cityPlan';
-import { CITY_PLANS, COUNTY_PLANS } from '../world/cityPlans';
+import { CITY_PLANS } from '../world/cityPlans';
+import { DESTINATIONS, destinationPlan } from '../world/destinations';
 import { RoadBuilder } from '../world/roads';
 import { edgeExitNodes } from '../world/edgeRoads';
 import { trafficGateways, publicReach } from './gateways';
@@ -11,9 +12,9 @@ function grid(plan: CityPlan) {
   return { network: builder.finish(), minX: -6, minY: -6, maxX: plan.width + 6, maxY: plan.depth + 6 };
 }
 
-const plans = new Set([...Object.values(CITY_PLANS), ...Object.values(COUNTY_PLANS).flatMap(Object.values)]);
+const plans = DESTINATIONS.map(destinationPlan).filter(plan => plan !== undefined);
 describe('authored street continuations', () => {
-  it.each([...plans])('$id has two-way public service inside the world margin', plan => {
+  it.each(plans)('$id has two-way public service inside the world margin', plan => {
     const town = grid(plan);
     const exits = trafficGateways(town);
     expect(edgeExitNodes(town.network, town)).toHaveLength(0);

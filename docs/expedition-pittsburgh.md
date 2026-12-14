@@ -1,0 +1,15 @@
+# Pittsburgh, Pennsylvania
+
+Start at (82,147) looking north. Cross the yard and the Fort Pitt Bridge, then swing right at (82,91). The glass corner spires ahead mark the objective. Approach its south doors from (100,91) and cut into the central supports. Or keep driving north under the second gold arch. Turn east at (82,31), cross back on the cable bridge at x = 112, follow the river east from (112,91), then cross Smithfield Street at x = 142. Climb to y = 181 and take Grandview west to the cable cars at x = 40. For the reverse sweep, descend to the river on x = 82 with a fully upgraded machine.
+
+## Composition
+
+- [Pennsylvania's park guide](https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/point-state-park) and [the view from above](https://www.pointpark.edu/mediaShared/pittsburgh/ThePointAerial.jpg) establish the wedge at the junction. The Allegheny is north, the Monongahela south. The Ohio opens west past the fountain, while the core of the city rises east.
+- The paired steel arches at [Fort Pitt](https://pghbridges.org/pittsburghW/0583-4476/ft_pitt_br.htm) and [Fort Duquesne](https://pghbridges.org/pittsburghW/0584-4477/ft_duq_br.htm) cross opposite sides of the same park. The next two crossings illustrate a different structural rhythm, the [gold Clemente suspension bridge](https://www.alleghenycounty.us/News-Articles/Allegheny-County-Press-Releases/January-2024-Press-Releases/010124-Roberto-Clemente-Sixth-Street-Bridge-Reopens-to-Traffic) and [Smithfield Street's lenticular truss](https://historicbridges.org/bridges/browser/?bridgebrowser=truss%2Fsmithfield%2F).
+- The [pinnacles at PPG Place](https://www.ppgplace.com/about/) face a paved market block on the downtown bench. Across the Mon, the rail line and [Station Square's Freight House](https://www.phlf.org/wp-content/uploads/2007/11/Station-Square-A-Golden-Age-RevivedSMALLER.pdf) fit between the river and the steep land that carries the [Duquesne Incline](https://duquesneincline.org/).
+
+## Interpretation and reuse
+
+This modern composite condenses the 1980s skyline and the earlier rail district into a few blocks. The towers take fewer stories, with simplified structural packages for the nearby office buildings. Each freeway crossing becomes a single public deck with an approach ramp on either bank. Smithfield gets one lens. The tunnel, stacked ramps and other river crossings fall outside the model. The incline cars and steel ribs are moving and fixed scenery respectively, with local fading over the machine. PPG's four corner pinnacles belong to its destructible structure. The rail cars can leave the track. The references are documentation only. All new graphics and meshes are original, with no reference photographs or map data bundled.
+
+The four crossings share a grade profile, flared shoulders, masonry seats, expansion joints and a world-space girder renderer. The same approach can frame a river at **Morgantown, WV** (gn-4815352). The stepped worker housing, brick hoods and low industrial bench could serve **Johnstown, PA** (gn-5195561). Both remain generated.

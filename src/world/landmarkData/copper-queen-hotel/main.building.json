@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "copper-queen-hotel",
+  "label": "COPPER QUEEN HOTEL",
+  "w": 13,
+  "d": 7,
+  "floors": 4,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "gable",
+  "theme": "storefront",
+  "windowStride": 2,
+  "wallColor": 13472110,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["recessed-arcade"],"style":["mining-town"],"scale":["block"]},
+  "campaign": {"levels":{"suburb":1},"landmarkOnly":true,"urbanBands":["suburban"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"west","role":"rooms","x":0,"y":0,"w":3,"d":7,"floor":0,"floors":3,"layout":"shell.layout.json"},
+    {"id":"central","role":"lobby","x":3,"y":0,"w":7,"d":6,"floor":0,"floors":3,"layout":"shell.layout.json"},
+    {"id":"east","role":"rooms","x":10,"y":0,"w":3,"d":7,"floor":0,"floors":3,"layout":"shell.layout.json"},
+    {"id":"attic","role":"attic","x":4,"y":1,"w":5,"d":4,"floor":3,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "roofAxis": "x"
+}

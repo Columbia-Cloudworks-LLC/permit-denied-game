@@ -76,7 +76,7 @@ test('built PWA check fails when the service worker is missing', async () => {
     await mkdir(path.join(root, 'designer'), { recursive: true });
     await mkdir(path.join(root, 'privacy'), { recursive: true });
     await mkdir(path.join(root, 'terms'), { recursive: true });
-    await writeFile(path.join(root, 'index.html'), '<link rel="icon" type="image/x-icon" href="/brand/favicon.ico"><link rel="icon" type="image/png" href="/pwa/icon-192.png"><link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><script src="/assets/game.js"></script>');
+    await writeFile(path.join(root, 'index.html'), '<link rel="icon" type="image/x-icon" href="/brand/favicon.ico"><link rel="icon" type="image/png" href="/pwa/icon-192.png"><link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><script src="/assets/game.js"></script><link rel="stylesheet" href="/assets/privacy-shared.css">');
     await writeFile(path.join(root, 'designer/index.html'), '<title>designer</title>');
     await writeFile(path.join(root, 'privacy/index.html'), '<title>privacy</title>');
     await writeFile(path.join(root, 'terms/index.html'), '<title>terms</title>');
@@ -88,6 +88,11 @@ test('built PWA check fails when the service worker is missing', async () => {
     await assert.rejects(() => verifyPwaBuild(root), /ENOENT|no such file|service worker/i);
 
     await writeFile(path.join(root, 'sw.js'), 'precacheAndRoute([]); const denylist = [/designer/, /privacy/, /terms/];');
+    await assert.rejects(() => verifyPwaBuild(root), /Missing offline game asset: assets\/game/);
+    const shell = 'precacheAndRoute([{url:"assets/game.js"}]); const denylist = [/designer/, /privacy/, /terms/];';
+    await writeFile(path.join(root, 'sw.js'), shell);
+    await assert.rejects(() => verifyPwaBuild(root), /Missing offline game asset: assets\/privacy-shared/);
+    await writeFile(path.join(root, 'sw.js'), shell.replace('}]', '},{url:"assets/privacy-shared.css"}]'));
     await verifyPwaBuild(root);
 
     await writeFile(path.join(root, 'designer/index.html'), '<script src="/assets/designer.js"></script>');

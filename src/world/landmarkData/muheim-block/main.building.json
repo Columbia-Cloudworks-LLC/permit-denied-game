@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "muheim-block",
+  "label": "MUHEIM BLOCK",
+  "w": 10,
+  "d": 5,
+  "floors": 2,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "storefront",
+  "windowStride": 2,
+  "wallColor": 10503722,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["double-storefront"],"style":["mining-town"],"scale":["block"]},
+  "campaign": {"levels":{"suburb":1},"landmarkOnly":true,"urbanBands":["suburban"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"west","role":"shops","x":0,"y":0,"w":5,"d":5,"floor":0,"floors":2,"layout":"shell.layout.json"},
+    {"id":"east","role":"rooms","x":5,"y":0,"w":5,"d":5,"floor":0,"floors":2,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}]
+}

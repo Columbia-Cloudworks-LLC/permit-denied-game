@@ -18,9 +18,21 @@ describe('regional landmark pack', () => {
   it('keeps landmark JSON on LF line endings and under a sane size', () => {
     const files = Object.entries(RAW);
     expect(files.filter(([, text]) => text.includes('\r')).map(([file]) => file)).toEqual([]);
-    // Four additional authored landmarks live only in the lazy pack.
-    // The compressed production and startup gates remain independent.
-    expect(files.reduce((sum, [, text]) => sum + text.length, 0)).toBeLessThan(180_000);
+    // Keep the original pack's budget independent of the expedition additions.
+    // These are source sizes. The production bundle has its own startup gate.
+    const expedition = new Set([
+      'duluth-market', 'duluth-central', 'cabot-tower', 'nl-government-house', 'southcott-row', 'gower-terrace',
+      'pittsburgh-glass', 'pittsburgh-freight', 'bisbee-library', 'copper-queen-hotel', 'muheim-block',
+      'vancouver-lookout', 'vancouver-sails', 'vancouver-station',
+      'cabildo-arcade', 'creole-court', 'pontalba-house', 'presbytere-hall', 'st-louis-cathedral',
+    ]);
+    let existing = 0, added = 0;
+    for (const [file, text] of files) {
+      if (expedition.has(file.split('/')[2])) added += text.length;
+      else existing += text.length;
+    }
+    expect(existing).toBeLessThan(180_000);
+    expect(added).toBeLessThan(26_000);
   });
 
   it.each(LANDMARK_ARCHETYPES.map(a => [a.id, a] as const))('%s validates, never enters ordinary lots, and stands on its own', (_id, a) => {

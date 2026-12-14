@@ -29,3 +29,7 @@ The reference build is b0d87af, including The County Strikes Back. Each site use
 5. Compare both loadouts in the local field lab with a fixed season and seed. Test the county gimmick, a side approach, a collapse and restart. Inspect plan, skyline and curb views, then time matching cameras on a quiet machine. Check the complete catalog with scripts/verify-destination-layouts.mjs. Restrict PHOTO_IDS to the changed IDs, revise their cache recipe and run scripts/atlas-prints.mjs and scripts/review-atlas-prints.mjs. Keep contact sheets out of the game.
 
 For example, open the [temporary Domino Effect contract](http://127.0.0.1:5297/?lab=1&mode=challenge&destination=gn-4887398&contract=chain&season=summer&weather=clear&profile=max&blade=1&tool=seismic_ripper) on a local Vite instance using port 5297. Reload to reset. Public builds omit lab controls.
+
+## Further fieldwork
+
+[Expedition Wave 01](expedition.md) adds six individually registered sites in districts 1, 3, 4 and 7.

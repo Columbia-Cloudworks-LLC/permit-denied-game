@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "bisbee-library",
+  "label": "COPPER QUEEN LIBRARY",
+  "w": 8,
+  "d": 6,
+  "floors": 3,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "storefront",
+  "windowStride": 2,
+  "wallColor": 15782563,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["wraparound-veranda"],"style":["mining-town"],"scale":["block"]},
+  "campaign": {"levels":{"suburb":1},"landmarkOnly":true,"urbanBands":["suburban"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"post","role":"post-office","x":0,"y":0,"w":8,"d":6,"floor":0,"floors":1,"layout":"shell.layout.json"},
+    {"id":"library","role":"reading-room","x":0,"y":0,"w":7,"d":5,"floor":1,"floors":2,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}]
+}

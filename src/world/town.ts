@@ -71,6 +71,8 @@ export interface HomeYardLayout {
 }
 
 export interface Town {
+  /** Local depth-sorted scenery. The fitted surface and structural cells own all collisions. */
+  placeDecor?: (town: Town, dozer: { x: number; y: number }, clock: number) => import('../render/cityDecor').DecorPiece[];
   /** Lazy plan's fixed, ground-conforming built landscape. No destructible parts here. */
   placeGround?: (g: import("pixi.js").Graphics, town: Town) => void;
   authoredRelief?: boolean;

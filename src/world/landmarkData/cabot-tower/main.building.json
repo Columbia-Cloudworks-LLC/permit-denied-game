@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "cabot-tower",
+  "label": "CABOT TOWER",
+  "w": 6,
+  "d": 6,
+  "floors": 3,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 8800565,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["signal-station"],"style":["newfoundland"],"scale":["block"]},
+  "campaign": {"levels":{"governors-mansion":1},"landmarkOnly":true,"urbanBands":["estate"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"hall","role":"hall","x":0,"y":0,"w":6,"d":6,"floor":0,"floors":2,"layout":"shell.layout.json"},
+    {"id":"turret","role":"turret","x":3,"y":3,"w":3,"d":3,"floor":2,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.25,"kind":"door"}]
+}

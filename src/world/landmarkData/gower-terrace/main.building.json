@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "gower-terrace",
+  "label": "GOWER TERRACE",
+  "w": 9,
+  "d": 4,
+  "floors": 2,
+  "kind": "house",
+  "construction": "timber-house",
+  "roof": "flat",
+  "theme": "colonial",
+  "windowStride": 2,
+  "wallColor": 1339008,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["landmark"],"form":["attached-houses"],"style":["newfoundland"],"scale":["block"]},
+  "campaign": {"levels":{"governors-mansion":1},"landmarkOnly":true,"urbanBands":["estate"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id":"house-0","role":"house","x":0,"y":0,"w":3,"d":4,"floor":0,"floors":2,"layout":"shell.layout.json"},
+    {"id":"house-1","role":"house","x":3,"y":0,"w":3,"d":4,"floor":0,"floors":2,"layout":"shell.layout.json"},
+    {"id":"house-2","role":"house","x":6,"y":0,"w":3,"d":4,"floor":0,"floors":2,"layout":"shell.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.056,"kind":"door"},{"floor":0,"side":"south","at":0.39,"kind":"door"},{"floor":0,"side":"south","at":0.72,"kind":"door"}]
+}
