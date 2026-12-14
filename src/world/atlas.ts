@@ -32,7 +32,9 @@ export interface AtlasData {
   source: string;
   viewBox: [number, number, number, number];
   graticule: string;
-  /** Unclickable neighboring land (Mexico, Greenland, the Caribbean). */
+  /** Home has no district, campaign progress, or catalog entry. */
+  mexico: { d: string; label: [number, number]; yard: [number, number] };
+  /** Unclickable neighboring land (Greenland, Central America, the Caribbean). */
   context: string;
   lakes: string;
   highways: { major: string; minor: string };
@@ -66,6 +68,7 @@ export function isAtlasData(value: unknown, regions: readonly RegionDef[] = REGI
   const atlas = value as AtlasData | null;
   if (!atlas || typeof atlas !== 'object' || atlas.version !== 1 || !isTuple(atlas.viewBox, 4)) return false;
   if (!isPath(atlas.graticule) || !isPath(atlas.context) || !isPath(atlas.lakes)) return false;
+  if (!atlas.mexico || !isPath(atlas.mexico.d, true) || !isPair(atlas.mexico.label) || !isPair(atlas.mexico.yard)) return false;
   if (!atlas.highways || !isPath(atlas.highways.major) || !isPath(atlas.highways.minor)) return false;
   if (!Array.isArray(atlas.insets) || !atlas.insets.every(inset => !!inset && isTuple(inset.box, 4) && typeof inset.label === 'string')) return false;
   if (!atlas.regions || typeof atlas.regions !== 'object') return false;
@@ -110,7 +113,9 @@ export function schematicAtlas(regions: readonly RegionDef[] = REGIONS): AtlasDa
   return {
     version: 1,
     source: 'Schematic fallback',
-    viewBox: [0, 0, 12 * TILE, 9 * TILE],
+    viewBox: [0, 0, 12 * TILE, 10 * TILE],
+    // One long Home tile directly below Texas.
+    mexico: { d: 'M82 362l156 0 0 36-156 0z', label: [121, 380], yard: [168, 380] },
     graticule: '',
     context: '',
     lakes: '',

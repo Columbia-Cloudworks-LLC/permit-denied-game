@@ -401,7 +401,7 @@ export class AudioBus {
     this.blip(165, 0.035, 0.07, "square");
   }
 
-  private blip(freq: number, dur: number, gain: number, type: OscillatorType): void {
+  blip(freq: number, dur: number, gain: number, type: OscillatorType): void {
     if (!this.ctx || !this.master) return;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -415,7 +415,7 @@ export class AudioBus {
     osc.stop(this.ctx.currentTime + dur + 0.02);
   }
 
-  private noiseBurst(dur: number, gain: number, freq: number): void {
+  noiseBurst(dur: number, gain: number, freq: number): void {
     if (!this.ctx || !this.master || !this.noiseBuf) return;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;

@@ -284,9 +284,14 @@ export async function buildAtlas(cache, visitRegion) {
   const tints = fourColor(REGIONS.map(r => r.id), neighbors);
   for (const region of REGIONS) regions[region.id].tint = tints.get(region.id);
 
+  // Extend the paper south, leaving the projection and all 1,000 stop coordinates untouched.
+  // Keep even the smallest Mexican islands that survive quantization at the plate's resolution.
+  const mexico = lonLatRings(admin0.features.find(f => f.properties.ADM0_A3 === 'MEX').geometry)
+    .map(ring => simplifyRing(ring.map(p => fit(MAIN(p))), TOLERANCE / 2));
+  const height = Math.max(frameH, ringsBBox(mexico)[3] + MARGIN);
   const inFrame = ring => {
     const [x0, y0, x1, y1] = ringsBBox(ring);
-    return x1 > 0 && y1 > 0 && x0 < frameW && y0 < frameH;
+    return x1 > 0 && y1 > 0 && x0 < frameW && y0 < height;
   };
   const landRings = list => list
     .map(ring => ring.map(p => fit(MAIN(p))))
@@ -295,13 +300,13 @@ export async function buildAtlas(cache, visitRegion) {
     .filter(ring => ring.length >= 3);
 
   const context = landRings(admin0.features
-    .filter(f => ['MEX', 'GRL', 'CUB', 'BHS', 'GTM', 'BLZ', 'HTI', 'DOM', 'JAM', 'RUS'].includes(f.properties.ADM0_A3))
+    .filter(f => ['GRL', 'CUB', 'BHS', 'GTM', 'BLZ', 'HND', 'SLV', 'NIC', 'HTI', 'DOM', 'JAM', 'RUS'].includes(f.properties.ADM0_A3))
     .flatMap(f => lonLatRings(f.geometry)));
 
   const lakeRings = landRings(lakes.features
     .filter(f => f.properties.scalerank <= 2)
     .flatMap(f => lonLatRings(f.geometry))
-    .filter(ring => ring.every(([lon, lat]) => lon < -50 && lon > -170 && lat > 24)));
+    .filter(ring => ring.every(([lon, lat]) => lon < -50 && lon > -170 && lat > 14)));
 
   const graticule = [];
   for (let lon = -180; lon <= -40; lon += 10) {
@@ -318,9 +323,15 @@ export async function buildAtlas(cache, visitRegion) {
   return {
     version: 1,
     source: 'Natural Earth 1:50m admin-1, lakes and countries; 1:10m roads (v5.1.2, public domain). Albers equal-area conic, Hawaii inset.',
-    viewBox: [0, 0, round1(frameW), round1(frameH)],
+    viewBox: [0, 0, round1(frameW), round1(height)],
     graticule: linesToPath(graticule.map(line => simplifyLine(line, TOLERANCE))),
     context: ringsToPath(context),
+    mexico: {
+      d: ringsToPath(mexico),
+      label: pt(fit(MAIN([-105.5, 26.9]))),
+      // Fictional service town in northern Tamaulipas, inland from the lower Río Bravo.
+      yard: pt(fit(MAIN([-98.9, 26]))),
+    },
     lakes: ringsToPath(lakeRings),
     highways: { major: linesToPath(majorLines), minor: linesToPath(minorLines) },
     insets: [{ box: [round1(insetX), round1(insetY), round1(insetW), round1(insetH)], label: 'HAWAII' }],

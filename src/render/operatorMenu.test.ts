@@ -711,13 +711,42 @@ it('reaches the Home Yard from the world and state maps and the title page', asy
   expect(actions.homeYard).toHaveBeenCalledOnce();
   actions.homeYard.mockClear();
   await openMap();
-  button('.atlas-back [data-menu-action="home-yard"]').click();
+  expect(menu.root.querySelector('.atlas-back [data-menu-action="home-yard"]')).toBeNull();
+  tap('.schematic [data-atlas-home]');
   expect(actions.homeYard).toHaveBeenCalledTimes(1);
   tap(region('US-IL'));
   go().click();
   await settle();
   button('.atlas-sheet ~ * [data-menu-action="home-yard"], [data-atlas-bar="sheet"] [data-menu-action="home-yard"]').click();
   expect(actions.homeYard).toHaveBeenCalledTimes(2);
+});
+
+it('inks the hometown without creating a region, confirms settlement and restores the paused map', async () => {
+  menu.show('pause', { ...running, bank: 987 });
+  button('[data-menu-action="world-map"]').click();
+  await settle();
+  const home = menu.root.querySelector<SVGPathElement>('[data-atlas-home]')!;
+  expect(home.getAttribute('aria-label')).toContain('Villa Porvenir');
+  home.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+  expect(menu.root.querySelector('.atlas-hover')!.getAttribute('d')).toBe(home.getAttribute('d'));
+  expect(menu.root.querySelector('.home-ink .atlas-pencil')).not.toBeNull();
+  tap(region('US-TX'));
+  key(home, { key: 'Enter' });
+  expect(actions.homeYard).not.toHaveBeenCalled();
+  expect(menu.root.querySelector('#exit-message')!.textContent).toContain('$987');
+  button('[data-menu-action=stay]').click();
+  expect(menu.root.querySelector(region('US-TX'))!.getAttribute('aria-pressed')).toBe('true');
+  key(home, { key: ' ' });
+  button('[data-menu-action=leave]').click();
+  expect(actions.homeYard).toHaveBeenCalledOnce();
+});
+
+it('resumes the same yard when Mexico is picked during dispatch', async () => {
+  menu.openDispatch({ session: 'sandbox', home: true });
+  await settle();
+  tap('[data-atlas-home]');
+  expect(actions.resume).toHaveBeenCalledOnce();
+  expect(actions.homeYard).not.toHaveBeenCalled();
 });
 
 it('quotes the current settlement and restores focus when a bailout is canceled', () => {

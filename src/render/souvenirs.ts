@@ -33,7 +33,7 @@ function ribbon(g: Graphics, x: number, y: number) {
   g.restore();
 }
 
-/** Rotate in the last three deliveries. Decorative replicas never change collision, traffic or recorded runs. */
+/** Rotate in the last three deliveries. Villa Porvenir binds these replicas to breakable plinths. */
 export function installSouvenirs(home: HomeYardLayout, owned: Trophy[]): void {
   const items = owned.slice(-3);
   if (!items.length) return;

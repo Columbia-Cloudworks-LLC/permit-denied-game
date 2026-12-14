@@ -20,6 +20,7 @@
 }
 .atlas-ink .atlas-hover {
   fill: #ffdb1d6b;
+  fill-rule: evenodd;
   stroke: #efb91b;
   stroke-width: 1.5px;
   stroke-linejoin: round;
@@ -51,4 +52,17 @@
   .atlas .atlas-paper { animation-duration: 160ms; }
   .atlas .atlas-flap, .atlas .atlas-flap-front::after { animation-duration: 380ms; animation-delay: 45ms; }
   .atlas .atlas-sheet .atlas-flap, .atlas .atlas-sheet .atlas-flap-front::after { animation-duration: 200ms; animation-delay: 0s; }
+}
+
+.atlas-mexico { fill:#e5c99a; stroke:#584536; stroke-width:.9px; cursor:pointer; pointer-events:fill; }
+.atlas-mexico:focus-visible { stroke:#b52016; stroke-width:2px; outline:none; }
+.overworld-map .atlas-lakes { pointer-events:fill; }
+.atlas-ink .home-ink .atlas-pencil { stroke-width:3; }
+/* Both layers use the same zoom factor, including the independent animated ink. */
+.atlas-hometown .yard-sketch, .home-ink .yard-sketch {
+  transform:scale(calc(.14 + var(--yard-scale, .86) * var(--units, 1)));
+}
+@media (max-width:600px), (max-height:500px) {
+  .atlas-macro:not(.schematic) .atlas-ink { --yard-scale:1.32; }
+  .atlas-macro:not(.schematic) .atlas-labels .country-name { font-size:20px; }
 }

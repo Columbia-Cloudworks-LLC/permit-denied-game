@@ -56,7 +56,7 @@ export class PanZoom {
     viewport.addEventListener('lostpointercapture', e => { if (e.target === viewport) this.up(e); }, opts);
     viewport.addEventListener('wheel', e => this.wheel(e), { ...opts, passive: false });
     viewport.addEventListener('click', e => {
-      if (!this.swallowClick) return;
+      if (!this.panning && !this.swallowClick) return;
       this.swallowClick = false;
       e.stopPropagation();
       e.preventDefault();

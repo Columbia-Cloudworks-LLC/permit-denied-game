@@ -252,8 +252,8 @@ export class AmbientActivity {
     const counts = this.counts;
     if (counts.ripples) this.water.clear();
     Object.assign(counts, EMPTY);
-    if (this.mode === "off" || !view.effects || frame.hideDressing || town.yard || town.home ||
-        !town.lots.length || town.weatherDetail === "off") {
+    if (this.mode === "off" || !view.effects || frame.hideDressing || town.yard ||
+        (!town.lots.length && !town.home?.daylight) || town.weatherDetail === "off") {
       this.flocks.length = 0;
       return;
     }

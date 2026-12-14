@@ -37,6 +37,17 @@ export function isolateLab() {
     p.attachments.equippedBladeSlot = query.get('blade') === '1' ? 'explosive_blade' : null;
     for (const item of [...aux, 'explosive_blade'] as const) p.attachments.unlockedTiers[item] = level === 10 ? 3 : 1;
   }
+  if (query.get('lab') === 'villa') {
+    p.cosmetics.yardTier = level === 10 ? 3 : level ? 1 : 0;
+    p.lifetimeEarnedCash = level === 10 ? 180000 : level ? 16500 : 0;
+    const cleared = ['US-IL','US-TX'].flatMap(region=>Array.from({length:7},(_,i)=>region+'#'+(i+1)));
+    memory.setItem('permit-denied.county-progress.v1', JSON.stringify({cleared:cleared.slice(0,level===10 ? 14 : level ? 3 : 0)}));
+    if (query.get('collection')==='full' || (level===10 && query.get('collection')!=='empty') || query.get('delivery')==='1') {
+      memory.setItem('permit-denied.records.v1', JSON.stringify({version:1,records:{},discoveries:['gn-4243951','gn-4250542','gn-4915703'],souvenirs:['office','fair','cow'],sent:[]}));
+    }
+    memory.setItem(PROFILE_KEY, JSON.stringify(p));
+    return;
+  }
   memory.setItem(PROFILE_KEY, JSON.stringify(p));
   const site = destinationById(id);
   const count = query.get('progress') === 'fresh' ? 0 : query.get('progress') === 'complete' ? 7 : 6;
@@ -86,6 +97,7 @@ export function mountLab(read: () => State, advance: (steps: number) => void) {
   select('tool', {none:'None',jato_thrusters:'JATO',seismic_ripper:'Ripper',wrecking_harpoon:'Harpoon'},query.get('tool') ?? 'none');
   select('window',{'3':'3 seconds','5':'5 seconds','7':'7 seconds','10':'10 seconds','15':'15 seconds'},query.get('window') ?? '7');
   form.insertAdjacentHTML('beforeend','<small>Unavailable orders revert to Standard. Tools require an upgraded rig. Reload starts a clean test.</small><button>Dispatch / restart</button><a style="color:inherit" href="/?lab=1&home=1&museum=1&profile=max">Preview trophy yard</a><button type="button">Copy diagnostic</button>');
+  form.insertAdjacentHTML('beforeend','<a style="color:inherit" href="/?lab=villa&home=1&stage=3&profile=mid">Villa Porvenir · Town lab</a>');
   document.body.append(dock);
   const sample = (all = false) => {
     const {dozer, target, buildings, ...state} = read();

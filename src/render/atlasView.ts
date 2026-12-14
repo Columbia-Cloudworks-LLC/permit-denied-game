@@ -14,7 +14,7 @@ import {
   atlasSheetHtml,
   coverHtml,
   countyCardHtml,
-
+  homeInk,
   macroBarHtml,
   regionLabel,
   regionScribble,
@@ -46,6 +46,7 @@ export interface AtlasState {
  */
 export class AtlasView {
   private hovered?: Element;
+  private homeMark?: Element;
   private readonly loops = new WeakMap<Element, () => string>();
   private opened = false;
   // Session-only. Restore a paused trip, never a new search or a different destination.
@@ -109,6 +110,7 @@ export class AtlasView {
   /** Forget the view and zoom for a fresh map visit. */
   reset(): void {
     this.hover(null);
+    this.homeMark = undefined;
     this.macroZoom?.destroy();
     this.stops = undefined;
     this.sheetZoom?.destroy();
@@ -363,6 +365,14 @@ export class AtlasView {
     const highlight = svg.querySelector('.atlas-hover')!;
     if (region) highlight.setAttribute('clip-path', 'url(#atlas-sheet-clip)');
     ink.append(highlight);
+    if (!region) {
+      // Keep the little garage legible above the highlighter. Its position and the
+      // handwritten note now share the ink surface even during a zoom preview.
+      ink.append(svg.querySelector('.atlas-hometown')!);
+      ink.insertAdjacentHTML('beforeend', homeInk(atlas));
+      this.homeMark = ink.querySelector('.home-ink')!;
+      this.homeMark.remove();
+    }
     // The highlight stays at viewport resolution, independent of the moving plate.
     (svg.closest('.atlas-plate') ?? svg).after(ink);
     for (const shape of svg.querySelectorAll<SVGElement>('[data-region-id]')) {
@@ -372,23 +382,29 @@ export class AtlasView {
   }
 
   private hover(target: EventTarget | null): void {
-    const shape = target instanceof Element ? target.closest('[data-region-id], [data-county-index]') : null;
+    const shape = target instanceof Element ? target.closest('[data-region-id], [data-county-index], [data-atlas-home]') : null;
     if (this.hovered === (shape ?? undefined)) return;
     const previous = this.hovered?.closest('.atlas-viewport')?.querySelector('.atlas-ink');
     previous?.querySelector('.atlas-hover')?.setAttribute('hidden', '');
+    if (this.homeMark?.parentElement) this.homeMark.remove();
     previous?.querySelector('.atlas-pencil')?.remove();
     this.hovered = undefined;
     if (!shape) return;
     const loop = this.loops.get(shape);
     const ink = shape.closest('.atlas-viewport')?.querySelector('.atlas-ink');
-    if (!loop || !ink) return;
+    const home = shape.hasAttribute('data-atlas-home') && this.homeMark;
+    if (!(home || loop) || !ink) return;
     this.hovered = shape;
     const mark = ink.querySelector('.atlas-hover')!;
     mark.setAttribute('d', shape.getAttribute('d')!);
     mark.removeAttribute('hidden');
+    if (home) {
+      ink.append(home);
+      return;
+    }
     const stroke = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     stroke.classList.add('atlas-pencil');
-    stroke.setAttribute('d', loop());
+    stroke.setAttribute('d', loop!());
     stroke.setAttribute('pathLength', '1');
     ink.append(stroke);
   }

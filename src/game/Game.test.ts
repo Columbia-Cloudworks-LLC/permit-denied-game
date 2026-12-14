@@ -676,6 +676,40 @@ describe('career: escrow settlement and the Home Yard', () => {
     expect(internal.mode).toBe('play');
   });
 
+  it('demolishes a shop with the blade, files once, and restores without paying or losing the work order', async () => {
+    const { RENEWAL_KEY, resetRenewal } = await import('./renewal');
+    const host = internal as unknown as {
+      town: import('../world/town').Town;
+      rules: { homeYard: import('./session').HomeYardLayoutInputs };
+      homeYard: import('./homeController').HomeYardController;
+    };
+    resetRenewal();
+    await inner().goHome();
+    const balance = career().profile.walletBalance;
+    const front = host.town.buildings.find(b => b.lotId === 'vp.marisol')!;
+    game.lookAtWorld(front.x + front.w * front.cellSize / 2, 137, -Math.PI / 2);
+    key(' '); key('w');
+    for (let i=0; i<380; i++) internal.step(SIM_DT);
+    key('w','keyup'); key(' ','keyup');
+    expect(front.cells.some(c=>c.hp < c.maxHp) || front.retired).toBe(true);
+    expect(host.rules.homeYard.renewal!.pending).toHaveProperty(['vp.marisol']);
+    expect(inner().escrow).toBe(0);
+    expect(career().profile.walletBalance).toBe(balance);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(JSON.parse(localStorage.getItem(RENEWAL_KEY)!).pending).toHaveProperty(['vp.marisol']);
+    const stage = host.rules.homeYard.stage;
+    await inner().goHome();
+    expect(host.rules.homeYard.renewal!.lots['vp.marisol'].count).toBe(1);
+    host.homeYard.read();
+    document.querySelector<HTMLButtonElement>('#villa-map [data-go=restore]')!.click();
+    expect(internal.mode).toBe('play');
+    expect(host.rules.homeYard.stage).toBe(stage);
+    expect(host.rules.homeYard.renewal!.lots['vp.marisol']).toMatchObject({count:1,phase:'open'});
+    expect(career().profile.walletBalance).toBe(balance);
+    expect(host.town.buildings.every(b => !b.fullyDown)).toBe(true);
+    resetRenewal();
+  }, 20000);
+
   it('unfolds the atlas from the lowboy ramp', async () => {
     await inner().goHome();
     park(inner().town.home!.lowboy);

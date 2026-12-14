@@ -63,6 +63,24 @@ it('treats a press that moves under 5px as a click, and a longer drag as a pan t
   expect(clicks).toHaveBeenCalledTimes(2);
 });
 
+it('swallows a tap from either finger while ending a pinch', () => {
+  const pz = new PanZoom(viewport, svg, { x: 0, y: 0, w: 1000, h: 500 });
+  const clicks = vi.fn();
+  target.addEventListener('click', clicks);
+  target.dispatchEvent(pointer('pointerdown', 100, 100));
+  target.dispatchEvent(pointer('pointerdown', 150, 100, 2));
+  for (const id of [1, 2]) {
+    target.dispatchEvent(pointer('pointerup', 100, 100, id));
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }
+  expect(clicks).not.toHaveBeenCalled();
+  target.dispatchEvent(pointer('pointerdown', 100, 100));
+  target.dispatchEvent(pointer('pointerup', 100, 100));
+  target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(clicks).toHaveBeenCalledOnce();
+  pz.destroy();
+});
+
 it('keeps panning when a touch hands its implicit capture from a map path to the viewport', () => {
   const pz = new PanZoom(viewport, svg, { x: 0, y: 0, w: 1000, h: 500 });
   pz.zoomBy(4);

@@ -1,3 +1,12 @@
+import { applyCellDamage } from '../structure/building';
+import { restoreRenewal, setLabRenewal, showKey, flushRenewal, type Renewal } from './renewal';
+import { advanceTraffic, surveyDamage, workInProgress } from '../world/community';
+import { VillageLamps } from '../render/villageLamps';
+import type { WorldRenderer } from '../render/WorldRenderer';
+import type { AudioBus } from '../audio/synth';
+import { Guide, type Section } from './villaGuide';
+import { PlazaBand } from './plazaBand';
+import { dismissPorvenir, openPorvenir } from './porvenir';
 import { HeavyShop } from '../render/heavyShop';
 import type { ParticlePool } from '../fx/particles';
 import { dozerSpeed, type Dozer } from '../vehicle/dozer';
@@ -9,6 +18,7 @@ import type { CareerStore } from './career';
 export interface HomeHost {
   town(): Town;
   dozer(): Dozer;
+  readonly audio: AudioBus;
   readonly career: CareerStore;
   readonly hudRoot: HTMLElement;
   readonly particles: ParticlePool;
@@ -23,6 +33,7 @@ export interface HomeHost {
   dispatch(): void;
   sound(kind: 'click' | 'cash' | 'rumble'): void;
   invalidate(): void;
+  rebuild(renewal: Renewal): void;
 }
 
 /**
@@ -34,9 +45,88 @@ export class HomeYardController {
   private readonly latch = { apron: false, reset: false, lowboy: false };
   private shop?: HeavyShop;
 
-  constructor(private readonly host: HomeHost) {}
+  private guide: Guide;
+  private reading = false;
+  private lamps = new VillageLamps();
+  private band = new PlazaBand();
+
+  constructor(private readonly host: HomeHost) {
+    this.guide = new Guide(host, () => this.read(), action => {
+      this.guide.map.close();
+      if (action === 'resume') host.leaveShop(undefined);
+      else if (action === 'dispatch') host.dispatch();
+      else if (action === 'restore') this.restore();
+      else if (action === 'range') { this.resetRange(); host.leaveShop(undefined); }
+      else if (action === 'shop') this.openShop();
+      else this.read(action);
+    });
+  }
+
+  read(section?:Section) {
+    if(!this.host.town().home || !this.host.interactive()) return;
+    const visit=this.host.options().visit;
+    if(!visit) return;
+    this.host.enterShop();
+    if(!section) { this.guide.show(this.host,visit); return; }
+    this.reading=true;
+    openPorvenir(visit,()=>{
+      this.reading=false;
+      this.host.leaveShop(undefined);
+    },section,this.host.options().renewal);
+  }
+
+  present(view:Town,renderer:WorldRenderer,playing:boolean) {
+    const options=this.host.options();
+    this.guide.button.hidden=!playing || !options.visit || !this.host.interactive();
+    if(options.sky==='golden-hour'||options.sky==='night')
+      this.lamps.paint(view,renderer,this.host.dozer(),options.sky==='night',options.stage??1);
+  }
+
+  hideGuide() { this.guide.button.hidden=true; }
+
+  restore() {
+    if (!this.host.town().home || !this.host.interactive()) return;
+    const state=this.host.options().renewal;
+    if (!state) return;
+    this.host.rebuild(restoreRenewal(state));
+    this.host.sound('rumble');
+  }
+
+  fixture(state:Renewal) {
+    if(import.meta.env.DEV && this.host.town().home && this.host.interactive())
+      this.host.rebuild(setLabRenewal(state));
+  }
+
+  /** The developer dock strikes the same physical cells used by the blade. */
+  testImpact(id:string,partial:boolean) {
+    if(!import.meta.env.DEV || !this.host.town().home || !this.host.interactive()) return;
+    const t=this.host.town();
+    for(const b of t.buildings) {
+      if(!b.lotId?.startsWith('vp.') || (id!=='*' && b.lotId!==id)) continue;
+      for(const c of b.cells) {
+        if(c.state!=='intact' && c.state!=='cracked') continue;
+        const force=(c.cladding?.hp??0)+(partial?c.maxHp*.6:c.maxHp*3);
+        applyCellDamage(b,c,force,.25,-1,this.host.particles,[]);
+        if(partial) break;
+      }
+    }
+    surveyDamage(t,this.host.options().renewal);
+  }
+
+  destroy() {
+    flushRenewal();
+    this.guide.button.remove();
+    this.guide.map.remove();
+    this.lamps.destroy();
+    if(this.reading) dismissPorvenir();
+  }
 
   reset(): void {
+    this.guide.button.hidden=true;
+    this.lamps.reset();
+    const state=this.host.town().home && this.host.interactive() && this.host.options().renewal;
+    if(state && state.ceremony) showKey(state);
+    if(this.guide.map.open) this.guide.map.close();
     Object.assign(this.latch, { apron: false, reset: false, lowboy: false });
   }
 
@@ -44,6 +134,10 @@ export class HomeYardController {
     const home = this.host.town().home;
     if (!home) return;
     const d = this.host.dozer(), speed = dozerSpeed(d);
+    const town=this.host.town();
+    surveyDamage(town,this.host.interactive() ? this.host.options().renewal : undefined);
+    advanceTraffic(town,d,1/60);
+    if(!workInProgress(town)) this.band.step(this.host.audio,d,this.host.options().event ?? '',this.guide.music);
     const at = (z: HomeZone) => d.x >= z.x && d.x <= z.x + z.w && d.y >= z.y && d.y <= z.y + z.d;
     const interactive = this.host.interactive();
     if (!at(home.apron)) this.latch.apron = false;
@@ -69,6 +163,12 @@ export class HomeYardController {
 
   /** Roll out onto the apron's exit facing the yard, with whatever was just bought installed. */
   closeShop(): void {
+    if(this.reading) { dismissPorvenir(); return; }
+    if(this.guide.map.open) {
+      this.guide.map.close();
+      this.host.leaveShop(undefined);
+      return;
+    }
     this.shop?.hide();
     this.host.leaveShop(this.host.town().home?.exit);
   }
@@ -88,7 +188,20 @@ export class HomeYardController {
     const near = (z: HomeZone) => Math.hypot(d.x - (z.x + z.w / 2), d.y - (z.y + z.d / 2));
     if (near(home.apron) < 9) return 'Stop on the yellow apron to open the Heavy Shop.';
     if (near(home.lowboy) < 9) return 'Halt on the orange lowboy ramp to dispatch to a county.';
+    const visit=this.host.options().visit;
+    if(visit) {
+      const state=this.host.options().renewal;
+      const n=state?.pending ? Object.keys(state.pending).length : 0;
+      if(n) return n+' work order'+(n===1?'':'s')+' · J for public works, restoration or dispatch.';
+      if (Math.hypot(d.x-38,d.y-13)<10 || near(home.trophy)<8) return 'J · Browse your collection or read the bulletin board.';
+      if (d.y<0) return 'Zona Industrial · Rafa keeps every part. Even the ones that came in two bags.';
+      if (d.x>175 && d.y<82) return 'Jacaranda · The lawn on the corner has its own water bill.';
+      if (d.x<0 || d.y>148) return 'Paseo del Agua · Follow the orchard back to the yard.';
+      if (d.y>75) return d.x<43 ? 'Los Bandidos · Municipal softball. Receipts required.' :
+        d.x<120 ? 'El Centro · Kiosco, municipal offices and the afternoon paper.' : 'Bulevar del Sol · Breakfast served until the second breakfast.';
+      if (visit.delivery && d.y<30) return 'New arrival · '+visit.delivery+' · See the museum east of the shop.';
+    }
     if (home.lanes.some(z => d.y >= z.y - 2)) return 'Proving ground: free test wrecks, no pay. Blue pad or T rebuilds the range.';
-    return 'Yellow apron: Heavy Shop · Orange ramp: dispatch · Blue pad: reset range.';
+    return 'Shop on yellow · Dispatch on orange · Follow the west gate into town.';
   }
 }

@@ -59,6 +59,7 @@ export interface HomeZone { x: number; y: number; w: number; d: number }
 
 /** Home Yard trigger zones, built by `src/world/homeYard.ts`. */
 export interface HomeYardLayout {
+  daylight?: import('../render/lighting').Daylight;
   apron: HomeZone;
   reset: HomeZone;
   lowboy: HomeZone;

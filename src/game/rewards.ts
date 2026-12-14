@@ -1,3 +1,5 @@
+import { resetRenewal } from './renewal';
+import { townLedger } from './porvenirProgress';
 import type { ArcadeRun } from './arcade';
 import type { CampaignCounty } from './campaignRun';
 import { combine, records, TROPHIES, type Trophy } from './recordBook';
@@ -21,6 +23,8 @@ export interface RunReport {
 
 export function clearRewards(): void {
   records.reset();
+  townLedger.reset();
+  resetRenewal();
 }
 
 let cachedBonus: { book: typeof records.data; seconds: number } | undefined;

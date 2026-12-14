@@ -17,6 +17,16 @@ export function recentPlaces(): Destination[] {
 
 const fold = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f'’ʻ]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** A shortcut in the index, kept outside the numbered stop list and its completion totals. */
+export function matchesHome(input: string): boolean {
+  const query = fold(input);
+  return query === 'mx' || (query.length >= 3 && [
+    'mexico', 'home', 'home yard', 'home sweet home', 'hometown', 'villa porvenir',
+    'villa porvenir mexico', 'porvenir', 'casa', 'garage', 'heavy shop', 'yard',
+  ].some(name => name.startsWith(query)));
+}
+
 let index: { place: Destination; names: string[]; region: string; code: string; text: string }[] | undefined;
 
 export function searchPlaces(input: string): Destination[] {

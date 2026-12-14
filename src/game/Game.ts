@@ -325,7 +325,26 @@ class Game {
       reset: (kind) => this.reset(kind),
     }, window.location.search);
     this.attachDebugBridge();
-    if (import.meta.env.DEV && params.has('lab')) {
+    if (import.meta.env.DEV && params.get('lab') === 'villa' && this.rules.home) {
+      const { mountVillaLab } = await import('../debug/villaLab');
+      mountVillaLab(params, {
+        jump: (x,y,heading,zoom) => { this.lookAtWorld(x,y,heading,zoom); this.applyLoadout(); },
+        overview: () => this.lookAtTown(),
+        visit: this.rules.homeYard?.visit,
+        town: () => this.town,
+        state: () => this.rules.homeYard?.renewal ?? { lots:{}, level:1, key:false },
+        restore: () => this.homeYard?.restore(),
+        returnHome: () => this.goHome(),
+        demolish: (id,partial) => this.homeYard?.testImpact(id,partial),
+        reloadState: state => this.homeYard?.fixture(state),
+        open: section => this.homeYard?.read(section),
+        sample: () => ({x:this.dozer.x,y:this.dozer.y,heading:this.dozer.heading,mode:this.mode,elapsed:this.elapsed,
+          home:!!this.town.home, wallet:this.career.profile.walletBalance, escrow:this.escrow, stage:this.rules.homeYard?.stage}),
+        advance: frames => {
+          for (let i=0; i<frames && this.mode === 'play'; i++) this.step(SIM_DT);
+        },
+      });
+    } else if (import.meta.env.DEV && params.has('lab')) {
       const { mountLab } = await import('../debug/countyLab');
       mountLab(() => ({
         seed: this.rules.seed, mode: this.mode, elapsed: this.elapsed, remaining: this.timeLeft,
@@ -432,6 +451,7 @@ class Game {
   }
 
   reset(kind: "same" | "new" = "same", replay = false): void {
+    this.homeBase?.flushRenewal();
     this.meter?.stopOnReset();
     this.settleOpenRun("bailout");
     this.stopPlaythrough();
@@ -527,7 +547,9 @@ class Game {
     }
     const homeBase = this.homeBase;
     if (this.rules.home && !homeBase) throw new Error("Home Yard built before its chunk loaded");
-    if (this.rules.home) this.rules.homeYard ??= this.liveHomeOptions();
+    if (this.rules.home) this.rules.homeYard ??= this.replayRun
+      ? {yardTier:0,countiesCleared:0,lifetimeEarned:0}
+      : this.liveHomeOptions();
     this.town = this.rules.home && homeBase ? createTown({ seed: this.rules.seed, populate: town => homeBase.populateHomeYard(town, this.homeOptions()) }) : createTown({
       towerTest: this.rules.towerTest,
       district: this.rules.district,
@@ -828,9 +850,9 @@ class Game {
     return this.rules.homeYard ?? this.liveHomeOptions();
   }
 
-  private liveHomeOptions(): HomeYardLayoutInputs {
+  private liveHomeOptions(advance=false): HomeYardLayoutInputs {
     const profile = this.career.profile;
-    return { yardTier: profile.cosmetics.yardTier, countiesCleared: this.countyProgress?.totalCleared() ?? 0, lifetimeEarned: profile.lifetimeEarnedCash, brands: [...profile.brandTrophies] };
+    return { ...this.homeBase?.arriveHome(this.labParams,advance), yardTier: profile.cosmetics.yardTier, countiesCleared: this.countyProgress?.totalCleared() ?? 0, lifetimeEarned: profile.lifetimeEarnedCash, brands: [...profile.brandTrophies] };
   }
 
   private async ensureHomeBase(): Promise<HomeBaseModule> {
@@ -841,12 +863,23 @@ class Game {
   }
 
   /** Title, results, or a bailout: bank what the run is owed and roll into the Home Yard. */
+  private enteringHome = false;
   private async goHome(): Promise<void> {
+    if (this.enteringHome) return;
+    this.enteringHome = true;
+    try {
+      await this.enterYard();
+    } finally {
+      this.enteringHome = false;
+    }
+  }
+
+  private async enterYard(): Promise<void> {
     this.releaseControls();
     this.settleOpenRun("bailout");
     await this.ensureHomeBase();
     this.campaign = null;
-    this.rules = homeYardRules(this.rules.seed, this.liveHomeOptions());
+    this.rules = homeYardRules(this.rules.seed, this.liveHomeOptions(true));
     this.reset("same");
     this.syncSessionUrl();
   }
@@ -903,12 +936,19 @@ class Game {
       town: () => this.town,
       dozer: () => this.dozer,
       career: this.career,
+      audio: this.audio,
       hudRoot: this.hudRoot,
       particles: this.particles,
       options: () => this.homeOptions(),
+      rebuild: renewal => {
+        if (!this.rules.homeYard || this.replayRun) return;
+        this.rules.homeYard.renewal=renewal;
+        this.mode='play';
+        this.reset('same');
+      },
       // The shop and dispatch change the run outside recorded input: they end a recording, and a
       // replay never opens them.
-      interactive: () => !this.playthrough.replaying,
+      interactive: () => !this.replayRun && !this.playthrough.replaying,
       enterShop: () => {
         this.stopPlaythrough();
         this.dozer.vx = 0;
@@ -1069,6 +1109,7 @@ class Game {
     if (this.mode === "play") {
       if (this.consumeKey("q")) this.queueAbility("blade");
       if (this.input.consume("Shift")) this.queueAbility("aux");
+      if (this.rules.home && this.consumeKey("j")) this.homeYard?.read();
       if (this.rules.home && this.consumeKey("t")) this.queueAbility("range");
     }
     if (this.input.consume("Escape")) this.escape();
@@ -1775,6 +1816,7 @@ class Game {
   private draw(dt: number): void {
     // The opaque atlas owns the frame. Keep HUD state fresh for departure.
     if (this.hud.root.getElementsByClassName("map-open").length) {
+      this.homeYard?.hideGuide();
       this.hud.render(this.hudState());
       return;
     }
@@ -1790,7 +1832,9 @@ class Game {
     this.renderer.camX += dock / 2;
     this.renderer.layout(this.app.renderer.width, this.app.renderer.height, shake.x, shake.y);
     this.flySpotter(this.mode === "play" ? dt : 0);
-    this.renderer.draw(this.town, this.dozer, this.particles, this.birds, dt);
+    const view = this.town.home && this.homeBase ? this.homeBase.communityView(this.town) : this.town;
+    this.renderer.draw(view, this.dozer, this.particles, this.birds, dt);
+    if (this.town.home) this.homeYard?.present(view, this.renderer, this.mode === "play" && !dock);
     this.renderer.camX -= dock / 2;
     this.yardPanel?.tick(dt);
     this.hud.render(this.hudState());
@@ -2005,6 +2049,7 @@ private authorityHud(): HudState["authority"] {
 
   destroy(): void {
     this.meter?.destroy();
+    this.homeYard?.destroy();
     this.touch?.destroy();
     this.detachInput?.();
     this.app.destroy();
