@@ -27,6 +27,7 @@ import { validateFeatureLayout, type FieldFeature } from './terrainFeatures';
 import { sceneryBudgetIssue, sceneryCounts } from './sceneryBudget';
 import { ORCHARD_TREES, PALM_GROVES } from './landforms';
 import { createTown, type Town } from './town';
+import { heightAt } from './elevation';
 
 const PLANS = COUNTY_PLANS['US-HI']!;
 const LEVELS = ['county', 'village', 'township', 'suburb', 'city-borough', 'city-downtown', 'governors-mansion'] as const;
@@ -145,6 +146,32 @@ describe.each([1, 2, 3, 4, 5, 6, 7])('Hawaiʻi county %i', index => {
     expect(town.planGimmicks!.every(state => !state.fired && state.level === 0)).toBe(true);
   });
 
+  it('fits the island survey while preserving shore, approach and flood datums', () => {
+    const t = shared(index), f = t.network.grade!;
+    expect(f).toBe(t.terrain);
+    expect(f.stone).toBeDefined();
+    expect(t.buildings.every(b => b.x >= 0 && b.y >= 0 &&
+      b.x + b.w * b.cellSize <= plan.width && b.y + b.d * b.cellSize <= plan.depth)).toBe(true);
+    expect(f.high - f.low).toBeGreaterThan(2);
+    let rise = 0, error = 0, wet = 0;
+    for (let k = f.cols + 1; k < f.height.length; k++) if (k % f.cols)
+      rise = Math.max(rise, f.height[k] - f.height[k - f.cols - 1]);
+    for (const b of t.buildings) {
+      for (const x of [b.x, b.x + b.w * b.cellSize]) for (const y of [b.y, b.y + b.d * b.cellSize])
+        error = Math.max(error, Math.abs(heightAt(f,x,y) - b.elev));
+    }
+    for (const p of t.props) error = Math.max(error, Math.abs(heightAt(f,p.x+p.w/2,p.y+p.d/2) - p.elev));
+    for (const { flood } of plan.gimmicks!) {
+      if (!flood) continue;
+      for (let y = flood.y; y <= flood.y + flood.d; y++) for (let x = flood.x; x <= flood.x + flood.w; x++)
+        wet = Math.max(wet, Math.abs(heightAt(f,x,y)));
+    }
+    expect(rise).toBeLessThan(22/14);
+    expect(error).toBeLessThan(.00001);
+    expect(wet).toBeLessThan(.00001);
+    expect(sceneryBudgetIssue(t,county.level.generation.dressingBudget)).toBeUndefined();
+  });
+
   it('builds the same county every time', () => {
     const key = (town: Town) => [...town.buildings.map(b => `${b.archetypeId}@${b.x.toFixed(2)},${b.y.toFixed(2)}`), ...town.props.map(p => `${p.assetId}@${p.x.toFixed(2)},${p.y.toFixed(2)}`)];
     expect(key(build(index))).toEqual(key(shared(index)));
@@ -244,6 +271,8 @@ describe('Kalapana', () => {
     wait(town, dozer, SIM_DT);
     expect(fissure.fired).toBe(true);
     expect(count(town, PLAN_GIMMICK.boulder)).toBe(before + 3);
+    for (const p of town.props.filter(p => p.assetId === PLAN_GIMMICK.boulder))
+      expect(p.elev).toBeCloseTo(heightAt(town.network.grade!, p.x + p.w/2, p.y + p.d/2));
     for (const [x, y] of fissure.def.boulders!) expect(aabbOverlapsRoad(town.network, x - 0.5, y - 0.5, 1, 1)).toBe(true);
     expect(hazardsOf(town).pools.length).toBeGreaterThan(fires);
     // The dozer was on top of the vent.

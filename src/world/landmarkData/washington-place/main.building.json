@@ -29,6 +29,7 @@
     {"id":"lanai-west","kind":"porch","floor":0,"gx":0,"gy":8,"side":"south","width":4},
     {"id":"lanai-centre","kind":"porch","floor":0,"gx":4,"gy":8,"side":"south","width":4},
     {"id":"lanai-east","kind":"porch","floor":0,"gx":8,"gy":8,"side":"south","width":4},
+    {"id":"garden-steps","kind":"entry-steps","floor":0,"gx":12,"gy":3,"side":"east","width":3},
     {"id":"steps","kind":"entry-steps","floor":0,"gx":5,"gy":8,"side":"south","width":3}
   ]
 }

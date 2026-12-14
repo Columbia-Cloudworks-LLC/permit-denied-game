@@ -20,13 +20,13 @@
   "roofAxis": "x",
   "sections": [
     {"id":"mill","role":"mill-floor","x":0,"y":0,"w":10,"d":7,"floor":0,"floors":1,"layout":"works.layout.json"},
-    {"id":"loft","role":"loft","x":0,"y":0,"w":10,"d":7,"floor":1,"floors":1,"layout":"shell.layout.json"}
+    {"id":"loft","role":"loft","x":0,"y":0,"w":10,"d":5,"floor":1,"floors":1,"layout":"shell.layout.json"}
   ],
   "openings": [
     {"floor":0,"side":"south","at":0.5,"kind":"loading"}
   ],
   "facadeDetails": [
     {"id":"mill-door","kind":"roll-up-door","floor":0,"gx":4,"gy":6,"side":"south","width":2},
-    {"id":"name","kind":"signboard","floor":1,"gx":3,"gy":6,"side":"south","width":4,"text":"RICE MILL","faceColor":7028526,"trimColor":4860960,"textColor":15327172}
+    {"id":"name","kind":"signboard","floor":1,"gx":3,"gy":4,"side":"south","width":4,"text":"RICE MILL","faceColor":7028526,"trimColor":4860960,"textColor":15327172}
   ]
 }
