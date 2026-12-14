@@ -388,12 +388,48 @@ function placeRuralBuildings(run: RuralPlacement, pool: Lot[], seed: number): vo
   }
 }
 
+/** Reserve fitting lots in a district, never pin houses individually or enlarge
+ * a parcel into its neighbor. The normal collision and access checks still run. */
+function localFrontages(plan: CityPlan | undefined, lots: Lot[], needed: number) {
+  const result = new Map<string, string>();
+  for (const band of plan?.frontages ?? []) {
+    const stock = band.types.map(id => archetypeById(id));
+    let used = 0;
+    for (const lot of lots) {
+      if (used >= band.limit || result.size >= needed) break;
+      const x = lot.x + lot.w / 2, y = lot.y + lot.d / 2;
+      if (x < band.x || y < band.y || x > band.x + band.w || y > band.y + band.d ||
+        result.has(lot.id) || lot.openSpaceName) continue;
+      for (let j = 0; j < stock.length; j++) {
+        const def = stock[(used + j) % stock.length], size = archetypeFootprint(def);
+        if (def.campaign?.landmarkOnly || size.w > lot.buildable.w || size.d > lot.buildable.d) continue;
+        result.set(lot.id, def.id);
+        used++;
+        break;
+      }
+    }
+  }
+  return result;
+}
+
 /** Lots left after the landmark; with composition rules, planned lots come first with their assigned buildings. */
 function planOrdinaryLots(run: RuralPlacement, pool: readonly Lot[]): { lots: Lot[]; assignedId: Map<string, string> } {
   const { campaign, kept } = run;
   const lots = pool.filter(lot => !kept.some(keptLot => keptLot.id === lot.id));
-  if (!campaign?.composition) return { lots, assignedId: new Map() };
-  const plan = planCampaignComposition(campaign, lots, run.count - run.buildings.length, ARCHETYPES, run.rng, run.regional);
+  if (!campaign) return { lots, assignedId: new Map() };
+  const needed = run.count - run.buildings.length;
+  const reserved = localFrontages(run.plan, lots, needed);
+  if (!campaign.composition) {
+    // A plan can have a working waterfront even on a level without a
+    // skyline quota. Preserve all unassigned lots in generator order.
+    if (reserved.size) lots.sort((a, b) => +reserved.has(b.id) - +reserved.has(a.id));
+    return { lots, assignedId: reserved };
+  }
+  // Still plan the full skyline quota. Local streets consume the low end of the
+  // height-sorted queue. The whole city's ordinary stock must pass composition.
+  const plan = planCampaignComposition(campaign, reserved.size ? lots.filter(l => !reserved.has(l.id)) : lots,
+    needed, ARCHETYPES, run.rng, run.regional);
+  for (const [lotId, buildingId] of reserved) plan.assignments.unshift({ lotId, buildingId });
   for (const detail of plan.issues.filter(text => !text.includes('planned'))) {
     run.issues.push({ code: 'composition-plan', detail });
   }
@@ -520,7 +556,9 @@ function planLotPool(run: RuralPlacement, plan: CityPlan, campaign: CampaignLeve
   const alloc = allocateFrontage(run.publicSegs(), b.nodes, count * 8, new Rng(seed ^ 0x51a11), run.kept, b.segments, run.surface);
   run.rejected.push(...alloc.rejected);
   const footprints = new Map(run.buildings.map(building => [building.archetypeId, { x: building.x, y: building.y, w: building.w * building.cellSize, d: building.d * building.cellSize }]));
-  const pool = alloc.lots.filter(lot => !pinned.has(lot.id) && !boxInPlanPark(plan, lot) && !boxOnPlanRail(plan, lot) && !boxOnPlanBluff(plan, lot) && !boxUnderPlanMonorail(plan, lot) && !boxOnPlanFixture(plan, lot) && !boxInLandmarkClearance(plan, footprints, lot) && lotWaterShare(run.surface, { x: lot.x, y: lot.y, w: lot.w, d: lot.d }) <= 0.08);
+  const pool = alloc.lots.filter(lot => (!plan.fitTerrain || (lot.buildable.x >= 0 && lot.buildable.y >= 0 &&
+    lot.buildable.x + lot.buildable.w <= plan.width && lot.buildable.y + lot.buildable.d <= plan.depth)) &&
+    !pinned.has(lot.id) && !boxInPlanPark(plan, lot) && !boxOnPlanRail(plan, lot) && !boxOnPlanBluff(plan, lot) && !boxUnderPlanMonorail(plan, lot) && !boxOnPlanFixture(plan, lot) && !boxInLandmarkClearance(plan, footprints, lot) && lotWaterShare(run.surface, { x: lot.x, y: lot.y, w: lot.w, d: lot.d }) <= 0.08);
   const urban = classifyUrbanGeography(campaign, pool, b.segments, b.nodes, (x, y) => planRadius(plan, x, y));
   urban.openSpaces = plan.parks.map((park, index) => ({
     id: `park${index}`, kind: "park", name: park.name, x: park.x, y: park.y, w: park.w, d: park.d, band: PLAN_HEART[campaign.id].band,
@@ -1267,13 +1305,16 @@ function assignedPicker(
   used: Map<string, number>,
   assignedId: string,
   ordinaryTarget: number,
+  local = false,
+  fallback?: ArchetypePick,
 ) {
   const assigned = archetypeById(assignedId);
   return (lot: Lot, rng: Rng, tried: ReadonlySet<string>) => {
-    if (!tried.has(assigned.id) && campaignEligible(assigned.campaign, campaign.id, { used: used.get(assigned.id) ?? 0 })) {
+    if (!tried.has(assigned.id) && (local || campaignEligible(assigned.campaign, campaign.id, { used: used.get(assigned.id) ?? 0 }))) {
       const size = archetypeFootprint(assigned);
       if (size.w + 0.08 <= lot.buildable.w && size.d + 0.08 <= lot.buildable.d) return assigned;
     }
+    if (!campaign.composition) return fallback?.(lot, rng, tried);
     const fallbacks = sameBandCandidates(assigned, campaign, ARCHETYPES, used, ordinaryTarget)
       .filter(entry => !tried.has(entry.id))
       .sort((a, b) => {
@@ -1301,7 +1342,8 @@ function placeCampaignLot(run: RuralPlacement, lot: Lot, assignedId: string | un
   }
   if (campaign && assignedId) growLotForAssigned(run, lot, archetypeFootprint(archetypeById(assignedId)), neighbors);
   const ordinaryTarget = campaign ? campaign.generation.buildingCount - 1 : 0;
-  const picker = campaign && assignedId ? assignedPicker(campaign, run.used, assignedId, ordinaryTarget) : run.pick;
+  const picker = campaign && assignedId ? assignedPicker(campaign, run.used, assignedId, ordinaryTarget,
+    run.plan?.frontages?.some(band => band.types.includes(assignedId)), run.pick) : run.pick;
   const building = placeBuildingInLot(lot, run.rng, run.buildings, run.publicSegs(), run.corridors, picker);
   if (!building) {
     rejected.push({ kind: "building", reason: assignedId ? `no-fit:${assignedId}` : "no-fit", points: lot.boundary });

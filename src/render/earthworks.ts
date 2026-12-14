@@ -1,4 +1,6 @@
+import { bridgeFloodBox } from "../sim/roadBridge";
 import type { Graphics } from "pixi.js";
+import { surfaceAt } from "../world/terrain";
 import { Rng } from "../game/rng";
 import { drape } from "./groundProjection";
 import { heightAt } from "../world/elevation";
@@ -36,7 +38,7 @@ export function serviceTrack(g: Graphics, path: RoadPoint[]) {
  * closes the downhill corner. Toe, stain and shadow follow local soil. */
 export function retainingWalls(g: Graphics, town: Town) {
   const f = town.network.grade!;
-  const urban = town.biome.id === "temperate-broadleaf";
+  const urban = hardscape(town);
   for (const b of town.buildings) {
     const x0 = Math.floor(b.x), y0 = Math.floor(b.y);
     const x1 = Math.ceil(b.x + b.w * b.cellSize), y1 = Math.ceil(b.y + b.d * b.cellSize);
@@ -81,12 +83,20 @@ export function retainingWalls(g: Graphics, town: Town) {
   }
 }
 
+function hardscape(town: Town) {
+  return town.pavedWalks ?? town.biome.id === "temperate-broadleaf";
+}
+
 /** Form the hard shoulder in deep blocks. Keep the driveway finish and crossings above it. */
 export function footways(g: Graphics, town: Town) {
-  if (town.biome.id !== "temperate-broadleaf") return;
+  if (!hardscape(town)) return;
+  const cuts = town.roadBridges?.map(span => bridgeFloodBox(span));
   for (const s of town.network.segments) {
     if (s.roadClass === "driveway" || s.layer) continue;
     const a = s.points[0], b = s.points.at(-1)!;
+    if (cuts?.some(r => Math.max(a.x,b.x) >= r.x && Math.min(a.x,b.x) <= r.x+r.w &&
+      Math.max(a.y,b.y) >= r.y && Math.min(a.y,b.y) <= r.y+r.d)) continue;
+    if (town.authoredRelief && s.points.some(p => surfaceAt(town.surface!, p.x, p.y) === "water")) continue;
     const heading = Math.atan2(b.y - a.y, b.x - a.x), length = Math.hypot(b.x - a.x, b.y - a.y);
     const c = Math.cos(heading), u = Math.sin(heading), count = Math.ceil(length / 1.34);
     for (const side of [-1,1]) {
@@ -103,7 +113,7 @@ export function footways(g: Graphics, town: Town) {
 }
 
 export function pedestrianCrossings(g: Graphics, town: Town) {
-  if (town.biome.id !== "temperate-broadleaf") return;
+  if (!hardscape(town)) return;
   for (const n of town.network.nodes) {
     if (n.segmentIds.length < 3 || n.segmentIds.filter(id =>
       town.network.segments.some(s => s.id === id && s.roadClass !== "driveway")).length < 3) continue;

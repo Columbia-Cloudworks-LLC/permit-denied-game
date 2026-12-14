@@ -3,6 +3,7 @@ import type { Building, Prop, WorldEvent } from '../structure/types';
 import type { Dozer } from '../vehicle/dozer';
 import { FERRY } from '../vehicle/runtime';
 import type { VehicleState } from '../vehicle/types';
+import { heightAt } from '../world/elevation';
 import { spawnAsset } from '../world/catalog';
 import type { CityDecor, CityPlanGimmick, CityPlanProp, PlanFluid } from '../world/cityPlan';
 import { roadSurfaceAt } from '../world/roads';
@@ -133,6 +134,7 @@ function dropBoulder(town: Town, x: number, y: number, particles: ParticlePool, 
   const rock = spawnAsset(PLAN_GIMMICK.boulder, 0, 0, 0, Math.floor(Math.abs(x * 7 + y * 13)));
   rock.x = x - rock.w / 2;
   rock.y = y - rock.d / 2;
+  if (town.network.grade) rock.elev = heightAt(town.network.grade, x, y);
   for (const prop of town.props) {
     if (prop.broken || prop.x > rock.x + rock.w || prop.x + prop.w < rock.x || prop.y > rock.y + rock.d || prop.y + prop.d < rock.y) continue;
     cash += destroyProp(town, prop, particles, events, x, y) + (prop.residential ? 0 : PLAN_GIMMICK.crush);

@@ -139,27 +139,34 @@ export function monorailPieces(state: MonorailState, near: (x: number, y: number
     const at = monorailPoint(line, a0, -pad);
     return line.axis === 'x' ? { x: at.x, y: at.y, w: a1 - a0, d: pad * 2 } : { x: at.x, y: at.y, w: pad * 2, d: a1 - a0 };
   };
-  for (const span of state.spans) {
+  // Pylons are seated by the town survey. Beam ends and the train follow
+  // the same chord, even if the ground dips beneath a span.
+  const base = (k: number) => state.pylons[k].elev ?? 0;
+  const rail = (k: number, at: number) => {
+    const span = state.spans[k];
+    return base(k) + (base(k + 1) - base(k)) * (at - span.from) / (span.to - span.from);
+  };
+  for (const [k, span] of state.spans.entries()) {
     if (span.phase === 'down') continue;
     const ends = monorailSpanEnds(span), count = Math.max(1, Math.ceil((span.to - span.from) / BEAM_CHUNK)), step = (span.to - span.from) / count;
     for (let i = 0; i < count; i++) {
       const a0 = span.from + i * step, a1 = a0 + step;
-      const z0 = ends.low + (ends.high - ends.low) * (i / count), z1 = ends.low + (ends.high - ends.low) * ((i + 1) / count);
+      const z0 = rail(k, a0) + ends.low + (ends.high - ends.low) * (i / count), z1 = rail(k, a1) + ends.low + (ends.high - ends.low) * ((i + 1) / count);
       const quad = corners(a0, a1, -half, half, z0, z1), far = quad[2], mid = monorailPoint(line, (a0 + a1) / 2);
       const alpha = near(mid.x, mid.y) ? 0.45 : 1;
-      pieces.push({ ...box(a0, a1, half), h: MONORAIL_BEAM.height, cmd: { depth: depthKey(far.x, far.y, Math.max(z0, z1)), run: g => slab(g, quad, MONORAIL_BEAM.depth, BEAM_CONCRETE, alpha) } });
+      pieces.push({ ...box(a0, a1, half), h: Math.max(z0, z1), cmd: { depth: depthKey(far.x, far.y, Math.max(z0, z1)), run: g => slab(g, quad, MONORAIL_BEAM.depth, BEAM_CONCRETE, alpha) } });
     }
   }
   const car = vehicleDefinition(MONORAIL.car), paint = car.paints[0], wide = car.width / 2, tall = car.height - 0.5;
   for (const riding of state.cars) {
     if (riding.phase === 'down') continue;
     const p = riding.phase === 'falling' ? Math.min(1, riding.t / MONORAIL.fall) : 0;
-    const shift = riding.side * MONORAIL.offset * p, floor = MONORAIL_BEAM.height * (1 - p * p), top = floor + tall;
+    const shift = riding.side * MONORAIL.offset * p, floor = rail(riding.span, riding.along) + MONORAIL_BEAM.height * (1 - p * p), top = floor + tall;
     const a0 = riding.along - riding.length / 2, a1 = riding.along + riding.length / 2, mid = monorailPoint(line, riding.along, shift);
     const body = corners(a0, a1, shift - wide, shift + wide, top, top), far = body[2];
     const band = corners(a0 + 0.5, a1 - 0.5, shift - wide - 0.01, shift + wide + 0.01, floor + tall * 0.78, floor + tall * 0.78);
     const alpha = near(mid.x, mid.y) ? 0.5 : 1;
-    pieces.push({ ...box(a0, a1, wide + MONORAIL.offset), h: MONORAIL_BEAM.height + tall, cmd: {
+    pieces.push({ ...box(a0, a1, wide + MONORAIL.offset), h: top, cmd: {
       depth: depthKey(far.x, far.y, top) + 1,
       run: g => {
         // The skirts hang down either side of the beam; the glazing is a dark band along the body.

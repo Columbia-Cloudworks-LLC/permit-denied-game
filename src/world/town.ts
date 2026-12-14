@@ -71,6 +71,10 @@ export interface HomeYardLayout {
 }
 
 export interface Town {
+  /** Lazy plan's fixed, ground-conforming built landscape. No destructible parts here. */
+  placeGround?: (g: import("pixi.js").Graphics, town: Town) => void;
+  authoredRelief?: boolean;
+  pavedWalks?: boolean;
   exhibit?: import("./exhibit").Exhibit;
   yard?: TestYard;
   /** Present only on the Home Yard. */
@@ -173,7 +177,11 @@ export function createTown(options: TownOptions = {}): Town {
   if (town.campaignLevel || town.district === "d30" || town.district === "d100") {
     composeNeighborhoods(town, options.regional?.regionId ?? "", options.study);
   }
-  if (town.campaignLevel) options.regional?.cityPlan?.fitTerrain?.(town);
+  const plan = options.regional?.cityPlan;
+  if (town.campaignLevel && plan?.fitTerrain) {
+    town.authoredRelief = true;
+    plan.fitTerrain(town);
+  }
   return town;
 }
 function createTownLayout(options: TownOptions = {}): Town {

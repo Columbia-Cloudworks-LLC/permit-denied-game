@@ -22,7 +22,7 @@ const FACE = ISO_Z / (ISO_W * Math.SQRT2);
  * The statue as one painter-sorted assembly, drawn after its plinth. Every part is a stack of
  * tapered rings, so the same panels serve standing, leaning and falling: only the pose changes.
  */
-export function monumentCommands(b: Building, view: DebugView): Cmd[] {
+export function monumentCommands(b: Building, view: DebugView, time = 0): Cmd[] {
   const s = b.monument!;
   if (s.phase === 'gone' || !view.walls || view.maxFloor < b.floors - 1) return [];
   const seat = monumentSeat(b);
@@ -65,7 +65,7 @@ export function monumentCommands(b: Building, view: DebugView): Cmd[] {
     }));
     panels.push({ order, depth: Math.max(...world.map(p => depthKey(p.x, p.y, p.z))), run: g => drawWorldPoly(g, world, color) });
   };
-  FIGURES[s.definition.figure](add, pose.height, s.definition.color, { definition: s.definition, still, fall: spanFall(s), standing: s.phase !== 'chain', drop: seat.z });
+  FIGURES[s.definition.figure](add, pose.height, s.definition.color, { definition: s.definition, still, fall: spanFall(s), standing: s.phase !== 'chain', drop: seat.z, time });
   // A figure's own layers first (a deck over the legs under it, features over a face), then back to front.
   panels.sort((a, c) => a.order - c.order || a.depth - c.depth);
   // One command, just past the near corner of the roof deck and its parapet, so the plinth never paints through the figure standing on it.
@@ -86,6 +86,7 @@ interface FigureScene {
   fall: ReturnType<typeof spanFall>;
   standing: boolean;
   drop: number;
+  time: number;
 }
 /** The same `add`, with every panel on one layer. */
 const layer = (add: Add, order: number): Add => (points, color) => add(points, color, order);
@@ -374,15 +375,20 @@ function sphinxFigure(add: Add, height: number, stone: number): void {
   mark(-0.045, 0.045, 0.62, 0.648, DARK);
 }
 
-const WING_FINS = 13;
+const WING_FINS = 36;
 const GLASS = 0xbcdde6;
 
 /**
  * Lakefront museum sunshade: a glass vault with a ridge running toward the viewer, and from the
- * ridge two wings of thin white fins raised to either side, longest amidships. A raked mast and
+ * ridge two wings of thin white fins raised to either side, longest toward the prow. A raked mast and
  * its stays stand at the near end.
  */
-function sunshadeWingsFigure(add: Add, height: number, white: number): void {
+function sunshadeWingsFigure(add: Add, height: number, white: number, scene?: FigureScene): void {
+  // A shortened daily cycle. The two rotating racks share a hinge along
+  // the crest. Their projected width changes with the angle, not fin length.
+  const phase = ((scene?.time ?? 0) % 52) / 52;
+  const stroke = Math.max(0, Math.min(1, (phase-.32)*6, (.72-phase)*6));
+  const angle = .85 - 1.16 * (.5 - .5 * Math.cos(Math.PI * stroke));
   const ridge = height * 0.24, half = height * 0.5, base = height * 0.13, reach = height * 1.45 * FACE;
   const vault = layer(add, 0), fins = layer(add, 1), rig = layer(add, 2);
   const foot = (side: number, front: number): Local => ({ side: side * base, front, up: 0 });
@@ -390,22 +396,34 @@ function sunshadeWingsFigure(add: Add, height: number, white: number): void {
   vault([foot(-1, -half), foot(-1, half), crest(half), crest(-half)], shade(GLASS, 0.74));
   vault([foot(1, -half), foot(1, half), crest(half), crest(-half)], shade(GLASS, 1.08));
   vault([foot(-1, half), foot(1, half), crest(half)], shade(GLASS, 0.9));
+  for (let i = 0; i < 17; i++) {
+    const front = (i/8-1)*half;
+    for (const side of [-1,1]) ribbon(fins, foot(side,front), crest(front), height*.009, white);
+  }
   for (const side of [-1, 1]) {
     const color = shade(white, side < 0 ? 0.84 : 1);
-    let last: Local | undefined;
     for (let i = 0; i < WING_FINS; i++) {
       const t = i / (WING_FINS - 1), front = (t * 2 - 1) * half * 0.94;
-      // Short at the ends of the ridge, full length in the middle: the outline of a wing.
-      const length = 0.34 + 0.66 * Math.sin(Math.PI * (0.08 + 0.84 * t));
-      const tip: Local = { side: side * reach * length, front, up: ridge + (height - ridge) * length };
-      ribbon(fins, crest(front), tip, height * 0.022, color);
-      if (last) ribbon(fins, last, tip, height * 0.012, shade(white, 0.7));
-      last = tip;
+      const length = 1 - .75 * t ** 1.21;
+      const tip: Local = {
+        side: side * reach * length * Math.cos(angle) / Math.cos(.85),
+        front: front + height*.09*length,
+        up: ridge + (height - ridge) * length * Math.sin(angle) / Math.sin(.85),
+      };
+      ribbon(fins, crest(front), tip, height * .009, i % 5 ? color : shade(color, .8));
+      if (i%4===0) {
+        const root = crest(front);
+        ribbon(fins, root, { ...tip, side:tip.side*.32, up:ridge+(tip.up-ridge)*.32 },height*.018,color);
+      }
     }
   }
-  const head: Local = { side: 0, front: half * 1.5, up: height * 0.62 };
-  ribbon(rig, { side: 0, front: half, up: 0 }, head, height * 0.03, white);
-  for (const share of [0.25, 0.55, 0.85]) ribbon(rig, head, { side: 0, front: half * (1.5 + share), up: 0 }, height * 0.008, shade(white, 0.8));
+  // The raked spar leans toward the bridge, its stays anchored on
+  // the carried gallery rather than left hanging outside the plinth.
+  const head: Local = { side: -height * .29, front: half * .63, up: height * .86 };
+  ribbon(rig, { side: 0, front: half * .58, up: 0 }, head, height * .028, white);
+  for (const share of [.18,.36,.54,.72,.90]) {
+    ribbon(rig, head, { side: -half * share, front: half * (.6-share), up: 0 }, height * .006, shade(white,.85));
+  }
 }
 
 const FAN_RIBS = 4;
@@ -681,7 +699,23 @@ function clockTowerFigure(add: Add, height: number, cream: number): void {
     panel(hands, east, proud + 0.02, -rim * 0.07, rim * 0.07, centre, centre + rim * 0.78, HAND);
     panel(hands, east, proud + 0.02, 0, rim * 0.55, centre - rim * 0.07, centre + rim * 0.07, HAND);
   }
-  block(8, half * 1.1, 0.8, 0.822, pale);
+  // Aloha Tower's observation gallery projects above the dials. Four
+  // corner spires frame the green crown, all in the same falling assembly.
+  block(8, half * 1.27, 0.8, 0.822, pale);
+  for (const east of [false, true]) {
+    const face = half * 1.28;
+    panel(layer(add, 9), east, face, -half, half, at(.803), at(.817), PANE);
+    for (let i = -3; i <= 3; i++) {
+      const x = i * half * .28;
+      panel(layer(add, 10), east, face + .01, x-.045, x+.045, at(.802), at(.818), cream);
+    }
+  }
+  for (const x of [-half,half]) for (const y of [-half,half]) {
+    const pier = (r: number): Rect => [x-r,y-r,x+r,y+r];
+    const on = layer(add, x+y <= 0 ? 9 : 11);
+    frustum(on,pier(.28),pier(.23),at(.822),at(.881),cream);
+    frustum(on,pier(.25),pier(.05),at(.881),at(.9),ROOF);
+  }
   // Cupola: a drum, a dome in three courses, a lantern, and the mast with its flag.
   const cupola = layer(add, 9), drum = half * 0.72;
   tube(cupola, { up: at(0.822), r: drum }, { up: at(0.86), r: drum }, cream, 8);

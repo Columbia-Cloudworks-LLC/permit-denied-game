@@ -1,4 +1,4 @@
-import { DOZER, FLOOR_Z } from "../game/constants";
+import { DOZER, FLOOR_Z, ISO_H, ISO_Z } from "../game/constants";
 import type { Building } from "../structure/types";
 import { depthKey, type ScreenAabb, screenBoundsOf, worldBoundsToScreen, worldToScreen } from "../world/iso";
 import type { WallSpan } from "./buildingSurfaces";
@@ -57,6 +57,19 @@ function screenCenterIn(d: OccludeDozer, x: number, y: number, w: number, h: num
   const box = worldBoundsToScreen(x, y, w, h, z, top);
   const p = worldToScreen(d.x, d.y, (d.elev ?? 0) + 0.55);
   return p.x >= box.minX - 6 && p.x <= box.maxX + 6 && p.y >= box.minY - 6 && p.y <= box.maxY + 6;
+}
+
+/** A tower southeast of an intersection can obscure the driver even when
+ * neither frontage is on their street. Intersect the projected sight line
+ * with the building envelope, using the player's pad-relative elevation. */
+export function skylineHidesDozer(d: OccludeDozer, b: Building): boolean {
+  if (b.fullyDown) return false;
+  const entry = Math.max(b.x - d.x, b.y - d.y, 0);
+  const exit = Math.min(b.x + b.w*b.cellSize - d.x, b.y + b.d*b.cellSize - d.y);
+  if (exit < entry) return false;
+  const rise = 2 * ISO_H / ISO_Z, base = (d.elev ?? 0) + .55;
+  if (base + exit * rise < 0 || base + entry * rise > b.floors * FLOOR_Z) return false;
+  return base + entry * rise <= standingHeight(b);
 }
 
 /** South and east faces are the camera-facing walls that can cover a street dozer. */

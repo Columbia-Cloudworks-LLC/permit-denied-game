@@ -1,3 +1,4 @@
+import { heightAt, seatOnTerrain } from "../world/elevation";
 import type { ParticlePool } from '../fx/particles';
 import { distToSegment } from '../game/math';
 import type { Prop, WorldEvent } from '../structure/types';
@@ -142,7 +143,7 @@ function landSpan(town: Town, dozer: Dozer, line: CityPlanMonorail, span: Monora
       material: 'concrete', layer: 'remnant', shape: 'beam', heading: heading + (i % 2 ? 0.12 : -0.1), mass: 4, seed: i,
     });
     particles.radialDust(at.x, at.y, 1.2, 6);
-    vehicleLoad(town, at.x, at.y, MONORAIL_BEAM.height, MONORAIL.strike + 0.4, 6, `beam:${span.from}`);
+    vehicleLoad(town, at.x, at.y, MONORAIL_BEAM.height + (town.network.grade ? heightAt(town.network.grade, at.x, at.y) : 0), MONORAIL.strike + 0.4, 6, `beam:${span.from}`);
   }
   for (const prop of town.props) {
     if (prop.broken || prop.assetId === MONORAIL.pylon) continue;
@@ -162,6 +163,7 @@ function landCar(town: Town, line: CityPlanMonorail, car: MonorailCar, particles
   town.visualRevision++;
   const at = monorailPoint(line, car.along, car.side * MONORAIL.offset), heading = line.axis === 'x' ? 0 : Math.PI / 2;
   const v = createVehicle(MONORAIL.car, at.x, at.y, heading, 0);
+  if (town.network.grade) seatOnTerrain(town.network.grade, v);
   v.rail = { axis: line.axis, at: line.at, from: line.pylons[0]!, to: line.pylons[line.pylons.length - 1]!, heading, derailed: true, side: car.side };
   if (line.axis === 'x') v.vy = car.side * MONORAIL.kick; else v.vx = car.side * MONORAIL.kick;
   v.omega = (Math.round(car.along) % 2 ? 1 : -1) * 0.9;

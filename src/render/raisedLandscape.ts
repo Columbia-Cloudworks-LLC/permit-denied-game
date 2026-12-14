@@ -1,3 +1,4 @@
+import { bridgeFloodBox } from "../sim/roadBridge";
 import { Container, Graphics, MeshGeometry } from "pixi.js";
 import { clamp } from "../game/math";
 import { Grade, heightAt, type Relief } from "../world/elevation";
@@ -71,14 +72,25 @@ function texturePatch(f: Relief, tile: LandscapeRect, frame: RenderFrame, base: 
         const n = noise(x * .58 + z * .12, y * .58) * .66 + noise(x * 2.6, y * 2.6) * .34;
         const cut = f.grade[index] !== Grade.Road ? Math.max(0, f.natural[index] - z) : 0;
         const rock = clamp(m * 1.14 + cut * .26 + n * .69 - .56, 0, 1);
-        if (f.dry) {
+        const bedrock = f.stone && (kind === SURFACE_ID.rock || kind === SURFACE_ID.talus);
+        if (bedrock) {
+          // The wrinkle fronts in the younger flow run across the downslope
+          // direction. Scarps show broken stone and a deeper oxidation stain.
+          const tuff = f.stone === "tuff";
+          const lava = f.stone === "pahoehoe" && kind === SURFACE_ID.talus;
+          const wrinkle = Math.sin(y * 4 + x + 2 * Math.cos(x * 1.2) + n * 3);
+          const grain = lava ? 34 * (n - .5) + 12 * wrinkle : 56 * (n - .5);
+          r = (tuff ? 121 : lava ? 54 : 72) + grain;
+          g = (tuff ? 101 : lava ? 51 : 62) + grain;
+          b = (tuff ? 76 : lava ? 54 : 57) + grain;
+        } else if (f.dry) {
           const grass = clamp((noise(x * .25, y * .27 + z * .21) + n * .7 - .73) * 3, 0, 1);
           const grit = 44 * (n - .48) + (r - 133) * .35;
           r = 201 + grit - 85 * grass;
           g = 159 + grit - 50 * grass;
           b = 95 + grit - 44 * grass;
         }
-        if (rock > 0) {
+        if (rock > 0 && !bedrock) {
           const seam = Math.sin(z * 1.9 + y * .71 + x * .42 + n * 5 + noise(x * .24, y * .29) * 2.5);
           const fracture = noise(x * 1.04 + z * .53, y * 1.46 + n * .9);
           const value = (n - .5) * 91 + seam * 8 + 32 * (fracture - .5) - (seam < -.88 && fracture < .48 ? 24 : 0);
@@ -142,8 +154,12 @@ function rim(g: Graphics, f: Relief, tile: LandscapeRect) {
 
 export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
   const { surface, town, condition, tone } = frame;
-  const scale = Math.min(7, Math.floor(2048 / Math.max(surface.cols, surface.rows)));
-  const materials = landscapeMaterials(surface, condition, town.look, tone, town.ground);
+  // In a built-up district the hardscape is drawn over this texture.
+  // Limit the per-pixel slope and material samples behind it. Keep the
+  // original lattice and full detail on exposed rock and open countryside.
+  const density = town.authoredRelief && !f.stone && town.buildings.length >= 40 ? 5 : 7;
+  const scale = Math.min(density, Math.floor(2048 / Math.max(surface.cols, surface.rows)));
+  let materials = landscapeMaterials(surface, condition, town.look, tone, town.ground);
   type Tile = Relief["tiles"][number];
   const bounds = (t: Tile) => worldBoundsToScreen(t.x - 3, t.y - 3, t.w + 6, t.d + 6, Math.min(0, t.low), t.high + 3);
 
@@ -170,11 +186,15 @@ export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
     () => layer.addChild(new Graphics()));
   const glints = landscapeGlints(layer);
   const marks = groups.map(ground => ({ ground, glints }));
-  const paintMarks = () => paintLandscapeMarks(surface, materials.depth, condition, town.look, tone, false, 1,
+  const paintMarks = () => paintLandscapeMarks(surface, materials.depth, condition, town.look, tone,
+    !!town.authoredRelief, town.authoredRelief ? Math.min(1, 24000 / surface.surface.length) : 1,
     (x, y) => marks[Math.floor(((y - surface.oy) * surface.cols + x - surface.ox) / cellsPerBatch)],
     (x, y) => heightAt(f, x, y));
   paintMarks();
-  let revision = f.revision;
+  let revision = f.revision, bridgeRevision = surface.bridgeRevision;
+  const crossings = town.roadBridges?.map(b => bridgeFloodBox(b)) ?? [];
+  const nearCrossing = (tile: Tile) => crossings.some(b =>
+    tile.x <= b.x+b.w+7 && tile.y <= b.y+b.d+7 && tile.x+tile.w >= b.x-7 && tile.y+tile.d >= b.y-7);
   // 20 extra 114 × 114 RGBA patches cost less than 1 MiB of source
   // pixels at maximum density. The mesh and decoration are additional.
   let views = 0, reserveLeft = 20, previousZoom = 0, pullingBack = 0;
@@ -238,9 +258,17 @@ export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
     },
     update() {
       let bytes = 0, chunks = 0;
-      if (revision !== f.revision) {
+      // Bridge landing changes depth and wet edges without moving the
+      // surveyed mesh. Refresh only resident tiles in the sampling halo.
+      const flooded = bridgeRevision !== surface.bridgeRevision;
+      if (flooded) {
+        materials = landscapeMaterials(surface, condition, town.look, tone, town.ground);
+        bridgeRevision = surface.bridgeRevision;
+      }
+      if (flooded || revision !== f.revision) {
         for (const slot of slots) {
-          if (slot.revision === slot.tile.revision) continue;
+          if (slot.revision === slot.tile.revision &&
+            !(flooded && slot.group.children.length && nearCrossing(slot.tile))) continue;
           slot.revision = slot.tile.revision;
           slot.box = bounds(slot.tile);
           for (const child of slot.group.removeChildren()) child.destroy({ children: true, context: true });
