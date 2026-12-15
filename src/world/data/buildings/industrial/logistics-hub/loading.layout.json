@@ -12,11 +12,61 @@
       "finish": "concrete",
       "contents": [
         {
-          "id": "freight",
+          "id": "freight-0",
           "kind": "pallet",
-          "x": 0.15,
-          "y": 0.25,
-          "w": 0.08,
+          "x": 0.0542,
+          "y": 0.38,
+          "w": 0.062,
+          "d": 0.35,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "freight-1",
+          "kind": "pallet",
+          "x": 0.2208,
+          "y": 0.2,
+          "w": 0.062,
+          "d": 0.35,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "freight-2",
+          "kind": "pallet",
+          "x": 0.3875,
+          "y": 0.38,
+          "w": 0.062,
+          "d": 0.35,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "freight-3",
+          "kind": "pallet",
+          "x": 0.5542,
+          "y": 0.2,
+          "w": 0.062,
+          "d": 0.35,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "freight-4",
+          "kind": "pallet",
+          "x": 0.7208,
+          "y": 0.38,
+          "w": 0.062,
+          "d": 0.35,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "freight-5",
+          "kind": "pallet",
+          "x": 0.8875,
+          "y": 0.2,
+          "w": 0.062,
           "d": 0.35,
           "h": 1,
           "rotation": 0

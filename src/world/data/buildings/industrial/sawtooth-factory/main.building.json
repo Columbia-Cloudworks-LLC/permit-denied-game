@@ -54,20 +54,20 @@
     {
       "floor": 0,
       "side": "south",
-      "at": 0.2,
-      "kind": "loading"
-    },
-    {
-      "floor": 0,
-      "side": "south",
-      "at": 0.65,
-      "kind": "loading"
-    },
-    {
-      "floor": 0,
-      "side": "south",
       "at": 0.9,
       "kind": "door"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.17857,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.67857,
+      "kind": "loading"
     }
   ],
   "campaign": {
@@ -77,5 +77,40 @@
     "urbanBands": [
       "service-industrial"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "dock-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 1,
+      "gy": 11,
+      "side": "south",
+      "width": 3,
+      "text": "01",
+      "faceColor": 10438694
+    },
+    {
+      "id": "dock-2",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 8,
+      "gy": 11,
+      "side": "south",
+      "width": 3,
+      "text": "02",
+      "faceColor": 10438694
+    },
+    {
+      "id": "company",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 5,
+      "gy": 11,
+      "side": "south",
+      "width": 3,
+      "text": "FOUNDRY",
+      "faceColor": 10438694
+    }
+  ]
 }

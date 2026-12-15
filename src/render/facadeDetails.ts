@@ -1,3 +1,4 @@
+import { freightDoor } from "./industrial";
 import type { Graphics } from 'pixi.js';
 import { FLOOR_Z } from '../game/constants';
 import { facadeDetailPose, onRoof, roofDetailPoint, type FacadeDetailDef } from '../structure/facadeDetails';
@@ -123,7 +124,17 @@ function drawDormer({ pen }: DetailPaint): void {
   pen.world([point(center,peak,back-.06),point(right+.08,eave,back-.06),point(right+.08,eave,front+.12),point(center,peak,front+.12)],0x503d33);
 }
 
-function drawRoofDuct({ pen }: DetailPaint): void {
+function drawRoofDuct({ pen, b }: DetailPaint): void {
+  if (b.archetypeId === "textile-mill") {
+    pen.box(.02,.02,0,1.1,1.1,.32,0x383534);
+    for(let i=0;i<7;i++) {
+      const inset=.08+i*.035, w=1.14-2*inset;
+      pen.box(inset,inset,.32+i*.65,w,w,.65,i===5 ? 0xf6deb9 : 0x9f462d);
+    }
+    pen.box(.19,.19,4.87,.76,.76,.17,0x3c3937);
+    pen.box(.26,.26,5.04,.62,.62,.01,0x151c22);
+    return;
+  }
   const { w } = pen;
   pen.box(.08,.08,.01,w-.16,.75,.12,0x697b79);
   pen.box(w*.32,.23,.13,w*.36,.42,.85,0xa8b4ad);
@@ -189,6 +200,8 @@ function serviceDoor(p: DetailPen, color: number, number: string, damaged: boole
 }
 
 function drawRollUpDoor({ pen, pose, d }: DetailPaint): void {
+  if (d.id.startsWith("dock-") && d.text && d.faceColor !== undefined)
+    return freightDoor(pen,d.faceColor,d.text,pose.damaged);
   if (d.text && d.faceColor !== undefined) return serviceDoor(pen, d.faceColor, d.text, pose.damaged);
   const { w } = pen;
   pen.rect(.03,.03,w-.06,FLOOR_Z*.84,0x424a46);

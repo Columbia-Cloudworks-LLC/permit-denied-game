@@ -59,6 +59,14 @@ describe("production key dictionary", () => {
     assert.equal(expandKeys(packed), text);
   });
 
+  it("preserves adjacent numeric codes and unrecognized content", () => {
+    const text = '{"side":"south","kind":"roll-up-door","faceColor":4321,"other":"southwest"}';
+    const packed = packKeys(text);
+    assert.ok(packed.includes("~1") && packed.includes("~8"));
+    assert.equal(expandKeys(packed), text);
+    assert.equal(packKeys('{"id":"~1"}'), '{"id":"~1"}');
+  });
+
   it("never mistakes literal codes for keys", () => {
     const literal = '{"id":"~A","contents":[]}';
     assert.equal(packKeys(literal), literal);

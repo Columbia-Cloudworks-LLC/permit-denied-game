@@ -371,6 +371,9 @@ export function carDrop(b: Building, f: InteriorFixture): number {
 export function fixtureSupported(building: Building, fixture: InteriorFixture): boolean {
   const index = floorIndex(building);
   if (fixture.landingSupport && !fixture.landingSupport.some(s => index.at(s.floor,s.gx,s.gy)?.state === 'intact')) return false;
+  // An upstairs loom spans several cells. A sliver at one end cannot hold it up.
+  if (building.archetypeId === "textile-mill" && fixture.kind === "machine" && fixture.floor > 0)
+    return fixture.support.every(s => index.at(fixture.floor, s.gx, s.gy)?.state === "intact");
   if (building.openDecks && fixture.kind !== "vehicle-ramp")
     return fixture.support.every(s => index.at(fixture.floor, s.gx, s.gy)?.state === "intact");
   return fixture.support.some(s => index.at(fixture.floor, s.gx, s.gy)?.state === 'intact');

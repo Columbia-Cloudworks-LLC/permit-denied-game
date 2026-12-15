@@ -54,6 +54,30 @@
       "side": "south",
       "at": 0.5,
       "kind": "door"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.08333,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.30556,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.69444,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.91667,
+      "kind": "loading"
     }
   ],
   "campaign": {
@@ -63,5 +87,62 @@
     "urbanBands": [
       "service-industrial"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "dock-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 0,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "01",
+      "faceColor": 11748896
+    },
+    {
+      "id": "dock-2",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 4,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "02",
+      "faceColor": 11748896
+    },
+    {
+      "id": "dock-3",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 11,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "03",
+      "faceColor": 11748896
+    },
+    {
+      "id": "dock-4",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 15,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "04",
+      "faceColor": 11748896
+    },
+    {
+      "id": "company",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 8,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "FREIGHT",
+      "faceColor": 11748896
+    }
+  ]
 }

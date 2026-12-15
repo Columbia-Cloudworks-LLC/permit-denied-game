@@ -1,3 +1,4 @@
+import { dockColor, industrialRoof } from "./industrial";
 import { serviceColor, serviceRoof } from "./serviceBays";
 import { daylight } from "./lighting";
 import { cast, clipToDeck, sweep, type Rect } from "./shadowGeometry";
@@ -64,7 +65,7 @@ function parapetTone(b: Building): ParapetTone {
   }
   const skin = b.construction.skin === "glass" ? "concrete" : b.construction.skin;
   const body = cellColors(skin, false);
-  const color = serviceColor(b.archetypeId);
+  const color = serviceColor(b.archetypeId) ?? dockColor(b);
   if (color) return { body: { top: color, left: shade(color,.76), right: color }, coping: 0xffefcd };
   const coping = skin === "brick"
     ? (mixSeed(rooftopSeed(b)) & 3) === 0 ? PAL.copingBrick : PAL.copingStone
@@ -273,6 +274,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   }
   drawBreachSeams(g, b, deck, alpha);
   if (gear) drawPlantShadows(g, b, deck, alpha, detail);
+  if (gear && !snow && dockColor(b)) industrialRoof(g,b,deck,alpha);
   if (!hasParapet(b)) return;
   if (!snow && detail && (finish === "bur" || finish === "epdm")) drawPerimeterTrim(g, b, deck, finish, alpha);
   drawParapetShadow(g, b, deck, alpha);

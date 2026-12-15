@@ -72,6 +72,70 @@
       "side": "south",
       "at": 0.5,
       "kind": "door"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.125,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.45833,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.875,
+      "kind": "loading"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "dock-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 0,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "01",
+      "faceColor": 2522776
+    },
+    {
+      "id": "dock-2",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 4,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "02",
+      "faceColor": 2522776
+    },
+    {
+      "id": "dock-3",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 9,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "03",
+      "faceColor": 2522776
+    },
+    {
+      "id": "company",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 7,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "COLD",
+      "faceColor": 2522776
     }
   ]
 }

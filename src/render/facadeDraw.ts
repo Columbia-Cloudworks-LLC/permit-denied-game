@@ -1,3 +1,4 @@
+import { dockColor, dockPiers } from "./industrial";
 import { serviceColor } from "./serviceBays";
 import { Graphics } from "pixi.js";
 import { FLOOR_Z } from "../game/constants";
@@ -23,7 +24,7 @@ const STORY_H = FLOOR_Z;
  */
 export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false, roofs = true): void {
   paintWall(g, b, span, alpha, detail, roofs);
-  const stripe = serviceColor(b.archetypeId);
+  const stripe = serviceColor(b.archetypeId) ?? dockColor(b);
   if (stripe && span.visual !== "broken-edge") {
     const cs=b.cellSize, south=span.dir==="south", z=span.floor*FLOOR_Z;
     const band=(lo:number,hi:number,c:number)=>drawFaceWindow(g,
@@ -32,6 +33,8 @@ export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: nu
     band(.83,.97,stripe);
     band(.81,.83,0xffe6b1);
     band(0,.11,0x3d484d);
+    if (detail && !south && !span.floor && span.gx0===b.w-1 && dockColor(b))
+      dockPiers(g,b,span.gy0,span.gy1,alpha);
   }
   if (span.visual === "intact") b.placeWall?.(g, b, span, alpha, detail);
 }

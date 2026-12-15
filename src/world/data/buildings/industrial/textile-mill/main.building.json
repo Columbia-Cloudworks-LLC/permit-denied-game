@@ -54,6 +54,12 @@
       "side": "south",
       "at": 0.5,
       "kind": "door"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.17857,
+      "kind": "loading"
     }
   ],
   "campaign": {
@@ -63,5 +69,74 @@
     "urbanBands": [
       "service-industrial"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "dock-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 1,
+      "gy": 6,
+      "side": "south",
+      "width": 3,
+      "text": "01",
+      "faceColor": 9715241
+    },
+    {
+      "id": "company",
+      "kind": "rooftop-sign",
+      "floor": 3,
+      "gx": 5,
+      "gy": 6,
+      "side": "south",
+      "width": 3,
+      "text": "TEXTILES",
+      "faceColor": 9715241
+    },
+    {
+      "id": "stair-1",
+      "kind": "fire-escape",
+      "floor": 1,
+      "gx": 13,
+      "gy": 3,
+      "side": "east",
+      "width": 2
+    },
+    {
+      "id": "stair-2",
+      "kind": "fire-escape",
+      "floor": 2,
+      "gx": 13,
+      "gy": 3,
+      "side": "east",
+      "width": 2
+    },
+    {
+      "id": "stair-3",
+      "kind": "fire-escape",
+      "floor": 3,
+      "gx": 13,
+      "gy": 3,
+      "side": "east",
+      "width": 2
+    },
+    {
+      "id": "exhaust-1",
+      "kind": "roof-duct",
+      "floor": 3,
+      "gx": 1,
+      "gy": 6,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "exhaust-3",
+      "kind": "roof-duct",
+      "floor": 3,
+      "gx": 3,
+      "gy": 6,
+      "side": "south",
+      "width": 1
+    }
+  ]
 }
