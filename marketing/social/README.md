@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Structural Integrity | [Village Hall](structural-integrity/hall.mp4) | [Corner breach](structural-integrity/hall-gameplay.mp4) |
 | El Bulldozer | [Sombrero and mustache](heavy-metal/sombrero.mp4) | [Street approach](heavy-metal/sombrero-gameplay.mp4) |
 | Spruce Moose | [Flyover, parachute drop and rooftop pickup](overtime/moose.mp4) | [Recovery flight](overtime/moose-gameplay.mp4) |
 | Overtime | [SCRAP and the grain avalanche](overtime/scrap.mp4) | [Clay City fireworks](overtime/scrap-gameplay.mp4) |

@@ -1,3 +1,4 @@
+import { bearsCell, carried, checkCapacity } from "./bearing";
 import { SIGNATURE_BONUS } from "../world/regionalPlacement";
 import { automaticCore, DETAILED_FLOORS, initializeCore, stepCoreCollapse, type CoreImpact } from './coreCollapse';
 import { initializeElevatedTank, stepElevatedTank } from './elevatedTank';
@@ -606,10 +607,11 @@ const SPAN_DIRS = [
 function markSupported(building: Building, supported: boolean[]): void {
   const { w, d, floors } = building;
   supported.fill(false);
+  checkCapacity(building);
   for (let floor = 0; floor < floors; floor++) {
     const dist = new Array<number>(w * d).fill(99);
     const queue: number[] = [];
-    seedBearingCells(building, floor, dist, queue);
+    seedBearingCells(building, floor, dist, queue, supported);
     spreadAlongBeams(building, floor, dist, queue);
     for (let i = 0; i < w * d; i++) {
       if (dist[i]! < 99) supported[floor * w * d + i] = true;
@@ -617,20 +619,13 @@ function markSupported(building: Building, supported: boolean[]): void {
   }
 }
 
-/** The floor below (or a section's transfer line) carries this cell. */
-function restsOnFloorBelow(building: Building, cell: Cell): boolean {
-  if (cell.floor === 0) return true;
-  const below = building.grid[cell.floor - 1]!;
-  return cellPresent(below[cell.gx]![cell.gy]!) || !!cell.transferSupport?.some(s => cellPresent(below[s.gx]![s.gy]!));
-}
-
 /** Every present cell resting on the floor below starts at beam distance 0. */
-function seedBearingCells(building: Building, floor: number, dist: number[], queue: number[]): void {
+function seedBearingCells(building: Building, floor: number, dist: number[], queue: number[], supported: boolean[]): void {
   const { w, d } = building;
   for (let gx = 0; gx < w; gx++) {
     for (let gy = 0; gy < d; gy++) {
       const cell = building.grid[floor]![gx]![gy]!;
-      if (!cellPresent(cell) || !restsOnFloorBelow(building, cell)) continue;
+      if (!cellPresent(cell) || !bearsCell(building, cell, supported)) continue;
       const i = gx * d + gy;
       dist[i] = 0;
       queue.push(i);
@@ -808,7 +803,7 @@ function stepBuildingStructure(
   markSupported(building, scratch);
   for (const cell of building.cells) stepCell(building, cell, dt, scratch, particles, events, result);
 
-  stepFloorTiles(building, dt, result);
+  stepFloorTiles(building, dt, result, scratch);
   stepRoofs(building, dt, particles, events, roofSpawns);
   if (building.rooftop.length) stepRooftop(building, dt, particles, events, result, DEAD_LOAD_DAMAGE);
   const interiors = stepInteriors(building, particles, events);
@@ -904,6 +899,9 @@ function stepUnsupportedCell(building: Building, cell: Cell, dt: number, particl
   cell.sag = Math.min(1, cell.unsupportedTime / 0.32);
   if (cell.unsupportedTime > 0.22 && cell.state === "intact") {
     cell.state = "cracked";
+    const at = cellCenter(building, cell);
+    particles.burst(debrisKind(cell.material), at.x, at.y, at.z, .35);
+    events.push({ kind: "snap", ...at, mag: .55, material: cell.material, yardCue: cell.material });
   }
   if (cell.unsupportedTime > 0.38) {
     result.cash += applyCellDamage(building, cell, 26 * dt, cell.lastHitNx, cell.lastHitNy, particles, events);
@@ -927,23 +925,28 @@ function buildingStillUnsettled(building: Building): boolean {
   if (building.silos?.some(s=>s.phase==='falling')) return true;
   if (building.monument && ['warning','falling','chain'].includes(building.monument.phase)) return true;
   if (building.fullyDown) return false;
-  if (building.floorTiles.some(t => t.state === "falling")) return true;
+  if (building.floorTiles.some(t => t.state === "falling" || t.strain)) return true;
   return anyCellUnsettled(building);
 }
 
 /** Ground slabs persist. Upper slabs fall only when their authored bearing line is lost. */
-function stepFloorTiles(building: Building, dt: number, result: StructureStepResult): void {
+function stepFloorTiles(building: Building, dt: number, result: StructureStepResult, grounded: boolean[]): void {
   for (const tile of building.floorTiles) {
     if (tile.void || tile.floor === 0 || tile.state === "gone") continue;
-    const supported = tile.support.some(s => {
-      const cell = building.grid[tile.floor - 1]?.[s.gx]?.[s.gy];
-      return cell && cellPresent(cell);
-    });
-    if (tile.state === "intact" && supported) continue;
+    if (tile.state === "intact") {
+      if (carried(building, tile, tile.floor, tile.support, grounded)) {
+        tile.strain = 0;
+        continue;
+      }
+      // Stagger the break across a bay. Until release the tile still carries contents.
+      tile.strain = (tile.strain ?? 0) + dt;
+      if (tile.strain < .14 + .025 * ((tile.gx + 2 * tile.gy) % 5)) continue;
+      tile.strain = 0;
+      building.collisionDirty = true;
+    }
     tile.state = "falling";
     tile.fallT += dt / .55;
     building.structureDirty = true;
-    building.collisionDirty = true;
     if (tile.fallT < 1) continue;
     tile.state = "gone";
     result.rubbleSpawns.push({

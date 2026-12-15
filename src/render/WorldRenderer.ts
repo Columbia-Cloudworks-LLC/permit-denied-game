@@ -29,7 +29,7 @@ import { paintLandscape } from "./liveTerrain";
 import { distanceInside } from "../world/survey";
 import { bladeClearance } from "../vehicle/dozer";
 import { GroundDetails } from "./groundDetails";
-import { FLOOR_Z, ISO_Z } from "../game/constants";
+import { FLOOR_Z, ISO_H, ISO_Z } from "../game/constants";
 import { depthKey, screenAabbVisible, worldBoundsToScreen, worldToScreen } from "../world/iso";
 import type { ParticlePool } from "../fx/particles";
 import { displacedRoofVerts } from "../structure/roof";
@@ -63,7 +63,7 @@ import { bridgePieces, canopyBayCommand, canopyBays, ferryWaterCommands, floodCo
 import { MOONLIGHT, moonlightLit, monumentSeat, monumentSweep } from '../structure/monument';
 import { siloCommands } from './silos';
 import { clearNhoodOverlay, drawNhoodOverlay } from "./nhoodOverlay";
-import { buildingHidesDozer, skylineHidesDozer, objectOcclusionFade, pieceHidesDozer, VisibilityFades, wallSpanFadeRuns } from "./occlusion";
+import { buildingHidesDozer, skylineHidesDozer, cutawayFade, objectOcclusionFade, pieceHidesDozer, VisibilityFades, wallSpanFadeRuns } from "./occlusion";
 import {
   buildingAnimating,
   buildingIsLive,
@@ -696,7 +696,11 @@ export class WorldRenderer {
         ...local, x: d.x + Math.cos(d.heading)*2, y: d.y + Math.sin(d.heading)*2,
       }, b);
       if (blocked) frame.occluded = true;
-      const opacity = this.fades.sample('sky:' + b.id, blocked ? .085 : 1, frame.dt);
+      // Inside the footprint the per-piece cutaway owns visibility. A
+      // second tower fade here would erase the floor and surviving supports.
+      const inside = d.x >= b.x - .6 && d.x <= b.x + b.w * b.cellSize + .6 &&
+        d.y >= b.y - .6 && d.y <= b.y + b.d * b.cellSize + .6;
+      const opacity = this.fades.sample('sky:' + b.id, blocked && !inside ? .085 : 1, frame.dt);
       if (opacity === 1) continue;
       // One chunk belongs to one building. Keep the original command identities
       // until coalescing so a fade never splits or retessellates a retained run.
@@ -817,7 +821,7 @@ export class WorldRenderer {
       ...plan, frame, b, bw, bd, fades,
       fadeBox: (key, x, y, w, d, z, top) => {
         if (!live) return 1;
-        const alpha = fades.sample(key, objectOcclusionFade(dozer, x, y, w, d, z, top));
+        const alpha = fades.sample(key, cutawayFade(dozer, b, x, y, w, d, z, top));
         if (alpha < .6 || pieceHidesDozer(dozer, x, y, w, d, z, top)) frame.occluded = true;
         return alpha;
       },
@@ -878,7 +882,7 @@ export class WorldRenderer {
    * The camera only culls, so whole pixels are enough while follow easing creeps in.
    */
   private nearBuildingKey(dozer: Dozer, buildKey: string): string {
-    return [buildKey, dozer.x.toFixed(2), dozer.y.toFixed(2), dozer.heading.toFixed(2),
+    return [buildKey, dozer.x.toFixed(2), dozer.y.toFixed(2), dozer.heading.toFixed(2), (dozer.elev ?? 0).toFixed(2),
       Math.round(this.camX), Math.round(this.camY), this.zoom.toFixed(3), this.viewW, this.viewH].join(":");
   }
 
@@ -978,7 +982,7 @@ export class WorldRenderer {
       const moving = receiver?.moving;
       const alpha = live
         ? fades.sample(`wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}`,
-          Math.min(run.fade, objectOcclusionFade(dozer, box.x, box.y, box.w, box.d, wallZ, wallTop)))
+          Math.min(run.fade, cutawayFade(dozer, b, box.x, box.y, box.w, box.d, wallZ, wallTop)))
         : 1;
       if (live && (alpha < .6 || pieceHidesDozer(dozer, box.x, box.y, box.w, box.d, wallZ, wallTop))) frame.occluded = true;
       frame.visible++;
@@ -1057,7 +1061,10 @@ export class WorldRenderer {
     frame.total++;
     if (live && !this.visibleBox(deck.x0, deck.y0, w, d, deck.z - .2, top)) return;
     // A long deck's screen bounds span far more than the deck, so test only the part nearest the dozer.
-    const reach = 1.4, nx = Math.max(deck.x0, Math.min(deck.x1, frame.dozer.x)), ny = Math.max(deck.y0, Math.min(deck.y1, frame.dozer.y));
+    const reach = 1.4;
+    const shift = Math.max(0, deck.z - (frame.dozer.elev ?? 0) - .6) * ISO_Z / (2 * ISO_H);
+    const nx = Math.max(deck.x0, Math.min(deck.x1, frame.dozer.x + shift));
+    const ny = Math.max(deck.y0, Math.min(deck.y1, frame.dozer.y + shift));
     const fx = Math.max(deck.x0, nx - reach), fy = Math.max(deck.y0, ny - reach);
     const alpha = fadeBox(`deck:${deck.floor}:${deck.gx0}:${deck.gy0}`, fx, fy, Math.min(deck.x1, nx + reach) - fx, Math.min(deck.y1, ny + reach) - fy, deck.z - .2, top);
     const cull = { x: deck.x0, y: deck.y0, w, d, z0: deck.z - .2, z1: top };
