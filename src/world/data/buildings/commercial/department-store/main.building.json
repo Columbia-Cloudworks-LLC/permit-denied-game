@@ -76,5 +76,44 @@
       "borough-mixed",
       "service-industrial"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "shop-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 10,
+      "side": "south",
+      "width": 4
+    },
+    {
+      "id": "shop-8",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 8,
+      "gy": 10,
+      "side": "south",
+      "width": 4
+    },
+    {
+      "id": "return",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 11,
+      "gy": 6,
+      "side": "east",
+      "width": 4
+    },
+    {
+      "id": "store-5",
+      "kind": "rooftop-sign",
+      "floor": 3,
+      "gx": 5,
+      "gy": 10,
+      "side": "south",
+      "width": 3,
+      "text": "GRAND"
+    }
+  ]
 }

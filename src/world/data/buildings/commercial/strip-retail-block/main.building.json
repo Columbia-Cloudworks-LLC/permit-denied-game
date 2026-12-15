@@ -100,5 +100,100 @@
       "service-industrial",
       "downtown-transition"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "shop-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 4,
+      "side": "south",
+      "width": 2
+    },
+    {
+      "id": "shop-3",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 3,
+      "gy": 4,
+      "side": "south",
+      "width": 2
+    },
+    {
+      "id": "shop-5",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 5,
+      "gy": 4,
+      "side": "south",
+      "width": 2
+    },
+    {
+      "id": "shop-8",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 8,
+      "gy": 4,
+      "side": "south",
+      "width": 2
+    },
+    {
+      "id": "shop-10",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 10,
+      "gy": 4,
+      "side": "south",
+      "width": 2
+    },
+    {
+      "id": "shop-13",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 13,
+      "gy": 4,
+      "side": "south",
+      "width": 2
+    },
+    {
+      "id": "return",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 14,
+      "gy": 2,
+      "side": "east",
+      "width": 2
+    },
+    {
+      "id": "store-1",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 1,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "CAFE"
+    },
+    {
+      "id": "store-6",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 6,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "BOOKS"
+    },
+    {
+      "id": "store-11",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 11,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "DELI"
+    }
+  ]
 }

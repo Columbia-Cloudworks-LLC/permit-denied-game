@@ -3,8 +3,8 @@
 const keys = "rotation kind floor id width contents x y w d connections finish partitions at floors h layout a b rooms construction windowStride residential commercial industrial role urbanBands side campaign version openings features parapet chimney sections levels garage awning label traits zones theme porch roof form building style asset facadeDetails township use family".split(" ");
 // Digit and punctuation codes cover repeated string literals in building and facade packages.
 // Keep quoting in the token so expansion is lossless for both values and keys.
-const literals = "shell.layout.json south concrete-bearing city-downtown landmarkOnly downtown-core brick-mixed-use lobby.layout.json roll-up-door faceColor stair-hall/1/hall stair-hall/2/hall stair-hall/3/hall stair-hall/4/hall stair-hall/5/hall stair-hall/0/hall landmark wallColor door weight signboard service-industrial scale flat civic downtown-transition floor.layout.json warningDuration".split(" ");
-const codes = "0123456789!#$%&()*+,-./:;<=>?@[]^_";
+const literals = "shell.layout.json south concrete-bearing city-downtown landmarkOnly downtown-core brick-mixed-use lobby.layout.json roll-up-door faceColor stair-hall/1/hall stair-hall/2/hall stair-hall/3/hall stair-hall/4/hall stair-hall/5/hall stair-hall/0/hall landmark wallColor door weight signboard service-industrial scale flat civic downtown-transition floor.layout.json warningDuration ############ office.layout.json concrete village-main-street stair-hall/6/hall borough-mixed loading shop governors-mansion city-borough text warehouse entry-steps production suburban stair-hall/7/hall shared-circulation shared-hall/1/hall capacityThreshold storefront industrial stair-hall.layout.json living monument gx gy display-glazing east rooftop-sign trimColor textColor interior bathroom kitchen living-room hall storage office bedroom apartment retail stairs windows room layout.json parking garage shed public front rear".split(" ");
+const codes = "0123456789!#$%&()*+,-./:;<=>?@[]^"; // Reserve ~_ for a second bank of literal codes.
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 /** @param {string} text */
@@ -16,16 +16,18 @@ export function packKeys(text) {
     return index < 0 ? match : "~" + alphabet[index];
   }).replace(/"([^"]+)"/g, (match, value) => {
     const index = literals.indexOf(value);
-    return index < 0 ? match : "~" + codes[index];
+    if (index < 0 || index >= codes.length + alphabet.length) return match;
+    return index < codes.length ? "~" + codes[index] : "~_" + alphabet[index - codes.length];
   });
 }
 
 /** @param {string} text */
 export function expandKeys(text) {
-  return text.replace(/~(.)/g, (match, code) => {
-    const index = alphabet.indexOf(code);
-    if (index >= 0) return '"' + keys[index] + '":';
-    const literal = literals[codes.indexOf(code)];
+  return text.replace(/~_(.)|~(.)/g, (match, extra, code) => {
+    const index = alphabet.indexOf(extra ?? code);
+    if (!extra && index >= 0) return '"' + keys[index] + '":';
+    if (extra && index < 0) return match;
+    const literal = literals[extra ? codes.length + index : codes.indexOf(code)];
     return literal === undefined ? match : '"' + literal + '"';
   });
 }

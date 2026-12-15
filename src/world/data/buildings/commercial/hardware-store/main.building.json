@@ -81,5 +81,44 @@
       "downtown-transition",
       "service-industrial"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "shop-1",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 1,
+      "gy": 8,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "shop-3",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 3,
+      "gy": 8,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "return",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 4,
+      "gy": 6,
+      "side": "east",
+      "width": 2
+    },
+    {
+      "id": "store-1",
+      "kind": "signboard",
+      "floor": 1,
+      "gx": 1,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "TOOLS"
+    }
+  ]
 }

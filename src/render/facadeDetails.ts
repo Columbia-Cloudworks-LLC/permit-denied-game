@@ -1,3 +1,4 @@
+import { canopy, shopColor, shopCrest, shopWindow } from "./mainStreet";
 import { freightDoor } from "./industrial";
 import type { Graphics } from 'pixi.js';
 import { FLOOR_Z } from '../game/constants';
@@ -146,9 +147,15 @@ function drawRoofDuct({ pen, b }: DetailPaint): void {
 function drawDisplayGlazing({ pen, b, d, pose }: DetailPaint): void {
   const { w } = pen;
   pen.rect(.03,.12,w-.06,FLOOR_Z*.63,0x333f40);
-  for(let i=0;i<d.width;i++) drawGlazingPane(pen, b.cellSize, i, pose.panes?.[i]);
+  const color = shopColor(b.archetypeId,d);
+  for(let i=0;i<d.width;i++) {
+    const pane = pose.panes?.[i];
+    drawGlazingPane(pen, b.cellSize, i, pane);
+    if (color && pane?.hp) shopWindow(pen,b.archetypeId,i*b.cellSize+.08,b.cellSize-.16,color,i);
+  }
   pen.rect(w-.045,.12,.045,FLOOR_Z*.63,0xb3bab2,.075);
   pen.rect(0,.12,w,.065,0xb3bab2,.075);pen.rect(0,FLOOR_Z*.66,w,.065,0xb3bab2,.075);
+  if (color) canopy(pen,b.archetypeId,color,d.width);
 }
 
 /** One storefront pane: glass with a glint while it holds, a crack once hit, then its mullion. */
@@ -277,18 +284,22 @@ function drawMarquee({ pen, d }: DetailPaint): void {
   for(let u=.12;u<w;u+=.2) pen.rect(u,bottom+.025,.045,.045,0xffedac,out+.025);
 }
 
-function drawSignboard({ pen, d, pose }: DetailPaint): void {
+function drawSignboard({ pen, b, d, pose }: DetailPaint): void {
   const { w } = pen;
   const top = SIGN_TOP, bottom = top - .5, out = .08;
-  const face = d.faceColor ?? 0x947446;
+  const shop = shopColor(b.archetypeId,d);
+  const face = d.faceColor ?? shop ?? 0x947446;
+  if (shop) pen.box(0,0,bottom-.035,w,.075,.57,0xffd484);
   pen.rect(0,bottom,w,top-bottom,d.trimColor ?? 0x343f39,out);
   pen.rect(.045,bottom+.04,w-.09,top-bottom-.08,pose.damaged?shade(face,.8):face,out+.005);
-  pen.label(d.text ?? 'SHOP',bottom+.1,.3,d.textColor ?? 0xf3e4ba,out+.01);
+  pen.label(d.text ?? 'SHOP',bottom+(shop ? .06 : .1),shop ? .38 : .3,d.textColor ?? 0xf3e4ba,out+.01);
 }
 
 /** A lit cabinet on steel struts at the roof edge, facing the street side it is mounted on. */
 function drawRooftopSign({ pen, b, d }: DetailPaint): void {
   const { w } = pen, edge = b.cellSize - .3;
+  const color = shopColor(b.archetypeId,d);
+  if (color && d.id.startsWith("store-")) return shopCrest(pen,b.archetypeId,d,edge,color);
   for (const u of [.2, w-.3]) pen.box(u,edge+.04,0,.1,.1,.5,0x59625c);
   pen.box(.04,edge,.42,w-.08,.2,.86,d.trimColor ?? 0x2f3a36);
   pen.rect(.11,.5,w-.22,.7,d.faceColor ?? 0xb5372e,edge+.21);

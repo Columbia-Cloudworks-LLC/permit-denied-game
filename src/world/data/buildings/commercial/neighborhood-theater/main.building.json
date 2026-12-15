@@ -95,6 +95,43 @@
       "side": "south",
       "width": 4,
       "text": "STAR THEATER"
+    },
+    {
+      "id": "shop-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 12,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "shop-7",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 7,
+      "gy": 12,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "return",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 9,
+      "gy": 10,
+      "side": "east",
+      "width": 2
+    },
+    {
+      "id": "store-3",
+      "kind": "rooftop-sign",
+      "floor": 1,
+      "gx": 3,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "STAR"
     }
   ],
   "floorVoids": [

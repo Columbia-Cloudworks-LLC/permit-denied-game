@@ -67,6 +67,14 @@ describe("production key dictionary", () => {
     assert.equal(packKeys('{"id":"~1"}'), '{"id":"~1"}');
   });
 
+  it("distinguishes extended literals from keys and preserves unknown tokens", () => {
+    const text = '{"kind":"display-glazing","side":"east","gx":2,"gy":3}';
+    const packed = packKeys(text);
+    assert.ok(packed.includes("~_"));
+    assert.equal(expandKeys(packed), text);
+    assert.equal(expandKeys("~_!"), "~_!");
+  });
+
   it("never mistakes literal codes for keys", () => {
     const literal = '{"id":"~A","contents":[]}';
     assert.equal(packKeys(literal), literal);

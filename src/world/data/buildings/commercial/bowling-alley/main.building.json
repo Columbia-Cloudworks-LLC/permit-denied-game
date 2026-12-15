@@ -81,5 +81,44 @@
     "urbanBands": [
       "service-industrial"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "shop-1",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 1,
+      "gy": 17,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "shop-6",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 6,
+      "gy": 17,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "return",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 9,
+      "gy": 15,
+      "side": "east",
+      "width": 2
+    },
+    {
+      "id": "store-4",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 4,
+      "gy": 17,
+      "side": "south",
+      "width": 3,
+      "text": "BOWL"
+    }
+  ]
 }
