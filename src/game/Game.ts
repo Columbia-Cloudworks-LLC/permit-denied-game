@@ -1459,42 +1459,18 @@ class Game {
     if (d.heat > beforeHeat) d.heat -= (d.heat - beforeHeat) * s.kit.engine * .03;
     s.step(this.town, d, events, dt);
     if (!this.campaign) s.engine = Math.max(1, s.engine); // Sandbox stays open-ended.
-    if (s.fired) {
-      this.audio.noiseBurst(.055, .17, 1400);
-      this.audio.blip(108,.075,.09,'triangle');
-    }
-    if (s.hit === .22) {
-      this.particles.burst('spark',d.x,d.y,1,.7);
-      this.audio.clatter(.85, 'metal');
-      if (armor && !s.armor) {
-        this.particles.sheets(d.x,d.y,.9,5,3);
-        this.audio.radio('alert');
-      }
-    }
-    if (s.repair === .65) {
-      this.particles.arcSparks(d.x,d.y,1,.3);
-      this.audio.blip(820,.12,.07,'sine');
-    }
     if (this.rampage && d.track >= 100) {
       // Track overload in overtime strains the engine instead of ending the run.
       d.track = 65;
       d.heat += 12;
     }
-    if (this.campaign && (s.engine <= 0 || d.heat >= 100) && s.restart()) {
+    const restarted = !!this.campaign && (s.engine <= 0 || d.heat >= 100) && s.restart();
+    if (restarted) {
       d.heat = 35;
-      this.audio.milestone(12);
       this.fieldNotice = 'EMERGENCY RESTART · LAST CHANCE';
       this.fieldNoticeUntil = 3;
     }
-    const health = s.engine / s.maxEngine;
-    if (health < .75 && Math.floor(s.time * 3) !== Math.floor((s.time-dt)*3)) {
-      if (health < .5) this.particles.sootPlume(d.x,d.y,1.4,.65);
-      else this.particles.refrigerantPuff(d.x,d.y,1.4,.2);
-      if (health < .25) {
-        this.particles.flames(d.x,d.y,1.1,4);
-        if (Math.floor(s.time) !== Math.floor(s.time-dt)) this.audio.blip(290,.16,.085,'square');
-      }
-    }
+    this.response?.playSurvivalFeedback(s, d, armor, restarted, dt, this.audio, this.particles);
   }
 
   private beginShow(show: Show) {

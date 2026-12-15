@@ -5,3 +5,4 @@ export { Survival } from '../sim/survival';
 export { Encore, pickShow } from '../fx/encore';
 export { submitFleet } from '../render/quadcopter';
 export { drawSurvival } from '../render/survivalDraw';
+export { playSurvivalFeedback } from '../fx/survivalFeedback';
