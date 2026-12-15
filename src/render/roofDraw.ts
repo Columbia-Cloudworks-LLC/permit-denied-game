@@ -1,3 +1,5 @@
+import { address,elevation } from "./homeStyles";
+import { housePanel,brickFlue,flueOrigin } from "./homeRoofs";
 import { roofLights } from "./industrial";
 import { canopyPanel } from "./serviceBays";
 import type { Graphics } from "pixi.js";
@@ -17,6 +19,7 @@ interface RoofColors { top: number; edge: number }
 const ROOF_THICK = 0.14;
 
 export function chimneyWorld(b: Building): Vert | null {
+  if (elevation(b) && b.roof === "gable") return flueOrigin(b);
   const live = b.roofs.some((r) => r.state === "intact" || r.state === "sagging");
   if (!live) return null;
   const cs = b.cellSize;
@@ -54,6 +57,7 @@ export function drawChimney(g: Graphics, ch: Vert, alpha: number, b?: Building):
       a = u; c = v;
     }
   }
+  if (b && elevation(b) && b.roof==="gable") return brickFlue(g,b,ch,alpha);
   drawIsoBox(g, ch.x, ch.y, 0.32, 0.32, ch.z, 0.85, PAL.brick, PAL.brickDark, PAL.brick, alpha);
 }
 
@@ -79,6 +83,12 @@ function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean
   }
   if (roof.material === "metal" || b.roof === "shed") return { top: plane(PAL.roofMetal, 1.55), edge: PAL.metalDark };
   if (b.roof === "flat") return { top: PAL.roofFelt, edge: PAL.metalDark };
+  const home=elevation(b);
+  if(home) {
+    const slate=address(b,2);
+    const tile=slate<.2 ? 0x535c64 : slate>.85 ? 0x805642 : home[1];
+    return {top:plane(tile,1.18),edge:shade(tile,.58)};
+  }
   return { top: plane(PAL.roofShingle, 1.35), edge: PAL.roofShingleDark };
 }
 
@@ -157,6 +167,7 @@ function drawRoofSection(
     canopyPanel(g,b,roof,faded);
   if (!snow && roof.style !== "flat" && !roof.hip) roofLights(g,b,roof,faded);
   drawRidgeCap(g, b, roof, cols.edge, faded, drawnRidges);
+  if (detail && b.kind === "house") housePanel(g,b,roof,faded,snow,cols.top);
 }
 
 /** Sawtooth end closures, with mullions across the glazed ones. */

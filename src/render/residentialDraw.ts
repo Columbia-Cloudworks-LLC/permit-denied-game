@@ -253,7 +253,20 @@ function outbuilding({ p, v, color, nx, ny, winter, box, line, face, cap }: Pen)
     box(trim, end * 1.07, 0, eave * .46, .04, .05, eave * .36);
     for (const x of sides) box(trim, end * x, front, .12, .072, .072, eave - .12);
   }
+  if(!glass && ny>0){
+    if(toy){
+      box(trim,0,front+.06,eave*.45,w,.082,.064);
+      box(0x91b8bc,0,front+.08,eave*.56,w*.76,.038,eave*.27);
+      box(trim,0,front+.1,eave*.53,.052,.044,eave*.32);
+      box(cedar,0,front+.13,.015,w+.04,.23,.09);
+    }
+    for (const i of sides)box(iron,i*(w*.5-.13),front+.087,eave*.42,.07,.075,.14);
+  }
   face(paint, [[-end, front, eave], [end, front, eave], [0, front, peak]], glass ? .46 : 1);
+  if(!glass){
+    box(trim,0,front,eave+.025,.43,.06,.185);
+    for(const h of [.05,.12])box(iron,0,front+ny*.044,eave+h,.32,.03,.03);
+  }
   for (const side of [-nx, nx]) {
     const x = side * w;
     face(cap(roof), [[x, -d, eave], [x, d, eave], [0, d, peak], [0, -d, peak]], glass && !winter ? .57 : 1, true);
@@ -352,6 +365,14 @@ function boundary({ g, p, v, ny, box, face, line, cap, world }: Pen) {
     const x = (w / 2 - .04) * i;
     box(paint, x, 0, 0, .083, .16, h - .05);
     box(cap(shade(paint, 1.09)), x, 0, h - .05, .091, .18, .05);
+  }
+  if(picket || worn || id==="privacy-fence"){
+    for(const i of sides){
+      const x=i*(w/2-.06);
+      box(cap(shade(paint,1.17)),x,0,h,.125,.18,.054);
+      box(cap(shade(paint,.92)),x,0,h+.054,.076,.112,.043);
+      box(beam,x,ny*.086,.09,.09,.028,.16);
+    }
   }
   if (p.gate) {
     const end = p.gate * (w / 2 - .1), y = ny * .08;
@@ -461,7 +482,7 @@ function watercraft({ p, ny, v, color, box, line, face, cap, winter }: Pen) {
   }
 }
 
-type ModelId = ResidentialId | "swing-set" | "clothesline" | "woodpile";
+type ModelId = ResidentialId | "doghouse" | "swing-set" | "clothesline" | "woodpile";
 
 const models: Record<ModelId, (pen: Pen) => void> = {
   "swing-set": ({ box, line, color, cap }) => {
@@ -517,6 +538,18 @@ const models: Record<ModelId, (pen: Pen) => void> = {
     box(ivory, 0, 0, .67, 1.9, 1.9, .09, true);
     box(lake, 0, 0, .76, 1.57, 1.57, .021);
     for (let i = 0; i < 18; i++) disc(0xbbf1f0, Math.sin(i * 4) * .61, Math.cos(i) * .62, .79, .04 + .016 * (i % 3), .84);
+  },
+  doghouse: ({box,face,ny,nx,v,cap})=>{
+    const paint=v?0x8e5439:0xbc6540;
+    const y=ny*.292;
+    box(paint,0,0,0,.68,.58,.42);
+    face(paint,[[-.34,y,.42],[.34,y,.42],[0,y,.68]]);
+    for(const x of [-nx*.38,nx*.38])face(cap(x<0?0x38434a:0x55616b),[[x,-.32,.39],[0,-.32,.7],[0,.32,.7],[x,.32,.39]],1,true);
+    for(const [u,c] of [[.185,ivory],[.141,iron]] as const){
+      const out=y+(u===.185?.011:.019)*ny;
+      face(c,[[-u,out,.01],[u,out,.01],[u,out,.22],[u*.7,out,.22+u*.72],[0,out,.22+u],[-u*.7,out,.22+u*.72],[-u,out,.22]]);
+    }
+    box(ivory,0,y,.01,.43,.06,.04);
   },
   trampoline, hoop, goal, bicycle, playhouse: outbuilding,
   sandbox: ({ box, drum, line, winter }) => {

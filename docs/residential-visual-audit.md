@@ -1,0 +1,168 @@
+# Visual review after residential · 1.0.69
+
+The parking garage is the reference. Its ramps and ribs explain what the building does and still make sense with a corner missing. Judge buildings by silhouette, occupied depth, construction, readable rooms and the way surviving parts meet the ground. Judge small objects at their intended scale.
+
+This pass covers 111 ordinary building packages, 14 site assemblies, 94 separately loaded landmark packages and 245 fixture, prop and vehicle entries. Installed fixtures and their standalone props are separate entries. The review uses the default test-yard variant. For structures the second frame targets the nearest 23% of ground wall cells and lets the simulation settle for 150 ticks. On tall or reinforced buildings the visible result can be slight. The residential comparisons also isolate the ground floor and check eight generated views. A test pad cannot establish in-town spacing, every seed or support strength.
+
+## Proposed branches
+
+Start with civic halls and institutions. They carry important objectives and share too much geometry with ordinary commercial blocks. Do the response and estate compounds next, then farms, utilities and mixed use. Establish office and tower construction before tackling the regional skyline. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
+
+### Civic halls · `feature/civic-halls`
+
+Separate public steps, council chambers, roof drums and clock stages. The red clock halls share a silhouette and the small offices read like shops.
+
+`city-hall`, `civic`, `civic-records-tower`, `clock-hall`, `community-hall`, `permit-office`, `post-office`, `township-hall`, `village-hall`.
+
+### Libraries, schools and clinics · `feature/institutions`
+
+Give each wing its own daylight, entrance, circulation and section. Deep stacks, exam rooms and classrooms should survive the loss of an outer bay.
+
+`branch-library`, `neighborhood-clinic`, `school-classroom-wing`.
+
+### Response buildings · `feature/response-buildings`
+
+Differentiate dispatch entrances, vehicle courts, public desks and service cores. Several stations have the same flat coping and uniform bays.
+
+`county-sheriff-office`, `district-police-station`, `guard-fob`, `incident-command-post`, `police-headquarters`, `sheriff-substation`, `state-patrol-barracks`.
+
+### Governor’s estate · `feature/governors-estate`
+
+Compose a main portico, roof ridges and subordinate wings around a motor court. Recheck each guest and service room in cutaway.
+
+`governors-mansion`, `mansion-admin-wing`, `mansion-garage`, `mansion-gatehouse`, `mansion-service`.
+
+### Working farms · `feature/working-farms`
+
+Show framed lofts, stalls, clear spans, roof ventilation, glazed ribs and feed routes. Replace broad empty gables and uniform metal sheds.
+
+`dairy-building`, `farm-equipment-shed`, `feed-store`, `gable-barn`, `garden-center-shop`, `grain-elevator`, `greenhouse`, `orchard-packing-shed`, `poultry-house`, `stable-block`.
+
+### Utilities and storage · `feature/utilities-storage`
+
+Distinguish repeated low sheds by their collectors, access platforms, doors and service yards. Expose the working equipment through a breach.
+
+`campus-office`, `data-hall`, `elevated-water-tower`, `public-works-office`, `pump-house`, `self-storage-row`, `telephone-exchange`.
+
+### Mixed-use frontages · `feature/mixed-use`
+
+Separate the street use from upstairs apartments or hotel rooms. Add independent cores, shop depths, party walls and corner entrances.
+
+`bakery-walkup`, `brick-brewpub`, `corner-shop`, `corner-taproom`, `hotel-podium`, `laundry-lofts`, `market-apartments`, `rivertown`, `storefront`.
+
+### Offices · `feature/office-blocks`
+
+The same window grid covers many heights. Recess the lobby, differentiate cores and curtain wall returns, and expose tenant floors.
+
+`mid-rise-office-slab`, `office-compact-twelve`, `office-slab-eight`, `office-stepped-ten`, `stepped-office-block`, `twin-office-building`.
+
+### High-rises · `feature/skyline`
+
+Change crown and podium proportions, mechanical levels and corner profiles. Retain the strongest balcony rhythm at overview distance. Add a low-angle damage check for small breaches.
+
+`apartment-tower`, `crown-apartments`, `needle-office`, `plaza-office-tower`, `residence-tower`, `setback-office-tower`, `twin-residence`, `union-tower`.
+
+### Large-span buildings · `feature/large-span-interiors`
+
+The broad bays still leave large uninterrupted floor plates after a breach. Prioritize trusses, rack shadows, loading thresholds and broken partitions.
+
+`cold-storage-depot`, `freight-transfer-depot`, `furniture-showroom`, `logistics-hub`, `recycling-shed`, `steel-warehouse`, `warehouse`.
+
+### Site layouts · `feature/site-frontages`
+
+Test in a generated street. Separate buildings on the test pad leave long gaps. Connect entrances, lot edges, parking, shade and service paths without blocking the dozer.
+
+`civic-block`, `contractor-yard`, `edge-campus`, `factory-works`, `farmstead`, `governors-estate`, `main-street`, `office-pair-plaza`, `roadside-motel`, `rowhouse-court`, `school-grounds`, `service-station`, `storage-business`, `suburban-block`.
+
+## Regional landmarks
+
+Check the real county placement as well as the yard. Reuse the strong independent silhouettes where they exist. Several distinctive monuments still sit on generic, empty foundations.
+
+### Landmark halls and churches · `feature/landmark-halls`
+
+Build the missing drums, spires, arcades and lit entrance sequences. Several domes still read as stepped rectangular roofs. Carry structure through the interior.
+
+`adler-planetarium-dome`, `bisbee-library`, `cabildo-arcade`, `cecilia-twin-spire-cathedral`, `duluth-central`, `field-museum-hall`, `grand-concert-hall`, `granite-statehouse`, `iolani-palace`, `josaphat-dome-basilica`, `joslyn-marble-museum`, `milwaukee-central-library`, `mission-hall`, `nl-government-house`, `painted-church`, `presbytere-hall`, `shedd-aquarium-rotunda`, `spring-city-hall`, `st-louis-cathedral`, `sunset-granite-capitol`, `university-main-tower`, `volcano-capitol`, `washington-place`.
+
+### Historic streets and hospitality · `feature/landmark-streets`
+
+Recover courtyard galleries, marquee profiles, street stairs and differentiated hotel wings. Break up long elevations and partition empty shells.
+
+`bellagio-crescent-resort`, `cabot-tower`, `caesars-forum-palace`, `copper-queen-hotel`, `creole-court`, `duluth-market`, `frank-grimes-bowling`, `gower-terrace`, `hollywood-movie-palace`, `market-hillclimb`, `mega-beaver-travel-plaza`, `muheim-block`, `pabst-theater-hall`, `pink-palace-hotel`, `pontalba-house`, `public-market-arcade`, `river-mart`, `southcott-row`, `venetian-campanile-resort`, `vine-record-studios`.
+
+### Waterfront and production landmarks · `feature/landmark-waterfront`
+
+Give each shed, pier, furnace or terminal its own frame, roof section and service edge. Separate tanks and rails from the building at failure.
+
+`aquarium-pier-shed`, `beach-pavilion`, `blast-furnace-works`, `bluff-retaining-wall`, `brewery-brickworks`, `colman-ferry-terminal`, `crater-rim-bunker`, `curiosity-pier-shed`, `deco-power-plant`, `garden-glasshouse`, `giant-water-tower`, `mill-smokestack`, `navy-pier-hall`, `pittsburgh-freight`, `riverfront-grain-elevator`, `sugar-mill`, `terminal-grain-coop`, `union-station-terminal`, `valley-rice-mill`, `vancouver-sails`, `vancouver-station`.
+
+### Landmark towers · `feature/landmark-towers`
+
+Build recognizable crowns, setbacks and bases at city scale. Check the wedge, lattice and tapered forms at both zoom extremes and after sequential base loss.
+
+`aloha-tower`, `bunker-hill-tower`, `chrysler-spire-tower`, `empire-state-tower`, `first-national-step-tower`, `flatiron-wedge`, `folded-crown-tower`, `hancock-taper-tower`, `one-world-tower`, `pittsburgh-glass`, `smith-pyramid-tower`, `strat-needle-tower`, `vancouver-lookout`, `willis-bundle-tower`, `wilshire-sail`, `woodmen-grid-tower`.
+
+### Special structures · `feature/special-structures`
+
+Keep distinctive mechanisms. Improve the plain plinths, anchor joints, entry scale and transitions into ground or water. Check toppling and support loss separately.
+
+`desert-orb-arena`, `fan-roof-ballpark`, `kerrey-cable-footbridge`, `lakefront-wing-museum`, `liberty-statue`, `linq-observation-wheel`, `luxor-glass-pyramid`, `luxor-sphinx`, `moonlight-tower`, `paris-lattice-tower`, `saucer-needle-tower`, `science-center-arches`, `vegas-welcome-sign`, `waterfront-great-wheel`.
+
+## Supporting assets
+
+### Farm equipment · `feature/farm-equipment`
+
+Split blocky bale, stock tank and implement profiles. Add framing, contact points and coiled or stacked materials.
+
+`prop:farm-implement`, `prop:grain-bin`, `prop:hay-bale-round`, `prop:hay-bale-square`, `prop:solar-panel`, `prop:stock-tank`, `prop:water-trough`, `prop:windpump`.
+
+### Back-of-house equipment · `feature/service-equipment`
+
+Show doors, feet, vents and service lines at the scale of neighboring docks. Make tanks and racks distinct in silhouette.
+
+`prop:backup-generator`, `prop:bollard`, `prop:crate-stack`, `prop:dumpster`, `prop:dumpster-corral`, `prop:fuel-pump`, `prop:grease-trap`, `prop:hvac`, `prop:ice-merchandiser`, `prop:loading-dock-bumpers`, `prop:pallet-stack`, `prop:propane-exchange-cage`, `prop:propane-tank`, `prop:transformer-pad`, `prop:utility-cabinet`, `prop:vending`.
+
+### Interior fixtures · `feature/fixture-depth`
+
+Give the basic furnishings support legs, use surfaces, recesses and distinct materials. Check both the freestanding prop and its installed counterpart.
+
+`fixture:interior-bed`, `fixture:interior-cabinet`, `fixture:interior-checkout-register`, `fixture:interior-commercial-oven`, `fixture:interior-counter`, `fixture:interior-dairy-vat`, `fixture:interior-diner-booth`, `fixture:interior-display-fridge`, `fixture:interior-examination-table`, `fixture:interior-filing-cabinet`, `fixture:interior-fridge`, `fixture:interior-machine`, `fixture:interior-office-desk`, `fixture:interior-pallet`, `fixture:interior-partition`, `fixture:interior-pinsetter`, `fixture:interior-rack`, `fixture:interior-radiator`, `fixture:interior-school-desks`, `fixture:interior-shelf`, `fixture:interior-sofa`, `fixture:interior-staircase`, `fixture:interior-table`, `fixture:interior-theater-screen`, `fixture:interior-theater-seats`, `fixture:interior-toilet`, `fixture:interior-vehicle-ramp`, `fixture:interior-washer-dryer`, `prop:interior-bed`, `prop:interior-cabinet`, `prop:interior-checkout-register`, `prop:interior-commercial-oven`, `prop:interior-counter`, `prop:interior-dairy-vat`, `prop:interior-diner-booth`, `prop:interior-display-fridge`, `prop:interior-examination-table`, `prop:interior-filing-cabinet`, `prop:interior-fridge`, `prop:interior-machine`, `prop:interior-office-desk`, `prop:interior-pallet`, `prop:interior-partition`, `prop:interior-pinsetter`, `prop:interior-rack`, `prop:interior-radiator`, `prop:interior-school-desks`, `prop:interior-shelf`, `prop:interior-sofa`, `prop:interior-staircase`, `prop:interior-table`, `prop:interior-theater-screen`, `prop:interior-theater-seats`, `prop:interior-toilet`, `prop:interior-vehicle-ramp`, `prop:interior-washer-dryer`.
+
+### Yards and leisure · `feature/yard-props`
+
+Improve ground contact, material splits and thin supports. Test at lot scale before repeating in rows. Several bins, seats and sheds still read as single blocks.
+
+`prop:bicycle`, `prop:birdbath`, `prop:boat-trailer`, `prop:boxes`, `prop:chain-fence`, `prop:clothesline`, `prop:condenser`, `prop:cooler`, `prop:fence`, `prop:fire-pit`, `prop:flamingo`, `prop:flower-border`, `prop:garden-bench`, `prop:gnome`, `prop:goal`, `prop:grill`, `prop:hedge`, `prop:hoop`, `prop:hot-tub`, `prop:ladder`, `prop:lounger`, `prop:lumber`, `prop:mailbox`, `prop:paddling-pool`, `prop:patio-chair`, `prop:picnic-table`, `prop:planter`, `prop:rail-fence`, `prop:rain-barrel`, `prop:raised-bed`, `prop:recycling-bin`, `prop:sandbox`, `prop:shed`, `prop:smoker`, `prop:sofa`, `prop:tires`, `prop:tool-chest`, `prop:topiary`, `prop:trash-can`, `prop:wheelbarrow`, `prop:woodpile`, `prop:workbench`, `prop:yard-sale`, `prop:yard-sign`.
+
+### Street and harbor furniture · `feature/street-utilities`
+
+Resolve posts, curbs, joins and bases. Break up flat utility solids and large uninterrupted screens, then place along real service edges.
+
+`prop:barricade`, `prop:billboard`, `prop:bridge-pier`, `prop:camera`, `prop:canal-wall`, `prop:chain-link-gate`, `prop:fire-hydrant`, `prop:fruit-stand`, `prop:fuel-bladder`, `prop:fuel-bowser`, `prop:guardrail`, `prop:harbor-fuel-tank`, `prop:jersey-barrier`, `prop:light`, `prop:loi-dike-gate`, `prop:molasses-tank`, `prop:monorail-pylon`, `prop:mooring-bollard`, `prop:outrigger-canoe`, `prop:pier-crane`, `prop:pool-coping`, `prop:power-pole`, `prop:sandbag-wall`, `prop:sawhorse`, `prop:shave-ice-stand`, `prop:spotter-station`, `prop:stop-sign`, `prop:surfboard-rack`, `prop:tiki-torch`, `prop:traffic-barrel`, `prop:transformer`.
+
+### Vegetation and terrain · `feature/regional-landscape`
+
+Vary canopy tiers, trunk lean, shrub spread, geology and ground contact. Preserve clear space around roads and writable lots.
+
+`prop:basalt-boulder`, `prop:basalt-crag`, `prop:basalt-rock`, `prop:granite-boulder`, `prop:granite-rock`, `prop:lava-boulder`, `prop:lava-crust`, `prop:sandstone-boulder`, `prop:sandstone-rock`, `prop:agave`, `prop:banana-plant`, `prop:banyan`, `prop:citrus-tree`, `prop:coconut-palm`, `prop:coffee-shrub`, `prop:creosote-bush`, `prop:desert-palm`, `prop:hibiscus`, `prop:joshua-tree`, `prop:macadamia-tree`, `prop:mango-tree`, `prop:mature-tree`, `prop:mesquite`, `prop:naupaka`, `prop:oak`, `prop:oak-sapling`, `prop:oak-shrub`, `prop:palmetto-scrub`, `prop:papaya-tree`, `prop:pine`, `prop:pine-sapling`, `prop:pine-shrub`, `prop:plumeria`, `prop:prickly-pear`, `prop:sabal-palm`, `prop:sagebrush`, `prop:saguaro-cactus`, `prop:sapling`, `prop:shrub`, `prop:ti-plant`, `prop:yucca-scrub`.
+
+### Vehicles and transport · `feature/traffic-silhouettes`
+
+Replace block bodies with cabs, inset windows, axles and distinct bed profiles. Preserve simulation dimensions and wheel contact.
+
+`vehicle:box-truck`, `vehicle:boxcar`, `vehicle:bus`, `vehicle:car`, `vehicle:combine`, `vehicle:dot-dump-truck`, `vehicle:excavator`, `vehicle:forklift`, `vehicle:freight-locomotive`, `vehicle:guard-humvee`, `vehicle:guard-troop-truck`, `vehicle:hatchback`, `vehicle:monorail-car`, `vehicle:panel-van`, `vehicle:pickup`, `vehicle:police-cruiser`, `vehicle:skid-steer`, `vehicle:state-ferry`, `vehicle:state-interceptor`, `vehicle:tactical-van`, `vehicle:tank-car`, `vehicle:tractor`, `vehicle:tractor-trailer`.
+
+## Keep as references
+
+- Benchmark — `parking-garage`.
+- Residential work to retain — `avenue-apartments`, `boarding-house`, `colonial`, `corner-apartments`, `cottage`, `courtyard-apartment`, `courtyard-midrise`, `detached-garage`, `farmhouse-rear-wing`, `fourplex`, `garden-apartment-block`, `manufactured-home`, `motel-room-block`, `porch-house`, `ranch`, `rowhouse-unit`, `side-by-side-duplex`, `stepped-apartments`, `stepped-house`, `terrace-apartments`, `walkup`, `walkup-block`. The four tallest models are included in the skyline work above for their distant profiles. The porch-house garage face uses the original low wing. A functioning vehicle bay would require a separate floor plan and collision review.
+- Other assets with no standalone rebuild scheduled — `auto-repair-shop`, `bakery`, `bowling-alley`, `contractor-workshop`, `department-store`, `fire-station`, `hardware-store`, `laundromat`, `neighborhood-theater`, `printing-works`, `roadside-diner`, `sawtooth-factory`, `service-station-canopy`, `small-grocery`, `strip-retail-block`, `textile-mill`, `vehicle-service-depot`, `fixture:interior-bottling-line`, `fixture:interior-bowling-pins`, `fixture:interior-nursery-bench`, `fixture:interior-printing-press`, `fixture:interior-repair-lift`, `prop:doghouse`, `prop:foundation-bed`, `prop:garden-shed`, `prop:greenhouse`, `prop:interior-bottling-line`, `prop:interior-bowling-pins`, `prop:interior-nursery-bench`, `prop:interior-printing-press`, `prop:interior-repair-lift`, `prop:kayak-rack`, `prop:model-town`, `prop:patio-table`, `prop:pergola`, `prop:picket-fence`, `prop:playhouse`, `prop:privacy-fence`, `prop:stone-wall`, `prop:swing-set`, `prop:trampoline`, `prop:weathered-fence`, `prop:yard-pool`. Check these again in context during the passes below.
+
+## Dedicated passes
+
+1. **Destruction readability** · `feature/destruction-readability`. Start with a rowhouse, the garage, a warehouse and a tower. Remove a corner, a central span, then nearly all supports. Check remaining load paths and reject broad slabs held by one or two disconnected stubs. Verify the supported control case. Separate floors with contact shadows, exposed material layers, jagged breaks and settled rubble. Verify the last destructible target remains legible. Treat support rule changes as simulation work with seeded replay and scoring checks.
+2. **Density and detail** · `feature/city-density`. Compare occupied frontage, setbacks, empty pad area and access across neighborhoods. Vary yards, infill, shop spillout and industrial service lots. Align driveways and entrances with curbs, walks, utilities and planting. Preserve spawn, navigation and clearance checks.
+3. **World continuity** · `feature/world-continuity`. Extend connected roads, land use, buildings, water, terrain and vegetation through all four edges and corners. Test each boundary at normal zoom and G, with panning and resizing, on rural, urban, coastal, desert and winter maps. Repeat at 1280×720, 1920×1080, 3440×1440 and portrait 390×844. Reject voids, seams, repeating strips and abrupt dead ends.
+4. **Final polish** · `feature/visual-polish`. Match light direction, contact, scale, material response and palette. Check cutaways, camera easing and zoom transitions during play, then dust, secondary movement, debris and vegetation reactions during collapse. Compare gameplay and overview frames with dense-city benchmarks and the existing bundle checks.
+
+For each pass compare fixed seeds and matched cameras, capture intact, interior and damaged views wherever applicable, play a real run and keep the existing performance and bundle limits.

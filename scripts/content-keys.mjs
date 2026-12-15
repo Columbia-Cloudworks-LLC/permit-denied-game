@@ -31,3 +31,20 @@ export function expandKeys(text) {
     return literal === undefined ? match : '"' + literal + '"';
   });
 }
+
+// Outside a quoted JSON string neither numbers (including exponents) nor
+// true, false or null contain these letters. Use each letter for a comma
+// followed by its key. Skip existing tokens whole, including extended codes.
+const pairs = /"(?:\\.|[^"\\])*"|~_.|~.|,~([A-DF-Zbcdghijkmopqvwxyz])/g;
+const singles = /"(?:\\.|[^"\\])*"|~_.|~.|([A-DF-Zbcdghijkmopqvwxyz])/g;
+
+/** @param {string} text */
+export function packContent(text) {
+  if (text.includes("~")) return text;
+  return packKeys(text).replace(pairs, (match, key) => key ?? match);
+}
+
+/** @param {string} text */
+export function expandContent(text) {
+  return expandKeys(text.replace(singles, (match, key) => key ? ",~" + key : match));
+}

@@ -70,7 +70,7 @@ function hostsDetail(span: WallSpan, d: FacadeDetailDef): boolean {
 }
 
 /** Deepest point of a wall run on its face plane. */
-function wallPlaneDepth(b: Building, span: WallSpan): number {
+export function wallPlaneDepth(b: Building, span: WallSpan): number {
   const south = span.dir === 'south';
   return depthKey(b.x + (south ? span.gx1 + .5 : span.gx0 + 1) * b.cellSize,
     b.y + (south ? span.gy0 + 1 : span.gy1 + .5) * b.cellSize, span.floor * FLOOR_Z);
@@ -233,7 +233,18 @@ function drawRailedDeck({ pen, d, b }: DetailPaint): void {
     if (porch && u>w*.33 && u<w*.67) continue;
     pen.box(u,depth,base,.04,.04,.58,color);
   }
-  if (porch) drawPorchRails(pen, depth, base, color);
+  if (porch) {
+    drawPorchRails(pen, depth, base, color);
+    if (b.archetypeId==="boarding-house" || b.archetypeId==="farmhouse-rear-wing") {
+      for (const x of [.07,w*.31,w*.67,w-.16]) {
+        pen.box(x,depth-.045,base,.105,.12,1.84,0xf2e3c1);
+        pen.box(x-.03,depth-.078,base,.165,.18,.42,0x978875);
+      }
+      const p=pen.point;
+      pen.box(0,0,1.95,w,depth+.14,.1,0xebdbbf);
+      pen.world([p(0,2.34,0),p(w,2.34,0),p(w,2.05,depth+.14),p(0,2.05,depth+.14)],0x44585a);
+    }
+  }
   else if (b.archetypeId === "fire-station") {
     // This landing opens onto a setback roof. Climb to the upper parapet.
     pen.box(.06,depth,base+.56,w-.12,.065,.055,color);

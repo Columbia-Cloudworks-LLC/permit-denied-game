@@ -1,3 +1,5 @@
+import { elevation } from "./homeStyles";
+import { homeFixture, roomSurface, lining } from "./homeInterior";
 import { dockColor, dockFloor, industrialMachine } from "./industrial";
 import { fireEngine } from "./serviceBays";
 import { garageSurface, garageFixture } from "./garage";
@@ -189,6 +191,7 @@ function drawInteriorFloorSpan(
   const docks = !span.floor && dockColor(b);
   for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
     const tx = b.x + gx * cs, ty = b.y + gy * cs;
+    if (elevation(b)) roomSurface(g,span.finish,tx,ty,cs,z,alpha);
     if (docks) dockFloor(g,b,gx,gy,z,alpha);
     if (b.archetypeId === "parking-garage") {
       garageSurface(g, b, gx, gy, span.floor, z, alpha, cover[gy * b.w + gx]! > span.floor);
@@ -315,7 +318,7 @@ function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorFixture,
   if (b.archetypeId === "parking-garage") garageFixture(g, fixture, z0, alpha);
   else if (b.archetypeId === "fire-station" && fixture.kind === "machine") fireEngine(g, fixture, z0, alpha);
   else if (fixture.kind === "machine" && dockColor(b)) industrialMachine(g,b,fixture,z0,alpha);
-  else drawFixtureSolid(g, fixture, z0, alpha);
+  else if (!elevation(b) || !homeFixture(g,b,fixture,z0,alpha)) drawFixtureSolid(g, fixture, z0, alpha);
 }
 
 function fixtureDepth(fixture: InteriorFixture): number {
@@ -457,9 +460,11 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
   const alpha = localFade(`stub:${cell.floor}:${cell.gx}:${cell.gy}`, x, y, w, d,
     cell.floor * FLOOR_Z, (cell.floor + 1) * FLOOR_Z);
   const mat = cell.material;
-  cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g =>
+  cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g => {
     drawIsoBox(g, x, y, w, d, cell.floor * FLOOR_Z, FLOOR_Z - cell.sag * .38,
-      topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), mat === 'glass' ? alpha * .28 : alpha) });
+      topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), mat === 'glass' ? alpha * .28 : alpha);
+    if (elevation(b)) lining(g, b, cell, alpha);
+  } });
 }
 
 /** Upper floors must sort locally: a room-sized polygon sorts behind near ground objects. */
@@ -498,9 +503,9 @@ function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal }: Interio
     fixture.floor * FLOOR_Z, fixture.floor * FLOOR_Z + fixture.h);
   cmds.push({
     paintAlpha: alpha, floor:fixture.floor, kind: fixture.kind === "partition" ? "partition" : "fixture",
-    // Wide looms straddle multiple split facade runs. Use their back corner
+    // Stairs, partition ends and wide looms straddle multiple split facade runs. Use their back corner
     // to keep the surviving brickwork in front when a neighboring bay opens.
-    depth: b.archetypeId === "textile-mill" && fixture.kind === "machine"
+    depth: (elevation(b) && (fixture.kind === "partition" || (fixture.kind === "staircase" && fixture.w > fixture.d))) || (b.archetypeId === "textile-mill" && fixture.kind === "machine")
       ? depthKey(fixture.x,fixture.y,fixture.floor*FLOOR_Z+.5)
       : fixtureDepth(fixture),
     run: (g) => drawInteriorFixture(g, b, fixture, alpha, true),

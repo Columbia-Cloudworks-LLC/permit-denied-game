@@ -65,7 +65,7 @@ const EMPTY_ITEMS: ReadonlyMap<number, readonly TrimItemKind[]> = new Map();
 const NO_ITEMS: readonly TrimItemKind[] = [];
 const cache = new WeakMap<Building, { seed: number; details: readonly FacadeDetailDef[]; face: StreetFace | undefined; plan: FacadeTrimPlan }>();
 
-function trimSeed(b: Building): number {
+export function trimSeed(b: Building): number {
   return b.region?.seed ?? hashSeed(`${b.archetypeId}:${Math.round(b.x * 8)}:${Math.round(b.y * 8)}`);
 }
 
