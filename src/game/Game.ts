@@ -113,7 +113,7 @@ import { startRuntimeTicker } from "./runtime";
 import { bootOpenedSession } from "./sessionBoot";
 import { PlaythroughRun, playthroughDigest } from "./playthroughRun";
 import type { Playthrough, PlaythroughAction } from "../debug/playthrough";
-import { downloadPlaythrough, PlaythroughPanel } from "../render/playthroughPanel";
+import type { PlaythroughPanel } from "../render/playthroughPanel";
 import { version as buildVersion } from "../../package.json";
 import { regionalLevel, SIGNATURE_BONUS, type RegionalPlacement } from "../world/regionalPlacement";
 import { loadOverworld, type OverworldModule } from "./overworldLoader";
@@ -270,6 +270,7 @@ class Game {
       this.careerStrip.onBlade = () => this.queueAbility("blade");
       this.careerStrip.onAux = () => this.queueAbility("aux");
     });
+    const { downloadPlaythrough, PlaythroughPanel } = await import("../render/playthroughPanel");
     this.playthroughPanel = new PlaythroughPanel(hudRoot, {
       record: () => this.startRecording(),
       stop: () => { this.stopPlaythrough(); },

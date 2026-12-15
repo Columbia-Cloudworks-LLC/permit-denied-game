@@ -30,7 +30,13 @@ export function drawCollapsedSite(g: Graphics, site: CollapsedSite): void {
   for (const mark of site.marks) {
     const { color, alpha } = SITE_MARK_STYLE[mark.kind];
     if (mark.kind === "ridge" || mark.kind === "remnant") {
-      drawIsoBox(g, mark.x, mark.y, mark.w, mark.d, 0, mark.z, color, PAL.concreteDark, color, alpha);
+      const timber = site.foundationMaterial === "wood";
+      const cap = timber ? PAL.plankDark : color;
+      drawGroundPoly(g, mark.x - .08, mark.y - .08, mark.w + .16, mark.d + .16, PAL.lotDark, .54);
+      drawIsoBox(g, mark.x, mark.y, mark.w, mark.d, 0, mark.z, cap, shade(cap, .54), shade(cap, .77), alpha);
+      if (mark.kind === "remnant") {
+        drawIsoBox(g, mark.x, mark.y, mark.w, mark.d, mark.z, .045, shade(cap, 1.24), cap, cap, alpha);
+      }
     } else {
       drawGroundPoly(g, mark.x, mark.y, mark.w, mark.d, color, alpha);
     }

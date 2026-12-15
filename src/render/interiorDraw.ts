@@ -18,7 +18,7 @@ import { daylight, illuminate, brokenEdgeColor, floorFinishColor, topFaceColor, 
 import { PAL, matColors, shade } from "./palette";
 
 const WALL_THICK = 0.16;
-const FLOOR_H = 0.18;
+const FLOOR_H = 0.23;
 /** Overlap into the south/east neighbor so iso seams do not open a gutter. */
 const FLOOR_SEAM = 0.03;
 
@@ -66,6 +66,21 @@ function floorOpen(
   return !hasFloor(gx, gy, floor);
 }
 
+/** Broken slab fascia, shadow lip and projecting joist or bar ends. */
+function fracture(g: Graphics, b: Building, x: number, y: number, z: number, east: boolean, seed: number, alpha: number): void {
+  const timber = b.construction.floor === "wood";
+  const cs = b.cellSize;
+  const face = matColors(b.construction.floor);
+  const strip = (offset: number, length: number, depth: number, base: number, height: number, color: number) =>
+    drawIsoBox(g, x + (east ? cs : offset), y + (east ? offset : cs),
+      east ? depth : length, east ? length : depth, base, height, color, shade(color, .52), shade(color, .7), alpha);
+  strip(0, cs, .055, z - .09, .13, face.dark);
+  for (let k = 1; k <= 2; k++) {
+    const j = jag(seed, k, k);
+    strip(cs * k / 3 + j, timber ? .12 : .055, .19 + j * 2, z + j, timber ? .15 : .06, timber ? 0xd4a064 : 0x66514a);
+  }
+}
+
 function drawBrokenFloorEdge(
   g: Graphics,
   b: Building,
@@ -83,6 +98,7 @@ function drawBrokenFloorEdge(
   const z1 = z0 + FLOOR_H;
   if (floorOpen(b, gx, gy + 1, floor, hasFloor)) {
     drawFaceWindow(g, x, y + cs, x + cs, y + cs, z0, z1, 0, 1, 0, 1, edge, alpha);
+    if (floor) fracture(g, b, x, y, z0, false, gx + gy, alpha);
     const j = jag(gx, gy, 1);
     const joist = matColors(b.construction.floor);
     drawIsoBox(g, x + 0.06, y + cs - 0.1 + j, cs * 0.88, 0.14, z0 - 0.05, FLOOR_H + 0.1, joist.top, joist.dark, edge, alpha);
@@ -90,6 +106,7 @@ function drawBrokenFloorEdge(
   }
   if (floorOpen(b, gx + 1, gy, floor, hasFloor)) {
     drawFaceWindow(g, x + cs, y, x + cs, y + cs, z0, z1, 0, 1, 0, 1, shade(edge, 1.08), alpha);
+    if (floor) fracture(g, b, x, y, z0, true, gx + gy, alpha);
     const j = jag(gx, gy, 2);
     const joist = matColors(b.construction.floor);
     drawIsoBox(g, x + cs - 0.1 + j, y + 0.06, 0.14, cs * 0.86, z0 - 0.05, FLOOR_H + 0.1, joist.top, joist.dark, edge, alpha);
@@ -162,11 +179,24 @@ function drawInteriorFloorSpan(
     }
   }
   drawTopCap(g, x, y, w + FLOOR_SEAM, d + FLOOR_SEAM, z0 + FLOOR_H, top, alpha);
-  if (walls) {
-    const z = z0 + FLOOR_H;
-    const north = layer[span.gx0]?.[span.gy0], west = layer[span.gx0]?.[span.gy1];
-    if (north && cellPresent(north)) drawTopCap(g, x, y, w, .16, z, sun.shade, alpha * .26);
-    if (west && cellPresent(west)) drawTopCap(g, x, y, .16, d, z, sun.shade, alpha * .26);
+  // Shade the receiving tiles individually even when a room is batched.
+  // Offset a second sample toward the sun for directional light at breaches.
+  const z = z0 + FLOOR_H;
+  for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
+    const tx = b.x + gx * cs, ty = b.y + gy * cs;
+    const sx = gx - Math.round(sun.dx * FLOOR_Z / cs);
+    const sy = gy - Math.round(sun.dy * FLOOR_Z / cs);
+    const below = cover[gy * b.w + gx]! > span.floor;
+    const blocked = sx >= 0 && sy >= 0 && sx < b.w && sy < b.d && cover[sy * b.w + sx]! > span.floor;
+    const darkness = (below ? .20 : 0) + (blocked ? .18 * sun.direct : 0);
+    if (darkness) drawTopCap(g, tx, ty, cs, cs, z, sun.shade, alpha * darkness);
+    const cell = layer[gx]?.[gy];
+    if (!cell || !cellPresent(cell)) continue;
+    const foot = cellWorldBox(b, cell);
+    for (const pad of [.24, .09]) {
+      drawTopCap(g, foot.x - pad, foot.y - pad, foot.w + 2 * pad, foot.d + 2 * pad,
+        z, sun.shade, alpha * (pad > .1 ? .21 : .48));
+    }
   }
   for (let gy = span.gy0; gy <= span.gy1; gy++) {
     for (let gx = span.gx0; gx <= span.gx1; gx++) {
@@ -378,7 +408,8 @@ export function interiorCmds(
 function pushFallingTile({ b, cmds, fade, maxFloor }: InteriorPass, tile: Building["floorTiles"][number]): void {
   if (tile.state !== "falling" || tile.floor > maxFloor || !paintsFloorSlab(tile.floor)) return;
   const cs = b.cellSize, x = b.x + tile.gx * cs, y = b.y + tile.gy * cs;
-  const z = tile.floor * FLOOR_Z * (1 - tile.fallT);
+  // Ease through a short initial deflection, then accelerate into the debris.
+  const z = tile.floor * FLOOR_Z * (1 - tile.fallT ** 2);
   const mat = b.construction.floor;
   cmds.push({ floor:tile.floor, kind: "floor", depth: depthKey(x + cs / 2, y + cs / 2, z), run: g =>
     drawIsoBox(g, x, y, cs, cs, z, FLOOR_H, topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), fade) });
@@ -407,7 +438,7 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
     cell.floor * FLOOR_Z, (cell.floor + 1) * FLOOR_Z);
   const mat = cell.material;
   cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g =>
-    drawIsoBox(g, x, y, w, d, cell.floor * FLOOR_Z, FLOOR_Z,
+    drawIsoBox(g, x, y, w, d, cell.floor * FLOOR_Z, FLOOR_Z - cell.sag * .38,
       topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), mat === 'glass' ? alpha * .28 : alpha) });
 }
 

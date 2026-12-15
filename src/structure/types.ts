@@ -122,6 +122,7 @@ export interface RooftopFixture {
 }
 
 export interface Cell {
+  buckled?: boolean;
   silo?: {id:string;cx:number;cy:number;radius:number;angle:number};
   coreSupport?: boolean;
   transferSupport?: { gx: number; gy: number }[];
@@ -312,6 +313,7 @@ export interface Building {
 }
 
 export interface FloorTile {
+  strain?: number;
   /** Envelope occupancy retained for roof generation; this location has no physical slab. */
   void?: boolean;
   roomId: string;

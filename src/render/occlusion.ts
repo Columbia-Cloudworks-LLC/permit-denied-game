@@ -20,6 +20,19 @@ export interface OccludeDozer {
   heading: number;
 }
 
+/** Intersect a local viewing corridor with each upper story. The ray
+ * advances southeast with height in this isometric projection. */
+export function cutawayFade(d: OccludeDozer, b: Building, x: number, y: number, w: number, h: number, z: number, top: number): number {
+  const normal = objectOcclusionFade(d, x, y, w, h, z, top);
+  const base = d.elev ?? 0;
+  if (z < base + 1.5 || d.x < b.x - .6 || d.y < b.y - .6 ||
+      d.x > b.x + b.w * b.cellSize + .6 || d.y > b.y + b.d * b.cellSize + .6) return normal;
+  const slope = ISO_Z / (2 * ISO_H);
+  const entry = Math.max(x - d.x - 2, y - d.y - 2, (z - base - 1.5) * slope);
+  const exit = Math.min(x + w - d.x + 2, y + h - d.y + 2, (top - base) * slope);
+  return entry <= exit ? .035 : normal;
+}
+
 /** Local projected overlap, shared by roofs, slabs, partitions and tall contents. Pure rendering query. */
 export function objectOcclusionFade(d: OccludeDozer, x: number, y: number, w: number, h: number, z: number, top: number): number {
   if (top < .65) return 1;

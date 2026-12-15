@@ -3,6 +3,7 @@ import { applyCellDamage, createBuildingFromArchetype } from "../structure/build
 import { ParticlePool } from "../fx/particles";
 import { getBuildingSurfaces } from "./buildingSurfaces";
 import {
+  cutawayFade,
   WALL_OCCLUDE_ALPHA,
   WALL_OCCLUDE_NEAR,
   buildingHidesDozer,
@@ -153,4 +154,12 @@ it("finds the tower across a second street only along the projected line of sigh
   expect(skylineHidesDozer(dozer(1, 18), tower)).toBe(false);
   expect(skylineHidesDozer({ ...driver, elev: tower.floors * FLOOR_Z }, tower)).toBe(false);
   expect(skylineHidesDozer(driver, ranchAt(28, 28))).toBe(false);
+});
+
+it("cuts a local corridor through upper stories while retaining the driving surface", () => {
+  const b = createBuildingFromArchetype("village-hall", "HALL", 0, 0);
+  const d = dozer(2, 2);
+  expect(cutawayFade(d, b, 2, 2, 1, 1, 0, .23)).toBe(1);
+  expect(cutawayFade(d, b, 5, 5, 1, 1, 2 * FLOOR_Z, 3 * FLOOR_Z)).toBeLessThan(.1);
+  expect(cutawayFade(d, b, 9, 0, 1, 1, 2 * FLOOR_Z, 3 * FLOOR_Z)).toBe(1);
 });
