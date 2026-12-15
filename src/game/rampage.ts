@@ -1,3 +1,4 @@
+import type { ArcadeRun } from './arcade';
 import { price } from './career';
 
 export type Checkout = 'cash' | 'cooked' | 'clear';
@@ -39,8 +40,16 @@ export class Rampage {
     return 50 + 3 * this.insurance;
   }
 
-  close(outcome: Checkout) {
+  cleared(site?: ArcadeRun) {
+    if (!site?.properties.length) return false;
+    this.remaining = site.remaining;
+    return this.remaining === 0;
+  }
+
+  close(outcome: Checkout, site?: ArcadeRun) {
     if (this.outcome) return false;
+    // Recovery can flatten the last property while the simulation clock is stopped.
+    if (outcome === 'cash' && this.cleared(site)) outcome = 'clear';
     this.outcome = outcome;
     this.payout =
       outcome === 'cooked'

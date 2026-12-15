@@ -72,6 +72,11 @@ export class Airlift {
   landForRecording() {
     this.phase = 'landed';
   }
+  /** The original flight ran between fixed steps. Replay its collapse without banking again. */
+  static replayStrike(town: Town, dz: Dozer) {
+    const hit = findRooftop(town, dz);
+    if (hit) new RoofStrike(hit).advance(town, dz, new ParticlePool(), 1);
+  }
   recover(dz: Dozer, next: () => void) {
     if (this.phase === 'return') return true;
     if (this.phase !== 'landed') return false;

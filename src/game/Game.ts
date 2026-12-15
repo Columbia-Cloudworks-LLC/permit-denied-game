@@ -791,6 +791,7 @@ class Game {
     this.renderer.airlift?.discard();
     this.renderer.airlift = this.survival && this.response && this.runPays()
       ? new this.response.Airlift(this.town, this.dozer, strike => {
+          this.playthrough.noteAction({ kind: 'rooftop' });
           const b = strike.hit.building;
           const value = Math.floor(strike.cash * this.combo.multiplier(this.loadout.salvageMul) * (this.rampage?.rate ?? 1));
           if (this.rampage && !this.rampage.outcome) {
@@ -1507,10 +1508,7 @@ class Game {
     if (this.town.authority) this.town.authority.overtime = run.seconds;
     if (rate !== run.rate) this.audio.milestone(12);
     if (this.dozer.heat >= 100 || this.survival?.engine === 0) return this.endOvertime('cooked');
-    if (run.ticks % 15 === 0 && this.arcade?.properties.length) {
-      run.remaining = this.arcade.remaining;
-      if (!run.remaining) return this.endOvertime('clear');
-    }
+    if (run.ticks % 15 === 0 && run.cleared(this.arcade)) return this.endOvertime('clear');
     this.cashHold = this.input.down.has('c') ? this.cashHold + dt : 0;
     if (this.cashHold >= .8) this.endOvertime('cash');
   }
@@ -1522,11 +1520,11 @@ class Game {
 
   private settleOvertime(outcome: Checkout) {
     const run = this.rampage;
-    if (!run || !run.close(outcome) || !this.runPays()) return;
+    if (!run || !run.close(outcome, this.arcade) || !this.runPays()) return;
     const brands = this.town.buildings.filter(b => b.brandId && b.collapseBonusPaid).map(b => b.brandId!);
     this.career.bank(run.payout, this.runCells - run.cells, Math.min(1, this.runCells / 600), this.runCruisers - run.wrecks, brands);
     const county = this.campaign?.county;
-    if (county && !this.unranked) this.overworld?.recordRampage(county, this.campaign!.season, this.contract, run.seconds, run.payout, outcome === 'clear');
+    if (county && !this.unranked) this.overworld?.recordRampage(county, this.campaign!.season, this.contract, run.seconds, run.payout, run.outcome === 'clear');
   }
 
   private endOvertime(outcome: Checkout) {
@@ -1761,6 +1759,7 @@ class Game {
   private replayAction(action: PlaythroughAction): void {
     if (action.kind === "resubmit") this.spendResubmission(action.fee);
     else if (action.kind === 'rampage') this.startOvertime();
+    else if (action.kind === 'rooftop') this.response?.Airlift.replayStrike(this.town, this.dozer);
     else if (action.kind === "police") this.placePolice();
     else if (action.kind === "ability") this.applyAbility(action.slot);
     else if (action.kind === "range-reset") this.homeYard?.resetRange();
@@ -2137,7 +2136,7 @@ private authorityHud(): HudState["authority"] {
       overlay: this.mode === "play" || this.mode === "shop" ? "none" : this.mode,
       home: !!this.rules.home,
       death: this.death,
-      won: this.mode === "results" && !this.death && (this.campaign ? this.campaign.complete : this.cash >= CASH_TARGET && !this.death),
+      won: this.mode === "results" && (this.campaign ? this.campaign.complete : this.cash >= CASH_TARGET && !this.death),
       fieldNotice: this.fieldNotice,
       authority: this.authorityHud(),
       season: this.town.season,

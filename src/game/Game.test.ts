@@ -3,6 +3,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../render/domTestShims';
 import { TERMS_KEY, TERMS_VERSION } from '../privacy/state';
 import { CAMPAIGN_LEVELS } from './campaign';
+import { ArcadeRun } from './arcade';
+import { CLEAR_BONUS } from './rampage';
+import { createBuildingFromArchetype } from '../structure/building';
 import { countySeed, countyWeather } from '../world/counties';
 import { COPY, MATCH_SECONDS, SIM_DT } from './constants';
 
@@ -58,10 +61,11 @@ interface GameInternals {
   survival?: import('../sim/survival').Survival;
   encore?: import('../fx/encore').Encore;
   rampage?: import('./rampage').Rampage;
+  arcade?: ArcadeRun;
   earn(amount: number): number;
   career: import('./career').CareerStore;
   campaign: { complete: boolean; levelIndex: number; season?: string; county?: unknown } | null;
-  dozer: { x: number; y: number; heat: number; track: number; bladeDown: boolean };
+  dozer: { x: number; y: number; heading: number; heat: number; track: number; bladeDown: boolean };
   town: { buildings: unknown[]; yard?: unknown; roadCar: unknown; season: string; seed?: number; weather?: unknown; biome: { id: string } };
   renderer: { camX: number; zoom: number; debug: { freeze: boolean; perf: boolean; walls: boolean; maxFloor: number }; showNhood: boolean };
   hud: import('../render/hud').Hud;
@@ -231,6 +235,15 @@ describe('sandbox play', () => {
   });
 });
 
+/** Put one final three-story property directly along the recovery flight path. */
+function lastRoof() {
+  const { x, y, heading } = internal.dozer;
+  const roof = createBuildingFromArchetype('rowhouse-unit', 'LAST', x + Math.cos(heading) * 12 - 1, y + Math.sin(heading) * 12 - 1);
+  internal.town.buildings = [roof];
+  internal.arcade = new ArcadeRun(internal.town as import('../world/town').Town);
+  return roof;
+}
+
 describe('time challenge', () => {
   beforeEach(() => {
     game.setSession('challenge');
@@ -290,7 +303,7 @@ describe('time challenge', () => {
     expect(internal.mode).toBe('briefing');
   });
 
-  it.each(['cash','cooked','leave'] as const)('holds the town, then pays the separate overtime ledger once (%s)', outcome => {
+  it.each(['cash','cooked','leave','roof'] as const)('holds the town, then pays the separate overtime ledger once (%s)', outcome => {
     internal.hud.onBeginLevel!();
     internal.frame(5);
     const wallet = () => internal.career.profile.walletBalance;
@@ -323,13 +336,18 @@ describe('time challenge', () => {
     expect(internal.timeLeft).toBe(timeLeft);
     expect(internal.earn(800)).toBe(1000);
     expect(wallet()).toBe(secured);
-    if (outcome === 'cash') hud('#cash-out').click();
+    if (outcome === 'roof') {
+      lastRoof();
+      expect(internal.arcade!.remaining).toBe(1);
+    }
+    if (outcome === 'cash' || outcome === 'roof') hud('#cash-out').click();
     if (outcome === 'leave') internal.hud.onTitle!();
     if (outcome === 'cooked') {
       internal.survival!.damage(999);
       internal.step(SIM_DT);
       internal.frame(5);
       expect(hud('#result-heading').textContent).toBe(COPY.engineCooked);
+      expect(hud('.choices .primary')?.dataset.act).toBe('next');
     }
     if (outcome !== 'cooked') {
       internal.frame(1);
@@ -337,7 +355,15 @@ describe('time challenge', () => {
       expect(wallet()).toBe(secured);
       internal.frame(5);
     }
-    const paid = secured + (outcome === 'cooked' ? 500 : 1000);
+    let paid = secured + (outcome === 'cooked' ? 500 : 1000);
+    if (outcome === 'roof') {
+      const run = internal.rampage!;
+      expect(run).toMatchObject({ remaining: 0, outcome: 'clear' });
+      expect(run.rooftop).toBeGreaterThan(0);
+      paid += run.rooftop + CLEAR_BONUS;
+      frames(1);
+      expect(hud('#result-heading').textContent).toBe('FULL CLEAR');
+    }
     expect(wallet()).toBe(paid);
     internal.hud.onCashOut!();
     internal.hud.onRestart!();
@@ -601,6 +627,26 @@ describe('playthrough record and replay', () => {
     internal.hud.onDebugToggle!('freeze', true);
     internal.hud.onDebugStep!();
     expect(status().step).toBe(status().steps);
+  });
+
+  it('replays the final recovery strike after the last control without paying again', () => {
+    game.setSession('challenge');
+    pd().startRecording();
+    frames(1);
+    const roof = lastRoof();
+    internal.hud.onTitle!();
+    internal.frame(6);
+    expect(roof.fullyDown).toBe(true);
+    const recorded = pd().stopRecording()!;
+    expect(recorded.actions).toContainEqual({ kind: 'rooftop', at: recorded.steps });
+    pd().replayPlaythrough(JSON.stringify(recorded));
+    const wallet = internal.career.profile.walletBalance;
+    frames(1);
+    const replayRoof = lastRoof();
+    finishReplay();
+    expect(replayRoof.fullyDown).toBe(true);
+    expect(status().drift).toEqual([]);
+    expect(internal.career.profile.walletBalance).toBe(wallet);
   });
 
   it('records a Time Challenge level from active play and replays it on that level', () => {
