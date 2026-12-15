@@ -117,6 +117,7 @@ export default defineConfig({
     port: 4173,
   },
   build: {
+    minify: "terser",
     target: "es2022",
     // Pixi (~579 kB) and authored building JSON (~624 kB) are the documented
     // oversized-chunk exceptions; other application splits stay smaller.

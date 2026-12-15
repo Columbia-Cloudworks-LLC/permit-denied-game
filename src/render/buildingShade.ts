@@ -1,3 +1,4 @@
+import { interiorFloorCoverage } from "../structure/interior";
 import type { Graphics } from "pixi.js";
 import type { DebugView } from "../debug/view";
 import { FLOOR_Z } from "../game/constants";
@@ -111,6 +112,15 @@ export function drawStructureShade(g: Graphics, b: Building, view: DebugView, de
     cast(g, shape);
   }
   if (b.coreCollapse?.phase === "falling") return;
+  if (b.openDecks && view.floors) {
+    const cs = b.cellSize;
+    for (const span of interiorFloorCoverage(b, true).spans) {
+      if (!span.floor || span.floor > view.maxFloor) continue;
+      const p = project(b.x + (span.gx0 + span.gx1 + 1) * cs / 2,
+        b.y + (span.gy0 + span.gy1 + 1) * cs / 2, span.floor * FLOOR_Z + .23);
+      cast(g, orientedRect(p.x, p.y, 0, (span.gx1-span.gx0+1)*cs, (span.gy1-span.gy0+1)*cs));
+    }
+  }
   if (view.walls) drawLandmarkShade(g, b, view.maxFloor);
   if (!view.roofs || !b.roofs.length) return;
   const plan = flatRoofDecks(b);

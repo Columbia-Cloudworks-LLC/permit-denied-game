@@ -15,7 +15,7 @@ import { CashPopups } from './cashPopups';
 import { PileHintLayer } from './pileHints';
 import { MarkLayer } from './markLayer';
 import { coreFloorClear, drawCoreFloor } from './coreCollapseDraw';
-import { paintsFloorSlab } from '../structure/coreCollapse';
+import { garagePost, garagePier, garageRail } from "./garage";
 import { cellWorldBox, cellPresent } from '../structure/types';
 import { DrawCache } from './drawCache';
 import type { YardBay } from '../world/yardCatalog';
@@ -937,7 +937,7 @@ export class WorldRenderer {
   }
 
   /** Canopy and parking-deck slabs, one per standing cell. */
-  private pushDeckSlabs({ frame, b, bw, bd, live }: BuildingVisit): void {
+  private pushDeckSlabs({ frame, b, bw, bd, live, fadeBox }: BuildingVisit): void {
     const { view } = frame;
     if (!(b.canopy || b.openDecks) || !view.walls) return;
     for (const c of b.cells) {
@@ -945,26 +945,37 @@ export class WorldRenderer {
       const deckBox = { x: b.x, y: b.y, w: bw, d: bd, z0: c.floor * FLOOR_Z, z1: (c.floor + 1) * FLOOR_Z };
       if (live && !this.cullBoxVisible(deckBox)) continue;
       const box = cellWorldBox(b, c);
-      this.cmds.push({ key: `building:${b.id}:slab:${c.floor}:${c.gx}:${c.gy}`, floor:c.floor, depth: depthKey(box.x + box.w / 2, box.y + box.d / 2, c.floor * FLOOR_Z),
+      const a = b.openDecks ? fadeBox("post:" + c.floor + ":" + c.gx + ":" + c.gy, box.x, box.y, box.w, box.d, deckBox.z0, deckBox.z1) : 1;
+      this.cmds.push({ paintAlpha:a, key: `building:${b.id}:slab:${c.floor}:${c.gx}:${c.gy}`, floor:c.floor, depth: depthKey(box.x + box.w / 2, box.y + box.d / 2, c.floor * FLOOR_Z),
         cull: deckBox,
-        run: g => drawIsoBox(g, box.x, box.y, box.w, box.d, c.floor * FLOOR_Z, FLOOR_Z, 0xb7bab0, 0x697a70, 0x8d9c91) });
+        run: g => b.openDecks ? garagePost(g, box.x, box.y, c.floor, a)
+          : drawIsoBox(g, box.x, box.y, box.w, box.d, c.floor * FLOOR_Z, FLOOR_Z, 0xb7bab0, 0x697a70, 0x8d9c91) });
     }
   }
 
-  private pushDeckTiles({ frame, b, needsDetails }: BuildingVisit): void {
+  private pushDeckTiles({ frame, b, fadeBox }: BuildingVisit): void {
     const { view } = frame;
-    if (!b.openDecks) return;
+    if (!b.openDecks || !view.walls) return;
     for (const tile of b.floorTiles) {
-      if (tile.void || tile.state === 'gone' || tile.floor > view.maxFloor || !paintsFloorSlab(tile.floor)) continue;
-      const cs=b.cellSize, x=b.x+tile.gx*cs, y=b.y+tile.gy*cs;
-      const z=tile.floor*FLOOR_Z*(1-tile.fallT)+.18;
-      const tileBox = { x, y, w: cs, d: cs, z0: z, z1: z + .45 };
-      // Low barriers belong to their deck tile and descend with it.
-      if (view.walls && tile.floor>0) for (const [bx,by,bw,bd] of deckBarriers(b, tile.gx, tile.gy, x, y))
-        this.cmds.push({floor:tile.floor,depth:depthKey(bx!+bw!/2,by!+bd!/2,z),cull:tileBox,run:g=>drawIsoBox(g,bx!,by!,bw!,bd!,z,.45*(1-tile.fallT),0xb9b7a8,0x777f75,0x929b8e)});
-      // Short end-of-deck parking bays stay clear of the alternating ramp lanes.
-      if(needsDetails && tile.gx>=b.w-3 && tile.gx<b.w-1 && [2,5,8].includes(tile.gy))
-        this.cmds.push({floor:tile.floor,depth:depthKey(x+cs/2,y+.02,z+.01),cull:tileBox,run:g=>drawIsoBox(g,x,y,cs,.055,z,.012,0xe0dfc7,0xe0dfc7,0xe0dfc7)});
+      if (tile.void || tile.state === "gone" || !tile.floor || tile.floor > view.maxFloor) continue;
+      const cs = b.cellSize, x = b.x + tile.gx*cs, y = b.y + tile.gy*cs;
+      const z = tile.floor*FLOOR_Z*(1-tile.fallT**2)+.23;
+      const support = b.grid[tile.floor-1]![tile.gx]![tile.gy]!;
+      if (tile.state === "intact" && (support.state === "intact" || support.state === "cracked")) {
+        for (const east of [false, true]) {
+          if (east ? tile.gx !== b.w-1 : tile.gy !== b.d-1) continue;
+          const px = x + (east ? cs : cs/2), py = y + (east ? cs/2 : cs);
+          const alpha = fadeBox(`pier:${tile.floor}:${px}:${py}`,px-.3,py-.3,.6,.6,z-FLOOR_Z,z+.45);
+          this.cmds.push({floor:tile.floor, paintAlpha:alpha, depth:depthKey(px,py,z)+1,
+            run:g=>garagePier(g,px,py,z,east,tile.floor,east ? tile.gy===5 : tile.gx===5,alpha)});
+        }
+      }
+      for (const [bx,by,bw,bd] of deckBarriers(b,tile.gx,tile.gy,x,y)) {
+        const alpha = fadeBox(`rail:${tile.floor}:${bx}:${by}`, bx!,by!,bw!,bd!,z-.49,z+.48);
+        this.cmds.push({floor:tile.floor, paintAlpha:alpha, depth:depthKey(bx!+bw!/2,by!+bd!/2,z),
+          cull:{x,y,w:cs,d:cs,z0:z-.49,z1:z+.48},
+          run:g=>garageRail(g,bx!,by!,bw!,bd!,z,tile.floor,alpha)});
+      }
     }
   }
 

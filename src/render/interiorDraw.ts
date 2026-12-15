@@ -1,8 +1,10 @@
+import { garageSurface, garageFixture } from "./garage";
 import { drawBowlingLanes } from './bowlingLanes';
 import { Graphics } from "pixi.js";
 import { paintsFloorSlab } from "../structure/coreCollapse";
 import { FLOOR_Z } from "../game/constants";
 import {
+  carDrop,
   fixtureCatalog,
   fixtureExposed,
   interiorFloorCoverage,
@@ -184,6 +186,9 @@ function drawInteriorFloorSpan(
   const z = z0 + FLOOR_H;
   for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
     const tx = b.x + gx * cs, ty = b.y + gy * cs;
+    if (b.archetypeId === "parking-garage") {
+      garageSurface(g, b, gx, gy, span.floor, z, alpha, cover[gy * b.w + gx]! > span.floor);
+    }
     const sx = gx - Math.round(sun.dx * FLOOR_Z / cs);
     const sy = gy - Math.round(sun.dy * FLOOR_Z / cs);
     const below = cover[gy * b.w + gx]! > span.floor;
@@ -292,10 +297,11 @@ function drawFixtureSolid(
 
 function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorFixture, alpha: number, reveal = false): void {
   if (fixture.broken || (!reveal && !fixtureExposed(b, fixture))) return;
-  const z0 = fixture.floor * FLOOR_Z + FLOOR_H;
+  const z0 = fixture.floor * FLOOR_Z * (1 - carDrop(b, fixture) ** 2) + FLOOR_H;
 
   drawTopCap(g, fixture.x - .08, fixture.y - .08, fixture.w + .16, fixture.d + .16, z0, 0x131c29, alpha * .24);
-  drawFixtureSolid(g, fixture, z0, alpha);
+  if (b.archetypeId === "parking-garage") garageFixture(g, fixture, z0, alpha);
+  else drawFixtureSolid(g, fixture, z0, alpha);
 }
 
 function fixtureDepth(fixture: InteriorFixture): number {
@@ -406,7 +412,7 @@ export function interiorCmds(
 }
 
 function pushFallingTile({ b, cmds, fade, maxFloor }: InteriorPass, tile: Building["floorTiles"][number]): void {
-  if (tile.state !== "falling" || tile.floor > maxFloor || !paintsFloorSlab(tile.floor)) return;
+  if (tile.state !== "falling" || tile.floor > maxFloor || (!b.openDecks && !paintsFloorSlab(tile.floor))) return;
   const cs = b.cellSize, x = b.x + tile.gx * cs, y = b.y + tile.gy * cs;
   // Ease through a short initial deflection, then accelerate into the debris.
   const z = tile.floor * FLOOR_Z * (1 - tile.fallT ** 2);
@@ -457,14 +463,14 @@ function floorSpans(spans: Spans): Spans {
 }
 
 function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage }: InteriorPass, span: ReturnType<typeof interiorFloorCoverage>["spans"][number]): void {
-  if (span.floor > maxFloor || !paintsFloorSlab(span.floor)) return;
+  if (span.floor > maxFloor || (!b.openDecks && !paintsFloorSlab(span.floor))) return;
   const cs = b.cellSize;
   const alpha = localFade(`floor:${span.floor}:${span.gx0}:${span.gy0}`, b.x + span.gx0 * cs,
     b.y + span.gy0 * cs, (span.gx1 - span.gx0 + 1) * cs, (span.gy1 - span.gy0 + 1) * cs,
     span.floor * FLOOR_Z, span.floor * FLOOR_Z + FLOOR_H);
   cmds.push({
     paintAlpha: alpha, floor:span.floor, kind: "floor",
-    depth: interiorFloorPainterDepth(b, span),
+    depth: interiorFloorPainterDepth(b, span) - (b.openDecks ? 100 : 0),
     run: (g) => { drawInteriorFloorSpan(g, b, span, alpha, coverage.hasFloor); drawBowlingLanes(g, b, span, alpha); },
   });
 }

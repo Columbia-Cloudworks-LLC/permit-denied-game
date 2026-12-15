@@ -14,7 +14,8 @@ export function carried(b: Building, p: Point, floor: number, line: Point[], gro
     original = Math.min(original, distance);
     if (!grounded[index(b, s, floor - 1)]) continue;
     const c = layer[s.gx]![s.gy]!;
-    const reach = MATERIALS[c.material].beamSpan * c.hp / c.maxHp;
+    // A parking bay loses its nearest post before a distant bay is disturbed.
+    const reach = (b.openDecks ? 1 : MATERIALS[c.material].beamSpan) * c.hp / c.maxHp;
     remaining = Math.min(remaining, distance - reach);
   }
   return remaining !== Infinity && remaining <= original;
@@ -24,7 +25,7 @@ export function carried(b: Building, p: Point, floor: number, line: Point[], gro
  * with the original frame's reserve, including eccentric loading. A buckled
  * support cannot recover when its falling deck unloads it on the next tick. */
 export function checkCapacity(b: Building): void {
-  if (b.floors < 2 || b.canopy || b.silos || b.monument || b.elevatedTank || b.openDecks) return;
+  if (b.floors < 2 || b.canopy || b.silos || b.monument || b.elevatedTank) return;
   for (let floor = 0; floor < b.floors - 1; floor++) {
     let count = 0, live = 0, strength = 0, x = 0, y = 0;
     for (const c of b.cells) {
