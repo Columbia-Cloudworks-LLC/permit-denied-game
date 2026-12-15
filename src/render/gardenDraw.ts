@@ -41,6 +41,10 @@ export function foundation({ p, season, winter, cap, v, box, disc, line, nx }: P
       const green = v === 0 ? 0x42733d : v === 3 ? (k % 2 ? 0x315c48 : 0x4d754f) :
         fall ? 0x989535 : 0x5c913f;
       box(green, x, 0, .12, bush, bush * .86, h * .77);
+      for(const sign of [-1,1]) {
+        const side = sign * size * .32;
+        box(fall ? 0xbd7c32 : k%2 ? 0x72974c : 0x54844b, x+side, .055*sign, .13, bush*.46,bush*.55,h*(sign>0?.72:.51),true);
+      }
       box(green, x, 0, .12 + h * .75, bush * .73, bush * .7, h * .25, true);
       if (!winter && (v === 1 || v === 8 || v === 0 && i % 2)) {
         const bloom = fall ? 0xff7a31 : season === "spring" ? 0xffabd3 : flowers[seed % 4];

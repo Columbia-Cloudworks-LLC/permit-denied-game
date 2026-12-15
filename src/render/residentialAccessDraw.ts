@@ -75,6 +75,12 @@ export function drawResidentialDrive(g: Graphics, q: RoadMeshQuad, lot: Lot, tow
       stamp(-.055, -.18, w * .44, .146, 0x3e3933, .6);
     }
   }
+  if(material==="concrete" && !fresh && w>1.04){
+    const y=d*.5-.22;
+    stamp(.11,y,.52,.048,stain,.46,.21);
+    stamp(-.26,y-.043,.28,.03,stain,.37,-.18);
+    stamp(-.054,y-.11,.24,.024,stain,.4,1.07);
+  }
   if (oil) {
     const along = (oil.x - x) * Math.cos(heading) + (oil.y - y) * Math.sin(heading);
     const across = (oil.y - y) * Math.cos(heading) - (oil.x - x) * Math.sin(heading);

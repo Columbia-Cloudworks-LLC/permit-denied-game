@@ -1,3 +1,4 @@
+import { elevation } from "./homeStyles";
 import { trimRoll } from "../structure/facadeTrim";
 import type { Building, Material } from "../structure/types";
 import type { WallRegion } from "../world/climate";
@@ -147,7 +148,7 @@ const luminance = (color: number): number => ((color >> 16) & 255) * 0.3 + ((col
 
 /** Paint is chosen by the building, lighting by the face. */
 export function wallTone(b: Building, material: Material, face: WallFace, damaged = false): number {
-  const paint = b.wallColor !== undefined && material !== "glass" ? b.wallColor : regionalWallPaint(b, material)?.tone;
+  const paint = b.wallColor !== undefined && material !== "glass" ? b.wallColor : regionalWallPaint(b, material)?.tone ?? elevation(b)?.[0];
   return paint === undefined ? wallFaceColor(material, face, damaged) : wallLight(paint, face, damaged, material);
 }
 
@@ -159,5 +160,5 @@ export function wallTrimTone(b: Building, material: Material, face: WallFace): n
 /** Surface pattern to draw: the regional finish, else the stock one for the material. */
 export function wallFinish(b: Building, material: Material): WallFinish {
   if (b.wallColor !== undefined) return "plain";
-  return regionalWallPaint(b, material)?.finish ?? (material === "brick" ? "brick" : material === "metal" ? "ribbed" : "plain");
+  return regionalWallPaint(b, material)?.finish ?? (material === "brick" ? "brick" : material === "metal" ? "ribbed" : material === "wood" && elevation(b) ? "clapboard" : "plain");
 }

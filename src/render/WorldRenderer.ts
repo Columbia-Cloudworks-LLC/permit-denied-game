@@ -1,3 +1,4 @@
+import { elevation } from "./homeStyles";
 import { canopyPost } from "./serviceBays";
 import { regionBackdrop } from "./regionBackdrop";
 import { playableBounds } from "../world/survey";
@@ -57,7 +58,7 @@ import type * as ResponseKit from '../game/responseKit';
 import type { Survival } from '../sim/survival';
 import type { Encore } from '../fx/encore';
 import { drawDozer, lookKey } from "./vehicles";
-import { facadeDetailCommand } from './facadeDetails';
+import { facadeDetailCommand, wallPlaneDepth } from './facadeDetails';
 import { elevatedTankCommands } from './elevatedTank';
 import { monumentCommands } from './monument';
 import { bridgePieces, canopyBayCommand, canopyBays, ferryWaterCommands, floodCommand, fountainCommands, monorailPieces, moonlightCommand, moonlightStrength, railChunkCommand, railChunks } from './cityDecor';
@@ -719,7 +720,7 @@ export class WorldRenderer {
     const bw = b.w * b.cellSize;
     const bd = b.d * b.cellSize;
     // Rooftop plant stands above the parapet: keep it inside the building's cull box.
-    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : b.placeRoof ? 3.7 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b)));
+    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : elevation(b) && b.roof === "gable" ? 3 : b.placeRoof ? 3.7 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b)));
     // A toppling statue lies its whole height beyond the plinth; a rolling one travels its reach.
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
@@ -988,7 +989,10 @@ export class WorldRenderer {
     const wallTop = (span.floor + 1) * FLOOR_Z;
     if (live && !this.cullBoxVisible(wallSpanBox(b, span, wallZ, wallTop))) return;
     const receiver = this.skyline?.cached(b);
+    // Cached split facades need the same face-plane depth as live runs.
+    // The midpoint of the original merged wall can lie behind the furniture.
     const runs = live ? wallSpanFadeRuns(b, span, dozer) : [{ span, fade: 1 }];
+    const faceDepth = !live && elevation(b) ? wallPlaneDepth(b, span) : undefined;
     for (const run of runs) {
       const s = run.span;
       const box = wallSpanBox(b, s, wallZ, wallTop);
@@ -1004,7 +1008,7 @@ export class WorldRenderer {
         key: `building:${b.id}:wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}:${s.gx1}:${s.gy1}${needsDetails && b.construction.skin !== "glass" ? ":t" : ""}`,
         fixedDetail: b.construction.skin === "glass",
         ownPaint: b.construction.skin !== "glass",
-        paintAlpha: alpha, depth: run.span.depth,
+        paintAlpha: alpha, depth: faceDepth ?? run.span.depth,
         cull: box,
         run: (g) => {
           drawWallSpan(g, b, run.span, alpha, needsDetails, view.roofs);
@@ -1061,7 +1065,7 @@ export class WorldRenderer {
       const plan = flatRoofDecks(b);
       for (const deck of plan.decks) if (deck.floor <= view.maxFloor) this.pushDeck(visit, deck);
       for (const roof of plan.loose) if (roof.floor <= view.maxFloor) this.pushRoof(visit, roof);
-      if (b.features.chimney && lod !== "overview") this.pushChimney(frame, b);
+      if ((b.features.chimney || (!b.roofForm && b.archetypeId === "side-by-side-duplex")) && lod !== "overview") this.pushChimney(visit);
     }
     // Gear still dropping through the floors stays drawn after the last roof panel has gone.
     if (view.gear) for (const fixture of b.rooftop) if (fixture.floor <= view.maxFloor) this.pushRooftopFixture(visit, fixture);
@@ -1124,7 +1128,7 @@ export class WorldRenderer {
     const moved = displacedRoofVerts(roof);
     const xs = moved.map(v => v.x), ys = moved.map(v => v.y), zs = moved.map(v => v.z);
     const rx = Math.min(...xs), ry = Math.min(...ys), rw = Math.max(...xs) - rx, rd = Math.max(...ys) - ry;
-    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + .2;
+    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
     frame.total++;
     if (live && !this.visibleBox(rx, ry, rw, rd, rz0, rz1)) return;
     const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1);
@@ -1138,14 +1142,24 @@ export class WorldRenderer {
     });
   }
 
-  private pushChimney(frame: RenderFrame, b: Building): void {
+  private pushChimney({ frame, b, fadeBox }: BuildingVisit): void {
     const ch = chimneyWorld(b);
     if (!ch) return;
+    const home = elevation(b) && b.roof === "gable";
+    if (home && frame.view.maxFloor < b.floors - 1) return;
+    const top = ch.z + (home ? 1.68 : .85);
+    // A merged wall can move a distant roof panel in front of a near flue.
+    // Keep its true world location for the cutaway and the steam emitter.
+    const depth = home ? depthKey(b.x + b.w * b.cellSize + .3, b.y + b.d * b.cellSize + .3, top)
+      : depthKey(ch.x, ch.y, ch.z + .4);
+    const pad = home ? .15 : 0, size = .32 + 2 * pad;
+    const x = ch.x - pad, y = ch.y - pad;
+    const alpha = home ? fadeBox("flue", x, y, size, size, ch.z, top) : 1;
     frame.visible++;
     this.cmds.push({
-      depth: depthKey(ch.x, ch.y, ch.z + 0.4), activity: { b, z: ch.z + .85 },
-      cull: { x: ch.x, y: ch.y, w: 0.32, d: 0.32, z0: ch.z, z1: ch.z + 0.85 },
-      run: (g) => drawChimney(g, ch, 1, b),
+      depth, activity: { b, z: top }, paintAlpha: alpha,
+      cull: { x, y, w: size, d: size, z0: ch.z, z1: top },
+      run: (g) => drawChimney(g, ch, alpha, b),
     });
   }
 

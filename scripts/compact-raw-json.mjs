@@ -1,4 +1,4 @@
-import { packKeys } from "./content-keys.mjs";
+import { packContent } from "./content-keys.mjs";
 import { glob, readFile } from "node:fs/promises";
 
 /** Authored content that ships as raw JSON text: building packages and regional landmark packages. */
@@ -57,10 +57,10 @@ export function compactRawJson() {
       if (owner && !file.replaceAll("\\", "/").endsWith(owner)) {
         return `export { default } from ${JSON.stringify(owner + "?raw")}`;
       }
-      const packed = packKeys(text);
+      const packed = packContent(text);
       // Small shared definitions cost more to unpack than they save.
       if (packed.length + 32 >= text.length) return `export default ${JSON.stringify(text)}`;
-      return `import { expandKeys } from "/scripts/content-keys.mjs"; export default expandKeys(${JSON.stringify(packed)})`;
+      return `import { expandContent } from "/scripts/content-keys.mjs"; export default expandContent(${JSON.stringify(packed)})`;
     },
   };
 }

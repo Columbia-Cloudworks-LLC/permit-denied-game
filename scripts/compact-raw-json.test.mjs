@@ -36,7 +36,7 @@ describe("raw content JSON compaction", () => {
   });
 });
 
-import { packKeys, expandKeys } from "./content-keys.mjs";
+import { packContent, expandContent, packKeys, expandKeys } from "./content-keys.mjs";
 import { glob, readFile } from "node:fs/promises";
 
 describe("production key dictionary", () => {
@@ -44,6 +44,8 @@ describe("production key dictionary", () => {
     let saved = 0;
     for await (const path of glob("src/world/{data,landmarkData}/**/*.json")) {
       const text = compactJsonText(await readFile(path, "utf8"));
+      const module = packContent(text);
+      if (module !== text) assert.equal(expandContent(module), text, path);
       const packed = packKeys(text);
       if (packed === text) continue;
       saved += text.length - packed.length;
@@ -97,4 +99,11 @@ it("links only identical compact content and keeps each original raw path import
     shared++;
   }
   assert.ok(shared > 0);
+});
+
+it("keeps key letters inside strings and excludes JSON literals and exponents", () => {
+  const text = JSON.stringify({ id: 'A,B"CG', kind: true, floor: 1e-12, x: false, y: null, w: "display-glazing", d: "east" });
+  assert.ok(packContent(text).length < packKeys(text).length);
+  assert.equal(expandContent(packContent(text)), text);
+  assert.equal(packContent('{"id":"~A","width":4}'), '{"id":"~A","width":4}');
 });
