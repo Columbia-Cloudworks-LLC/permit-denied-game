@@ -193,7 +193,7 @@ function drawInteriorFloorSpan(
   const docks = !span.floor && dockColor(b);
   for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
     const tx = b.x + gx * cs, ty = b.y + gy * cs;
-    if (civic(b)) civicFloor(g,b,gx,gy,z,alpha);
+    if (civic(b)) civicFloor(g,b,gx,gy,z,alpha,span.floor);
     else if (elevation(b)) roomSurface(g,span.finish,tx,ty,cs,z,alpha);
     if (docks) dockFloor(g,b,gx,gy,z,alpha);
     if (b.archetypeId === "parking-garage") {
@@ -508,13 +508,20 @@ function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal }: Interio
   if (!reveal && !exposed) return;
   const alpha = localFade(`fixture:${fixture.id}`, fixture.x, fixture.y, fixture.w, fixture.d,
     fixture.floor * FLOOR_Z, fixture.floor * FLOOR_Z + fixture.h);
+  let depth = fixtureDepth(fixture);
+  if (civic(b)?.station && reveal && maxFloor > 0 && fixture.support.length) {
+    // Place long benches before the overlying wing. On the visible floor
+    // place long shelves after all their supporting tiles, even across a split.
+    const corner = fixture.floor === Math.min(maxFloor, b.floors - 1) ? Math.max : Math.min;
+    depth = corner(...fixture.support.map(({ gx, gy }) =>
+      depthKey(b.x + gx*b.cellSize, b.y + gy*b.cellSize, fixture.floor*FLOOR_Z + .5)));
+  } else if ((elevation(b) && (fixture.kind === "partition" || (fixture.kind === "staircase" && fixture.w > fixture.d))) ||
+      (b.archetypeId === "textile-mill" && fixture.kind === "machine")) {
+    // Keep stair and partition ends behind the surviving brickwork.
+    depth = depthKey(fixture.x,fixture.y,fixture.floor*FLOOR_Z+.5);
+  }
   cmds.push({
-    paintAlpha: alpha, floor:fixture.floor, kind: fixture.kind === "partition" ? "partition" : "fixture",
-    // Stairs, partition ends and wide looms straddle multiple split facade runs. Use their back corner
-    // to keep the surviving brickwork in front when a neighboring bay opens.
-    depth: (elevation(b) && (fixture.kind === "partition" || (fixture.kind === "staircase" && fixture.w > fixture.d))) || (b.archetypeId === "textile-mill" && fixture.kind === "machine")
-      ? depthKey(fixture.x,fixture.y,fixture.floor*FLOOR_Z+.5)
-      : fixtureDepth(fixture),
+    paintAlpha: alpha, floor:fixture.floor, kind: fixture.kind === "partition" ? "partition" : "fixture", depth,
     run: (g) => drawInteriorFixture(g, b, fixture, alpha, true),
   });
 }

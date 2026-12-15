@@ -15,6 +15,13 @@ import { drawRooftopFixture } from "./rooftopDraw";
 
 const make = (id: string) => createBuildingFromArchetype(id, "PUBLIC", 10, 10);
 const ids = [
+  "county-sheriff-office",
+  "district-police-station",
+  "guard-fob",
+  "incident-command-post",
+  "police-headquarters",
+  "sheriff-substation",
+  "state-patrol-barracks",
   "city-hall",
   "clock-hall",
   "community-hall",

@@ -1,3 +1,4 @@
+import { responseBay, postBadge } from "./responseFacade";
 import type { Graphics } from "pixi.js";
 import type { Building } from "../structure/types";
 import { FLOOR_Z } from "../game/constants";
@@ -40,6 +41,7 @@ function windowBay(
 ) {
   const { windows, trim } = civic(b)!;
   const id = b.archetypeId;
+  if (civic(b)?.station && responseBay(p, b, i, f, front, glass)) return;
   if (windows === "arch" && (!f || id === "branch-library")) {
     // A deep stone reveal around a fanlight. The bottom edge meets the transom.
     p.rect(0.085, 0.39, 0.83, 1.05, stone);
@@ -219,7 +221,10 @@ export function civicEntry(b: Building, maxFloor: number) {
     x = b.x + style.start * cs,
     y = b.y + b.d * cs;
   const tall = id === "city-hall" && maxFloor >= 1 && civicEntryMounted(b, 1);
-  const canopy = id === "neighborhood-clinic" || id === "school-classroom-wing";
+  const canopy =
+    id === "neighborhood-clinic" ||
+    id === "school-classroom-wing" ||
+    (style.station && !style.peak && style.station !== "tower");
   const h = tall ? 4.51 : canopy ? 2.78 : 2.48,
     w = cs * style.width;
   const projection = canopy ? 0.99 : style.peak ? 0.73 : 0.62;
@@ -231,7 +236,7 @@ export function civicEntry(b: Building, maxFloor: number) {
     z0: 0,
     z1:
       h +
-      (id === "neighborhood-clinic"
+      (id === "neighborhood-clinic" || (style.station && !style.peak)
         ? 0.96
         : style.peak
           ? style.peak + 0.08
@@ -438,6 +443,7 @@ export function civicEntry(b: Building, maxFloor: number) {
         p.rect(0.19, h + 0.36, 0.62, 0.21, cream, projection + 0.07);
         p.rect(0.395, h + 0.15, 0.21, 0.64, cream, projection + 0.073);
       }
+      if (style.station && !style.peak) postBadge(p, color, h + 0.03);
       if (id === "post-office") {
         p.box(-0.81, 0.51, 0.01, 0.5, 0.47, 0.76, color);
         p.box(-0.83, 0.48, 0.77, 0.54, 0.52, 0.19, 0x406192);

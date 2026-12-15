@@ -1,3 +1,4 @@
+import { civic } from "./civicStyle";
 import { canopy, shopColor, shopCrest, shopWindow } from "./mainStreet";
 import { freightDoor } from "./industrial";
 import type { Graphics } from 'pixi.js';
@@ -206,7 +207,17 @@ function serviceDoor(p: DetailPen, color: number, number: string, damaged: boole
   }
 }
 
-function drawRollUpDoor({ pen, pose, d }: DetailPaint): void {
+function drawRollUpDoor({ pen, pose, d, b }: DetailPaint): void {
+  const station=civic(b);
+  if(station?.station){
+    const index=b.facadeDetails.filter(bay=>bay.kind==="roll-up-door" && bay.gx<d.gx).length;
+    serviceDoor(pen,station.trim,String(index+1),pose.damaged);
+    if(!pose.damaged) {
+      pen.box(0,.05,2.25,pen.w,.51,.088,station.trim);
+      pen.rect(0,2.25,pen.w,.033,0xe9be65,.57);
+    }
+    return;
+  }
   if (d.id.startsWith("dock-") && d.text && d.faceColor !== undefined)
     return freightDoor(pen,d.faceColor,d.text,pose.damaged);
   if (d.text && d.faceColor !== undefined) return serviceDoor(pen, d.faceColor, d.text, pose.damaged);

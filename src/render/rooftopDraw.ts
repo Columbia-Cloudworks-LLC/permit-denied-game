@@ -1,7 +1,8 @@
+import { gearPose } from "./responseRoof";
 import { civicCrown, drawCrown } from "./civicRoof";
 import { daylight, illuminate, sideLight } from "./lighting";
 import type { Graphics } from "pixi.js";
-import { rooftopPoint, rooftopPose, ROOFTOP_KINDS, type RooftopPose } from "../structure/rooftop";
+import { rooftopPoint, ROOFTOP_KINDS, type RooftopPose } from "../structure/rooftop";
 import type { Building, RooftopFixture, RooftopKind } from "../structure/types";
 import { drawWorldPoly } from "./drawIso";
 import { PAL, shade } from "./palette";
@@ -277,7 +278,7 @@ const PAINTERS: Record<RooftopKind, Painter> = {
 /** One rooftop fixture where its roof currently holds it (or mid-fall), faded with that roof. */
 export function drawRooftopFixture(g: Graphics, b: Building, fixture: RooftopFixture, alpha: number, detail: boolean, snow = false): void {
   if (!rooftopVisibleAt(fixture.kind, detail)) return;
-  const pose = rooftopPose(b, fixture);
+  const pose = gearPose(b, fixture);
   if (!pose) return;
   const pen = new GearPen(g, pose, alpha, detail, snow);
   PAINTERS[fixture.kind](pen, b, fixture, pose);
