@@ -503,9 +503,9 @@ function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal }: Interio
     fixture.floor * FLOOR_Z, fixture.floor * FLOOR_Z + fixture.h);
   cmds.push({
     paintAlpha: alpha, floor:fixture.floor, kind: fixture.kind === "partition" ? "partition" : "fixture",
-    // Partition ends and wide looms straddle multiple split facade runs. Use their back corner
+    // Stairs, partition ends and wide looms straddle multiple split facade runs. Use their back corner
     // to keep the surviving brickwork in front when a neighboring bay opens.
-    depth: (elevation(b) && fixture.kind==="partition") || (b.archetypeId === "textile-mill" && fixture.kind === "machine")
+    depth: (elevation(b) && (fixture.kind === "partition" || (fixture.kind === "staircase" && fixture.w > fixture.d))) || (b.archetypeId === "textile-mill" && fixture.kind === "machine")
       ? depthKey(fixture.x,fixture.y,fixture.floor*FLOOR_Z+.5)
       : fixtureDepth(fixture),
     run: (g) => drawInteriorFixture(g, b, fixture, alpha, true),

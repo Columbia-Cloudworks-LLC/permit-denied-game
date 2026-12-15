@@ -1,3 +1,4 @@
+import { wallPlaneDepth } from "./facadeDetails";
 import { Graphics } from "pixi.js";
 import { expect, it } from "vitest";
 import { createBuildingFromArchetype } from "../structure/building";
@@ -115,4 +116,20 @@ it("uses the address, independent of creation order or subsequent damage", () =>
   expect(address(b)).toBe(seed);
   expect(address(make("ranch"))).toBe(seed);
   expect(elevation(make("bakery"))).toBeUndefined();
+});
+
+it("keeps the walkup stair behind a surviving single-bay front wall", () => {
+  const b = make("walkup-block");
+  const stair = b.fixtures.find(f => f.kind === "staircase" && !f.floor)!;
+  const front = getBuildingSurfaces(b).walls.find(s =>
+    s.dir === "south" && s.gy0 === b.d - 1 && !s.floor && !s.gx0
+  )!;
+  const visible = () => interiorCmds(b, 1, { reveal: true, maxFloor: 0 })
+    .filter(c => c.kind === "fixture");
+  const before = visible();
+  stair.broken = true;
+  const remaining = new Set(visible().map(c => c.depth));
+  const removed = before.filter(c => !remaining.has(c.depth));
+  expect(removed).toHaveLength(1);
+  expect(removed[0]!.depth).toBeLessThan(wallPlaneDepth(b, { ...front, gx1: 0 }));
 });
