@@ -54,7 +54,7 @@ describe('career loadout', () => {
 
   it('reaches any upgraded top speed within 2.2 seconds and caps drag cut at 98%', () => {
     const profile = emptyProfile();
-    profile.coreUpgrades = { drivetrain: 10, ballast: 10, hydraulics: 10, salvage: 10 };
+    profile.coreUpgrades = { ...profile.coreUpgrades, drivetrain: 10, ballast: 10, hydraulics: 10, salvage: 10 };
     const loadout = careerLoadout(profile);
     expect(loadout.topSpeed / loadout.accel).toBeLessThanOrEqual(2.2 + 1e-9);
     expect(loadout.resistanceCut).toBe(0.98);

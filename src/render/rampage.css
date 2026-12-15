@@ -1,0 +1,52 @@
+#game-root.wide-shot { bottom:0 }
+.condition {
+  position:absolute; bottom:18px; right:max(24px,env(safe-area-inset-right)); width:224px;
+  border:1px solid #657165; box-shadow:inset 0 2px 7px #030703aa,0 1px 1px #afbb8966;
+  background:#131c19f5; border-radius:5px; padding:9px 12px;
+  font:bold 11px/1.35 var(--mono); text-transform:uppercase; letter-spacing:.05em;
+}
+.condition label { display:grid; grid-template-columns:54px 1fr 26px; align-items:center; gap:7px; margin:3px 0 }
+.condition output { text-align:right; font-size:13px; color:#e8f0df }
+.condition span { overflow:hidden; background:#38403b; height:10px; border-radius:1px }
+.condition i { display:block; height:100%; background:repeating-linear-gradient(90deg,transparent 0 9%,#121e1c88 9% 10%),#60c2f0 }
+.condition label+label i { background-color:#77d690 }
+.condition .critical i { background-color:#ff643d }
+.condition .critical output { color:#ff845e }
+.condition small { display:block; margin-top:5px; color:#9ac6bc; font-size:10px }
+.condition.weld { border-color:#74fbf7 }
+.condition.hit { border-color:#f96a42; box-shadow:0 0 12px #ff481d77 }
+#hud-root #cash-out {
+  position:absolute; bottom:calc(var(--deck-height) + 13px); right:24px; border-color:#e8be51;
+  background:linear-gradient(90deg,#9b631b var(--hold),#182219ee var(--hold)); color:#ffdb76;
+}
+#hud-panel .choices:has([data-act=world]) { display:grid; gap:8px; grid-template-columns:repeat(3,1fr); margin-top:14px }
+#hud-panel .choices [data-act=rampage] { grid-column:1/-1; font-size:16px; padding:13px }
+.overtime-offer,.overtime-ledger { border-block:1px dashed #cfc29977; padding:10px 0; display:grid; gap:6px; font:13px/1.4 var(--mono) }
+.overtime-offer b,.overtime-ledger span:last-child { color:#f7cb64; font-size:16px }
+.overtime-ledger span { display:flex; justify-content:space-between }
+.overtime-ledger em { background:#ffedca; color:#32261c; font:bold 21px/1.1 Georgia,serif; padding:12px; margin-bottom:6px }
+.encore { position:absolute; inset:0; z-index:35; overflow:hidden; pointer-events:auto; background:linear-gradient(#0b0c13aa, transparent 19% 78%,#090d17bc) }
+.encore button { position:absolute; bottom:max(24px,env(safe-area-inset-bottom)); right:max(24px,env(safe-area-inset-right)) }
+.encore strong,.encore span {
+  position:absolute; top:48%; left:50%; transform:translate(-50%,-50%) rotate(-8deg);
+  white-space:nowrap; font:1000 min(8.6vw,13vh)/1 Arial,sans-serif; letter-spacing:-.05em;
+  padding:.12em .18em; color:#ffe9bd; border:.095em double currentColor;
+  background:#9a281edd; box-shadow:0 4px 20px #120c0880; animation:stamp-strike .25s ease-out both;
+}
+.encore span { transform:translate(-50%,-50%); border:none; background:none; box-shadow:none; text-shadow:0 3px 9px black }
+@keyframes stamp-strike { from { opacity:0; scale:1.4 } 58% { opacity:1; scale:.96 } to { scale:1 } }
+@media(max-width:1100px),(max-height:580px) {
+  .condition { bottom:calc(var(--deck-height) + 12px); right:12px; width:176px; padding:4px 7px; font-size:10px }
+  .condition label { grid-template-columns:44px 1fr 22px; gap:4px; margin:1px 0 }
+  .condition output { font-size:11px }
+  #hud-root #cash-out { right:auto; left:12px }
+}
+.touch-ui .condition { right:auto; left:50%; transform:translateX(-50%); width:min(170px,34vw); bottom:calc(10px + env(safe-area-inset-bottom)); padding:5px; font-size:10px }
+.touch-ui .condition label { grid-template-columns:41px 1fr 21px; gap:3px }
+.touch-ui .condition output { font-size:11px }
+.touch-ui .condition small { font-size:9px; letter-spacing:0 }
+.touch-ui #hud-root #cash-out { left:50%; transform:translateX(-50%); right:auto; bottom:calc(84px + env(safe-area-inset-bottom)); padding:5px; min-width:138px; font-size:11px }
+@media(max-width:540px) {
+  #hud-panel .choices:has([data-act=world]) { grid-template-columns:1fr 1fr }
+  .overtime-offer { font-size:12px }
+}

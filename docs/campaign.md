@@ -269,9 +269,17 @@ Between county runs the dozer lives in the **Home Yard** (**Return to Yard** on 
 
 Settlement also records the run's wrecked cruisers and demolished brand IDs (`lifetimeCruisersWrecked`, `brandTrophies`). Both fields were added to `permit_denied_profile_v1` without a version bump: an older record loads with zero and none.
 
-**Economy scale.** The design tables are written against a $25,000 standard county. Live counties pay about a fifth of that, so every price and bounty is the design figure × `ECONOMY_SCALE` (0.2): Drivetrain level 1 costs $2,000, the full core set $667,500, all Skunkworks Mk III $291,000. Cash targets and in-run values are unchanged.
+**Economy scale.** The design tables are written against a $25,000 standard county. Live counties pay about a fifth of that, so every price and bounty is the design figure × `ECONOMY_SCALE` (0.2): Drivetrain level 1 costs $2,000, the full eight-track set $1,227,100, all Skunkworks Mk III $291,000. Cash targets and in-run values are unchanged.
 
 **Core tracks** (levels 0–10): Twin-Turbo Drivetrain (top speed `max(stock, k × police cruise)`, k from 0.45 to 2.00, acceleration kept within 2.2 s), Ballast & Torque (pile and mass drag ignored, 22% to a 98% cap; solid walls still stop the hull), Hydraulic Overdrive (+12% turn and +4% blade width per level), Salvage Magnetics (1.12× to 2.50× cash; combo window 2–7 s adds 0.01× per 10 chained cells, up to +0.50×). Fixed steps faster than 0.45 of a cell per tick are split into sub-steps so the blade never skips a wall.
+
+**Survival and recovery** (`src/sim/survival.ts`). County runs start at 100 armor and 100 engine health. Wrecking a responding vehicle cancels even a pending attack. Moving out of its warning circle avoids the hit. Damage depletes armor first and the remainder carries into the engine. Sandbox keeps its open-ended rules. In Time Challenge, losing the engine or overheating cooks the dozer.
+
+- Modular Plating adds 10 armor and reduces incoming damage by 2% per level. Engine Reinforcement adds 10 health and reduces heat gain by 3% per level. Its final level grants one emergency restart.
+- SCRAP flies out to retrieve nearby salvage when armor is missing. The repair lands on delivery. Every level adds 2 m of reach, 10% flight speed and 5% repair yield. Levels 3–5 unlock grouped pickups, faster recovery at zero armor and carried reserves. Levels 6 and 10 add a quadcopter each.
+- Overtime Insurance raises the share of extra cash kept on engine failure from 50% to 80% in three-point increments.
+
+**Overtime** (`src/game/rampage.ts`). Success immediately settles the original contract. A skippable celebration plays on the frozen town. Continuing resumes that exact scene and starts a new tally without the county clock. The rate only applies to new earnings and rises from 1.25× to 5× over five minutes. Track overload adds heat. Cash out with the button or hold C for 0.8 seconds. Leaving also banks extra cash. Clearing every eligible property adds $10,000 and closes the run. None of these outcomes can reverse the county clear or repay the contract.
 
 **Skunkworks** (opens at any track level 3; one blade slot, one aux slot): Shaped-Charge Blade (charges over 22/18/14 s, faster for each cell and vehicle wrecked; **Q** with the blade down arms a 4/5/6.5 s window of detonations every 0.40/0.35/0.28 s, radius 3.5/4.5/6 m), JATO Thrusters (2.5/2.85/3.2× cruiser speed for 1.5/2/2.5 s, five times the hit, 30% steering), Seismic Ripper (−15/10/5% speed, a trench, and pulses that pre-crack foundations to 35/50/70% within 5/7/9 m), Wrecking Harpoon (18/24/30 m cable at 400/800/1200 kN of tension that tears out the support it hits).
 

@@ -204,6 +204,7 @@ export function campaignBriefingText(level: CampaignLevelDef, season: SeasonId =
     `Landmark: ${level.landmark.label}`,
     `Earn $${level.dollarTarget.toLocaleString('en-US')} and demolish the landmark.`,
     `County clock: ${clock}.`,
+    'Dodge red circles. Wreck response vehicles to stop their fire. SCRAP collects debris to repair armor.',
     `Response: ${response.tierLabel}. Level the ${response.hq.short} to ${response.hqDown.maxActive ? 'thin dispatch to stragglers' : 'take dispatch offline'}.`,
   ];
   const hazard = climateHazard(climate, season, county?.weather);

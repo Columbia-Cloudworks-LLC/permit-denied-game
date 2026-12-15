@@ -11,6 +11,9 @@ export interface Best {
   payout: number;
   /** Seconds, zero until a win. */
   time: number;
+  overtime?: number;
+  extra?: number;
+  clearedLots?: number;
 }
 interface Book {
   version: 1;
@@ -24,6 +27,7 @@ export function blankBook(): Book {
   return { version: 1, records: {}, discoveries: [], souvenirs: [], sent: [] };
 }
 
+const optional = ['overtime', 'extra', 'clearedLots'] as const;
 const fields = ['score', 'multiplier', 'streak', 'chains', 'structures', 'payout', 'time'] as const;
 function valid(book: Book): boolean {
   const ids = (v: unknown) => Array.isArray(v) && v.every(id => typeof id === 'string' && /^gn-\d+$/.test(id));
@@ -31,6 +35,7 @@ function valid(book: Book): boolean {
     && book.souvenirs.every(item => Object.hasOwn(TROPHIES, item))
     && !!book.records && typeof book.records === 'object' && !Array.isArray(book.records)
     && Object.entries(book.records).every(([key, record]) => /^gn-\d+:[a-z-]+:[a-z-]+:[a-z-]+$/.test(key)
+      && optional.every(k => record?.[k] === undefined || (Number.isFinite(record[k]) && record[k]! >= 0))
       && fields.every(k => Number.isFinite(record?.[k]) && record[k] >= 0));
 }
 
@@ -38,6 +43,7 @@ export function combine(a: Best | undefined, b: Best): Best {
   if (!a) return { ...b };
   const result = { ...a };
   for (const k of fields) result[k] = Math.max(a[k], b[k]);
+  for (const k of optional) if (b[k]) result[k] = Math.max(a[k] ?? 0, b[k]!);
   if (a.time && b.time) result.time = Math.min(a.time, b.time);
   return result;
 }

@@ -67,6 +67,8 @@ export interface Dozer {
 
 /** What the renderer needs to dress the machine; the sim never reads it. */
 export interface DozerLook {
+  plates?: number;
+  reinforced?: boolean;
   outfit?: import('../game/career').Outfit;
   livery: string;
   wear: number;

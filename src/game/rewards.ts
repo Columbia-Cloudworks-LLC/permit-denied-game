@@ -66,6 +66,19 @@ function invite(place: Destination): Destination | undefined {
   return next;
 }
 
+/** Extend the filed contract record without issuing another receipt or changing its time. */
+export function recordRampage(county: CampaignCounty, season: string, job: string, seconds: number, extra: number, cleared: boolean) {
+  const site = destinationFor(county.regionId, county.index, county.destinationId);
+  if (!site) return;
+  const key = [site.id, job, season, county.weather].join(':');
+  const best = records.data.records[key];
+  if (!best) return;
+  best.overtime = Math.max(best.overtime ?? 0, seconds);
+  best.extra = Math.max(best.extra ?? 0, extra);
+  if (cleared) best.clearedLots = 1;
+  records.save();
+}
+
 /** Called exactly at checkout, before the presentation. Never call bank or markCleared here. */
 export function finishRewards(report: RunReport) {
   const { county, arcade, won, exhibit, eligible } = report;

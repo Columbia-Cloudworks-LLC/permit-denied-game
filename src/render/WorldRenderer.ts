@@ -52,6 +52,9 @@ import {
   drawWallSpan,
 } from "./facadeDraw";
 import { dozerContact } from "./objectShade";
+import type * as ResponseKit from '../game/responseKit';
+import type { Survival } from '../sim/survival';
+import type { Encore } from '../fx/encore';
 import { drawDozer, lookKey } from "./vehicles";
 import { facadeDetailCommand } from './facadeDetails';
 import { elevatedTankCommands } from './elevatedTank';
@@ -152,6 +155,10 @@ function lifted(base: number, run: (g: Graphics) => void) {
 
 export class WorldRenderer {
   readonly root = new Container();
+  response?: typeof ResponseKit;
+  survival?: Survival;
+  encore?: Encore;
+  private readonly actionLayer = new Graphics();
   readonly bowlingStrikes = new BowlingStrikes();
   readonly ambient = new AmbientActivity();
   readonly cashPopups = new CashPopups();
@@ -269,7 +276,7 @@ export class WorldRenderer {
   constructor() {
     this.nhood.addChild(this.nhoodGfx);
     this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.groundDetails.root, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.tape, this.drawing.root, this.world, this.nhood, this.debugOverlay);
-    this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
+    this.root.addChild(this.actionLayer, this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
     this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
   }
@@ -433,6 +440,7 @@ export class WorldRenderer {
     if (field) onGround(field, () => this.shadows.submit(this.zoom));
     else this.shadows.submit(this.zoom);
     this.submitDraw(frame);
+    this.response?.drawSurvival(this.actionLayer, town, frame.dozer, this.survival, this.encore);
   }
 
   /** Shared draw-frame state: camera caches, counters, and the current debug view. */
@@ -1467,6 +1475,11 @@ export class WorldRenderer {
     for (const bird of view.effects ? birds : []) {
       this.pushFx(frame, bird.x - 0.4, bird.y - 0.4, 0.8, 0.8, bird.z, bird.z + 0.2, depthKey(bird.x, bird.y, bird.z), (g) => drawBird(g, bird));
     }
+    if (frame.showPlayer && this.survival) {
+      this.response?.submitFleet(town, dozer, this.survival, this.encore, this.shadows, (depth, run) => {
+        this.cmds.push({chunk:FX_CHUNK, mobile:true, depth, run});
+      });
+    }
     const spotter = this.spotter;
     // Sorted over everything: it flies above the roofs.
     if (spotter) this.pushFx(frame, spotter.x - 3, spotter.y - 3, 6, 6, 0, spotter.z + 1, depthKey(spotter.x, spotter.y, spotter.z) + 3000, (g) => drawSpotter(g, spotter));
@@ -1547,7 +1560,7 @@ export class WorldRenderer {
   private drawMarker(pin: Graphics, arrow: Graphics, target: Building | undefined, color: number): void {
     pin.clear();
     arrow.clear();
-    if (!target || target.fullyDown) return;
+    if (this.encore || !target || target.fullyDown) return;
     const cx = target.x + target.w * target.cellSize * 0.5;
     const cy = target.y + target.d * target.cellSize * 0.5;
     const top = target.elev + target.floors * FLOOR_Z + 1.2;

@@ -20,6 +20,7 @@ export interface PlaythroughControl {
 /** `at` is the number of fixed steps already run when the action happened. */
 export type PlaythroughAction =
   | { at: number; kind: "resubmit"; fee: number }
+  | { at: number; kind: "rampage" }
   | { at: number; kind: "road-vehicle" }
   | { at: number; kind: "police" }
   | { at: number; kind: "ability"; slot: "blade" | "aux" }

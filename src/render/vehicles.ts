@@ -77,6 +77,15 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
   }
   const grill = headingOffset(d.x, d.y, h, -1.02, 0.04);
   box(g, grill.x, grill.y, h, 0.12, 0.86, zAt(grill, 0.42), 0.42, 0x3a3a36, 0x1a1a18, 0x555550, 1);
+  // Segmented blue-steel guards retreat from the engine as plating breaks away.
+  if (look?.plates) {
+    const thick = look.reinforced ? .21 : .13;
+    for (const side of [-1, 1]) for (let i = 0; i < look.plates; i++) {
+      const at = headingOffset(d.x, d.y, h, -.9 + i * .275, side * .57);
+      box(g, at.x, at.y, h, .24, thick, zAt(at,.42), .54, 0x486c84, 0x223e52, 0xa6cde0);
+      box(g, at.x, at.y, h, .13, thick, zAt(at,.96), .04, dark, dark, 0x73dffa);
+    }
+  }
   const stack = headingOffset(d.x, d.y, h, -0.72, 0.28);
   box(g, stack.x, stack.y, h, 0.12, 0.12, zAt(stack, 0.94), 0.55, 0x4a4844, 0x2a2824, 0x6a6864, 1);
   const cap = headingOffset(stack.x, stack.y, h, 0, 0);
@@ -193,7 +202,7 @@ export function lookKey(d: Dozer): string {
   const l = d.look;
   if (!l) return '';
   const c = l.cable;
-  return [l.outfit?.hat, l.outfit?.eyes, l.outfit?.nose, l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
+  return [l.plates, l.reinforced, l.outfit?.hat, l.outfit?.eyes, l.outfit?.nose, l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
     c ? `${c.x.toFixed(1)},${c.y.toFixed(1)}` : ''].join('/');
 }
 

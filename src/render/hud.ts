@@ -1,3 +1,4 @@
+import type { RampageHud, RampageState } from './rampageHud';
 import { JOB_NAMES, type JobKind } from '../game/arcade';
 import { version as buildVersion } from '../../package.json';
 import { clockValue } from './instrumentValues';
@@ -42,7 +43,7 @@ export interface CampaignHud {
   timeLimit?: number;
 }
 
-export interface HudState {
+export interface HudState extends RampageState {
   hasYard: boolean;
   testMapName?: string;
   focusedTest?: boolean;
@@ -127,6 +128,16 @@ export class Hud {
   readonly menu: OperatorMenu;
   private readonly overlay: HTMLElement;
   private readonly panel: HTMLElement;
+  private rampage?: RampageHud;
+  private ledger?: (state: RampageState) => string;
+  installResponse(kit: typeof import('../game/responseKit')) {
+    this.ledger = kit.ledger;
+    this.rampage ??= new kit.RampageHud(this.root,{ skip: () => this.onSkip?.(), cash: () => this.onCashOut?.() });
+  }
+  onSkip?: () => void;
+  onCashOut?: () => void;
+  onRampage?: () => void;
+  onResultMap?: (region: boolean) => void;
   onMute?: () => void;
   onMenu?: () => void;
   onTitle?: () => void;
@@ -306,7 +317,7 @@ export class Hud {
     const time = clockValue(elapsedClock ? s.elapsed : s.timeLeft, elapsedClock);
     this.setText('#mobile-clock', time.display);
     this.root.querySelector('#mobile-clock')!.setAttribute('aria-label', time.accessible);
-    this.setText('#mobile-clock-label', elapsedClock ? 'Elapsed' : 'Remaining');
+    this.setText('#mobile-clock-label', s.rampage ? 'Overtime' : elapsedClock ? 'Elapsed' : 'Remaining');
     this.renderMobileMeter('heat', s.heat);
     this.renderMobileMeter('track', s.track);
     this.setNotice('#mobile-warning', advisory);
@@ -521,7 +532,8 @@ export class Hud {
     const permitInMenu = !!this.permitLogo.root.closest('.menu-permit-host');
     this.permitLogo.render(s.resubmitted, s.cash, s.overlay !== 'none' && !(s.overlay === 'pause' && permitInMenu));
     this.renderJob(s.job);
-    const elapsedClock = s.session === 'sandbox' || !!s.job;
+    this.rampage?.update(s, s.overlay === 'none');
+    const elapsedClock = s.session === 'sandbox' || !!s.job || !!s.rampage;
     this.renderCash(s, elapsedClock);
     this.clock.update(elapsedClock ? s.elapsed : s.timeLeft, elapsedClock);
     this.paintSessionBar(s);
@@ -533,7 +545,7 @@ export class Hud {
     const advisory = hudAdvisory(s);
     this.setNotice('#hud-advisory', advisory);
     this.renderAuthority('#hud-authority', s);
-    this.setText('#hud-clock-label', elapsedClock ? 'Elapsed' : 'County Clock');
+    this.setText('#hud-clock-label', s.rampage ? 'Overtime' : elapsedClock ? 'Elapsed' : 'County Clock');
     const modal = s.overlay !== 'none';
     // Opening, closing and folding the binder already sync it at the event.
     if (this.renderedModal !== modal) {
@@ -562,6 +574,17 @@ export class Hud {
 
   private renderCash(s: HudState, elapsedClock: boolean): void {
     const campaign = s.campaign;
+    if (s.rampage) {
+      this.cashCounter.update(s.rampage.gross);
+      this.cashTarget.hidden = false;
+      this.cashTarget.textContent = 'EXTRA CASH';
+      this.root.querySelector<HTMLElement>('#hud-campaign')!.hidden = false;
+      this.levelLine = '';
+      this.setText('#hud-level-name','OVERTIME · '+s.rampage.rate+'× PAY');
+      this.setText('#hud-campaign-dollars',s.rampage.remaining+' properties left');
+      this.setText('#hud-landmark','Hold C to cash out · Keep '+s.rampage.keep+'% if cooked');
+      return;
+    }
     this.cashCounter.update(campaign ? Math.floor(campaign.levelEarned) : s.cash);
     this.cashTarget.hidden = elapsedClock && !campaign;
     this.root.querySelector<HTMLElement>('#hud-campaign')!.hidden = !campaign;
@@ -649,6 +672,7 @@ export class Hud {
   }
 
   private renderOverlay(s: HudState): void {
+    if (s.show) { this.hideOverlay('none'); return; }
     if (s.overlay === "none" || s.overlay === "pause" || s.overlay === "title") {
       this.hideOverlay(s.overlay);
       return;
@@ -661,7 +685,8 @@ export class Hud {
     this.lastOverlay = s.overlay;
     this.lastDeath = s.death;
     this.lastWon = s.won;
-    this.panel.innerHTML = overlayPanelHtml(s);
+    this.panel.innerHTML = overlayPanelHtml(s, this.ledger?.(s) ?? '');
+    this.panel.scrollTop = 0;
     const order = this.panel.querySelector<HTMLSelectElement>('#work-order');
     if (order && s.campaign?.contract) {
       order.value = s.campaign.contract.selected;
@@ -704,6 +729,9 @@ export class Hud {
     restart: () => this.onRestart?.(),
     newseed: () => this.onNewSeed?.(),
     begin: () => this.onBeginLevel?.(),
+    rampage: () => this.onRampage?.(),
+    region: () => this.onResultMap?.(true),
+    world: () => this.onResultMap?.(false),
     next: () => this.onNextLevel?.(),
     retry: () => this.onRetryLevel?.(),
     "new-campaign": () => this.onNewCampaign?.(),
@@ -768,6 +796,8 @@ function landmarkText(campaign: CampaignHud): string {
 
 /** The most urgent operating warning, else any field notice. */
 function hudAdvisory(s: HudState): string {
+  if (s.survival?.engine !== undefined && s.survival.engine <= s.survival.maxEngine*.25) return 'ENGINE CRITICAL';
+  if (s.survival?.armor === 0) return 'ARMOR DOWN · BREAK WALLS FOR SCRAP';
   if (s.heat > 65) return 'HIGH HEAT · RELEASE BLADE';
   if (s.track > 65) return 'TRACK STRESS · BACK OFF';
   if ((s.pileResistance ?? 0) > .4) return 'DENSE RUBBLE · CLEAR A PATH';
@@ -780,6 +810,7 @@ function hudWeather(s: HudState): WeatherBadge | undefined {
 }
 
 function mobileTarget(s: HudState, elapsedClock: boolean): string {
+  if (s.rampage) return 'Overtime · ' + s.rampage.rate + '×';
   const campaign = s.campaign;
   if (campaign?.contract?.objective) return (campaign.contract.selected === 'finale' ? 'Final approval' : JOB_NAMES[campaign.contract.selected]);
   if (campaign) return `${campaign.levelIndex}/7 ${campaign.dollarsReady ? 'CASH DONE' : `of $${campaign.dollarTarget.toLocaleString('en-US')}`}`;
@@ -787,6 +818,7 @@ function mobileTarget(s: HudState, elapsedClock: boolean): string {
 }
 
 function mobileJob(s: HudState): string {
+  if (s.rampage) return s.rampage.remaining + ' left · Keep ' + s.rampage.keep + '% if cooked';
   if (s.campaign) return landmarkText(s.campaign);
   if (!s.job) return '';
   return s.job.paid ? `Demolition complete · +$${s.job.payout}` : `Demolition · ${Math.floor(s.job.progress * 100)}% / 90%`;
@@ -832,7 +864,7 @@ function workOrder(c: CampaignHud['contract']): string {
     ${c.bonus !== undefined ? (c.district === 7 ? ' Finale time credit +' + c.bonus + 's.' : ' Specialty wins add 10s per district to Springfield (' + c.bonus + '/30s).') : ''}</small></div>`;
 }
 
-function overlayPanelHtml(s: HudState): string {
+function overlayPanelHtml(s: HudState, receipt: string): string {
   if (s.overlay === "briefing" && s.campaign) return `
         <h2 id="result-heading">${s.campaign.levelName}</h2>
         ${workOrder(s.campaign.contract)}
@@ -843,10 +875,12 @@ function overlayPanelHtml(s: HudState): string {
   return `
         <h2 id="result-heading">${resultHeadline(s)}</h2>
         <p>${resultBody(s)}</p>
+        ${receipt}
         <div class="choices">${resultActions(s)}</div>`;
 }
 
 function resultHeadline(s: HudState): string {
+  if (s.rampage) return s.death ?? (s.rampage.outcome === 'clear' ? 'FULL CLEAR' : 'CASHED OUT');
   if (s.campaign?.victory) return "COUNTY CLOSED";
   return s.won ? "LEVEL CLEARED" : (s.death ?? "COUNTY CLOCK");
 }
@@ -861,11 +895,14 @@ function resultBody(s: HudState): string {
 /** The results card's primary action, beside the main-menu button. */
 function resultActions(s: HudState): string {
   const campaign = s.campaign;
-  const [act, label] = campaign?.victory ? ['new-campaign', L.newCampaign]
+  const [act, label] = campaign?.victory && s.won ? ['new-campaign', L.newCampaign]
     : campaign && s.won ? ['next', L.nextLevel]
       : campaign ? ['retry', L.retryLevel]
         : ['restart', L.restart];
-  return `<button class="primary" type="button" data-act="${act}">${label}</button><button type="button" data-act="home">Return to Yard</button><button type="button" data-act="title">${L.mainMenu}</button>`;
+  const go = s.canContinue ? '<button type="button" class="primary" data-act="rampage">Continue the Rampage ▸</button>' : '';
+  const maps = campaign ? (s.regionId ? '<button type="button" data-act="region">'+L.stateMap+'</button>' : '') +
+    '<button type="button" data-act="world">'+L.worldMap+'</button>' : '';
+  return `${go}<button class="${go ? '' : 'primary'}" type="button" data-act="${act}">${label}</button>${maps}<button type="button" data-act="home">Return to Yard</button><button type="button" data-act="title">${L.mainMenu}</button>`;
 }
 
 function formatTime(used: number): string {

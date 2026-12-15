@@ -16,9 +16,11 @@ ${bindings('Drive', [
   ['Power blade · hold', 'Space'], ['Blade attachment', 'Q'], ['Auxiliary attachment', 'Shift'],
 ])}
 ${bindings('Site', [
+  ['Skip celebration', 'Esc', 'Enter'], ['Cash out in overtime · hold', 'C'],
   ['Pause / resume', 'Esc'], [L.restart, 'R'], [L.newLayout, 'N'],
   ['Rebuild proving ground in Home Yard', 'T'], ['Sound', 'M'],
 ])}
+<h2>Survival</h2><p>Leave the red circles to dodge incoming fire. Wreck the responding vehicles to stop them. Break walls and machinery near the dozer so SCRAP can collect parts and weld your armor back on. Engine damage lasts for the run.</p>
 <h2>Touch</h2><p>Drag the left stick to steer. Release to coast. Hold Power Blade to push, then release to finish the push.</p>
 <p class="fine-print">Above 65% heat or track stress, release the blade or back off rubble. In Sandbox the gauges are advisory.</p></div>`;
 

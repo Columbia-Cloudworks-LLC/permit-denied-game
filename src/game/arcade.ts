@@ -77,6 +77,13 @@ export class ArcadeRun implements DamageObserver {
   private readonly claims = new Map<Building, Claim>();
   private readonly recipients = new Set<Building>();
   private readonly plots: Partial<Record<JobKind, Building[]>> = {};
+  readonly properties: readonly Building[];
+
+  /** Count the same settled claims as scoring, excluding HQ and non-playable scenery. */
+  get remaining() {
+    return this.properties.filter(b => !b.retired && !b.fullyDown && !this.claims.get(b)?.down).length;
+  }
+
   private readonly wreckGoal: number;
   private readonly overtimeGoal: number;
   private readonly chicago: boolean;
@@ -106,6 +113,7 @@ export class ArcadeRun implements DamageObserver {
     const properties = town.buildings.filter(b => !b.commandHq && !b.retired && !b.fullyDown && b.cells.length >= 8 &&
       b.cells.some(c => c.floor === 0 && c.state === 'intact'))
       .sort((a, b) => distance(a, town.spawnX, town.spawnY) - distance(b, town.spawnX, town.spawnY));
+    this.properties = properties;
     this.wreckGoal = properties.length > 30 ? 15 : properties.length > 15 ? 12 : 9;
     this.overtimeGoal = properties.length > 25 ? 6 : 4;
     this.links = linkTowers(properties);

@@ -6,6 +6,7 @@ import {
   DEFAULT_LIVERY,
   SALVAGE_MUL,
   drivetrainTopSpeed,
+  droneCount,
   price,
   skunkworksUnlocked,
   type AttachmentId,
@@ -35,6 +36,10 @@ export const CORE_TRACK_NAMES: Record<CoreTrack, string> = {
   ballast: 'Ballast & Torque',
   hydraulics: 'Hydraulic Overdrive',
   salvage: 'Salvage Magnetics',
+  armor: 'Modular Plating',
+  engine: 'Engine Reinforcement',
+  drone: 'SCRAP · Recovery Fleet',
+  recovery: 'Overtime Insurance',
 };
 
 /** One line per level for the shop's stat preview. */
@@ -43,6 +48,10 @@ export function coreTrackStat(track: CoreTrack, levelIndex: number): string {
   if (track === 'drivetrain') return `${(drivetrainTopSpeed(l) * 3.6).toFixed(0)} km/h top speed`;
   if (track === 'ballast') return `${(BALLAST[l]! * 100).toFixed(1).replace(/\.0$/, '')}% pile & mass drag ignored`;
   if (track === 'hydraulics') return `${(1 + 0.12 * l).toFixed(2)}× turn · +${4 * l}% blade width`;
+  if (track === 'armor') return `${100 + 10*l} armor · ${2*l}% impact resistance`;
+  if (track === 'engine') return `${100 + 10*l} HP · ${3*l}% less heat${l === 10 ? ' · restart once' : ''}`;
+  if (track === 'drone') return `${droneCount(l)} UAV · ${14 + 2*l} m reach · +${10*l}% speed${l >= 3 ? ' · magnet' : ''}${l >= 5 ? ' · reserve' : ''}`;
+  if (track === 'recovery') return `Keep ${50 + 3*l}% of overtime on failure`;
   return `${SALVAGE_MUL[l]!.toFixed(2)}× cash · ${COMBO_WINDOW[l]!.toFixed(1)} s combo`;
 }
 

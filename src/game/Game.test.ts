@@ -55,6 +55,11 @@ interface GameInternals {
   cash: number;
   timeLeft: number;
   death: string | null;
+  survival?: import('../sim/survival').Survival;
+  encore?: import('../fx/encore').Encore;
+  rampage?: import('./rampage').Rampage;
+  earn(amount: number): number;
+  career: import('./career').CareerStore;
   campaign: { complete: boolean; levelIndex: number; season?: string; county?: unknown } | null;
   dozer: { x: number; y: number; heat: number; track: number; bladeDown: boolean };
   town: { buildings: unknown[]; yard?: unknown; roadCar: unknown; season: string; seed?: number; weather?: unknown; biome: { id: string } };
@@ -249,9 +254,60 @@ describe('time challenge', () => {
     expect(internal.mode).toBe('results');
     expect(internal.death).toBe(COPY.engineCooked);
     frames(1);
+    expect(internal.encore?.failure).toBe(true);
+    expect(hud('#hud-overlay').classList.contains('show')).toBe(false);
+    internal.frame(5);
     expect(hud('#result-heading').textContent).toBe(COPY.engineCooked);
     hud('#hud-panel [data-act="retry"]').click();
     expect(internal.mode).toBe('briefing');
+  });
+
+  it.each(['cash','cooked','leave'] as const)('holds the town, then pays the separate overtime ledger once (%s)', outcome => {
+    internal.hud.onBeginLevel!();
+    const wallet = () => internal.career.profile.walletBalance;
+    const initial = wallet();
+    internal.earn(400);
+    internal.survival!.damage(44);
+    internal.campaign!.complete = true;
+    internal.step(SIM_DT);
+    const secured = wallet();
+    expect(secured).toBeGreaterThan(initial);
+    const { town, dozer, timeLeft } = internal;
+    const position = [dozer.x, dozer.y];
+    key('w');
+    internal.frame(.5);
+    internal.hud.onSkip!();
+    expect(internal.encore!.done).toBe(false);
+    expect(hud('#hud-overlay').classList.contains('show')).toBe(false);
+    internal.frame(2);
+    expect([dozer.x,dozer.y]).toEqual(position);
+    expect(internal.timeLeft).toBe(timeLeft);
+    expect(internal.survival!.armor).toBe(56);
+    hud('.encore button').click();
+    frames(1);
+    hud('[data-act=rampage]').click();
+    frames(1);
+    expect(internal.mode).toBe('play');
+    expect(internal.town).toBe(town);
+    expect(internal.dozer).toBe(dozer);
+    expect(internal.survival!.armor).toBe(56);
+    expect(internal.timeLeft).toBe(timeLeft);
+    expect(internal.earn(800)).toBe(1000);
+    expect(wallet()).toBe(secured);
+    if (outcome === 'cash') hud('#cash-out').click();
+    if (outcome === 'leave') internal.hud.onTitle!();
+    if (outcome === 'cooked') {
+      internal.survival!.damage(999);
+      internal.step(SIM_DT);
+      internal.frame(5);
+      expect(hud('#result-heading').textContent).toBe(COPY.engineCooked);
+    }
+    const paid = secured + (outcome === 'cooked' ? 500 : 1000);
+    expect(wallet()).toBe(paid);
+    internal.hud.onCashOut!();
+    internal.hud.onRestart!();
+    expect(wallet()).toBe(paid);
+    expect(internal.rampage).toBeUndefined();
   });
 
   it('moves to the next level only after this one is complete', () => {
@@ -620,6 +676,7 @@ describe('career: escrow settlement and the Home Yard', () => {
     internal.step(SIM_DT);
     expect(internal.mode).toBe('results');
     expect(career().profile.walletBalance - before).toBe(60);
+    internal.frame(5);
     // The career strip loads beside the boot.
     await vi.waitFor(() => {
       frames(1);

@@ -610,6 +610,7 @@ export interface WorldEvent {
   yardCue?: Material | "splash";
   /** The cash is scrap from a wrecked machine and pops up labelled as this kind. */
   salvage?: SalvageKind;
+  demolitionBonus?: boolean;
   /** Which burst and sound a `machine-break` plays. */
   fx?: MachineFx;
   /** World-space direction into an impact (the inverse of the contact normal), for a directional camera jolt. */
