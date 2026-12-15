@@ -6,7 +6,7 @@ This pass covers 111 ordinary building packages, 14 site assemblies, 94 separate
 
 ## Proposed branches
 
-The first two groups share the public entrance, roof and room renderers in the 1.0.70 civic branch. Check both groups on the civic block and school grounds. The 1.0.71 response branch covers the seven stations. Next are the estate buildings, farms, utilities and mixed use. Establish office and tower construction before tackling the regional skyline. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
+The first two groups share the public entrance, roof and room renderers in the 1.0.70 civic branch. Check both groups on the civic block and school grounds. The 1.0.71 response branch covers the seven stations. The estate branch covers the five buildings and their grounds in 1.0.72. Next are farms, utilities and mixed use. Establish office and tower construction before tackling the regional skyline. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
 
 ### Civic halls · `feature/civic-halls`
 
@@ -28,9 +28,19 @@ The response branch gives the six lower buildings individual roof sections and t
 
 ### Governor’s estate · `feature/governors-estate`
 
-Compose a main portico, roof ridges and subordinate wings around a motor court. Recheck each guest and service room in cutaway.
+Version 1.0.72 gives the main residence, office wings, lodges, coach house and service conservatory a common architectural vocabulary in each region. The long view runs from the gate, across the carriage court and water, up the steps to the house. A planted perimeter leaves the centre open. The planted borders use the forest renderer and flatten visually under the tracks. Water gardens and paths are surface treatments. They add no collision, objectives or rewards. The original trees and props retain their simulation.
 
-`governors-mansion`, `mansion-admin-wing`, `mansion-garage`, `mansion-gatehouse`, `mansion-service`.
+| Family | County 7 example | Real-world reference | Look for in the game |
+| --- | --- | --- | --- |
+| Atlantic | West Virginia | [Castle Hill, Massachusetts](https://thetrustees.org/place/castle-hill-on-the-crane-estate/) | A formal approach, paired gardens, slate mansard, dormers and two chimneys |
+| Southern | Georgia | [Georgia Governor’s Mansion](https://gov.georgia.gov/governors-mansion) | Three-storey colonnade, stacked side galleries and an oval court framed by flowering beds |
+| Prairie | Illinois | [Robie House, Chicago](https://www.flwright.org/explore/frederick-c-robie-house) | Wide eaves, brick bands, clerestory and a rectangular basin |
+| Mountain | Colorado | [Vikingsholm, Lake Tahoe](https://www.parks.ca.gov/?page_id=1158) | Stone base, timber gables, conifers and irregular pools |
+| Villa | Arizona | [Hearst Castle, California](https://hearstcastle.org/tour/cottages-kitchen-tour/) | Terraces, arched openings, tile roofs, an upper lookout and long water channels |
+
+These are original designs. Existing capitol substitutions, including the granite statehouse, keep their own architecture. In the test yard, use the `temperate`, `humid-south`, `great-plains`, `alpine` and `sonoran-desert` climates respectively. Verify each model with the roof hidden and a corner missing. Regional identity follows the county even if its climate differs from the example.
+
+`governors-mansion`, `mansion-admin-wing`, `mansion-garage`, `mansion-gatehouse`, `mansion-service`, `governors-estate`.
 
 ### Working farms · `feature/working-farms`
 

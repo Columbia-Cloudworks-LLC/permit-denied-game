@@ -1,3 +1,4 @@
+import { estate } from "./estate/registry";
 import { civic } from "./civicStyle";
 import { civicWall } from "./civicFacade";
 import { drawHomeWall } from "./homeWalls";
@@ -44,6 +45,7 @@ export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: nu
 }
 
 function paintWall(g: Graphics, b: Building, span: WallSpan, alpha: number, detail: boolean, roofs: boolean) {
+  if (estate?.wall(g,b,span,alpha,detail)) return;
   if (b.construction.skin === 'glass') {
     drawGlassWallSpan(g, b, span, alpha);
     return;

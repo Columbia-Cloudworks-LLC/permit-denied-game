@@ -1,3 +1,4 @@
+import { estate } from "./estate/registry";
 import { civic } from "./civicStyle";
 import { civicDeck, civicRidge } from "./civicRoof";
 import { address,elevation } from "./homeStyles";
@@ -132,6 +133,7 @@ function ridgeKey(ridge: NonNullable<RoofSection["ridge"]>): string {
 
 /** One roof panel. `snow` caps it white: winter, in a climate that allows snow. `detail` adds tile courses and seams. */
 export function drawRoofBay(g: Graphics, b: Building, roof: RoofSection, alpha: number, snow = false, detail = true): void {
+  if (estate?.panel(g,b,roof,alpha,snow,detail)) return;
   const drawn = new Set<string>();
   drawRoofSection(g, b, roof, alpha, drawn, snow, detail, () => {
     if (roof.material === 'glass' || roofShowsFrame(b, roof)) {
