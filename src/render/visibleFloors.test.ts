@@ -30,7 +30,7 @@ function paintedFloors(id: string, reveal = true) {
   return { b, spans, cmds };
 }
 
-it('never paints floor 4+ on any discovered package, including planner catalog buildings', () => {
+it('limits enclosed buildings to three detailed floors, preserving open parking decks', () => {
   expect(MID_RISES.length).toBeGreaterThan(0);
   expect(SKYSCRAPERS.length).toBeGreaterThan(0);
   expect(LANDMARKS).toContain('city-hall');
@@ -39,6 +39,10 @@ it('never paints floor 4+ on any discovered package, including planner catalog b
   for (const id of [...new Set([...ARCHETYPES.map(a => a.id), ...URBAN_PACKAGES, ...LANDMARKS])]) {
     for (const reveal of [false, true]) {
       const { b, spans, cmds } = paintedFloors(id, reveal);
+      if (b.openDecks) {
+        expect(new Set(cmds)).toEqual(new Set([0, 1, 2, 3]));
+        continue;
+      }
       expect(spans.every(paintsFloorSlab), `${id} coverage reveal=${reveal}`).toBe(true);
       expect(cmds.every(paintsFloorSlab), `${id} cmds reveal=${reveal}`).toBe(true);
       expect(b.fixtures.every(f => paintsFloorSlab(f.floor)), id).toBe(true);
@@ -65,12 +69,13 @@ it('keeps AVENUE APARTMENTS and downtown towers collapsing as tall stacks', () =
   }
 });
 
-it('does not paint the unseen fourth parking deck', () => {
+it('renders the fourth parking deck and respects explicit floor inspection', () => {
   const { b, spans, cmds } = paintedFloors('parking-garage', true);
   expect(b.openDecks).toBe(true);
   expect(b.floors).toBe(4);
   expect(b.floorTiles.some(t => t.floor === 3 && !t.void)).toBe(true);
-  expect(spans.includes(3)).toBe(false);
-  expect(cmds.includes(3)).toBe(false);
-  expect(b.coreCollapse).toBeDefined();
+  expect(spans.includes(3)).toBe(true);
+  expect(cmds.includes(3)).toBe(true);
+  expect(interiorCmds(b, 1, {reveal:true,maxFloor:2}).some(c => c.floor === 3)).toBe(false);
+  expect(b.coreCollapse).toBeUndefined();
 });

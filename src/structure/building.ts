@@ -440,7 +440,7 @@ function initializeAssemblies(building: Building, archetype: Archetype | undefin
   if(archetype?.elevatedTank) initializeElevatedTank(building, archetype.elevatedTank);
   else initializeEnclosure(building, archetype);
   if (archetype?.coreCollapse) initializeCore(building, archetype.coreCollapse);
-  else if (building.floors > DETAILED_FLOORS && !building.elevatedTank) initializeCore(building, automaticCore(building));
+  else if (building.floors > DETAILED_FLOORS && !building.elevatedTank && !building.openDecks) initializeCore(building, automaticCore(building));
   initializeFacadeDetails(building);
   if (archetype?.monument) initializeMonument(building, archetype.monument);
 }
@@ -940,7 +940,7 @@ function stepFloorTiles(building: Building, dt: number, result: StructureStepRes
       }
       // Stagger the break across a bay. Until release the tile still carries contents.
       tile.strain = (tile.strain ?? 0) + dt;
-      if (tile.strain < .14 + .025 * ((tile.gx + 2 * tile.gy) % 5)) continue;
+      if (tile.strain < (building.openDecks ? .13 * tile.floor : .14) + .025 * ((tile.gx + 2 * tile.gy) % 5)) continue;
       tile.strain = 0;
       building.collisionDirty = true;
     }

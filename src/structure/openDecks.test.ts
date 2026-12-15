@@ -1,3 +1,4 @@
+import { carDrop, applyFixtureDamage } from "./interior";
 import { expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
 import { archetypeById, validateBuildingDefinition } from '../world/archetypes';
@@ -28,4 +29,45 @@ it('rejects unsupported open-deck columns and sealed ramp openings',()=>{
   const sealed=structuredClone(archetypeById('parking-garage'));
   sealed.floorVoids=[];
   expect(validateBuildingDefinition(sealed).join(';')).toContain('open upper slab');
+});
+
+it("loses a corner bay and its vehicles progressively without sinking the opposite side", () => {
+  const b = createBuildingFromArchetype("parking-garage", "GARAGE", 0, 0);
+  const particles = new ParticlePool();
+  const corner = b.grid[0]![11]![9]!;
+  const near = b.floorTiles.filter(t => t.floor && t.gx === 11 && t.gy === 9);
+  const far = b.floorTiles.filter(t => t.floor && t.gx === 0 && t.gy === 0);
+  const cars = b.fixtures.filter(f => f.placementId.startsWith("auto-"));
+  expect(cars.some(c => c.floor === 3)).toBe(true);
+  expect(near).toHaveLength(3);
+  applyCellDamage(b, corner, 9999, 1, 0, particles, []);
+  const drops = new Map<number,number>();
+  let riding = false;
+  for (let step=0; step<300; step++) {
+    stepStructures([b], 1/60, particles, []);
+    for (const tile of near) if (tile.state === "falling" && !drops.has(tile.floor)) drops.set(tile.floor,step);
+    if (cars.some(c => !c.broken && carDrop(b,c) > 0)) riding = true;
+  }
+  expect([...drops.keys()]).toEqual([1,2,3]);
+  expect(drops.get(1)!).toBeLessThan(drops.get(3)!);
+  expect(near.every(t => t.state === "gone")).toBe(true);
+  expect(far.every(t => t.state === "intact")).toBe(true);
+  expect(riding).toBe(true);
+  expect(cars.some(c => c.broken)).toBe(true);
+  expect(cars.some(c => !c.broken)).toBe(true);
+  expect(b.fullyDown).toBe(false);
+});
+
+it("keeps every car clear of the ramp voids and pays only once for a direct hit", () => {
+  const b = createBuildingFromArchetype("parking-garage", "GARAGE", 0, 0);
+  const cars = b.fixtures.filter(f => f.placementId.startsWith("auto-"));
+  for (const c of cars) {
+    expect(c.support.length).toBeGreaterThan(0);
+    expect(c.support.every(p => b.floorTiles.some(t => t.floor === c.floor &&
+      t.gx === p.gx && t.gy === p.gy && !t.void))).toBe(true);
+  }
+  const car = cars.find(c => !c.floor)!;
+  const hit = () => applyFixtureDamage(b, car, 10000, 0, 1, new ParticlePool(), []);
+  expect(hit().frags.length).toBeGreaterThan(0);
+  expect(hit()).toEqual({cash:0, frags:[]});
 });

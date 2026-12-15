@@ -98,19 +98,43 @@ export function generateInteriors(building: Building): InteriorFixture[] {
   const fixtures: InteriorFixture[] = [];
   const bw = building.w * building.cellSize, bd = building.d * building.cellSize;
   for (const room of building.layout.rooms) {
-    if (room.floor < DETAILED_FLOORS) contentFixtures(building, room, fixtures);
+    if (building.openDecks || room.floor < DETAILED_FLOORS) contentFixtures(building, room, fixtures);
   }
   if (!building.layout.partitions) return fixtures;
   for (const stair of building.layout.stairs ?? []) {
     const room = building.layout.rooms.find(r => r.id === stair.a)!;
-    if (room.floor >= DETAILED_FLOORS) continue;
+    if (!building.openDecks && room.floor >= DETAILED_FLOORS) continue;
     fixtures.push(makeFixture(building, fixtures.length + 1, stair.kind === 'ramp' ? 'vehicle-ramp' : 'staircase', room.kind, room.floor,
       building.x + stair.x * bw, building.y + stair.y * bd, stair.w * bw, stair.d * bd, FLOOR_Z, room.id, `stairs-${stair.a}-${stair.b}`, stair.rotation??0));
     fixtures[fixtures.length-1]!.landingSupport = stairLandingCells(stair,building.w,building.d,room.floor+1);
   }
   const rooms = building.layout.rooms.filter(r => r.floor < Math.min(building.floors, DETAILED_FLOORS));
   for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) partitionFixtures(building, rooms[i]!, rooms[j]!, fixtures);
+  if (building.openDecks && building.archetypeId === "parking-garage") furnishGarage(building, fixtures);
   return fixtures;
+}
+
+/** Use the ordinary fixture damage, salvage and support paths for garage equipment. */
+function furnishGarage(b: Building, fixtures: InteriorFixture[]): void {
+  const cs = b.cellSize;
+  const add = (id: string, floor: number, x: number, y: number, w: number, d: number, h: number) => {
+    fixtures.push(makeFixture(b, fixtures.length + 1, "machine", "storage", floor,
+      b.x + x * cs, b.y + y * cs, w * cs, d * cs, h, undefined, id));
+  };
+  const roof = b.floors - 1;
+  for (let floor = 0; floor <= roof; floor++) {
+    for (const slot of [0, 1, 2, 3, 4, 5]) {
+      if ((slot * 7 + 3 * floor + Math.floor(Math.abs(b.x))) % 5 < 2) continue;
+      add("auto-" + floor + "-" + slot, floor, 9.12, 1.16 + slot * 1.29, 2.03, .93, .91);
+    }
+  }
+  add("auto-north", roof, 6.17, .49, 1.02, 2.03, .91);
+  add("auto-south", roof, 3.44, 7.44, 1.02, 2.03, .91);
+  add("auto-south-east", roof, 7.64, 7.44, 1.02, 2.03, .91);
+  add("stairs", roof, .24, 6.75, 1.58, 2.76, 1.85);
+  add("light-west", roof, .4, .4, .22, .22, 1.8);
+  add("light-east", roof, 11.3, 8.95, .22, .22, 1.8);
+  add("ticket", 0, 6.1, 9.1, .5, .64, 1.22);
 }
 
 type LayoutRoom = Building["layout"]["rooms"][number];
@@ -253,7 +277,7 @@ function coverIndex(building: Building, gx: number, gy: number, floor: number): 
 
 function collectInteriorFloorSpans(building: Building, reveal = false): InteriorFloorSpan[] {
   const spans: InteriorFloorSpan[] = [];
-  for (let floor = 0; floor < building.floors && paintsFloorSlab(floor); floor++) {
+  for (let floor = 0; floor < building.floors && (building.openDecks || paintsFloorSlab(floor)); floor++) {
     const marks = interiorFloorMarks(building, floor, reveal);
     const used = new Array(building.w * building.d).fill(false);
     for (let gy = 0; gy < building.d; gy++) {
@@ -336,9 +360,19 @@ export function interiorFloorSpans(building: Building): InteriorFloorSpan[] {
   return interiorFloorCoverage(building).spans;
 }
 
+/** Parked cars ride the first lost slab down before breaking into metal fragments. */
+export function carDrop(b: Building, f: InteriorFixture): number {
+  if (!b.openDecks || !f.placementId.startsWith("auto-") || !f.floor) return 0;
+  let drop = 0;
+  for (const p of f.support) drop = Math.max(drop, floorIndex(b).at(f.floor, p.gx, p.gy)?.fallT ?? 0);
+  return drop;
+}
+
 export function fixtureSupported(building: Building, fixture: InteriorFixture): boolean {
   const index = floorIndex(building);
   if (fixture.landingSupport && !fixture.landingSupport.some(s => index.at(s.floor,s.gx,s.gy)?.state === 'intact')) return false;
+  if (building.openDecks && fixture.kind !== "vehicle-ramp")
+    return fixture.support.every(s => index.at(fixture.floor, s.gx, s.gy)?.state === "intact");
   return fixture.support.some(s => index.at(fixture.floor, s.gx, s.gy)?.state === 'intact');
 }
 
@@ -403,10 +437,11 @@ function breakFixture(
   const cx = fixture.x + fixture.w * 0.5;
   const cy = fixture.y + fixture.d * 0.5;
   const cash = fixtureCatalog(fixture.kind).cash;
-  particles.burst(debrisKind(fixture.material), cx, cy, fixture.floor * FLOOR_Z + 0.45, 0.55);
+  const base = fixture.floor * FLOOR_Z * (1 - Math.min(1, carDrop(building, fixture)) ** 2);
+  particles.burst(debrisKind(fixture.material), cx, cy, base + 0.45, 0.55);
   events.push({ kind: "snap", x: cx, y: cy, z: 0.5, mag: 0.35, material: fixture.material, cash });
   const def = fixtureCatalog(fixture.kind);
-  const frags: FixtureFrag[] = objectFragments(def, { ...fixture, elev: fixture.floor * FLOOR_Z + .15 }, nx, ny);
+  const frags: FixtureFrag[] = objectFragments(def, { ...fixture, elev: base + .15 }, nx, ny);
   return { cash, frags };
 
 }
@@ -445,6 +480,8 @@ export function stepInteriors(
       }
       continue;
     }
+    const drop = carDrop(building, fixture);
+    if (drop > 0 && drop < 1) continue;
     const roofImpact = building.roofs.some(r => r.floor >= fixture.floor && r.state === "gone" && roofCoverage(r).some(c => fixture.support.some(s => s.gx === c.gx && s.gy === c.gy)));
     const floorImpact = fixture.support.some(s => floorIndex(building).at(fixture.floor + 1, s.gx, s.gy)?.state === 'gone');
     if (fixtureSupported(building, fixture) && !roofImpact && !floorImpact) continue;

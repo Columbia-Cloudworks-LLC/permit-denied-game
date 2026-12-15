@@ -22,7 +22,7 @@ it('bounds apartment tower simulation and collapses it as a coherent shell', () 
   expect(b.fullyDown).toBe(true);
 });
 
-it.each(['parking-garage', 'grain-elevator', 'hotel-podium', 'union-tower'])('uses controlled collapse for tall %s', id => {
+it.each(['grain-elevator', 'hotel-podium', 'union-tower'])('uses controlled collapse for tall %s', id => {
   const b = createBuildingFromArchetype(id, 'TEST', 0, 0);
   expect(b.coreCollapse).toBeDefined();
   expect(b.fixtures.every(f => paintsFloorSlab(f.floor))).toBe(true);
@@ -39,6 +39,7 @@ it('preserves detailed three-story homes', () => {
 it('applies the cutoff to every building package', () => {
   for (const a of ARCHETYPES) {
     const b = createBuildingFromArchetype(a.id, 'TEST', 0, 0);
+    if (b.openDecks) { expect(b.coreCollapse).toBeUndefined(); continue; }
     if (b.floors > DETAILED_FLOORS) expect(b.coreCollapse ?? b.elevatedTank, a.id).toBeDefined();
     else expect(b.coreCollapse, a.id).toBeUndefined();
     expect(b.fixtures.every(f => paintsFloorSlab(f.floor)), a.id).toBe(true);
