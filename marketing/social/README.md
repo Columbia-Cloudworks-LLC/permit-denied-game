@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Main Street | [Tenpin teardown](main-street/lanes.mp4) | [Bowling alley](main-street/lanes-gameplay.mp4) |
 | Industrial realism | [Freight breach](industrial/freight.mp4) | [Depot approach](industrial/freight-gameplay.mp4) |
 | Fire station | [Bay three](fire-station/bay.mp4) | [Station approach](fire-station/bay-gameplay.mp4) |
 | Parking garage | [Corner collapse](garage/corner.mp4) | [Garage approach](garage/corner-gameplay.mp4) |

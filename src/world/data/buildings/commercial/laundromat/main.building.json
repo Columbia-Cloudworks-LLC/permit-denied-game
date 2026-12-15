@@ -66,5 +66,44 @@
       "service-industrial",
       "downtown-transition"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "shop-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 4,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "shop-4",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 4,
+      "gy": 4,
+      "side": "south",
+      "width": 2
+    },
+    {
+      "id": "return",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 5,
+      "gy": 2,
+      "side": "east",
+      "width": 2
+    },
+    {
+      "id": "store-2",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 2,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "WASH"
+    }
+  ]
 }

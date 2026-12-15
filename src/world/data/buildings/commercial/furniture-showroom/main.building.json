@@ -63,5 +63,44 @@
     "urbanBands": [
       "service-industrial"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "shop-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 7,
+      "side": "south",
+      "width": 4
+    },
+    {
+      "id": "shop-6",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 6,
+      "gy": 7,
+      "side": "south",
+      "width": 4
+    },
+    {
+      "id": "return",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 10,
+      "gy": 3,
+      "side": "east",
+      "width": 4
+    },
+    {
+      "id": "store-4",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 4,
+      "gy": 7,
+      "side": "south",
+      "width": 3,
+      "text": "HOME"
+    }
+  ]
 }

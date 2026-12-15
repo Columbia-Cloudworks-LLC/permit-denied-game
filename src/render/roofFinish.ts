@@ -1,3 +1,4 @@
+import { shopRoof } from "./mainStreet";
 import { dockColor, industrialRoof } from "./industrial";
 import { serviceColor, serviceRoof } from "./serviceBays";
 import { daylight } from "./lighting";
@@ -274,6 +275,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   }
   drawBreachSeams(g, b, deck, alpha);
   if (gear) drawPlantShadows(g, b, deck, alpha, detail);
+  if (gear && !snow) shopRoof(g,b,deck,alpha);
   if (gear && !snow && dockColor(b)) industrialRoof(g,b,deck,alpha);
   if (!hasParapet(b)) return;
   if (!snow && detail && (finish === "bur" || finish === "epdm")) drawPerimeterTrim(g, b, deck, finish, alpha);
