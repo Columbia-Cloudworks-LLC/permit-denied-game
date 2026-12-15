@@ -1,3 +1,4 @@
+export { Airlift } from './airlift';
 export { Rampage } from './rampage';
 export { RampageHud, ledger } from '../render/rampageHud';
 export { Survival } from '../sim/survival';

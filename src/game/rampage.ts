@@ -20,6 +20,7 @@ export function overtimeRate(seconds: number) {
 export class Rampage {
   ticks = 0;
   gross = 0;
+  rooftop = 0;
   payout = 0;
   outcome?: Checkout;
   constructor(

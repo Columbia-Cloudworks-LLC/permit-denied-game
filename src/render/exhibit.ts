@@ -95,7 +95,7 @@ export function drawExhibit(e: Exhibit, emit: Emit) {
     const b = e.targets[i], age = e.ages[i];
     const x = b.x+b.w*b.cellSize/2, y = b.y+b.d*b.cellSize/2;
     const front = depthKey(b.x+b.w*b.cellSize,b.y+b.d*b.cellSize,20);
-    if (age < 0) emit(x,y,10,front+1300,g => sign(g,b,e.signs[i],kind==='office'?navy:kind==='mall'?teal:red,kind==='fair'), 'exhibit:' + kind + ':' + b.id);
+    if (age < 0 && !b.fullyDown) emit(x,y,10,front+1300,g => sign(g,b,e.signs[i],kind==='office'?navy:kind==='mall'?teal:red,kind==='fair'), 'exhibit:' + kind + ':' + b.id);
     if (kind==='office' && age>=0 && age<4.8) emit(x,y,13,front+5000,g => papers(g,b,age));
     if (kind==='office' && i===3 && age>=0 && e.ages.every(v => v>=0)) {
       emit(x,y,3,front+10,g => cabinet(g,x,y));

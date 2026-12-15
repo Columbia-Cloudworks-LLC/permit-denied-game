@@ -559,7 +559,7 @@ export class OperatorMenu {
     (debug ?? document.querySelector<HTMLCanvasElement>('#game-root canvas'))?.focus();
   }
 
-  /** The lowboy pad: unfold the atlas straight over the paused yard. */
+  /** The Spruce Moose ramp: unfold the atlas straight over the paused yard. */
   openDispatch(setup: MenuSetup): void {
     this.show('pause', setup);
     if (this.mode === 'pause') this.openMap();

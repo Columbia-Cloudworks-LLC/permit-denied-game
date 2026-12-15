@@ -50,3 +50,8 @@
   #hud-panel .choices:has([data-act=world]) { grid-template-columns:1fr 1fr }
   .overtime-offer { font-size:12px }
 }
+
+#hud-root:has(> .airlift) > :not(.airlift) { display:none !important }
+.airlift { position:absolute; inset:0; z-index:99; pointer-events:auto; background:linear-gradient(#0c172438,transparent 12% 88%,#07122266) }
+.airlift button { position:absolute; bottom:max(18px,env(safe-area-inset-bottom)); right:max(18px,env(safe-area-inset-right)) }
+.airlift span:not(:empty) { position:absolute; top:8%; left:50%; transform:translateX(-50%); padding:.65em 1em; background:#151e1aea; border-block:2px solid #ffbf47; white-space:nowrap; color:#ffcf65; font:900 min(4.6vw,25px)/1.3 var(--mono) }

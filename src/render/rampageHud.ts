@@ -108,7 +108,8 @@ export function ledger(s: RampageState) {
   if (!r)
     return s.canContinue
       ? `<div class="overtime-offer"><b>${pay === undefined ? 'Practice' : money(pay) + ' secured'}</b>
-    <span>Overtime starts at 1.25×. Cash out anytime. Engine failure costs ${50 - 3 * (s.survival?.kit.recovery ?? 0)}% of extra cash.</span></div>`
+    <span>Overtime starts at 1.25×. Cash out anytime. Engine failure costs ${50 - 3 * (s.survival?.kit.recovery ?? 0)}% of extra cash.</span>
+    <span>Face a building at least three stories tall before cashing out for a rooftop bonus.</span></div>`
       : '';
   const loss = r.gross - r.payout;
   const headline =
@@ -120,7 +121,8 @@ export function ledger(s: RampageState) {
   return `<div class="overtime-ledger">
     <em>${headline}</em>
     <span>Contract secured<b>${pay === undefined ? 'Practice' : money(pay)}</b></span>
-    <span>Overtime · ${clockValue(r.seconds, true).display} · ${r.rate}×<b>${money(r.gross)}</b></span>
+    ${r.rooftop ? '<span>Rooftop bonus<b>+' + money(r.rooftop) + '</b></span>' : ''}
+    <span>Overtime · ${clockValue(r.seconds, true).display} · ${r.rate}×<b>${money(r.gross - r.rooftop)}</b></span>
     ${r.outcome === 'clear' ? '<span>Full clear bonus<b>+' + money(CLEAR_BONUS) + '</b></span>' : ''}
     ${loss > 0 ? '<span>Recovery costs<b>−' + money(loss) + '</b></span>' : ''}
     <span>Total banked<b>${money(pay === undefined ? 0 : pay + r.payout)}</b></span>

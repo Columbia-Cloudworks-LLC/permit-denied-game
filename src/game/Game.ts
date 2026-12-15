@@ -788,6 +788,20 @@ class Game {
     if (county && !this.countyProgress?.isUnlocked('challenge', county.regionId, county.index)) this.runEligible = false;
     const { regionId, countyIndex, destinationId } = this.rules;
     if (regionId && countyIndex && this.runPays()) this.overworld?.recordVisit(regionId, countyIndex, destinationId);
+    this.renderer.airlift?.discard();
+    this.renderer.airlift = this.survival && this.response && this.runPays()
+      ? new this.response.Airlift(this.town, this.dozer, strike => {
+          const b = strike.hit.building;
+          const value = Math.floor(strike.cash * this.combo.multiplier(this.loadout.salvageMul) * (this.rampage?.rate ?? 1));
+          if (this.rampage && !this.rampage.outcome) {
+            this.runCells += strike.cells;
+            this.rampage.gross += value;
+            this.rampage.rooftop = value;
+          } else {
+            this.career.bank(value, strike.cells, this.career.profile.wearLevel, 0, b.brandId ? [b.brandId] : []);
+          }
+          return value;
+        }) : undefined;
     this.runCountyCleared = !!county && !!this.countyProgress?.isCleared(county.regionId, county.index);
   }
 
@@ -1099,6 +1113,15 @@ class Game {
 
   private frame(realDt: number): void {
     if (this.blockedByTerms()) { this.meter?.interrupt(); return; }
+    const flight = this.renderer.airlift;
+    if (flight?.playing(this.mode, this.elapsed)) {
+      this.touch?.setBlocked(true);
+      this.hud.menu.show(null);
+      const skip = this.input.consume('Escape') || this.input.consume('Enter') || this.input.consume(' ');
+      this.releaseControls();
+      flight.frame(realDt, skip, this.app, this.hudRoot, this.renderer, this.audio);
+      return;
+    }
     this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
     const now = performance.now();
     const frameMs = this.perf.markFrameStart(now);
@@ -1185,7 +1208,7 @@ class Game {
     this.acc += realDt;
     const simStart = performance.now();
     const advanced = advanceSimulation(this.acc, SIM_DT, SIM_MAX_STEPS,
-      () => this.mode === "play", () => this.step(SIM_DT), SIM_STEP_BUDGET_MS);
+      () => this.mode === "play" && !this.renderer.airlift?.active, () => this.step(SIM_DT), SIM_STEP_BUDGET_MS);
     this.acc = advanced.acc;
     this.droppedSimSec += advanced.dropped;
     return performance.now() - simStart;
@@ -1530,6 +1553,7 @@ class Game {
 
   private endOvertime(outcome: Checkout) {
     if (!this.rampage || this.rampage.outcome) return;
+    if (outcome === 'cash' && this.renderer.airlift?.recover(this.dozer, () => this.endOvertime('cash'))) return;
     this.settleOvertime(outcome);
     this.releaseControls();
     this.mode = 'results';
@@ -1580,7 +1604,7 @@ class Game {
         open: id => {
           const link = new URLSearchParams({ mode: 'challenge', destination: id });
           if (import.meta.env.DEV && new URLSearchParams(location.search).has('lab')) link.set('lab', '1');
-          location.assign('?' + link);
+          this.depart(() => location.assign('?' + link));
         },
         sound: kind => {
           if (kind === 'approval' || kind === 'expiry') this.audio.permitStamp();
@@ -1783,6 +1807,7 @@ class Game {
     const setup = structuredClone({ rules: this.rules, campaign: this.campaign, loadout: this.career.loadout(),
       contract: this.contract, finaleSeconds: this.finaleSeconds });
     this.reset("same");
+    this.renderer.airlift?.landForRecording();
     this.playthrough.record(setup, buildVersion);
   }
 
@@ -2062,6 +2087,7 @@ class Game {
       };
       this.renderer.camX = follow(this.renderer.camX, focus.x, viewW);
       this.renderer.camY = follow(this.renderer.camY, focus.y, this.app.renderer.height);
+      if (this.town.home) this.homeYard?.frameRamp(this.renderer, viewW, this.app.renderer.height);
     }
   }
 
@@ -2236,6 +2262,7 @@ private authorityHud(): HudState["authority"] {
     this.meter?.destroy();
     this.homeYard?.destroy();
     this.touch?.destroy();
+    this.renderer.airlift?.discard();
     window.removeEventListener('pagehide', this.cashOutOnExit);
     this.detachInput?.();
     this.app.destroy();
@@ -2248,11 +2275,17 @@ private authorityHud(): HudState["authority"] {
     return !hasProgress || window.confirm(`${action}? This replaces your current run, including its demolition and escrow. You cannot undo this. Cancel to keep playing.`);
   }
 
+  private depart(action: () => void | Promise<void>) {
+    const leaving = this.mode === "pause" || this.mode === "results" || this.mode === "play";
+    if (leaving && this.elapsed > 0 && this.renderer.airlift?.recover(this.dozer, action)) return;
+    return action();
+  }
+
   private bindHud(): void {
     this.hud.onSkip = () => this.skipShow();
     this.hud.onRampage = () => { if (!this.playthrough.replaying && this.encore?.done) this.startOvertime(); };
     this.hud.onCashOut = () => { if (this.mode === 'play' && !this.playthrough.replaying) this.endOvertime('cash'); };
-    this.hud.onResultMap = region => {
+    this.hud.onResultMap = region => this.depart(() => {
       const county = this.campaign?.county;
       this.releaseControls();
       this.settleOpenRun('bailout');
@@ -2261,7 +2294,7 @@ private authorityHud(): HudState["authority"] {
       this.campaign = null;
       this.hud.menu.openResultsMap({ session: this.rules.kind, season: this.town.season, effects: this.rules.weatherDetail,
         regionId: region ? county?.regionId : undefined, countyIndex: county?.index, destinationId: county?.destinationId });
-    };
+    });
     bindHudSession(this.hud, {
       onMute: () => {
         void this.audio.unlock();
@@ -2284,9 +2317,9 @@ private authorityHud(): HudState["authority"] {
         else this.audio.typewriterKey(index);
       },
       onMenu: () => { this.releaseControls(); if (this.mode === "play") this.mode = "pause"; },
-      onTitle: () => { this.releaseControls(); this.settleOpenRun("bailout"); this.campaign = null; this.encore = undefined; this.mode = "title"; },
-      onHomeYard: () => { void this.goHome(); },
-      onStart: (deploy) => this.deployCounty(deploy),
+      onTitle: () => this.depart(() => { this.releaseControls(); this.settleOpenRun("bailout"); this.campaign = null; this.encore = undefined; this.mode = "title"; }),
+      onHomeYard: () => this.depart(() => this.goHome()),
+      onStart: (deploy) => this.depart(() => this.deployCounty(deploy)),
       onClearProgress: async () => {
         (await this.ensureOverworld()).clearRewards();
         this.career.reset();
@@ -2296,21 +2329,21 @@ private authorityHud(): HudState["authority"] {
         if (this.campaign) this.campaign.briefing = false;
         if (this.mode === "briefing") this.mode = "play";
       },
-      onNextLevel: () => {
+      onNextLevel: () => this.depart(() => {
         if (!this.campaign || !this.campaign.complete) return;
         this.campaign = this.advanceCounty(this.campaign);
         this.contract = this.campaign.county?.destinationId === 'gn-4250542' ? 'finale' : 'standard';
         this.rules.seed = this.campaign.levelSeed;
         this.reset("same");
         this.syncSessionUrl();
-      },
+      }),
       onRetryLevel: () => {
         if (!this.campaign) return;
         this.campaign = retryCampaignLevel(this.campaign);
         this.rules.seed = this.campaign.levelSeed;
         this.reset("same");
       },
-      onNewCampaign: () => {
+      onNewCampaign: () => this.depart(() => {
         // An overworld run starts its region over from County 1.
         const county = this.campaign?.county;
         if (county && this.campaign && this.overworld) {
@@ -2326,7 +2359,7 @@ private authorityHud(): HudState["authority"] {
         this.rules.seasonExplicit = true;
         this.reset("same");
         this.syncSessionUrl();
-      },
+      }),
       onTestYard: () => { if (this.confirmReplacement("Open All-Assets Test Map")) void this.openTestYard(); },
       onResetTest: () => this.reset("same"),
       onResume: () => {

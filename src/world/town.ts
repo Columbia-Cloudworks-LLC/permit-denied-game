@@ -69,7 +69,7 @@ export interface HomeYardLayout {
   /** Where the dozer rolls out of the Heavy Shop, facing the yard. */
   exit: { x: number; y: number; heading: number };
   /** Painted pads the renderer draws with their labels. */
-  pads: (HomeZone & { color: number; label: string })[];
+  pads: (HomeZone & { color: number; label: string; labelOffset?: number })[];
 }
 
 export interface Town {

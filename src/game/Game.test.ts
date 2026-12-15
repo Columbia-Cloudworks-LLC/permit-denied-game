@@ -88,6 +88,7 @@ beforeEach(async () => {
 });
 
 describe('sandbox play', () => {
+  beforeEach(() => internal.frame(3.2)); // complete the playable county drop
   it('drives the dozer, runs an elapsed clock, and paints the HUD', () => {
     const start = { ...internal.dozer };
     key('w');
@@ -115,9 +116,9 @@ describe('sandbox play', () => {
   it('answers the play keys: mute, restart, new layout, road car, overview, and perf', () => {
     const seed = (game.snapshot() as { seed: number }).seed;
     key('m'); frames(1);
-    key('n'); frames(1);
+    key('n'); frames(1); internal.frame(3.2);
     expect(game.snapshot().seed).not.toBe(seed);
-    key('r'); frames(1);
+    key('r'); frames(1); internal.frame(3.2);
     key('v'); frames(1);
     expect(internal.town.roadCar).toBeTruthy();
     key('g'); frames(1);
@@ -173,6 +174,7 @@ describe('sandbox play', () => {
   it('browses the state and world maps from pause without leaving the county run', async () => {
     await internal.hud.onStart!({ kind: 'challenge', season: 'autumn', regionId: 'US-WI', countyIndex: 2, weather: 'fog', effects: 'on', mapSeed: 11 });
     internal.hud.onBeginLevel!();
+    internal.frame(3.2);
     frames(5);
     const town = internal.town, campaign = internal.campaign, elapsed = (game.snapshot() as { elapsed: number }).elapsed;
     key('Escape');
@@ -246,6 +248,32 @@ describe('time challenge', () => {
     expect(internal.timeLeft).toBeGreaterThan(CAMPAIGN_LEVELS[0]!.timeLimit - 1);
   });
 
+  it('holds the clock and dozer during the drop and runs one pickup before leaving', () => {
+    internal.hud.onBeginLevel!();
+    const { timeLeft, dozer } = internal;
+    const position = [dozer.x, dozer.y];
+    key('w');
+    internal.frame(1.2);
+    key('w', 'keyup');
+    expect(internal.timeLeft).toBe(timeLeft);
+    expect([dozer.x, dozer.y]).toEqual(position);
+    hud('.airlift button').click();
+    frames(3);
+    expect(hud('.airlift')).toBeNull();
+    expect(internal.timeLeft).toBeLessThan(timeLeft);
+    internal.hud.onMenu!();
+    internal.hud.onTitle!();
+    internal.hud.onTitle!();
+    internal.frame(2.4);
+    expect(internal.mode).toBe('pause');
+    expect(hud('.airlift')).not.toBeNull();
+    key('Escape');
+    frames(2);
+    key('Escape', 'keyup');
+    expect(internal.mode).toBe('title');
+    expect(hud('.airlift')).toBeNull();
+  });
+
   it('ends the level when the engine cooks', () => {
     hud('#hud-panel [data-act="begin"]')?.click();
     internal.mode = 'play';
@@ -264,6 +292,7 @@ describe('time challenge', () => {
 
   it.each(['cash','cooked','leave'] as const)('holds the town, then pays the separate overtime ledger once (%s)', outcome => {
     internal.hud.onBeginLevel!();
+    internal.frame(3.2);
     const wallet = () => internal.career.profile.walletBalance;
     const initial = wallet();
     internal.earn(400);
@@ -301,6 +330,12 @@ describe('time challenge', () => {
       internal.step(SIM_DT);
       internal.frame(5);
       expect(hud('#result-heading').textContent).toBe(COPY.engineCooked);
+    }
+    if (outcome !== 'cooked') {
+      internal.frame(1);
+      expect(hud('.airlift')).not.toBeNull();
+      expect(wallet()).toBe(secured);
+      internal.frame(5);
     }
     const paid = secured + (outcome === 'cooked' ? 500 : 1000);
     expect(wallet()).toBe(paid);
@@ -341,6 +376,7 @@ describe('time challenge', () => {
 
   it('keeps an overworld county when Debug switches Sandbox to Time Challenge', async () => {
     await internal.hud.onStart!({ kind: 'sandbox', season: 'winter', regionId: 'US-OR', countyIndex: 3, weather: 'fog', effects: 'on', mapSeed: 21 });
+    internal.frame(3.2);
     expect((await import('./lastStop')).lastStop()).toMatchObject({ regionId: 'US-OR', index: 3 });
     key('n'); frames(1);
     expect(internal.town.seed).not.toBe(countySeed('US-OR', 3));
@@ -767,7 +803,7 @@ describe('career: escrow settlement and the Home Yard', () => {
     resetRenewal();
   }, 20000);
 
-  it('unfolds the atlas from the lowboy ramp', async () => {
+  it('unfolds the atlas from the Spruce Moose ramp', async () => {
     await inner().goHome();
     park(inner().town.home!.lowboy);
     internal.step(SIM_DT);

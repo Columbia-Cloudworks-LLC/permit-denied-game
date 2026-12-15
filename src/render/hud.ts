@@ -275,7 +275,7 @@ export class Hud {
   /** R restarts from the results card. */
   private overlayShortcut(e: KeyboardEvent): void {
     if (e.repeat) return;
-    if (this.lastOverlay === 'results' && e.key.toLowerCase() === 'r') this.onRestart?.();
+    if (this.lastOverlay === 'results' && e.key.toLowerCase() === 'r' && !this.root.querySelector('.airlift')) this.onRestart?.();
   }
 
   /** Tab wraps between the first and last enabled panel buttons. */
@@ -738,7 +738,7 @@ export class Hud {
     home: () => this.onHomeYard?.(),
   };
 
-  /** Lowboy pad: pause over the yard and unfold the atlas. */
+  /** Spruce Moose ramp: pause over the yard and unfold the atlas. */
   openDispatch(): void {
     this.menu.openDispatch({ session: 'challenge', season: 'summer', effects: 'on', home: true });
   }

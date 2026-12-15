@@ -33,7 +33,7 @@ export class Guide {
         <path fill="none" stroke="#fff5d8" stroke-width="8" d="M-12-10H226V140H-12Z M-12 82H226M177-10V140M67 82V140M120 82V140M177 21H226M177 49H226"/>
         <g fill="#283b32" font-size="8" text-anchor="middle" font-weight="bold">
           <text x="12" y="-23">Rafa</text><text x="110" y="-23">Zona industrial</text>
-          <text x="16" y="10">Shop</text><text x="44" y="10">Museo</text><text id="vg-ramp" y="10">Ramp</text>
+          <text x="16" y="10">Shop</text><text x="44" y="10">Museo</text><text id="vg-ramp" y="18">Moose</text>
           <text x="70" y="30" font-size="11">HOME YARD</text><text x="72" y="56">Proving ground</text>
           <text x="202" y="37">Jacaranda</text><text x="-38" y="56">La Noria</text>
           <text x="26" y="110">Bandidos</text><text x="94" y="113">Plaza</text>

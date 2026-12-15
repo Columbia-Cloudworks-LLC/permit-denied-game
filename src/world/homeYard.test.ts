@@ -13,7 +13,7 @@ describe('home yard', () => {
     const home = town.home!;
     expect(home.lanes.map(l => l.key)).toEqual(['lane:A', 'lane:B', 'lane:C', 'lane:D']);
     expect(town.buildings.map(b => b.archetypeId)).toEqual(expect.arrayContaining(['vehicle-service-depot', 'cottage', 'corner-shop', 'pump-house']));
-    expect(town.vehicles.map(v => v.definitionId).sort()).toEqual(['combine', 'tractor-trailer', 'tractor-trailer']);
+    expect(town.vehicles.map(v => v.definitionId).sort()).toEqual(['combine', 'tractor-trailer']);
     for (const zone of [home.apron, home.reset, home.lowboy]) {
       expect(zone.x).toBeGreaterThanOrEqual(0);
       expect(zone.x + zone.w).toBeLessThanOrEqual(town.maxX);
