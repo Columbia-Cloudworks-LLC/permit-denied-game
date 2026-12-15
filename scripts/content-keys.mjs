@@ -38,13 +38,63 @@ export function expandKeys(text) {
 const pairs = /"(?:\\.|[^"\\])*"|~_.|~.|,~([A-DF-Zbcdghijkmopqvwxyz])/g;
 const singles = /"(?:\\.|[^"\\])*"|~_.|~.|([A-DF-Zbcdghijkmopqvwxyz])/g;
 
+// Common runs in the packed layouts, openings and construction definitions.
+// The build and loader share the same table. Pipe is reserved by this pass,
+// so a source containing it follows the ordinary verbatim module path.
+const phrases = [
+  ",~f{~qfalse,~lfalsegtruehfalsekfalse}o{~W0X0Y0}",
+  ",~f{~qfalse,~lfalsegfalsehfalsekfalse}o{~W0X0Y0}",
+  ",~e[{~C0b~1N0.5B~+}]",
+  "N0.5,~E0.3},{~R\"east-home/",
+  "N0.5,~E0.3},{~R\"west-home/",
+  "N0.5,~E0.35},{~R",
+  "N0.5,~E0.3},{~R",
+  "N0.5,~E0.",
+  ",~n{~y[",
+  "],~s[",
+  "],~u[",
+  "],~/:[",
+  ".layout.json\"",
+  "C0G0H0I1J1L",
+  "A0},{~D\"",
+  "A0}]}]",
+  "},{~C",
+  "},{~D\"",
+  ",\"coreCollapse\":{\"supports\":[",
+  "},{~G",
+  ",\"floorVoids\":[",
+  "\"office-desk\"",
+  "\"filing-cabinet\"",
+  "\"counter\"",
+  "\"toilet\"",
+  "\"cabinet\"",
+  "\"shared-hall/",
+  "\"stair-hall/",
+  "\"west-home/",
+  "\"office-skyscraper\"",
+  "MtrueT[{~D\"",
+  "MfalseT[{~D\"",
+  "\"tile\"F[",
+  "\"plank\"F[",
+  ",\"fallDuration\":",
+  ",\"maxRepeats\":1",
+  ",~_F:",
+  ",~_T:",
+  ",~_U:",
+];
+
 /** @param {string} text */
 export function packContent(text) {
-  if (text.includes("~")) return text;
-  return packKeys(text).replace(pairs, (match, key) => key ?? match);
+  if (text.includes("~") || text.includes("|")) return text;
+  let packed = packKeys(text).replace(pairs, (match, key) => key ?? match);
+  for (const [i, phrase] of phrases.entries()) {
+    packed = packed.replaceAll(phrase, "|" + alphabet[i]);
+  }
+  return packed;
 }
 
 /** @param {string} text */
 export function expandContent(text) {
-  return expandKeys(text.replace(singles, (match, key) => key ? ",~" + key : match));
+  const packed = text.replace(/\|([A-Za-z])/g, (match, key) => phrases[alphabet.indexOf(key)] ?? match);
+  return expandKeys(packed.replace(singles, (match, key) => key ? ",~" + key : match));
 }

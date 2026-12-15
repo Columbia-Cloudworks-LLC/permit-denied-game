@@ -1,3 +1,4 @@
+import { civicCrown, drawCrown } from "./civicRoof";
 import { daylight, illuminate, sideLight } from "./lighting";
 import type { Graphics } from "pixi.js";
 import { rooftopPoint, rooftopPose, ROOFTOP_KINDS, type RooftopPose } from "../structure/rooftop";
@@ -280,6 +281,7 @@ export function drawRooftopFixture(g: Graphics, b: Building, fixture: RooftopFix
   if (!pose) return;
   const pen = new GearPen(g, pose, alpha, detail, snow);
   PAINTERS[fixture.kind](pen, b, fixture, pose);
+  if (civicCrown(b, fixture)) drawCrown(g, b, pose, alpha, snow);
   if (hasFans(fixture.kind)) eachFan(fixture, (u, v, ru, rv, z) => pen.fan(u, v, ru, rv, z));
 }
 

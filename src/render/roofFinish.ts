@@ -1,3 +1,5 @@
+import { civic } from "./civicStyle";
+import { civicCrown, civicDeck } from "./civicRoof";
 import { sunDeck } from "./homeRoofs";
 import { shopRoof } from "./mainStreet";
 import { dockColor, industrialRoof } from "./industrial";
@@ -67,7 +69,7 @@ function parapetTone(b: Building): ParapetTone {
   }
   const skin = b.construction.skin === "glass" ? "concrete" : b.construction.skin;
   const body = cellColors(skin, false);
-  const color = serviceColor(b.archetypeId) ?? dockColor(b);
+  const color = serviceColor(b.archetypeId) ?? dockColor(b) ?? civic(b)?.trim;
   if (color) return { body: { top: color, left: shade(color,.76), right: color }, coping: 0xffefcd };
   const coping = skin === "brick"
     ? (mixSeed(rooftopSeed(b)) & 3) === 0 ? PAL.copingBrick : PAL.copingStone
@@ -227,7 +229,7 @@ function drawPlantShadows(g: Graphics, b: Building, deck: FlatDeck, alpha: numbe
     const mast = f.kind === "vent-stack" || f.kind === "flue-stack";
     const inset = mast ? .32 : .04;
     deckShadow(g, deck, { x: x + inset * w, y: y + inset * d, w: w * (1 - inset * 2), d: d * (1 - inset * 2) },
-      rooftopHeight(f.kind), alpha);
+      civicCrown(b, f) ? 3.6 : rooftopHeight(f.kind), alpha);
     if (detail) strip(g, deck, x - .27, y - .27, x + w + .27, y + d + .27, 0x422e23, alpha * .07);
     strip(g, deck, x - .12, y - .12, x + w + .12, y + d + .12, 0x131a29, alpha * .16);
     strip(g, deck, x - .045, y - .045, x + w + .045, y + d + .045, 0x131a29, alpha * .26);
@@ -279,6 +281,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   if (gear && !snow && detail && b.kind==="house") sunDeck(g,b,deck,alpha);
   if (gear && !snow) shopRoof(g,b,deck,alpha);
   if (gear && !snow && dockColor(b)) industrialRoof(g,b,deck,alpha);
+  if (civic(b)) civicDeck(g, b, deck, alpha, snow);
   if (!hasParapet(b)) return;
   if (!snow && detail && (finish === "bur" || finish === "epdm")) drawPerimeterTrim(g, b, deck, finish, alpha);
   drawParapetShadow(g, b, deck, alpha);

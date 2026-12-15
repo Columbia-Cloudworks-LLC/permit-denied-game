@@ -1,3 +1,5 @@
+import { civic } from "./civicStyle";
+import { civicDeck, civicRidge } from "./civicRoof";
 import { address,elevation } from "./homeStyles";
 import { housePanel,brickFlue,flueOrigin } from "./homeRoofs";
 import { roofLights } from "./industrial";
@@ -83,6 +85,8 @@ function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean
   }
   if (roof.material === "metal" || b.roof === "shed") return { top: plane(PAL.roofMetal, 1.55), edge: PAL.metalDark };
   if (b.roof === "flat") return { top: PAL.roofFelt, edge: PAL.metalDark };
+  const hall = civic(b);
+  if (hall) return { top: plane(hall.trim, 1.18), edge: shade(hall.trim, .58) };
   const home=elevation(b);
   if(home) {
     const slate=address(b,2);
@@ -167,7 +171,11 @@ function drawRoofSection(
     canopyPanel(g,b,roof,faded);
   if (!snow && roof.style !== "flat" && !roof.hip) roofLights(g,b,roof,faded);
   drawRidgeCap(g, b, roof, cols.edge, faded, drawnRidges);
-  if (detail && b.kind === "house") housePanel(g,b,roof,faded,snow,cols.top);
+  if (detail && (b.kind === "house" || civic(b))) housePanel(g,b,roof,faded,snow,cols.top);
+  if (civic(b)) {
+    if (roof.style === "flat") civicDeck(g, b, roof, faded, snow);
+    else civicRidge(g, b, roof, faded, snow);
+  }
 }
 
 /** Sawtooth end closures, with mullions across the glazed ones. */

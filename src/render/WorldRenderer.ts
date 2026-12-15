@@ -1,3 +1,6 @@
+import { civicCrown } from "./civicRoof";
+import { civic } from "./civicStyle";
+import { civicEntry } from "./civicFacade";
 import { elevation } from "./homeStyles";
 import { canopyPost } from "./serviceBays";
 import { regionBackdrop } from "./regionBackdrop";
@@ -720,7 +723,7 @@ export class WorldRenderer {
     const bw = b.w * b.cellSize;
     const bd = b.d * b.cellSize;
     // Rooftop plant stands above the parapet: keep it inside the building's cull box.
-    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : elevation(b) && b.roof === "gable" ? 3 : b.placeRoof ? 3.7 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b)));
+    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : b.placeRoof ? 3.7 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b)));
     // A toppling statue lies its whole height beyond the plinth; a rolling one travels its reach.
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
@@ -913,7 +916,15 @@ export class WorldRenderer {
   }
 
   private pushFacadeDetails({ frame, b, live, needsDetails, fadeBox }: BuildingVisit): void {
+    const porch = frame.view.walls && needsDetails && civicEntry(b, frame.view.maxFloor);
+    if (porch && (!live || this.cullBoxVisible(porch))) {
+      const alpha = fadeBox("portico",porch.x,porch.y,porch.w,porch.d,0,porch.z1);
+      frame.visible++;
+      this.cmds.push({key:`building:${b.id}:portico`, depth:porch.depth, cull:porch,
+        paintAlpha:alpha, run:g=>porch.draw(g,alpha)});
+    }
     for (const detail of needsDetails ? b.facadeDetails : []) {
+      if (porch && (detail.kind === "porch" || detail.kind === "entry-steps" || detail.kind === "signboard" && !b.brandId)) continue;
       if (detail.floor > frame.view.maxFloor) continue;
       const z0 = detail.floor * FLOOR_Z;
       const detailBox = {
@@ -992,7 +1003,7 @@ export class WorldRenderer {
     // Cached split facades need the same face-plane depth as live runs.
     // The midpoint of the original merged wall can lie behind the furniture.
     const runs = live ? wallSpanFadeRuns(b, span, dozer) : [{ span, fade: 1 }];
-    const faceDepth = !live && elevation(b) ? wallPlaneDepth(b, span) : undefined;
+    const faceDepth = !live && (elevation(b) || civic(b)) ? wallPlaneDepth(b, span) : undefined;
     for (const run of runs) {
       const s = run.span;
       const box = wallSpanBox(b, s, wallZ, wallTop);
@@ -1074,7 +1085,7 @@ export class WorldRenderer {
   private pushDeck({ frame, b, live, needsDetails, fadeBox }: BuildingVisit, deck: FlatDeck): void {
     const snow = frame.town.groundCondition === "snow";
     const w = deck.x1 - deck.x0, d = deck.y1 - deck.y0;
-    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : .4);
+    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : civic(b) ? .8 : .4);
     frame.total++;
     if (live && !this.visibleBox(deck.x0, deck.y0, w, d, deck.z - .2, top)) return;
     // A long deck's screen bounds span far more than the deck, so test only the part nearest the dozer.
@@ -1107,7 +1118,7 @@ export class WorldRenderer {
     if (fixture.state === "gone" || !rooftopVisibleAt(fixture.kind, needsDetails)) return;
     const pose = rooftopPose(b, fixture);
     if (!pose) return;
-    const { box } = pose, top = pose.z + rooftopHeight(fixture.kind);
+    const { box } = pose, top = pose.z + (civicCrown(b, fixture) ? 3.65 : rooftopHeight(fixture.kind));
     frame.total++;
     if (live && !this.visibleBox(box.x, box.y, box.w, box.d, pose.z - .6, top)) return;
     const alpha = fadeBox(`gear:${fixture.id}`, box.x, box.y, box.w, box.d, pose.z, top);
@@ -1128,7 +1139,7 @@ export class WorldRenderer {
     const moved = displacedRoofVerts(roof);
     const xs = moved.map(v => v.x), ys = moved.map(v => v.y), zs = moved.map(v => v.z);
     const rx = Math.min(...xs), ry = Math.min(...ys), rw = Math.max(...xs) - rx, rd = Math.max(...ys) - ry;
-    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
+    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (civic(b) ? (roof.style === "gable" ? 3 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
     frame.total++;
     if (live && !this.visibleBox(rx, ry, rw, rd, rz0, rz1)) return;
     const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1);
