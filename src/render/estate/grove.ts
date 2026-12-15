@@ -8,14 +8,14 @@ import { estateOrigin } from "./grounds";
 // These borders give way under the tracks without adding solid obstructions,
 // debris, cash, or objectives. The original site trees remain physical props.
 const groves = new WeakMap<Town, ForestGarnish[]>();
-export function plant(town: Town) {
+export function plant(town: Town, trees: ForestGarnish[] = []) {
   const site = estateOrigin(town);
   if (!site) {
-    groves.delete(town);
+    if (trees.length) groves.set(town, trees);
+    else groves.delete(town);
     return;
   }
   const { x, y, key } = site;
-  const trees: ForestGarnish[] = [];
   const rng = new Rng(mixSeed(town.seed ^ 0x6732));
   function put(u: number, v: number, s: number, small = false) {
     const seed = 0x100000000 + trees.length;

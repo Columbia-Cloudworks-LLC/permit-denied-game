@@ -1,3 +1,4 @@
+import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
 import { gearPose, stationRoof } from "./responseRoof";
 import { civicCrown } from "./civicRoof";
@@ -624,7 +625,7 @@ export class WorldRenderer {
     if (reset) {
       this.ground.clear();
       estate?.bind(town);
-      estate?.plant(town);
+      estate?.plant(town, farms?.windbreak(town));
       frame.groundRebuilds++;
       if (view.terrain) for (const patch of groundCovers(town)) {
         if (patch.w !== 6.2 && patch.z !== -0.02) drawCover(this.ground, patch, frame.condition, town.look, frame.tone);
@@ -728,7 +729,7 @@ export class WorldRenderer {
     const bw = b.w * b.cellSize;
     const bd = b.d * b.cellSize;
     // Rooftop plant stands above the parapet: keep it inside the building's cull box.
-    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : b.placeRoof || estate?.style(b) ? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b)));
+    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : farms?.farm(b) ? 8 : b.placeRoof || estate?.style(b) ? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b)));
     // A toppling statue lies its whole height beyond the plinth; a rolling one travels its reach.
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
@@ -921,6 +922,7 @@ export class WorldRenderer {
   }
 
   private pushFacadeDetails({ frame, b, live, needsDetails, fadeBox }: BuildingVisit): void {
+    if (farms?.farm(b)) return;
     const style = estate?.style(b);
     const porch = frame.view.walls && (style || needsDetails) && (style ? estate!.entry(b, frame.view.maxFloor, style) : civicEntry(b, frame.view.maxFloor));
     if (porch && (!live || this.cullBoxVisible(porch))) {
@@ -1010,7 +1012,7 @@ export class WorldRenderer {
     // Cached split facades need the same face-plane depth as live runs.
     // The midpoint of the original merged wall can lie behind the furniture.
     const runs = live ? wallSpanFadeRuns(b, span, dozer) : [{ span, fade: 1 }];
-    const faceDepth = !live && (elevation(b) || civic(b) || estate?.style(b)) ? wallPlaneDepth(b, span) : undefined;
+    const faceDepth = !live && (elevation(b) || civic(b) || estate?.style(b) || farms?.farm(b)) ? wallPlaneDepth(b, span) : undefined;
     for (const run of runs) {
       const s = run.span;
       const box = wallSpanBox(b, s, wallZ, wallTop);
@@ -1078,12 +1080,17 @@ export class WorldRenderer {
   private pushRoofs(visit: BuildingVisit): void {
     const { frame, b, lod } = visit;
     const { view } = frame;
-    if (!view.roofs) return;
+    if (!view.roofs) {
+      // In a roof-off section keep the mow and trusses above the ground-floor cut.
+      if (view.walls && view.maxFloor > 0 && farms?.frame(b))
+        for (const roof of b.roofs) if (roof.state !== "gone") this.pushRoof(visit, roof);
+      return;
+    }
     if (b.roofs.some((roof) => roof.state !== "gone" && roof.floor <= view.maxFloor)) {
       const plan = flatRoofDecks(b);
       for (const deck of plan.decks) if (deck.floor <= view.maxFloor) this.pushDeck(visit, deck);
       for (const roof of plan.loose) if (roof.floor <= view.maxFloor) this.pushRoof(visit, roof);
-      if (!estate?.style(b) && (b.features.chimney || (!b.roofForm && b.archetypeId === "side-by-side-duplex")) && lod !== "overview") this.pushChimney(visit);
+      if (!farms?.farm(b) && !estate?.style(b) && (b.features.chimney || (!b.roofForm && b.archetypeId === "side-by-side-duplex")) && lod !== "overview") this.pushChimney(visit);
     }
     // Gear still dropping through the floors stays drawn after the last roof panel has gone.
     if (view.gear) for (const fixture of b.rooftop) if (fixture.floor <= view.maxFloor) this.pushRooftopFixture(visit, fixture);
@@ -1146,17 +1153,23 @@ export class WorldRenderer {
     const moved = displacedRoofVerts(roof);
     const xs = moved.map(v => v.x), ys = moved.map(v => v.y), zs = moved.map(v => v.z);
     const rx = Math.min(...xs), ry = Math.min(...ys), rw = Math.max(...xs) - rx, rd = Math.max(...ys) - ry;
-    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (estate?.style(b) ? 3.4 : civic(b) ? (roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
+    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
     frame.total++;
     if (live && !this.visibleBox(rx, ry, rw, rd, rz0, rz1)) return;
     const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1);
     const snow = frame.town.groundCondition === "snow";
+    const depth = roofCommandDepth(b, roof, moved);
+    // Let the adjacent sheets finish before the ridge ventilator.
+    const vent = frame.view.roofs && farms?.vent(b, roof, alpha, needsDetails, snow);
+    if (vent) this.cmds.push({ depth: depth + 2 * b.cellSize * 1000, paintAlpha: alpha, run: vent,
+      key: `building:${b.id}:vent:${roof.id}`, cull: { x: rx, y: ry, w: rw, d: rd, z0: rz0, z1: rz1 + 1.2 } });
     frame.visible++;
     this.cmds.push({
       key: `building:${b.id}:roof:${roof.id}`, paintAlpha: alpha, ownPaint: true,
-      depth: roofCommandDepth(b, roof, moved),
+      depth,
       cull: { x: rx, y: ry, w: rw, d: rd, z0: rz0, z1: rz1 },
-      run: (g) => drawRoofBay(g, b, roof, alpha, snow, needsDetails),
+      run: frame.view.roofs ? g => drawRoofBay(g, b, roof, alpha, snow, needsDetails)
+        : g => farms!.panel(g, b, roof, alpha, snow, needsDetails, true),
     });
   }
 

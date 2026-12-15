@@ -1,3 +1,4 @@
+import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
 import { Container, Graphics } from "pixi.js";
 import { footways, pedestrianCrossings, retainingWalls, serviceTrack } from "./earthworks";
@@ -56,6 +57,7 @@ export class GroundDetails {
           drawTerrainFeatures(fixed, [feature], condition, town.look);
         }
       }
+      if (view.terrain) farms?.grounds(this.root, town, condition === "snow");
       if (view.terrain && estate) estate.grounds(this.root,town,condition === "snow");
       if (town.network.grade && view.terrain) retainingWalls(this.root.addChild(new Graphics()), town);
       if (view.roads) {

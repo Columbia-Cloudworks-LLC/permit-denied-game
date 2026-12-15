@@ -1,3 +1,4 @@
+import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
 import { civic } from "./civicStyle";
 import { civicWall } from "./civicFacade";
@@ -28,6 +29,7 @@ const STORY_H = FLOOR_Z;
  * patterns and the procedural trim of `facadeTrimPlan`.
  */
 export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false, roofs = true): void {
+  if (farms?.wall(g, b, span, alpha, detail)) return;
   paintWall(g, b, span, alpha, detail, roofs);
   const stripe = serviceColor(b.archetypeId) ?? dockColor(b);
   if (stripe && span.visual !== "broken-edge") {
