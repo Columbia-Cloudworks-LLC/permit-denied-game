@@ -646,6 +646,7 @@ function payCollapseBonuses(town: Town, events: WorldEvent[], cash: number): num
       y: b.y + (b.d * b.cellSize) / 2,
       z: 2,
       mag: 2.2,
+      demolitionBonus: true,
       cash: bonus,
     });
   }

@@ -44,7 +44,7 @@ it.each(visits)('keeps %s intact in Standard and puts %s within a powered pass',
   const run = new ArcadeRun(town, job, id);
   expect(run.targets).toEqual(e.targets);
   const profile = emptyProfile();
-  profile.coreUpgrades = { drivetrain: 10, ballast: 10, hydraulics: 10, salvage: 10 };
+  profile.coreUpgrades = { ...profile.coreUpgrades, drivetrain: 10, ballast: 10, hydraulics: 10, salvage: 10 };
   const load = careerLoadout(profile);
   const d = createDozer(town.spawnX, town.spawnY, town.spawnHeading);
   d.bladeWidthMul = load.bladeWidthMul;

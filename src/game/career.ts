@@ -1,7 +1,7 @@
 import { DOZER, POLICE_CRUISE } from './constants';
 
 /**
- * Career economy: the persistent wallet, the four core dozer tracks, Skunkworks attachments and
+ * Career economy: the persistent wallet, the core dozer tracks, Skunkworks attachments and
  * prestige unlocks bought in the Home Yard's Heavy Shop. Kept per browser like county clears.
  *
  * Every dollar figure below is written as the design table states it, calibrated to a $25,000
@@ -17,7 +17,7 @@ export function price(designDollars: number): number {
   return Math.round(designDollars * ECONOMY_SCALE);
 }
 
-export const CORE_TRACKS = ['drivetrain', 'ballast', 'hydraulics', 'salvage'] as const;
+export const CORE_TRACKS = ['drivetrain', 'ballast', 'hydraulics', 'salvage', 'armor', 'engine', 'drone', 'recovery'] as const;
 export type CoreTrack = (typeof CORE_TRACKS)[number];
 export const CORE_MAX_LEVEL = 10;
 
@@ -83,7 +83,7 @@ export function emptyProfile(): PlayerCareerProfile {
     lifetimeCellsDestroyed: 0,
     lifetimeCruisersWrecked: 0,
     brandTrophies: [],
-    coreUpgrades: { drivetrain: 0, ballast: 0, hydraulics: 0, salvage: 0 },
+    coreUpgrades: { drivetrain: 0, ballast: 0, hydraulics: 0, salvage: 0, armor: 0, engine: 0, drone: 0, recovery: 0 },
     attachments: { unlockedTiers: {}, equippedBladeSlot: null, equippedAuxSlot: null },
     cosmetics: { unlockedIds: [DEFAULT_LIVERY], activeLiveryId: DEFAULT_LIVERY, yardTier: 0 },
     wearLevel: 0,
@@ -138,6 +138,8 @@ export function skunkworksUnlocked(profile: PlayerCareerProfile): boolean {
 
 /** What the dozer runs with this run: resolved stats plus the equipped attachments. */
 export interface DozerLoadout {
+  /** Resolved once per dispatch, also carried by new replay files. */
+  survival?: SurvivalKit;
   topSpeed: number;
   accel: number;
   turnMul: number;
@@ -160,6 +162,12 @@ export function drivetrainTopSpeed(levelIndex: number): number {
   return Math.max(DOZER.maxSpeed, DRIVETRAIN[level(levelIndex, CORE_MAX_LEVEL)]! * POLICE_CRUISE);
 }
 
+export type SurvivalKit = Pick<PlayerCareerProfile['coreUpgrades'], 'armor' | 'engine' | 'drone' | 'recovery'>;
+
+export function droneCount(level: number): number {
+  return level >= 10 ? 3 : level >= 6 ? 2 : 1;
+}
+
 export function careerLoadout(profile: PlayerCareerProfile): DozerLoadout {
   const { drivetrain, ballast, hydraulics, salvage } = profile.coreUpgrades;
   const topSpeed = drivetrainTopSpeed(drivetrain);
@@ -168,6 +176,8 @@ export function careerLoadout(profile: PlayerCareerProfile): DozerLoadout {
   const bladeTier = bladeId ? profile.attachments.unlockedTiers[bladeId] : undefined;
   const auxTier = auxId ? profile.attachments.unlockedTiers[auxId] : undefined;
   return {
+    survival: { armor: profile.coreUpgrades.armor, engine: profile.coreUpgrades.engine,
+      drone: profile.coreUpgrades.drone, recovery: profile.coreUpgrades.recovery },
     topSpeed,
     accel: Math.max(DOZER.accel, topSpeed / TOP_SPEED_SECONDS),
     turnMul: 1 + 0.12 * hydraulics,

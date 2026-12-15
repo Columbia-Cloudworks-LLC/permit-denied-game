@@ -3,6 +3,7 @@ import { restoreRenewal, setLabRenewal, showKey, flushRenewal, type Renewal } fr
 import { advanceTraffic, surveyDamage, workInProgress } from '../world/community';
 import { VillageLamps } from '../render/villageLamps';
 import type { WorldRenderer } from '../render/WorldRenderer';
+import { worldToScreen } from '../world/iso';
 import type { AudioBus } from '../audio/synth';
 import { Guide, type Section } from './villaGuide';
 import { PlazaBand } from './plazaBand';
@@ -39,7 +40,7 @@ export interface HomeHost {
 
 /**
  * The Home Yard's zone triggers and Heavy Shop. Stop on the apron to shop, roll over the reset
- * pad to rebuild the range, halt on the lowboy ramp to dispatch. Each trigger fires once per
+ * pad to rebuild the range, halt on the Spruce Moose ramp to dispatch. Each trigger fires once per
  * entry; leaving the zone re-arms it.
  */
 export class HomeYardController {
@@ -135,6 +136,12 @@ export class HomeYardController {
     const home = this.host.town().home;
     if (!home) return;
     const d = this.host.dozer(), speed = dozerSpeed(d);
+    // Stop at the cargo door even when arriving at full throttle.
+    const ramp = home.lowboy;
+    if (d.x >= ramp.x && d.x <= ramp.x + ramp.w && d.y < ramp.y + 1.5 && d.y > ramp.y && d.vy < 0) {
+      d.y = ramp.y + 1.5;
+      d.vy = 0;
+    }
     const town=this.host.town();
     surveyDamage(town,this.host.interactive() ? this.host.options().renewal : undefined);
     advanceTraffic(town,d,1/60);
@@ -146,7 +153,22 @@ export class HomeYardController {
     if (!at(home.reset)) this.latch.reset = false;
     else if (!this.latch.reset) { this.latch.reset = true; this.resetRange(); }
     if (!at(home.lowboy)) this.latch.lowboy = false;
-    else if (interactive && !this.latch.lowboy && speed < 1.5) { this.latch.lowboy = true; this.host.dispatch(); }
+    else if (interactive && !this.latch.lowboy && dozerSpeed(d) < 1.5) { this.latch.lowboy = true; this.host.dispatch(); }
+  }
+
+  /** Ease out to reveal the wingspan when the driver approaches the ramp. */
+  frameRamp(r: WorldRenderer, w: number, h: number) {
+    const d = this.host.dozer(), pad = this.host.town().home!.lowboy;
+    const x = pad.x + pad.w * .5, y = pad.y;
+    const t = Math.min(1, Math.max(0, (22 - Math.hypot(d.x - x, d.y - y - 3)) / 13));
+    if (!t) return;
+    const aircraft = worldToScreen(x, y - 6);
+    const f = t * t * (3 - 2 * t);
+    const mix = (a: number, b: number) => a * (1 - f) + b * f;
+    const zoom = mix(r.zoom, Math.min(r.zoom, w / 980, h / 795));
+    r.camX = mix(r.camX / r.zoom, aircraft.x) * zoom;
+    r.camY = mix(r.camY / r.zoom, aircraft.y - 96) * zoom;
+    r.zoom = zoom;
   }
 
   openShop(): void {
@@ -189,7 +211,7 @@ export class HomeYardController {
     const d = this.host.dozer();
     const near = (z: HomeZone) => Math.hypot(d.x - (z.x + z.w / 2), d.y - (z.y + z.d / 2));
     if (near(home.apron) < 9) return 'Stop on the yellow apron to open the Heavy Shop.';
-    if (near(home.lowboy) < 9) return 'Halt on the orange lowboy ramp to dispatch to a county.';
+    if (near(home.lowboy) < 9) return 'Stop on the orange ramp to board the Spruce Moose.';
     const visit=this.host.options().visit;
     if(visit) {
       const state=this.host.options().renewal;

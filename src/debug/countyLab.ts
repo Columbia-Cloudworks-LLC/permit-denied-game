@@ -29,7 +29,7 @@ export function isolateLab() {
   Object.defineProperty(window, 'localStorage', { value: memory, configurable: true });
   const p = emptyProfile();
   const level = profile === 'max' ? 10 : profile === 'mid' ? 5 : 0;
-  p.coreUpgrades = { drivetrain: level, ballast: level, hydraulics: level, salvage: level };
+  p.coreUpgrades = { drivetrain: level, ballast: level, hydraulics: level, salvage: level, armor: level, engine: level, drone: level, recovery: level };
   if (level) {
     p.walletBalance = p.lifetimeEarnedCash = level * 5000;
     const tool = query.get('tool') as AuxAttachmentId;

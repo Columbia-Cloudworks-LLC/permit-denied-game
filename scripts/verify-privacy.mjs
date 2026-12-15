@@ -76,6 +76,13 @@ function distPath(pathname) {
   return /^(privacy|terms)\/?$/.test(relative) ? relative.replace(/\/$/, '') + '/index.html' : relative;
 }
 
+// The deployment holds the clock and can take many seconds on software WebGL.
+// Use the player's skip control if the flight is still running, then check gameplay.
+async function skipDrop(page) {
+  await page.waitForFunction(() => document.querySelector('.airlift button') || window.__pd?.snapshot().elapsed > 0);
+  await page.evaluate(() => document.querySelector('.airlift button')?.click());
+}
+
 async function context(options = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, userAgent: 'Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36', ...options });
   await ctx.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
@@ -125,6 +132,7 @@ try {
   await page.locator('#analytics-decline').click();
   // Time Challenge is the default mode, and a county opens on its briefing with the clock held.
   await page.locator('[data-act=begin]').click();
+  await skipDrop(page);
   await page.waitForFunction(() => window.__pd?.ready?.() === true && window.__pd.snapshot().elapsed > 0);
   await page.reload(); await page.waitForFunction(() => window.__pd?.version === 1);
   assert.equal(await page.locator('.privacy-dialog').count(), 0);
@@ -154,6 +162,7 @@ try {
   await denied.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Unavailable', 'SecurityError'); } }); });
   const p = await denied.newPage(); await p.goto(origin + '/?mode=sandbox&debug=1');
   await p.locator('#terms-agree').check(); await p.locator('#terms-continue').click(); await p.locator('#analytics-decline').click();
+  await skipDrop(p);
   await p.waitForFunction(() => window.__pd.snapshot().elapsed > 0); assert.equal(deniedScripts.length, 0);
   evidence.push('Mobile portrait/landscape disclosure and consent layout; Escape handling; gameplay with unavailable browser storage.');
   await denied.close();

@@ -1,5 +1,5 @@
 import {
-  AUTHORITY_UNITS, ROADBLOCK_INTERVAL, WRECK_CAP, responseLevel, waveInterval, waveStrength,
+  AUTHORITY_UNITS, ROADBLOCK_INTERVAL, WRECK_CAP, authorityProfile, responseLevel, waveInterval, waveStrength,
   type AuthorityCue, type AuthorityProfile, type ResponseLevel,
 } from '../game/authority';
 import { Rng } from '../game/rng';
@@ -44,6 +44,8 @@ export interface AuthorityState {
   /** Share of the HQ demolished, 0 to 1. */
   hqProgress: number;
   level: ResponseLevel;
+  /** Bonus dispatch pressure after contract checkout. HQ damage still applies. */
+  overtime?: number;
   waveT: number;
   waves: number;
   roadblockT: number;
@@ -494,10 +496,13 @@ export function stepAuthority(town: Town, dozer: Dozer, dt: number): void {
   if (!traffic) return;
   const strength = waveStrength(profile, state.level, state.relief === 'arrived' && state.level !== 'offline');
   if (strength.maxActive > 0) {
-    state.waveT -= dt;
+    const escalation = Math.min(4, Math.floor((state.overtime ?? 0) / 30));
+    state.waveT -= dt * (1 + .35 * escalation);
     if (state.waveT <= 0) {
       state.waveT = waveInterval(profile, state.level, state.spotterUp);
-      const send = Math.min(strength.waveSize, strength.maxActive - policeActive(town) - (traffic.policeQueued - traffic.ordered.length));
+      const extra = state.level === 'offline' ? 0 : escalation;
+      if (extra) traffic.dispatch = authorityProfile(Math.min(7, profile.county + 2 * extra)).units;
+      const send = Math.min(strength.waveSize, strength.maxActive + extra - policeActive(town) - (traffic.policeQueued - traffic.ordered.length));
       if (send > 0) {
         requestPolice(traffic, send);
         state.waves++;

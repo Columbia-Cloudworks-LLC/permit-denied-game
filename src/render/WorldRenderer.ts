@@ -52,6 +52,9 @@ import {
   drawWallSpan,
 } from "./facadeDraw";
 import { dozerContact } from "./objectShade";
+import type * as ResponseKit from '../game/responseKit';
+import type { Survival } from '../sim/survival';
+import type { Encore } from '../fx/encore';
 import { drawDozer, lookKey } from "./vehicles";
 import { facadeDetailCommand } from './facadeDetails';
 import { elevatedTankCommands } from './elevatedTank';
@@ -152,8 +155,13 @@ function lifted(base: number, run: (g: Graphics) => void) {
 
 export class WorldRenderer {
   readonly root = new Container();
+  response?: typeof ResponseKit;
+  survival?: Survival;
+  encore?: Encore;
+  private readonly actionLayer = new Graphics();
   readonly bowlingStrikes = new BowlingStrikes();
   readonly ambient = new AmbientActivity();
+  airlift?: import('../game/airlift').Airlift;
   readonly cashPopups = new CashPopups();
   yardPreview: YardBay[] = [];
   yardPreviewValid = true;
@@ -269,7 +277,7 @@ export class WorldRenderer {
   constructor() {
     this.nhood.addChild(this.nhoodGfx);
     this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.groundDetails.root, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.tape, this.drawing.root, this.world, this.nhood, this.debugOverlay);
-    this.root.addChild(this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
+    this.root.addChild(this.actionLayer, this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
     this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
     this.root.sortableChildren = false;
   }
@@ -425,6 +433,10 @@ export class WorldRenderer {
     this.passCityDecor(frame);
     this.passDynamics(frame);
     this.passEffects(frame);
+    const heap = this.airlift?.heap;
+    if (heap && this.visibleBox(heap.x - 2, heap.y - 2, 4, 4, heap.z, heap.z + 1)) {
+      this.airlift?.submitHeap((depth, run) => this.cmds.push({ key: "landing-silk", version: 1, depth, run }));
+    }
     frame.town.exhibit?.draw((x, y, radius, depth, run, key) => {
       if (this.visibleBox(x - radius, y - radius, radius * 2, radius * 2, -2, 24)) {
         this.cmds.push(key ? { key, version: 1, depth, run } : { chunk: FX_CHUNK, mobile: true, depth, run });
@@ -433,6 +445,8 @@ export class WorldRenderer {
     if (field) onGround(field, () => this.shadows.submit(this.zoom));
     else this.shadows.submit(this.zoom);
     this.submitDraw(frame);
+    if (this.airlift?.carrying) this.airlift.paint(this.actionLayer);
+    else this.response?.drawSurvival(this.actionLayer, town, frame.dozer, this.survival, this.encore);
   }
 
   /** Shared draw-frame state: camera caches, counters, and the current debug view. */
@@ -524,7 +538,7 @@ export class WorldRenderer {
       }
       for (const pad of pads) {
         const label = new Text({ text: pad.label, style: { fontSize: 11, fill: 0xfff1c0, fontFamily: 'monospace', fontWeight: 'bold', stroke: { color: 0x10140f, width: 3 } } });
-        const p = worldToScreen(pad.x + pad.w / 2, pad.y + pad.d / 2, 0.05);
+        const p = worldToScreen(pad.x + pad.w / 2, pad.y + pad.d / 2 + (pad.labelOffset ?? 0), 0.05);
         label.anchor.set(0.5, 0.5); label.position.set(p.x, p.y); this.root.addChild(label); this.yardLabels.push(label);
       }
       this.yardLabelKey = yardKey;
@@ -1380,7 +1394,7 @@ export class WorldRenderer {
           depth: group.depth + (v.deckId ? v.layer * 17000 + 4500 : 0), run: g => drawVehicleAssembly(g, model, group.roots, model !== v) });
       }
     }
-    if (view.vehicles && frame.showPlayer) this.pushPlayer(frame);
+    if (view.vehicles && frame.showPlayer && !this.airlift?.carrying && !this.airlift?.departed) this.pushPlayer(frame);
   }
 
   private pushDebris(frame: RenderFrame, r: Rubble, debrisPoses: Map<number, string>): void {
@@ -1467,6 +1481,11 @@ export class WorldRenderer {
     for (const bird of view.effects ? birds : []) {
       this.pushFx(frame, bird.x - 0.4, bird.y - 0.4, 0.8, 0.8, bird.z, bird.z + 0.2, depthKey(bird.x, bird.y, bird.z), (g) => drawBird(g, bird));
     }
+    if (frame.showPlayer && this.survival && !this.airlift?.departed) {
+      this.response?.submitFleet(town, dozer, this.survival, this.encore, this.shadows, (depth, run) => {
+        this.cmds.push({chunk:FX_CHUNK, mobile:true, depth, run});
+      });
+    }
     const spotter = this.spotter;
     // Sorted over everything: it flies above the roofs.
     if (spotter) this.pushFx(frame, spotter.x - 3, spotter.y - 3, 6, 6, 0, spotter.z + 1, depthKey(spotter.x, spotter.y, spotter.z) + 3000, (g) => drawSpotter(g, spotter));
@@ -1539,15 +1558,17 @@ export class WorldRenderer {
   }
 
   private drawLandmarkMarkers(): void {
-    this.drawMarker(this.landmarkPin, this.landmarkArrow, this.landmarkTarget, 0xf0c14b);
-    this.drawMarker(this.hqPin, this.hqArrow, this.commandHq, 0xe0553a);
+    const alpha = this.airlift?.hudProgress ?? 1;
+    this.landmarkPin.alpha = this.landmarkArrow.alpha = this.hqPin.alpha = this.hqArrow.alpha = alpha;
+    this.drawMarker(this.landmarkPin, this.landmarkArrow, alpha ? this.landmarkTarget : undefined, 0xf0c14b);
+    this.drawMarker(this.hqPin, this.hqArrow, alpha ? this.commandHq : undefined, 0xe0553a);
   }
 
   /** A pin over a building while it stands, and an arrow on the screen edge toward it once it is out of view. */
   private drawMarker(pin: Graphics, arrow: Graphics, target: Building | undefined, color: number): void {
     pin.clear();
     arrow.clear();
-    if (!target || target.fullyDown) return;
+    if (this.encore || !target || target.fullyDown) return;
     const cx = target.x + target.w * target.cellSize * 0.5;
     const cy = target.y + target.d * target.cellSize * 0.5;
     const top = target.elev + target.floors * FLOOR_Z + 1.2;

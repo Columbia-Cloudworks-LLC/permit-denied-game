@@ -287,8 +287,14 @@ export class OperatorMenu {
     this.lastPick = undefined;
   }
 
-  /** Play, New Game, or the lowboy ramp: a fresh atlas with fresh county weather and nothing picked. */
-  private openMap(revisit = false): void {
+  /** Leave the receipt for the completed region or the world overview. */
+  openResultsMap(setup: MenuSetup): void {
+    this.show('title');
+    this.adoptSetup(setup, false);
+    this.openMap(false, setup);
+  }
+
+  private openMap(revisit = false, finished?: MenuSetup): void {
     const request = ++this.mapRequest;
     void this.loadMap().then(() => {
       // A double click, or Back and back again while the atlas loads, leaves only the newest
@@ -302,6 +308,13 @@ export class OperatorMenu {
       this.destinationId = undefined;
       this.runMap = false;
       this.effects = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
+      if (finished?.regionId && this.world.regionById(finished.regionId)) {
+        this.regionId = finished.regionId;
+        this.countyIndex = finished.countyIndex;
+        this.destinationId = finished.destinationId;
+        this.navigate('region');
+        return;
+      }
       const stop = revisit && this.world.recentPlaces()[0];
       if (stop) {
         this.regionId = stop.regionId;
@@ -546,7 +559,7 @@ export class OperatorMenu {
     (debug ?? document.querySelector<HTMLCanvasElement>('#game-root canvas'))?.focus();
   }
 
-  /** The lowboy pad: unfold the atlas straight over the paused yard. */
+  /** The Spruce Moose ramp: unfold the atlas straight over the paused yard. */
   openDispatch(setup: MenuSetup): void {
     this.show('pause', setup);
     if (this.mode === 'pause') this.openMap();

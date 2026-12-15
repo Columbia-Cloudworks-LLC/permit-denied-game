@@ -10,7 +10,7 @@ import type { Building } from '../structure/types';
 import { PileField } from '../sim/pile';
 import { invalidateWorldCollision } from '../sim/worldSim';
 import { createVehicle } from '../vehicle/runtime';
-import { vehicleDefinition } from '../vehicle/definitions';
+import { installMoose } from '../render/spruceMoose';
 import type { VehicleState } from '../vehicle/types';
 import type { ParticlePool } from '../fx/particles';
 import { spawnAsset } from './catalog';
@@ -22,7 +22,7 @@ import type { HomeYardLayout, HomeZone, Town } from './town';
 /**
  * The Home Yard: the player's own construction yard between county runs. One fixed lot on the north side of
  * Villa Porvenir: a service depot with the Heavy Shop apron, a fenced proving ground of respawning test
- * lanes, a lowboy rig at the gate for dispatch, and a trophy lot that fills with county clears.
+ * lanes, the Spruce Moose at the gate for dispatch, and a trophy lot that fills with county clears.
  *
  * x runs east, y runs south. Range tiers widen the lot to the east.
  */
@@ -106,12 +106,9 @@ export function populateHomeYard(town: Town, options: HomeYardOptions): Town {
   const apron: HomeZone = { x: depot.x + depotW / 2 - 4.5, y: depot.y + depotD + 0.3, w: 9, d: 5 };
   town.ground.push({ x: depot.x - 1, y: depot.y - 1, w: depotW + 2, d: depotD + 8, heading: 0, cover: 'concrete', seed: town.seed ^ 5, z: 0.006 });
 
-  // Lowboy rig at the east gate; its loading ramp is the dispatch pad.
-  const rig = vehicleDefinition('tractor-trailer');
-  const rigX = maxX - 16, rigY = 12;
-  vehicle(town, 'lowboy', 'tractor-trailer', rigX, rigY, 0);
-  const lowboy: HomeZone = { x: rigX - rig.length / 2 - 5.5, y: rigY - 2.6, w: 5, d: 5.2 };
-  town.ground.push({ x: lowboy.x - 1, y: rigY - 4, w: rig.length + 8, d: 8, heading: 0, cover: 'parking', seed: town.seed ^ 7, z: 0.006 });
+  // The stern opens onto the east-west aisle. Keep the existing dispatch trigger.
+  const lowboy: HomeZone = { x: maxX - 25.5, y: 16, w: 5, d: 5.2 };
+  town.ground.push({ x: maxX - 43, y: 1, w: 40, d: 19, heading: 0, cover: 'parking', seed: town.seed ^ 7, z: 0.006 });
 
   const reset: HomeZone = { x: 40, y: LANE_Y - 9, w: 5, d: 5 };
   const trophy: HomeZone = { x: 6, y: 26, w: 16, d: 9 };
@@ -129,7 +126,7 @@ export function populateHomeYard(town: Town, options: HomeYardOptions): Town {
     pads: [
       { ...apron, color: PAD.apron, label: 'HEAVY SHOP · STOP HERE' },
       { ...reset, color: PAD.reset, label: 'RESET RANGE' },
-      { ...lowboy, color: PAD.lowboy, label: 'LOWBOY · DISPATCH' },
+      { ...lowboy, color: PAD.lowboy, labelOffset: -3.2, label: 'SPRUCE MOOSE · DISPATCH' },
       { ...trophy, color: PAD.trophy, label: 'TROPHY LOT' },
       ...laneZones.map(z => ({ x: z.x + 0.5, y: z.y + z.d - 2.2, w: z.w - 1, d: 1.6, color: 0x6b5a3a, label: z.label })),
     ],
@@ -141,6 +138,7 @@ export function populateHomeYard(town: Town, options: HomeYardOptions): Town {
   town.spawnX = layout.exit.x; town.spawnY = layout.exit.y; town.spawnHeading = layout.exit.heading;
   town.roadSpawnX = 4; town.roadSpawnY = 4; town.roadSpawnHeading = 0;
   if (options.stage) populateCommunity(town, options, populateVilla);
+  installMoose(layout);
   town.visualRevision++;
   return town;
 }

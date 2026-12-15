@@ -3,6 +3,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../render/domTestShims';
 import { TERMS_KEY, TERMS_VERSION } from '../privacy/state';
 import { CAMPAIGN_LEVELS } from './campaign';
+import { ArcadeRun } from './arcade';
+import { CLEAR_BONUS } from './rampage';
+import { createBuildingFromArchetype } from '../structure/building';
 import { countySeed, countyWeather } from '../world/counties';
 import { COPY, MATCH_SECONDS, SIM_DT } from './constants';
 
@@ -55,8 +58,14 @@ interface GameInternals {
   cash: number;
   timeLeft: number;
   death: string | null;
+  survival?: import('../sim/survival').Survival;
+  encore?: import('../fx/encore').Encore;
+  rampage?: import('./rampage').Rampage;
+  arcade?: ArcadeRun;
+  earn(amount: number): number;
+  career: import('./career').CareerStore;
   campaign: { complete: boolean; levelIndex: number; season?: string; county?: unknown } | null;
-  dozer: { x: number; y: number; heat: number; track: number; bladeDown: boolean };
+  dozer: { x: number; y: number; heading: number; heat: number; track: number; bladeDown: boolean };
   town: { buildings: unknown[]; yard?: unknown; roadCar: unknown; season: string; seed?: number; weather?: unknown; biome: { id: string } };
   renderer: { camX: number; zoom: number; debug: { freeze: boolean; perf: boolean; walls: boolean; maxFloor: number }; showNhood: boolean };
   hud: import('../render/hud').Hud;
@@ -83,6 +92,7 @@ beforeEach(async () => {
 });
 
 describe('sandbox play', () => {
+  beforeEach(() => internal.frame(5)); // complete the playable county drop
   it('drives the dozer, runs an elapsed clock, and paints the HUD', () => {
     const start = { ...internal.dozer };
     key('w');
@@ -110,9 +120,9 @@ describe('sandbox play', () => {
   it('answers the play keys: mute, restart, new layout, road car, overview, and perf', () => {
     const seed = (game.snapshot() as { seed: number }).seed;
     key('m'); frames(1);
-    key('n'); frames(1);
+    key('n'); frames(1); internal.frame(5);
     expect(game.snapshot().seed).not.toBe(seed);
-    key('r'); frames(1);
+    key('r'); frames(1); internal.frame(5);
     key('v'); frames(1);
     expect(internal.town.roadCar).toBeTruthy();
     key('g'); frames(1);
@@ -168,6 +178,7 @@ describe('sandbox play', () => {
   it('browses the state and world maps from pause without leaving the county run', async () => {
     await internal.hud.onStart!({ kind: 'challenge', season: 'autumn', regionId: 'US-WI', countyIndex: 2, weather: 'fog', effects: 'on', mapSeed: 11 });
     internal.hud.onBeginLevel!();
+    internal.frame(5);
     frames(5);
     const town = internal.town, campaign = internal.campaign, elapsed = (game.snapshot() as { elapsed: number }).elapsed;
     key('Escape');
@@ -224,6 +235,15 @@ describe('sandbox play', () => {
   });
 });
 
+/** Put one final three-story property directly along the recovery flight path. */
+function lastRoof() {
+  const { x, y, heading } = internal.dozer;
+  const roof = createBuildingFromArchetype('rowhouse-unit', 'LAST', x + Math.cos(heading) * 12 - 1, y + Math.sin(heading) * 12 - 1);
+  internal.town.buildings = [roof];
+  internal.arcade = new ArcadeRun(internal.town as import('../world/town').Town);
+  return roof;
+}
+
 describe('time challenge', () => {
   beforeEach(() => {
     game.setSession('challenge');
@@ -241,6 +261,32 @@ describe('time challenge', () => {
     expect(internal.timeLeft).toBeGreaterThan(CAMPAIGN_LEVELS[0]!.timeLimit - 1);
   });
 
+  it('holds the clock and dozer during the drop and runs one pickup before leaving', () => {
+    internal.hud.onBeginLevel!();
+    const { timeLeft, dozer } = internal;
+    const position = [dozer.x, dozer.y];
+    key('w');
+    internal.frame(1.2);
+    key('w', 'keyup');
+    expect(internal.timeLeft).toBe(timeLeft);
+    expect([dozer.x, dozer.y]).toEqual(position);
+    hud('.airlift button').click();
+    frames(3);
+    expect(hud('.airlift')).toBeNull();
+    expect(internal.timeLeft).toBeLessThan(timeLeft);
+    internal.hud.onMenu!();
+    internal.hud.onTitle!();
+    internal.hud.onTitle!();
+    internal.frame(2.4);
+    expect(internal.mode).toBe('pause');
+    expect(hud('.airlift')).not.toBeNull();
+    key('Escape');
+    frames(2);
+    key('Escape', 'keyup');
+    expect(internal.mode).toBe('title');
+    expect(hud('.airlift')).toBeNull();
+  });
+
   it('ends the level when the engine cooks', () => {
     hud('#hud-panel [data-act="begin"]')?.click();
     internal.mode = 'play';
@@ -249,9 +295,80 @@ describe('time challenge', () => {
     expect(internal.mode).toBe('results');
     expect(internal.death).toBe(COPY.engineCooked);
     frames(1);
+    expect(internal.encore?.failure).toBe(true);
+    expect(hud('#hud-overlay').classList.contains('show')).toBe(false);
+    internal.frame(5);
     expect(hud('#result-heading').textContent).toBe(COPY.engineCooked);
     hud('#hud-panel [data-act="retry"]').click();
     expect(internal.mode).toBe('briefing');
+  });
+
+  it.each(['cash','cooked','leave','roof'] as const)('holds the town, then pays the separate overtime ledger once (%s)', outcome => {
+    internal.hud.onBeginLevel!();
+    internal.frame(5);
+    const wallet = () => internal.career.profile.walletBalance;
+    const initial = wallet();
+    internal.earn(400);
+    internal.survival!.damage(44);
+    internal.campaign!.complete = true;
+    internal.step(SIM_DT);
+    const secured = wallet();
+    expect(secured).toBeGreaterThan(initial);
+    const { town, dozer, timeLeft } = internal;
+    const position = [dozer.x, dozer.y];
+    key('w');
+    internal.frame(.5);
+    internal.hud.onSkip!();
+    expect(internal.encore!.done).toBe(false);
+    expect(hud('#hud-overlay').classList.contains('show')).toBe(false);
+    internal.frame(2);
+    expect([dozer.x,dozer.y]).toEqual(position);
+    expect(internal.timeLeft).toBe(timeLeft);
+    expect(internal.survival!.armor).toBe(56);
+    hud('.encore button').click();
+    frames(1);
+    hud('[data-act=rampage]').click();
+    frames(1);
+    expect(internal.mode).toBe('play');
+    expect(internal.town).toBe(town);
+    expect(internal.dozer).toBe(dozer);
+    expect(internal.survival!.armor).toBe(56);
+    expect(internal.timeLeft).toBe(timeLeft);
+    expect(internal.earn(800)).toBe(1000);
+    expect(wallet()).toBe(secured);
+    if (outcome === 'roof') {
+      lastRoof();
+      expect(internal.arcade!.remaining).toBe(1);
+    }
+    if (outcome === 'cash' || outcome === 'roof') hud('#cash-out').click();
+    if (outcome === 'leave') internal.hud.onTitle!();
+    if (outcome === 'cooked') {
+      internal.survival!.damage(999);
+      internal.step(SIM_DT);
+      internal.frame(5);
+      expect(hud('#result-heading').textContent).toBe(COPY.engineCooked);
+      expect(hud('.choices .primary')?.dataset.act).toBe('next');
+    }
+    if (outcome !== 'cooked') {
+      internal.frame(1);
+      expect(hud('.airlift')).not.toBeNull();
+      expect(wallet()).toBe(secured);
+      internal.frame(5);
+    }
+    let paid = secured + (outcome === 'cooked' ? 500 : 1000);
+    if (outcome === 'roof') {
+      const run = internal.rampage!;
+      expect(run).toMatchObject({ remaining: 0, outcome: 'clear' });
+      expect(run.rooftop).toBeGreaterThan(0);
+      paid += run.rooftop + CLEAR_BONUS;
+      frames(1);
+      expect(hud('#result-heading').textContent).toBe('FULL CLEAR');
+    }
+    expect(wallet()).toBe(paid);
+    internal.hud.onCashOut!();
+    internal.hud.onRestart!();
+    expect(wallet()).toBe(paid);
+    expect(internal.rampage).toBeUndefined();
   });
 
   it('moves to the next level only after this one is complete', () => {
@@ -285,6 +402,7 @@ describe('time challenge', () => {
 
   it('keeps an overworld county when Debug switches Sandbox to Time Challenge', async () => {
     await internal.hud.onStart!({ kind: 'sandbox', season: 'winter', regionId: 'US-OR', countyIndex: 3, weather: 'fog', effects: 'on', mapSeed: 21 });
+    internal.frame(5);
     expect((await import('./lastStop')).lastStop()).toMatchObject({ regionId: 'US-OR', index: 3 });
     key('n'); frames(1);
     expect(internal.town.seed).not.toBe(countySeed('US-OR', 3));
@@ -511,6 +629,26 @@ describe('playthrough record and replay', () => {
     expect(status().step).toBe(status().steps);
   });
 
+  it('replays the final recovery strike after the last control without paying again', () => {
+    game.setSession('challenge');
+    pd().startRecording();
+    frames(1);
+    const roof = lastRoof();
+    internal.hud.onTitle!();
+    internal.frame(6);
+    expect(roof.fullyDown).toBe(true);
+    const recorded = pd().stopRecording()!;
+    expect(recorded.actions).toContainEqual({ kind: 'rooftop', at: recorded.steps });
+    pd().replayPlaythrough(JSON.stringify(recorded));
+    const wallet = internal.career.profile.walletBalance;
+    frames(1);
+    const replayRoof = lastRoof();
+    finishReplay();
+    expect(replayRoof.fullyDown).toBe(true);
+    expect(status().drift).toEqual([]);
+    expect(internal.career.profile.walletBalance).toBe(wallet);
+  });
+
   it('records a Time Challenge level from active play and replays it on that level', () => {
     game.setSession('challenge');
     expect(internal.mode).toBe('briefing');
@@ -620,6 +758,7 @@ describe('career: escrow settlement and the Home Yard', () => {
     internal.step(SIM_DT);
     expect(internal.mode).toBe('results');
     expect(career().profile.walletBalance - before).toBe(60);
+    internal.frame(5);
     // The career strip loads beside the boot.
     await vi.waitFor(() => {
       frames(1);
@@ -710,7 +849,7 @@ describe('career: escrow settlement and the Home Yard', () => {
     resetRenewal();
   }, 20000);
 
-  it('unfolds the atlas from the lowboy ramp', async () => {
+  it('unfolds the atlas from the Spruce Moose ramp', async () => {
     await inner().goHome();
     park(inner().town.home!.lowboy);
     internal.step(SIM_DT);

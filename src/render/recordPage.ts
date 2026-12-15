@@ -22,7 +22,9 @@ export function recordTab(id: string) {
 function bestLine(scope: string, best: Best) {
   return `<div><b>${scope}</b> · ${best.score.toLocaleString('en-US')} pts · ${best.multiplier}×
     <br>${best.streak} hits · ${best.chains} secondary · ${best.structures} down · $${best.payout.toLocaleString('en-US')}
-    ${best.time ? ' · ' + best.time.toFixed(1) + 's' : ''}</div>`;
+    ${best.time ? ' · ' + best.time.toFixed(1) + 's' : ''}
+    ${best.overtime ? '<br>Overtime · ' + best.overtime.toFixed(1) + 's · $' + (best.extra ?? 0).toLocaleString('en-US') : ''}
+    ${best.clearedLots ? '<b> ◆ FULL CLEAR</b>' : ''}</div>`;
 }
 
 /** Group on explicit request only. No record scan in the atlas interaction or HUD update loop. */
