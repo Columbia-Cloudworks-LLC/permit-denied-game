@@ -31,8 +31,9 @@ try {
       town.collapsedSites.length = 0;
       town.siteRevision++;
       r.invalidate();
-      const height = Math.max(b.floors * 2.35, id === "aloha-tower" ? 14 : id === "grain-elevator" ? 12 : 0);
-      const zoom = Math.min(2.7, 32 / (b.w + b.d), 550 / (height * 14 + (b.w + b.d) * 13));
+      const height = Math.max(b.floors * 2.35, b.monument?.definition.height ?? 0, ...(b.silos ?? []).map(s => s.definition.height));
+      const {width, height: viewHeight} = g.app.screen;
+      const zoom = Math.min(2.7, width * .8 / ((b.w + b.d) * 26), viewHeight * .8 / (height * 14 + (b.w + b.d) * 13));
       g.lookAtWorld(b.x + b.w * b.cellSize / 2, b.y + b.d * b.cellSize / 2, 0, zoom);
       r.camY -= 7 * height * zoom;
       g.dozer.x = 51;
@@ -47,7 +48,7 @@ try {
         }
         for (let i = 0; i < (fraction === 1 ? 900 : 125); i++) stepWorld(town, g.dozer, g.particles, 1/60);
         g.particles.clear();
-        r.layout(960, 700, 0, 0);
+        r.layout(width, viewHeight, 0, 0);
         r.draw(town, g.dozer, g.particles, [], 1/30, false);
         g.app.render();
         frames.push(g.app.canvas.toDataURL("image/jpeg", .94).split(",")[1]);
