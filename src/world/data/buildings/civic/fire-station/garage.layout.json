@@ -22,13 +22,33 @@
           "rotation": 0
         },
         {
-          "id": "apparatus-bay-1",
+          "id": "engine-0",
           "kind": "machine",
-          "x": 0.7,
-          "y": 0.45,
-          "w": 0.2,
-          "d": 0.2,
-          "h": 1,
+          "x": 0.155,
+          "y": 0.25,
+          "w": 0.19,
+          "d": 0.59,
+          "h": 1.66,
+          "rotation": 0
+        },
+        {
+          "id": "engine-1",
+          "kind": "machine",
+          "x": 0.455,
+          "y": 0.25,
+          "w": 0.19,
+          "d": 0.59,
+          "h": 1.66,
+          "rotation": 0
+        },
+        {
+          "id": "engine-2",
+          "kind": "machine",
+          "x": 0.755,
+          "y": 0.25,
+          "w": 0.19,
+          "d": 0.59,
+          "h": 1.66,
           "rotation": 0
         }
       ]

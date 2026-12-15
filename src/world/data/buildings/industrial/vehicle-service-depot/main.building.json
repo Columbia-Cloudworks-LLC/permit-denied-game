@@ -63,8 +63,100 @@
     {
       "floor": 0,
       "side": "south",
+      "at": 0.1,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.3,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
       "at": 0.5,
-      "kind": "door"
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.7,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.9,
+      "kind": "loading"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "bay-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 0,
+      "gy": 9,
+      "side": "south",
+      "width": 3,
+      "text": "1",
+      "faceColor": 2378603
+    },
+    {
+      "id": "bay-2",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 3,
+      "gy": 9,
+      "side": "south",
+      "width": 3,
+      "text": "2",
+      "faceColor": 2378603
+    },
+    {
+      "id": "bay-3",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 6,
+      "gy": 9,
+      "side": "south",
+      "width": 3,
+      "text": "3",
+      "faceColor": 2378603
+    },
+    {
+      "id": "bay-4",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 9,
+      "gy": 9,
+      "side": "south",
+      "width": 3,
+      "text": "4",
+      "faceColor": 2378603
+    },
+    {
+      "id": "bay-5",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 12,
+      "gy": 9,
+      "side": "south",
+      "width": 3,
+      "text": "5",
+      "faceColor": 2378603
+    },
+    {
+      "id": "station-sign",
+      "kind": "rooftop-sign",
+      "floor": 1,
+      "gx": 6,
+      "gy": 2,
+      "side": "south",
+      "width": 3,
+      "text": "FLEET",
+      "faceColor": 2378603
     }
   ]
 }

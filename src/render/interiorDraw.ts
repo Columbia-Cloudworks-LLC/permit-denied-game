@@ -1,3 +1,4 @@
+import { fireEngine } from "./serviceBays";
 import { garageSurface, garageFixture } from "./garage";
 import { drawBowlingLanes } from './bowlingLanes';
 import { Graphics } from "pixi.js";
@@ -189,6 +190,14 @@ function drawInteriorFloorSpan(
     if (b.archetypeId === "parking-garage") {
       garageSurface(g, b, gx, gy, span.floor, z, alpha, cover[gy * b.w + gx]! > span.floor);
     }
+    if (!span.floor && gy > 0 && (b.archetypeId === "fire-station" ||
+        b.archetypeId === "vehicle-service-depot" || (b.archetypeId === "auto-repair-shop" && gx < 6))) {
+      const lane = gx - Number(b.archetypeId === "fire-station");
+      if (lane >= 0 && lane % 3 !== 1)
+        drawTopCap(g, tx + (lane % 3 ? .83 : .1)*cs, ty, .07*cs, cs, z, 0xffcc42, alpha);
+      if (lane >= 0 && gy === b.d-1)
+        drawTopCap(g, tx, ty+.68*cs, cs, .09*cs, z, 0xe3ddbc, alpha);
+    }
     const sx = gx - Math.round(sun.dx * FLOOR_Z / cs);
     const sy = gy - Math.round(sun.dy * FLOOR_Z / cs);
     const below = cover[gy * b.w + gx]! > span.floor;
@@ -301,6 +310,7 @@ function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorFixture,
 
   drawTopCap(g, fixture.x - .08, fixture.y - .08, fixture.w + .16, fixture.d + .16, z0, 0x131c29, alpha * .24);
   if (b.archetypeId === "parking-garage") garageFixture(g, fixture, z0, alpha);
+  else if (b.archetypeId === "fire-station" && fixture.kind === "machine") fireEngine(g, fixture, z0, alpha);
   else drawFixtureSolid(g, fixture, z0, alpha);
 }
 

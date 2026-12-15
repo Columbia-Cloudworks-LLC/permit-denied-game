@@ -89,5 +89,60 @@
       "suburban",
       "borough-mixed"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "bay-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 1,
+      "gy": 5,
+      "side": "south",
+      "width": 3,
+      "text": "1",
+      "faceColor": 11413795
+    },
+    {
+      "id": "bay-2",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 4,
+      "gy": 5,
+      "side": "south",
+      "width": 3,
+      "text": "2",
+      "faceColor": 11413795
+    },
+    {
+      "id": "bay-3",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 7,
+      "gy": 5,
+      "side": "south",
+      "width": 3,
+      "text": "3",
+      "faceColor": 11413795
+    },
+    {
+      "id": "station-sign",
+      "kind": "rooftop-sign",
+      "floor": 1,
+      "gx": 3,
+      "gy": 3,
+      "side": "south",
+      "width": 3,
+      "text": "FIRE 03",
+      "faceColor": 11413795
+    },
+    {
+      "id": "escape",
+      "kind": "fire-escape",
+      "floor": 1,
+      "gx": 7,
+      "gy": 1,
+      "side": "east",
+      "width": 2
+    }
+  ]
 }
