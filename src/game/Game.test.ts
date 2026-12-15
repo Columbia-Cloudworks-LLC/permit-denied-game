@@ -88,7 +88,7 @@ beforeEach(async () => {
 });
 
 describe('sandbox play', () => {
-  beforeEach(() => internal.frame(3.2)); // complete the playable county drop
+  beforeEach(() => internal.frame(5)); // complete the playable county drop
   it('drives the dozer, runs an elapsed clock, and paints the HUD', () => {
     const start = { ...internal.dozer };
     key('w');
@@ -116,9 +116,9 @@ describe('sandbox play', () => {
   it('answers the play keys: mute, restart, new layout, road car, overview, and perf', () => {
     const seed = (game.snapshot() as { seed: number }).seed;
     key('m'); frames(1);
-    key('n'); frames(1); internal.frame(3.2);
+    key('n'); frames(1); internal.frame(5);
     expect(game.snapshot().seed).not.toBe(seed);
-    key('r'); frames(1); internal.frame(3.2);
+    key('r'); frames(1); internal.frame(5);
     key('v'); frames(1);
     expect(internal.town.roadCar).toBeTruthy();
     key('g'); frames(1);
@@ -174,7 +174,7 @@ describe('sandbox play', () => {
   it('browses the state and world maps from pause without leaving the county run', async () => {
     await internal.hud.onStart!({ kind: 'challenge', season: 'autumn', regionId: 'US-WI', countyIndex: 2, weather: 'fog', effects: 'on', mapSeed: 11 });
     internal.hud.onBeginLevel!();
-    internal.frame(3.2);
+    internal.frame(5);
     frames(5);
     const town = internal.town, campaign = internal.campaign, elapsed = (game.snapshot() as { elapsed: number }).elapsed;
     key('Escape');
@@ -292,7 +292,7 @@ describe('time challenge', () => {
 
   it.each(['cash','cooked','leave'] as const)('holds the town, then pays the separate overtime ledger once (%s)', outcome => {
     internal.hud.onBeginLevel!();
-    internal.frame(3.2);
+    internal.frame(5);
     const wallet = () => internal.career.profile.walletBalance;
     const initial = wallet();
     internal.earn(400);
@@ -376,7 +376,7 @@ describe('time challenge', () => {
 
   it('keeps an overworld county when Debug switches Sandbox to Time Challenge', async () => {
     await internal.hud.onStart!({ kind: 'sandbox', season: 'winter', regionId: 'US-OR', countyIndex: 3, weather: 'fog', effects: 'on', mapSeed: 21 });
-    internal.frame(3.2);
+    internal.frame(5);
     expect((await import('./lastStop')).lastStop()).toMatchObject({ regionId: 'US-OR', index: 3 });
     key('n'); frames(1);
     expect(internal.town.seed).not.toBe(countySeed('US-OR', 3));

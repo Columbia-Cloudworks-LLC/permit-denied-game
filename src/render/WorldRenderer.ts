@@ -445,7 +445,7 @@ export class WorldRenderer {
     if (field) onGround(field, () => this.shadows.submit(this.zoom));
     else this.shadows.submit(this.zoom);
     this.submitDraw(frame);
-    if (this.airlift?.active) this.airlift.paint(this.actionLayer);
+    if (this.airlift?.carrying) this.airlift.paint(this.actionLayer);
     else this.response?.drawSurvival(this.actionLayer, town, frame.dozer, this.survival, this.encore);
   }
 
@@ -1394,7 +1394,7 @@ export class WorldRenderer {
           depth: group.depth + (v.deckId ? v.layer * 17000 + 4500 : 0), run: g => drawVehicleAssembly(g, model, group.roots, model !== v) });
       }
     }
-    if (view.vehicles && frame.showPlayer && !this.airlift?.active && !this.airlift?.departed) this.pushPlayer(frame);
+    if (view.vehicles && frame.showPlayer && !this.airlift?.carrying && !this.airlift?.departed) this.pushPlayer(frame);
   }
 
   private pushDebris(frame: RenderFrame, r: Rubble, debrisPoses: Map<number, string>): void {
@@ -1558,8 +1558,10 @@ export class WorldRenderer {
   }
 
   private drawLandmarkMarkers(): void {
-    this.drawMarker(this.landmarkPin, this.landmarkArrow, this.airlift?.active ? undefined : this.landmarkTarget, 0xf0c14b);
-    this.drawMarker(this.hqPin, this.hqArrow, this.airlift?.active ? undefined : this.commandHq, 0xe0553a);
+    const alpha = this.airlift?.hudProgress ?? 1;
+    this.landmarkPin.alpha = this.landmarkArrow.alpha = this.hqPin.alpha = this.hqArrow.alpha = alpha;
+    this.drawMarker(this.landmarkPin, this.landmarkArrow, alpha ? this.landmarkTarget : undefined, 0xf0c14b);
+    this.drawMarker(this.hqPin, this.hqArrow, alpha ? this.commandHq : undefined, 0xe0553a);
   }
 
   /** A pin over a building while it stands, and an arrow on the screen edge toward it once it is out of view. */

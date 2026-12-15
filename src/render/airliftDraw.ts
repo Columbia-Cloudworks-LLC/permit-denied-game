@@ -1,5 +1,6 @@
 import type { Graphics } from 'pixi.js';
 import type { Dozer } from '../vehicle/dozer';
+import { ISO_Z } from '../game/constants';
 import { clamp } from '../game/math';
 import { worldToScreen } from '../world/iso';
 import { drawDozer } from './vehicles';
@@ -114,33 +115,36 @@ export function chutes(g: Graphics, heap: Pose, t = 4, load?: Pose) {
   }
 }
 
-export function landing(g: Graphics, d: Dozer, heap: Pose, t: number, still: boolean) {
+/** The cargo clears the top of the frame just after the wing passes the landing site. */
+export function landing(g: Graphics, d: Dozer, heap: Pose, t: number, skyHeight: number, shadowRun: number) {
+  if (t < 0.52) sweep(g, d, shadowRun * ((t + 0.24) / 0.7), 1 - ease((t - 0.23) / 0.29));
+  if (t < 0) return;
+  const aboveFrame = ((skyHeight / 2 + 100) / ISO_Z) * (1 - fraction(t / 0.72)) ** 2;
   const f = fraction(t / 1.92),
     swing = Math.sin(f * 5.5) * (1 - f);
   const h = Math.max(0, t - 1.92),
     bounce = Math.sin(fraction(h / 0.31) * Math.PI);
-  const at = { x: d.x + 1.75 * swing, y: d.y - 0.8 * swing, z: (d.elev ?? 0) + 15 * (1 - f) + bounce * 0.29 };
-  if (!still && f < 1) {
+  const at = {
+    x: d.x + 1.75 * swing,
+    y: d.y - 0.8 * swing,
+    z: (d.elev ?? 0) + aboveFrame + 15 * (1 - f) + bounce * 0.29,
+  };
+  if (f < 1) {
     const floor = worldToScreen(d.x, d.y, d.elev);
-    const shadow = 0.09 + 0.15 * f;
+    const shadow = ease(t / 0.4) * (0.09 + 0.15 * f);
     g.ellipse(floor.x, floor.y, 43 + (1 - f) * 25, 18 + (1 - f) * 12).fill({ color: dark, alpha: shadow });
   }
-  if (still) {
-    airborneDozer(g, d, { x: d.x, y: d.y, z: d.elev ?? 0 }, 0);
-    return;
-  }
   airborneDozer(g, d, at, 0.16 * swing + 0.08 * bounce);
-  if (!still) chutes(g, heap, t, at);
-  if (h > 0 && h < 0.56 && !still) {
+  chutes(g, heap, t, at);
+  if (h > 0 && h < 0.56) {
     const p = worldToScreen(d.x, d.y, d.elev);
     g.ellipse(p.x, p.y, 44 + h * 118, 22 + h * 59).stroke({ width: 4, color: cream, alpha: 0.52 * (1 - h / 0.56) });
   }
 }
 
 /** Moving ground silhouette of the same twin-tail, eight-engine flying boat. */
-function sweep(g: Graphics, d: Dozer, t: number) {
-  const distance = (t - 1.95) * 38,
-    u = Math.cos(d.heading),
+function sweep(g: Graphics, d: Dozer, distance: number, opacity = 1) {
+  const u = Math.cos(d.heading),
     v = Math.sin(d.heading);
   const shape = (a: number, b: number) => worldToScreen(d.x + a * u - b * v, d.y + a * v + b * u, d.elev);
   const sides: Point[] = [];
@@ -171,13 +175,13 @@ function sweep(g: Graphics, d: Dozer, t: number) {
     const points = wing.map(([a, b]) => shape(distance + a * 0.94, b * s * 0.94));
     sides.push(...(s < 0 ? points : points.reverse()));
   }
-  poly(g, sides, 0x0c1525, 0.53);
+  poly(g, sides, 0x0c1525, 0.53 * opacity);
 }
 
 export function recovery(g: Graphics, d: Dozer, p: Pose, t: number, tilt: number, still: boolean) {
   const dx = Math.cos(d.heading),
     dy = Math.sin(d.heading);
-  if (!still && t > 0.55 && t < 3.48) sweep(g, d, t);
+  if (!still && t > 0.55 && t < 3.48) sweep(g, d, (t - 1.95) * 38);
   const rise = ease(t / 1.06),
     snag = ease((t - 1.65) / 0.59);
   const length = rise * 10.3,

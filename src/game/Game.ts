@@ -1116,10 +1116,12 @@ class Game {
     const flight = this.renderer.airlift;
     if (flight?.playing(this.mode, this.elapsed)) {
       this.touch?.setBlocked(true);
-      this.hud.menu.show(null);
+      if (flight.arriving) this.paintHud();
+      else this.hud.menu.show(null);
       const skip = this.input.consume('Escape') || this.input.consume('Enter') || this.input.consume(' ');
       this.releaseControls();
-      flight.frame(realDt, skip, this.app, this.hudRoot, this.renderer, this.audio);
+      flight.frame(realDt, skip, this.app, this.hudRoot, this.renderer, this.audio, this.followZoom, this.survival);
+      if (!flight.active) this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
       return;
     }
     this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
@@ -2011,6 +2013,10 @@ class Game {
     if (this.town.home) this.homeYard?.present(view, this.renderer, this.mode === "play" && !dock);
     this.renderer.camX -= dock / 2;
     this.yardPanel?.tick(dt);
+    this.paintHud();
+  }
+
+  private paintHud(): void {
     this.hud.render(this.hudState());
     this.careerStrip?.update(this.careerStripState());
     this.playthroughPanel?.render(this.playthrough.status());
