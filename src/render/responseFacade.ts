@@ -17,7 +17,7 @@ export function responseBay(
   f: number,
   front: boolean,
   glass: number,
-) {
+): boolean {
   const { station: s, trim, masonry } = civic(b)!;
   if (
     front &&
@@ -30,7 +30,7 @@ export function responseBay(
     p.rect(0.05, 0.13, 0.9, 1.88, shade(trim, 0.92));
     for (let j = 0; j < 5; j++)
       p.rect(0.05, 0.25 + j * 0.35, 0.9, 0.044, steel);
-    return;
+    return true;
   }
   if (s === "tower") {
     // The central glass stack and flanking stair towers have independent
@@ -53,7 +53,7 @@ export function responseBay(
       p.box(0, 0, 2.08, 1, 0.43, 0.21, trim);
       p.box(0, 0, 2.29, 1, 0.47, 0.06, gold);
     }
-    return;
+    return true;
   }
   if (s === "vault" || s === "butterfly") {
     // Clipped corners on the framed panels read through the open truss.

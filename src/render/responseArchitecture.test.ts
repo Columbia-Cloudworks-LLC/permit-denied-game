@@ -7,7 +7,8 @@ import { FLOOR_Z } from "../game/constants";
 import { depthKey } from "../world/iso";
 import { flatRoofDecks } from "./buildingSurfaces";
 import { civicDeck } from "./civicRoof";
-import { facadeDetailCommand } from "./facadeDetails";
+import { responseBay } from "./responseFacade";
+import { DetailPen, facadeDetailCommand } from "./facadeDetails";
 import { interiorCmds } from "./interiorDraw";
 import { gearPose, stationRoof } from "./responseRoof";
 
@@ -155,5 +156,18 @@ it("draws one service vehicle per machine and loses it on breakage", () => {
   expect(g.context.instructions.length).toBeGreaterThan(90);
   vehicle.broken = true;
   expect(commands()).toHaveLength(before.length - 1);
+  g.destroy(true);
+});
+
+it("skips generic windows only for bays with a complete station elevation", () => {
+  const g = new Graphics();
+  const pen = new DetailPen(g, (x, z, y = 0) => ({ x, y, z }), 1, 1);
+  const tower = make("police-headquarters");
+  const station = make("district-police-station");
+  const door = station.facadeDetails.find((d) => d.kind === "roll-up-door")!;
+  expect(responseBay(pen, tower, 4, 2, true, 0)).toBe(true);
+  expect(responseBay(pen, tower, 0, 2, false, 0)).toBe(true);
+  expect(responseBay(pen, station, door.gx, 0, true, 0)).toBe(true);
+  expect(responseBay(pen, station, door.gx, 1, true, 0)).toBe(false);
   g.destroy(true);
 });
