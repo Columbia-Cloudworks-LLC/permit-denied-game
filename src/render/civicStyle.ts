@@ -1,6 +1,9 @@
 import type { Building } from "../structure/types";
 
+export type Station =
+  "hip" | "monitor" | "vault" | "butterfly" | "tower" | "gable" | "mansard";
 interface PublicBuilding {
+  station?: Station;
   masonry: number;
   trim: number;
   label: string;
@@ -13,6 +16,71 @@ interface PublicBuilding {
 // Portico dimensions use the original front grid, independent of breaches.
 // Keep these explicit. Several regional monuments reuse the civic theme.
 const styles: Record<string, PublicBuilding> = {
+  "county-sheriff-office": {
+    masonry: 0xa85b3e,
+    trim: 0x355f54,
+    label: "SHERIFF",
+    start: 8,
+    width: 3,
+    windows: "arch",
+    peak: 0.85,
+    station: "hip",
+  },
+  "district-police-station": {
+    masonry: 0xb1bbbf,
+    trim: 0x30577f,
+    label: "POLICE",
+    start: 8,
+    width: 3,
+    windows: "ribbon",
+    station: "monitor",
+  },
+  "guard-fob": {
+    masonry: 0x9b9975,
+    trim: 0x515b41,
+    label: "GUARD",
+    start: 6,
+    width: 3,
+    windows: "sash",
+    station: "vault",
+  },
+  "incident-command-post": {
+    masonry: 0xe2e4df,
+    trim: 0xba562a,
+    label: "COMMAND",
+    start: 3,
+    width: 3,
+    windows: "ribbon",
+    station: "butterfly",
+  },
+  "police-headquarters": {
+    masonry: 0x9eacaf,
+    trim: 0x203e5d,
+    label: "POLICE",
+    start: 3,
+    width: 3,
+    windows: "pier",
+    station: "tower",
+  },
+  "sheriff-substation": {
+    masonry: 0xceaa73,
+    trim: 0x644337,
+    label: "SHERIFF",
+    start: 5,
+    width: 3,
+    windows: "sash",
+    peak: 0.79,
+    station: "gable",
+  },
+  "state-patrol-barracks": {
+    masonry: 0x948274,
+    trim: 0x3b5368,
+    label: "PATROL",
+    start: 8,
+    width: 3,
+    windows: "pier",
+    station: "mansard",
+  },
   "city-hall": {
     masonry: 0xd6be96,
     trim: 0x36786e,

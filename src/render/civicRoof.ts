@@ -1,3 +1,4 @@
+import { stationRoof, stationPanel } from "./responseRoof";
 import type { Graphics } from "pixi.js";
 import type { Building, RoofSection, RooftopFixture } from "../structure/types";
 import { displacedRoofVerts, roofCoverage } from "../structure/roof";
@@ -95,7 +96,7 @@ export function drawCrown(
       box.y + box.d * (0.5 + y * (box.d > box.w ? 0.92 : 1.35)),
       1.28 + z,
     );
-  if (id === "civic-records-tower") {
+  if (id === "civic-records-tower" || id === "police-headquarters") {
     const p = new DetailPen(
       g,
       (u, v, out = 0) => at(u - 0.5, out - 0.5, v),
@@ -177,6 +178,19 @@ function roofBay(b: Building, x: number, y: number, f: number) {
     if (f === 4 && y === (id === "city-hall" ? 6 : 5)) return "coping";
   }
   if (id === "post-office" && y === 2 && x >= 1 && x <= 5) return "saw";
+  if (id === "police-headquarters" && f === 4 && y === 7 && x >= 3 && x <= 5)
+    return "coping";
+  if (
+    !f &&
+    y === 2 &&
+    civic(b)?.station &&
+    b.facadeDetails.some(
+      (d) => d.kind === "roll-up-door" && d.gx <= x && x < d.gx + d.width,
+    )
+  )
+    return "glass";
+  if (id === "district-police-station" && y === 5 && (x === 2 || x === 6))
+    return "saw";
   if (id === "civic" && y === 3 && (x === 1 || x === 2)) return "coping";
   if (id === "neighborhood-clinic" && y === 1 && x >= 1 && x <= 3)
     return "screen";
@@ -221,12 +235,16 @@ export function civicDeck(
   )
     return;
   const cs = b.cellSize;
+  const station = stationRoof(b, deck.floor);
   const kit = b.rooftop
-    .filter((k) => k.floor === deck.floor)
+    .filter(
+      (k) => k.floor === deck.floor && (!station || k.state === "mounted"),
+    )
     .flatMap(rooftopCells);
   function module(gx: number, gy: number, z: number) {
     const kind = roofBay(b, gx, gy, deck.floor);
-    if (!kind || kit.some((c) => c.gx === gx && c.gy === gy)) return;
+    const occupied = kit.some((c) => c.gx === gx && c.gy === gy);
+    if (!station && (!kind || occupied)) return;
     const x = b.x + gx * cs,
       y = b.y + gy * cs;
     const p = new DetailPen(
@@ -240,6 +258,7 @@ export function civicDeck(
       alpha,
       1,
     );
+    if (station) return stationPanel(p, b, station, gx, gy, snow, occupied);
     const high = kind === "saw" ? 0.76 : 0.46;
     const color = style!.trim;
     p.world(

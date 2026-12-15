@@ -6,7 +6,7 @@ This pass covers 111 ordinary building packages, 14 site assemblies, 94 separate
 
 ## Proposed branches
 
-The first two groups share the public entrance, roof and room renderers in the 1.0.70 civic branch. Check both groups on the civic block and school grounds. Next are the response and estate compounds, followed by farms, utilities and mixed use. Establish office and tower construction before tackling the regional skyline. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
+The first two groups share the public entrance, roof and room renderers in the 1.0.70 civic branch. Check both groups on the civic block and school grounds. The 1.0.71 response branch covers the seven stations. Next are the estate buildings, farms, utilities and mixed use. Establish office and tower construction before tackling the regional skyline. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
 
 ### Civic halls · `feature/civic-halls`
 
@@ -22,7 +22,7 @@ Give each wing its own daylight, entrance, circulation and section. Deep stacks,
 
 ### Response buildings · `feature/response-buildings`
 
-Differentiate dispatch entrances, vehicle courts, public desks and service cores. Several stations have the same flat coping and uniform bays.
+The response branch gives the six lower buildings individual roof sections and the headquarters a stepped crown. Check each motor bay from the ground floor and the dispatch rooms from the level above. The service wagons use existing breakable machine footprints. Outdoor vehicle courts and site circulation remain part of the environmental pass.
 
 `county-sheriff-office`, `district-police-station`, `guard-fob`, `incident-command-post`, `police-headquarters`, `sheriff-substation`, `state-patrol-barracks`.
 

@@ -1,3 +1,5 @@
+import { roomAt } from "../structure/construction";
+import { motorFixture, motorFloor } from "./responseInterior";
 import type { Graphics } from "pixi.js";
 import type { Building, Cell, InteriorFixture } from "../structure/types";
 import { FLOOR_Z } from "../game/constants";
@@ -24,11 +26,14 @@ export function civicFloor(
   gy: number,
   z: number,
   alpha: number,
+  floor: number,
 ) {
   const a = civic(b)!,
     cs = b.cellSize,
     x = b.x + gx * cs,
     y = b.y + gy * cs;
+  if (a.station && !floor && roomAt(b, gx, gy, floor)?.kind === "production")
+    return motorFloor(g, b, gx, gy, z, alpha);
   const edge = gx === 0 || gx === b.w - 1 || gy === 0 || gy === b.d - 1;
   const aisle = a.windows === "arch" && Math.abs(gx - (b.w - 1) / 2) < 1;
   const tile =
@@ -80,7 +85,15 @@ export function civicLining(g: Graphics, b: Building, c: Cell, alpha: number) {
   p.rect(0.08, 0.29, 0.84, 0.46, shade(wood, 1.17));
   p.box(0, 0, 0.84, 1, 0.086, 0.08, clinic ? a.trim : ash);
   p.rect(0, 0.19, 1, 0.11, iron);
-  if (school && n && i % 5 > 0 && i % 5 < 4) {
+  if (a.station && n && c.floor && i % 3 !== 0) {
+    p.box(0.026, 0, 1, 0.948, 0.086, 1.14, iron);
+    p.rect(0.08, 1.08, 0.84, 0.96, 0x385768, 0.1);
+    for (let j = 0; j < 3; j++) {
+      p.rect(0.14, 1.24 + j * 0.21, 0.63, 0.044, 0x82acad, 0.12);
+      p.rect(0.16 + 0.202 * j, 1.15, 0.035, 0.77, 0x82acad, 0.12);
+    }
+    p.rect(0.19 + (i % 2) * 0.31, 1.45, 0.13, 0.13, brass, 0.13);
+  } else if (school && n && i % 5 > 0 && i % 5 < 4) {
     p.rect(0, 0.99, 1, 1.12, 0x214d45);
     p.box(0, 0, 0.94, 1, 0.12, 0.065, ash);
     for (let j = 0; j < 4; j++)
@@ -119,6 +132,8 @@ export function civicFixture(
     clinic = id === "neighborhood-clinic";
   const colors = (i: number) =>
     cloth[Math.floor(address(b, 199 + f.id * 137 + i) * cloth.length)]!;
+  const station = civic(b)!.station;
+  if (!f.floor && station && motorFixture(box, f, trim, station)) return true;
   if (kind === "rack" || kind === "shelf" || kind === "filing-cabinet") {
     const count = Math.max(1, Math.round(d / (library ? 0.72 : 1.03)));
     const shell = library ? oak : mail ? 0x465872 : 0x667470;

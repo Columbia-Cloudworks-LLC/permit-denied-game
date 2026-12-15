@@ -1,3 +1,4 @@
+import { stationRoof } from "./responseRoof";
 import { civic } from "./civicStyle";
 import { civicCrown, civicDeck } from "./civicRoof";
 import { sunDeck } from "./homeRoofs";
@@ -282,7 +283,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   if (gear && !snow) shopRoof(g,b,deck,alpha);
   if (gear && !snow && dockColor(b)) industrialRoof(g,b,deck,alpha);
   if (civic(b)) civicDeck(g, b, deck, alpha, snow);
-  if (!hasParapet(b)) return;
+  if (!hasParapet(b) || stationRoof(b,deck.floor)) return;
   if (!snow && detail && (finish === "bur" || finish === "epdm")) drawPerimeterTrim(g, b, deck, finish, alpha);
   drawParapetShadow(g, b, deck, alpha);
   const parapet = parapetTone(b);
@@ -292,7 +293,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
 
 /** Whether the deck has a near (south or east) parapet to draw after whatever stands on it. */
 export function deckHasFrontParapet(b: Building, deck: FlatDeck): boolean {
-  return hasParapet(b) && (openRuns(deck, "south").length > 0 || openRuns(deck, "east").length > 0);
+  return hasParapet(b) && !stationRoof(b,deck.floor) && (openRuns(deck, "south").length > 0 || openRuns(deck, "east").length > 0);
 }
 
 /** The deck's near parapets, with their scuppers or vigas; painted after the gear standing behind them. */
