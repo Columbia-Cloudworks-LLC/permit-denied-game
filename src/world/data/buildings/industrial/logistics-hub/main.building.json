@@ -94,20 +94,123 @@
     {
       "floor": 0,
       "side": "south",
-      "at": 0.15,
-      "kind": "loading"
-    },
-    {
-      "floor": 0,
-      "side": "south",
-      "at": 0.45,
-      "kind": "loading"
-    },
-    {
-      "floor": 0,
-      "side": "south",
       "at": 0.9,
       "kind": "door"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.07812,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.20312,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.32812,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.45312,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.57812,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.70312,
+      "kind": "loading"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "dock-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 1,
+      "gy": 19,
+      "side": "south",
+      "width": 3,
+      "text": "01",
+      "faceColor": 1726578
+    },
+    {
+      "id": "dock-2",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 5,
+      "gy": 19,
+      "side": "south",
+      "width": 3,
+      "text": "02",
+      "faceColor": 1726578
+    },
+    {
+      "id": "dock-3",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 9,
+      "gy": 19,
+      "side": "south",
+      "width": 3,
+      "text": "03",
+      "faceColor": 1726578
+    },
+    {
+      "id": "dock-4",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 13,
+      "gy": 19,
+      "side": "south",
+      "width": 3,
+      "text": "04",
+      "faceColor": 1726578
+    },
+    {
+      "id": "dock-5",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 17,
+      "gy": 19,
+      "side": "south",
+      "width": 3,
+      "text": "05",
+      "faceColor": 1726578
+    },
+    {
+      "id": "dock-6",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 21,
+      "gy": 19,
+      "side": "south",
+      "width": 3,
+      "text": "06",
+      "faceColor": 1726578
+    },
+    {
+      "id": "company",
+      "kind": "rooftop-sign",
+      "floor": 1,
+      "gx": 26,
+      "gy": 19,
+      "side": "south",
+      "width": 3,
+      "text": "DISTRIBUTION",
+      "faceColor": 1726578
     }
   ]
 }

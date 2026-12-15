@@ -719,7 +719,7 @@ export class WorldRenderer {
     const bw = b.w * b.cellSize;
     const bd = b.d * b.cellSize;
     // Rooftop plant stands above the parapet: keep it inside the building's cull box.
-    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.placeRoof ? 3.7 : 0, .8 + rooftopClearance(b)));
+    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : b.placeRoof ? 3.7 : 0, .8 + rooftopClearance(b)));
     // A toppling statue lies its whole height beyond the plinth; a rolling one travels its reach.
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
@@ -921,7 +921,7 @@ export class WorldRenderer {
         w: (detail.side === "south" ? detail.width : 1) * b.cellSize,
         d: (detail.side === "east" ? detail.width : 1) * b.cellSize,
         z0,
-        z1: z0 + FLOOR_Z,
+        z1: z0 + FLOOR_Z + (detail.kind === "roof-duct" && b.archetypeId === "textile-mill" ? 5.1 : 0),
       };
       if (live && !this.cullBoxVisible(detailBox)) continue;
       const alpha = fadeBox(`detail:${detail.id}`, detailBox.x, detailBox.y, detailBox.w, detailBox.d, detailBox.z0, detailBox.z1);

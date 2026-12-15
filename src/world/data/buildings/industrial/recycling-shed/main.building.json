@@ -72,6 +72,18 @@
       "side": "south",
       "at": 0.5,
       "kind": "door"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.17857,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.82143,
+      "kind": "loading"
     }
   ],
   "campaign": {
@@ -82,5 +94,40 @@
     "urbanBands": [
       "service-industrial"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "dock-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 1,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "01",
+      "faceColor": 2322516
+    },
+    {
+      "id": "dock-2",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 10,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "02",
+      "faceColor": 2322516
+    },
+    {
+      "id": "company",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 5,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "RECYCLE",
+      "faceColor": 2322516
+    }
+  ]
 }

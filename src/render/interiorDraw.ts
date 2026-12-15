@@ -1,3 +1,4 @@
+import { dockColor, dockFloor, industrialMachine } from "./industrial";
 import { fireEngine } from "./serviceBays";
 import { garageSurface, garageFixture } from "./garage";
 import { drawBowlingLanes } from './bowlingLanes';
@@ -185,8 +186,10 @@ function drawInteriorFloorSpan(
   // Shade the receiving tiles individually even when a room is batched.
   // Offset a second sample toward the sun for directional light at breaches.
   const z = z0 + FLOOR_H;
+  const docks = !span.floor && dockColor(b);
   for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
     const tx = b.x + gx * cs, ty = b.y + gy * cs;
+    if (docks) dockFloor(g,b,gx,gy,z,alpha);
     if (b.archetypeId === "parking-garage") {
       garageSurface(g, b, gx, gy, span.floor, z, alpha, cover[gy * b.w + gx]! > span.floor);
     }
@@ -311,6 +314,7 @@ function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorFixture,
   drawTopCap(g, fixture.x - .08, fixture.y - .08, fixture.w + .16, fixture.d + .16, z0, 0x131c29, alpha * .24);
   if (b.archetypeId === "parking-garage") garageFixture(g, fixture, z0, alpha);
   else if (b.archetypeId === "fire-station" && fixture.kind === "machine") fireEngine(g, fixture, z0, alpha);
+  else if (fixture.kind === "machine" && dockColor(b)) industrialMachine(g,b,fixture,z0,alpha);
   else drawFixtureSolid(g, fixture, z0, alpha);
 }
 
@@ -494,7 +498,11 @@ function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal }: Interio
     fixture.floor * FLOOR_Z, fixture.floor * FLOOR_Z + fixture.h);
   cmds.push({
     paintAlpha: alpha, floor:fixture.floor, kind: fixture.kind === "partition" ? "partition" : "fixture",
-    depth: fixtureDepth(fixture),
+    // Wide looms straddle multiple split facade runs. Use their back corner
+    // to keep the surviving brickwork in front when a neighboring bay opens.
+    depth: b.archetypeId === "textile-mill" && fixture.kind === "machine"
+      ? depthKey(fixture.x,fixture.y,fixture.floor*FLOOR_Z+.5)
+      : fixtureDepth(fixture),
     run: (g) => drawInteriorFixture(g, b, fixture, alpha, true),
   });
 }

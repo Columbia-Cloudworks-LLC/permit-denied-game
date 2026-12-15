@@ -1,3 +1,4 @@
+import { roofLights } from "./industrial";
 import { canopyPanel } from "./serviceBays";
 import type { Graphics } from "pixi.js";
 import { applyBrokenRoofEdge, displacedRoofVerts, roofHeightAt, sawtoothClosures, sectionOwnsRidge } from "../structure/roof";
@@ -154,6 +155,7 @@ function drawRoofSection(
   if (detail && !snow && roof.state === "intact" && roof.sag === 0) drawCoveringRibs(g, b, roof, verts, cols.edge, faded);
   if (b.archetypeId === "service-station-canopy" && roof.state === "intact" && !roof.sag && !snow)
     canopyPanel(g,b,roof,faded);
+  if (!snow && roof.style !== "flat" && !roof.hip) roofLights(g,b,roof,faded);
   drawRidgeCap(g, b, roof, cols.edge, faded, drawnRidges);
 }
 

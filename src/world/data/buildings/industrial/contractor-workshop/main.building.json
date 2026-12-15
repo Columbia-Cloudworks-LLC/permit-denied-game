@@ -65,6 +65,18 @@
       "side": "south",
       "at": 0.5,
       "kind": "door"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.13636,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.77273,
+      "kind": "loading"
     }
   ],
   "campaign": {
@@ -76,5 +88,49 @@
     "urbanBands": [
       "service-industrial"
     ]
-  }
+  },
+  "facadeDetails": [
+    {
+      "id": "dock-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 0,
+      "gy": 7,
+      "side": "south",
+      "width": 3,
+      "text": "01",
+      "faceColor": 11754270
+    },
+    {
+      "id": "dock-2",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 7,
+      "gy": 7,
+      "side": "south",
+      "width": 3,
+      "text": "02",
+      "faceColor": 11754270
+    },
+    {
+      "id": "company",
+      "kind": "rooftop-sign",
+      "floor": 1,
+      "gx": 0,
+      "gy": 3,
+      "side": "south",
+      "width": 3,
+      "text": "BUILD",
+      "faceColor": 11754270
+    },
+    {
+      "id": "exhaust-1",
+      "kind": "roof-duct",
+      "floor": 1,
+      "gx": 3,
+      "gy": 1,
+      "side": "east",
+      "width": 1
+    }
+  ]
 }

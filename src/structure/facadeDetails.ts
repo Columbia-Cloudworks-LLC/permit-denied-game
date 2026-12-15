@@ -38,7 +38,23 @@ export function roofDetailPoint(b: Building, d: FacadeDetailDef, u: number, out:
     y: b.y + d.gy * b.cellSize + (d.side === 'south' ? out : u), z: base + z }])[0]!;
 }
 
+// Legacy warehouses can be resized per placement. Mount the shutter on the
+// actual loading cells so the sign and seal remain aligned at every width.
+function warehouseFront(b: Building) {
+  const steel = b.archetypeId === "steel-warehouse";
+  if ((!steel && b.archetypeId !== "warehouse") || b.facadeDetails.length) return;
+  const gy = b.d-1;
+  const gx = b.grid[0]?.findIndex(column => column[gy]?.loadingS) ?? -1;
+  if (gx < 0 || !b.grid[0]?.[gx+2]?.[gy]?.loadingS) return;
+  const faceColor = steel ? 0x9a4b20 : 0x325e58;
+  b.facadeDetails.push({id:"dock-1",kind:"roll-up-door",floor:0,gx,gy,side:"south",width:3,text:"01",faceColor});
+  const width = b.floors > 1 ? 3 : Math.min(gx,3);
+  if (width >= 2) b.facadeDetails.push({id:"company",kind:"signboard",floor:b.floors-1,
+    gx:b.floors>1 ? gx : 0,gy,side:"south",width,text:steel?"STEEL":"WORKS",faceColor});
+}
+
 export function initializeFacadeDetails(b:Building) {
+  warehouseFront(b);
   for(const detail of b.facadeDetails) if(detail.kind==='display-glazing') for(const c of facadeDetailSupports(b,detail))
     c.cladding={material:'glass',hp:materialHp('glass'),maxHp:materialHp('glass'),shed:false};
 }
