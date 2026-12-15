@@ -1,3 +1,4 @@
+import { estate } from "./estate/registry";
 import { stationRoof } from "./responseRoof";
 import { civic } from "./civicStyle";
 import { civicCrown, civicDeck } from "./civicRoof";
@@ -282,6 +283,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   if (gear && !snow && detail && b.kind==="house") sunDeck(g,b,deck,alpha);
   if (gear && !snow) shopRoof(g,b,deck,alpha);
   if (gear && !snow && dockColor(b)) industrialRoof(g,b,deck,alpha);
+  estate?.deck(g,b,deck,alpha,snow,detail);
   if (civic(b)) civicDeck(g, b, deck, alpha, snow);
   if (!hasParapet(b) || stationRoof(b,deck.floor)) return;
   if (!snow && detail && (finish === "bur" || finish === "epdm")) drawPerimeterTrim(g, b, deck, finish, alpha);

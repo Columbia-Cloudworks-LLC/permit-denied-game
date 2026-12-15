@@ -1,3 +1,4 @@
+import '../render/estate/install';
 import { testVehicleImpact, yardVehicleRoute } from '../world/testYard';
 import { hitVehicle, partPose } from '../vehicle/runtime';
 import { vehicleStats } from '../vehicle/world';

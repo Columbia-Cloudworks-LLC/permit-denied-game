@@ -1,3 +1,4 @@
+import { estate } from "./estate/registry";
 import { civic } from "./civicStyle";
 import { civicFloor, civicFixture, civicLining } from "./civicInterior";
 import { elevation } from "./homeStyles";
@@ -193,7 +194,8 @@ function drawInteriorFloorSpan(
   const docks = !span.floor && dockColor(b);
   for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
     const tx = b.x + gx * cs, ty = b.y + gy * cs;
-    if (civic(b)) civicFloor(g,b,gx,gy,z,alpha,span.floor);
+    if (estate?.style(b)) estate.floor(g,b,gx,gy,z,alpha,span.floor);
+    else if (civic(b)) civicFloor(g,b,gx,gy,z,alpha,span.floor);
     else if (elevation(b)) roomSurface(g,span.finish,tx,ty,cs,z,alpha);
     if (docks) dockFloor(g,b,gx,gy,z,alpha);
     if (b.archetypeId === "parking-garage") {
@@ -322,7 +324,7 @@ function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorFixture,
   else if (b.archetypeId === "fire-station" && fixture.kind === "machine") fireEngine(g, fixture, z0, alpha);
   else if (fixture.kind === "machine" && dockColor(b)) industrialMachine(g,b,fixture,z0,alpha);
   else {
-    const painted = civic(b) ? civicFixture(g, b, fixture, z0, alpha) : elevation(b) && homeFixture(g, b, fixture, z0, alpha);
+    const painted = estate?.style(b) ? estate.fixture(g,b,fixture,z0,alpha) : civic(b) ? civicFixture(g, b, fixture, z0, alpha) : elevation(b) && homeFixture(g, b, fixture, z0, alpha);
     if (!painted) drawFixtureSolid(g, fixture, z0, alpha);
   }
 }
@@ -470,7 +472,7 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
     drawIsoBox(g, x, y, w, d, cell.floor * FLOOR_Z, FLOOR_Z - cell.sag * .38,
       topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), mat === 'glass' ? alpha * .28 : alpha);
     if (civic(b)) civicLining(g,b,cell,alpha);
-    else if (elevation(b)) lining(g, b, cell, alpha);
+    else if (elevation(b) || estate?.style(b)) lining(g, b, cell, alpha);
   } });
 }
 

@@ -1,3 +1,4 @@
+import { estate } from "./estate/registry";
 import { civic } from "./civicStyle";
 import { canopy, shopColor, shopCrest, shopWindow } from "./mainStreet";
 import { freightDoor } from "./industrial";
@@ -208,6 +209,7 @@ function serviceDoor(p: DetailPen, color: number, number: string, damaged: boole
 }
 
 function drawRollUpDoor({ pen, pose, d, b }: DetailPaint): void {
+  if (estate && b.archetypeId === "mansion-garage") return estate.carriage(pen,estate.style(b)!,pose.damaged);
   const station=civic(b);
   if(station?.station){
     const index=b.facadeDetails.filter(bay=>bay.kind==="roll-up-door" && bay.gx<d.gx).length;

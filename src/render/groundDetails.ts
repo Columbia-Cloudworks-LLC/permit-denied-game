@@ -1,3 +1,4 @@
+import { estate } from "./estate/registry";
 import { Container, Graphics } from "pixi.js";
 import { footways, pedestrianCrossings, retainingWalls, serviceTrack } from "./earthworks";
 import { breakableRoad } from "../sim/roadBridge";
@@ -55,6 +56,7 @@ export class GroundDetails {
           drawTerrainFeatures(fixed, [feature], condition, town.look);
         }
       }
+      if (view.terrain && estate) estate.grounds(this.root,town,condition === "snow");
       if (town.network.grade && view.terrain) retainingWalls(this.root.addChild(new Graphics()), town);
       if (view.roads) {
         if (town.network.grade) this.prepareStreets(this.root.addChild(new Graphics()), town);
