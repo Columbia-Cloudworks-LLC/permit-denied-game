@@ -58,25 +58,14 @@ export function roomSurface(
   }
 }
 
-// Build inside the authored footprint and use the fixture's pose. These
-// fittings leave with the destructible item, including on a floor collapse.
-export function homeFixture(
-  g: Graphics,
-  b: Building,
-  f: InteriorFixture,
-  z: number,
-  alpha: number,
-) {
-  const { kind, heading } = f,
+export function fixturePen(g: Graphics, f: InteriorFixture, z: number, alpha: number) {
+  const { heading } = f,
     cos = Math.cos(heading),
     sin = Math.sin(heading);
   const swapped = Math.abs(sin) > 0.5;
   const w = swapped ? f.d : f.w,
     d = swapped ? f.w : f.d;
   const h = f.h * (1 - f.pose.crush * 0.4);
-  // Several plans allocate a whole furniture group as one support footprint.
-  // Divide that space locally so every part still moves or breaks with its host.
-  let offset = 0, fraction = 1, turn = false;
   const box = (
     x: number,
     y: number,
@@ -86,9 +75,6 @@ export function homeFixture(
     height: number,
     c: number,
   ) => {
-    if (turn) [x, y, l, r] = [y, 1 - x - l, r, l];
-    x = offset + x * fraction;
-    l *= fraction;
     const u = (x + l / 2 - 0.5) * w,
       v = (y + r / 2 - 0.5) * d;
     drawOrientedIsoBox(
@@ -105,6 +91,37 @@ export function homeFixture(
       shade(c, 0.84),
       alpha,
     );
+  };
+  return { box, w, d };
+}
+
+// Build inside the authored footprint and use the fixture's pose. These
+// fittings leave with the destructible item, including on a floor collapse.
+export function homeFixture(
+  g: Graphics,
+  b: Building,
+  f: InteriorFixture,
+  z: number,
+  alpha: number,
+) {
+  const { kind } = f;
+  const { box: paint, w, d } = fixturePen(g, f, z, alpha);
+  // Several plans allocate a whole furniture group as one support footprint.
+  // Divide that space locally so every part still moves or breaks with its host.
+  let offset = 0, fraction = 1, turn = false;
+  const box = (
+    x: number,
+    y: number,
+    l: number,
+    r: number,
+    base: number,
+    height: number,
+    c: number,
+  ) => {
+    if (turn) [x, y, l, r] = [y, 1 - x - l, r, l];
+    x = offset + x * fraction;
+    l *= fraction;
+    paint(x, y, l, r, base, height, c);
   };
   const textile = [0xb66741, 0x48777d, 0x695f7d, 0x829258][
     Math.floor(address(b, f.id + 82) * 4)

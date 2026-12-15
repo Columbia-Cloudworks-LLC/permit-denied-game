@@ -1,3 +1,4 @@
+import { civic } from "./civicStyle";
 import { elevation } from "./homeStyles";
 import { trimRoll } from "../structure/facadeTrim";
 import type { Building, Material } from "../structure/types";
@@ -148,7 +149,7 @@ const luminance = (color: number): number => ((color >> 16) & 255) * 0.3 + ((col
 
 /** Paint is chosen by the building, lighting by the face. */
 export function wallTone(b: Building, material: Material, face: WallFace, damaged = false): number {
-  const paint = b.wallColor !== undefined && material !== "glass" ? b.wallColor : regionalWallPaint(b, material)?.tone ?? elevation(b)?.[0];
+  const paint = b.wallColor !== undefined && material !== "glass" ? b.wallColor : regionalWallPaint(b, material)?.tone ?? civic(b)?.masonry ?? elevation(b)?.[0];
   return paint === undefined ? wallFaceColor(material, face, damaged) : wallLight(paint, face, damaged, material);
 }
 

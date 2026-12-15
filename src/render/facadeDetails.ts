@@ -267,19 +267,26 @@ function drawFireEscapeLadder(pen: DetailPen, depth: number, base: number, color
   for(let z=-FLOOR_Z+.15;z<.4;z+=.23) pen.box(w-.62,depth+.08,z,.54,.055,.045,color);
 }
 
-function drawClockFace({ pen, pose }: DetailPaint): void {
+function drawClockFace({ pen, pose, b }: DetailPaint): void {
+  const historic = b.archetypeId === "city-hall" || b.archetypeId === "clock-hall" || b.archetypeId === "village-hall";
+  // Match the horizontal radius of the new dials to a story's projected height.
   const { w } = pen;
   const cx = w / 2, cy = FLOOR_Z * .53, r = Math.min(w * .43, FLOOR_Z * .4);
-  const circle = (radius: number, color: number) => pen.poly(Array.from({length: 32}, (_, i) => {
-    const angle = i / 32 * Math.PI * 2; return [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius];
-  }), color);
+  const rx = historic ? .66 : 1;
+  const circle = (radius: number, color: number, out = .045) => pen.poly(Array.from({length: 32}, (_, i) => {
+    const angle = i / 32 * Math.PI * 2; return [cx + Math.cos(angle) * radius * rx, cy + Math.sin(angle) * radius];
+  }), color, out);
+  if (historic) {
+    circle(1.084, 0x342921, .09);
+    circle(1.022, 0xc59043, .108);
+  }
   circle(r, 0x3f443f); circle(r * .87, pose.damaged ? 0xb4b19b : 0xf1e9ce);
   for (let i = 0; i < 12; i++) {
     const a = i / 12 * Math.PI * 2;
-    pen.rect(cx + Math.cos(a) * r * .7 - .025, cy + Math.sin(a) * r * .7 - .04, .05, .08, 0x333831);
+    pen.rect(cx + Math.cos(a) * r * .7 * rx - .025, cy + Math.sin(a) * r * .7 - .04, .05, .08, 0x333831);
   }
   pen.poly([[cx-.035,cy],[cx+.035,cy],[cx+.035,cy+r*.62],[cx-.035,cy+r*.62]],0x333831);
-  pen.poly([[cx,cy-.035],[cx+r*.48,cy-.035],[cx+r*.48,cy+.035],[cx,cy+.035]],0x333831);
+  pen.poly([[cx,cy-.035],[cx+r*.48*rx,cy-.035],[cx+r*.48*rx,cy+.035],[cx,cy+.035]],0x333831);
 }
 
 const SIGN_TOP = FLOOR_Z * .93;

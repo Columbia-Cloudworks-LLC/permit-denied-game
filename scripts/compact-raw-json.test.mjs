@@ -107,3 +107,11 @@ it("keeps key letters inside strings and excludes JSON literals and exponents", 
   assert.equal(expandContent(packContent(text)), text);
   assert.equal(packContent('{"id":"~A","width":4}'), '{"id":"~A","width":4}');
 });
+
+it("preserves literal pipe codes and restores repeated layout phrases before key expansion", () => {
+  const literal = JSON.stringify({ id: "|A", layout: "main.layout.json" });
+  assert.equal(packContent(literal), literal);
+  const text = JSON.stringify({ layout: "wings.layout.json", room: "filing-cabinet" });
+  assert.match(packContent(text), /\|[A-Za-z]/);
+  assert.equal(expandContent(packContent(text)), text);
+});

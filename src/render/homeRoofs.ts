@@ -1,3 +1,4 @@
+import { civic } from "./civicStyle";
 import type { Graphics } from "pixi.js";
 import type { Building, RoofSection } from "../structure/types";
 import {
@@ -148,7 +149,7 @@ export function housePanel(
 ) {
   const style = elevation(b);
   if (
-    !style ||
+    (!style && !civic(b)) ||
     r.style !== "gable" ||
     r.hip ||
     r.verts.length !== 4 ||
@@ -219,7 +220,7 @@ export function housePanel(
   p.rect(0, -0.164, 1, 0.13, trim, 0.014);
   p.box(0, 0.02, -0.125, 1, 0.082, 0.089, copper);
   p.rect(0.12, -0.15, 0.032, 0.13, ink, 0.106);
-  if (!alongX || r.floor !== b.floors - 1) return;
+  if (!style || !alongX || r.floor !== b.floors - 1) return;
   const bay = style[2][gx];
   const anchor = y1 - 0.21;
   const top = h(x0, anchor);

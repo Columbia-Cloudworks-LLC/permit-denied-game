@@ -1,3 +1,5 @@
+import { civic } from "./civicStyle";
+import { civicFloor, civicFixture, civicLining } from "./civicInterior";
 import { elevation } from "./homeStyles";
 import { homeFixture, roomSurface, lining } from "./homeInterior";
 import { dockColor, dockFloor, industrialMachine } from "./industrial";
@@ -191,7 +193,8 @@ function drawInteriorFloorSpan(
   const docks = !span.floor && dockColor(b);
   for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
     const tx = b.x + gx * cs, ty = b.y + gy * cs;
-    if (elevation(b)) roomSurface(g,span.finish,tx,ty,cs,z,alpha);
+    if (civic(b)) civicFloor(g,b,gx,gy,z,alpha);
+    else if (elevation(b)) roomSurface(g,span.finish,tx,ty,cs,z,alpha);
     if (docks) dockFloor(g,b,gx,gy,z,alpha);
     if (b.archetypeId === "parking-garage") {
       garageSurface(g, b, gx, gy, span.floor, z, alpha, cover[gy * b.w + gx]! > span.floor);
@@ -318,7 +321,10 @@ function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorFixture,
   if (b.archetypeId === "parking-garage") garageFixture(g, fixture, z0, alpha);
   else if (b.archetypeId === "fire-station" && fixture.kind === "machine") fireEngine(g, fixture, z0, alpha);
   else if (fixture.kind === "machine" && dockColor(b)) industrialMachine(g,b,fixture,z0,alpha);
-  else if (!elevation(b) || !homeFixture(g,b,fixture,z0,alpha)) drawFixtureSolid(g, fixture, z0, alpha);
+  else {
+    const painted = civic(b) ? civicFixture(g, b, fixture, z0, alpha) : elevation(b) && homeFixture(g, b, fixture, z0, alpha);
+    if (!painted) drawFixtureSolid(g, fixture, z0, alpha);
+  }
 }
 
 function fixtureDepth(fixture: InteriorFixture): number {
@@ -463,7 +469,8 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
   cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g => {
     drawIsoBox(g, x, y, w, d, cell.floor * FLOOR_Z, FLOOR_Z - cell.sag * .38,
       topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), mat === 'glass' ? alpha * .28 : alpha);
-    if (elevation(b)) lining(g, b, cell, alpha);
+    if (civic(b)) civicLining(g,b,cell,alpha);
+    else if (elevation(b)) lining(g, b, cell, alpha);
   } });
 }
 

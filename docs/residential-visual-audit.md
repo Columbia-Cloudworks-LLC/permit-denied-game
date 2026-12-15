@@ -6,7 +6,7 @@ This pass covers 111 ordinary building packages, 14 site assemblies, 94 separate
 
 ## Proposed branches
 
-Start with civic halls and institutions. They carry important objectives and share too much geometry with ordinary commercial blocks. Do the response and estate compounds next, then farms, utilities and mixed use. Establish office and tower construction before tackling the regional skyline. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
+The first two groups share the public entrance, roof and room renderers in the 1.0.70 civic branch. Check both groups on the civic block and school grounds. Next are the response and estate compounds, followed by farms, utilities and mixed use. Establish office and tower construction before tackling the regional skyline. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
 
 ### Civic halls · `feature/civic-halls`
 
@@ -14,7 +14,7 @@ Separate public steps, council chambers, roof drums and clock stages. The red cl
 
 `city-hall`, `civic`, `civic-records-tower`, `clock-hall`, `community-hall`, `permit-office`, `post-office`, `township-hall`, `village-hall`.
 
-### Libraries, schools and clinics · `feature/institutions`
+### Libraries, schools and clinics · `feature/civic-halls`
 
 Give each wing its own daylight, entrance, circulation and section. Deep stacks, exam rooms and classrooms should survive the loss of an outer bay.
 
