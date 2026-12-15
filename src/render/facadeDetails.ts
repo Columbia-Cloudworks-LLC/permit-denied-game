@@ -5,7 +5,7 @@ import type { Building } from '../structure/types';
 import { depthKey } from '../world/iso';
 import { drawWorldPoly } from './drawIso';
 import { shade } from './palette';
-import { getBuildingSurfaces, type WallSpan } from './buildingSurfaces';
+import { flatRoofDecks, getBuildingSurfaces, type WallSpan } from './buildingSurfaces';
 import { displacedRoofVerts } from '../structure/roof';
 import { roofCommandDepth } from './interiorDraw';
 
@@ -52,8 +52,12 @@ function detailDepth(b: Building, d: FacadeDetailDef, pose: Pose): number {
   const south = d.side === 'south', w = pose.width;
   let depth = depthKey(pose.x + (south ? w / 2 : .25), pose.y + (south ? .25 : w / 2), pose.z + FLOOR_Z / 2);
   for (const span of getBuildingSurfaces(b).walls) if (hostsDetail(span, d)) depth = Math.max(depth, wallPlaneDepth(b, span) + .5);
-  if (onRoof(d)) for (const roof of b.roofs) if (roof.floor === d.floor && roof.state !== 'gone')
+  if (onRoof(d)) for (const roof of b.roofs) if (roof.state !== 'gone')
     depth = Math.max(depth, roofCommandDepth(b, roof, displacedRoofVerts(roof)) + 1);
+  // Stepped wings can place a merged roof between a mount and the viewer.
+  if (onRoof(d) || d.floor > 0) for (const deck of flatRoofDecks(b).decks) {
+    if (deck.floor < d.floor || onRoof(d)) depth = Math.max(depth, depthKey(deck.x1,deck.y1,deck.z) + 13);
+  }
   return depth;
 }
 
@@ -147,7 +151,45 @@ function drawGlazingPane(pen: DetailPen, cellSize: number, i: number, pane: NonN
   pen.rect(i*cellSize,.12,.045,FLOOR_Z*.63,0xb3bab2,.075);
 }
 
-function drawRollUpDoor({ pen, pose }: DetailPaint): void {
+/** Each numbered shutter belongs to its own wall mounts, including during collapse. */
+function serviceDoor(p: DetailPen, color: number, number: string, damaged: boolean) {
+  const w = p.w, steel = 0x28343e, paint = damaged ? shade(color, .62) : color;
+  const gold = 0xffbd36, ivory = 0xffefc6;
+  p.rect(0, 0, w, 2.29, steel);
+  p.rect(.17, .10, w-.34, 1.75, paint);
+  for (let i=1; i<=7; i++) {
+    const z = .10 + i*.22;
+    p.rect(.17,z,w-.34,.023,shade(paint,.55));
+    p.rect(.17,z+.023,w-.34,.018,shade(paint,1.32));
+  }
+  const step = (w-.48)/5;
+  for (let i=0;i<5;i++) {
+    const x = .24 + i*step;
+    p.rect(x,.82,step-.04,.68,steel);
+    if (damaged && i%2) continue;
+    p.rect(x+.035,.86,step-.11,.59,0x486678);
+    p.rect(x+.035,1.27,step-.11,.18,0x86a6ad);
+    p.rect(x+.035,1.11,step-.11,.033,steel);
+  }
+  p.rect(.18,.38,w-.36,.072,ivory);
+  p.rect(w/2-.15,.22,.3,.05,steel);
+  for (const x of [0,w-.15]) {
+    p.box(x,.04,.02,.15,.13,2.1,0xcfc5a6);
+    p.box(x,.17,.02,.15,.055,.52,steel);
+    for (const z of [.08,.29]) p.rect(x,z,.15,.11,gold,.23);
+  }
+  p.box(0,.04,1.87,w,.2,.41,paint);
+  p.rect(0,2.22,w,.052,ivory,.245);
+  p.rect(w/2-.24,1.85,.48,.54,steel,.25);
+  p.label(number,1.91,.41,ivory,.26,1);
+  for (const x of [.33,w-.59]) {
+    p.box(x,.23,1.97,.26,.075,.13,steel);
+    p.rect(x+.03,1.99,.2,.08,gold,.31);
+  }
+}
+
+function drawRollUpDoor({ pen, pose, d }: DetailPaint): void {
+  if (d.text && d.faceColor !== undefined) return serviceDoor(pen, d.faceColor, d.text, pose.damaged);
   const { w } = pen;
   pen.rect(.03,.03,w-.06,FLOOR_Z*.84,0x424a46);
   pen.rect(.1,.06,w-.2,FLOOR_Z*.75,pose.damaged?0x777568:0x9c9f92);
@@ -161,7 +203,7 @@ function drawEntrySteps({ pen }: DetailPaint): void {
 }
 
 /** Porch and fire escape share a railed deck; a porch opens a center gate, a fire escape adds a ladder. */
-function drawRailedDeck({ pen, d }: DetailPaint): void {
+function drawRailedDeck({ pen, d, b }: DetailPaint): void {
   const { w } = pen;
   const porch = d.kind === 'porch', depth = porch ? 1.1 : .8, base = porch ? .12 : .08;
   const color = porch ? 0x634c32 : 0x303c35;
@@ -172,7 +214,12 @@ function drawRailedDeck({ pen, d }: DetailPaint): void {
     pen.box(u,depth,base,.04,.04,.58,color);
   }
   if (porch) drawPorchRails(pen, depth, base, color);
-  else drawFireEscapeLadder(pen, depth, base, color);
+  else if (b.archetypeId === "fire-station") {
+    // This landing opens onto a setback roof. Climb to the upper parapet.
+    pen.box(.06,depth,base+.56,w-.12,.065,.055,color);
+    for (const u of [.24,.79]) pen.box(u,.13,base,.05,.065,3.1,color);
+    for (let z=.26;z<2.95;z+=.24) pen.box(.24,.13,z,.58,.07,.045,0xbca676);
+  } else drawFireEscapeLadder(pen, depth, base, color);
 }
 
 function drawPorchRails(pen: DetailPen, depth: number, base: number, color: number): void {

@@ -1,3 +1,4 @@
+import { canopyPost } from "./serviceBays";
 import { regionBackdrop } from "./regionBackdrop";
 import { playableBounds } from "../world/survey";
 import { warning, band } from "./boundaryTape";
@@ -949,6 +950,7 @@ export class WorldRenderer {
       this.cmds.push({ paintAlpha:a, key: `building:${b.id}:slab:${c.floor}:${c.gx}:${c.gy}`, floor:c.floor, depth: depthKey(box.x + box.w / 2, box.y + box.d / 2, c.floor * FLOOR_Z),
         cull: deckBox,
         run: g => b.openDecks ? garagePost(g, box.x, box.y, c.floor, a)
+          : b.archetypeId === "service-station-canopy" ? canopyPost(g, box.x, box.y)
           : drawIsoBox(g, box.x, box.y, box.w, box.d, c.floor * FLOOR_Z, FLOOR_Z, 0xb7bab0, 0x697a70, 0x8d9c91) });
     }
   }
@@ -1068,7 +1070,7 @@ export class WorldRenderer {
   private pushDeck({ frame, b, live, needsDetails, fadeBox }: BuildingVisit, deck: FlatDeck): void {
     const snow = frame.town.groundCondition === "snow";
     const w = deck.x1 - deck.x0, d = deck.y1 - deck.y0;
-    const top = deck.z + (b.placeRoof && deck.floor === b.floors - 1 ? 3.7 : .4);
+    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : .4);
     frame.total++;
     if (live && !this.visibleBox(deck.x0, deck.y0, w, d, deck.z - .2, top)) return;
     // A long deck's screen bounds span far more than the deck, so test only the part nearest the dozer.

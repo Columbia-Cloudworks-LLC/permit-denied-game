@@ -77,13 +77,13 @@
     {
       "floor": 0,
       "side": "south",
-      "at": 0.2,
+      "at": 0.15,
       "kind": "loading"
     },
     {
       "floor": 0,
       "side": "south",
-      "at": 0.55,
+      "at": 0.45,
       "kind": "loading"
     },
     {
@@ -95,19 +95,43 @@
   ],
   "facadeDetails": [
     {
-      "id": "west-shutter",
+      "id": "bay-1",
       "kind": "roll-up-door",
       "floor": 0,
       "gx": 0,
       "gy": 5,
       "side": "south",
-      "width": 2
+      "width": 3,
+      "text": "1",
+      "faceColor": 1398634
     },
     {
-      "id": "east-shutter",
+      "id": "bay-2",
       "kind": "roll-up-door",
       "floor": 0,
-      "gx": 4,
+      "gx": 3,
+      "gy": 5,
+      "side": "south",
+      "width": 3,
+      "text": "2",
+      "faceColor": 1398634
+    },
+    {
+      "id": "station-sign",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 7,
+      "gy": 5,
+      "side": "south",
+      "width": 3,
+      "text": "AUTO",
+      "faceColor": 1398634
+    },
+    {
+      "id": "reception",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 6,
       "gy": 5,
       "side": "south",
       "width": 2

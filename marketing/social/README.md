@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Fire station | [Bay three](fire-station/bay.mp4) | [Station approach](fire-station/bay-gameplay.mp4) |
 | Parking garage | [Corner collapse](garage/corner.mp4) | [Garage approach](garage/corner-gameplay.mp4) |
 | Structural Integrity | [Village Hall](structural-integrity/hall.mp4) | [Corner breach](structural-integrity/hall-gameplay.mp4) |
 | El Bulldozer | [Sombrero and mustache](heavy-metal/sombrero.mp4) | [Street approach](heavy-metal/sombrero-gameplay.mp4) |

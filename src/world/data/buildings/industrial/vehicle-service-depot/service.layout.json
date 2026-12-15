@@ -22,13 +22,53 @@
           "rotation": 0
         },
         {
-          "id": "apparatus-bay-1",
-          "kind": "machine",
-          "x": 0.7,
-          "y": 0.45,
-          "w": 0.2,
-          "d": 0.2,
-          "h": 1,
+          "id": "lift-0",
+          "kind": "repair-lift",
+          "x": 0.035,
+          "y": 0.27,
+          "w": 0.13,
+          "d": 0.4,
+          "h": 1.5,
+          "rotation": 0
+        },
+        {
+          "id": "lift-1",
+          "kind": "repair-lift",
+          "x": 0.235,
+          "y": 0.27,
+          "w": 0.13,
+          "d": 0.4,
+          "h": 1.5,
+          "rotation": 0
+        },
+        {
+          "id": "lift-2",
+          "kind": "repair-lift",
+          "x": 0.435,
+          "y": 0.27,
+          "w": 0.13,
+          "d": 0.4,
+          "h": 1.5,
+          "rotation": 0
+        },
+        {
+          "id": "lift-3",
+          "kind": "repair-lift",
+          "x": 0.635,
+          "y": 0.27,
+          "w": 0.13,
+          "d": 0.4,
+          "h": 1.5,
+          "rotation": 0
+        },
+        {
+          "id": "lift-4",
+          "kind": "repair-lift",
+          "x": 0.835,
+          "y": 0.27,
+          "w": 0.13,
+          "d": 0.4,
+          "h": 1.5,
           "rotation": 0
         }
       ]

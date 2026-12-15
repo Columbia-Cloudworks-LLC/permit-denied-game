@@ -1,3 +1,4 @@
+import { serviceColor, serviceRoof } from "./serviceBays";
 import { daylight } from "./lighting";
 import { cast, clipToDeck, sweep, type Rect } from "./shadowGeometry";
 import { rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
@@ -63,6 +64,8 @@ function parapetTone(b: Building): ParapetTone {
   }
   const skin = b.construction.skin === "glass" ? "concrete" : b.construction.skin;
   const body = cellColors(skin, false);
+  const color = serviceColor(b.archetypeId);
+  if (color) return { body: { top: color, left: shade(color,.76), right: color }, coping: 0xffefcd };
   const coping = skin === "brick"
     ? (mixSeed(rooftopSeed(b)) & 3) === 0 ? PAL.copingBrick : PAL.copingStone
     : skin === "concrete" && b.theme === "civic" ? PAL.copingStone : PAL.copingMetal;
@@ -275,6 +278,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   drawParapetShadow(g, b, deck, alpha);
   const parapet = parapetTone(b);
   for (const side of ["north", "west"] as const) for (const run of openRuns(deck, side)) drawParapetRun(g, b, deck, side, run, parapet, alpha, detail, snow);
+  if (gear && detail && !snow) serviceRoof(g,b,deck,alpha);
 }
 
 /** Whether the deck has a near (south or east) parapet to draw after whatever stands on it. */

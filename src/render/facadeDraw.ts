@@ -1,3 +1,4 @@
+import { serviceColor } from "./serviceBays";
 import { Graphics } from "pixi.js";
 import { FLOOR_Z } from "../game/constants";
 import { gableEndCaps, gableWallVerts, roofCoverage, shedWallVerts } from "../structure/roof";
@@ -22,6 +23,16 @@ const STORY_H = FLOOR_Z;
  */
 export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false, roofs = true): void {
   paintWall(g, b, span, alpha, detail, roofs);
+  const stripe = serviceColor(b.archetypeId);
+  if (stripe && span.visual !== "broken-edge") {
+    const cs=b.cellSize, south=span.dir==="south", z=span.floor*FLOOR_Z;
+    const band=(lo:number,hi:number,c:number)=>drawFaceWindow(g,
+      b.x+(span.gx0 + +!south)*cs,b.y+(span.gy0 + +south)*cs,
+      b.x+(span.gx1+1)*cs,b.y+(span.gy1+1)*cs,z,z+FLOOR_Z,0,1,lo,hi,c,alpha);
+    band(.83,.97,stripe);
+    band(.81,.83,0xffe6b1);
+    band(0,.11,0x3d484d);
+  }
   if (span.visual === "intact") b.placeWall?.(g, b, span, alpha, detail);
 }
 
