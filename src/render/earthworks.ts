@@ -1,6 +1,6 @@
 import { bridgeFloodBox } from "../sim/roadBridge";
 import type { Graphics } from "pixi.js";
-import { surfaceAt } from "../world/terrain";
+import { intersectsWater, surfaceAt } from "../world/terrain";
 import { Rng } from "../game/rng";
 import { drape } from "./groundProjection";
 import { heightAt } from "../world/elevation";
@@ -105,11 +105,45 @@ export function footways(g: Graphics, town: Town) {
     for (const side of [-1,1]) {
       const offset = (s.width / 2 + s.shoulder + .57) * side;
       const x = a.x - u * offset, y = a.y + c * offset;
-      drawOrientedGround(g, x + c * length / 2, y + u * length / 2, heading, length, 1.23, 0x726d65);
+      const grid = town.surface;
+      if (!grid.geography) drawOrientedGround(g, x + c * length / 2, y + u * length / 2, heading, length, 1.23, 0x726d65);
       for (let i = 0; i < count; i++) {
         const k = (i + .5) * length / count;
+        if (grid.geography) {
+          // The backing strip and its finish share one conservative slab
+          // footprint. A road shoulder cannot support the walk beside it.
+          const w = Math.abs(c) * length/count + Math.abs(u) * 1.23;
+          const d = Math.abs(u) * length/count + Math.abs(c) * 1.23;
+          if (intersectsWater(grid, { x: x + c*k - w/2, y: y + u*k - d/2, w, d })) continue;
+          drawOrientedGround(g, x + c*k, y + u*k, heading, length/count, 1.23, 0x726d65);
+        }
         drawOrientedGround(g, x + c*k, y + u*k, heading, length/count - .035, 1.12,
           (i + count) % 4 ? 0xada796 : 0xbcb49e);
+      }
+    }
+  }
+}
+
+/** A shallow crossing still carries only the paved ribbon. Mark both
+ * supported edges with a dark sill and a pale curb, within the shoulder.
+ * These are static surface details, with no additional traversal rights. */
+export function crossingEdges(g: Graphics, town: Town) {
+  for (const s of town.network.segments) {
+    if (s.layer || s.roadClass === "driveway" || s.supportLost) continue;
+    for (let j = 1; j < s.points.length; j++) {
+      const a = s.points[j-1], b = s.points[j];
+      const dx = b.x-a.x, dy = b.y-a.y, length = Math.hypot(dx,dy);
+      if (length < .01) continue;
+      const h = Math.atan2(dy,dx), parts = Math.ceil(length / 1.2);
+      for (const side of [-1,1]) {
+        const offset = side * (s.width/2 + s.shoulder - .15);
+        for (let i = 0; i < parts; i++) {
+          const t = (i+.5)/parts;
+          const x = a.x+dx*t-dy/length*offset, y = a.y+dy*t+dx/length*offset;
+          if (surfaceAt(town.surface,x,y) !== "water") continue;
+          drawOrientedGround(g,x,y,h,length/parts,.29,0x46463e);
+          drawOrientedGround(g,x,y,h,Math.max(.01,length/parts-.04),.18,0xe2cba0);
+        }
       }
     }
   }

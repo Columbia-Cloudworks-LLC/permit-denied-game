@@ -41,6 +41,7 @@ const singles = /"(?:\\.|[^"\\])*"|~_.|~.|([A-DF-Zbcdghijkmopqvwxyz])/g;
 // Common runs in the packed layouts, openings and construction definitions.
 // The build and loader share the same table. Pipe is reserved by this pass,
 // so a source containing it follows the ordinary verbatim module path.
+const phraseCodes = alphabet + "0123456789";
 const phrases = [
   ",~f{~qfalse,~lfalsegtruehfalsekfalse}o{~W0X0Y0}",
   ",~f{~qfalse,~lfalsegfalsehfalsekfalse}o{~W0X0Y0}",
@@ -83,6 +84,10 @@ const phrases = [
   ",~_U:",
   // Recurring room paths and fractional coordinates in the compact layouts.
   '/living"S', "33333333", "66666666", "00000000", "99999999",
+  // Repeated room identifiers, coordinates and opening dimensions.
+  "285714285714", '/hall"', "22222222", '"G0.', '[{~D"', "b~1,~E",
+  "H0.1I0.", "],~e[{~C0b~1N0.", "false", "G0H0I", "]}Mtrue", "room", "},{~",
+  '####","###', "88888888", '"B~_', '"guest-hall/', '~d1D"',
 ];
 
 /** @param {string} text */
@@ -90,13 +95,14 @@ export function packContent(text) {
   if (text.includes("~") || text.includes("|")) return text;
   let packed = packKeys(text).replace(pairs, (match, key) => key ?? match);
   for (const [i, phrase] of phrases.entries()) {
-    packed = packed.replaceAll(phrase, "|" + alphabet[i]);
+    // A phrase can start with the letter or digit of an earlier token.
+    packed = packed.replaceAll(phrase, (match, at, source) => source[at - 1] === "|" ? match : "|" + phraseCodes[i]);
   }
   return packed;
 }
 
 /** @param {string} text */
 export function expandContent(text) {
-  const packed = text.replace(/\|([A-Za-z])/g, (match, key) => phrases[alphabet.indexOf(key)] ?? match);
+  const packed = text.replace(/\|([A-Za-z0-9])/g, (match, key) => phrases[phraseCodes.indexOf(key)] ?? match);
   return expandKeys(packed.replace(singles, (match, key) => key ? ",~" + key : match));
 }

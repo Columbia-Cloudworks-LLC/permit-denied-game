@@ -555,6 +555,16 @@ export function finalizeStampedSurface(
   dropSmallComponents(grid, 8);
   if (corridors) enforceOpenCorridors(grid, corridors.network, corridors.lots, corridors.buildings);
   ensureBiomeThirds(grid, biome, (seed ^ 0x51a11 ^ COVER_VERSION) >>> 0);
+  // A last corridor cut can leave single grass pixels on a wooded bank.
+  // Continue the open bank through those pockets without restoring blockers.
+  if (grid.geography) {
+    for (let i = 0; i < grid.surface.length; i++) {
+      if (grid.geography.shore[i] !== 2 || grid.surface[i] !== SURFACE_ID.grass) continue;
+      const around = neighbors4(grid, i).map(j => grid.surface[j]);
+      if (around.includes(SURFACE_ID["wet-edge"]) && around.every(v =>
+        v === SURFACE_ID["wet-edge"] || v === SURFACE_ID["forest-core"])) grid.surface[i] = SURFACE_ID["wet-edge"];
+    }
+  }
   if (climate && aridLandscape(climate)) dryGround(grid, biome);
 }
 

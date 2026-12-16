@@ -3,7 +3,7 @@ import { createServer } from 'vite';
 import { mkdir, writeFile } from 'node:fs/promises';
 
 const out = process.env.OUT ?? 'artifacts/geography/current';
-const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 try {
   const { createTown } = await server.ssrLoadModule('/src/world/town.ts');
   const { validateTown } = await server.ssrLoadModule('/src/world/districts.ts');

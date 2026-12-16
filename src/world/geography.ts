@@ -4,7 +4,7 @@ import type { ClimateEnvelope } from "./climate";
 import { createRelief, Grade, updateBounds, type Relief } from "./elevation";
 import type { RoadNetwork } from "./roads";
 
-export const GEOGRAPHY_VERSION = 2;
+export const GEOGRAPHY_VERSION = 3;
 export const WATER_LEVEL = 0;
 
 /** Cell arrays have the same origin and stride as SurfaceGrid. The vertex
@@ -25,7 +25,8 @@ type Extent = { ox: number; oy: number; cols: number; rows: number };
 /** Only natural elevations are authored here. Neither streets nor vegetation
  * participate in the choice of valley, tributary, basin or water table. */
 function profile(grid: Extent, seed: number, biome: BiomeProfile, climate: ClimateEnvelope) {
-  const rng = new Rng(mixSeed(seed ^ 0x6037af ^ GEOGRAPHY_VERSION));
+  // Keep the v2 climate and relief draws independent of subsequent refinements.
+  const rng = new Rng(mixSeed(seed ^ 0x6037ad));
   const { landscape, geography } = climate;
   const amplitude = landscape === "alpine" ? 7 : landscape === "canyonlands" ? 5 :
     landscape === "prairie" ? 1.7 : landscape === "subtropical" ? 1.2 : 2.8 + geography.elevation / 1500;
@@ -34,20 +35,27 @@ function profile(grid: Extent, seed: number, biome: BiomeProfile, climate: Clima
   const width = across ? grid.rows : grid.cols, length = across ? grid.cols : grid.rows;
   const channel = rng.chance(biome.waterLikelihood);
   const fork = rng.chance(.62), lake = rng.chance(.96 - geography.aridity * .85);
-  const axis = width * rng.range(.13, .27), join = length * rng.range(.46, .76);
-  const basin = length * rng.range(.22, .78), bank = width * rng.range(.73, .88);
+  const margin = rng.range(.13, .27), join = length * rng.range(.46, .76);
+  const basin = length * rng.range(.22, .78), bank = rng.range(.73, .88);
   const radius = rng.range(4, 7 + 4 * biome.waterLikelihood);
+  // Marginal valleys, reflected watersheds and interior valleys with
+  // oblique reaches. The lake can sit on either side of the main stream.
+  const band = rng.next(), reflected = band >= .75, interior = band >= .5 && !reflected;
+  const axis = width * (interior ? rng.range(.36, .64) : margin);
+  const drift = interior ? rng.range(-.27, .27) * width : 0;
+  const lakeAxis = width * (interior && axis > width / 2 ? 1 - bank : bank);
   const reach = 1.2 + biome.waterLikelihood * 1.8;
   return (x: number, y: number) => {
     const u = x - grid.ox, v = y - grid.oy;
-    const s = across ? u : v, t = across ? v : u;
+    const s = across ? u : v, lateral = across ? v : u;
+    const t = reflected ? width - lateral : lateral;
     const a = reverse ? length - s : s;
     const ridge = .5 + .5 * Math.sin(.072 * a + phase + .83 * Math.sin(t * .058));
     const ridge2 = .5 + .5 * Math.cos(.095 * t + bend + .04 * a);
     const hills = .42 + amplitude * (.12 + .56 * ridge * ridge + .32 * ridge2);
     let z = hills;
     if (channel) {
-      const line = axis + 4.1 * Math.sin(.068 * a + phase) + 1.45 * Math.cos(.16 * a + bend);
+      const line = axis + drift * (a / length - .5) + 4.1 * Math.sin(.068 * a + phase) + 1.45 * Math.cos(.16 * a + bend);
       const offset = t - line;
       // Widen and deepen toward the outlet. A smaller hanging valley joins
       // from the side, tapering to a spring upstream of its confluence.
@@ -58,7 +66,9 @@ function profile(grid: Extent, seed: number, biome: BiomeProfile, climate: Clima
       z = Math.min(z, .22 * d + .006 * Math.max(0, d) ** 2);
     }
     if (lake) {
-      const d = Math.hypot((a - basin) * .77, t - bank + Math.sin((a - basin) * .32));
+      const dx = a - basin, dy = t - lakeAxis;
+      const d = Math.hypot(dx * .77 + .95 * Math.sin(.45 * dy + bend), dy + Math.sin(dx * .32))
+        + .7 * Math.sin(.48 * dx - .34 * dy + phase);
       z = Math.min(z, .14 * (d - radius) + .012 * Math.max(0, d - radius) ** 2);
     }
     return z;

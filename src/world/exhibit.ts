@@ -88,15 +88,17 @@ function refit(town: Town, b: Building, id: string, name: string) {
   const lot = town.lots.find(l => l.id === b.lotId)!;
   const spec = archetypeById(id);
   const w = spec.w * b.cellSize, d = spec.d * b.cellSize;
-  if (!lot || w > lot.w - .5 || d > lot.d - .5) return b;
+  if (!lot || w > lot.buildable.w || d > lot.buildable.d) return b;
+  const pad = lot.buildable;
   // A trussed center spine carries the oversized attraction. A pass down
   // the middle can sever its base, unlike a four-corner fuel canopy.
   const frame = spec.canopy ? {...spec, canopy: {columns: [
     {x:1,y:1},{x:6,y:1},{x:1,y:5},{x:6,y:5},
     {x:0,y:3},{x:3,y:3},{x:4,y:3},{x:7,y:3},
   ]}} : spec;
-  const replacement = createBuildingFromDefinition(frame, name, lot.x + (lot.w-w)/2, lot.y + (lot.d-d)/2);
+  const replacement = createBuildingFromDefinition(frame, name, pad.x + (pad.w-w)/2, pad.y + (pad.d-d)/2);
   replacement.lotId = lot.id;
+  replacement.campaignLandmark = b.campaignLandmark;
   replacement.elev = b.elev;
   replacement.facadeDetails = replacement.facadeDetails.filter(d => d.kind !== 'rooftop-sign');
   town.buildings[town.buildings.indexOf(b)] = replacement;

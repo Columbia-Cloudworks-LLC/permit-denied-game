@@ -39,8 +39,8 @@ const VENDOR_CHUNKS: [string, string[]][] = [
   ["buildings", ["/src/world/data/"]],
   // Dozer, road vehicles, traffic and rail cars: split from `town` to keep that chunk under its limit.
   ["vehicles", ["/src/vehicle/"]],
-  // Vertex sampling and drainage are shared by terrain planning, contact and rendering.
-  ["relief", ["/src/world/elevation.ts", "/src/world/geography.ts"]],
+  // Vertex sampling, drainage and pad fitting are shared by terrain planning, contact and rendering.
+  ["relief", ["/src/world/elevation.ts", "/src/world/geography.ts", "/src/world/terracing.ts"]],
   // Pure paint tables shared by the town renderer and gameplay artwork.
   ["finishes", ["/src/render/palette.ts", "/src/render/civicStyle.ts", "/src/render/lighting.ts"]],
 ];

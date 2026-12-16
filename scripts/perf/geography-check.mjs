@@ -1,6 +1,6 @@
 // Production-only smoke for the debug panel and a surveyed public crossing.
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { preview } from "vite";
 import { reservePort } from "../capture/harness.mjs";
 import { launch, openGame } from "./launch.mjs";
@@ -13,7 +13,7 @@ const browser = await launch(false);
 try {
   const options = { origin: "http://127.0.0.1:" + port, dev: false };
   const session = "mode=sandbox&district=d10&topology=county&season=summer&daylight=late-afternoon&weather=clear&traffic=normal&debug=1";
-  const { page, errors } = await openGame(browser, options, session + "&seed=19&geo=drainage");
+  const { page, errors } = await openGame(browser, options, session + "&seed=19&geo=drainage&unrelated=omit");
   const select = page.getByLabel("Geography layer");
   const panel = page.locator("details").filter({ has: select });
   const map = panel.locator("canvas");
@@ -31,8 +31,21 @@ try {
   assert.ok(original === await read(), "drainage changed on retry");
   await map.hover();
   await panel.screenshot({ path: out + "/panel.png" });
+  const hudBottom = await page.locator("#hud-root > .top, #hud-root .mobile-hud")
+    .evaluateAll(nodes => Math.max(0, ...nodes.map(n => n.getBoundingClientRect().bottom)));
+  assert.ok(hudBottom > 0 && (await panel.boundingBox()).y > hudBottom, "panel overlaps HUD");
   await page.evaluate(() => window.game.reset("new"));
   assert.ok(original !== await read(), "new layout did not update the map");
+  const pending = page.waitForEvent("download");
+  await panel.getByText("Save survey details").click();
+  const download = await pending;
+  const saved = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.equal(saved.seed, await page.evaluate(() => window.game.town.seed));
+  assert.equal(saved.layer, "drainage");
+  const query = new URLSearchParams(saved.query);
+  assert.equal(query.get("seed"), String(saved.seed));
+  assert.equal(query.has("unrelated"), false);
+  await download.saveAs(out + "/survey-details.json");
   assert.deepEqual(errors, []);
   await page.close();
 

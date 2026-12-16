@@ -228,6 +228,11 @@ function fitFormation(land: Land, cx: number, cy: number, cells: readonly { dx: 
     minY = Math.min(minY, cy + dy); maxY = Math.max(maxY, cy + dy);
   }
   const x0 = minX - 1, y0 = minY - 1, cols = maxX - minX + 3, rows = maxY - minY + 3;
+  // Check the whole feature box including talus against fractional lot
+  // edges. The cell flood only protects the individual rock runs.
+  const x = grid.ox + x0, y = grid.oy + y0;
+  if (land.ctx.lots.some(l =>
+    Math.max(l.x - x - cols, x - l.x - l.w, 0) + Math.max(l.y - y - rows, y - l.y - l.d, 0) < 2)) return;
   const rock = new Uint8Array(cols * rows);
   for (const { dx, dy } of cells) rock[(cy + dy - y0) * cols + (cx + dx - x0)] = 1;
   for (let r = 0; r < rows; r++) {

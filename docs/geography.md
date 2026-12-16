@@ -48,23 +48,23 @@ This is a migration contract. Phase 1 replaces the base of the existing generato
 
 Links carry seed and configuration. Progress stores clears, destination IDs and career state, not terrain buffers. Keep these records and the existing playthrough format. Geometry changes across generator versions can move structures and cause old input replays to drift. Preserve same-build replay and identify the generator in diagnostics. A persistent town will need versioned regeneration, imported-source identity and a migration policy for deltas before loading edits on a new base.
 
-## Phase 1 · generator v2
+## Phase 1 · generator v3
 
 ### One survey, two sampling domains
 
-1. Resolve the climate, biome, seed and survey extent once per configuration. A bounded placement retry may change its local random stream. It keeps the original geography seed, climate and parcel demand. Generation reserves additional frontage for rejected shore parcels. The rectangular street skeleton still precedes subdivision.
-2. `world/geography.ts` samples one bare-earth vertex lattice. Its own mixed seed selects valley orientation, meanders, confluence, channel width, a possible lake depression and hill phases. Local amplitude uses climate and regional elevation. Aridity and biome water likelihood influence basin and channel occurrence. The optional sampler passed to `survey` is a local, synchronous elevation adapter. It accepts finite heights within the existing Relief limits.
+1. Resolve the climate, biome, seed and survey extent once per configuration. A bounded placement retry may change its local random stream. It keeps the original geography seed, climate and parcel demand. An explicit biome also reaches standalone districts. The rectangular street skeleton still precedes subdivision. On a shortage, ordinary procedural districts try up to six layouts, varying street offsets and opening a row in the reserved survey margins. Campaign composition keeps its own bounded search. A missing objective or HQ invalidates a procedural campaign candidate. Exhaustion reports a generation error before play.
+2. `world/geography.ts` samples one bare-earth vertex lattice. Its own mixed seed selects valley orientation, meanders, confluence, channel width, a possible lake depression and hill phases. Channels can occupy either margin or an interior valley with an oblique reach. Lakes can change sides and have irregular shores. These new shapes deliberately change some seeds from v2. Local amplitude uses climate and regional elevation. Aridity and biome water likelihood influence basin and channel occurrence. The optional sampler passed to `survey` is a local, synchronous elevation adapter. It accepts finite heights within the existing Relief limits.
 3. Flood cells whose preconstruction bed lies below local datum zero. The cell mean integrates both NW–SE triangles. The two shared vertices each receive twice the weight of the other vertices. Store occupancy directly in `SurfaceGrid.surface`. Temporary flood buffers are released. Clamp exposed terrain and pin the four corners of every water cell before grading. Each connected body is level.
 4. A component flood finds the lowest boundary cell, or the deepest interior bed of an enclosed lake. A second breadth-first traversal assigns a parent to each wet cell. Discovery order breaks ties and guarantees termination even on flats. A multi-source bank flood produces the cardinal distance field on both sides. These linear passes run during generation. No river search runs in the simulation tick.
-5. Apply cover with independent randomness. Road scoring includes terrain gradient. Forest clearance, smoothing, crop and development passes preserve surveyed water. Check every cell overlapped by the rectangular lot and access bounds, including fractional slivers. These conservative tests can discard valid diagonal placements. The road graph remains the source for crossing support. Ground-level road ribbons can cross water, with terrain contact at the water surface. This compatibility behavior does not simulate an elevated deck or culvert.
-6. `gradeSurvey` fits ribbons, driveways and pads against the original heights, welds adjoining pads and propagates bounded cuts. Cardinal neighbor differences are capped at 0.26 units adjacent to road vertices and 0.52 elsewhere. The NW–SE diagonal cap is 0.8. These limits constrain the mesh, without proving a particular vehicle can climb or turn. Recompute tile bounds, sample road points and nodes, and seat props and vehicles. Refit changed exhibition pads from the same bare earth before play. Grade changes leave the original bed, drainage and wet cells intact. Evaluating slope and land restrictions uses the resulting mesh.
+5. Apply cover with independent randomness. Road scoring includes terrain gradient. Forest clearance, smoothing, crop and development passes preserve surveyed water. Check every cell overlapped by the rectangular lot and access bounds, including fractional slivers. Preview both driveway snaps and check the shoulder footprint and neighboring lots before changing the road graph or remapping frontage. The late forest ring and sidewalk vegetation also check solid footprints. These conservative tests can discard valid diagonal placements. The road graph remains the source for crossing support. Ground-level road ribbons can cross water, with terrain contact at the water surface. This compatibility behavior does not simulate an elevated deck or culvert.
+6. `gradeSurvey` fits ribbons, driveways and pads against the original heights, welds adjoining pads and propagates bounded cuts. For a road with maximum grade G, each adjacent cardinal step is capped at G/√2 minus a numerical margin. This bounds the slope on both triangles, including diagonal roads. The tighter limit wins on overlaps. Highway and arterial limits are 8%, ramps 18%, and other roads including drives 14%. Elsewhere the cardinal cap is 0.52 and the NW–SE diagonal cap is 0.8. Road validation samples final ground spans at intervals of at most a quarter unit as well as checking endpoints. Surveyed town reports include grade and clearance issues. These limits constrain the mesh, without proving a particular vehicle can climb or turn. Recompute tile bounds, sample road points and nodes, and seat props and vehicles. Refit changed exhibition pads from the same bare earth before play. Grade changes leave the original bed, drainage and wet cells intact. Evaluating slope and land restrictions uses the resulting mesh.
 7. The exact same object is available through `town.surface.geography.relief`, `town.terrain` and `town.network.grade`. Rendering, picking, wheel contact and landform collision use this field. The landscape texture takes liquid membership from the owning material cell at every texel. Bed depth influences color. Ice alters movement and finish while retaining occupancy. Surveyed water remains present beneath street paint.
 
 A separate `Float32Array` inside Relief retains the original bed for depth, refits and diagnostics. It cannot be used as a second contact surface. Each cell stores a signed 32-bit downstream index and unsigned 16-bit bank distance. Terrain and material coordinates share the same origin. Cells are one world unit square, with inclusive minima and exclusive maxima. The terminal row and column of vertices are legal mesh and road endpoints.
 
 ### Query and debugging
 
-Import `geographyAt` from `src/world/geographyQuery.ts`. Pass a surface, world x, world y, and optionally the frozen state. Out-of-survey, non-finite and compatibility-plan requests return `undefined`. `heightAt` still clamps for physics at the boundary.
+Import `geographyAt` from `src/world/geographyQuery.ts`. Pass a surface, world x, world y, and optionally the frozen state and intended lot identity. The default use is residential. Out-of-survey, non-finite and compatibility-plan requests return `undefined`. `heightAt` still clamps for physics at the boundary.
 
 | Result | Interpretation |
 | --- | --- |
@@ -73,9 +73,11 @@ Import `geographyAt` from `src/world/geographyQuery.ts`. Pass a surface, world x
 | shorelineDistance, downstream | Cardinal steps to opposite material minus half a cell, or infinity if no interface exists. Next wet cell center if one exists |
 | wetland, floodplain | Near-bank screening bands based on final elevation and distance. No weather or inundation simulation |
 | infrastructure, traversal, traversable | Current pavement reservation and terrain support at the point, including crossing and freeze rules |
-| suitable, restriction | Advisory land classification and first exclusion. Finalized lots and roads can already occupy a formerly suitable site |
+| use, status, suitable, restriction | Advisory cell screen for the requested use. Reserved cells carry a road or development. Restricted cells fail a material, traversal, water, bank or slope check. Provisional cells are candidates for later footprint evaluation. The first exclusion is reported. |
 
-Run `npm run dev` and [inspect seed 19](http://localhost:5173/?mode=sandbox&district=d10&topology=county&seed=19&season=summer&weather=clear&debug=1&geo=drainage). With `debug=1`, `geo` opens a collapsible plan view. Choose elevation, slope, water, drainage, constraints, collision, access or rejected. Pink marks spawn. Hover for coordinates, grade, depth and land status. Use R to retry or N for the next Sandbox layout. County links retain their campaign rules. A fixed site identifies itself in the panel.
+The screen treats non-finite `lotCostAt` as an exclusion. For instance, a field admits a farm and excludes a residence. Talus permits physical movement and excludes construction. A supported water crossing remains water, as does ice. A passable road, crossing or frozen cell cannot become a buildable site through traversal alone. Unknown terrain outside the half-open survey has no returned rights.
+
+Run `npm run dev` and [inspect seed 19](http://localhost:5173/?mode=sandbox&district=d10&topology=county&seed=19&season=summer&weather=clear&debug=1&geo=drainage). With `debug=1`, `geo` opens a collapsible plan view. Choose elevation, slope, water, drainage, constraints, collision, access or rejected. Pink marks spawn. Hover for coordinates, grade, depth and land status. Use R to retry or N for the next Sandbox layout. County links retain their campaign rules. The panel follows the HUD height. **Save survey details** exports the active seed, input options, generator version, layer, spawn, placement diagnostics and recorded rejections. A fixed site identifies itself in the panel.
 
 Constraints show advisory buildability. Rejected outlines cover the placement failures the current builder records. Collision colors represent cell-center terrain classification. Access is a four-neighbor flood from spawn. The panel samples the town on demand and refreshes when it is replaced. It does not model dynamic obstacles, or guarantee vehicle clearance. This module loads only when explicitly requested.
 
@@ -83,6 +85,8 @@ Constraints show advisory buildability. Rejected outlines cover the placement fa
 
 - Authoritative coverage includes procedural districts and their ordinary campaign and regional variants. Authored plans keep their own materials, relief fits, designed shorelines, bridge collapses and landmark exceptions. Classic and the fixed estate keep their placed sites and skip random hydrology. Home Yard, tower fixtures, named studies and test maps retain their dedicated paths.
 - Hydrology models static water at one datum with bed-driven occupancy. A valley can fork, a lake can close, or an arid region can have no open water. There is no rainfall accumulation, variable river surface, perched lake, seasonal flooding, erosion or coupled groundwater model. The cell boundary is visible at close range. A centerline can cross a body on a shallow road with no structural supports yet.
+- The renderer omits both sidewalk layers when a slab overlaps water. Ground-level crossings mark the supported edge. Bank color follows the natural bed without changing collision. A short dry part of a conservative slab can disappear. At close zoom the water boundary still follows cells.
+- Exhibit refits stay inside the buildable rectangle and retain landmark identity. If the replacement cannot fit, the existing host carries the exhibit.
 - Larger surveys and extra candidate streets change composition, camera-relative landmarks and the initial memory cost. Timings and coverage below are sampled results. Do not infer universal district capacity, an intact save replay across versions or completion of every job.
 - The current footprint guard targets wet overlaps. It does not reserve a whole route through a building, clear every prop, or prove every event spawn and exit. Authored plans still use their legacy tolerances. The debug flood can miss narrow paths and cannot guarantee a drivable route.
 
@@ -96,6 +100,8 @@ Constraints show advisory buildability. Rejected outlines cover the placement fa
 
 ## Evidence from the running game
 
+### Historical comparison through the reviewed v2 build
+
 Baseline is `0c86335` (1.0.79). The survey uses Node 24.17 on Linux under WSL, an i7-8700K, three warm-ups, then one d10 county per seed 1–40. Times include construction of the town but exclude reconstruction of the raw grid and measurement. Counts below compare pre-stamp water to the final retained geometry, then repeat against the finished map.
 
 | Measure | Baseline | v2 |
@@ -108,7 +114,7 @@ Baseline is `0c86335` (1.0.79). The survey uses Node 24.17 on Linux under WSL, a
 | Direct typed-array buffers per d10 town | 26,208 B | 243,741 B |
 | Initial production JS | 1,877,103 B | 1,879,165 B |
 
-The v2 survey also asserts per-cell wet identity before and after development. The larger boundary margin and the original and graded one-unit fields raise buffer cost. This is a count of distinct surface, geography and elevation buffers. It excludes object overhead, renderer textures and temporary allocations. The build remains within both pre-existing budgets, with only 835 bytes left on startup.
+The v2 survey also asserts per-cell wet identity before and after development. The larger boundary margin and the original and graded one-unit fields raise buffer cost. This is a count of distinct surface, geography and elevation buffers. It excludes object overhead, renderer textures and temporary allocations. The reviewed v2 build had 835 bytes left on startup.
 
 The four production views use Chromium 153 with SwiftShader at 1600 × 900, clear summer weather, late-afternoon light and normal traffic. Each camera uses the same world x, y and zoom on both builds. The Sandbox links resolve to d30 in the game. Chicago is the authored control. Its PNG files match byte for byte. Browser medians use five resets after one warm-up, six warm-up draws and 24 measured draws. There are four simulation ticks per draw. One WebGL pixel read forces synchronization. Heap and backing storage are separate CDP observations after garbage collection. All pairs read baseline → v2.
 
@@ -125,9 +131,37 @@ The invariant suite builds 128 random seeds from a reproducible stream, then reg
 
 ### Complete district sweep
 
-After the lightweight surveys, a second pass constructs the full d10 district for each of the same 128 pseudorandom seeds. This exercises all six topology families. One loop had nine dry sites on the original street layout. Ordinary districts now share the existing single alternate street attempt used for non-composition campaign levels. The retry keeps the same public seed, topology, biome, natural heights and water. The existing diagnostic survives if the alternate also fails.
+The full d10 district sweep uses the same 128 pseudorandom seeds across all six topology families. The v3 run retained 1,280 lots and 75,338 wet cells. All 128 spawns had terrain support. There were zero mask changes, wet lot boxes, building rectangles or driveway control points, and zero town validation issues.
 
-The final sweep retained 1,280 lots. Across 75,264 water cells there were no mask changes, wet lot or building rectangles, or wet driveway control points. All 128 spawn centers had terrain support and the existing town validator reported no issues. This evidence is limited to the tested seeds and existing checks. The four camera captures and timing samples were collected at `86df802` before the additional fallback for underfilled standalone districts. The bundle measurement includes the fallback.
+### Regional review rerun
+
+The sweep starts with 63 regions at county indices 1–6 and selects the default destination at each index. Removing 15 authored plans, including all six Hawaiian sites, leaves 363 procedural cases in 62 regions. Each receives its own destination seed, campaign, regional profile, biome and climate in clear summer weather. The matched rows use the same region, county and seed. The required count includes the command building.
+
+| Regional test | Reviewed v2 | Revised v3 |
+| --- | ---: | ---: |
+| Buildings | 9,103 | 9,105 of 9,105 |
+| Towns with grade warnings | 242 | 0 |
+| Grade warnings | 1,025 | 0 |
+| Wet prop footprints | 18 | 0 |
+| Wet cells | 270,720 | 270,784 |
+| Wet lots or buildings | 0 | 0 |
+
+Every revised town retained one objective and one HQ, shared a single relief field and had zero reported placement, road or town issues. All five probes on each building pad matched its floor. No sampled driveway control or unsupported vehicle center was wet. Every final wet cell matched the original bed for **its own version** and had level contact at zero. The generator change can alter the initial survey between versions.
+
+Northwest Territories 1, seed 2974009361, yielded 13 buildings in summer and frozen winter. Two production passes reproduced all nine scene PNGs byte for byte. At Alabama 4 the dozer stopped at y=86.44 on the supported side of the new edge marking. Seed 42 crossed a supported road at z=0 and reached dry land at x=109.54. The specialty tests exercise the cow, grain, fair, mall and office jobs with town validation before and after refitting. These checks cover the selected configurations and point samples. Full destination and season coverage, final collision sweeps and job admission remain outside this phase.
+
+### Revised performance measurements
+
+The revised 40-seed sample retained all 400 parcels, preserved all 25,191 water cells and had zero overlaps using both measures above. Each town used 243,741 direct buffer bytes. In a separate paired generation run on the same host, alternating which build ran first for each seed, the median rose from 252.6 ms on main to 307.6 ms on v3 (+22%). Startup JavaScript was 1,873,892 bytes and the town chunk was 664,383 bytes. The limits remain 1,880,000 and 665,600 bytes respectively.
+
+The v3 production rerun used the same four cameras, sample counts and software renderer. The authored Chicago PNG still matched main byte for byte. Host load differed considerably from the historical run above, including on main. Treat these as observed times and use a paired run for cost attribution. No target hardware frame rate was measured.
+
+| Site | Reset ms | Tick ms | Draw and readback ms | Heap MiB | Backing MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| County 19 | 429.2 | 1.23 | 461.8 | 57.3 | 19.9 |
+| County 600 | 342.8 | 1.04 | 231.4 | 40.4 | 15.4 |
+| US-MN 1 | 357.6 | 0.94 | 390.9 | 64.6 | 20.6 |
+| US-IL 6 | 2,665.6 | 3.72 | 803.7 | 135.7 | 28.9 |
 
 ### Reproduce
 
@@ -139,7 +173,9 @@ OUT=artifacts/geography/after node scripts/perf/geography.mjs
 OUT=artifacts/geography/after node scripts/perf/geography-survey.mjs
 OUT=artifacts/geography/check node scripts/perf/geography-check.mjs
 OUT=artifacts/geography/check node scripts/perf/geography-towns.mjs
-npx vitest run src/world/geography.test.ts
+OUT=artifacts/geography/check node scripts/perf/geography-counties.mjs
+OUT=artifacts/geography/scenes node scripts/perf/geography-scenes.mjs
+npx vitest run src/world/geography.test.ts src/world/geographyReview.test.ts src/world/exhibit.test.ts
 ```
 
-The first script writes PNGs and sample JSON. The second writes the 40-seed data. The last browser run verifies all eight layers, retry and new-seed controls, and the live dozer crossing. The complete district sweep writes `128-towns.json` and fails on invalid or incomplete placement. Full-size comparisons are review artifacts outside Git. The repository includes [the crossing gameplay](../marketing/social/geography/crossing-gameplay.mp4).
+The first script writes PNGs and sample JSON. The second writes the 40-seed data. The panel smoke verifies all eight layers, retry and new-seed controls, HUD placement, a saved survey and the live dozer crossing. The county check writes a row per launch to `counties.json` and fails on incomplete coverage or violations. The scene script captures matched cameras, both northern seasons, an Alabama bank approach and a HUD screenshot. The complete district sweep writes `128-towns.json` and fails on invalid or incomplete placement. Full-size comparisons are review artifacts outside Git. The repository includes [the crossing gameplay](../marketing/social/geography/crossing-gameplay.mp4).

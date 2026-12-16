@@ -1,7 +1,7 @@
 // Compare the undeveloped survey with actual occupied parcels, before and after stamping.
 import { createServer } from 'vite';
 import { mkdir, writeFile } from 'node:fs/promises';
-const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 try {
   const { createTown } = await server.ssrLoadModule('/src/world/town.ts');
   const { estimateRuralSurfaceBounds, generateSurfaceGrid, SURFACE_ID, surfaceAt, lotFootprintContains } =

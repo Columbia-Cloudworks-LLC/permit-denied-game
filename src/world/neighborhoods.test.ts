@@ -35,13 +35,16 @@ describe("residential composition", () => {
     const a = county("US-WI", 4), b = county("US-WI", 4);
     expect(placements(a)).toEqual(placements(b));
     expect(a.lots.map(l => l.household)).toEqual(b.lots.map(l => l.household));
-    const study = county("US-WI", 4, { lot: "lot1", interest: "gardener" });
+    const address = a.props.find(p => p.assetId === "grill" && a.lots.find(l => l.id === p.lotId)?.household)!.lotId!;
+    const study = county("US-WI", 4, { lot: address, interest: "gardener" });
     expect(geography(study)).toEqual(geography(a));
-    const profiles = (t: Town) => t.lots.filter(l => l.id !== "lot1").map(l => l.household?.interest);
+    const profiles = (t: Town) => t.lots.filter(l => l.id !== address).map(l => l.household?.interest);
     expect(profiles(study)).toEqual(profiles(a));
-    const yard = (t: Town) => t.props.filter(p => p.lotId === "lot1").map(p => p.assetId);
+    const yard = (t: Town) => t.props.filter(p => p.lotId === address).map(p => p.assetId);
     expect(yard(a)).toContain("grill");
-    expect(yard(study)).toContain("raised-bed");
+    expect(study.lots.find(l => l.id === address)?.household?.interest).toBe("gardener");
+    expect(yard(study)).toContain("birdbath");
+    expect(yard(study)).not.toContain("grill");
     for (const b of a.buildings.filter(b => b.archetypeId === "garden-center-shop"))
       expect(a.lots.find(l => l.id === b.lotId)?.household).toBeUndefined();
   });
@@ -109,7 +112,7 @@ describe("residential composition", () => {
   });
 
   it("uses local winter paint, packing away the outdoor table only in snowy counties", () => {
-    const study: PropertyStudy = { lot: "lot1", interest: "host" };
+    const study: PropertyStudy = { lot: "lot22", interest: "host" };
     const wi = county("US-WI", 4, study, "winter"), fl = county("US-FL", 4, undefined, "winter");
     expect(wi.look).toBe("winter");
     expect(fl.look).not.toBe("winter");

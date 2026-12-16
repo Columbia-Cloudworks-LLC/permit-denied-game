@@ -146,17 +146,19 @@ export function generateRuralLayout(
   campaign?: CampaignLevelDef,
   environment?: LayoutEnvironment,
 ): RuralLayout {
-  const generate = (attemptSeed: number, topology = topologyOverride) =>
-    generateRuralLayoutInner(id, attemptSeed, topology, campaign, environment, seed);
-  // A dry frontage shortage gets one alternate street layout on the same
-  // survey. Preserve the original diagnosis if the retry also falls short.
+  const generate = (attempt: number, topology = topologyOverride) =>
+    generateRuralLayoutInner(id, attempt ? seed ^ Math.imul(attempt, 0x9e3779b9) : seed,
+      topology, campaign, environment, seed, attempt);
+  // Keep the same geography and topology through every frontage retry.
+  // Never publish a known shortfall as a playable procedural town.
   const fill = () => {
-    const original = generate(seed);
-    if (!environment?.regional?.cityPlan && original.diagnostic.issues.some(issue => issue.code === "capacity")) {
-      const fallback = generate(seed ^ 0x9e3779b9, original.topology);
-      if (fallback.diagnostic.ok) return withLayoutSeed(fallback, seed);
+    const original = generate(0);
+    if (environment?.regional?.cityPlan || !original.diagnostic.issues.some(issue => issue.code === "capacity")) return original;
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const layout = generate(attempt, original.topology);
+      if (layout.diagnostic.ok) return withLayoutSeed(layout, seed);
     }
-    return original;
+    throw Error(`Insufficient dry frontage for ${campaign?.id ?? id} seed ${seed} after six layouts`);
   };
   if (!campaign) return fill();
   return runWithParcelProfile(campaign.generation.parcel, campaign.generation.parcel, () => {
@@ -166,11 +168,10 @@ export function generateRuralLayout(
     const attempts = campaign.composition.placementAttempts * (environment?.regional?.regionId ? 3 : 1);
     const errors: string[] = [];
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const attemptSeed = seed ^ (attempt * 0x9e3779b9);
       try {
-        const layout = withLayoutSeed(generate(attemptSeed), seed);
+        const layout = withLayoutSeed(generate(attempt), seed);
         const report = evaluateCampaignComposition(layout.buildings, campaign, ARCHETYPES);
-        if (report.ok && layout.buildings.filter(building => building.campaignLandmark).length === 1) return layout;
+        if (report.ok && (environment?.regional?.cityPlan || layout.diagnostic.ok) && layout.buildings.filter(building => building.campaignLandmark).length === 1) return layout;
         errors.push(`attempt ${attempt}: ${report.issues.join('; ') || 'landmark or count failed'}`);
       } catch (err) {
         errors.push(`attempt ${attempt}: ${err instanceof Error ? err.message : String(err)}`);
@@ -214,6 +215,7 @@ function generateRuralLayoutInner(
   campaign: CampaignLevelDef | undefined,
   environment: LayoutEnvironment | undefined,
   geographySeed: number,
+  attempt: number,
 ): RuralLayout {
   const plan = campaign ? environment?.regional?.cityPlan : undefined;
   // A plan's level counts its fill and the objective; its other pinned landmarks stand on top of that.
@@ -234,7 +236,12 @@ function generateRuralLayoutInner(
   const surface = plan
     ? paintSurfaceGrid({ minX: 0, minY: 0, maxX: plan.width, maxY: plan.depth }, seed, planSurfaceAt(plan), planIrrigatedAt(plan))
     : ruralSurface(geographySeed, biome, demand, campaign, originX, originY, climate);
-  const b = plan ? new RoadBuilder() : pickSkeleton(surface, topology, demand, originX, originY, seed, campaign).builder;
+  // A new random stream alone barely moves a rectangular grid. Explore
+  // distinct offsets within the existing survey margin after a shortfall.
+  const dx = attempt ? (attempt % 2 ? 10 : -4) : 0;
+  const dy = attempt === 1 ? -10 : 0;
+  const b = plan ? new RoadBuilder()
+    : pickSkeleton(surface, topology, demand, originX + dx, originY + dy, seed, campaign, attempt >= 2).builder;
   if (plan) buildPlanStreets(b, plan);
   else growStreets(b, rng, count, campaign, surface);
 
@@ -385,10 +392,11 @@ function placeRuralBuildings(run: RuralPlacement, pool: Lot[], seed: number): vo
   placeOrdinaryLots(run, lots, assignedId, pool);
   if (kept.length < count && !run.plan) placeExtraFrontage(run, seed);
   if (kept.length < count) placeOrdinaryLots(run, lots, assignedId, pool);
-  if (kept.length < count) {
+  const missing = campaign && !run.plan && (!run.buildings.some(b => b.campaignLandmark) || !run.buildings.some(b => b.commandHq));
+  if (kept.length < count || missing) {
     run.issues.push({
       code: "capacity",
-      detail: `placed ${kept.length} of ${count} after bounded expansion (${run.rejected.length} rejected)`,
+      detail: missing ? "missing campaign objective or HQ" : `placed ${kept.length} of ${count} after bounded expansion (${run.rejected.length} rejected)`,
     });
   }
 }
@@ -926,8 +934,12 @@ function nearestToCluster(picked: readonly Lot[], remaining: readonly Lot[]): nu
   return bi;
 }
 
-function buildBlockGrid(b: RoadBuilder, count: number, ox: number, oy: number, rng: Rng, blockW = 40, blockD = 36): void {
-  const { ew, ns } = ruralGridDims(count);
+function buildBlockGrid(b: RoadBuilder, count: number, ox: number, oy: number, rng: Rng, blockW = 40, blockD = 36, extraRow = false): void {
+  const { ew: original, ns } = ruralGridDims(count);
+  // Open a final row of frontage within the two reserved margins. The
+  // survey stays fixed and road spacing stays at the district's block depth.
+  const ew = original + Number(extraRow);
+  if (extraRow) oy -= blockD / 2;
   const rows: ReturnType<RoadBuilder["node"]>[][] = [];
   for (let r = 0; r < ew; r++) rows.push(blockGridRow(b, r, ns, ox + 2, oy + 12 + r * blockD + rng.range(-0.3, 0.3), blockW));
   for (let c = 0; c <= ns; c++) {
@@ -966,6 +978,7 @@ function pickSkeleton(
   originY: number,
   seed: number,
   campaign: CampaignLevelDef | undefined,
+  extraRow: boolean,
 ): { builder: RoadBuilder; originX: number; originY: number } {
   let best: { builder: RoadBuilder; originX: number; originY: number; reject: number; mean: number } | undefined;
   for (const dy of [0, -1, 1, -2, 2]) {
@@ -973,7 +986,7 @@ function pickSkeleton(
       const ox = originX + dx;
       const oy = originY + dy;
       const b = new RoadBuilder();
-      buildSkeleton(b, topology, count, ox, oy, new Rng(seed), campaign);
+      buildSkeleton(b, topology, count, ox, oy, new Rng(seed), campaign, extraRow);
       b.normalizeJunctions();
       const score = skeletonCost(b, grid);
       if (!best || score.reject < best.reject || (score.reject === best.reject && score.mean < best.mean)) {
@@ -1023,10 +1036,11 @@ function buildSkeleton(
   ox: number,
   oy: number,
   rng: Rng,
-  campaign?: CampaignLevelDef,
+  campaign: CampaignLevelDef | undefined,
+  extraRow: boolean,
 ): RoadSegment[] {
   if (count >= 8) {
-    buildBlockGrid(b, count, ox, oy, rng, campaign?.generation.parcel.blockW, campaign?.generation.parcel.blockD);
+    buildBlockGrid(b, count, ox, oy, rng, campaign?.generation.parcel.blockW, campaign?.generation.parcel.blockD, extraRow);
     addTopologyFlavor(b, topology, ox, oy, rng);
     return b.segments.filter((s) => s.roadClass !== "driveway");
   }
@@ -1474,7 +1488,7 @@ function placeCampaignLandmark(run: RuralPlacement, campaign: CampaignLevelDef, 
 
 /**
  * Stand the county's authority Command HQ on the lot farthest from the objective, so going for
- * dispatch first is a real detour. Without a lot for it the map plays one building short.
+ * dispatch first is a real detour. A procedural miss must trigger a frontage retry.
  */
 function placeCommandHq(run: RuralPlacement, campaign: CampaignLevelDef, pool: Lot[]): void {
   const hq = authorityProfile(campaign.index).hq;
@@ -1498,7 +1512,7 @@ function placeCommandHq(run: RuralPlacement, campaign: CampaignLevelDef, pool: L
     building.name = hq.short;
     return;
   }
-  run.count -= 1;
+  if (run.plan) run.count -= 1;
 }
 
 /** Try the landmark on one lot, growing the lot (and evicting pool lots) when it is too small. */

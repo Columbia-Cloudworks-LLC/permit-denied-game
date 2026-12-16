@@ -8,6 +8,7 @@ import { createTraffic, policeActive, requestPolice, trafficConfigFor } from '..
 import { stepVehicleWorld } from '../vehicle/world';
 import { createTown, type Town } from '../world/town';
 import { gradeTown } from '../world/grading';
+import { traversalAt } from '../world/terrain';
 import { heightAt } from '../world/elevation';
 import { createAuthority, hqStatus, towAuthorityWrecks } from './authority';
 import { stepWorld } from './worldSim';
@@ -83,11 +84,14 @@ describe('defensive lines', () => {
   /** Put the dozer against a unit, driving at it. */
   const charge = (t: ReturnType<typeof county>, target: Town['vehicles'][number], speed: number, runUp = RUN_SECONDS) => {
     t.town.traffic!.runUp = runUp;
-    t.dozer.x = target.x - 1.5;
-    t.dozer.y = target.y;
-    t.dozer.heading = 0;
-    t.dozer.vx = speed;
-    t.dozer.vy = 0;
+    // Meet the broadside squarely on any street bearing, at the unit's elevation.
+    const angle = target.heading - Math.PI / 2;
+    t.dozer.x = target.x - Math.cos(angle) * 1.5;
+    t.dozer.y = target.y - Math.sin(angle) * 1.5;
+    t.dozer.elev = target.elev;
+    t.dozer.heading = angle;
+    t.dozer.vx = speed * Math.cos(angle);
+    t.dozer.vy = speed * Math.sin(angle);
     stepVehicleWorld(t.town, t.dozer, t.particles, [], SIM_DT);
   };
 
@@ -256,6 +260,16 @@ describe('defensive lines', () => {
         const bearing = (k / 16) * Math.PI * 2 - Math.PI, x = c.x + Math.cos(bearing) * reach, y = c.y + Math.sin(bearing) * reach;
         if (x < t.town.minX + 8 || y < t.town.minY + 8 || x > t.town.maxX - 8 || y > t.town.maxY - 8) continue;
         if (targets.some(other => other !== target && Math.hypot(x - centreOf(other).x, y - centreOf(other).y) < reach + 3)) continue;
+        // The open side needs somewhere to reform, as well as a dry approach.
+        const box = boxOf(target), r = Math.hypot(box.w, box.d) / 2 + 4.5;
+        const free = [0, 2.5, 5, 8].some(extra => {
+          const px = c.x + Math.cos(bearing) * (r + extra), py = c.y + Math.sin(bearing) * (r + extra);
+          return traversalAt(t.town.surface, px, py) === 'open' && !t.town.buildings.some(b => {
+            const a = boxOf(b);
+            return px > a.x - 2 && px < a.x + a.w + 2 && py > a.y - 2 && py < a.y + a.d + 2;
+          });
+        });
+        if (!free || traversalAt(t.town.surface, x, y) !== 'open') continue;
         const near = Math.min(...mine.map(line => off(line.bearing, bearing)));
         if (near > gap) { gap = near; pick = { target, bearing, x, y }; }
       }

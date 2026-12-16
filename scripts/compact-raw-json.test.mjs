@@ -115,3 +115,11 @@ it("preserves literal pipe codes and restores repeated layout phrases before key
   assert.match(packContent(text), /\|[A-Za-z]/);
   assert.equal(expandContent(packContent(text)), text);
 });
+
+it("keeps extended phrase tokens separate from adjacent digits and literals", () => {
+  const source = JSON.stringify(["false", "285714285714", "room", '####","###', "88888888", "8888888888888888", "00000000000000000", "G0H0I"]);
+  const packed = packContent(source);
+  assert.match(packed, /\|[0-9]/);
+  assert.doesNotMatch(packed, /\|undefined/);
+  assert.equal(expandContent(packed), source);
+});
