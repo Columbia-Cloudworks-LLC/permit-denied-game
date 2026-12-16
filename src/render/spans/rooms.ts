@@ -1,6 +1,7 @@
 import { Graphics, type Container } from "pixi.js";
 import { FLOOR_Z as H } from "../../game/constants";
 import type { Building, Cell, FloorFinish } from "../../structure/types";
+import { floorIndex } from "../../structure/floorIndex";
 import type { Town } from "../../world/town";
 import { DetailPen as Pen } from "../facadeDetails";
 import { drawTopCap, drawGroundPoly } from "../drawIso";
@@ -55,7 +56,21 @@ export function floor(
             : 0xa5a59a;
   cap(0, 0, 1.002, 1.002, shade(slab, 0.7));
   cap(0.011, 0.011, 0.98, 0.98, shade(slab, 0.94 + 0.096 * seed));
-  if (wood) {
+  if (office && f) {
+    // Inlaid circulation stripe and two carpet fields. All marks stay
+    // within the floor tile carrying them, including the corner returns.
+    const x = gx - (b.w - 8),
+      y = gy - (b.d - 4);
+    if (x === 0 || x === 7 || y === 0 || y === 3) {
+      cap(0.012, 0.012, 0.977, 0.977, 0x97a49f);
+      cap(0.016, 0.473, 0.97, 0.027, iron, 0.33);
+    } else {
+      cap(0.008, 0.008, 0.982, 0.982, x < 4 ? 0x395d68 : 0x4d7072);
+      if (x === 1 || x === 4) cap(0.038, 0, 0.036, 1, cream, 0.76);
+      if (x === 3 || x === 6) cap(0.921, 0, 0.036, 1, cream, 0.76);
+      cap(0, y === 1 ? 0.04 : 0.924, 1, 0.036, cream, 0.76);
+    }
+  } else if (wood) {
     for (let j = 0; j < 4; j++) {
       cap(0.002, 0.248 * j, 0.996, 0.027, iron, 0.51);
       cap(((j + gy) % 3) * 0.29 + 0.11, 0.248 * j, 0.022, 0.243, ink, 0.41);
@@ -78,6 +93,81 @@ export function floor(
   }
   if (!gx) cap(0, 0, 0.226, 1, ink, 0.19);
   if (!gy) cap(0, 0, 1, 0.264, ink, 0.21);
+}
+
+// Fixed equipment belongs to the inside face of one wall. Leave the
+// aisle and the original movable desk clear for the blade.
+function dispatch(p: Pen, north: boolean, bay: number) {
+  const teal = 0x127986,
+    paper = 0xede5cb;
+  if (!north) {
+    if (!bay) return;
+    if (bay === 3) {
+      p.box(0.099, 0.069, 0.176, 0.786, 0.563, 1.708, iron);
+      for (let i = 0; i < 3; i++) {
+        const x = 0.111 + i * 0.257;
+        p.rect(x, 0.24, 0.232, 1.578, i === 1 ? teal : silver, 0.641);
+        p.rect(x + 0.157, 0.967, 0.037, 0.143, ink, 0.65);
+        for (let k = 0; k < 3; k++) p.rect(x + 0.038, 1.561 + k * 0.066, 0.133, 0.028, iron, 0.649);
+      }
+    } else {
+      p.box(0.039, 0.076, 0.131, 0.917, 0.78, 0.331, iron);
+      p.box(0.045, 0.091, 0.322, 0.903, 0.261, 0.653, teal);
+      for (let j = 0; j < 3; j++) p.box(0.068 + j * 0.291, 0.279, 0.429, 0.275, 0.658, 0.159, 0xe09b46);
+    }
+    return;
+  }
+  if (!bay || bay === 7) {
+    for (let j = 0; j < 2; j++) {
+      const x = 0.081 + j * 0.423;
+      p.box(x, 0.074, 0.192, 0.419, 0.674, 0.846, silver);
+      for (let k = 0; k < 3; k++) {
+        p.rect(x + 0.018, 0.223 + k * 0.267, 0.38, 0.231, 0x9eafb3, 0.754);
+        p.rect(x + 0.147, 0.361 + k * 0.267, 0.12, 0.038, ink, 0.761);
+      }
+    }
+    p.box(0.054, 0.062, 1.037, 0.891, 0.72, 0.061, teal);
+    for (let j = 0; j < 7; j++)
+      p.box(0.137 + j * 0.093, 0.106, 1.099, 0.077, 0.448, 0.429 + 0.087 * (j % 2), [yellow, paper, iron][j % 3]);
+    return;
+  }
+  if (bay === 3 || bay === 4) {
+    p.box(0.012, 0.052, 0.689, 0.976, 0.134, 1.412, iron);
+    p.rect(0.041, 0.752, 0.926, 1.292, paper, 0.192);
+    p.rect(0.048, 1.828, 0.91, 0.204, teal, 0.194);
+    for (let j = 0; j < 6; j++) {
+      const x = 0.074 + j * 0.147;
+      p.rect(x, 0.784, 0.011, 1.027, iron, 0.197);
+      for (let k = 0; k < 3; k++) {
+        const z = 0.839 + 0.331 * k;
+        p.rect(x, z, 0.148, 0.016, 0x53666d, 0.197);
+        if ((j + bay + k) % 4 !== 0)
+          p.rect(
+            x + 0.012,
+            z + 0.067,
+            0.113,
+            0.169,
+            [0x467899, yellow, 0xcc5544, teal][(j + bay + k) % 4],
+            0.202,
+          );
+      }
+    }
+    p.box(0, 0.062, 0.626, 1, 0.246, 0.081, silver);
+    return;
+  }
+  // Cantilevered worktop, paired screens, key tray and a clipped manifest.
+  for (const x of [0.093, 0.844]) p.box(x, 0.056, 0.251, 0.051, 0.568, 0.599, iron);
+  p.box(0.021, 0.051, 0.843, 0.958, 0.942, 0.113, 0xd8ab73);
+  for (const x of [0.108, 0.459]) {
+    p.box(x + 0.139, 0.166, 0.963, 0.039, 0.194, 0.289, iron);
+    p.box(x, 0.211, 1.164, 0.338, 0.079, 0.516, ink);
+    p.rect(x + 0.021, 1.202, 0.298, 0.432, 0x3d7581, 0.297);
+    p.rect(x + 0.024, 1.562, 0.289, 0.047, 0xb3dedc, 0.305);
+    for (let k = 0; k < 3; k++) p.rect(x + 0.05, 1.259 + k * 0.089, 0.078 + k * 0.045, 0.024, paper, 0.309);
+  }
+  p.box(0.308, 0.596, 0.964, 0.291, 0.204, 0.057, ink);
+  p.box(0.72, 0.473, 0.971, 0.184, 0.358, 0.036, paper);
+  p.box(0.735, 0.497, 1.01, 0.103, 0.066, 0.031, bay % 2 ? teal : yellow);
 }
 
 export function lining(g: Graphics, b: Building, c: Cell, a: number) {
@@ -135,6 +225,8 @@ export function lining(g: Graphics, b: Building, c: Cell, a: number) {
     p.box(0.004, 0.029, 0.022, 0.085, 0.137, 2.211, t.frame);
     p.box(0, 0.042, 0.042, 1, 0.168, 0.158, iron);
     if (id !== store && i % 2 === 0) p.box(0.003, 0.114, 0.124, 0.089, 0.124, 0.366, yellow);
+    if (id === hub && c.floor === 1 && floorIndex(b).at(c.floor, c.gx, c.gy)?.state === "intact")
+      dispatch(p, north, north ? i - (b.w - 8) : i - (b.d - 4));
   }
 }
 

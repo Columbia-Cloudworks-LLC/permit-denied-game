@@ -170,3 +170,25 @@ it.each(halls)("drops the fractured %s corner with its cell, keeping the adjacen
   expect(g.getLocalBounds().height).toBeGreaterThan(0);
   g.destroy();
 });
+
+it("retires the dispatch board with its own wall or floor without erasing the adjacent console", () => {
+  const b = make(hub, "DISPATCH", 7, 5),
+    g = new Graphics();
+  const board = b.grid[1][b.w - 5][b.d - 4],
+    desk = b.grid[1][b.w - 6][b.d - 4];
+  const paint = (cell: typeof board) => {
+    g.clear();
+    art.lining(g, b, cell, 1);
+    return g.context.instructions.length;
+  };
+  const full = paint(board),
+    neighbor = paint(desk);
+  expect(full).toBeGreaterThan(0);
+  expect(neighbor).toBeGreaterThan(0);
+  floorIndex(b).at(1, board.gx, board.gy)!.state = "gone";
+  expect(paint(board)).toBeLessThan(full);
+  board.state = "gone";
+  expect(paint(board)).toBe(0);
+  expect(paint(desk)).toEqual(neighbor);
+  g.destroy();
+});
