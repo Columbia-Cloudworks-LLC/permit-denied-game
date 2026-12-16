@@ -1,3 +1,4 @@
+import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
 import type { Building, RooftopFixture } from "../structure/types";
 import { rooftopPose } from "../structure/rooftop";
@@ -51,6 +52,7 @@ function profile(
 export function gearPose(b: Building, f: RooftopFixture) {
   const pose = rooftopPose(b, f),
     s = stationRoof(b, f.floor);
+  if (pose && !f.fallen && utilities?.has(b)) return { ...pose, z: pose.z + utilities.gearLift(b,f) };
   if (pose && !f.fallen && farms?.farm(b)) return { ...pose, z: pose.z + farms.gearLift(b, f) };
   if (!pose || !s || f.fallen > 0) return pose;
   const lift = f.state === "falling" ? 1 - f.fallT * f.fallT : 1;

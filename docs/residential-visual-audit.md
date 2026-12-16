@@ -65,7 +65,20 @@ The separate farmstead assembly connects the existing house, barn, equipment she
 
 ### Utilities and storage · `feature/utilities-storage`
 
-Distinguish repeated low sheds by their collectors, access platforms, doors and service yards. Expose the working equipment through a breach.
+Version 1.0.75 follows the equipment through the building. Read the silhouette from G, uncover one floor at a time and cut the near corner away. The garage remains the control.
+
+| Building | American reference | What survives a breach |
+| --- | --- | --- |
+| Elevated water tower | [Martinsville, Illinois, HAER drawing](https://tile.loc.gov/storage-services/master/pnp/habshaer/il/il1000/il1077/data/il1077data.pdf#page=30) | Four braced legs, access ladder, riser, perimeter walk and riveted bowl. Take one leg, then a second. The bowl tips with the simulated tank. |
+| Pump house | [Milwaukee River Flushing Tunnel Station](https://sah-archipedia.org/buildings/WI-01-MI152) | Arched glazing and a vented metal roof over pump and motor sets, valve wheels and a floor trench. |
+| Telephone exchange | [New York telephone building](https://www.nyc.gov/html/records/pdf/govpub/2504at%26t_exterior_7-31-06.pdf#page=4) | Paired lights and stepped piers around successive floors of switching frames. Trace rooftop aerials to their bearing sheets. |
+| Data hall | [Prineville, Oregon](https://engineering.fb.com/2011/04/14/core-infra/designing-a-very-efficient-data-center/) | Air intakes and fan banks over rows of rack cabinets and service aisles. The nearest bank can go while the next stays up. |
+| Public works and campus offices | [Cornelius, Oregon public works](https://www.seallp.com/work/civic/cornelius-public-works) | A public counter and dispatch desks under the stepped office. A lower glazed office changes its colors and entrance identity across the motel, plant, rental yard and data campus. |
+| Self-storage | [Middle America Steel construction details](https://middleamericasteel.com/storage-technical-info/) | Four roll-up bays per row, metal dividing walls and different stored loads. Compare the partition and door lines with the standing seams above. |
+
+**Review setup.** Use asset variant 0 and seed 65. For the cutaway breach, remove the nearest 12% of ground cells and advance 24 ticks. For the settled view, use 30% and 150 ticks, or one support for the tower. These structural studies omit loose rubble. The drive through the tower uses the active simulation. In sandbox, check township seeds 1 and 46, county seed 2 and suburb seed 1 at street and G scales.
+
+**Limits.** The new doors, cooling assemblies, handrails and other small parts share existing wall, panel, fixture or tank damage. Fine detail drops away in overview. Surface markings and wheel wear add no collision, salvage or payouts. Service yard spacing, campaign weights, floor support, debris design and the remaining catalog and map passes below are unchanged.
 
 `campus-office`, `data-hall`, `elevated-water-tower`, `public-works-office`, `pump-house`, `self-storage-row`, `telephone-exchange`.
 
