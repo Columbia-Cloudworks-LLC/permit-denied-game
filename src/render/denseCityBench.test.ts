@@ -1,5 +1,6 @@
 import "./installStoreys";
 import { has as office } from "./offices/style";
+import { has as skyline } from "./skyline/style";
 import { storeys } from "./storeys";
 import { describe, expect, it, vi } from "vitest";
 import { campaignLevelById } from "../game/campaign";
@@ -19,6 +20,9 @@ import {
 describe("dense-city render bench", () => {
   it("keeps downtown density and measures intact, demolition, and overview frames", { timeout: 120_000 }, () => {
     const town = createDenseCityTown();
+    const towers = town.buildings.filter(skyline);
+    expect(towers.length).toBeGreaterThan(1);
+    expect(towers.every(b => storeys(b)?.has(b))).toBe(true);
     const offices = town.buildings.filter(office);
     expect(offices.length).toBeGreaterThan(1);
     expect(offices.every(b => storeys(b)?.has(b))).toBe(true);

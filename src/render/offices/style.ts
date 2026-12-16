@@ -1,3 +1,4 @@
+import { style as tower } from "../skyline/style";
 import type { Building } from "../../structure/types";
 
 export const slab = "office-slab-eight",
@@ -28,7 +29,7 @@ const palette = new Map([
   [court, finish(0xcd9a6c, 0x6c463a, 0x437474, 0xdac296, 0x427460, 0x6d8172)],
 ]);
 export const has = (b: Building) => palette.has(b.archetypeId);
-export const finishOf = (b: Building) => palette.get(b.archetypeId)!;
+export const finishOf = (b: Building) => palette.get(b.archetypeId) ?? tower(b);
 
 // These six concrete cores have one rectangular run per storey. Reuse the
 // authored setbacks even after local damage has split the wall spans.
