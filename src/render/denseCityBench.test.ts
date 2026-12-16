@@ -77,4 +77,16 @@ describe("dense-city render bench", () => {
     // eslint-disable-next-line no-console
     console.log(formatDenseCityBench(samples));
   });
+  it("measures the two loft warehouses in the second downtown layout", { timeout: 120_000 }, () => {
+    const seed = 2, town = createDenseCityTown(seed);
+    const lofts = town.buildings.filter(b => b.archetypeId === "warehouse");
+    expect(lofts.length).toBeGreaterThanOrEqual(2);
+    expect(lofts.every(b => storeys(b)?.frame)).toBe(true);
+    const samples = measureDenseCityBench({ seed, warmup: 2, frames: 12 });
+    console.log(formatDenseCityBench(samples));
+    const overview = samples.find(s => s.id === "intact-overview-desktop")!;
+    expect(overview.commands).toBeGreaterThan(0);
+    expect(overview.commands).toBeLessThan(2600);
+    expect(overview.buildings).toBe(town.buildings.length);
+  });
 });

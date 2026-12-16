@@ -922,7 +922,8 @@ export class WorldRenderer {
   }
 
   private pushFacadeDetails({ frame, b, live, needsDetails, fadeBox }: BuildingVisit): void {
-    if (storeys(b) || utilities?.has(b) || farms?.farm(b)) return;
+    const suite = storeys(b);
+    if ((suite && !suite.retain) || utilities?.has(b) || farms?.farm(b)) return;
     const style = estate?.style(b);
     const porch = frame.view.walls && (style || needsDetails) && (style ? estate!.entry(b, frame.view.maxFloor, style) : civicEntry(b, frame.view.maxFloor));
     if (porch && (!live || this.cullBoxVisible(porch))) {
@@ -932,6 +933,7 @@ export class WorldRenderer {
         paintAlpha:alpha, run:g=>porch.draw(g,alpha)});
     }
     for (const detail of needsDetails ? b.facadeDetails : []) {
+      if (suite && !suite.retain?.(b, detail, frame.view.roofs)) continue;
       if (style && (detail.kind === "dormer" || detail.kind === "porch" || detail.kind === "signboard")) continue;
       if (porch && (detail.kind === "porch" || detail.kind === "entry-steps" || detail.kind === "signboard" && !b.brandId)) continue;
       if (detail.floor > frame.view.maxFloor) continue;
@@ -1084,7 +1086,7 @@ export class WorldRenderer {
     const { view } = frame;
     if (!view.roofs) {
       // In a roof-off section keep the mow and trusses above the ground-floor cut.
-      if (view.walls && view.maxFloor > 0 && farms?.frame(b))
+      if (view.walls && ((view.maxFloor > 0 && farms?.frame(b)) || (view.maxFloor >= b.floors && storeys(b)?.frame)))
         for (const roof of b.roofs) if (roof.state !== "gone") this.pushRoof(visit, roof);
       return;
     }
@@ -1145,7 +1147,7 @@ export class WorldRenderer {
       key: `building:${b.id}:gear:${fixture.id}`, paintAlpha: alpha,
       activity: !pose.riding && fixture.state === "mounted" ? { b, fixture, z: pose.z } : undefined,
       // Just past the front corner of the cell it stands on: over its deck, under that deck's near parapet.
-      depth: Math.max(utilities?.mountDepth(b, fixture) ?? -Infinity, depthKey(b.x + (last.gx + 1) * cs, b.y + (last.gy + 1) * cs, pose.z) + 6),
+      depth: Math.max(storeys(b)?.mountDepth?.(b, fixture) ?? utilities?.mountDepth(b, fixture) ?? -Infinity, depthKey(b.x + (last.gx + 1) * cs, b.y + (last.gy + 1) * cs, pose.z) + 6),
       cull: { x: box.x, y: box.y, w: box.w, d: box.d, z0: pose.z - .6, z1: top },
       run: (g) => drawRooftopFixture(g, b, fixture, alpha, needsDetails, snow),
     });
@@ -1161,16 +1163,18 @@ export class WorldRenderer {
     const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1);
     const snow = frame.town.groundCondition === "snow";
     const depth = roofCommandDepth(b, roof, moved);
+    const truss = !frame.view.roofs && storeys(b)?.frame;
     // Let the adjacent sheets finish before the ridge ventilator.
     const vent = frame.view.roofs && farms?.vent(b, roof, alpha, needsDetails, snow);
     if (vent) this.cmds.push({ depth: depth + 2 * b.cellSize * 1000, paintAlpha: alpha, run: vent,
       key: `building:${b.id}:vent:${roof.id}`, cull: { x: rx, y: ry, w: rw, d: rd, z0: rz0, z1: rz1 + 1.2 } });
     frame.visible++;
     this.cmds.push({
-      key: `building:${b.id}:roof:${roof.id}`, paintAlpha: alpha, ownPaint: true,
+      key: `building:${b.id}:${truss ? "truss" : "roof"}:${roof.id}`, paintAlpha: alpha, ownPaint: true,
       depth,
       cull: { x: rx, y: ry, w: rw, d: rd, z0: rz0, z1: rz1 },
       run: frame.view.roofs ? g => drawRoofBay(g, b, roof, alpha, snow, needsDetails)
+        : truss ? g => truss(g, b, roof, alpha, needsDetails)
         : g => farms!.panel(g, b, roof, alpha, snow, needsDetails, true),
     });
   }

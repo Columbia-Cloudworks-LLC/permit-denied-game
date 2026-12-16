@@ -185,9 +185,37 @@ The simulation can hold long slab edges after a corner opens. During final failu
 
 ### Large-span buildings · `feature/large-span-interiors`
 
-The broad bays still leave large uninterrupted floor plates after a breach. Prioritize trusses, rack shadows, loading thresholds and broken partitions.
+Version 1.0.79 covers the seven buildings below. Start with the change from a long, low cross-dock to three brick loft floors. The roof, loading edge and contents should each identify the building even when the other two are missing.
 
-`cold-storage-depot`, `freight-transfer-depot`, `furniture-showroom`, `logistics-hub`, `recycling-shed`, `steel-warehouse`, `warehouse`.
+#### Plans and photographs
+
+These references informed the proportions and arrangement of the new procedural artwork. The game keeps its existing footprints and collision volumes.
+
+| Building | Study | Adaptation |
+| --- | --- | --- |
+| `cold-storage-depot` | [Cold Creek, San Antonio, floor plan](https://coldcreeklp.com/wp-content/uploads/2022/03/Cold-Creek-Solutions-San-Antonio.pdf#page=5) | The continuous dock and adjoining cold rooms suggested the insulated loading line, blue thresholds and parallel runs of glazed cases. Reserve the original chiller and condenser sites before laying out the pipe runs. |
+| `freight-transfer-depot` | [Air Commerce, Vandalia, cross-dock plan](https://www.icpllc.com/wp-content/uploads/2014/05/Air-Commerce-cross-dock-Brochure.pdf#page=2) | Keep the narrow transfer floor open between the receiving shutters and the four road doors. Put the rollers, parcel groups and guards on the two existing machine bodies. |
+| `furniture-showroom` | [San Francisco Planning, storefront survey, Leeds Shoes photograph](https://default.sfplanning.org/Preservation/nbh_comm_building_hrs/hp_NCD_Storefronts_HCS.pdf#page=98) | Turn the canopy and low display plinth around the glazed corner. Use the strip of reflected light above the merchandise to separate it from the transom. Group the four room displays on a timber floor. Mucho Torque uses a tire display and workshop stock on the same plan. |
+| `logistics-hub` | [Frampton, Anderson terminal and office](https://www.frampton.construction/uploads/pdfs/Frampton-LTL-Brochure-Reduced.pdf#page=9) and [Louisville dock interior](https://www.frampton.construction/uploads/pdfs/Frampton-LTL-Brochure-Reduced.pdf#page=18) | Break the rhythm of the six loading bays with the raised glazed office. Follow the long lines of shelving, deck lights and joist shoes back from dispatch. |
+| `recycling-shed` | [Sunset Park, tipping floor and processing sections](https://www.selldorf.com/wp-content/uploads/2015/04/3_14-Architectural-Record.pdf#page=4) and [Selldorf site photographs](https://www.selldorf.com/projects/sunset-park-material-recovery-facility) | Use the high light, exposed end bracing and separation of tipped and sorted material to distinguish the feed hoppers, roller beds, strapped bales and storage. |
+| `steel-warehouse` | [Library of Congress, HAER HI-79-A, Kahului Cannery storage photographs](https://www.loc.gov/resource/hhh.hi0854.photos/?st=gallery) | Carry a glazed monitor over the workshop, with small exhausts behind it. Red web members line up across the section above the press and metal racks. |
+| `warehouse` | [New York City Landmarks Preservation Commission, Eberhard Faber historic district photograph](https://s-media.nyc.gov/agencies/lpc/lp/2264.pdf#page=22) | Light piers, multi-light industrial sash, inset brick panels and sill bands make it possible to count the floors through a partial breach. A raised flue and green roof light mark the stock loft. |
+
+#### Attachments and failure
+
+- The renderer reads the actual loading cells, shutter spans and sign mounts, including resized legacy lots. Each door panel carries its own part of the seal, bumper, leveler and visor. Brick loses courses, a metal skin folds back and a damaged shutter leaves a twisted rail. Display reflections disappear with the pane. Ground stripes and tire wear stay on the apron.
+- Each sheet carries one length of web, its purlins, roof skin and local additions. The roof plane comes from the clipped vertices. Its pitch, sag and fall transform apply to the attachments. A missing bearing loses its shoe. A wide sign requires all of its original mounts. Gear paints after the supporting sheet even where the depth of a long case moves that sheet forward.
+- The cases, racks, rollers, sorting machines, partitions, desks and room displays use their original movable fixtures and supports. Losing the last supporting tile removes the contact shadow as well. No new collision, salvage, generation, progression or replay state. No independent stress calculation for the web members.
+- The simulation can still hold a sheet or a long fixture at one end. Wide floor remnants can look too thin, and tipped sheets flatten as they land. The largest hall looks shallow beside the scale of its roof. Follow these cases in the structural integrity and destruction readability pass. Preserve the work on density, environmental detail, map edges and final polish below.
+
+#### Repeat the comparison
+
+Use 1.0.78 at `5c7d403` as the baseline. Match variant 0, seed 65, clear summer midday, camera position and zoom. Lift the roof skin to inspect the frame. Lift the near walls for the ten floor views. Compare the first opening, deeper cut, advanced failure and settled debris in order. The close studies add a lighter initial hit. The alternate low camera compresses ground depth equally on both sides for inspection only. Staged stills clear temporary particles. Six physical drives keep the driver, particles and identical timed inputs.
+
+- Check `contractor-yard` around the freight terminal and `factory-works` around the steel workshop. The parking garage, sawtooth factory, compact twelve-storey office and Needle Office supply 71 unchanged control views.
+- Check Brick, the steel demo, all five home village stages, Township 27, 52, 56 and 61, Borough 1 and 4, and Downtown 2. Include golden hour, winter snow and the overcast lamp study. Check Kahului, Milwaukee, Las Vegas, Los Angeles, Omaha, Duluth, Pittsburgh and St. John's at street scale and in G. The western lots in Borough and Township show the existing edge condition.
+- The 22 map and progression selections contain 57 occurrences across four types. Repeated lots count once per stage. Cold storage, logistics and recycling have zero ordinary zone weights and were inspected in the test yard. The Duluth county alias and the second stage-five profile reproduced their originals and are omitted from the 307 pairs.
+- Run the usual Downtown 19 benchmark and the second Downtown layout at seed 2, with two loft warehouses. Inspect the 160 roof sections in the logistics yard separately. Keep the initial game and individual bundle limits intact.
 
 ### Site layouts · `feature/site-frontages`
 
