@@ -1,3 +1,4 @@
+import { farms } from "./farms/registry";
 import type { Relief } from "../world/elevation";
 import { drawRidgePanel } from "./ridgeSite";
 import { Graphics } from "pixi.js";
@@ -51,6 +52,7 @@ function samePaint(a: Prop, b: Prop): boolean {
 export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer", field?: Relief): void {
   if (p.ridgePanel) return drawRidgePanel(g, p, field);
   if (p.drawSiteProp) return p.drawSiteProp(g, p);
+  if (farms?.equipment(g, p, season)) return;
   if (p.crown) return drawResidentialTree(g, p, season);
   const def = getAsset(p.assetId);
   if (def.family === "residential" && drawResidential(g, p, season)) return;

@@ -1,3 +1,4 @@
+import { farms } from "./farms/registry";
 import { drawYardRubble } from "./yardBreakDraw";
 import { daylight, illuminate } from "./lighting";
 import type { Graphics } from "pixi.js";
@@ -197,6 +198,7 @@ function part(g: Graphics, r: Rubble, along: number, across: number, turn: numbe
 export function drawDebris(g: Graphics, r: Rubble): void {
   const rng = new Rng(r.seed);
   const h = Math.max(0.05, r.thickness);
+  if (r.skin !== "default" && farms?.wreck(g, r)) return;
   if (r.skin === 'porcelain' || r.skin === 'drum') {
     const p = worldToScreen(r.x, r.y, r.elev + h);
     const w = Math.max(4, r.w * 14);

@@ -229,27 +229,8 @@ export function panel(
     );
     const steel = id === shed || id === glass || id === dairy;
     const wood = steel ? iron : 0x895834;
-    // Timbers stay with their own hinged sheet, including the open centre of the hay mow.
+    // Only the truss follows the roof sheet. The hayloft has its own joists.
     if (framing) {
-      if (id === barn && (c <= 3 || a >= 5)) {
-        face(
-          shade(oak, 0.93 + 0.1 * mill),
-          at(a, v0, 0.04),
-          at(c, v0, 0.04),
-          at(c, v1, 0.04),
-          at(a, v1, 0.04),
-        );
-        beam(at(a, v1, 0.04), at(c, v1, 0.04), 0.18, 0x643c21);
-        for (let l = 0; l < 4; l++)
-          beam(at(a, v0 + l * 0.25, 0.045), at(c, v0 + l * 0.25, 0.045), 0.023, 0x764425);
-        if ((a >= 1 && c <= 3) || (a >= 5 && c <= 7)) {
-          const p = new DetailPen(g, (x, t, out = 0) => at(a + (c - a) * x, v0 + out, t), alpha, 1);
-          if (v0 % 3 !== 0) {
-            p.box(0.045, 0.07, 0.05, 0.91, 0.86, 0.53, shade(straw, 0.85 + mill * 0.2));
-            for (const x of [0.21, 0.71]) p.box(x, 0.055, 0.05, 0.04, 0.89, 0.54, 0x966330);
-          }
-        }
-      }
       if (v0 % 2 === 0 || v1 === length || moving || cut) {
         const v = cut ? v1 - 0.04 : v0 + 0.09;
         beam(at(a, v, 0.045), at(c, v, 0.045), 0.12, wood);

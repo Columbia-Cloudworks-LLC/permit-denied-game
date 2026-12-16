@@ -40,7 +40,7 @@ const VENDOR_CHUNKS: [string, string[]][] = [
   // Dozer, road vehicles, traffic and rail cars: split from `town` to keep that chunk under its limit.
   ["vehicles", ["/src/vehicle/"]],
   // Pure paint tables shared by the town renderer and gameplay artwork.
-  ["finishes", ["/src/render/palette.ts", "/src/render/civicStyle.ts"]],
+  ["finishes", ["/src/render/palette.ts", "/src/render/civicStyle.ts", "/src/render/lighting.ts"]],
 ];
 
 const testShared = {

@@ -487,7 +487,11 @@ export function stepInteriors(
     if (drop > 0 && drop < 1) continue;
     const roofImpact = building.roofs.some(r => r.floor >= fixture.floor && r.state === "gone" && roofCoverage(r).some(c => fixture.support.some(s => s.gx === c.gx && s.gy === c.gy)));
     const floorImpact = fixture.support.some(s => floorIndex(building).at(fixture.floor + 1, s.gx, s.gy)?.state === 'gone');
-    if (fixtureSupported(building, fixture) && !roofImpact && !floorImpact) continue;
+    // A standing hay gallery shields the stall underneath from peeled sheets.
+    const underDeck = building.loft && fixture.support.filter(s=>s.gx<3 || s.gx>=5);
+    const lostDeck = underDeck?.some(s=>building.loft!.some(t=>t.gy===s.gy && Math.abs(t.gx-s.gx)<=1 && t.state==="gone"));
+    if (fixtureSupported(building, fixture) && !floorImpact && !lostDeck &&
+      (!roofImpact || underDeck?.length === fixture.support.length)) continue;
     const out = breakFixture(building, fixture, particles, events, 0.2, 0.4);
     cash += out.cash;
     frags.push(...out.frags);

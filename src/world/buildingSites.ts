@@ -80,6 +80,16 @@ export function instantiateBuildingSite(site: BuildingSite, x: number, y: number
     const definition = definitions.find(a => a.id === member.building)!;
     return createBuildingFromDefinition(definition, `${site.label} / ${member.id}`, x + member.x, y + member.y);
   });
+  // Small garden plots reuse field contact, but never count toward field
+  // payouts or county objectives. Keep their state on the placed barn.
+  if (site.id === "farmstead") {
+    const barn = buildings.find(b => b.archetypeId === "gable-barn");
+    if (barn) barn.gardens = [[2,10,14,10],[37,22,18,30],[2,31,28,11],[9,15,58,32],[18,30.36,22,16]].map(([u,v,cols,rows], i) => ({
+      kind: "field", id: "garden" + i, x: x + u, y: y + v, w: cols * .48, d: rows * .48,
+      heading: 0, cell: .48, cols, rows, state: i < 3 ? "mature" : "tilled", seed: i, crop: i === 1 ? "corn" : "soy",
+      churn: new Uint8Array(cols * rows), value: 0,
+    }));
+  }
   const props = site.equipment.map(member => spawnAssetDefinition(assets.find(a => a.id === member.asset)!, x + member.x, y + member.y));
   return { buildings, props };
 }

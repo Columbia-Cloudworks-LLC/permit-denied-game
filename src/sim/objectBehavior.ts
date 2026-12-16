@@ -17,6 +17,8 @@ export function hitObject(object: DamageableObject, def: AssetDef, amount: numbe
 }
 
 const keepsakes: Record<string, DebrisSkin | undefined> = {
+  "hay-bale-round": "reel", "hay-bale-square": "hay", "farm-implement": "harrow", "grain-bin": "tin",
+  "windpump": "vanes", "water-trough": "basin", "stock-tank": "basin", "solar-panel": "pv",
   'interior-toilet': 'porcelain', 'interior-sofa': 'cushion', 'interior-diner-booth': 'cushion',
   'interior-bed': 'mattress', 'interior-fridge': 'icebox', 'interior-display-fridge': 'icebox',
   'interior-filing-cabinet': 'drawer', 'interior-office-desk': 'drawer', 'interior-washer-dryer': 'drum',
