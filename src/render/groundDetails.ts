@@ -1,4 +1,4 @@
-import { mixed } from "./mixed/registry";
+import { approaches } from "./storeys";
 import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
@@ -61,7 +61,7 @@ export class GroundDetails {
           drawTerrainFeatures(fixed, [feature], condition, town.look);
         }
       }
-      if (view.terrain) mixed?.grounds(this.root, town, condition === "snow");
+      if (view.terrain) approaches(this.root, town, condition === "snow");
       if (view.terrain) utilities?.grounds(this.root, town, condition === "snow");
       if (view.terrain) this.gardens = farms?.grounds(this.root, town, condition === "snow");
       if (view.terrain && estate) estate.grounds(this.root,town,condition === "snow");

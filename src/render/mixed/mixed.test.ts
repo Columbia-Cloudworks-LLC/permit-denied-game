@@ -15,7 +15,7 @@ import { interiorCmds } from "../interiorDraw";
 import * as art from "./art";
 import { flight } from "./elevations";
 import { style } from "./style";
-import "./install";
+import "../installStoreys";
 
 const blocks = [
   "bakery-walkup",

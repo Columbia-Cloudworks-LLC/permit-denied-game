@@ -1,0 +1,15 @@
+import type { Building } from "../structure/types";
+import type { Town } from "../world/town";
+import type { Container } from "pixi.js";
+
+type Suite = typeof import("./mixed/art");
+let suites: readonly Suite[] = [];
+export function registerStoreys(...art: Suite[]) {
+  suites = art;
+}
+export function storeys(b: Building) {
+  for (const art of suites) if (art.has(b)) return art;
+}
+export function approaches(root: Container, t: Town, snow: boolean) {
+  for (const art of suites) art.grounds(root, t, snow);
+}

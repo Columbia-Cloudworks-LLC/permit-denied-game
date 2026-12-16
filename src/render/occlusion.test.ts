@@ -8,6 +8,7 @@ import {
   WALL_OCCLUDE_NEAR,
   buildingHidesDozer,
   skylineHidesDozer,
+  skylineBlocksDriver,
   pieceHidesDozer,
   wallCellOcclusionFade,
   wallSpanFadeRuns,
@@ -154,6 +155,23 @@ it("finds the tower across a second street only along the projected line of sigh
   expect(skylineHidesDozer(dozer(1, 18), tower)).toBe(false);
   expect(skylineHidesDozer({ ...driver, elev: tower.floors * FLOOR_Z }, tower)).toBe(false);
   expect(skylineHidesDozer(driver, ranchAt(28, 28))).toBe(false);
+});
+
+it("keeps the office visible when only the blade enters its front corner", () => {
+  const b = createBuildingFromArchetype("office-slab-eight", "SLAB", 28, 28);
+  const east = b.x + b.w * b.cellSize, south = b.y + b.d * b.cellSize;
+  expect(skylineHidesDozer(dozer(east - .4, south - .4), b)).toBe(true);
+  expect(skylineBlocksDriver(dozer(east + 1, south + 1, -Math.PI * .75), b)).toBe(false);
+  expect(skylineBlocksDriver(dozer(east + 1, south - 3, Math.PI), b)).toBe(false);
+  expect(skylineBlocksDriver(dozer(east - 3, south + 1), b)).toBe(false);
+  expect(skylineBlocksDriver(dozer(b.x - 3, b.y - 3), b)).toBe(true);
+});
+
+it("still detects the blade passing behind the corner of a tower", () => {
+  const b = createBuildingFromArchetype("twin-office-building", "OFFICES", 28, 28);
+  const d = dozer(b.x + b.w * b.cellSize - 1, b.y - 2, Math.PI);
+  expect(skylineHidesDozer(d, b)).toBe(false);
+  expect(skylineBlocksDriver(d, b)).toBe(true);
 });
 
 it("cuts a local corridor through upper stories while retaining the driving surface", () => {

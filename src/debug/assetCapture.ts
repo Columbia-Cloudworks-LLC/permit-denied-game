@@ -1,4 +1,4 @@
-import "../render/mixed/install";
+import "../render/installStoreys";
 import "../render/utilities/install";
 import "../render/farms/install";
 import '../render/estate/install';

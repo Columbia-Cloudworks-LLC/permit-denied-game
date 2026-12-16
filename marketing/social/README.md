@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Office blocks | [The last bay](offices/core.mp4) | [Glass and core collapse](offices/core-gameplay.mp4) |
 | Mixed-use frontages | [Two corners down](mixed-use/block.mp4) | [Brewpub and corner shop](mixed-use/block-gameplay.mp4) |
 | Utilities and storage | [Water tower collapse](utilities/tower.mp4) | [Two legs down](utilities/tower-gameplay.mp4) |
 | Farm equipment | [Harvest run](farms/harvest.mp4) | [Implement impact and falling hay](farms/harvest-gameplay.mp4) |

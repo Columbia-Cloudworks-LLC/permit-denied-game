@@ -1,4 +1,4 @@
-import { mixed } from "./mixed/registry";
+import { storeys } from "./storeys";
 import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
@@ -72,7 +72,7 @@ import { bridgePieces, canopyBayCommand, canopyBays, ferryWaterCommands, floodCo
 import { MOONLIGHT, moonlightLit, monumentSeat, monumentSweep } from '../structure/monument';
 import { siloCommands } from './silos';
 import { clearNhoodOverlay, drawNhoodOverlay } from "./nhoodOverlay";
-import { buildingHidesDozer, skylineHidesDozer, cutawayFade, objectOcclusionFade, pieceHidesDozer, VisibilityFades, wallSpanFadeRuns } from "./occlusion";
+import { buildingHidesDozer, skylineBlocksDriver, cutawayFade, objectOcclusionFade, pieceHidesDozer, VisibilityFades, wallSpanFadeRuns } from "./occlusion";
 import {
   buildingAnimating,
   buildingIsLive,
@@ -704,9 +704,7 @@ export class WorldRenderer {
           b.floors < 3 || b.fullyDown || b.coreCollapse?.phase === 'falling') continue;
       const d = frame.dozer;
       const local = { x:d.x, y:d.y, heading:d.heading, elev: (d.elev ?? 0) - b.elev };
-      const blocked = skylineHidesDozer(local, b) || skylineHidesDozer({
-        ...local, x: d.x + Math.cos(d.heading)*2, y: d.y + Math.sin(d.heading)*2,
-      }, b);
+      const blocked = skylineBlocksDriver(local, b);
       if (blocked) frame.occluded = true;
       // Inside the footprint the per-piece cutaway owns visibility. A
       // second tower fade here would erase the floor and surviving supports.
@@ -730,7 +728,7 @@ export class WorldRenderer {
     const bw = b.w * b.cellSize;
     const bd = b.d * b.cellSize;
     // Rooftop plant stands above the parapet: keep it inside the building's cull box.
-    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : mixed?.has(b) ? 4.4 : farms?.farm(b) ? 8 : b.placeRoof || estate?.style(b) ? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b)));
+    const z1 = b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : storeys(b) ? 4.4 : farms?.farm(b) ? 8 : b.placeRoof || estate?.style(b) ? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b)));
     // A toppling statue lies its whole height beyond the plinth; a rolling one travels its reach.
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
@@ -846,7 +844,7 @@ export class WorldRenderer {
     this.pushCoreSupports(visit);
     this.pushFacadeDetails(visit);
     // Split long facades only when interior slabs can cover them in painter order.
-    const walls = wallPaintSpans(b, visit.needsInterior || mixed?.has(b));
+    const walls = wallPaintSpans(b, visit.needsInterior || !!storeys(b));
     this.pushDeckSlabs(visit);
     this.pushDeckTiles(visit);
     if (view.walls && !b.canopy && !b.openDecks) for (const span of walls) this.pushWallSpan(visit, span);
@@ -923,7 +921,7 @@ export class WorldRenderer {
   }
 
   private pushFacadeDetails({ frame, b, live, needsDetails, fadeBox }: BuildingVisit): void {
-    if (mixed?.has(b) || utilities?.has(b) || farms?.farm(b)) return;
+    if (storeys(b) || utilities?.has(b) || farms?.farm(b)) return;
     const style = estate?.style(b);
     const porch = frame.view.walls && (style || needsDetails) && (style ? estate!.entry(b, frame.view.maxFloor, style) : civicEntry(b, frame.view.maxFloor));
     if (porch && (!live || this.cullBoxVisible(porch))) {
@@ -1013,7 +1011,7 @@ export class WorldRenderer {
     // Cached split facades need the same face-plane depth as live runs.
     // The midpoint of the original merged wall can lie behind the furniture.
     const runs = live ? wallSpanFadeRuns(b, span, dozer) : [{ span, fade: 1 }];
-    const faceDepth = !live && (elevation(b) || civic(b) || estate?.style(b) || mixed?.has(b) || utilities?.has(b) || farms?.farm(b)) ? wallPlaneDepth(b, span) : undefined;
+    const faceDepth = !live && (elevation(b) || civic(b) || estate?.style(b) || storeys(b) || utilities?.has(b) || farms?.farm(b)) ? wallPlaneDepth(b, span) : undefined;
     for (const run of runs) {
       const s = run.span;
       const box = wallSpanBox(b, s, wallZ, wallTop);
@@ -1057,7 +1055,8 @@ export class WorldRenderer {
       cmd.fixedDetail = true;
     }
     this.pushShown(frame, interiors);
-    if (mixed?.has(b)) this.pushShown(frame, mixed.sections(b, view, fadeBox, reveal));
+    const art = storeys(b);
+    if (art) this.pushShown(frame, art.sections(b, view, fadeBox, reveal));
   }
 
   private pushFallingCells({ frame, b }: BuildingVisit): void {
@@ -1092,7 +1091,7 @@ export class WorldRenderer {
       const plan = flatRoofDecks(b);
       for (const deck of plan.decks) if (deck.floor <= view.maxFloor) this.pushDeck(visit, deck);
       for (const roof of plan.loose) if (roof.floor <= view.maxFloor) this.pushRoof(visit, roof);
-      if (!mixed?.has(b) && !utilities?.has(b) && !farms?.farm(b) && !estate?.style(b) && (b.features.chimney || (!b.roofForm && b.archetypeId === "side-by-side-duplex")) && lod !== "overview") this.pushChimney(visit);
+      if (!storeys(b) && !utilities?.has(b) && !farms?.farm(b) && !estate?.style(b) && (b.features.chimney || (!b.roofForm && b.archetypeId === "side-by-side-duplex")) && lod !== "overview") this.pushChimney(visit);
     }
     // Gear still dropping through the floors stays drawn after the last roof panel has gone.
     if (view.gear) for (const fixture of b.rooftop) if (fixture.floor <= view.maxFloor) this.pushRooftopFixture(visit, fixture);
@@ -1155,7 +1154,7 @@ export class WorldRenderer {
     const moved = displacedRoofVerts(roof);
     const xs = moved.map(v => v.x), ys = moved.map(v => v.y), zs = moved.map(v => v.z);
     const rx = Math.min(...xs), ry = Math.min(...ys), rw = Math.max(...xs) - rx, rd = Math.max(...ys) - ry;
-    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (mixed?.has(b) ? 4.4 : utilities?.has(b) ? 3 : farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
+    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (storeys(b) ? 4.4 : utilities?.has(b) ? 3 : farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
     frame.total++;
     if (live && !this.visibleBox(rx, ry, rw, rd, rz0, rz1)) return;
     const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1);
