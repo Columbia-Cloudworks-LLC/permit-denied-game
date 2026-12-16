@@ -1,3 +1,4 @@
+import { farms } from "./farms/registry";
 import { interiorFloorCoverage } from "../structure/interior";
 import type { Graphics } from "pixi.js";
 import type { DebugView } from "../debug/view";
@@ -129,7 +130,7 @@ export function drawStructureShade(g: Graphics, b: Building, view: DebugView, de
     cast(g, orientedRect(p.x, p.y, 0, d.x1 - d.x0, d.y1 - d.y0));
   }
   for (const r of plan.loose) if (r.floor <= view.maxFloor && r.state !== "gone") {
-    cast(g, displacedRoofVerts(r).map(v => project(v.x, v.y, v.z)), r.material === "glass" ? .36 : 1);
+    cast(g, (farms?.shadow(b,r) ?? displacedRoofVerts(r)).map(v => project(v.x, v.y, v.z)), r.material === "glass" ? .36 : 1);
   }
   if (view.gear) for (const f of b.rooftop) {
     if (f.floor > view.maxFloor || f.state !== "mounted" || !rooftopVisibleAt(f.kind, detail)) continue;

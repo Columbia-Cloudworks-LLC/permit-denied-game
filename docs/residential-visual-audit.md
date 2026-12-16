@@ -6,7 +6,7 @@ This pass covers 111 ordinary building packages, 14 site assemblies, 94 separate
 
 ## Proposed branches
 
-The first two groups share the public entrance, roof and room renderers in the 1.0.70 civic branch. Check both groups on the civic block and school grounds. The 1.0.71 response branch covers the seven stations. The estate branch covers the five buildings and their grounds in 1.0.72. Next are farms, utilities and mixed use. Establish office and tower construction before tackling the regional skyline. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
+The first two groups share the public entrance, roof and room renderers in the 1.0.70 civic branch. Check both groups on the civic block and school grounds. The 1.0.71 response branch covers the seven stations. The estate branch covers the five buildings and their grounds in 1.0.72. Version 1.0.73 covers the working farms and the farmstead. Next are utilities and mixed use. Establish office and tower construction before tackling the regional skyline. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
 
 ### Civic halls · `feature/civic-halls`
 
@@ -44,7 +44,22 @@ These are original designs. Existing capitol substitutions, including the granit
 
 ### Working farms · `feature/working-farms`
 
-Show framed lofts, stalls, clear spans, roof ventilation, glazed ribs and feed routes. Replace broad empty gables and uniform metal sheds.
+Version 1.0.73 gives the ten buildings separate roof sections, openings and equipment. These are original interpretations of American working buildings. In the asset yard, hide the roof to see the rafters or upper stockroom. Limit the view to the ground floor for the floor plan. On the barn, compare the rear cupola and hay storage before and after breaking the front corner. On the grain elevator, check the two independent bin bases and the common chute mount.
+
+| Reference | Design choices | Generated Sandbox example |
+| --- | --- | --- |
+| [Puhlman Farm, South Dakota, Wisconsin dairy barn](https://npgallery.nps.gov/GetAsset/941f1330-8d71-4c01-8565-03de23cd64bb/#page=10) | Gambrel section, projecting hay hood, vertical boards, centre aisle and timber haylofts | [Washington County 1](https://permitdenied.app/?mode=sandbox&region=US-WA&county=1&season=summer&weather=clear) |
+| [Penn State stable ventilation](https://extension.psu.edu/horse-stable-ventilation) and [stall fronts](https://extension.psu.edu/horse-stall-design) | Four split doors, open upper grilles, troughs, bedding, ventilated ridge | [Iowa County 1](https://permitdenied.app/?mode=sandbox&region=US-IA&county=1&season=summer&weather=clear) |
+| [North Carolina milkhouse](https://www.nps.gov/places/milkhouse.htm) | Separate lower cold room, processing vats and pipes, floor drain and bottling line | [California County 1](https://permitdenied.app/?mode=sandbox&region=US-CA&county=1&season=summer&weather=clear) |
+| [Northeast agricultural post framing](https://blog.uvm.edu/cwcallah/files/2019/04/NRAES-Pole-and-Post-Buildings-Design-and-Construction-Handbook-NRAES-1.pdf#page=5) | Two broad equipment doors, clear-span trusses, roof lights and machines on the original breakable bases | Iowa County 1 |
+| [North Dakota grain elevators](https://www.history.nd.gov/pdf/ND-Studies-Project-Fall-2012.pdf#page=9) | Cooperative headhouse, wall-mounted elevator legs and service walk, metal bin stiffeners and flanged spouts. The smaller feed merchant has a sheltered counter frontage, loading platform and upstairs sack racks. | [Nebraska County 1](https://permitdenied.app/?mode=sandbox&region=US-NE&county=1&season=summer&weather=clear) |
+| [NC State greenhouse guidance](https://content.ces.ncsu.edu/extension-gardener-handbook/appendix-e-season-extenders-and-greenhouses) | Side louvers, ribbed panes, raised ridge and growing benches. The garden shop pairs a glazed bay with an opaque sales bay and shaded displays. | Washington County 1 and [Suburb seed 2](https://permitdenied.app/?mode=sandbox&level=suburb&seed=2&season=summer&weather=clear) |
+| [Pacific Northwest apple handling](https://ageconsearch.umn.edu/record/309961/files/mrr49.pdf) | Daylit grading shed, roller beds, bins, loading platform and stacked fruit crates | Washington County 1 |
+| [Mississippi State broiler houses](https://accessibility.extension.msstate.edu/publications/prepare-broiler-houses-for-summer-weather) | Inlet pads, exhaust fan bank, low partitions, feeder pans and lengthwise feed routes | [County seed 108](https://permitdenied.app/?mode=sandbox&level=county&seed=108&season=summer&weather=clear) |
+
+The separate farmstead assembly connects the existing house, barn, equipment shed and machinery with turning lanes, garden rows, an orchard and a windbreak. Individual generated farm lots get worn approaches and planting where space permits. Paths and crop marks are surface paint. The additional canopy uses the crushable forest layer. It awards no cash and does not create obstacles. The existing fields, trees, vehicles and props keep their own behaviour.
+
+**Limits and follow-up.** The barn mow is tied to roof panels above a single simulated storey. It does not add a second collision floor. Machinery, bins and doors break with the original fixtures, staves and cells. The extra pieces share those owners and the existing rubble shapes. G retains the silhouettes and drops fine seams and hardware. The yard site remains widely spaced. Detached implements and bales, regional planting, frontage circulation and unsupported slabs still need the separate passes below. The matched yard review uses variant 0, seed 65 and the nearest 30% of ground wall cells with 150 settling ticks. County views are intact examples at street and G scale.
 
 `dairy-building`, `farm-equipment-shed`, `feed-store`, `gable-barn`, `garden-center-shop`, `grain-elevator`, `greenhouse`, `orchard-packing-shed`, `poultry-house`, `stable-block`.
 

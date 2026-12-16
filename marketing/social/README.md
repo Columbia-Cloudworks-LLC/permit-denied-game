@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Working farms | [Hayloft collapse](farms/hayloft.mp4) | [Gambrel barn breach](farms/hayloft-gameplay.mp4) |
 | Governor's estate | [Georgia mansion demolition](estate/mansion.mp4) | [Governor's mansion](estate/mansion-gameplay.mp4) |
 | Response buildings | [Command post demolition](response/command-post.mp4) | [Incident command post](response/command-post-gameplay.mp4) |
 | Civic | [Community hall demolition](civic/community-hall.mp4) | [Portico and roof collapse](civic/community-hall-gameplay.mp4) |

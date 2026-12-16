@@ -1,3 +1,4 @@
+import { farms } from "./farms/registry";
 import type { Graphics } from 'pixi.js';
 import { FLOOR_Z } from '../game/constants';
 import type { DebugView } from '../debug/view';
@@ -30,7 +31,10 @@ function pushSilo(commands:Cmd[],b:Building,s:Silo,view:DebugView):void {
     if(view.roofs && height===p.height)addPoly(parts,[point(a,height),point(c,height),{x:p.x+height*s.dx*p.tilt,y:p.y+height*s.dy*p.tilt,z:height+.55*(1-s.progress)}],shade(0xbec8bd,.8+.15*Math.cos(a)));
   }
   parts.sort((a,c)=>a.depth-c.depth);
-  if(parts.length)commands.push({depth:Math.max(...parts.map(c=>c.depth)),run:g=>{for(const c of parts)c.run(g);}});
+  if(parts.length)commands.push({depth:Math.max(...parts.map(c=>c.depth)),run:g=>{
+    for(const c of parts)c.run(g);
+    if (view.walls && view.details) farms?.bin(g,b,s,p,height,view.roofs);
+  }});
   if(view.details && s.phase==='standing')pushFeedChute(commands,b,s,p,view.maxFloor);
 }
 
@@ -51,5 +55,5 @@ function pushFeedChute(commands:Cmd[],b:Building,s:Silo,p:SiloPose,maxFloor:numb
   const a={x:b.x+(feed.gx+.5)*b.cellSize,y:b.y+(feed.gy+.5)*b.cellSize,z:(feed.floor+1)*FLOOR_Z};
   const c={x:p.x,y:p.y,z:p.height+.45};
   commands.push({depth:Math.max(depthKey(a.x,a.y,a.z),depthKey(p.x+p.radius,p.y+p.radius,p.height))+.5,
-    run:g=>drawWorldPoly(g,[{...a,y:a.y-.1},{...c,y:c.y-.1},{...c,y:c.y+.1},{...a,y:a.y+.1}],0x647c73)});
+    run:g=>farms?.spout(g,b,a,c) || drawWorldPoly(g,[{...a,y:a.y-.1},{...c,y:c.y-.1},{...c,y:c.y+.1},{...a,y:a.y+.1}],0x647c73)});
 }
