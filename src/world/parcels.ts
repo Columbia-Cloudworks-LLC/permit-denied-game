@@ -16,7 +16,7 @@ import {
   type RoadSegment,
 } from "./roads";
 import type { SurfaceGrid } from "./terrain";
-import { lotEnvelopeRejected, roadCostAt, sampleSegmentCenterline } from "./terrain";
+import { intersectsWater, lotEnvelopeRejected, roadCostAt, sampleSegmentCenterline } from "./terrain";
 import { drivewayStyle } from "./drivewayStyle";
 
 export const PARCEL = {
@@ -794,11 +794,38 @@ export function attachDriveway(
   lot: Lot,
   building: Building,
   others: readonly Lot[],
+  grid?: SurfaceGrid,
 ): { corridor: { x: number; y: number }[]; reject?: NhoodReject } | null {
   const seg = b.segments.find((s) => s.id === lot.frontage.segmentId);
   if (!seg) return { corridor: [], reject: { kind: "driveway", reason: "missing-frontage", points: lot.boundary } };
   const t = clamp((lot.frontage.t0 + lot.frontage.t1) * 0.5, lot.frontage.t0 + 0.04, lot.frontage.t1 - 0.04);
   const curb = samplePolyline(seg.points, t);
+  const bw = building.w * building.cellSize;
+  const bd = building.d * building.cellSize;
+  const towardStreetX = -Math.cos(lot.heading);
+  const towardStreetY = -Math.sin(lot.heading);
+  const arrivalX = building.x + bw * 0.5 + towardStreetX * (Math.abs(towardStreetX) > 0.5 ? bw * 0.5 + 0.55 : 0.2);
+  const arrivalY = building.y + bd * 0.5 + towardStreetY * (Math.abs(towardStreetY) > 0.5 ? bd * 0.5 + 0.55 : 0.2);
+  const style = drivewayStyle(lot.identity);
+  // Preview both snaps without mutating IDs, accesses or neighboring
+  // frontage intervals. Reject before committing any graph changes.
+  const start = b.splitEndpoint(seg, t) ?? b.snapNode(curb.x, curb.y, curb.elev, seg.layer) ?? curb;
+  const end = b.snapNode(arrivalX, arrivalY, curb.elev, seg.layer) ?? { x: arrivalX, y: arrivalY };
+  const corridor = corridorPoly(start.x, start.y, end.x, end.y, style.width);
+  if (Math.hypot(start.x - end.x, start.y - end.y) < .35) {
+    return { corridor, reject: { kind: "driveway", reason: "short", points: corridor } };
+  }
+  if (grid?.geography) {
+    const margin = corridorPoly(start.x, start.y, end.x, end.y, style.width + 2 * style.shoulder);
+    if (intersectsWater(grid, aabbOfPoints(margin))) {
+      return { corridor, reject: { kind: "driveway", reason: "water", points: margin } };
+    }
+  }
+  for (const o of others) {
+    if (o.id !== lot.id && convexOverlap(corridor, o.boundary)) {
+      return { corridor, reject: { kind: "driveway", reason: "cross-lot", points: corridor } };
+    }
+  }
   const split = b.splitSegment(seg, t);
   const join = split.node;
   if (split.oldId && split.first && split.second && split.cut !== undefined) {
@@ -815,21 +842,7 @@ export function attachDriveway(
     lot.frontage.t0 = clamp(hit.t - 0.08, 0, 1);
     lot.frontage.t1 = clamp(hit.t + 0.08, 0, 1);
   }
-  const bw = building.w * building.cellSize;
-  const bd = building.d * building.cellSize;
-  const towardStreetX = -Math.cos(lot.heading);
-  const towardStreetY = -Math.sin(lot.heading);
-  const arrivalX = building.x + bw * 0.5 + towardStreetX * (Math.abs(towardStreetX) > 0.5 ? bw * 0.5 + 0.55 : 0.2);
-  const arrivalY = building.y + bd * 0.5 + towardStreetY * (Math.abs(towardStreetY) > 0.5 ? bd * 0.5 + 0.55 : 0.2);
   const arrival = b.node(arrivalX, arrivalY, curb.elev, undefined, seg.layer);
-  const style = drivewayStyle(lot.identity);
-  const corridor = corridorPoly(join.x, join.y, arrival.x, arrival.y, style.width);
-  for (const o of others) {
-    if (o.id === lot.id) continue;
-    if (convexOverlap(corridor, o.boundary)) {
-      return { corridor, reject: { kind: "driveway", reason: "cross-lot", points: corridor } };
-    }
-  }
   const drive = b.segment(join, arrival, linePoints(pt(join), pt(arrival), 1.2), {
     roadClass: "driveway",
     width: style.width,

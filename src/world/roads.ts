@@ -534,7 +534,7 @@ function clearanceIssues(network: RoadNetwork, s: RoadSegment, issues: RoadIssue
   }
 }
 
-const maxGrade = (roadClass: RoadClass): number =>
+export const maxGrade = (roadClass: RoadClass): number =>
   roadClass === "highway" || roadClass === "arterial" ? 0.08 : roadClass === "ramp" ? 0.18 : 0.14;
 
 function segmentIssues(network: RoadNetwork, s: RoadSegment, nodeIds: ReadonlySet<string>, issues: RoadIssue[]): void {
@@ -550,7 +550,24 @@ function segmentIssues(network: RoadNetwork, s: RoadSegment, nodeIds: ReadonlySe
   for (let i = 0; i < s.points.length - 1; i++) {
     path += len(s.points[i + 1]!.x - s.points[i]!.x, s.points[i + 1]!.y - s.points[i]!.y);
   }
-  const grade = path > 0.2 ? rise / path : 0;
+  let grade = path > 0.2 ? rise / path : 0;
+  // A dip between two level endpoints still matters. Sample the final
+  // contact surface along every ground span, including short split roads.
+  if (network.grade && !s.layer) {
+    for (let i = 1; i < s.points.length; i++) {
+      const a = s.points[i-1]!, b = s.points[i]!;
+      const distance = len(b.x - a.x, b.y - a.y);
+      if (distance < 1e-5) continue;
+      const steps = Math.ceil(distance * 4);
+      let z = heightAt(network.grade, a.x, a.y);
+      for (let k = 1; k <= steps; k++) {
+        const t = k / steps;
+        const next = heightAt(network.grade, lerp(a.x,b.x,t), lerp(a.y,b.y,t));
+        grade = Math.max(grade, Math.abs(next - z) * steps / distance);
+        z = next;
+      }
+    }
+  }
   if (grade > maxGrade(s.roadClass)) issues.push({ code: "grade", detail: `${s.id} grade ${grade.toFixed(3)}` });
 }
 
@@ -1318,13 +1335,18 @@ export class RoadBuilder {
   readonly lanes: Lane[] = [];
   readonly accesses: RoadAccess[] = [];
 
-  node(x: number, y: number, elev = 0, id?: string, layer?: number): RoadNode {
-    const existing = this.nodes.find((n) => {
+  /** Same snap as node(), without allocating an ID or averaging elevations. */
+  snapNode(x: number, y: number, elev: number, layer?: number) {
+    return this.nodes.find((n) => {
       if (len(n.x - x, n.y - y) >= 0.35) return false;
       if (Math.abs(n.elev - elev) > 0.45) return false;
       if (layer === undefined) return true;
       return nodeTouchesLayer(this, n, layer);
     });
+  }
+
+  node(x: number, y: number, elev = 0, id?: string, layer?: number): RoadNode {
+    const existing = this.snapNode(x, y, elev, layer);
     if (existing) {
       existing.elev = (existing.elev + elev) * 0.5;
       return existing;
@@ -1569,13 +1591,17 @@ export class RoadBuilder {
     return this.node(x, y, elev, undefined, layer);
   }
 
+  splitEndpoint(seg: RoadSegment, t: number) {
+    return t <= .04 ? this.nodeById(seg.startId) : t >= .96 ? this.nodeById(seg.endId) : undefined;
+  }
+
   splitSegment(seg: RoadSegment, t: number): { node: RoadNode; oldId?: string; first?: RoadSegment; second?: RoadSegment; cut?: number } {
     const u = clamp(t, 0, 1);
     const start = this.nodeById(seg.startId);
     const end = this.nodeById(seg.endId);
     if (!start || !end) return { node: this.node(seg.points[0]!.x, seg.points[0]!.y, seg.points[0]!.elev) };
-    if (u <= 0.04) return { node: start };
-    if (u >= 0.96) return { node: end };
+    const endpoint = this.splitEndpoint(seg, u);
+    if (endpoint) return { node: endpoint };
     const split = splitPolyline(seg.points, u);
     const mid = this.node(split.mid.x, split.mid.y, split.mid.elev, undefined, seg.layer);
     if (mid.id === start.id || mid.id === end.id) return { node: mid };

@@ -3,7 +3,7 @@ import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
 import { Container, Graphics } from "pixi.js";
-import { footways, pedestrianCrossings, retainingWalls, serviceTrack } from "./earthworks";
+import { crossingEdges, footways, pedestrianCrossings, retainingWalls, serviceTrack } from "./earthworks";
 import { breakableRoad } from "../sim/roadBridge";
 import type { RoadMeshQuad } from "../world/roads";
 import type { FieldFeature } from "../world/terrainFeatures";
@@ -80,6 +80,7 @@ export class GroundDetails {
         }
       }
       if (view.roads && town.streetPaint) town.streetPaint(this.root.addChild(new Graphics()), town);
+      if (view.roads && town.surface?.geography) crossingEdges(this.root.addChild(new Graphics()), town);
     }
     const closures = town.network.interchange?.drive.closures;
     if (view.roads && town.deckShadows && closures !== this.closures) {

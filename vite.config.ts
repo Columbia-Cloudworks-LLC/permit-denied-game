@@ -39,6 +39,8 @@ const VENDOR_CHUNKS: [string, string[]][] = [
   ["buildings", ["/src/world/data/"]],
   // Dozer, road vehicles, traffic and rail cars: split from `town` to keep that chunk under its limit.
   ["vehicles", ["/src/vehicle/"]],
+  // Vertex sampling, drainage and pad fitting are shared by terrain planning, contact and rendering.
+  ["relief", ["/src/world/elevation.ts", "/src/world/geography.ts", "/src/world/terracing.ts"]],
   // Pure paint tables shared by the town renderer and gameplay artwork.
   ["finishes", ["/src/render/palette.ts", "/src/render/civicStyle.ts", "/src/render/lighting.ts"]],
 ];
@@ -120,6 +122,7 @@ export default defineConfig({
   },
   build: {
     minify: "terser",
+    terserOptions: { compress: { passes: 2 } },
     target: "es2022",
     // Pixi (~579 kB) and authored building JSON (~624 kB) are the documented
     // oversized-chunk exceptions; other application splits stay smaller.

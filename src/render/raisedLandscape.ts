@@ -42,7 +42,7 @@ function texturePatch(f: Relief, tile: LandscapeRect, frame: RenderFrame, base: 
   const left = (tile.x - f.ox) * scale - 1, top = (tile.y - f.oy) * scale - 1;
   const rect = { x: tile.x - 1 / scale, y: tile.y - 1 / scale, w: width / scale, d: height / scale };
   const sun = daylight(), snow = condition === "snow";
-  const coast = frame.town.biome.id === "subtropical-coast" && !f.dry && !snow;
+  const coast = !surface.geography && frame.town.biome.id === "subtropical-coast" && !f.dry && !snow;
   const strand = new Float32Array(surface.cols);
   if (coast) {
     for (let i = 0; i < surface.cols; i++) {
@@ -157,7 +157,7 @@ export function paintRelief(layer: Container, frame: RenderFrame, f: Relief) {
   // In a built-up district the hardscape is drawn over this texture.
   // Limit the per-pixel slope and material samples behind it. Keep the
   // original lattice and full detail on exposed rock and open countryside.
-  const density = town.authoredRelief && !f.stone && town.buildings.length >= 40 ? 5 : 7;
+  const density = (surface.geography || town.authoredRelief) && !f.stone && town.buildings.length >= 40 ? 5 : 7;
   const scale = Math.min(density, Math.floor(2048 / Math.max(surface.cols, surface.rows)));
   let materials = landscapeMaterials(surface, condition, town.look, tone, town.ground);
   type Tile = Relief["tiles"][number];

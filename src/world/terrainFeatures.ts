@@ -17,7 +17,7 @@ import {
   isPrimaryField,
 } from "./fields";
 import { derivedRoadBoxes, pointOnRoad, type RoadNetwork } from "./roads";
-import { neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
+import { intersectsWater, neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
 import { aridLandscape, climateForBiome, type Bedrock, type ClimateEnvelope } from "./climate";
 import { aridLandUse, islandOrchardTree, landformIssues, mesaTierAt, placeLandforms, plantOrchard } from "./landforms";
 
@@ -794,6 +794,7 @@ function edgeTree(ctx: FeatureContext, features: TerrainFeature[], assetId: stri
   const px = x - def.footprint.w * 0.5;
   const py = y - def.footprint.d * 0.5;
   if (px < ctx.minX || py < ctx.minY || px + def.footprint.w > ctx.maxX || py + def.footprint.d > ctx.maxY) return false;
+  if (ctx.surface?.geography && intersectsWater(ctx.surface, { ...def.footprint, x: px, y: py })) return false;
   if (blocked(ctx, features, px, py, def.footprint.w, def.footprint.d, 0.8, true)) return false;
   if (ctx.props.some((p) => aabbOverlap(px, py, def.footprint.w, def.footprint.d, p.x, p.y, p.w, p.d))) return false;
   ctx.props.push(spawnAsset(assetId, px, py, a + rng.range(-0.2, 0.2), rng.int(0, def.variants - 1)));
@@ -953,11 +954,12 @@ function surfaceCellOverlaps(grid: SurfaceGrid, ix: number, iy: number, network:
   if (!label) return;
   const x = grid.ox + (ix + 0.5) * grid.cell;
   const y = grid.oy + (iy + 0.5) * grid.cell;
-  if (pointOnRoad(network, x, y)) report.add(`${label} overlaps a road`);
+  const crossing = id === SURFACE_ID.water && grid.geography?.roads === network;
+  if (!crossing && pointOnRoad(network, x, y)) report.add(`${label} overlaps a road`);
   for (const building of buildings) {
     if (pointInBox(x, y, buildingBox(building, 0))) report.add(`${label} overlaps ${building.name}`);
   }
-  if (id === SURFACE_ID.water) return;
+  if (id === SURFACE_ID.water && !grid.geography) return;
   for (const lot of lots) {
     if (pointInBox(x, y, lot)) report.add(`${label} overlaps lot ${lot.id}`);
   }

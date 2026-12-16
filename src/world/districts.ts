@@ -50,7 +50,7 @@ export function generateDistrictLayout(
   weatherDetail: WeatherDetail = "on",
 ): Omit<Town, "vehicles" | "pile" | "rubble" | "marks" | "roadCar" | "visualRevision" | "collapsedSites" | "siteRevision"> {
   const season: SeasonId = environment?.season ?? "summer";
-  const rural = campaign ? generateCampaignLayout(campaign, seed, { ...environment, season }) : generateRuralLayout(id, seed, topology, undefined, { season, climate: environment?.climate });
+  const rural = campaign ? generateCampaignLayout(campaign, seed, { ...environment, season }) : generateRuralLayout(id, seed, topology, undefined, { ...environment, season });
   const climate = environment?.climate ?? climateForBiome(rural.biome);
   return {
     buildings: rural.buildings,
@@ -265,7 +265,8 @@ function streetIssues(town: Town, issues: DistrictIssue[]): void {
 
   const net = validateRoadNetwork(town.network);
   for (const issue of net.issues) {
-    if (issue.code === "grade" || issue.code === "clearance") continue;
+    // Authored deck transitions retain their own clearance and grade policy.
+    if (!town.surface.geography && (issue.code === "grade" || issue.code === "clearance")) continue;
     issues.push({ code: issue.code, detail: issue.detail });
   }
 

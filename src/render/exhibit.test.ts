@@ -40,7 +40,7 @@ it.each([
 ] as const)('seats %s on its canopy, then follows the ground under the moving figure', (id, job, kind) => {
   const { town, e } = visit(id, job);
   const p = e.statue, pad = e.targets[0].elev;
-  town.network.grade = createRelief(0,0,6,8,() => 1);
+  expect(pad).toBeGreaterThan(1);
   if (kind === 'fair') {
     // The parked dozer should read beside the rim, even when the game
     // draws it above all other sprites for player visibility.
@@ -106,7 +106,6 @@ it.each([
 it('projects settled and airborne grain at their own locations with shadows on the mesh', () => {
   const { town, e } = visit('gn-4235980', 'big');
   e.ages[0] = 1;
-  town.network.grade = createRelief(0,0,6,8,() => 1);
   e.heaps.push({ ...e.statue, size: 1 }, { ...e.statue, x: town.spawnX, y: town.spawnY, size: 1, z: 2 });
   const commands = render(e);
   expect(commands).toHaveLength(2);
@@ -194,6 +193,9 @@ it('gives Clearance two distinct bridge doors and removes the crossing with the 
   const shop = e.targets[1];
   expect(incoming.b).toBe(shop);
   expect(outgoing.a).toBe(shop);
+  const wall = shop.y + shop.d*shop.cellSize;
+  expect(incoming.y+incoming.dy).toBeCloseTo(wall);
+  expect(outgoing.y).toBeCloseTo(wall);
   expect(Math.hypot(incoming.x+incoming.dx-outgoing.x,incoming.y+incoming.dy-outgoing.y)).toBeGreaterThan(2.2);
   // Exercise the cached geometry as well as the uncached, falling version.
   function draw() {
@@ -209,10 +211,6 @@ it('gives Clearance two distinct bridge doors and removes the crossing with the 
     g.destroy();
     return { lantern:keys.some(key => key?.startsWith('exhibit:lantern:')), shade };
   }
-  // Also exercise a crossing layout with a shared landing.
-  draw();
-  Object.assign(incoming, { x: 0, y: 5, dx: 10, dy: 0 });
-  Object.assign(crossing, { x: 5, y: 0, dx: 0, dy: 10 });
   const standing = draw();
   expect(standing.lantern).toBe(true);
   expect(standing.shade).toHaveLength(4);

@@ -410,14 +410,14 @@ function staticVehicleHash(town: Town): SpatialHash<VehicleBox> {
         if (box) insertFixed(hash, box, n + i, replacing);
         if (replacing) vehicleStats.staticUpdates++;
     }
-    if (!replacing) for (const box of landformSolids(town.features)) insertFixed(hash, box, n + props.length, false);
+    if (!replacing) for (const box of landformSolids(town.features, town.network.grade)) insertFixed(hash, box, n + props.length, false);
     return hash;
 }
 /**
  * Mesas, buttes and outcrops as static solids: one box per run of rock cells along a row, so
  * vehicles see a cliff ahead, stop against it and slide along it like any wall.
  */
-export function landformSolids(features: Town['features']): VehicleBox[] {
+export function landformSolids(features: Town['features'], field?: Town['network']['grade']): VehicleBox[] {
     const boxes: VehicleBox[] = [];
     for (const f of features) {
         if (f.kind !== 'mesa')
@@ -430,7 +430,16 @@ export function landformSolids(features: Town['features']): VehicleBox[] {
                     run = c;
                 if (rock || run < 0)
                     continue;
-                boxes.push({ x: f.x + (run + c) / 2, y: f.y + r + .5, w: c - run, d: 1, z: 0, h: Math.max(2, f.tierHeight), heading: 0 });
+                // Include both edges of each draped rock strip. A zero-based
+                // collision box lets elevated vehicles pass through the cliff.
+                let low = Infinity, high = -Infinity;
+                for (let k = run; k <= c; k++) for (let j = r; j <= r + 1; j++) {
+                    const z = field ? heightAt(field, f.x + k, f.y + j) : 0;
+                    low = Math.min(low, z);
+                    high = Math.max(high, z);
+                }
+                boxes.push({ x: f.x + (run + c) / 2, y: f.y + r + .5, w: c - run, d: 1,
+                    z: low, h: high - low + Math.max(2, f.tierHeight), heading: 0 });
                 run = -1;
             }
         }

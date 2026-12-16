@@ -31,3 +31,7 @@ The analyzer prints each initial chunk and its uncompressed size. Designer, priv
 Mobile startup on a production build: `npm run preview`, then `MOBILE_TEST_URL=http://127.0.0.1:4173 npm run test:mobile`. The script skips the Vite-source HUD fixture when `/src/render/hud.ts` is not served as a module.
 
 `.gitattributes` forces LF so Windows checkouts do not turn building JSON into CRLF and push `buildings-*.js` over the per-chunk budget.
+
+## Terrain code
+
+The relief chunk contains elevation, the survey and the lattice operations that fit roads and shared building pads. The layout packer also compresses frequent room identifiers and coordinate runs. Its build-time packing pass skips previous tokens, and the content suite checks lossless decoding. The initial yard layout lives in `yardLayout.ts`. The interactive tools in `testYard.ts` and geography panel remain lazy. The production minifier performs two compression passes. Both existing byte limits still apply.

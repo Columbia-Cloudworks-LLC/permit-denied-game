@@ -1,4 +1,3 @@
-import { projectPointToPolyline } from './roads';
 import { distToSegment } from '../game/math';
 import type { ShadowLayer } from '../render/shadowLayer';
 import type { Graphics } from 'pixi.js';
@@ -10,6 +9,10 @@ import type { Dozer } from '../vehicle/dozer';
 import { stepExhibit } from '../sim/exhibit';
 import { drawExhibit } from '../render/exhibit';
 import { archetypeById } from './archetypes';
+import { restoreSurface } from './geography';
+import { gradeSurvey } from './grading';
+import { SURFACE_ID } from './terrain';
+import { projectPointToPolyline } from './roads';
 import type { Town } from './town';
 
 const locations = {
@@ -22,8 +25,8 @@ type Tenant = [lot: string, title: string, sign: string, refit?: string];
 // A temporary lease, applied only to a fresh specialty instance. All roads,
 // jurisdiction assets, the regular job and the atlas photograph stay original.
 const leases: Record<Kind, Tenant[]> = {
-  grain: [['lot10', 'The Great Grain Avalanche', 'CORN RESERVE']],
-  cow: [['lot10', 'Gladys • World’s Largest Fiberglass Cow', 'WORLD RECORD MILK', 'service-station-canopy']],
+  grain: [['', 'The Great Grain Avalanche', 'CORN RESERVE']],
+  cow: [['', 'Gladys • World’s Largest Fiberglass Cow', 'WORLD RECORD MILK', 'service-station-canopy']],
   mall: [
     ['lot0', 'Dead Mall • Anchor Store', 'MALL CLOSED'],
     ['lot3', 'Permanent Clearance', 'CLEARANCE', 'laundromat'],
@@ -46,6 +49,7 @@ const leases: Record<Kind, Tenant[]> = {
 
 export type Emit = (x: number, y: number, radius: number, depth: number, run: (g: Graphics) => void,
   key?: string, offsetX?: number, offsetY?: number) => void;
+/** z is clearance above the contact surface, including during flight. */
 export interface Heap {
   x: number; y: number; vx: number; vy: number; z: number; vz: number; size: number;
 }
@@ -107,15 +111,17 @@ function refit(town: Town, b: Building, id: string, name: string) {
   const lot = town.lots.find(l => l.id === b.lotId)!;
   const spec = archetypeById(id);
   const w = spec.w * b.cellSize, d = spec.d * b.cellSize;
-  if (!lot || w > lot.w - .5 || d > lot.d - .5) return b;
+  if (!lot || w > lot.buildable.w || d > lot.buildable.d) return b;
+  const pad = lot.buildable;
   // A trussed center spine carries the oversized attraction. A pass down
   // the middle can sever its base, unlike a four-corner fuel canopy.
   const frame = spec.canopy ? {...spec, canopy: {columns: [
     {x:1,y:1},{x:6,y:1},{x:1,y:5},{x:6,y:5},
     {x:0,y:3},{x:3,y:3},{x:4,y:3},{x:7,y:3},
   ]}} : spec;
-  const replacement = createBuildingFromDefinition(frame, name, lot.x + (lot.w-w)/2, lot.y + (lot.d-d)/2);
+  const replacement = createBuildingFromDefinition(frame, name, pad.x + (pad.w-w)/2, pad.y + (pad.d-d)/2);
   replacement.lotId = lot.id;
+  replacement.campaignLandmark = b.campaignLandmark;
   replacement.elev = b.elev;
   replacement.facadeDetails = replacement.facadeDetails.filter(d => d.kind !== 'rooftop-sign');
   town.buildings[town.buildings.indexOf(b)] = replacement;
@@ -128,7 +134,11 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
   const kind = locations[destinationId as keyof typeof locations];
   if (!kind || job === 'standard' || town.exhibit || (kind === 'office' && job !== 'finale')) return;
   const tenants = leases[kind];
-  const hosts = tenants.map(([id]) => town.buildings.find(b => b.lotId === id && !b.commandHq));
+  // Parcel indices change as rivers displace lots. A single attraction
+  // needs a real approach from its own frontage, clear of the command post.
+  const single = kind === 'cow' || kind === 'grain';
+  const hosts = single ? [town.buildings.find(b => b.campaignLandmark && !b.commandHq)]
+    : tenants.map(([id]) => town.buildings.find(b => b.lotId === id && !b.commandHq));
   if (hosts.some(b => !b)) return;
   const targets = tenants.map(([, name,, id], i) => {
     const host = hosts[i]!;
@@ -140,6 +150,11 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
     b.visualRevision++;
     return b;
   });
+  const f = town.surface.geography?.relief;
+  if (f && targets.some((b, i) => b !== hosts[i])) {
+    restoreSurface(f, i => town.surface.surface[i] === SURFACE_ID.water);
+    gradeSurvey(town, f);
+  }
   const c = center(targets[0]);
   if (kind === 'fair') {
     // The original approach looks straight through the wheel. Stay on the
@@ -147,6 +162,16 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
     const road = town.network.segments.find(s => projectPointToPolyline(s.points,town.spawnX,town.spawnY).dist < .01);
     if (road) {
       const p = projectPointToPolyline(road.points,c.x,c.y);
+      town.spawnX = p.x;
+      town.spawnY = p.y;
+    }
+  } else if (single || kind === 'mall') {
+    const lot = town.lots.find(l => l.id === targets[0].lotId);
+    const drive = town.network.segments.find(s => s.id === lot?.drivewayId);
+    if (drive) {
+      const curb = drive.points[0];
+      const street = town.network.segments.find(s => s.id === lot?.frontage.segmentId);
+      const p = street ? projectPointToPolyline(street.points, c.x, c.y) : curb;
       town.spawnX = p.x;
       town.spawnY = p.y;
     }

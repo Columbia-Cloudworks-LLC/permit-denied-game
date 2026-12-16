@@ -1,5 +1,7 @@
 # The Third Dimension
 
+See [Geography before development](geography.md) for the procedural survey and its relationship to these authored studies.
+
 The elevation studies are playable Sandbox links. Run `npm run dev` and open [Mount Lee](http://localhost:5173/?mode=sandbox&terrain=hollywood&seed=43179&weather=clear&season=summer&daylight=late-afternoon&traffic=normal). Replace the value of `terrain` in the address to change sites. Production accepts the same query. A normal atlas dispatch continues to use the county plan and its existing rules. No account, service or terrain download is required.
 
 | Site | Query | Field exercise |

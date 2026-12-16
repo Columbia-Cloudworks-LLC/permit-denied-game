@@ -46,25 +46,25 @@ describe("established communities", () => {
   });
 
   it("limits study controls to a debug sandbox and a requested address", () => {
-    const query = "?community=historic&maintenance=renovating&lot=lot19&household=angler";
+    const query = "?community=historic&maintenance=renovating&lot=lot1&household=angler";
     expect(propertyStudy(query + "&debug=1")).toBeUndefined();
     const study = propertyStudy(query + "&mode=sandbox&debug=1");
-    expect(study).toMatchObject({ lot: "lot19", interest: "angler", maintenance: "renovating", community: "historic" });
+    expect(study).toMatchObject({ lot: "lot1", interest: "angler", maintenance: "renovating", community: "historic" });
     const t = build("US-WI", 4, study);
     for (const l of t.lots.filter(l => l.household)) {
       const h = l.household!;
       expect(h.community).toBe("historic");
-      expect(h.maintenance).toBe(l.id === "lot19" ? "renovating" : propertyHistory("historic", h.seed, h.interest).maintenance);
+      expect(h.maintenance).toBe(l.id === "lot1" ? "renovating" : propertyHistory("historic", h.seed, h.interest).maintenance);
     }
   });
 
   it.each([["model-town", "model-town"], ["duck-club", "yard-pool"], ["legal-shed", "garden-shed"]] as const)(
     "can stage a %s beside an intact house with zero extra salvage", (discovery, id) => {
-      const t = build("US-WI", 3, { lot: "lot15", discovery });
-      const item = t.props.find(p => p.lotId === "lot15" && p.assetId === id);
+      const t = build("US-WI", 3, { lot: "lot10", discovery });
+      const item = t.props.find(p => p.lotId === "lot10" && p.assetId === id);
       expect(item?.residential).toBe(true);
       if (id === "yard-pool") expect(item?.variant).toBe(3);
-      expect(t.lots.find(l => l.id === "lot15")!.household?.discovery).toBe(discovery);
+      expect(t.lots.find(l => l.id === "lot10")!.household?.discovery).toBe(discovery);
     });
 
   it.each([["US-MT", "lot18"], ["US-NY", "lot8"]])("keeps the gate attached on a clipped side in %s", (state, id) => {

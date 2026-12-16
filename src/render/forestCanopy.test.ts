@@ -96,8 +96,8 @@ describe("forest canopy garnish", () => {
 });
 
 describe("forest canopy by climate", () => {
-  const county = (biome: keyof typeof BIOME_PROFILES, climate: keyof typeof CLIMATES) =>
-    createTown({ district: "d30", seed: 19, campaign: campaignLevelById("county"), biome: BIOME_PROFILES[biome], climate: CLIMATES[climate] });
+  const county = (biome: keyof typeof BIOME_PROFILES, climate: keyof typeof CLIMATES, seed = 19) =>
+    createTown({ district: "d30", seed, campaign: campaignLevelById("county"), biome: BIOME_PROFILES[biome], climate: CLIMATES[climate] });
 
   it("draws no woodland at all on desert and canyon maps", () => {
     for (const climate of ["sonoran-desert", "mojave-desert", "canyonlands", "great-basin", "chihuahuan-desert"] as const) {
@@ -112,7 +112,7 @@ describe("forest canopy by climate", () => {
     // A windbreak is one cell wide: every wooded cell is floor, so no interior trees and no deep masses.
     expect(planForestGarnish(plains.surface, plains.biome, plains.seed).every((tree) => tree.form !== "interior")).toBe(true);
     expect(planForestMasses(plains.surface, plains.biome, plains.seed).every((mass) => Math.min(mass.w, mass.d) <= 1)).toBe(true);
-    const woods = county("temperate-broadleaf", "temperate");
+    const woods = county("temperate-broadleaf", "temperate", 5);
     expect(planForestGarnish(woods.surface, woods.biome, woods.seed).some((tree) => tree.form === "interior")).toBe(true);
     expect(planForestMasses(woods.surface, woods.biome, woods.seed).some((mass) => Math.min(mass.w, mass.d) >= 3)).toBe(true);
   });

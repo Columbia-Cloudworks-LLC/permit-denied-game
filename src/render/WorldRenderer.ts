@@ -611,7 +611,7 @@ export class WorldRenderer {
     if (replaced || garnishKey !== this.garnishKey) {
       this.shadows.clear();
       this.garnish = planForestGarnish(frame.surface, town.biome, town.seed, town.look);
-      if (town.network.grade && !town.authoredRelief && town.biome.id === "mixed-woodland") this.garnish.push(...standOfPines(town, town.network.grade));
+      if (town.network.grade && !town.surface.geography && !town.authoredRelief && town.biome.id === "mixed-woodland") this.garnish.push(...standOfPines(town, town.network.grade));
       this.forestMasses = planForestMasses(frame.surface, town.biome, town.seed);
       estate?.clearGarden(town, this.garnish, this.forestMasses);
       this.garnishKey = garnishKey;
@@ -1288,7 +1288,7 @@ export class WorldRenderer {
     // Flat canopy slabs cut through folded slopes. Keep the edge and a
     // sparse, deterministic subset of crowns on their individual footings.
     estate?.borders(frame, tree => this.pushGarnishTree(frame, tree));
-    const slope = frame.town.network.grade?.stone;
+    const slope = frame.town.surface.geography || frame.town.network.grade?.stone;
     if (frame.hideDressing && !slope) for (const mass of this.forestMasses) this.pushForestMass(frame, mass);
     for (const tree of this.garnish) {
       if (frame.hideDressing && tree.form !== "edge" && !(slope && tree.form === "interior" && tree.seed % 4 === 0)) continue;
@@ -1310,7 +1310,8 @@ export class WorldRenderer {
     let alpha = 1;
     for (const slice of this.mesaSlices) {
       frame.total++;
-      if (!this.visibleBox(slice.x, slice.y, slice.w, slice.d, 0, slice.top)) continue;
+      const relief = town.network.grade;
+      if (!this.visibleBox(slice.x, slice.y, slice.w, slice.d, 0, slice.top + (relief?.high ?? 0))) continue;
       frame.visible++;
       const { feature } = slice;
       if (faded !== feature) {
@@ -1325,7 +1326,11 @@ export class WorldRenderer {
         key: `mesa:${slice.key}`,
         version: `${snow}:${detail}:${sliceAlpha}`,
         depth: depthKey(slice.depthX, slice.depthY, slice.top * 0.5),
-        run: (g) => drawMesaSlice(g, slice, snow, detail, sliceAlpha),
+        run: (g) => {
+          const paint = () => drawMesaSlice(g, slice, snow, detail, sliceAlpha);
+          if (relief) onGround(relief, paint);
+          else paint();
+        },
       });
     }
   }

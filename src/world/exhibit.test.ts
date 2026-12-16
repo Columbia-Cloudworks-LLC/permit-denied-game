@@ -11,6 +11,7 @@ import { biomeById } from './biomes';
 import { climateById } from './climate';
 import { countyAt, countyEnvironment } from './counties';
 import { destinationById } from './destinations';
+import { validateTown } from './districts';
 import { installExhibit } from './exhibit';
 import { applyProfile } from './placeProfiles';
 import { regionalPlacement } from './regionalCatalog';
@@ -34,10 +35,13 @@ it.each(visits)('keeps %s intact in Standard and puts %s within a powered pass',
     season: 'summer', weather: 'clear', biome: biomeById(env.biomeId), climate: climateById(env.climateId),
   });
   const original = town.buildings.slice();
+  expect(validateTown(town).issues).toEqual([]);
   installExhibit(town, id, 'standard');
   expect(town.exhibit).toBeUndefined();
   expect(town.buildings).toEqual(original);
   installExhibit(town, id, job);
+  expect(town.buildings.filter(b => b.campaignLandmark)).toHaveLength(1);
+  expect(validateTown(town).issues).toEqual([]);
   const e = town.exhibit!;
   expect(e.kind).toBe(kind);
   expect(e.targets).toHaveLength(count);
