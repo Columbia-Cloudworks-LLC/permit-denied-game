@@ -1,5 +1,7 @@
 import { Graphics } from 'pixi.js';
 import { expect, it, vi } from 'vitest';
+import { distToSegment } from '../game/math';
+import { AXLE } from './fairWheel';
 import { FLOOR_Z } from '../game/constants';
 import { biomeById } from '../world/biomes';
 import { climateById } from '../world/climate';
@@ -39,14 +41,48 @@ it.each([
   const { town, e } = visit(id, job);
   const p = e.statue, pad = e.targets[0].elev;
   expect(pad).toBeGreaterThan(1);
+  if (kind === 'fair') {
+    // The parked dozer should read beside the rim, even when the game
+    // draws it above all other sprites for player visibility.
+    const spawn = worldToScreen(town.spawnX,town.spawnY);
+    expect(Math.abs(spawn.x-worldToScreen(p.x,p.y).x)).toBeGreaterThan(155);
+  }
+  if (kind === 'fair') {
+    function positions() {
+      const cars = new Map<string,number[]>();
+      e.draw((_x,_y,_r,_d,_paint,key,x,y) => {
+        if (key?.startsWith('exhibit:fair:car:')) cars.set(key,[x!,y!]);
+      });
+      return cars;
+    }
+    const first = positions();
+    expect(first.size).toBe(12);
+    e.time = 1.5;
+    const later = positions();
+    expect(later).not.toEqual(first);
+    expect([...later.keys()]).toEqual([...first.keys()]);
+    // At the same height and no added spin, breaking the axle cannot
+    // teleport any car to a different point on the rim.
+    e.ages[0] = 0;
+    p.z = FLOOR_Z + pad - heightAt(town.network.grade!,p.x,p.y);
+    expect(positions()).toEqual(later);
+    e.ages[0] = -1;
+    p.z = 0;
+  }
   function check(base: number, standing: boolean) {
+    const keys: string[] = [];
+    const shaded: string[] = [];
+    e.draw((_x,_y,_r,_depth,_paint,key) => { if (key) keys.push(key); },
+      { batch(key) { shaded.push(key); } });
+    expect(keys.some(k => k.startsWith('exhibit:deck:'))).toBe(standing);
+    expect(shaded.includes('exhibit:' + kind)).toBe(standing);
     const [cmd] = render(e);
     const g = new Graphics();
-    const pivot = vi.spyOn(g, 'translateTransform'), rim = vi.spyOn(g, 'circle'), shadow = vi.spyOn(g, 'ellipse');
+    const pivot = vi.spyOn(g, 'translateTransform'), shadow = vi.spyOn(g, 'ellipse');
     cmd.paint(g);
     const at = worldToScreen(p.x, p.y, base);
     if (kind === 'cow') expect(pivot).toHaveBeenCalledWith(at.x, at.y - 76 * 1.12);
-    else expect(rim).toHaveBeenCalledWith(at.x, at.y - 116, 92);
+    else expect(pivot).toHaveBeenCalledWith(at.x, at.y - AXLE);
     expect(cmd.depth).toBeCloseTo(depthKey(p.x, p.y, base) + (standing ? 7800 : 1200), 7);
     if (!standing) {
       const q = worldToScreen(p.x, p.y, heightAt(town.network.grade!, p.x, p.y));
@@ -121,7 +157,7 @@ it('joins unequal pads continuously and drops the walkway to local terrain', () 
     for (const x of [0, 4/3, 8/3, 4]) {
       const z = (4.5 + x/2) * (1-fall*fall) + (1 + x/4) * fall*fall;
       corner(x, 4 + 1.05, z + .22);
-      corner(x, 4 - 1.1, z + 1.62);
+      corner(x, 4 - 1.1, z + 2.05);
     }
     for (const x of [2/3, 10/3]) corner(x + .12, 5, 1 + x/4);
   }
@@ -135,7 +171,7 @@ it('preserves the ungraded estate walkway and seats the prize on its host', () =
   Object.assign(e.links[0], { x: 4, y: 4, dx: -4, dy: 0 });
   const corner = vertices(render(e)[0].paint);
   corner(0, 4 + 1.05, 3.2 + .22);
-  corner(4, 4 - 1.1, 3.2 + 1.62);
+  corner(4, 4 - 1.1, 3.2 + 2.05);
 
   // The prize is revealed only when all departments are down.
   e.ages.fill(6);
@@ -144,4 +180,48 @@ it('preserves the ungraded estate walkway and seats the prize on its host', () =
   b.elev = 1.75;
   const [prize] = render(e);
   vertices(prize.paint)(b.x + b.w*b.cellSize/2 + 1.15, b.y + b.d*b.cellSize/2 + .9, b.elev);
+}, 30000);
+
+it('gives Clearance two distinct bridge doors and removes the crossing with the first broken span', () => {
+  const { town, e } = visit('gn-4233813', 'sweep');
+  for (const l of e.links) {
+    const clipped = town.props.some(p => p.crown &&
+      distToSegment(p.x+p.w/2,p.y+p.d/2,l.x,l.y,l.x+l.dx,l.y+l.dy) < p.crown.radius+1.1);
+    expect(clipped).toBe(false);
+  }
+  const [incoming,outgoing,crossing] = e.links;
+  const shop = e.targets[1];
+  expect(incoming.b).toBe(shop);
+  expect(outgoing.a).toBe(shop);
+  const wall = shop.y + shop.d*shop.cellSize;
+  expect(incoming.y+incoming.dy).toBeCloseTo(wall);
+  expect(outgoing.y).toBeCloseTo(wall);
+  expect(Math.hypot(incoming.x+incoming.dx-outgoing.x,incoming.y+incoming.dy-outgoing.y)).toBeGreaterThan(2.2);
+  // Exercise the cached geometry as well as the uncached, falling version.
+  function draw() {
+    const keys: (string | undefined)[] = [];
+    const shade: (string | number | undefined)[] = [];
+    const g = new Graphics();
+    e.draw((_x,_y,_r,depth,paint,key) => {
+      expect(Number.isFinite(depth)).toBe(true);
+      keys.push(key);
+      paint(g);
+    }, { batch(_key,version,paint) { shade.push(version); paint(g); } });
+    expect(Number.isFinite(g.getLocalBounds().width)).toBe(true);
+    g.destroy();
+    return { lantern:keys.some(key => key?.startsWith('exhibit:lantern:')), shade };
+  }
+  const standing = draw();
+  expect(standing.lantern).toBe(true);
+  expect(standing.shade).toHaveLength(4);
+  expect(standing.shade).not.toContain(undefined);
+  for (const l of [incoming,crossing]) {
+    l.fall = .5;
+    const falling = draw();
+    expect(falling.lantern).toBe(false);
+    expect(falling.shade).toContain(undefined);
+    l.fall = 1;
+    expect(draw().shade).toHaveLength(3);
+    l.fall = 0;
+  }
 }, 30000);

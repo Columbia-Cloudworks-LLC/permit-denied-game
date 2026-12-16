@@ -6,6 +6,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 | --- | --- | --- |
 | Geography | [Off the canopy](geography/exhibits.mp4) | [Gladys and the county fair wheel](geography/exhibits-gameplay.mp4) |
 | Geography | [Over the water](geography/crossing.mp4) | [Dozer crossing a river valley](geography/crossing-gameplay.mp4) |
+| Roadside attractions | [Off the platform](attractions/exhibits.mp4) | [Gladys and the Ferris wheel](attractions/exhibits-gameplay.mp4) |
 | Large spans | [Last delivery](spans/spans.mp4) | [Recycling, cold storage and brick warehouse](spans/spans-gameplay.mp4) |
 | High-rises | [The last cross](skyline/skyline.mp4) | [Needle Office and Twin Residence](skyline/skyline-gameplay.mp4) |
 | Office blocks | [The last bay](offices/core.mp4) | [Glass and core collapse](offices/core-gameplay.mp4) |

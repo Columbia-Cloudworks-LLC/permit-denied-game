@@ -446,11 +446,11 @@ export class WorldRenderer {
     if (heap && this.visibleBox(heap.x - 2, heap.y - 2, 4, 4, heap.z, heap.z + 1)) {
       this.airlift?.submitHeap((depth, run) => this.cmds.push({ key: "landing-silk", version: 1, depth, run }));
     }
-    frame.town.exhibit?.draw((x, y, radius, depth, run, key) => {
+    frame.town.exhibit?.draw((x, y, radius, depth, run, key, offsetX, offsetY) => {
       if (this.visibleBox(x - radius, y - radius, radius * 2, radius * 2, -2, 24)) {
-        this.cmds.push(key ? { key, version: 1, depth, run } : { chunk: FX_CHUNK, mobile: true, depth, run });
+        this.cmds.push(key ? { key, version: 1, depth, run, offsetX, offsetY } : { chunk: FX_CHUNK, mobile: true, depth, run });
       }
-    });
+    }, this.shadows);
     if (field) onGround(field, () => this.shadows.submit(this.zoom));
     else this.shadows.submit(this.zoom);
     this.submitDraw(frame);
@@ -1613,7 +1613,7 @@ export class WorldRenderer {
     const hidden = frame.occluded && !view.overview;
     this.dozerHidden = hidden;
     drawDebugOverlay(this.debugOverlay, town, dozer, view);
-    this.drawLandmarkMarkers();
+    this.drawLandmarkMarkers(town);
     this.fades.end();
     this.stats = {
       total: frame.total,
@@ -1634,15 +1634,18 @@ export class WorldRenderer {
     };
   }
 
-  private drawLandmarkMarkers(): void {
+  private drawLandmarkMarkers(town: Town): void {
     const alpha = this.airlift?.hudProgress ?? 1;
     this.landmarkPin.alpha = this.landmarkArrow.alpha = this.hqPin.alpha = this.hqArrow.alpha = alpha;
-    this.drawMarker(this.landmarkPin, this.landmarkArrow, alpha ? this.landmarkTarget : undefined, 0xf0c14b);
+    const e = town.exhibit;
+    const show = e && e.targets[0] === this.landmarkTarget && e.ages[0] < 0;
+    const lift = show ? e.kind === 'cow' ? 193 : e.kind === 'fair' ? 231 : 0 : 0;
+    this.drawMarker(this.landmarkPin, this.landmarkArrow, alpha ? this.landmarkTarget : undefined, 0xf0c14b, lift);
     this.drawMarker(this.hqPin, this.hqArrow, alpha ? this.commandHq : undefined, 0xe0553a);
   }
 
   /** A pin over a building while it stands, and an arrow on the screen edge toward it once it is out of view. */
-  private drawMarker(pin: Graphics, arrow: Graphics, target: Building | undefined, color: number): void {
+  private drawMarker(pin: Graphics, arrow: Graphics, target: Building | undefined, color: number, lift = 0): void {
     pin.clear();
     arrow.clear();
     if (this.encore || !target || target.fullyDown) return;
@@ -1650,6 +1653,7 @@ export class WorldRenderer {
     const cy = target.y + target.d * target.cellSize * 0.5;
     const top = target.elev + target.floors * FLOOR_Z + 1.2;
     const peak = worldToScreen(cx, cy, top);
+    peak.y -= lift;
     pin.circle(peak.x, peak.y - 10, 7).fill({ color, alpha: 0.95 });
     pin.circle(peak.x, peak.y - 10, 3).fill(0x1b211f);
     pin.moveTo(peak.x, peak.y - 3).lineTo(peak.x - 5, peak.y + 6).lineTo(peak.x + 5, peak.y + 6).fill({ color, alpha: 0.95 });

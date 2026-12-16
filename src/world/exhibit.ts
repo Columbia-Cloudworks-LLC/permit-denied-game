@@ -1,3 +1,5 @@
+import { distToSegment } from '../game/math';
+import type { ShadowLayer } from '../render/shadowLayer';
 import type { Graphics } from 'pixi.js';
 import type { ParticlePool } from '../fx/particles';
 import type { JobKind } from '../game/arcade';
@@ -45,7 +47,8 @@ const leases: Record<Kind, Tenant[]> = {
   ],
 };
 
-export type Emit = (x: number, y: number, radius: number, depth: number, run: (g: Graphics) => void, key?: string) => void;
+export type Emit = (x: number, y: number, radius: number, depth: number, run: (g: Graphics) => void,
+  key?: string, offsetX?: number, offsetY?: number) => void;
 /** z is clearance above the contact surface, including during flight. */
 export interface Heap {
   x: number; y: number; vx: number; vy: number; z: number; vz: number; size: number;
@@ -69,7 +72,7 @@ export interface Exhibit {
   heaps: Heap[];
   statue: Heap & { spin: number; contact: number };
   step(dozer: Dozer, dt: number, events: WorldEvent[], particles: ParticlePool): number;
-  draw(emit: Emit): void;
+  draw(emit: Emit, shadows?: Pick<ShadowLayer,'batch'>): void;
 }
 
 export function center(b: Building) {
@@ -83,6 +86,25 @@ function link(a: Building, b: Building): Link {
   const inset = (host: Building) => .5 * host.cellSize / Math.max(Math.abs(dx)/host.w, Math.abs(dy)/host.d);
   const u = inset(a), span = 1 - u - inset(b);
   return { a, b, x: p.x + dx*u, y: p.y + dy*u, dx: dx*span, dy: dy*span, fall: 0 };
+}
+
+// This storefront takes two bridges on the same wall. Reserve a separate
+// entrance for each one, keeping the western span clear of the office next door.
+// The collapse simulation and rendering use these same wall sockets.
+function mallLinks([anchor, clearance, food, vacancy]: Building[]): Link[] {
+  if (anchor.y < clearance.y || food.y < clearance.y + clearance.d*clearance.cellSize) {
+    return [link(anchor,clearance),link(clearance,food),link(food,vacancy),link(vacancy,anchor)];
+  }
+  const door = clearance.y + clearance.d*clearance.cellSize;
+  const left = clearance.x + clearance.cellSize*1.5;
+  const right = clearance.x + (clearance.w-1.5)*clearance.cellSize;
+  const x = anchor.x + 2*anchor.cellSize;
+  const court = center(food);
+  return [
+    { a:anchor, b:clearance, x, y:anchor.y, dx:right-x, dy:door-anchor.y, fall:0 },
+    { a:clearance, b:food, x:left, y:door, dx:court.x-left, dy:food.y-door, fall:0 },
+    link(food,vacancy), link(vacancy,anchor),
+  ];
 }
 
 function refit(town: Town, b: Building, id: string, name: string) {
@@ -122,6 +144,7 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
     const host = hosts[i]!;
     const b = id ? refit(town, host, id, name) : host;
     b.name = name;
+    if (b.canopy && (kind === 'cow' || kind === 'fair')) b.exhibitDeck = kind;
     b.fasciaColor = kind === 'office' ? 0x254463 : kind === 'mall' ? 0x208486 : 0xba4029;
     if (kind === 'mall') { b.wallColor = 0xd3b79d; b.powerOut = true; }
     b.visualRevision++;
@@ -133,7 +156,16 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
     gradeSurvey(town, f);
   }
   const c = center(targets[0]);
-  if (single || kind === 'mall') {
+  if (kind === 'fair') {
+    // The original approach looks straight through the wheel. Stay on the
+    // same road, abreast of the ride, with a direct pass at its centre posts.
+    const road = town.network.segments.find(s => projectPointToPolyline(s.points,town.spawnX,town.spawnY).dist < .01);
+    if (road) {
+      const p = projectPointToPolyline(road.points,c.x,c.y);
+      town.spawnX = p.x;
+      town.spawnY = p.y;
+    }
+  } else if (single || kind === 'mall') {
     const lot = town.lots.find(l => l.id === targets[0].lotId);
     const drive = town.network.segments.find(s => s.id === lot?.drivewayId);
     if (drive) {
@@ -145,13 +177,19 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
     }
   }
   town.spawnHeading = Math.atan2(c.y - town.spawnY, c.x - town.spawnX);
-  const edges = kind === 'office' ? [[0,3],[1,3],[2,3]] : kind === 'mall' ? [[0,1],[1,2],[2,3],[3,0]] : [];
+  const links = kind === 'mall' ? mallLinks(targets)
+    : kind === 'office' ? targets.slice(0,3).map(b => link(b,targets[3])) : [];
+  if (kind === 'mall') {
+    // Clear only crowns in the leased corridors. Keep the other street trees.
+    town.props = town.props.filter(p => !p.crown || !links.some(l =>
+      distToSegment(p.x+p.w/2,p.y+p.d/2,l.x,l.y,l.x+l.dx,l.y+l.dy) < 1.1+p.crown!.radius));
+  }
   town.exhibit = {
     kind, job: kind === 'office' ? 'finale' : kind === 'grain' || kind === 'cow' ? 'big' : 'sweep', targets, discovered: false, signs: tenants.map(t => t[2]), time: 0, trussStrain: 0,
-    ages: targets.map(() => -1), revisions: targets.map(() => -1), links: edges.map(([a,b]) => link(targets[a], targets[b])),
+    ages: targets.map(() => -1), revisions: targets.map(() => -1), links,
     heaps: [], statue: { ...c, vx: 0, vy: 0, vz: 0, z: 0, size: 2, spin: 0, contact: 0 },
     step(dozer, dt, events, particles) { return stepExhibit(town, this, dozer, dt, events, particles); },
-    draw(emit) { drawExhibit(this, emit, town.network.grade); },
+    draw(emit, shadows) { drawExhibit(this, emit, town.network.grade, shadows); },
   };
   town.visualRevision++;
 }
