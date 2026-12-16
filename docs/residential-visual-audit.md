@@ -6,7 +6,7 @@ This pass covers 111 ordinary building packages, 14 site assemblies, 94 separate
 
 ## Proposed branches
 
-The first two groups share the public entrance, roof and room renderers in the 1.0.70 civic branch. Check both groups on the civic block and school grounds. The 1.0.71 response branch covers the seven stations. The estate branch covers the five buildings and their grounds in 1.0.72. Version 1.0.73 covers the working farms and the farmstead. Farm equipment follows in 1.0.74, utilities and storage in 1.0.75 and mixed-use frontages in 1.0.76. Version 1.0.77 covers the six offices and their plaza. Next are the eight high-rises, then the large-span buildings and site layouts. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
+The first two groups share the public entrance, roof and room renderers in the 1.0.70 civic branch. Check both groups on the civic block and school grounds. The 1.0.71 response branch covers the seven stations. The estate branch covers the five buildings and their grounds in 1.0.72. Version 1.0.73 covers the working farms and the farmstead. Farm equipment follows in 1.0.74, utilities and storage in 1.0.75 and mixed-use frontages in 1.0.76. Version 1.0.77 covers the six offices and their plaza. Version 1.0.78 covers the eight high-rises. Next are the large-span buildings and site layouts. The lists below are the assets flagged for further work, grouped by the main deficiency. Each group can ship separately. A flag on a recently updated building identifies remaining work even if its other aspects have improved.
 
 ### Civic halls · `feature/civic-halls`
 
@@ -152,9 +152,36 @@ Check the garage and the 1.0.76 hotel as controls. Use Home Yard range tiers 2 a
 
 ### High-rises · `feature/skyline`
 
-Change crown and podium proportions, mechanical levels and corner profiles. Retain the strongest balcony rhythm at overview distance. Add a low-angle damage check for small breaches.
-
 `apartment-tower`, `crown-apartments`, `needle-office`, `plaza-office-tower`, `residence-tower`, `setback-office-tower`, `twin-residence`, `union-tower`.
+
+Version 1.0.78 covers all eight types below. The comparison starts with 1.0.77 at `5d8b86f`. The old towers shared a small window grid or repeated an apartment balcony up a blank side wall. The design test is to identify the tower from the roof, the middle of the shaft or the first two floors. A fourth test removes a single corner bay.
+
+| Building | What to inspect | Architectural reference and adaptation |
+| --- | --- | --- |
+| Apartment Tower | Brick panels between buff corner piers. Casements have deep lintels, projecting sills, occasional air conditioners and two balcony stacks. Open floor seven for a furnished apartment and the original stair. | The [240 Central Park South survey, photographs on pp. 24–29](https://s-media.nyc.gov/agencies/lpc/lp/2116.pdf#page=29) guided the meeting of a continuous masonry corner, horizontal steel windows and inset residential terraces. The game block keeps its own red brick and square plan. |
+| Crown Apartments | A shop podium, arched balcony edges, a broad open terrace and a short screened lantern. Compare the retail floor with the paired flats above floor three. | The [Marina City tower study and plans](https://static1.squarespace.com/static/5a66103cf14aa1a6716a93e6/t/5a70a78be2c483f31994658e/1517332373223/Marina_City_Final_Report.pdf#page=18) and [Goldberg drawings](https://archive.artic.edu/ryerson/goldberg/4) show a ring of deep outdoor rooms. Here each scallop spans two bays of a rectangular building. |
+| Needle Office | A blue 26-storey shaft over a low hall. Four crosses on each visible face, screened transfer floors and two striped aerials. The steel behind a cracked pane differs from the broken bay next door. | The [exterior frame of 875 North Michigan Avenue](https://www.som.com/projects/875-north-michigan-avenue-formerly-john-hancock-center/) informed the six-storey diagonals. Each flange ends at a cell boundary so a missing panel cuts the line. |
+| Plaza Office Tower | White piers stand off the green curtain wall. A deep lip casts a second line over the entrance. The paving joints carry the column spacing to the court. | The [One Chase Manhattan Plaza survey, pp. 19–20](https://s-media.nyc.gov/agencies/lpc/lp/2294.pdf#page=20) shows a glazed lobby behind the rows of columns and stone paving at the approach. The game keeps the court shallow to leave room for the street. |
+| Residence Tower | Blue glazing, curtains and pale freeform concrete balcony edges with metal pickets, planting and a small roof pool. Compare successive storeys at the same corner. | [Studio Gang's Aqua construction photographs and diagrams, pp. 10–18](https://www.studiogang.com/wp-content/uploads/reveal-aqua-tower-lr.pdf#page=15) show the variations in slab projection and the fine dark rails. The game samples the edge by storey and bay, keeping both sides of a joint aligned. |
+| Setback Office Tower | A fluted entrance, warm stone piers, dark punched windows and chevrons above the shoulders. The plate narrows after floors four and fourteen. A green pavilion and finial occupy a free roof panel. | The [Cities Service Building photographs, pp. 16–17](https://s-media.nyc.gov/agencies/lpc/lp/2441.pdf#page=16) informed the tall narrow crown and the concentration of relief at the entrance and setbacks. |
+| Twin Residence | Two green roof pavilions rise above a central glazed reveal. Compare the three suites with the paired crown and the full-width plate exposed during collapse. | The [Eldorado survey, pp. 8 and 10](https://s-media.nyc.gov/agencies/lpc/lp/1521.pdf#page=8) shows the rhythm of paired tops over one body. These remain parts of a single destructible building. |
+| Union Tower | Cobalt glazing, a metallic service band, shop awnings, shared tables and workstations above the broad podium. Compare the last floor with the equipment below the roof screen. | The projecting mullions and separate service volume at the [Inland Steel Building](https://www.som.com/projects/inland-steel-building/) suggested a contrasting vertical strip. The strip sits within the existing footprint. |
+
+**Where to look**
+
+The standard building yard takes `?testAsset=building:needle-office&seed=65`. The `?tower=1` shortcut selects Union Tower, a yard and catalog original with zero zone weights. The eight IDs have no separate packaged site assembly. The other seven appeared across 183 tower placements in 17 captured map scenarios, including downtown, borough and regional variants. Austin, Seattle, Omaha and Honolulu use high-rises in their fill zones. Pittsburgh places Fifth Avenue Place, Gulf Tower and BNY Mellon Center. Vancouver includes the Burrard tower. Local wall treatments still draw over intact upper bays. Compare neighbouring buildings and full-map edges in G, particularly on the Seattle slopes and around the Vancouver waterfront.
+
+**Construction and loss**
+
+The response kit, test camera and benchmark register the same drawing code. Each bay uses the authored rectangle for its level. The shaft profile, blinds and highlights stay registered when a run splits. A crack tears the glass away from the frame. A breach removes the local canopy, balcony strip, guard and brace. The cut shows slab returns, ties and ceiling channels. The actual core piers use their collision boxes. A crown chooses its mounting site around existing rooftop fixtures once. It never jumps to another panel when the supporting piece falls.
+
+Floors one through three keep their simulated fixtures, collision, damage, movement and salvage. On an exposed higher level the renderer derives a room plan, checks every support tile and skips a missing landing. The extra fittings are visual. The shared section renderer reserves fixture space before adding seating, counters, service lockers and mechanical plant. A planned staircase takes precedence over a second flight. No floor plan, support threshold, replay input, economy or generation rule changes.
+
+**Comparison and remaining work**
+
+The review set contains 473 matched pairs. All 174 tower floors, eight exteriors, shaft and roof details, entrances, ordered damage stages, close and low-angle corner cuts, four six-frame blade runs and 17 map scenarios are included. The 53 unchanged control pairs cover the parking garage, hotel podium, compact terracotta office and three-building office plaza. The directed stills clear transient particles. The low angle uses a shallower projection in the capture harness. The game and both films use the normal isometric view. The evening study uses overcast light and the village lamps. The drives keep actual blade contact and debris.
+
+The simulation can hold long slab edges after a corner opens. During final failure the core still lowers whole storeys together. The moving shell shows broken glazing, interrupted bracing, slab edges and exposed roof seams. Individual bolts, planter boxes and rail segments share their hosts. They do not produce separate salvage. The skyline shadow still represents the main volume. Narrow aerials and individual railings have no independent shadows. At street scale some large neighbours hide the approach. Keep these limits in the structural integrity, density, continuity and final lighting passes.
 
 ### Large-span buildings · `feature/large-span-interiors`
 

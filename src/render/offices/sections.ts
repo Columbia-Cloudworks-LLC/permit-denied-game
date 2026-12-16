@@ -108,12 +108,22 @@ function post(p: Pen, b: Building) {
 // In a real breach, expand only the open storeys. The first three already
 // have simulated fixtures. A higher cut uses the same room package and
 // requires every supporting tile before emitting an office suite.
-export function sections(b: Building, view: DebugView, fade: LocalFade, reveal: boolean) {
+interface SectionPlan {
+  floor: typeof floor;
+  core: (b: Building, floor: number) => { x: number; y: number };
+  fit?: (b: Building, floor: number, gx: number, gy: number) => ((p: Pen) => void) | undefined;
+}
+export function sections(
+  b: Building,
+  view: DebugView,
+  fade: LocalFade,
+  reveal: boolean,
+  plan: SectionPlan = { floor, core },
+) {
   const cmds: InteriorCmd[] = [];
   if (b.fullyDown || b.coreCollapse?.phase === "falling" || b.coreCollapse?.phase === "settled") return cmds;
   const index = floorIndex(b),
-    cs = b.cellSize,
-    center = core(b);
+    cs = b.cellSize;
   const max = Math.min(b.floors - 1, view.maxFloor);
   const exposed = new Set<number>();
   if (reveal) exposed.add(max);
@@ -124,15 +134,27 @@ export function sections(b: Building, view: DebugView, fade: LocalFade, reveal: 
     if (f < 0) continue;
     const z = f * H,
       r = bounds(b, f),
+      center = plan.core(b, f),
       upper = f >= DETAILED_FLOORS;
+    // Reserve the planned footprint even after a fixture breaks. Extra
+    // casework belongs only to empty tiles, never to the new hole.
+    const occupied = new Set<number>();
+    let hasStairs = false;
+    if (plan.fit)
+      for (const q of upper ? tenants(b, f) : b.fixtures) {
+        if (q.floor !== f) continue;
+        if (q.kind === "staircase") hasStairs = true;
+        for (const { gx, gy } of q.support) occupied.add(gy * b.w + gx);
+      }
     for (const t of index.byFloor[f]) {
       if (t.state !== "intact") continue;
       const { gx, gy } = t;
       const x = b.x + gx * cs,
         y = b.y + gy * cs;
-      const lift = gx === center.x && gy === center.y,
-        stairs = gx === center.x - 1 && gy === center.y;
-      const col = (gx === r.x || gx === r.x + r.w - 1) && (gy === r.y + 1 || gy === r.y + r.d - 2);
+      const free = !plan.fit || (!b.grid[f]?.[gx]?.[gy]?.coreSupport && !occupied.has(gy * b.w + gx));
+      const lift = free && gx === center.x && gy === center.y,
+        stairs = !hasStairs && free && gx === center.x - 1 && gy === center.y;
+      const col = free && (gx === r.x || gx === r.x + r.w - 1) && (gy === r.y + 1 || gy === r.y + r.d - 2);
       // Paint the edge on the exposed slab, never on the missing wall.
       // The front and side of a corner can disappear independently.
       const south = gy === r.y + r.d - 1,
@@ -158,7 +180,8 @@ export function sections(b: Building, view: DebugView, fade: LocalFade, reveal: 
           });
         }
       }
-      if (!upper && !lift && !stairs && !col) continue;
+      const fit = free && view.contents && !lift && !stairs && !col && plan.fit?.(b, f, gx, gy);
+      if (!upper && !lift && !stairs && !col && !fit) continue;
       const alpha = fade("office:" + f + ":" + gx + ":" + gy, x, y, cs, cs, z, z + H);
       if (upper && view.floors) {
         cmds.push({
@@ -168,10 +191,19 @@ export function sections(b: Building, view: DebugView, fade: LocalFade, reveal: 
           paintAlpha: alpha,
           run(g) {
             drawIsoBox(g, x, y, cs + 0.013, cs + 0.013, z, 0.23, 0xc5bbb1, 0x5c5b55, 0x8a877e, alpha);
-            floor(g, b, gx, gy, f, z + 0.23, alpha, "concrete");
+            plan.floor(g, b, gx, gy, f, z + 0.23, alpha, "concrete");
           },
         });
       }
+      if (fit)
+        cmds.push({
+          kind: "fixture",
+          floor: f,
+          paintAlpha: alpha,
+          depth: depthKey(x + cs * 0.4, y + cs * 0.4, z + 0.57),
+          run: (g) =>
+            fit(new Pen(g, (u, h, v = 0) => ({ x: x + u * cs, y: y + v * cs, z: z + 0.23 + h }), alpha, 1)),
+        });
       if (!view.walls || (!lift && !stairs && !col)) continue;
       const ceiling = hasLanding(b, gx, gy, f);
       if (col && (!ceiling || b.grid[f]?.[gx]?.[gy]?.state !== "intact")) continue;

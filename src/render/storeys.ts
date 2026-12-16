@@ -2,7 +2,7 @@ import type { Building } from "../structure/types";
 import type { Town } from "../world/town";
 import type { Container } from "pixi.js";
 
-type Suite = typeof import("./mixed/art");
+type Suite = typeof import("./mixed/art") & Partial<Pick<typeof import("./skyline/art"), "support">>;
 let suites: readonly Suite[] = [];
 export function registerStoreys(...art: Suite[]) {
   suites = art;

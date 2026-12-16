@@ -34,7 +34,7 @@ function monitor(p: Pen, x: number, y: number, color: number) {
   p.rect(x + 0.045, 1.062, 0.135, 0.021, white, y + 0.069);
   p.box(x + 0.026, y + 0.148, 0.761, 0.236, 0.101, 0.022, steel);
 }
-function work(p: Pen, b: Building, dual: boolean, screened: boolean, drafting: boolean) {
+export function work(p: Pen, b: Building, dual: boolean, screened: boolean, drafting: boolean) {
   const s = finishOf(b);
   const wood = b.archetypeId === archive || b.archetypeId === exchange;
   p.box(0.017, 0.041, 0.029, 0.212, 0.495, 0.646, graphite);
@@ -63,7 +63,7 @@ function work(p: Pen, b: Building, dual: boolean, screened: boolean, drafting: b
   seat(p, 0.185, 0.606, 0.266, 0.341, wood ? 0x7c4434 : graphite);
   if (dual) seat(p, 0.588, 0.61, 0.279, 0.34, graphite);
 }
-function meeting(p: Pen, color: number) {
+export function meeting(p: Pen, color: number) {
   for (let i = 0; i < 3; i++) seat(p, 0.066 + i * 0.302, 0.024, 0.213, 0.209, graphite, true);
   p.box(0.154, 0.333, 0.027, 0.094, 0.286, 0.618, ink);
   p.box(0.798, 0.333, 0.027, 0.093, 0.286, 0.618, ink);
@@ -75,7 +75,7 @@ function meeting(p: Pen, color: number) {
     seat(p, 0.058 + i * 0.308, 0.751, 0.212, 0.218, graphite);
   }
 }
-function welcome(p: Pen, b: Building, reception: boolean) {
+export function welcome(p: Pen, b: Building, reception: boolean) {
   const s = finishOf(b);
   if (reception) {
     p.box(0.013, 0.1, 0.034, 0.969, 0.414, 0.641, shade(s.lobby, 0.82));
@@ -128,7 +128,7 @@ function library(p: Pen, b: Building, f: InteriorFixture) {
   }
 }
 
-function coffee(p: Pen, b: Building) {
+export function coffee(p: Pen, b: Building) {
   p.box(0.058, 0.114, 0.018, 0.882, 0.493, 0.684, 0x966443);
   p.box(0.021, 0.097, 0.704, 0.95, 0.574, 0.081, pale);
   p.box(0.091, 0.156, 0.784, 0.246, 0.277, 0.387, graphite);
@@ -137,7 +137,7 @@ function coffee(p: Pen, b: Building) {
     p.box(0.429 + j * 0.117, 0.257, 0.793, 0.089, 0.115, 0.131, j % 2 ? pale : jade);
   for (let j = 0; j < 3; j++) seat(p, 0.086 + 0.298 * j, 0.703, 0.209, 0.255, ochre);
 }
-function dispatch(p: Pen, b: Building) {
+export function dispatch(p: Pen, b: Building) {
   p.box(0.019, 0.047, 0.021, 0.96, 0.217, 1.407, graphite);
   for (let j = 0; j < 3; j++)
     for (let i = 0; i < 2; i++) {
@@ -210,7 +210,7 @@ function partition(p: Pen, b: Building, f: InteriorFixture) {
 
 // Anchor each suite to the fixture's existing collision and damage footprint.
 // The local drawing follows rotation and compression through an impact.
-export function fixture(g: Graphics, b: Building, f: InteriorFixture, z: number, a: number) {
+export function fixture(g: Graphics, b: Building, f: InteriorFixture, z: number, a: number, reception = false) {
   if (f.broken) return true;
   const cos = Math.cos(f.heading),
     sin = Math.sin(f.heading),
@@ -225,6 +225,12 @@ export function fixture(g: Graphics, b: Building, f: InteriorFixture, z: number,
     a,
     1,
   );
+  if (reception) {
+    if (f.kind === "table") meeting(p, cedar);
+    else if (f.floor === 0) welcome(p, b, true);
+    else coffee(p, b);
+    return true;
+  }
   if (f.kind === "partition") {
     partition(p, b, f);
     return true;
