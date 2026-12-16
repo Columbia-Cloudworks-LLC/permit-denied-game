@@ -46,6 +46,7 @@ const leases: Record<Kind, Tenant[]> = {
 };
 
 export type Emit = (x: number, y: number, radius: number, depth: number, run: (g: Graphics) => void, key?: string) => void;
+/** z is clearance above the contact surface, including during flight. */
 export interface Heap {
   x: number; y: number; vx: number; vy: number; z: number; vz: number; size: number;
 }
@@ -150,7 +151,7 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
     ages: targets.map(() => -1), revisions: targets.map(() => -1), links: edges.map(([a,b]) => link(targets[a], targets[b])),
     heaps: [], statue: { ...c, vx: 0, vy: 0, vz: 0, z: 0, size: 2, spin: 0, contact: 0 },
     step(dozer, dt, events, particles) { return stepExhibit(town, this, dozer, dt, events, particles); },
-    draw(emit) { drawExhibit(this, emit); },
+    draw(emit) { drawExhibit(this, emit, town.network.grade); },
   };
   town.visualRevision++;
 }

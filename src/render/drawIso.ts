@@ -72,6 +72,7 @@ export function drawOrientedIsoBox(
   right: number,
   alpha = 1,
   slope = false,
+  pitch = 0, // Rise per unit along the heading, applied to both floor and lid.
 ): void {
   const fx = Math.cos(heading);
   const fy = Math.sin(heading);
@@ -88,7 +89,7 @@ export function drawOrientedIsoBox(
     BOX_WX[k] = wx;
     BOX_WY[k] = wy;
     BOX_SX[k] = (wx - wy) * ISO_W;
-    const base = z0 + groundZ(wx, wy);
+    const base = z0 + a * pitch + groundZ(wx, wy);
     BOX_BOT[k] = (wx + wy) * ISO_H - base * ISO_Z;
     BOX_LID[k] = (wx + wy) * ISO_H - (base + h * (slope ? (hw - c) / width : 1)) * ISO_Z;
   }

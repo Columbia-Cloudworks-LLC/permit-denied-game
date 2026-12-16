@@ -1,6 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import { FLOOR_Z } from '../game/constants';
 import type { Building } from '../structure/types';
+import { heightAt, type Relief } from '../world/elevation';
 import type { Emit, Exhibit, Link } from '../world/exhibit';
 import { depthKey, worldToScreen } from '../world/iso';
 import { drawCow } from './cow';
@@ -53,18 +54,32 @@ function wheel(g: Graphics, x: number, y: number, angle: number) {
   g.circle(x,y,6).fill(red);
 }
 
-function walk(g: Graphics, l: Link, mall: boolean) {
+type Ground = (x: number, y: number) => number;
+
+// Interpolate between the two wall mounts. Falling panels share their end
+// heights so they stay joined as they settle onto uneven ground.
+function deck(l: Link, mall: boolean, u: number, ground: Ground) {
+  const z = l.a.elev + (l.b.elev - l.a.elev) * u + (mall ? 2.5 : 3.2);
+  const base = ground(l.x + l.dx*u, l.y + l.dy*u);
+  return base + Math.max(0, z - base) * (1 - l.fall*l.fall);
+}
+
+function walk(g: Graphics, l: Link, mall: boolean, ground: Ground) {
   const heading = Math.atan2(l.dy,l.dx), span = Math.hypot(l.dx,l.dy);
   const count = Math.ceil(span / 1.4), unit = span/count;
   for (let i=0;i<count;i++) {
     const j = l.dx + l.dy < 0 ? count - i - 1 : i;
     const u = (j+.5)/count;
-    const z = (mall ? 2.5 : 3.2)*(1-l.fall*l.fall);
+    const start = deck(l, mall, j/count, ground), end = deck(l, mall, (j+1)/count, ground);
+    const z = (start + end)/2, pitch = (end - start)/unit;
     const x = l.x+l.dx*u, y = l.y+l.dy*u;
-    if (i===0 || i===count-1) drawOrientedIsoBox(g,x,y,heading,.24,2,0,z,0xafa894,0x726454,0x858b76);
-    drawOrientedIsoBox(g,x,y,heading,unit,2.1,z,.22,0x8a9186,navy,teal);
-    drawOrientedIsoBox(g,x,y,heading,unit-.09,2,z+.22,1.21,0x9ad9dd,0x5599ad,0x417080,.62);
-    drawOrientedIsoBox(g,x,y,heading,unit,2.2,z+1.43,.19,mall ? 0xabdfd6 : 0xcfcac2,teal,navy);
+    if (i===0 || i===count-1) {
+      const base = ground(x,y);
+      if (z > base) drawOrientedIsoBox(g,x,y,heading,.24,2,base,z-base,0xafa894,0x726454,0x858b76);
+    }
+    drawOrientedIsoBox(g,x,y,heading,unit,2.1,z,.22,0x8a9186,navy,teal,1,false,pitch);
+    drawOrientedIsoBox(g,x,y,heading,unit-.09,2,z+.22,1.21,0x9ad9dd,0x5599ad,0x417080,.62,false,pitch);
+    drawOrientedIsoBox(g,x,y,heading,unit,2.2,z+1.43,.19,mall ? 0xabdfd6 : 0xcfcac2,teal,navy,1,false,pitch);
   }
 }
 
@@ -81,37 +96,44 @@ function papers(g: Graphics, b: Building, age: number) {
   }
 }
 
-function cabinet(g: Graphics, x: number, y: number) {
-  drawIsoBox(g,x,y,1.15,.9,0,2.2,0xffce62,0xba7522,0x895422);
+function cabinet(g: Graphics, x: number, y: number, z: number) {
+  drawIsoBox(g,x,y,1.15,.9,z,2.2,0xffce62,0xba7522,0x895422);
   for (let i=0;i<3;i++) {
-    drawIsoBox(g,x+.06,y+.9,1,.08,i*.66+.1,.6,cream,0xe8a438,0x895422);
-    drawIsoBox(g,x+.34,y+.99,.46,.08,i*.66+.38,.12,cream,navy,navy);
+    drawIsoBox(g,x+.06,y+.9,1,.08,z+i*.66+.1,.6,cream,0xe8a438,0x895422);
+    drawIsoBox(g,x+.34,y+.99,.46,.08,z+i*.66+.38,.12,cream,navy,navy);
   }
 }
 
-export function drawExhibit(e: Exhibit, emit: Emit) {
+export function drawExhibit(e: Exhibit, emit: Emit, field?: Relief) {
+  const ground: Ground = (x, y) => field ? heightAt(field, x, y) : 0;
   const {kind,statue:p} = e;
   for (let i=0;i<e.targets.length;i++) {
     const b = e.targets[i], age = e.ages[i];
     const x = b.x+b.w*b.cellSize/2, y = b.y+b.d*b.cellSize/2;
-    const front = depthKey(b.x+b.w*b.cellSize,b.y+b.d*b.cellSize,20);
+    const front = depthKey(b.x+b.w*b.cellSize,b.y+b.d*b.cellSize,b.elev+20);
     if (age < 0 && !b.fullyDown) emit(x,y,10,front+1300,g => sign(g,b,e.signs[i],kind==='office'?navy:kind==='mall'?teal:red,kind==='fair'), 'exhibit:' + kind + ':' + b.id);
     if (kind==='office' && age>=0 && age<4.8) emit(x,y,13,front+5000,g => papers(g,b,age));
     if (kind==='office' && i===3 && age>=0 && e.ages.every(v => v>=0)) {
-      emit(x,y,3,front+10,g => cabinet(g,x,y));
+      emit(x,y,3,front+10,g => cabinet(g,x,y,b.elev));
     }
   }
   for (const l of e.links) if (l.fall<1) {
     const x = l.x+l.dx*.5, y = l.y+l.dy*.5;
-    emit(x,y,12,depthKey(x,y,4),g => walk(g,l,kind==='mall'), l.fall ? undefined : 'walk:' + l.a.id + ':' + l.b.id);
+    const mall = kind === 'mall', z = deck(l, mall, .5, ground);
+    const radius = Math.hypot(l.dx,l.dy)/2 + 1.1;
+    emit(x,y,radius,depthKey(x,y,z+1.5),g => walk(g,l,mall,ground),
+      l.fall ? undefined : 'walk:' + l.a.id + ':' + l.b.id + ':' + (field?.revision ?? 0));
   }
   if (kind==='cow' || kind==='fair') {
     const standing = e.ages[0]<0;
-    const z = standing ? FLOOR_Z : p.z;
+    // Only attached figures use the host pad. The simulation slides loose
+    // pieces in XY and measures flight above the surface at their new position.
+    const base = standing ? e.targets[0].elev : ground(p.x,p.y);
+    const z = base + (standing ? FLOOR_Z : p.z);
     const screen = worldToScreen(p.x,p.y,z);
     emit(p.x,p.y,7,depthKey(p.x,p.y,z)+(standing ? 7800 : 1200),g => {
       if (!standing) {
-        const q = worldToScreen(p.x,p.y);
+        const q = worldToScreen(p.x,p.y,base);
         g.ellipse(q.x,q.y,87,25).fill({color:0x312821,alpha:.26});
       }
       if (kind==='cow') drawCow(g,screen.x,screen.y,1.12,p.spin);
@@ -126,12 +148,14 @@ export function drawExhibit(e: Exhibit, emit: Emit) {
   // when the heaps overlap. Shape variation stays attached to each heap.
   for (let i = 0; i < e.heaps.length; i++) {
     const h = e.heaps[i];
-    emit(h.x,h.y,2,depthKey(h.x,h.y,h.z),g => {
-      const {x,y} = worldToScreen(h.x,h.y,h.z);
+    const groundZ = ground(h.x,h.y), z = groundZ + h.z;
+    emit(h.x,h.y,2,depthKey(h.x,h.y,z),g => {
+      const {x,y} = worldToScreen(h.x,h.y,z);
+      const shadowY = h.z ? worldToScreen(h.x,h.y,groundZ).y : y;
       const r = h.size * 32, peak = x + (i % 5 - 2) * 2;
       const top = y - r * (.45 + (i % 4) * .08);
       const left = x - r, right = x + r, base = y + r * .35;
-      g.ellipse(x + 2, y + 2, r, r * .36).fill({color:0x684019,alpha:.35});
+      g.ellipse(x + 2, shadowY + 2, r, r * .36).fill({color:0x684019,alpha:.35});
       g.moveTo(left,y).lineTo(peak,top).lineTo(right,y + 2)
         .lineTo(x + r*.56,base - 2).lineTo(x + r*.12,base + 2)
         .lineTo(x - r*.51,base - 1).closePath().fill(0xc78a32);

@@ -150,9 +150,24 @@ Every revised town retained one objective and one HQ, shared a single relief fie
 
 Northwest Territories 1, seed 2974009361, yielded 13 buildings in summer and frozen winter. Two production passes reproduced all nine scene PNGs byte for byte. At Alabama 4 the dozer stopped at y=86.44 on the supported side of the new edge marking. Seed 42 crossed a supported road at z=0 and reached dry land at x=109.54. The specialty tests exercise the cow, grain, fair, mall and office jobs with town validation before and after refitting. These checks cover the selected configurations and point samples. Full destination and season coverage, final collision sweeps and job admission remain outside this phase.
 
+### Exhibit elevation and visual checks
+
+An attached figure uses the refitted building elevation plus one floor. Once loose, its simulation height is the clearance above the graded contact mesh at its current position. Rendering adds that height once to the local ground sample for both projection and depth ordering. Shadows stay at the contact surface. Each grain heap takes its own sample. A walkway connects its two wall elevations with a continuous slope. The feet use the ground beneath each support. As the link falls, the deck panels share the same height at each joint and approach the local surface. These are drawing changes only.
+
+The [rendering tests](../src/render/exhibit.test.ts) exercise the actual exhibit callbacks and Pixi geometry. The [capture script](../scripts/perf/geography-exhibits.mjs) drives the five specialty jobs on the local production build. It uses an upgraded dozer at Marshall and a disposable profile with the Illinois capital unlocked for Springfield. It records 13 views and the associated simulation ticks, camera settings and heights. Use separate output directories for comparisons.
+
+| Contract | Matched observation against `bdf8b8e` |
+| --- | --- |
+| Marshall and Watseka | The cow and wheel mount 2.318 and 1.344 units higher. The unzoomed vertical corrections are 32.45 and 18.82 pixels. Both are shown attached, in flight and after landing. |
+| Clay City | At tick 540, 90 of 96 heaps have settled. The other six still have positive clearance. |
+| Belleville | The first walkway runs between pads at 0.593 and 2.708. Its deck joins the walls at 3.093 and 5.208. The sequence includes the high mount, partial drop and removal. |
+| Springfield | The original and revised flat office images match byte for byte. |
+
+The recorded positions, flight heights, collapse progress and heap counts match across the two builds. The twelve views on raised sites changed. The gameplay [clip](../marketing/social/geography/exhibits-gameplay.mp4) shows both figures detaching. The new render checks complement the placement and gameplay tests. They make no claim about universal route clearance.
+
 ### Revised performance measurements
 
-The revised 40-seed sample retained all 400 parcels, preserved all 25,191 water cells and had zero overlaps using both measures above. Each town used 243,741 direct buffer bytes. In a separate paired generation run on the same host, alternating which build ran first for each seed, the median rose from 252.6 ms on main to 307.6 ms on v3 (+22%). Startup JavaScript was 1,873,892 bytes and the town chunk was 664,383 bytes. The limits remain 1,880,000 and 665,600 bytes respectively.
+The revised 40-seed sample retained all 400 parcels, preserved all 25,191 water cells and had zero overlaps using both measures above. Each town used 243,741 direct buffer bytes. In a separate paired generation run on the same host, alternating which build ran first for each seed, the median rose from 252.6 ms on main to 307.6 ms on v3 (+22%). After the exhibit fix, startup JavaScript was 1,873,900 bytes and the town chunk was 664,391 bytes. The limits remain 1,880,000 and 665,600 bytes respectively.
 
 The v3 production rerun used the same four cameras, sample counts and software renderer. The authored Chicago PNG still matched main byte for byte. Host load differed considerably from the historical run above, including on main. Treat these as observed times and use a paired run for cost attribution. No target hardware frame rate was measured.
 
@@ -175,7 +190,8 @@ OUT=artifacts/geography/check node scripts/perf/geography-check.mjs
 OUT=artifacts/geography/check node scripts/perf/geography-towns.mjs
 OUT=artifacts/geography/check node scripts/perf/geography-counties.mjs
 OUT=artifacts/geography/scenes node scripts/perf/geography-scenes.mjs
-npx vitest run src/world/geography.test.ts src/world/geographyReview.test.ts src/world/exhibit.test.ts
+OUT=artifacts/geography/exhibits node scripts/perf/geography-exhibits.mjs
+npx vitest run src/world/geography.test.ts src/world/geographyReview.test.ts src/world/exhibit.test.ts src/render/exhibit.test.ts src/render/drawPaths.test.ts
 ```
 
 The first script writes PNGs and sample JSON. The second writes the 40-seed data. The panel smoke verifies all eight layers, retry and new-seed controls, HUD placement, a saved survey and the live dozer crossing. The county check writes a row per launch to `counties.json` and fails on incomplete coverage or violations. The scene script captures matched cameras, both northern seasons, an Alabama bank approach and a HUD screenshot. The complete district sweep writes `128-towns.json` and fails on invalid or incomplete placement. Full-size comparisons are review artifacts outside Git. The repository includes [the crossing gameplay](../marketing/social/geography/crossing-gameplay.mp4).
