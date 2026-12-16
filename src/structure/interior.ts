@@ -95,22 +95,29 @@ export function makeFixture(
 }
 
 export function generateInteriors(building: Building): InteriorFixture[] {
+  const fixtures = planInteriors(building, 0, DETAILED_FLOORS);
+  if (building.openDecks && building.archetypeId === "parking-garage" && building.layout.partitions) furnishGarage(building, fixtures);
+  return fixtures;
+}
+
+/** Construct a plan without installing it in the simulation. The cutaway
+ * renderer can query a single exposed storey above the simulation cap. */
+export function planInteriors(building: Building, from: number, end: number): InteriorFixture[] {
   const fixtures: InteriorFixture[] = [];
   const bw = building.w * building.cellSize, bd = building.d * building.cellSize;
   for (const room of building.layout.rooms) {
-    if (building.openDecks || room.floor < DETAILED_FLOORS) contentFixtures(building, room, fixtures);
+    if (building.openDecks || (room.floor >= from && room.floor < end)) contentFixtures(building, room, fixtures);
   }
   if (!building.layout.partitions) return fixtures;
   for (const stair of building.layout.stairs ?? []) {
     const room = building.layout.rooms.find(r => r.id === stair.a)!;
-    if (!building.openDecks && room.floor >= DETAILED_FLOORS) continue;
+    if (!building.openDecks && (room.floor < from || room.floor >= end)) continue;
     fixtures.push(makeFixture(building, fixtures.length + 1, stair.kind === 'ramp' ? 'vehicle-ramp' : 'staircase', room.kind, room.floor,
       building.x + stair.x * bw, building.y + stair.y * bd, stair.w * bw, stair.d * bd, FLOOR_Z, room.id, `stairs-${stair.a}-${stair.b}`, stair.rotation??0));
     fixtures[fixtures.length-1]!.landingSupport = stairLandingCells(stair,building.w,building.d,room.floor+1);
   }
-  const rooms = building.layout.rooms.filter(r => r.floor < Math.min(building.floors, DETAILED_FLOORS));
+  const rooms = building.layout.rooms.filter(r => r.floor >= from && r.floor < Math.min(building.floors, end));
   for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) partitionFixtures(building, rooms[i]!, rooms[j]!, fixtures);
-  if (building.openDecks && building.archetypeId === "parking-garage") furnishGarage(building, fixtures);
   return fixtures;
 }
 
@@ -379,7 +386,7 @@ export function fixtureSupported(building: Building, fixture: InteriorFixture): 
   return fixture.support.some(s => index.at(fixture.floor, s.gx, s.gy)?.state === 'intact');
 }
 
-function roofCoversCell(building: Building, gx: number, gy: number, floor: number): boolean {
+export function roofCoversCell(building: Building, gx: number, gy: number, floor: number): boolean {
   return building.roofs.some(
     (roof) =>
       roof.floor >= floor && roof.state !== "gone" &&

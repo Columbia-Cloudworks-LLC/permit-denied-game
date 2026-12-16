@@ -1,3 +1,4 @@
+import { mixed } from "./mixed/registry";
 import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
@@ -196,7 +197,8 @@ function drawInteriorFloorSpan(
   const docks = !span.floor && dockColor(b);
   for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
     const tx = b.x + gx * cs, ty = b.y + gy * cs;
-    if (utilities?.has(b)) utilities.floor(g,b,gx,gy,z,alpha);
+    if (mixed?.has(b)) mixed.floor(g,b,gx,gy,span.floor,z,alpha,span.finish);
+    else if (utilities?.has(b)) utilities.floor(g,b,gx,gy,z,alpha);
     else if (farms?.farm(b)) farms.floor(g, b, gx, gy, z, alpha, span.floor);
     else if (estate?.style(b)) estate.floor(g,b,gx,gy,z,alpha,span.floor);
     else if (civic(b)) civicFloor(g,b,gx,gy,z,alpha,span.floor);
@@ -319,11 +321,12 @@ function drawFixtureSolid(
   }
 }
 
-function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorFixture, alpha: number, reveal = false): void {
+export function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorFixture, alpha: number, reveal = false): void {
   if (fixture.broken || (!reveal && !fixtureExposed(b, fixture))) return;
   const z0 = fixture.floor * FLOOR_Z * (1 - carDrop(b, fixture) ** 2) + FLOOR_H;
 
   drawTopCap(g, fixture.x - .08, fixture.y - .08, fixture.w + .16, fixture.d + .16, z0, 0x131c29, alpha * .24);
+  if (mixed?.fixture(g,b,fixture,z0,alpha)) return;
   if (utilities?.fixture(g, b, fixture, z0, alpha)) return;
   if (farms?.fixture(g, b, fixture, z0, alpha)) return;
   if (b.archetypeId === "parking-garage") garageFixture(g, fixture, z0, alpha);
@@ -450,6 +453,7 @@ function pushFallingTile({ b, cmds, fade, maxFloor }: InteriorPass, tile: Buildi
   const z = tile.floor * FLOOR_Z * (1 - tile.fallT ** 2);
   const mat = b.construction.floor;
   cmds.push({ floor:tile.floor, kind: "floor", depth: depthKey(x + cs / 2, y + cs / 2, z), run: g =>
+    mixed?.has(b) ? mixed.fallingFloor(g,b,tile.gx,tile.gy,z,fade) :
     drawIsoBox(g, x, y, cs, cs, z, FLOOR_H, topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), fade) });
 }
 
@@ -478,7 +482,8 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
   cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g => {
     drawIsoBox(g, x, y, w, d, cell.floor * FLOOR_Z, FLOOR_Z - cell.sag * .38,
       topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), mat === 'glass' ? alpha * .28 : alpha);
-    if (utilities?.has(b)) utilities.lining(g,b,cell,alpha);
+    if (mixed?.has(b)) mixed.lining(g,b,cell,alpha);
+    else if (utilities?.has(b)) utilities.lining(g,b,cell,alpha);
     else if (farms?.farm(b)) farms.lining(g, b, cell, alpha);
     else if (civic(b)) civicLining(g,b,cell,alpha);
     else if (elevation(b) || estate?.style(b)) lining(g, b, cell, alpha);
@@ -520,7 +525,7 @@ function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal }: Interio
   const alpha = localFade(`fixture:${fixture.id}`, fixture.x, fixture.y, fixture.w, fixture.d,
     fixture.floor * FLOOR_Z, fixture.floor * FLOOR_Z + fixture.h);
   let depth = fixtureDepth(fixture);
-  if ((civic(b)?.station || utilities?.has(b) || farms?.farm(b)) && reveal && maxFloor > 0 && fixture.support.length) {
+  if ((mixed?.has(b) || civic(b)?.station || utilities?.has(b) || farms?.farm(b)) && reveal && maxFloor > 0 && fixture.support.length) {
     // Place long benches before the overlying wing. On the visible floor
     // place long shelves after all their supporting tiles, even across a split.
     const corner = fixture.floor === Math.min(maxFloor, b.floors - 1) ? Math.max : Math.min;

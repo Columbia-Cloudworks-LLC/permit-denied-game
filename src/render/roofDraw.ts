@@ -1,3 +1,4 @@
+import { mixed } from "./mixed/registry";
 import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
@@ -135,6 +136,7 @@ function ridgeKey(ridge: NonNullable<RoofSection["ridge"]>): string {
 
 /** One roof panel. `snow` caps it white: winter, in a climate that allows snow. `detail` adds tile courses and seams. */
 export function drawRoofBay(g: Graphics, b: Building, roof: RoofSection, alpha: number, snow = false, detail = true): void {
+  if (mixed?.panel(g, b, roof, alpha, snow, detail)) return;
   if (utilities?.panel(g,b,roof,alpha,snow,detail)) return;
   if (farms?.panel(g, b, roof, alpha, snow, detail)) return;
   if (estate?.panel(g,b,roof,alpha,snow,detail)) return;

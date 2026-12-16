@@ -1,3 +1,4 @@
+import "./mixed/install";
 import { describe, expect, it, vi } from "vitest";
 import { campaignLevelById } from "../game/campaign";
 import { ARCHETYPES } from "../world/archetypes";

@@ -1,3 +1,4 @@
+import { mixed } from "./mixed/registry";
 import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
@@ -30,6 +31,7 @@ const STORY_H = FLOOR_Z;
  * patterns and the procedural trim of `facadeTrimPlan`.
  */
 export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false, roofs = true): void {
+  if (mixed?.wall(g, b, span, alpha, detail)) return;
   if (utilities?.wall(g, b, span, alpha, detail)) return;
   if (farms?.wall(g, b, span, alpha, detail)) return;
   paintWall(g, b, span, alpha, detail, roofs);
@@ -399,6 +401,7 @@ function drawFramedBay(
 }
 
 export function drawFallingCell(g: Graphics, b: Building, cell: Cell, alpha: number): void {
+  if (mixed?.has(b)) return mixed.fallingWall(g,b,cell,alpha);
   {
     const box = cellWorldBox(b, cell);
     const t = cell.fallT;

@@ -1,3 +1,4 @@
+import { mixed } from "./mixed/registry";
 import type { Graphics } from 'pixi.js';
 import { glazing } from './glazing';
 import { flatRoofTone } from './roofFinish';
@@ -25,6 +26,7 @@ export function drawCoreFloor(g: Graphics, b: Building, rect: CoreFloorRect, bur
     if (bottom >= burial) drawIsoBox(g, x, y, w, d, bottom, .18, PAL.concrete, PAL.concreteDark, PAL.concrete);
     return;
   }
+  if (mixed?.shell(g,b,rect,bottom,burial)) return;
   // Keep the standing facade's window groups registered on the translating
   // shell. Only the exposed top gets the roof finish.
   const cap = rect.floor === b.floors - 1 ? flatRoofTone(b, false).top : PAL.concrete;
