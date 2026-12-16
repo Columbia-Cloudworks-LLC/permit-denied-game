@@ -16,7 +16,7 @@ import {
   type RoadSegment,
 } from "./roads";
 import type { SurfaceGrid } from "./terrain";
-import { lotEnvelopeRejected, roadCostAt, sampleSegmentCenterline } from "./terrain";
+import { intersectsWater, lotEnvelopeRejected, roadCostAt, sampleSegmentCenterline } from "./terrain";
 import { drivewayStyle } from "./drivewayStyle";
 
 export const PARCEL = {
@@ -794,6 +794,7 @@ export function attachDriveway(
   lot: Lot,
   building: Building,
   others: readonly Lot[],
+  grid?: SurfaceGrid,
 ): { corridor: { x: number; y: number }[]; reject?: NhoodReject } | null {
   const seg = b.segments.find((s) => s.id === lot.frontage.segmentId);
   if (!seg) return { corridor: [], reject: { kind: "driveway", reason: "missing-frontage", points: lot.boundary } };
@@ -821,9 +822,12 @@ export function attachDriveway(
   const towardStreetY = -Math.sin(lot.heading);
   const arrivalX = building.x + bw * 0.5 + towardStreetX * (Math.abs(towardStreetX) > 0.5 ? bw * 0.5 + 0.55 : 0.2);
   const arrivalY = building.y + bd * 0.5 + towardStreetY * (Math.abs(towardStreetY) > 0.5 ? bd * 0.5 + 0.55 : 0.2);
-  const arrival = b.node(arrivalX, arrivalY, curb.elev, undefined, seg.layer);
   const style = drivewayStyle(lot.identity);
-  const corridor = corridorPoly(join.x, join.y, arrival.x, arrival.y, style.width);
+  const corridor = corridorPoly(join.x, join.y, arrivalX, arrivalY, style.width);
+  if (grid?.geography && intersectsWater(grid, aabbOfPoints(corridor))) {
+    return { corridor, reject: { kind: "driveway", reason: "water", points: corridor } };
+  }
+  const arrival = b.node(arrivalX, arrivalY, curb.elev, undefined, seg.layer);
   for (const o of others) {
     if (o.id === lot.id) continue;
     if (convexOverlap(corridor, o.boundary)) {

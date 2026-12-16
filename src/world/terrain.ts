@@ -1,10 +1,15 @@
 import type { GroundPatch, Lot, LotIdentity } from "../structure/types";
-import { pointInPoly } from "../game/math";
+import { pointBounds, pointInPoly } from "../game/math";
 import type { BiomeProfile } from "./biomes";
-import { aridLandscape, type ClimateEnvelope } from "./climate";
+import { aridLandscape, climateForBiome, type ClimateEnvelope } from "./climate";
 import { pointOnRoad, polylineLength, samplePolyline, type RoadNetwork, type RoadSegment } from "./roads";
 
-export const TERRAIN_GEN_VERSION = 1;
+import { terrainNormal } from "./elevation";
+import { GEOGRAPHY_VERSION, survey, type Geography } from "./geography";
+
+export const TERRAIN_GEN_VERSION = GEOGRAPHY_VERSION;
+// Keep the cover and variant streams independent of elevation revisions.
+const COVER_VERSION = 1;
 const SURFACE_CELL = 1;
 export const SURFACE_CHUNK = 16;
 const SURFACE_MAX = 512;
@@ -65,6 +70,7 @@ const BASE_NATURAL: readonly TerrainSurface[] = [
 ];
 
 export interface SurfaceGrid {
+  geography?: Geography;
   ox: number;
   oy: number;
   cell: typeof SURFACE_CELL;
@@ -87,6 +93,8 @@ export interface TerrainBounds {
 }
 
 export interface GenerateSurfaceOpts {
+  /** Fixed building sites have no procedural water or relief. */
+  fixedSite?: boolean;
   seed: number;
   biome: BiomeProfile;
   minX: number;
@@ -127,7 +135,7 @@ export function estimateRuralSurfaceBounds(
   originY: number,
   blockW = 40,
   blockD = 36,
-  margin = 12,
+  margin = 24,
 ): TerrainBounds {
   const { ew, ns } = ruralGridDims(count);
   const minX = Math.floor(originX - margin);
@@ -326,7 +334,10 @@ export function lotCostAt(grid: SurfaceGrid, x: number, y: number, identity: Lot
 /** Water, forest core and standing rock stop movement; everything else, dry washes and talus included, is open. */
 export function traversalAt(grid: SurfaceGrid, x: number, y: number): "open" | "water" | "forest-core" | "rock" {
   const id = surfaceIdAt(grid, x, y);
-  if (id === SURFACE_ID.water) return "water";
+  if (id === SURFACE_ID.water) {
+    const roads = grid.geography?.roads;
+    return roads && pointOnRoad(roads, x, y, 0) ? "open" : "water";
+  }
   if (id === SURFACE_ID["forest-core"]) return "forest-core";
   if (id === SURFACE_ID.rock) return "rock";
   return "open";
@@ -342,12 +353,15 @@ export function generateSurfaceGrid(opts: GenerateSurfaceOpts): SurfaceGrid {
   const cols = Math.max(1, Math.ceil(opts.maxX - opts.minX));
   const rows = Math.max(1, Math.ceil(opts.maxY - opts.minY));
   const grid = createSurfaceGrid(opts.minX, opts.minY, cols, rows, opts.biome.groundCover[0] ?? "grass");
-  const seed = (opts.seed ^ TERRAIN_GEN_VERSION) >>> 0;
-  const landscape = opts.climate?.landscape ?? "forest";
-  const arid = !!opts.climate && aridLandscape(opts.climate);
+  const seed = (opts.seed ^ COVER_VERSION) >>> 0;
+  const climate = opts.climate ?? climateForBiome(opts.biome);
+  const landscape = climate.landscape;
+  const arid = aridLandscape(climate);
+  if (!opts.fixedSite) {
+    grid.geography = survey(grid, opts.seed, opts.biome, climate, i => { grid.surface[i] = SURFACE_ID.water; });
+  }
   classifyBases(grid, opts.biome, seed);
   if (landscape === "subtropical" || landscape === "tropical-island") paintSand(grid, seed);
-  reserveWater(grid, opts.biome, seed, opts.spawnBand, arid);
   if (arid) rasterizeWash(grid, seed, opts.spawnBand);
   // Deserts grow no woods and the plains keep theirs to windbreak rows, painted after the smoothing passes.
   if (!arid && landscape !== "prairie") reserveForest(grid, opts.biome, seed);
@@ -382,7 +396,7 @@ export function paintSurfaceGrid(
     if (irrigated?.(x, y)) grid.irrigated![i] = 1;
   });
   paintWetEdge(grid);
-  fillVariants(grid, (seed ^ TERRAIN_GEN_VERSION) >>> 0);
+  fillVariants(grid, (seed ^ COVER_VERSION) >>> 0);
   return grid;
 }
 
@@ -401,8 +415,21 @@ export function lotWaterShare(grid: SurfaceGrid, lot: { x: number; y: number; w:
   return total > 0 ? waterHits / total : 0;
 }
 
+/** Conservative whole-footprint check, including subcell corner slivers.
+ * A clipped or angled parcel may forgo dry land in its bounding rectangle.
+ * Exact edge contact alone has zero area and is allowed. */
+export function intersectsWater(grid: SurfaceGrid, box: { x: number; y: number; w: number; d: number }): boolean {
+  const x0 = Math.floor(box.x - grid.ox), y0 = Math.floor(box.y - grid.oy);
+  const x1 = Math.ceil(box.x + box.w - grid.ox), y1 = Math.ceil(box.y + box.d - grid.oy);
+  if (!(x0 >= 0 && y0 >= 0 && x1 <= grid.cols && y1 <= grid.rows && box.w > 0 && box.d > 0)) return true;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    if (grid.surface[y * grid.cols + x] === SURFACE_ID.water) return true;
+  }
+  return false;
+}
+
 export function lotEnvelopeRejected(grid: SurfaceGrid, lot: { x: number; y: number; w: number; d: number; identity: LotIdentity; buildable?: Lot["buildable"] }): boolean {
-  void lot.identity;
+  if (grid.geography) return intersectsWater(grid, lot);
   return lotWaterShare(grid, lot) > 0.45;
 }
 
@@ -414,7 +441,11 @@ export function meanRoadCost(grid: SurfaceGrid, points: readonly { x: number; y:
     const cost = roadCostAt(grid, p.x, p.y);
     samples++;
     if (!Number.isFinite(cost)) reject++;
-    else sum += cost;
+    else {
+      const f = grid.geography?.relief;
+      const slope = f ? terrainNormal(f, p.x, p.y).slope : 0;
+      sum += cost + slope * slope * 8;
+    }
   }
   const kept = samples - reject;
   return { mean: kept > 0 ? sum / kept : Infinity, reject, samples };
@@ -437,11 +468,12 @@ export function enforceOpenCorridors(
   lots: readonly Lot[],
   buildings: readonly { x: number; y: number; w: number; d: number; cellSize: number }[],
 ): void {
+  if (grid.geography) grid.geography.roads = network;
   const pad = FOREST_DEVELOPMENT_CLEAR;
   forEachSurfaceCell(grid, (i, ix, iy, id) => {
     const wooded = id === SURFACE_ID["forest-core"] || id === SURFACE_ID["forest-floor"];
     const water = id === SURFACE_ID.water;
-    if (!wooded && !water) return;
+    if (!wooded && (!water || grid.geography)) return;
     const x = grid.ox + (ix + 0.5) * grid.cell;
     const y = grid.oy + (iy + 0.5) * grid.cell;
     const jitter = wooded ? (hash2(ix, iy, 0xf02e57) - 0.5) * 0.55 : 0;
@@ -451,7 +483,7 @@ export function enforceOpenCorridors(
   paintWetEdge(grid);
 }
 
-/** Roads clear wood and water; lots clear wood; buildings clear wood by `clear` and water by 0.35. */
+/** Only legacy authored plans clear water. Surveyed towns keep the bed beneath crossings. */
 function developmentNear(
   network: RoadNetwork,
   lots: readonly Lot[],
@@ -483,30 +515,25 @@ export function stampDeveloped(
   lots: readonly Lot[],
   ground: readonly GroundPatch[],
 ): void {
-  const developedPads = ground.filter((patch) => isDevelopedCover(patch.cover));
+  // Bound the exact point-in-polygon tests by each footprint, instead of
+  // comparing every land cell to every lot and service patch in the district.
+  function stamp(box: { x: number; y: number; w: number; d: number }, poly?: readonly { x: number; y: number }[]) {
+    const polygon = poly && poly.length >= 3 ? poly : undefined;
+    const { minX, minY, maxX, maxY } = polygon ? pointBounds(polygon) :
+      { minX: box.x, minY: box.y, maxX: box.x + box.w, maxY: box.y + box.d };
+    const x0 = Math.max(0, Math.ceil(minX - grid.ox - .5)), y0 = Math.max(0, Math.ceil(minY - grid.oy - .5));
+    const x1 = Math.min(grid.cols - 1, maxX - grid.ox - .5), y1 = Math.min(grid.rows - 1, maxY - grid.oy - .5);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * grid.cols + x;
+      if (grid.surface[i] !== SURFACE_ID.water &&
+          (!polygon || pointInPoly(grid.ox + x + .5, grid.oy + y + .5, polygon))) grid.surface[i] = SURFACE_ID.developed;
+    }
+  }
+  for (const lot of lots) stamp(lot, lot.boundary);
+  for (const patch of ground) if (isDevelopedCover(patch.cover)) stamp(patch, patch.poly);
   forEachSurfaceCell(grid, (i, ix, iy, id) => {
-    if (id === SURFACE_ID.water) return;
-    const x = grid.ox + (ix + 0.5) * grid.cell;
-    const y = grid.oy + (iy + 0.5) * grid.cell;
-    let stamp = false;
-    if (pointOnRoad(network, x, y)) stamp = true;
-    else {
-      for (const lot of lots) {
-        if (lotFootprintContains(lot, x, y)) {
-          stamp = true;
-          break;
-        }
-      }
-    }
-    if (!stamp) {
-      for (const pad of developedPads) {
-        if (groundPatchContains(pad, x, y)) {
-          stamp = true;
-          break;
-        }
-      }
-    }
-    if (stamp) grid.surface[i] = SURFACE_ID.developed;
+    if (id !== SURFACE_ID.water && id !== SURFACE_ID.developed &&
+        pointOnRoad(network, grid.ox + ix + .5, grid.oy + iy + .5)) grid.surface[i] = SURFACE_ID.developed;
   });
   grid.stampRevision++;
 }
@@ -522,12 +549,12 @@ export function finalizeStampedSurface(
   },
   climate?: ClimateEnvelope,
 ): void {
-  ensureBiomeThirds(grid, biome, (seed ^ TERRAIN_GEN_VERSION) >>> 0);
+  ensureBiomeThirds(grid, biome, (seed ^ COVER_VERSION) >>> 0);
   dropSmallComponents(grid, 8);
   paintWetEdge(grid);
   dropSmallComponents(grid, 8);
   if (corridors) enforceOpenCorridors(grid, corridors.network, corridors.lots, corridors.buildings);
-  ensureBiomeThirds(grid, biome, (seed ^ 0x51a11 ^ TERRAIN_GEN_VERSION) >>> 0);
+  ensureBiomeThirds(grid, biome, (seed ^ 0x51a11 ^ COVER_VERSION) >>> 0);
   if (climate && aridLandscape(climate)) dryGround(grid, biome);
 }
 
@@ -537,7 +564,7 @@ export function isolatedBaseCellCount(grid: SurfaceGrid): number {
   for (let i = 0; i < grid.surface.length; i++) {
     if (seen[i]) continue;
     const id = grid.surface[i]!;
-    if (id === SURFACE_ID["wet-edge"] || id === SURFACE_ID.developed) {
+    if (id === SURFACE_ID.water || id === SURFACE_ID["wet-edge"] || id === SURFACE_ID.developed) {
       seen[i] = 1;
       continue;
     }
@@ -638,6 +665,7 @@ function classifyBases(grid: SurfaceGrid, biome: BiomeProfile, seed: number): vo
   const c = bases[2] ?? b;
   for (let iy = 0; iy < grid.rows; iy++) {
     for (let ix = 0; ix < grid.cols; ix++) {
+      if (grid.surface[iy * grid.cols + ix] === SURFACE_ID.water) continue;
       grid.surface[iy * grid.cols + ix] = SURFACE_ID[baseKind(grid, ix, iy, seed, a, b, c)];
     }
   }
@@ -653,53 +681,6 @@ function baseKind(grid: SurfaceGrid, ix: number, iy: number, seed: number, a: Te
   const mix = elev * 0.34 + moist * 0.28 + rough * 0.38;
   const kind: TerrainSurface = mix < 0.34 ? a : mix < 0.66 ? b : c;
   return hash2(ix, iy, seed ^ 0x77) < 0.01 && BASE_NATURAL.includes(kind) ? "gravel" : kind;
-}
-
-function reserveWater(grid: SurfaceGrid, biome: BiomeProfile, seed: number, spawnBand?: GenerateSurfaceOpts["spawnBand"], arid = false): void {
-  const waterChance = Math.max(0.35, biome.waterLikelihood);
-  // Desert basins are dry: only one map in three keeps its low ground as a tank or spring.
-  const ponds = !arid || hash2(5, 11, seed ^ 0xa41d) < 0.34;
-  for (let iy = 0; ponds && iy < grid.rows; iy++) {
-    for (let ix = 0; ix < grid.cols; ix++) {
-      if (inSpawnBand(grid, ix, iy, spawnBand)) continue;
-      const x = grid.ox + ix;
-      const y = grid.oy + iy;
-      const elev = fbm2(x, y, seed ^ 0x11, 0.032);
-      const moist = fbm2(x, y, seed ^ 0x22, 0.038);
-      if (moist > 0.78 - waterChance * 0.12 && elev < 0.32 + (1 - waterChance) * 0.08) {
-        grid.surface[iy * grid.cols + ix] = SURFACE_ID.water;
-      }
-    }
-  }
-  rasterizeRiver(grid, biome, seed, spawnBand);
-  growWater(grid, 1);
-}
-
-function rasterizeRiver(grid: SurfaceGrid, biome: BiomeProfile, seed: number, spawnBand?: GenerateSurfaceOpts["spawnBand"]): void {
-  if (hash2(3, 7, seed ^ 0xa7e2) > biome.waterLikelihood) return;
-  const vertical = hash2(1, 2, seed ^ 0xa7e2) > 0.5;
-  const inset = 3;
-  const wobble = (hash2(9, 4, seed) - 0.5) * 6;
-  const half = biome.waterLikelihood > 0.7 ? 2 : 1;
-  if (vertical) {
-    const col = clampInt(Math.floor(grid.cols * 0.12 + wobble), inset, grid.cols - inset - 1);
-    for (let iy = 0; iy < grid.rows; iy++) {
-      const c = clampInt(col + Math.floor(Math.sin(iy * 0.18 + seed * 0.001) * 2), 1, grid.cols - 2);
-      for (let dx = -half; dx <= half; dx++) wetRiverCell(grid, c + dx, iy, spawnBand);
-    }
-  } else {
-    const row = clampInt(Math.floor(grid.rows * 0.14 + wobble), inset, grid.rows - inset - 1);
-    for (let ix = 0; ix < grid.cols; ix++) {
-      const r = clampInt(row + Math.floor(Math.sin(ix * 0.16 + seed * 0.001) * 2), 1, grid.rows - 2);
-      for (let dy = -half; dy <= half; dy++) wetRiverCell(grid, ix, r + dy, spawnBand);
-    }
-  }
-}
-
-function wetRiverCell(grid: SurfaceGrid, ix: number, iy: number, spawnBand?: GenerateSurfaceOpts["spawnBand"]): void {
-  if (ix < 0 || ix >= grid.cols || iy < 0 || iy >= grid.rows) return;
-  if (inSpawnBand(grid, ix, iy, spawnBand)) return;
-  grid.surface[iy * grid.cols + ix] = SURFACE_ID.water;
 }
 
 /** A dry arroyo: a three-cell meandering channel across the far side of the map from any river. */
@@ -727,7 +708,7 @@ function paintSand(grid: SurfaceGrid, seed: number): void {
   forEachSurfaceCell(grid, (i, ix, iy) => {
     const x = grid.ox + ix;
     const y = grid.oy + iy;
-    if (fbm2(x, y, seed ^ 0x5a4d, 0.045) > 0.66 && fbm2(x, y, seed ^ 0x11, 0.032) < 0.5) grid.surface[i] = SURFACE_ID.sand;
+    if (grid.surface[i] !== SURFACE_ID.water && fbm2(x, y, seed ^ 0x5a4d, 0.045) > 0.66 && fbm2(x, y, seed ^ 0x11, 0.032) < 0.5) grid.surface[i] = SURFACE_ID.sand;
   });
 }
 
@@ -760,18 +741,6 @@ function dryGround(grid: SurfaceGrid, biome: BiomeProfile): void {
   forEachSurfaceCell(grid, (i, ix, iy, id) => {
     if (lush.includes(id)) grid.surface[i] = fill[(ix * 7 + iy * 13) % fill.length]!;
   });
-}
-
-function growWater(grid: SurfaceGrid, passes: number): void {
-  for (let p = 0; p < passes; p++) {
-    const next = grid.surface.slice();
-    forEachSurfaceCell(grid, (i, _ix, _iy, id) => {
-      if (id === SURFACE_ID.water) return;
-      const n = neighbors4(grid, i).filter((j) => grid.surface[j] === SURFACE_ID.water).length;
-      if (n >= 3) next[i] = SURFACE_ID.water;
-    });
-    grid.surface.set(next);
-  }
 }
 
 function reserveForest(grid: SurfaceGrid, biome: BiomeProfile, seed: number): void {
@@ -930,7 +899,7 @@ function majorityFilter(grid: SurfaceGrid, passes: number): void {
     const next = grid.surface.slice();
     const counts = new Uint16Array(TERRAIN_SURFACES.length);
     forEachSurfaceCell(grid, (i, ix, iy, self) => {
-      if (self === SURFACE_ID["wet-edge"] || self === SURFACE_ID.field || self === SURFACE_ID.wash) return;
+      if (self === SURFACE_ID.water || self === SURFACE_ID["wet-edge"] || self === SURFACE_ID.field || self === SURFACE_ID.wash) return;
       countNeighbours(grid, ix, iy, self, counts);
       const best = dominantSurface(counts, self);
       if (counts[best]! >= 5) next[i] = best;
@@ -956,7 +925,7 @@ function dominantSurface(counts: Uint16Array, self: number): number {
   let best = self;
   let bestN = -1;
   for (let id = 0; id < counts.length; id++) {
-    if (id === SURFACE_ID["wet-edge"]) continue;
+    if (id === SURFACE_ID.water || id === SURFACE_ID["wet-edge"]) continue;
     if (counts[id]! > bestN) {
       bestN = counts[id]!;
       best = id;
@@ -970,7 +939,7 @@ function dropSmallComponents(grid: SurfaceGrid, minSize: number): void {
   for (let start = 0; start < grid.surface.length; start++) {
     if (seen[start]) continue;
     const id = grid.surface[start]!;
-    if (id === SURFACE_ID["wet-edge"] || id === SURFACE_ID.developed) {
+    if (id === SURFACE_ID.water || id === SURFACE_ID["wet-edge"] || id === SURFACE_ID.developed) {
       seen[start] = 1;
       continue;
     }
@@ -989,7 +958,7 @@ function neighborMajority(grid: SurfaceGrid, cells: readonly number[], skip: num
     for (const j of neighbors4(grid, i)) {
       if (cellSet.has(j)) continue;
       const id = grid.surface[j]!;
-      if (id === skip || id === SURFACE_ID["wet-edge"]) continue;
+      if (id === skip || id === SURFACE_ID.water || id === SURFACE_ID["wet-edge"]) continue;
       counts[id]++;
     }
   }
@@ -1169,13 +1138,13 @@ function punchCorridor(grid: SurfaceGrid, from: number, to: number): void {
   }
 }
 
-/** Grass over water, forest core and wet edge in the 3x3 around a corridor step. */
+/** Grass over forest core and wet edge in the 3x3 around a corridor step. */
 function clearCorridorCell(grid: SurfaceGrid, ix: number, iy: number): void {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       const j = cellIndex(grid, ix + dx, iy + dy);
       const id = j < 0 ? -1 : grid.surface[j];
-      if (id === SURFACE_ID.water || id === SURFACE_ID["forest-core"] || id === SURFACE_ID["wet-edge"]) {
+      if (id === SURFACE_ID["forest-core"] || id === SURFACE_ID["wet-edge"]) {
         grid.surface[j] = SURFACE_ID.grass;
       }
     }

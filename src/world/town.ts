@@ -1,3 +1,4 @@
+import { gradeSurvey } from "./grading";
 import { paintStreetSurface } from "../render/streetSurface";
 import type { VehicleState } from '../vehicle/types';
 import type { TrafficState } from '../vehicle/traffic';
@@ -5,7 +6,7 @@ import { composeNeighborhoods } from "./neighborhoods";
 import { migrateVehicles } from '../vehicle/world';
 import { resetVehicleIds } from '../vehicle/runtime';
 import { populateTowerTest } from './towerTest';
-import { applyYardClimate, populateTestYard, type TestYard } from './testYard';
+import { applyYardClimate, populateTestYard, type TestYard } from './yardLayout';
 import type { TestMapRequest } from './testMapRequest';
 import { DRESSING } from "../game/constants";
 import { Rng } from "../game/rng";
@@ -184,6 +185,7 @@ export function createTown(options: TownOptions = {}): Town {
   resetVehicleIds();
   const town = createTownLayout(options);
   migrateVehicles(town);
+  if (town.surface.geography) gradeSurvey(town, town.surface.geography.relief);
   if (town.campaignLevel || town.district === "d30" || town.district === "d100") {
     composeNeighborhoods(town, options.regional?.regionId ?? "", options.study);
   }
@@ -361,6 +363,7 @@ function createClassicTown(seed: number, showcase = false, season: SeasonId = "s
 
   const biome = defaultBiome();
   const surface = generateSurfaceGrid({
+    fixedSite: true,
     seed,
     biome,
     minX: 1,

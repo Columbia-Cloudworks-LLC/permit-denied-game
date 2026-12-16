@@ -953,11 +953,12 @@ function surfaceCellOverlaps(grid: SurfaceGrid, ix: number, iy: number, network:
   if (!label) return;
   const x = grid.ox + (ix + 0.5) * grid.cell;
   const y = grid.oy + (iy + 0.5) * grid.cell;
-  if (pointOnRoad(network, x, y)) report.add(`${label} overlaps a road`);
+  const crossing = id === SURFACE_ID.water && grid.geography?.roads === network;
+  if (!crossing && pointOnRoad(network, x, y)) report.add(`${label} overlaps a road`);
   for (const building of buildings) {
     if (pointInBox(x, y, buildingBox(building, 0))) report.add(`${label} overlaps ${building.name}`);
   }
-  if (id === SURFACE_ID.water) return;
+  if (id === SURFACE_ID.water && !grid.geography) return;
   for (const lot of lots) {
     if (pointInBox(x, y, lot)) report.add(`${label} overlaps lot ${lot.id}`);
   }

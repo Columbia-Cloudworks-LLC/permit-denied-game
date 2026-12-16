@@ -174,7 +174,9 @@ function floodOpen(grid: SurfaceGrid, start: number, rockOpen = false): Uint8Arr
   if (start < 0) return seen;
   const passable = (i: number): boolean => {
     const id = grid.surface[i]!;
-    return id !== SURFACE_ID.water && id !== SURFACE_ID["forest-core"] && (rockOpen || id !== SURFACE_ID.rock);
+    if (id === SURFACE_ID.water) return traversalAt(grid, grid.ox + i % grid.cols + .5,
+      grid.oy + Math.floor(i / grid.cols) + .5) === "open";
+    return id !== SURFACE_ID["forest-core"] && (rockOpen || id !== SURFACE_ID.rock);
   };
   if (!passable(start)) return seen;
   const queue = [start];

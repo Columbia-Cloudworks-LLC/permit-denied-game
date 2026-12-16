@@ -62,7 +62,7 @@ describe("terrain surface grid", () => {
     const a = createTown({ district: "d10", seed: 19, topology: "county" });
     const b = createTown({ district: "d10", seed: 19, topology: "county" });
     expect(a.biome.id).toBe(b.biome.id);
-    expect(TERRAIN_GEN_VERSION).toBe(1);
+    expect(TERRAIN_GEN_VERSION).toBe(2);
     expect(hashSurfaceBytes(a.surface.surface)).toBe(hashSurfaceBytes(b.surface.surface));
     expect(hashSurfaceBytes(a.surface.variant)).toBe(hashSurfaceBytes(b.surface.variant));
     const other = createTown({ district: "d10", seed: 20, topology: "county" });

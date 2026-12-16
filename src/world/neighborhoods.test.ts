@@ -35,25 +35,25 @@ describe("residential composition", () => {
     const a = county("US-WI", 4), b = county("US-WI", 4);
     expect(placements(a)).toEqual(placements(b));
     expect(a.lots.map(l => l.household)).toEqual(b.lots.map(l => l.household));
-    const study = county("US-WI", 4, { lot: "lot19", interest: "gardener" });
+    const study = county("US-WI", 4, { lot: "lot1", interest: "gardener" });
     expect(geography(study)).toEqual(geography(a));
-    const profiles = (t: Town) => t.lots.filter(l => l.id !== "lot19").map(l => l.household?.interest);
+    const profiles = (t: Town) => t.lots.filter(l => l.id !== "lot1").map(l => l.household?.interest);
     expect(profiles(study)).toEqual(profiles(a));
-    const yard = (t: Town) => t.props.filter(p => p.lotId === "lot19").map(p => p.assetId);
-    expect(yard(a)).toContain("trampoline");
+    const yard = (t: Town) => t.props.filter(p => p.lotId === "lot1").map(p => p.assetId);
+    expect(yard(a)).toContain("grill");
     expect(yard(study)).toContain("raised-bed");
     for (const b of a.buildings.filter(b => b.archetypeId === "garden-center-shop"))
       expect(a.lots.find(l => l.id === b.lotId)?.household).toBeUndefined();
   });
 
   it("directs exactly one debug sandbox address and ignores invalid inputs", () => {
-    const query = "?lot=lot15&household=collector&discovery=flock";
+    const query = "?lot=lot10&household=collector&discovery=flock";
     expect(propertyStudy(query + "&mode=sandbox")).toBeUndefined();
     expect(propertyStudy(query + "&debug=1&mode=challenge")).toBeUndefined();
     const study = propertyStudy(query + "&mode=sandbox&debug=1");
-    expect(study).toEqual({ lot: "lot15", interest: "collector", discovery: "flock" });
+    expect(study).toEqual({ lot: "lot10", interest: "collector", discovery: "flock" });
     const t = county("US-WI", 3, study);
-    expect(t.props.filter(p => p.lotId === "lot15" && p.assetId === "flamingo").length).toBeGreaterThanOrEqual(6);
+    expect(t.props.filter(p => p.lotId === "lot10" && p.assetId === "flamingo").length).toBeGreaterThanOrEqual(6);
   });
 
   it("keeps discoveries exceptional and interests diverse across independent property keys", () => {
@@ -96,9 +96,9 @@ describe("residential composition", () => {
     });
 
   it("rejects a sliver of water through an otherwise usable site and clips angled corners", () => {
-    const t = county("US-WI", 4);
-    const l = t.lots.find(l => l.id === "lot19")!;
-    const pool = t.props.find(p => p.lotId === l.id && p.assetId === "trampoline")!;
+    const t = county("US-WI", 3, { lot: "lot10", discovery: "duck-club" });
+    const l = t.lots.find(l => l.id === "lot10")!;
+    const pool = t.props.find(p => p.lotId === l.id && p.assetId === "yard-pool")!;
     t.props = t.props.filter(p => p !== pool);
     const { clear } = parcelSurvey(t)(l);
     expect(clear(pool)).toBe(true);
@@ -109,7 +109,7 @@ describe("residential composition", () => {
   });
 
   it("uses local winter paint, packing away the outdoor table only in snowy counties", () => {
-    const study: PropertyStudy = { lot: "lot19", interest: "host" };
+    const study: PropertyStudy = { lot: "lot1", interest: "host" };
     const wi = county("US-WI", 4, study, "winter"), fl = county("US-FL", 4, undefined, "winter");
     expect(wi.look).toBe("winter");
     expect(fl.look).not.toBe("winter");

@@ -148,16 +148,23 @@ describe("lot dressing", () => {
   });
 
   it("packs contractor and utility lots denser than residences", () => {
-    const town = createTown({ district: "d10", seed: 19 });
-    const work = town.lots.filter((lot) => lot.identity === "contractor" || lot.identity === "utility" || lot.identity === "shop");
-    const homes = town.lots.filter((lot) => lot.identity === "residence");
+    // Compare across neighborhoods so a single small sample of households
+    // with extra garden props cannot dominate the comparison.
+    const work: number[] = [], homes: number[] = [];
+    let hasEquipment = false;
+    for (const seed of [1, 7, 19, 42, 600]) {
+      const town = createTown({ district: "d10", seed });
+      for (const lot of town.lots) {
+        const count = town.props.filter(p => p.lotId === lot.id).length + town.vehicles.filter(v => v.lotId === lot.id).length;
+        if (lot.identity === "residence") homes.push(count);
+        if (lot.identity === "contractor" || lot.identity === "utility" || lot.identity === "shop") work.push(count);
+      }
+      hasEquipment ||= town.props.some(p => p.assetId === "dumpster" || p.assetId === "car" || p.assetId === "barricade");
+    }
     expect(work.length).toBeGreaterThan(0);
     expect(homes.length).toBeGreaterThan(0);
-    const count = (lotId: string) =>
-      town.props.filter((p) => p.lotId === lotId).length + town.vehicles.filter((v) => v.lotId === lotId).length;
-    const workAvg = work.reduce((n, lot) => n + count(lot.id), 0) / work.length;
-    const homeAvg = homes.reduce((n, lot) => n + count(lot.id), 0) / homes.length;
-    expect(workAvg).toBeGreaterThanOrEqual(homeAvg);
-    expect(town.props.some((p) => p.assetId === "dumpster" || p.assetId === "car" || p.assetId === "barricade")).toBe(true);
+    const mean = (counts: number[]) => counts.reduce((a, b) => a + b, 0) / counts.length;
+    expect(mean(work)).toBeGreaterThanOrEqual(mean(homes));
+    expect(hasEquipment).toBe(true);
   });
 });

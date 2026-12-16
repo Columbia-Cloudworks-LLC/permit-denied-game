@@ -7,6 +7,10 @@ import type { Dozer } from '../vehicle/dozer';
 import { stepExhibit } from '../sim/exhibit';
 import { drawExhibit } from '../render/exhibit';
 import { archetypeById } from './archetypes';
+import { restoreSurface } from './geography';
+import { gradeSurvey } from './grading';
+import { SURFACE_ID } from './terrain';
+import { projectPointToPolyline } from './roads';
 import type { Town } from './town';
 
 const locations = {
@@ -19,8 +23,8 @@ type Tenant = [lot: string, title: string, sign: string, refit?: string];
 // A temporary lease, applied only to a fresh specialty instance. All roads,
 // jurisdiction assets, the regular job and the atlas photograph stay original.
 const leases: Record<Kind, Tenant[]> = {
-  grain: [['lot10', 'The Great Grain Avalanche', 'CORN RESERVE']],
-  cow: [['lot10', 'Gladys • World’s Largest Fiberglass Cow', 'WORLD RECORD MILK', 'service-station-canopy']],
+  grain: [['', 'The Great Grain Avalanche', 'CORN RESERVE']],
+  cow: [['', 'Gladys • World’s Largest Fiberglass Cow', 'WORLD RECORD MILK', 'service-station-canopy']],
   mall: [
     ['lot0', 'Dead Mall • Anchor Store', 'MALL CLOSED'],
     ['lot3', 'Permanent Clearance', 'CLEARANCE', 'laundromat'],
@@ -105,7 +109,11 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
   const kind = locations[destinationId as keyof typeof locations];
   if (!kind || job === 'standard' || town.exhibit || (kind === 'office' && job !== 'finale')) return;
   const tenants = leases[kind];
-  const hosts = tenants.map(([id]) => town.buildings.find(b => b.lotId === id && !b.commandHq));
+  // Parcel indices change as rivers displace lots. A single attraction
+  // needs a real approach from its own frontage, clear of the command post.
+  const single = kind === 'cow' || kind === 'grain';
+  const hosts = single ? [town.buildings.find(b => b.campaignLandmark && !b.commandHq)]
+    : tenants.map(([id]) => town.buildings.find(b => b.lotId === id && !b.commandHq));
   if (hosts.some(b => !b)) return;
   const targets = tenants.map(([, name,, id], i) => {
     const host = hosts[i]!;
@@ -116,7 +124,23 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
     b.visualRevision++;
     return b;
   });
+  const f = town.surface.geography?.relief;
+  if (f && targets.some((b, i) => b !== hosts[i])) {
+    restoreSurface(f, i => town.surface.surface[i] === SURFACE_ID.water);
+    gradeSurvey(town, f);
+  }
   const c = center(targets[0]);
+  if (single || kind === 'mall') {
+    const lot = town.lots.find(l => l.id === targets[0].lotId);
+    const drive = town.network.segments.find(s => s.id === lot?.drivewayId);
+    if (drive) {
+      const curb = drive.points[0];
+      const street = town.network.segments.find(s => s.id === lot?.frontage.segmentId);
+      const p = street ? projectPointToPolyline(street.points, c.x, c.y) : curb;
+      town.spawnX = p.x;
+      town.spawnY = p.y;
+    }
+  }
   town.spawnHeading = Math.atan2(c.y - town.spawnY, c.x - town.spawnX);
   const edges = kind === 'office' ? [[0,3],[1,3],[2,3]] : kind === 'mall' ? [[0,1],[1,2],[2,3],[3,0]] : [];
   town.exhibit = {

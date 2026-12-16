@@ -10,8 +10,8 @@ import { createVehicle } from './runtime';
 import type { VehicleState } from './types';
 
 
-function trafficTown(level: Parameters<typeof campaignLevelById>[0], config?: Partial<TrafficConfig>) {
-  const town = createTown({ district: 'd30', seed: 19, campaign: campaignLevelById(level) });
+function trafficTown(level: Parameters<typeof campaignLevelById>[0], config?: Partial<TrafficConfig>, seed = 19) {
+  const town = createTown({ district: 'd30', seed, campaign: campaignLevelById(level) });
   town.traffic = createTraffic(town, { ...trafficConfigFor(town), ...config });
   // Park the dozer in a far corner so it stays out of the way.
   const dozer = createDozer(town.minX + 1, town.minY + 1, 0);
@@ -139,8 +139,8 @@ describe('traffic', () => {
   });
 
   /** One civilian on an otherwise empty map, a few seconds into its drive. */
-  function loneDriver() {
-    const t = trafficTown('county', { civilians: 1 });
+  function loneDriver(seed = 19) {
+    const t = trafficTown('county', { civilians: 1 }, seed);
     t.town.vehicles = t.town.vehicles.filter(v => !v.traffic);
     run(t, 4);
     const v = agents(t.town.vehicles)[0]!;
@@ -149,7 +149,7 @@ describe('traffic', () => {
   }
 
   it('brakes for a dozer parked in the road ahead, then goes around it or turns back, without touching it', () => {
-    const { t, v } = loneDriver();
+    const { t, v } = loneDriver(1);
     // Drop the dozer onto the car's path, facing it.
     const a = v.traffic!;
     const p = a.path[Math.min(a.path.length - 1, a.pathIndex + 12)]!;

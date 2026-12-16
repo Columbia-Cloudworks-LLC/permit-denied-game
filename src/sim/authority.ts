@@ -13,6 +13,7 @@ import type { TrafficPost, VehicleState } from '../vehicle/types';
 import { spawnAsset } from '../world/catalog';
 import { heightAt, seatOnTerrain } from '../world/elevation';
 import { polylineLength, roadSurfaceAt, samplePolyline } from '../world/roads';
+import { traversalAt } from '../world/terrain';
 import type { Town } from '../world/town';
 
 /**
@@ -289,6 +290,7 @@ function holder(profile: AuthorityProfile): { id: string; length: number } | nul
 }
 
 function slotFree(town: Town, x: number, y: number): boolean {
+  if (town.surface.geography && traversalAt(town.surface, x, y) !== 'open') return false;
   const pad = { x: x - 1.6, y: y - 1.6, w: 3.2, d: 3.2 };
   if (pad.x < town.minX + 2 || pad.y < town.minY + 2 || pad.x + pad.w > town.maxX - 2 || pad.y + pad.d > town.maxY - 2) return false;
   if (town.buildings.some(b => !b.retired && !b.fullyDown && overlaps(pad, buildingBox(b), 0.2))) return false;
@@ -341,10 +343,15 @@ function garrison(town: Town, state: AuthorityState): void {
   if (!targets.length) return;
   const share = targets.map((_, i) => Math.floor(lines / targets.length) + (i < lines % targets.length ? 1 : 0));
   targets.forEach((target, i) => {
-    for (const bearing of approaches(town, target, share[i]!)) {
+    // A shoreline or spawn can occupy an entire approach. Try the remaining
+    // road bearings before giving up this target's share of the garrison.
+    let remaining = share[i]!;
+    for (const bearing of approaches(town, target, 5)) {
+      if (!remaining) break;
       const posts = lineSlots(town, target, bearing, perLine, unit.length + 0.6)
         .filter(post => Math.hypot(post.x - town.spawnX, post.y - town.spawnY) > 15);
       if (!posts.length) continue;
+      remaining--;
       // The line was here first: through traffic seeded onto its ground is cleared off.
       town.vehicles = town.vehicles.filter(v => v.traffic?.role !== 'civilian' || posts.every(post => Math.hypot(v.x - post.x, v.y - post.y) > 4));
       state.lines.push({ target, bearing, slots: posts.map(post => ({ post, unit: garrisonUnit(town, traffic, unit.id, post)?.id ?? 0 })) });

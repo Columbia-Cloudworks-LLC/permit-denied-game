@@ -1,3 +1,4 @@
+import { bedHeight, WATER_LEVEL } from "../world/geography";
 import { BufferImageSource, Container, Graphics, Mesh, MeshGeometry, Texture } from "pixi.js";
 import type { GroundPatch } from "../structure/types";
 import { daylight, illuminate } from "./lighting";
@@ -59,7 +60,8 @@ export function landscapeMaterials(grid: SurfaceGrid, condition: GroundCondition
     let color = colors[kind];
     if (id === ID.water) {
       color = tone.island ? colors.sand : 0x90754b;
-      depth[i] = 6;
+      const geo = grid.geography;
+      depth[i] = geo ? Math.max(1, Math.min(6, Math.ceil((WATER_LEVEL - bedHeight(geo.relief, i)) * 7))) : 6;
     } else if (snow) color = id === ID.developed ? 0xbcc6c5 : 0xdbe6eb;
     else if (id === ID.grass || id === ID.prairie || id === ID.scrub) {
       if (tone.arid && !grid.irrigated?.[i]) color = tone.soil.verge;
@@ -92,7 +94,7 @@ export function landscapeMaterials(grid: SurfaceGrid, condition: GroundCondition
     }
   }
   // Two sweeps, no flood queue or per-pixel neighbourhood searches.
-  for (const step of [1, -1]) {
+  if (!grid.geography) for (const step of [1, -1]) {
     for (let i = step > 0 ? 0 : surface.length - 1; i >= 0 && i < surface.length; i += step) {
       if (!depth[i]) continue;
       const edge = i % cols === (step > 0 ? 0 : cols - 1);
@@ -128,7 +130,12 @@ export function landscapePixels(grid: SurfaceGrid, condition: GroundCondition, s
       const b = a + +(Math.floor(u) < cols - 1);
       const c = a + (Math.floor(v) < rows - 1 ? cols : 0), d = c + b - a;
       const fx = u % 1, fy = v % 1;
-      const dist = mix(mix(depth[a]!, depth[b]!, fx), mix(depth[c]!, depth[d]!, fx), fy);
+      // Only pigment and bank lighting may warp. A surveyed liquid/ice texel
+      // belongs to exactly the same half-open cell used for movement.
+      const sample = mix(mix(depth[a]!, depth[b]!, fx), mix(depth[c]!, depth[d]!, fx), fy);
+      const dist = grid.geography
+        ? depth[Math.floor(py / scale) * cols + Math.floor(px / scale)] ? Math.max(.5, sample) : 0
+        : sample;
       // A slope in the continuous pigment field catches the same key light as the roofs.
       const relief = (noise(x * .115 + sun.x * .12, y * .115 + sun.y * .12) - .5 - broad) * sun.direct;
       const variation = broad * 39 + fine * 19 + fleck * 16 + relief * 28;

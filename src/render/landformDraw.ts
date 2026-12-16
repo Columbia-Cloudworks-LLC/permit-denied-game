@@ -1,6 +1,6 @@
 import type { Graphics } from "pixi.js";
 import type { Bedrock } from "../world/climate";
-import { worldToScreen } from "../world/iso";
+import { groundPoint as worldToScreen } from "./groundProjection";
 import type { MesaFeature, TerrainFeature, WashFeature } from "../world/terrainFeatures";
 import { daylight, sideLight } from "./lighting";
 import { drawGroundPoly } from "./drawIso";

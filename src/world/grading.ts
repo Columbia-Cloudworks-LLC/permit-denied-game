@@ -30,7 +30,7 @@ function ribbons(f: Relief, segments: RoadSegment[], profile: Profile) {
     forBox(f, Math.min(...xs) - reach, Math.min(...ys) - reach, Math.max(...xs) + reach, Math.max(...ys) + reach,
       (i, x, y) => {
         const hit = projectPointToPolyline(s.points, x, y);
-        if (hit.dist >= reach) return;
+        if (hit.dist >= reach || f.grade[i] === Grade.Water) return;
         // An apron weight within one float ULP of 1 can round up before the next
         // segment reaches the same vertex. The lock must still be recorded.
         if (hit.dist <= half) f.grade[i] = Grade.Road;
@@ -83,6 +83,7 @@ function platforms(town: Town, f: Relief, profile: Profile, entries: Entries) {
     b.elev = Math.fround(datum);
     forBox(f, x0 - 3, y0 - 3, x1 + 3, y1 + 3, (i, x, y) => {
       const dist = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+      if (f.grade[i] === Grade.Water) return;
       if (!dist) {
         f.grade[i] = Grade.Pad;
         f.height[i] = b.elev;
@@ -139,13 +140,15 @@ function terrace(town: Town, f: Relief, keys: Int32Array) {
   const constrain = (a: number, b: number, diagonal: boolean) => {
     const i = keys[a], j = keys[b];
     const road = grade[a] === Grade.Road || grade[b] === Grade.Road;
-    const limit = diagonal ? 1.18 : road ? .405 : .82;
+    const limit = town.surface.geography ? (diagonal ? .8 : road ? .26 : .52)
+      : diagonal ? 1.18 : road ? .405 : .82;
     if (Math.abs(height[i] - height[j]) <= limit + 1e-5) return;
     if (height[i] > height[j]) height[i] = height[j] + limit;
     else height[j] = height[i] + limit;
     changed = true;
   };
   for (let pass = 0; changed; pass++) {
+    if (pass > cols + f.rows) throw Error("Terrain grading did not converge");
     changed = false;
     for (let k = 0; k < height.length; k++) {
       const i = pass % 2 ? height.length - k - 1 : k;
@@ -244,6 +247,26 @@ export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = 
   if (trail?.length) track(f, trail);
   shapeBackslopes(f);
   for (const p of f.trail ?? []) p.elev = heightAt(f, p.x, p.y);
+  return publish(town, f);
+}
+
+/** Keep the original bed. Fit on the same surveyed vertices, protecting
+ * shore pins and resolving adjacent pads as one connected foundation. */
+export function gradeSurvey(town: Town, f: Relief) {
+  const bed = { ...f, height: f.natural };
+  const profile = (x: number, y: number) => Math.max(0, heightAt(bed, x, y));
+  ribbons(f, town.network.segments, profile);
+  const entries = drivewayEntries(town, profile);
+  platforms(town, f, profile, entries);
+  const keys = Int32Array.from(f.height, (_, i) => i);
+  weldPads(town, f, keys);
+  approaches(f, profile, entries);
+  for (let i = 0; i < f.height.length; i++) f.height[i] = Math.max(0, f.height[i]);
+  terrace(town, f, keys);
+  return publish(town, f);
+}
+
+function publish(town: Town, f: Relief) {
   updateBounds(f);
   town.terrain = town.network.grade = f;
   for (const s of town.network.segments) if (!s.layer) {

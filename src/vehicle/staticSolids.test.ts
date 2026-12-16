@@ -7,6 +7,7 @@ import { buildingSolids, landformSolids, stepVehicleWorld, vehicleStats } from "
 import { describe } from "vitest";
 import { campaignLevelById } from "../game/campaign";
 import { BIOME_PROFILES } from "../world/biomes";
+import { heightAt } from "../world/elevation";
 import { spawnAsset } from "../world/catalog";
 import { CLIMATES } from "../world/climate";
 import { createTown } from "../world/town";
@@ -78,10 +79,13 @@ describe("landform solids", () => {
   });
 
   it("stops a car driven at a cliff and at a fixed boulder", () => {
+    // A full approach run must fit inside the finite survey.
+    const mesa = town.features.find((f): f is MesaFeature => f.kind === "mesa" && f.x >= town.surface.ox + 20)!;
     const i = mesa.tiers.findIndex((tier, n) => tier > 0 && mesa.tiers[n - 1] === 0);
     const cy = mesa.y + ((i / mesa.cols) | 0) + 0.5;
     const edge = mesa.x + (i % mesa.cols);
     const boulder = spawnAsset("sandstone-boulder", edge - 14, cy - 0.75);
+    boulder.elev = heightAt(town.network.grade!, boulder.x + boulder.w / 2, boulder.y + boulder.d / 2);
     town.props.push(boulder);
     const dozer = createDozer(town.spawnX, town.spawnY, 0);
     for (const [startX, wall] of [[edge - 4, edge], [edge - 18, boulder.x]] as const) {

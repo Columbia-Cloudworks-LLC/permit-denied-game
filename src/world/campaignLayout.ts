@@ -83,6 +83,7 @@ function generateEstateLayout(level: CampaignLevelDef, seed: number, environment
   const biome = environment.biome ?? selectCampaignBiome(seed);
   const season = environment.season ?? "summer";
   const surface = generateSurfaceGrid({
+    fixedSite: true,
     seed,
     biome,
     minX: left - 4,

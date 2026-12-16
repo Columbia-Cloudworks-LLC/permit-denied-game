@@ -160,6 +160,7 @@ class Game {
   }
   private towerOverview = true;
   private yardFocus?: YardBay;
+  private refreshGeography?: () => void;
   private meter?: ReturnType<typeof import("../debug/fieldMeter").mountMeter>;
   private diagnostics = false;
   private perfEl: HTMLElement | null = null;
@@ -338,6 +339,10 @@ class Game {
       reset: (kind) => this.reset(kind),
     }, window.location.search);
     this.attachDebugBridge();
+    if (params.get("debug") === "1" && params.has("geo")) {
+      const { mountGeography } = await import("../debug/geography");
+      this.refreshGeography = mountGeography(() => this.town, params.get("geo")!);
+    }
     if (import.meta.env.DEV && params.get('lab') === 'villa' && this.rules.home) {
       const { mountVillaLab } = await import('../debug/villaLab');
       mountVillaLab(params, {
@@ -606,6 +611,7 @@ class Game {
       : createDozer(this.town.spawnX, this.town.spawnY, this.town.spawnHeading);
     if (this.town.network.grade) this.dozer.elev = this.ground(this.dozer.x, this.dozer.y);
     this.app.renderer.background.color = backdropColor(this.town);
+    this.refreshGeography?.();
     this.particles.reseed(this.rules.seed ^ 0x51f00d);
     this.particles.ownerAt = this.town.debrisOwnerAt;
     this.attachTraffic();

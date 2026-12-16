@@ -145,7 +145,7 @@ export function generateRuralLayout(
   campaign?: CampaignLevelDef,
   environment?: LayoutEnvironment,
 ): RuralLayout {
-  const generate = (attemptSeed: number): RuralLayout => generateRuralLayoutInner(id, attemptSeed, topologyOverride, campaign, environment);
+  const generate = (attemptSeed: number): RuralLayout => generateRuralLayoutInner(id, attemptSeed, topologyOverride, campaign, environment, seed);
   if (!campaign) return generate(seed);
   return runWithParcelProfile(campaign.generation.parcel, campaign.generation.parcel, () => {
     if (!campaign.composition) {
@@ -211,6 +211,7 @@ function generateRuralLayoutInner(
   topologyOverride: TopologyFamily | undefined,
   campaign: CampaignLevelDef | undefined,
   environment: LayoutEnvironment | undefined,
+  geographySeed: number,
 ): RuralLayout {
   const plan = campaign ? environment?.regional?.cityPlan : undefined;
   // A plan's level counts its fill and the objective; its other pinned landmarks stand on top of that.
@@ -220,15 +221,18 @@ function generateRuralLayoutInner(
   const topology = (campaign && campaign.generation.topology !== 'estate'
     ? campaign.generation.topology
     : topologyOverride) ?? pickTopology(rng, count);
-  const biome = environment?.biome ?? selectBiome(id, seed, topology);
+  const biome = environment?.biome ?? selectBiome(id, geographySeed, topology);
   const season = environment?.season ?? "summer";
   const climate = environment?.climate ?? climateForBiome(biome);
   const originX = 4;
   const originY = 4;
+  // Reserve enough candidate frontage for rejected shore lots. Dense profiles
+  // already include a separate budget for urban composition and open space.
+  const demand = campaign?.composition ? count + 8 : Math.ceil(count * 1.45);
   const surface = plan
     ? paintSurfaceGrid({ minX: 0, minY: 0, maxX: plan.width, maxY: plan.depth }, seed, planSurfaceAt(plan), planIrrigatedAt(plan))
-    : ruralSurface(seed, biome, count, campaign, originX, originY, climate);
-  const b = plan ? new RoadBuilder() : pickSkeleton(surface, topology, count, originX, originY, seed, campaign).builder;
+    : ruralSurface(geographySeed, biome, demand, campaign, originX, originY, climate);
+  const b = plan ? new RoadBuilder() : pickSkeleton(surface, topology, demand, originX, originY, seed, campaign).builder;
   if (plan) buildPlanStreets(b, plan);
   else growStreets(b, rng, count, campaign, surface);
 
@@ -253,8 +257,7 @@ function generateRuralLayoutInner(
   if (plan) ground.push(...planBallfieldPatches(plan));
   const { minX, minY, maxX, maxY } = bounds;
 
-  const terrain = emptyTerrain(minX - 2, minY - 2, maxX - minX + 4, maxY - minY + 4);
-  applyTerrain(terrain, topology, minX, maxX);
+  const terrain = surface.geography?.relief ?? emptyTerrain(minX - 2, minY - 2, maxX - minX + 4, maxY - minY + 4);
   enforceOpenCorridors(surface, network, kept, buildings);
   stampDeveloped(surface, network, kept, ground);
   // A plan's ground is authored: no biome quota repaints its parks and vacant blocks.
@@ -1019,7 +1022,7 @@ function buildSkeleton(
   campaign?: CampaignLevelDef,
 ): RoadSegment[] {
   if (count >= 8) {
-    buildBlockGrid(b, campaign?.composition ? count + 8 : count, ox, oy, rng, campaign?.generation.parcel.blockW, campaign?.generation.parcel.blockD);
+    buildBlockGrid(b, count, ox, oy, rng, campaign?.generation.parcel.blockW, campaign?.generation.parcel.blockD);
     addTopologyFlavor(b, topology, ox, oy, rng);
     return b.segments.filter((s) => s.roadClass !== "driveway");
   }
@@ -1255,6 +1258,8 @@ function propTouchesPavement(network: RoadNetwork, p: Prop): boolean {
 function spawnOpen(p: { x: number; y: number }, buildings: Building[], props: Prop[], avoid: { x: number; y: number } | undefined, grid: SurfaceGrid | undefined): boolean {
   if (avoid && len(p.x - avoid.x, p.y - avoid.y) < 6) return false;
   if (grid && traversalAt(grid, p.x, p.y) !== "open") return false;
+  if (grid?.geography && (p.x < grid.ox + 2 || p.y < grid.oy + 2 ||
+      p.x > grid.ox + grid.cols - 2 || p.y > grid.oy + grid.rows - 2)) return false;
   return spawnPointClear(buildings, props, p.x, p.y, 1.4);
 }
 
@@ -1365,7 +1370,7 @@ function placeCampaignLot(run: RuralPlacement, lot: Lot, assignedId: string | un
   }
   lot.identity = identityFromBuilding(building);
   lot.templateId = "";
-  const drive = attachDriveway(run.b, lot, building, [...kept, ...neighbors]);
+  const drive = attachDriveway(run.b, lot, building, [...kept, ...neighbors], run.surface);
   if (!drive || drive.reject) {
     rejected.push(drive?.reject ?? { kind: "driveway", reason: "failed", points: lot.boundary });
     return false;
@@ -1510,7 +1515,7 @@ function landmarkOnLot(run: RuralPlacement, landmark: Archetype, lot: Lot, pool:
   if (!building) return null;
   lot.identity = identityFromBuilding(building);
   lot.templateId = "";
-  const drive = attachDriveway(run.b, lot, building, [...run.kept, ...pool]);
+  const drive = attachDriveway(run.b, lot, building, [...run.kept, ...pool], run.surface);
   if (!drive || drive.reject) return null;
   run.buildings.push(building);
   run.kept.push(lot);
@@ -1579,16 +1584,4 @@ function aabbContained(
     && box.y >= env.y - 0.02
     && box.x + box.w <= env.x + env.w + 0.02
     && box.y + box.d <= env.y + env.d + 0.02;
-}
-
-function applyTerrain(field: TerrainField, topology: TopologyFamily, minX: number, maxX: number): void {
-  if (topology !== "curve-farm" && topology !== "county") return;
-  const w = Math.max(1, maxX - minX);
-  for (let iy = 0; iy < field.rows; iy++) {
-    for (let ix = 0; ix < field.cols; ix++) {
-      const x = field.ox + ix * field.cell;
-      const t = (x - minX) / w;
-      field.height[iy * field.cols + ix] = topology === "curve-farm" ? Math.sin(t * Math.PI) * 0.7 : t * 0.35;
-    }
-  }
 }
