@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Large spans | [Last delivery](spans/spans.mp4) | [Recycling, cold storage and brick warehouse](spans/spans-gameplay.mp4) |
 | High-rises | [The last cross](skyline/skyline.mp4) | [Needle Office and Twin Residence](skyline/skyline-gameplay.mp4) |
 | Office blocks | [The last bay](offices/core.mp4) | [Glass and core collapse](offices/core-gameplay.mp4) |
 | Mixed-use frontages | [Two corners down](mixed-use/block.mp4) | [Brewpub and corner shop](mixed-use/block-gameplay.mp4) |
