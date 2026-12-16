@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { campaignLevelById } from "../game/campaign";
 import { Rng } from "../game/rng";
 import { groundTone } from "../render/coverPalette";
 import { landscapeMaterials } from "../render/landscape";
@@ -91,6 +92,14 @@ describe("procedural geography", () => {
     expect(intersectsWater(g, { ...box, x: 25 })).toBe(true);
     expect(geographyAt(g, box.x + 1.2, box.y)?.traversable).toBe(false);
     expect(geographyAt(g, box.x + 1.2, box.y, true)?.traversable).toBe(true);
+  });
+
+  it.each([42, 600])("keeps roadside furniture on dry ground around crossings in seed %i", seed => {
+    const t = createTown({ district: "d30", seed, campaign: campaignLevelById("county"), season: "summer" });
+    const furniture = t.props.filter(p => ["guardrail", "stop-sign", "fire-hydrant", "power-pole", "traffic-barrel", "light", "billboard"].includes(p.assetId));
+    expect(furniture.length).toBeGreaterThan(0);
+    expect(furniture.filter(p => intersectsWater(t.surface, p)).map(p => p.assetId)).toEqual([]);
+    expect(t.surface.surface).toContain(SURFACE_ID.water);
   });
 
   it.each([1, 19, 42, 600])("shares the graded mesh, liquid mask, road and pad samples in seed %i", seed => {

@@ -76,6 +76,7 @@ import {
   meanRoadCost,
   sampleSegmentCenterline,
   lotEnvelopeRejected,
+  intersectsWater,
   lotWaterShare,
   paintSurfaceGrid,
   stampDeveloped,
@@ -664,7 +665,9 @@ function dressRuralLots(run: RuralPlacement, network: RoadNetwork, arid: boolean
   const ground: GroundPatch[] = [...dressed.patches];
   placeRoadside(network, kept, buildings, props, rng, count, corridors);
   for (let i = props.length - 1; i >= 0; i--) {
-    if (!propAllowed(props[i]!, network, campaign)) props.splice(i, 1);
+    const p = props[i]!;
+    // A supported road does not make its bank a foundation for a sign.
+    if ((run.surface.geography && intersectsWater(run.surface, p)) || !propAllowed(p, network, campaign)) props.splice(i, 1);
   }
   return { props, ground };
 }

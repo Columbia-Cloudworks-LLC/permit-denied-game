@@ -10,6 +10,10 @@ try {
   const { selectBiome } = await server.ssrLoadModule('/src/world/biomes.ts');
   const { climateForBiome } = await server.ssrLoadModule('/src/world/climate.ts');
   const results = [];
+  const median = values => {
+    const a = values.sort((a, b) => a-b);
+    return (a[Math.floor(a.length/2)] + a[Math.floor((a.length-1)/2)]) / 2;
+  };
   const topology = 'county', district = 'd10';
   for (let seed = -2; seed <= 40; seed++) {
     const start = performance.now();
@@ -45,7 +49,7 @@ try {
   }
   await mkdir(process.env.OUT ?? 'artifacts/geography/current', { recursive: true });
   await writeFile((process.env.OUT ?? 'artifacts/geography/current') + '/survey.json', JSON.stringify(results, null, 2));
-  console.log('median ms', results.map(x => x.ms).sort((a,b) => a-b)[19], 'bytes', results[0].bytes);
+  console.log('median ms', median(results.map(x => x.ms)), 'bytes', results[0].bytes);
   for (const key of ['raw','final']) console.log(key, ['wet','lots','buildings'].map(k => results.reduce((n,r) => n+r[key][k], 0)),
     'first overlap',results.find(t => t[key].lots));
 } finally { await server.close(); }

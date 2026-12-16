@@ -60,6 +60,7 @@ try {
     }, view);
     await session.send('HeapProfiler.collectGarbage');
     const memory = await session.send('Runtime.getHeapUsage');
+    if (Math.hypot(result.to[0]-result.from[0], result.to[1]-result.from[1]) < .5) throw Error("Drive did not move");
     if (errors.length || result.mode !== 'play') throw Error(JSON.stringify({errors,mode:result.mode}));
     await writeFile(out + '/' + id + '.png', Buffer.from(result.image, 'base64'));
     delete result.image;

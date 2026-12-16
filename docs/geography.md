@@ -93,3 +93,46 @@ Constraints show advisory buildability. Rejected outlines cover the placement fa
 3. Build a spatial index after final dressing. Test a swept dozer footprint and turning envelope against the same narrow-phase collisions and grade transitions as the simulation. Check both directions. Emit the first blocking shape and a reproducible failing pose. Extend the overlay with collision shapes and verified routes.
 4. Try bounded local repairs in order of cost. Shift a nonessential prop, choose another approach, relocate the objective, then retry a placement on the same survey. Regrade affected pads, invalidate changed tiles and repeat the verification after each repair. Reject or withhold the job with a visible diagnostic if the budget is exhausted.
 5. Add a seed and climate matrix for full dispatch and exit, including frozen water, crossings, damaged bridges, depth-separated decks, and exhibition refits. Capture timing separately for survey, grading, placement, retries, collision and first paint. If startup cost warrants it, expose progress between stages and evaluate transferring the immutable arrays from a worker. Preserve deterministic ordering and test worker and synchronous results against identical inputs.
+
+## Evidence from the running game
+
+Baseline is `0c86335` (1.0.79). The survey uses Node 24.17 on Linux under WSL, an i7-8700K, three warm-ups, then one d10 county per seed 1–40. Times include construction of the town but exclude reconstruction of the raw grid and measurement. Counts below compare pre-stamp water to the final retained geometry, then repeat against the finished map.
+
+| Measure | Baseline | v2 |
+| --- | ---: | ---: |
+| Retained lots | 400 | 400 |
+| Lots with a water-cell center, raw / final | 36 / 35 | 0 / 0 |
+| Buildings intersecting wet cell area, raw / final | 23 / 10 | 0 / 0 |
+| Water cells, raw / final | 18,147 / 15,351 | 25,137 / 25,137 |
+| Median construction time | 116.1 ms | 160.6 ms |
+| Direct typed-array buffers per d10 town | 26,208 B | 243,741 B |
+| Initial production JS | 1,877,103 B | 1,879,137 B |
+
+The v2 survey also asserts per-cell wet identity before and after development. The larger boundary margin and the original and graded one-unit fields raise buffer cost. This is a count of distinct surface, geography and elevation buffers. It excludes object overhead, renderer textures and temporary allocations. The build remains within both pre-existing budgets, with only 863 bytes left on startup.
+
+The four production views use Chromium 153 with SwiftShader at 1600 × 900, clear summer weather, late-afternoon light and normal traffic. Each camera uses the same world x, y and zoom on both builds. The Sandbox links resolve to d30 in the game. Chicago is the authored control. Its PNG files match byte for byte. Browser medians use five resets after one warm-up, six warm-up draws and 24 measured draws. There are four simulation ticks per draw. One WebGL pixel read forces synchronization. Heap and backing storage are separate CDP observations after garbage collection. All pairs read baseline → v2.
+
+| Site and camera | Reset ms | Tick ms | Draw and readback ms | Heap MiB | Backing MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| County 19 · (46,28) ×0.85 | 124.9 → 191.4 | 0.88 → 0.65 | 185.2 → 239.8 | 45.0 → 56.8 | 14.2 → 19.6 |
+| County 600 · (23,21) ×1.12 | 131.8 → 171.9 | 0.77 → 0.62 | 156.7 → 114.1 | 36.8 → 40.2 | 12.3 → 15.4 |
+| US-MN 1 · (41,27) ×0.86 | 204.8 → 180.0 | 0.74 → 0.70 | 184.0 → 238.9 | 48.0 → 61.1 | 14.2 → 20.2 |
+| US-IL 6 · (49,33) ×1.25 | 2,142.2 → 2,118.7 | 2.31 → 2.62 | 453.6 → 644.6 | 135.6 → 135.6 | 28.9 → 28.9 |
+
+Software rasterization, initial cache work, the amount visible and other machine activity all affect these samples. The testing host was especially busy on an intermediate run. The identical Chicago control rose from 2.14 s to 7.15 s per reset then. The table uses a separate final capture. It should not be interpreted as hardware frame rate. A supplementary interleaved comparison of the original and v2 implementations on the same host measured 115.7 → 152.8 ms for d10 generation. Profile the larger grid and first texture upload before expanding the survey further.
+
+The invariant suite builds 128 random seeds from a reproducible stream, then regenerates with field painting disabled. It checks all cells for finite samples, wet occupancy, positive depth, level pins, bank consistency, adjacent receivers, termination and outlet selection. A synthetic elevation fixture checks a closed lake and a through valley. A boundary fixture exercises ice traversal. Four complete districts also exercise pad and road samples, mesh triangles, picking and material depth. The running crossing test drives from x=79 through a wet, road-supported sample near x=92 at z=0 to dry land beyond x=109. A visual review found stray roadside furniture in wet cells, including a guardrail by this crossing. Seeds 42 and 600 now cover that regression.
+
+### Reproduce
+
+Run the capture scripts from this branch after installing dependencies. Use `OUT` to keep different runs separate. To repeat the baseline, build the base revision in a separate checkout and run the first two capture scripts from that working directory using the paths to the scripts and launch helper on this branch. The scripts instrument only the local Playwright response. The shipping entry never exposes the benchmark instance.
+
+```sh
+npm run build
+OUT=artifacts/geography/after node scripts/perf/geography.mjs
+OUT=artifacts/geography/after node scripts/perf/geography-survey.mjs
+OUT=artifacts/geography/check node scripts/perf/geography-check.mjs
+npx vitest run src/world/geography.test.ts
+```
+
+The first script writes PNGs and sample JSON. The second writes the 40-seed data. The last browser run verifies all eight layers, retry and new-seed controls, and the live dozer crossing. Full-size comparisons are review artifacts outside Git. The repository includes [the crossing gameplay](../marketing/social/geography/crossing-gameplay.mp4).
