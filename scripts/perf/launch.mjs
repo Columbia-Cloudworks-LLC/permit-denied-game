@@ -15,11 +15,11 @@ export function instrumentBoot(source, dev) {
   // Vite retains both mutually exclusive branches. Only instrument the
   // ordinary game entry, leaving the separate county lab boot untouched.
   const ordinary = /(?<=else\s*\{\s*initPrivacy\(\);\s*)void boot\(\)/g;
-  const pattern = dev && source.includes("isolateLab()") ? ordinary : dev ? /void boot\(\)/g : /Missing #game-root or #hud-root[^}]+?await ([$\w]+)\.start\([^)]*\),\1(?=})/g;
+  const pattern = dev && source.includes("isolateLab()") ? ordinary : dev ? /void boot\(\)/g : /Missing #game-root or #hud-root[^}]+?await ([$\w]+)\.start\([^)]*\)(?:,\1)?(?=})/g;
   if ([...source.matchAll(pattern)].length !== 1) throw Error("Expected exactly one Game boot");
   return source.replace(pattern, dev
     ? "void boot().then(g=>{g.app.stop();window.game=g})"
-    : "$&.app.stop(),window.game=$1");
+    : "$&,$1.app.stop(),window.game=$1");
 }
 
 export async function openGame(browser, options, query) {

@@ -97,8 +97,15 @@ export function canopyPanel(g: Graphics,b: Building,roof: RoofSection,alpha: num
   const z=roof.verts[0]!.z,box=painter(g,x,y,z,alpha);
   const rim=b.fasciaColor ?? 0x138783;
   drawTopCap(g,x+.04,y+.04,w-.08,d-.08,z+.01,0xabb6b4,alpha);
-  // Photovoltaic modules follow the roof's existing panel boundaries.
-  if (x+w < b.x+b.w*b.cellSize-.01 && y+d < b.y+b.d*b.cellSize-.01 && w>.8 && d>.8) {
+  // Break the boardwalk at the same panel boundaries as the ordinary solar modules.
+  if (b.exhibitDeck) {
+    const boards = Math.max(1, Math.round(d/.38));
+    const offset = Math.abs(Math.round((x-b.x+y-b.y)*10));
+    for (let i=0;i<boards;i++) {
+      const color = [0xb38356,0xb98d62,0xa97b54,0xc39466][(i+offset)%4];
+      drawTopCap(g,x+.015,y+i*d/boards,w-.03,d/boards-.025,z+.03,color,alpha);
+    }
+  } else if (x+w < b.x+b.w*b.cellSize-.01 && y+d < b.y+b.d*b.cellSize-.01 && w>.8 && d>.8) {
     box(.14,.14,w-.28,d-.28,.01,.10,steel);
     for(let i=0;i<3;i++) for(let j=0;j<4;j++)
       drawTopCap(g,x+.18+i*(w-.32)/3,y+.18+j*(d-.32)/4,(w-.43)/3,(d-.46)/4,z+.12,(i+j)%3 ? 0x385876 : 0x476989,alpha);

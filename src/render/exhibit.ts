@@ -1,17 +1,35 @@
 import type { Graphics } from 'pixi.js';
 import { FLOOR_Z } from '../game/constants';
 import type { Building } from '../structure/types';
-import type { Emit, Exhibit, Link } from '../world/exhibit';
+import { heightAt, type Relief } from '../world/elevation';
+import type { Emit, Exhibit } from '../world/exhibit';
 import { depthKey, worldToScreen } from '../world/iso';
+import type { ShadowLayer } from './shadowLayer';
+import { attractionBase, attractionShadow, marquee } from './attractionDeck';
+import { drawRim, drawCabins } from './fairWheel';
 import { drawCow } from './cow';
-import { drawIsoBox, drawOrientedIsoBox } from './drawIso';
+import { drawIsoBox } from './drawIso';
+import { drawWalkways } from './skywalk';
 import { DetailPen } from './facadeDetails';
 
 const red = 0xcf4235, teal = 0x257779, gold = 0xf3af33, navy = 0x25364c, cream = 0xffedbc;
 
-function sign(g: Graphics, b: Building, text: string, color: number, striped: boolean) {
+function sign(g: Graphics, b: Building, text: string, color: number, striped: boolean, concourse: boolean) {
+  if (b.exhibitDeck) return marquee(g,b,text,striped);
   const w = b.w*b.cellSize, y = b.y+b.d*b.cellSize;
-  const z = b.elev + (b.silos ? 6.5 : b.floors*FLOOR_Z) + (b.roof==='flat' ? .4 : 1.1);
+  if (concourse) {
+    // The two glazed corridors lead into a common headhouse above the shop.
+    const h = b.elev+FLOOR_Z;
+    drawIsoBox(g,b.x,y-1.45,w,1.45,h,2.2,0x8caba6,0x345b60,0x23434b);
+    const windows = new DetailPen(g, (u,v,o=0) => ({x:b.x+u,y:y+o,z:h+v}),1,w);
+    for (let i=0;i<8;i++) {
+      windows.rect(.08+i*w/8,.31,w/8-.15,1.56,i%3 ? 0x507984 : 0x426476);
+      windows.rect(.08+i*w/8,1.29,w/8-.15,.08,0xa4bab1);
+    }
+    windows.rect(0,.15,w,.1,gold);
+    drawIsoBox(g,b.x-.1,y-1.5,w+.2,1.6,h+2.2,.17,0x72938d,navy,teal);
+  }
+  const z = b.elev + (concourse ? FLOOR_Z+2.12 : b.silos ? 6.5 : b.floors*FLOOR_Z) + (b.roof==='flat' ? .4 : 1.1);
   const pen = new DetailPen(g, (u,v,out=0) => ({x:b.x+u,y:y+out,z:z+v}),1,w);
   for (const x of [.4,w-.65]) pen.rect(x,-1,.18,2,navy);
   pen.box(0,0,.07,w,.22,1.55,navy);
@@ -26,7 +44,7 @@ function sign(g: Graphics, b: Building, text: string, color: number, striped: bo
       pen.poly([[u,-.7-sag],[u+width,-.7-sag],[u+width*.5,-1.44-sag]],[gold,teal,red][i%3],.82);
     }
   }
-  if (color===teal) {
+  if (color===teal && !concourse) {
     // Sun-faded ties and boards over the dark glass.
     for (let i=0;i<3;i++) {
       const u = .1+i*w/3, width = w/3-.2;
@@ -36,37 +54,7 @@ function sign(g: Graphics, b: Building, text: string, color: number, striped: bo
   }
 }
 
-/** Baskets hang vertically even as the detached rim rolls. */
-function wheel(g: Graphics, x: number, y: number, angle: number) {
-  const radius = 92;
-  g.circle(x,y,radius).stroke({color:navy,width:10});
-  g.circle(x,y,radius-10).stroke({color:cream,width:4});
-  for (let i=0;i<12;i++) {
-    const a = i*Math.PI/6 + angle, dx = Math.cos(a)*radius, dy = Math.sin(a)*radius;
-    const accent = [red,gold,teal][i%3];
-    g.moveTo(x,y).lineTo(x+dx,y+dy).stroke({width:4,color:accent});
-    g.moveTo(x+dx-8,y+dy+13).lineTo(x+dx,y+dy).lineTo(x+dx+8,y+dy+13).stroke({width:3,color:navy});
-    g.roundRect(x+dx-11,y+dy+10,22,13,4).fill(accent).stroke({width:2,color:navy});
-    g.circle(x+dx,y+dy,4).fill(cream);
-  }
-  g.circle(x,y,17).fill(gold).stroke({color:navy,width:5});
-  g.circle(x,y,6).fill(red);
-}
-
-function walk(g: Graphics, l: Link, mall: boolean) {
-  const heading = Math.atan2(l.dy,l.dx), span = Math.hypot(l.dx,l.dy);
-  const count = Math.ceil(span / 1.4), unit = span/count;
-  for (let i=0;i<count;i++) {
-    const j = l.dx + l.dy < 0 ? count - i - 1 : i;
-    const u = (j+.5)/count;
-    const z = (mall ? 2.5 : 3.2)*(1-l.fall*l.fall);
-    const x = l.x+l.dx*u, y = l.y+l.dy*u;
-    if (i===0 || i===count-1) drawOrientedIsoBox(g,x,y,heading,.24,2,0,z,0xafa894,0x726454,0x858b76);
-    drawOrientedIsoBox(g,x,y,heading,unit,2.1,z,.22,0x8a9186,navy,teal);
-    drawOrientedIsoBox(g,x,y,heading,unit-.09,2,z+.22,1.21,0x9ad9dd,0x5599ad,0x417080,.62);
-    drawOrientedIsoBox(g,x,y,heading,unit,2.2,z+1.43,.19,mall ? 0xabdfd6 : 0xcfcac2,teal,navy);
-  }
-}
+type Ground = (x: number, y: number) => number;
 
 function papers(g: Graphics, b: Building, age: number) {
   for (let i=0;i<60;i++) {
@@ -81,57 +69,71 @@ function papers(g: Graphics, b: Building, age: number) {
   }
 }
 
-function cabinet(g: Graphics, x: number, y: number) {
-  drawIsoBox(g,x,y,1.15,.9,0,2.2,0xffce62,0xba7522,0x895422);
+function cabinet(g: Graphics, x: number, y: number, z: number) {
+  drawIsoBox(g,x,y,1.15,.9,z,2.2,0xffce62,0xba7522,0x895422);
   for (let i=0;i<3;i++) {
-    drawIsoBox(g,x+.06,y+.9,1,.08,i*.66+.1,.6,cream,0xe8a438,0x895422);
-    drawIsoBox(g,x+.34,y+.99,.46,.08,i*.66+.38,.12,cream,navy,navy);
+    drawIsoBox(g,x+.06,y+.9,1,.08,z+i*.66+.1,.6,cream,0xe8a438,0x895422);
+    drawIsoBox(g,x+.34,y+.99,.46,.08,z+i*.66+.38,.12,cream,navy,navy);
   }
 }
 
-export function drawExhibit(e: Exhibit, emit: Emit) {
+export function drawExhibit(e: Exhibit, emit: Emit, field?: Relief, shadows?: Pick<ShadowLayer,'batch'>) {
+  const ground: Ground = (x, y) => field ? heightAt(field, x, y) : 0;
   const {kind,statue:p} = e;
   for (let i=0;i<e.targets.length;i++) {
     const b = e.targets[i], age = e.ages[i];
     const x = b.x+b.w*b.cellSize/2, y = b.y+b.d*b.cellSize/2;
-    const front = depthKey(b.x+b.w*b.cellSize,b.y+b.d*b.cellSize,20);
-    if (age < 0 && !b.fullyDown) emit(x,y,10,front+1300,g => sign(g,b,e.signs[i],kind==='office'?navy:kind==='mall'?teal:red,kind==='fair'), 'exhibit:' + kind + ':' + b.id);
+    const front = depthKey(b.x+b.w*b.cellSize,b.y+b.d*b.cellSize,b.elev+20);
+    if (age < 0 && !b.fullyDown) {
+      const color = kind==='office' ? navy : kind==='mall' ? teal : red;
+      emit(x,y,10,front+1300,g => sign(g,b,e.signs[i],color,kind==='fair',kind==='mall' && i===1),
+        'exhibit:' + kind + ':' + b.id);
+    }
     if (kind==='office' && age>=0 && age<4.8) emit(x,y,13,front+5000,g => papers(g,b,age));
     if (kind==='office' && i===3 && age>=0 && e.ages.every(v => v>=0)) {
-      emit(x,y,3,front+10,g => cabinet(g,x,y));
+      emit(x,y,3,front+10,g => cabinet(g,x,y,b.elev));
     }
   }
-  for (const l of e.links) if (l.fall<1) {
-    const x = l.x+l.dx*.5, y = l.y+l.dy*.5;
-    emit(x,y,12,depthKey(x,y,4),g => walk(g,l,kind==='mall'), l.fall ? undefined : 'walk:' + l.a.id + ':' + l.b.id);
-  }
+  if (e.links.length) drawWalkways(e,emit,ground,field?.revision ?? 0,shadows);
   if (kind==='cow' || kind==='fair') {
     const standing = e.ages[0]<0;
-    const z = standing ? FLOOR_Z : p.z;
+    // Only attached figures use the host pad. The simulation slides loose
+    // pieces in XY and measures flight above the surface at their new position.
+    const base = standing ? e.targets[0].elev : ground(p.x,p.y);
+    const z = base + (standing ? FLOOR_Z : p.z);
     const screen = worldToScreen(p.x,p.y,z);
-    emit(p.x,p.y,7,depthKey(p.x,p.y,z)+(standing ? 7800 : 1200),g => {
+    const depth = depthKey(p.x,p.y,z)+(standing ? 7800 : 1200);
+    if (standing) {
+      shadows?.batch('exhibit:' + kind,field?.revision ?? 0,g => attractionShadow(g,p.x,p.y,z,kind==='fair'));
+    }
+    if (standing && e.targets[0].exhibitDeck) {
+      emit(p.x,p.y,7,depth-1,g => attractionBase(g,e.targets[0],screen.x,screen.y,kind==='fair'),
+        'exhibit:deck:' + e.targets[0].id);
+    }
+    // Retain the angular position at release as rolling takes over.
+    const angle = (standing ? e.time : e.time-e.ages[0])*.22 + p.spin;
+    emit(p.x,p.y,7,depth,g => {
       if (!standing) {
-        const q = worldToScreen(p.x,p.y);
+        const q = worldToScreen(p.x,p.y,base);
         g.ellipse(q.x,q.y,87,25).fill({color:0x312821,alpha:.26});
       }
       if (kind==='cow') drawCow(g,screen.x,screen.y,1.12,p.spin);
-      else {
-        if (standing) g.poly([screen.x-65,screen.y,screen.x,screen.y-119,screen.x+65,screen.y],false)
-          .stroke({width:12,color:teal});
-        wheel(g,screen.x,screen.y-116,standing ? e.time*.22 : p.spin);
-      }
+      else drawRim(g,screen.x,screen.y,angle);
     }, standing && kind==='cow' ? 'exhibit:cow:figure' : undefined);
+    if (kind==='fair') drawCabins(emit,p.x,p.y,depth,screen.x,screen.y,angle,standing);
   }
   // A few angular faces and loose kernels read as a granular slope even
   // when the heaps overlap. Shape variation stays attached to each heap.
   for (let i = 0; i < e.heaps.length; i++) {
     const h = e.heaps[i];
-    emit(h.x,h.y,2,depthKey(h.x,h.y,h.z),g => {
-      const {x,y} = worldToScreen(h.x,h.y,h.z);
+    const groundZ = ground(h.x,h.y), z = groundZ + h.z;
+    emit(h.x,h.y,2,depthKey(h.x,h.y,z),g => {
+      const {x,y} = worldToScreen(h.x,h.y,z);
+      const shadowY = h.z ? worldToScreen(h.x,h.y,groundZ).y : y;
       const r = h.size * 32, peak = x + (i % 5 - 2) * 2;
       const top = y - r * (.45 + (i % 4) * .08);
       const left = x - r, right = x + r, base = y + r * .35;
-      g.ellipse(x + 2, y + 2, r, r * .36).fill({color:0x684019,alpha:.35});
+      g.ellipse(x + 2, shadowY + 2, r, r * .36).fill({color:0x684019,alpha:.35});
       g.moveTo(left,y).lineTo(peak,top).lineTo(right,y + 2)
         .lineTo(x + r*.56,base - 2).lineTo(x + r*.12,base + 2)
         .lineTo(x - r*.51,base - 1).closePath().fill(0xc78a32);
