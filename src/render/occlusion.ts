@@ -86,6 +86,16 @@ export function skylineHidesDozer(d: OccludeDozer, b: Building): boolean {
   return base + entry * rise <= standingHeight(b);
 }
 
+/** Anticipate a street occlusion at the blade, but a blade embedded in
+ * the near facade must not make the entire building transparent. Local
+ * wall cutaways handle that contact while the driver is still in front. */
+export function skylineBlocksDriver(d: OccludeDozer, b: Building): boolean {
+  if (skylineHidesDozer(d, b)) return true;
+  const x = d.x + Math.cos(d.heading) * 2, y = d.y + Math.sin(d.heading) * 2;
+  // Only a point beyond the north or west side can be behind this tower.
+  return (x < b.x || y < b.y) && skylineHidesDozer({ ...d, x, y }, b);
+}
+
 /** South and east faces are the camera-facing walls that can cover a street dozer. */
 export function buildingHidesDozer(d: OccludeDozer, b: Building): boolean {
   const bw = b.w * b.cellSize;

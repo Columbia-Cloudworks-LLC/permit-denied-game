@@ -1,4 +1,6 @@
-import "./mixed/install";
+import "./installStoreys";
+import { has as office } from "./offices/style";
+import { storeys } from "./storeys";
 import { describe, expect, it, vi } from "vitest";
 import { campaignLevelById } from "../game/campaign";
 import { ARCHETYPES } from "../world/archetypes";
@@ -17,6 +19,9 @@ import {
 describe("dense-city render bench", () => {
   it("keeps downtown density and measures intact, demolition, and overview frames", { timeout: 120_000 }, () => {
     const town = createDenseCityTown();
+    const offices = town.buildings.filter(office);
+    expect(offices.length).toBeGreaterThan(1);
+    expect(offices.every(b => storeys(b)?.has(b))).toBe(true);
     const level = campaignLevelById(DENSE_CITY_LEVEL);
     expect(town.buildings.length).toBe(level.generation.buildingCount + 1);
     const composition = evaluateCampaignComposition(town.buildings, level, ARCHETYPES);
