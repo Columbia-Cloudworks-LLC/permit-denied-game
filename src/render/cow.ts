@@ -1,54 +1,146 @@
 import type { Graphics } from 'pixi.js';
+import { illuminate } from './lighting';
 
-/** Gladys, a hand-painted fiberglass Holstein. Screen-space pivot at the belly. */
+// Local coordinates in the same three-quarter view as the deck. The delivery
+// trailer and trophy plinth use this casting at roughly one third scale.
+type Face = (color: number, ...xy: number[]) => void;
+const coal = 0x222932, ink = 0x151c25, slate = 0x37414c, shine = 0x54616a;
+const milk = 0xeeeada, light = 0xfff9e9, bone = 0xd6d1bd, ash = 0xaaa99d, dusk = 0x828585;
+
+function leg(face: Face, x: number, y: number, front: boolean, near: boolean) {
+  const pale = near ? milk : ash, mid = near ? bone : dusk, shade = near ? ash : 0x646769;
+  const hock = front ? 1 : -5;
+  const p: Face = (color, ...xy) => face(color, ...xy.map((v, i) => v + (i % 2 ? y : x)));
+  // Hock, cannon, fetlock and the seam between the two claws.
+  p(mid, -12,-61, 12,-61, 9,-44, hock+5,-34, 3,-17, 5,-8, -7,-6, -9,-16, hock-6,-32);
+  p(pale, -11,-60, 3,-55, hock+1,-35, -3,-17, 0,-10, -6,-10, -8,-16, hock-6,-32);
+  p(shade, hock+5,-34, 9,-44, 4,-20, 6,-11, 2,-8, 0,-18);
+  p(near ? coal : ink, -12,-61, 12,-61, 9,-44, hock+5,-35, hock-1,-39, hock-6,-32);
+  p(ink, -7,-10, 5,-11, 12,-5, 12,0, 5,2, -9,-1);
+  p(slate, -7,-10, 1,-9, 5,-4, 5,0, -8,-2);
+  p(shine, 1,-9, 5,-10, 11,-5, 5,-4);
+  p(ink, 4,-5, 6,-5, 7,1, 5,1);
+}
+
+function body(p: Face) {
+  // Tail and the shadowed legs beyond the belly.
+  p(ash, -78,-55, -89,-44, -93,2, -101,19, -97,23, -87,5, -83,-34);
+  p(milk, -78,-53, -85,-41, -88,3, -97,21, -100,19, -91,2, -89,-42);
+  p(coal, -101,16, -94,20, -98,34, -110,43, -108,36, -115,39, -111,27);
+  p(slate, -101,16, -98,21, -111,35, -108,25);
+  leg(p,-49,58,false,false);
+  p(ink, 44,-10, 71,-13, 71,24, 51,25);
+  leg(p,59,69,true,false);
+
+  // Udder sits behind the near haunch.
+  for (const x of [-46,-36,-27]) {
+    const y = 44 + (x+46)*.18;
+    p(0xb75f52, x-3,33, x+3,34, x+2,y, x,y+2, x-2,y);
+    p(0xe19176, x-3,34, x,34, x-1,y, x-2,y);
+  }
+  p(0xbf7161, -63,4, -17,13, -19,31, -31,41, -48,38, -61,29);
+  p(0xe89d85, -60,9, -24,21, -29,34, -41,36, -56,29);
+
+  // Broad planes on the barrel, breaking from warm ivory to cool shade below.
+  p(bone, -86,-40, -76,-59, -54,-68, -19,-62, 17,-55, 41,-56, 68,-44, 70,-8,
+    59,20, 40,35, 8,38, -33,26, -66,12, -83,-4);
+  p(ash, -73,0, -28,15, 20,26, 53,20, 62,12, 55,27, 37,36, 8,38, -34,26);
+  p(milk, -83,-35, -71,-58, -50,-65, 19,-51, 40,-51, 52,-34, 35,12,
+    11,24, -35,14, -67,-5);
+  p(light, -83,-40, -75,-59, -53,-68, 16,-55, 40,-56, 53,-49, 21,-41, -42,-53, -66,-52);
+
+  // Painted saddle, broken flank patch and black brisket.
+  p(slate, -50,-66, -25,-63, -11,-60, -6,-54, 6,-50, -2,-41, -17,-44, -26,-36, -45,-39);
+  p(coal, -43,-49, -22,-49, -11,-42, -17,-27, -32,-21, -44,-29);
+  p(coal, -24,1, -18,-13, -9,-16, -5,-26, 8,-28, 18,-16, 16,4, 7,9, 4,22, -10,18, -14,8);
+  p(ink, -10,18, 4,22, 7,9, 12,18, 3,27, -6,24);
+  p(slate, -5,-26, 8,-28, 12,-22, 0,-20, -9,-16);
+  p(coal, -36,1, -34,-6, -28,-7, -28,0, -32,4);
+  p(ink, 20,-35, 42,-54, 69,-36, 70,-8, 59,20, 41,34, 25,29);
+  p(coal, 2,-51, 18,-56, 39,-57, 54,-45, 48,-13, 36,-3, 23,-12, 18,-32, 8,-36);
+  p(slate, 2,-51, 18,-56, 39,-57, 52,-50, 26,-44, 12,-45);
+
+  leg(p,-67,76,false,true);
+  p(bone, -86,-38, -77,-53, -53,-55, -38,-34, -43,-1, -57,21, -63,33, -78,23, -84,3);
+  p(milk, -85,-37, -55,-42, -48,-20, -55,4, -72,25, -78,21, -84,3);
+  p(coal, -87,-39, -77,-58, -59,-61, -39,-48, -34,-27, -44,-12, -58,-13,
+    -65,0, -78,-4, -84,5, -87,-11);
+  p(slate, -87,-39, -77,-58, -59,-61, -39,-48, -34,-28, -48,-38, -68,-43, -82,-31);
+  p(shine, -78,-53, -64,-59, -49,-53, -65,-54, -80,-47);
+  p(ink, -84,5, -87,-11, -81,-28, -77,-7, -66,0, -78,-4);
+
+  leg(p,23,94,true,true);
+  p(bone, 9,-15, 16,-33, 31,-35, 47,-5, 42,24, 32,46, 15,41, 11,19);
+  p(milk, 9,-15, 16,-33, 26,-31, 32,-6, 23,29, 15,41, 11,17);
+  p(coal, 10,-31, 21,-44, 35,-39, 42,-18, 41,5, 31,1, 23,-14, 13,-11);
+  p(slate, 10,-31, 19,-43, 33,-40, 26,-34, 18,-21, 12,-21);
+  p(coal, 14,27, 23,30, 30,22, 38,29, 32,46, 19,48, 13,42);
+  p(ink, 29,37, 38,29, 32,46, 25,54);
+
+  // Neck, leather strap, buckle and a flared brass bell.
+  p(bone, 29,-52, 53,-69, 82,-52, 79,-18, 63,8, 47,17, 36,4);
+  p(milk, 28,-51, 48,-70, 63,-62, 54,-16, 42,-1, 35,-15);
+  p(0x8e2820, 27,-52, 36,-58, 49,-18, 63,5, 56,15, 38,-6);
+  p(0xc63822, 26,-52, 33,-56, 42,-23, 52,2, 47,6, 34,-17);
+  p(0xff6842, 26,-52, 29,-53, 40,-17, 36,-19);
+  p(0xf6bc49, 32,-25, 43,-29, 47,-17, 36,-13);
+  p(0x972e22, 35,-23, 42,-26, 45,-19, 37,-16);
+  p(0xbf7422, 50,5, 58,5, 60,17, 52,18);
+  p(0xb46519, 49,13, 60,12, 64,22, 69,27, 59,31, 43,28, 47,22);
+  p(0xf6b537, 49,13, 56,14, 58,27, 43,27, 47,22);
+  p(0xffe08b, 50,15, 52,15, 51,22, 47,25);
+  p(0x6a3819, 43,28, 58,26, 69,27, 59,32);
+  p(0xe49522, 54,29, 60,29, 59,34, 56,35, 54,33);
+}
+
+function head(p: Face) {
+  // Receding ear, horn tips and the near ear with a punched yellow tag.
+  p(coal, 91,-67, 111,-79, 125,-77, 117,-65, 99,-60);
+  p(0xb97b6a, 99,-67, 112,-75, 120,-75, 112,-68);
+  for (const s of [-1,1]) {
+    const u = 77+s*17;
+    p(0xb5844a, u-s*8,-72, u+s*7,-88, u+s*12,-99, u+s*14,-88, u+s*6,-67);
+    p(0xf1cf89, u-s*8,-72, u+s*7,-88, u+s*12,-99, u+s*9,-84, u,-70);
+    p(0xffedb5, u-s*6,-74, u+s*7,-88, u+s*10,-95, u+s*4,-82);
+  }
+  p(ink, 59,-67, 34,-81, 19,-79, 25,-67, 38,-58, 55,-58);
+  p(slate, 59,-67, 34,-81, 19,-79, 32,-76, 47,-65);
+  p(0xdf9782, 49,-63, 34,-74, 24,-76, 33,-66, 42,-62);
+  p(0xa16018, 34,-63, 41,-63, 43,-57, 42,-47, 30,-46, 30,-57);
+  p(0xffbe25, 34,-64, 39,-64, 41,-57, 40,-49, 29,-48, 29,-57);
+  p(0x644122, 35,-62, 38,-62, 37,-59, 34,-59);
+  p(0x644122, 33,-56, 38,-56, 36,-51, 34,-51, 36,-55, 33,-55);
+
+  p(bone, 48,-62, 60,-79, 81,-83, 97,-75, 107,-56, 104,-37, 114,-16,
+    103,-3, 79,-4, 59,-20, 50,-36);
+  p(milk, 50,-62, 64,-79, 82,-80, 94,-71, 96,-50, 101,-26, 80,-11, 61,-25, 50,-44);
+  p(light, 55,-73, 69,-84, 79,-81, 85,-84, 98,-75, 91,-67, 66,-67);
+  p(ash, 89,-66, 99,-72, 107,-56, 103,-40, 110,-26, 100,-24, 94,-51);
+  p(coal, 48,-61, 55,-73, 67,-78, 77,-67, 73,-55, 80,-44, 74,-32, 59,-27, 51,-36);
+  p(slate, 48,-61, 55,-73, 67,-78, 77,-67, 68,-69, 62,-64, 57,-48);
+  p(ink, 52,-45, 60,-38, 71,-40, 74,-32, 59,-27);
+  p(light, 78,-68, 85,-71, 90,-56, 88,-49, 98,-29, 83,-27, 78,-42, 81,-57);
+  // Small glass eyes set under the brow, with one catchlight each.
+  for (const x of [65,100]) {
+    p(0x765441, x-7,-51, x-3,-56, x+3,-55, x+5,-49, x+2,-43, x-4,-44);
+    p(0x121921, x-6,-51, x-2,-55, x+3,-53, x+5,-49, x+2,-45, x-3,-46);
+    p(light, x,-53, x+3,-52, x+2,-49, x,-50);
+  }
+  p(0x6c4540, 70,-20, 103,-22, 112,-10, 104,-2, 84,-2, 73,-8);
+  p(bone, 74,-11, 87,-6, 106,-5, 101,0, 85,0, 76,-5);
+  p(0xb9695c, 69,-22, 80,-31, 103,-32, 115,-26, 119,-16, 110,-8, 87,-7, 71,-13);
+  p(0xdf8f79, 69,-22, 80,-31, 102,-30, 114,-23, 111,-15, 87,-12, 72,-16);
+  p(0xf5b19a, 69,-22, 80,-31, 103,-32, 114,-26, 95,-27, 83,-23);
+  p(0xffd0b6, 82,-30, 91,-31, 96,-29, 81,-27);
+  p(0x653d3c, 80,-20, 81,-24, 86,-23, 90,-17, 84,-16);
+  p(0x583432, 104,-18, 107,-24, 111,-24, 111,-20, 109,-17);
+}
+
+/** Gladys pivots around the centre of mass when she breaks loose. */
 export function drawCow(g: Graphics, x: number, y: number, scale = 1, spin = 0): void {
-  g.save().scaleTransform(scale, scale).rotateTransform(spin).translateTransform(x, y - 76 * scale);
-  const ink = 0x272937, white = 0xfff5d7, steel = 0xbcb9ad, dark = 0x171c27;
-  const oval = (x: number, y: number, w: number, h: number, color: number) =>
-    g.ellipse(x, y, w, h).fill(color);
-  // Tail, far pair of legs and cast-in hooves.
-  g.moveTo(-70,-34).bezierCurveTo(-105,-55,-71,8,-106,15).stroke({width:6,color:steel});
-  g.poly([-102,10,-115,13,-122,27,-105,23,-99,16]).fill(ink);
-  for (const i of [-71,24,-49,54]) {
-    const near = i === -49 || i === 54, h = near ? 71 : 58;
-    g.poly([i-10,-2,i+11,-2,i+5,h,i-6,h]).fill(near ? white : steel);
-    g.poly([i-7,h-10,i+6,h-10,i+12,h+4,i-9,h+4]).fill(near ? ink : dark);
-    g.poly([i-8,13,i+9,15,i+7,30,i-8,34]).fill(ink);
-  }
-  oval(-31,28,24,15,0xd9807a);
-  for (const i of [-42,-32,-22]) g.roundRect(i,35,6,13,3).fill(0xf09b8c);
-  g.roundRect(-84,-49,160,86,39).fill(steel);
-  g.roundRect(-82,-50,154,77,36).fill(white);
-  // Three irregular painted islands around the shoulder and flank.
-  g.moveTo(-80,-26).bezierCurveTo(-65,-60,-16,-57,-29,-33)
-    .bezierCurveTo(-31,-19,-50,-31,-58,-7).bezierCurveTo(-68,12,-86,-5,-80,-26).fill(ink);
-  g.moveTo(-20,16).bezierCurveTo(-39,-7,-16,-24,1,-12)
-    .bezierCurveTo(6,-8,25,-9,18,9).bezierCurveTo(14,29,-3,35,-20,16).fill(ink);
-  g.moveTo(6,-50).lineTo(40,-50).lineTo(42,-19)
-    .bezierCurveTo(24,-26,13,-16,6,-50).fill(ink);
-  g.moveTo(-64,-39).bezierCurveTo(-52,-49,-19,-43,-5,-44).stroke({width:4,color:0xffffff,alpha:.45});
-  // Collar and brass bell.
-  g.poly([37,-43,46,-39,58,28,48,33]).fill(0xcc332c);
-  g.poly([43,29,53,29,61,44,38,44]).fill(0xeaa627);
-  oval(50,44,11,3,0x975222);
-  // Horns, ears, ear tag, blaze and nose.
-  for (const i of [-1,1]) {
-    const u = 74 + i*23;
-    g.poly([u-10,-52,u+i*8,-73,u+i*9,-84,u+12,-54]).fill(0xe8bb6b);
-    oval(74+i*34,-49,17,10,ink);
-    oval(74+i*34,-47,10,5,0xdf9186);
-  }
-  g.roundRect(29,-46,10,15,2).fill(0xf7b52b);
-  oval(74,-36,34,36,white);
-  oval(58,-43,15,18,ink);
-  for (const i of [60,91]) {
-    oval(i,-41,7,10,white);
-    oval(i+2,-40,4.2,7,dark);
-    oval(i+3,-44,1.6,2,0xffffff);
-  }
-  oval(84,-13,34,19,0xc67065);
-  oval(84,-17,33,17,0xf6a399);
-  for (const i of [73,99]) oval(i,-18,5,7,0x703e41);
-  oval(91,-29,10,2,0xffceae);
+  g.save().scaleTransform(scale,scale).rotateTransform(spin).translateTransform(x,y - 76 * scale);
+  const face: Face = (color, ...xy) => { g.poly(xy).fill(illuminate(color,.13)); };
+  body(face);
+  head(face);
   g.restore();
 }

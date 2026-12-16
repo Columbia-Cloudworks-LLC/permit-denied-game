@@ -247,6 +247,8 @@ export interface Building {
   silos?: import('./silos').SiloState[];
   openDecks?: boolean;
   canopy?: boolean;
+  /** Boardwalk finish on the two temporary roadside show decks. */
+  exhibitDeck?: 'cow' | 'fair';
   elevatedTank?: import('./elevatedTank').ElevatedTankState;
   /** A statue standing on this building (`monument.ts`). */
   monument?: import('./monument').MonumentState;
