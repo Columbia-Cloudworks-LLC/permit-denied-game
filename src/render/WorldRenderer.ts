@@ -1,3 +1,4 @@
+import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
 import { gearPose, stationRoof } from "./responseRoof";
@@ -65,7 +66,6 @@ import type { Survival } from '../sim/survival';
 import type { Encore } from '../fx/encore';
 import { drawDozer, lookKey } from "./vehicles";
 import { facadeDetailCommand, wallPlaneDepth } from './facadeDetails';
-import { elevatedTankCommands } from './elevatedTank';
 import { monumentCommands } from './monument';
 import { bridgePieces, canopyBayCommand, canopyBays, ferryWaterCommands, floodCommand, fountainCommands, monorailPieces, moonlightCommand, moonlightStrength, railChunkCommand, railChunks } from './cityDecor';
 import { MOONLIGHT, moonlightLit, monumentSeat, monumentSweep } from '../structure/monument';
@@ -743,7 +743,7 @@ export class WorldRenderer {
     if (!this.visibleBox(b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, -0.4, z1)) return;
     if (buildingHidesDozer(dozer, b)) frame.occluded = true;
     if (b.elevatedTank) {
-      this.pushShown(frame, elevatedTankCommands(b, view));
+      this.pushShown(frame, utilities?.tower(b,view) ?? []);
       return;
     }
     if (b.silos) this.pushShown(frame, siloCommands(b, view));
@@ -922,7 +922,7 @@ export class WorldRenderer {
   }
 
   private pushFacadeDetails({ frame, b, live, needsDetails, fadeBox }: BuildingVisit): void {
-    if (farms?.farm(b)) return;
+    if (utilities?.has(b) || farms?.farm(b)) return;
     const style = estate?.style(b);
     const porch = frame.view.walls && (style || needsDetails) && (style ? estate!.entry(b, frame.view.maxFloor, style) : civicEntry(b, frame.view.maxFloor));
     if (porch && (!live || this.cullBoxVisible(porch))) {
@@ -1012,7 +1012,7 @@ export class WorldRenderer {
     // Cached split facades need the same face-plane depth as live runs.
     // The midpoint of the original merged wall can lie behind the furniture.
     const runs = live ? wallSpanFadeRuns(b, span, dozer) : [{ span, fade: 1 }];
-    const faceDepth = !live && (elevation(b) || civic(b) || estate?.style(b) || farms?.farm(b)) ? wallPlaneDepth(b, span) : undefined;
+    const faceDepth = !live && (elevation(b) || civic(b) || estate?.style(b) || utilities?.has(b) || farms?.farm(b)) ? wallPlaneDepth(b, span) : undefined;
     for (const run of runs) {
       const s = run.span;
       const box = wallSpanBox(b, s, wallZ, wallTop);
@@ -1090,7 +1090,7 @@ export class WorldRenderer {
       const plan = flatRoofDecks(b);
       for (const deck of plan.decks) if (deck.floor <= view.maxFloor) this.pushDeck(visit, deck);
       for (const roof of plan.loose) if (roof.floor <= view.maxFloor) this.pushRoof(visit, roof);
-      if (!farms?.farm(b) && !estate?.style(b) && (b.features.chimney || (!b.roofForm && b.archetypeId === "side-by-side-duplex")) && lod !== "overview") this.pushChimney(visit);
+      if (!utilities?.has(b) && !farms?.farm(b) && !estate?.style(b) && (b.features.chimney || (!b.roofForm && b.archetypeId === "side-by-side-duplex")) && lod !== "overview") this.pushChimney(visit);
     }
     // Gear still dropping through the floors stays drawn after the last roof panel has gone.
     if (view.gear) for (const fixture of b.rooftop) if (fixture.floor <= view.maxFloor) this.pushRooftopFixture(visit, fixture);
@@ -1143,7 +1143,7 @@ export class WorldRenderer {
       key: `building:${b.id}:gear:${fixture.id}`, paintAlpha: alpha,
       activity: !pose.riding && fixture.state === "mounted" ? { b, fixture, z: pose.z } : undefined,
       // Just past the front corner of the cell it stands on: over its deck, under that deck's near parapet.
-      depth: depthKey(b.x + (last.gx + 1) * cs, b.y + (last.gy + 1) * cs, pose.z) + 6,
+      depth: Math.max(utilities?.mountDepth(b, fixture) ?? -Infinity, depthKey(b.x + (last.gx + 1) * cs, b.y + (last.gy + 1) * cs, pose.z) + 6),
       cull: { x: box.x, y: box.y, w: box.w, d: box.d, z0: pose.z - .6, z1: top },
       run: (g) => drawRooftopFixture(g, b, fixture, alpha, needsDetails, snow),
     });
@@ -1153,7 +1153,7 @@ export class WorldRenderer {
     const moved = displacedRoofVerts(roof);
     const xs = moved.map(v => v.x), ys = moved.map(v => v.y), zs = moved.map(v => v.z);
     const rx = Math.min(...xs), ry = Math.min(...ys), rw = Math.max(...xs) - rx, rd = Math.max(...ys) - ry;
-    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
+    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (utilities?.has(b) ? 3 : farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
     frame.total++;
     if (live && !this.visibleBox(rx, ry, rw, rd, rz0, rz1)) return;
     const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1);

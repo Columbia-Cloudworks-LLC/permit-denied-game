@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Utilities and storage | [Water tower collapse](utilities/tower.mp4) | [Two legs down](utilities/tower-gameplay.mp4) |
 | Farm equipment | [Harvest run](farms/harvest.mp4) | [Implement impact and falling hay](farms/harvest-gameplay.mp4) |
 | Working farms | [Hayloft collapse](farms/hayloft.mp4) | [Gambrel barn breach](farms/hayloft-gameplay.mp4) |
 | Governor's estate | [Georgia mansion demolition](estate/mansion.mp4) | [Governor's mansion](estate/mansion-gameplay.mp4) |
