@@ -1,3 +1,4 @@
+import { bed } from "./garden";
 import { Graphics, type Container } from "pixi.js";
 import type { ForestGarnish } from "../forestCanopy";
 import type { Building, Lot } from "../../structure/types";
@@ -18,11 +19,13 @@ export function ensemble(buildings: Building[], b: Building) {
 // Paint once below the roads and real equipment. Wear survives demolition.
 // Never extend an isolated building's apron through its parcel boundary.
 export function grounds(root: Container, t: Town, snow: boolean) {
+  const updates: (() => void)[] = [];
   let g: Graphics | undefined;
   for (const b of t.buildings) {
     if (!farm(b)) continue;
     g ??= root.addChild(new Graphics());
     if (ensemble(t.buildings, b)) farmyard(g, b, snow);
+    for (const f of b.gardens ?? []) updates.push(bed(root, f, snow, t.look === "autumn"));
     const lot = t.lots.find((l) => l.id === b.lotId);
     if (lot?.identity === "farm") parcel(g, b, lot, snow);
     const y = b.y + b.d * b.cellSize;
@@ -76,6 +79,10 @@ export function grounds(root: Container, t: Town, snow: boolean) {
     drawGroundPoly(g, b.x, y, b.w * b.cellSize, 0.28, 0x332d23, 0.43);
     drawGroundPoly(g, b.x + b.w * b.cellSize, b.y, 0.21, b.d * b.cellSize, 0x332d23, 0.31);
   }
+  if (updates.length)
+    return () => {
+      for (const refresh of updates) refresh();
+    };
 }
 
 function farmyard(g: Graphics, b: Building, snow: boolean) {
@@ -97,22 +104,6 @@ function farmyard(g: Graphics, b: Building, snow: boolean) {
       i % 2 ? 0x484c23 : 0xe8dba6,
       snow ? 0.06 : 0.17,
     );
-  }
-  // Kitchen garden and planted strips outside the machinery turning circle.
-  for (const [u, v, rows, len] of [
-    [2, 10, 7, 4.9],
-    [37, 22, 9, 14.6],
-    [2, 31, 14, 5.5],
-  ]) {
-    patch(u, v, rows * 0.96, len, snow ? 0xb9b8a7 : 0x77502e);
-    for (let j = 0; j < rows; j++) {
-      const xx = u + j * 0.96;
-      patch(xx + 0.09, v, 0.62, len, snow ? 0xf5f6ee : 0x5a6532);
-      for (let i = 0; i < len - 1; i++) {
-        patch(xx + 0.19, v + 0.1 + i, 0.34, 0.81, snow ? 0xd9dccc : j % 4 === 0 ? 0xa8ac4b : 0x799436);
-        if (i % 2 === 1) patch(xx + 0.41, v + 0.25 + i, 0.21, 0.27, snow ? 0xd4d8cd : 0xd2ae4a);
-      }
-    }
   }
   function lane(x1: number, y1: number, x2: number, y2: number, w: number) {
     const t = Math.atan2(y2 - y1, x2 - x1),

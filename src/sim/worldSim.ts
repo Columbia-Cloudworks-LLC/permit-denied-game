@@ -309,6 +309,15 @@ export function stepWorld(
 
   keepInside(playableBounds(town), dozer, bladeClearance(dozer));
   if (!dozer.fall && (town.surface || town.features.length)) cash = dozerOnTerrain(town, dozer, particles, events, dt, cash);
+  if (!dozer.fall && !dozer.deckId) for (const b of town.buildings) if (b.gardens) {
+    const points = dozer.bladeDown ? bladePoints(dozer) : cropTrackPoints(dozer);
+    for (const bed of b.gardens) {
+      if (dozer.x < bed.x-4 || dozer.x > bed.x+bed.w+4 || dozer.y < bed.y-4 || dozer.y > bed.y+bed.d+4) continue;
+      const n = churnPoints(bed, points, dozer.bladeDown ? FIELD_SWATH_RADIUS : FIELD_TRACK_RADIUS,
+        dozer.bladeDown ? CHURN_SWATH : CHURN_TRACK);
+      if (n && town.groundCondition !== "snow") cropFragments(bed, n, 0, dozer, particles);
+    }
+  }
   if (!dozer.fall && !landing && !dozer.deckId) emitDozerCues(town, dozer, particles, events, dt);
   particles.step(dt);
   depositSettledParticles(town, particles);
@@ -535,7 +544,7 @@ function bumpProp(c: DozerContact, p: Prop | undefined): void {
   const household = p.residential || (c.town.yard && getAsset(p.assetId).family === "residential");
   if (impact <= .25 && !(dozer.throttle && household)) return;
   if (p.assetId === 'interior-bowling-pins') c.dozerPins.add(p);
-  applyAssetHit(p, impact * 6, dozer.x - (p.x + p.w / 2), dozer.y - (p.y + p.d / 2));
+  applyAssetHit(p, impact * 6, dozer.x - (p.x + p.w / 2), dozer.y - (p.y + p.d / 2), c.town);
   shakeTree(c.town, p, impact, p.x + p.w / 2 - dozer.x, p.y + p.d / 2 - dozer.y);
   dozer.track += trackFromAsset(p, c.speed) * 0.25;
   const def = getAsset(p.assetId);
@@ -589,7 +598,7 @@ function grindProp(c: DozerContact, p: Prop | undefined): void {
   const { dozer, speed } = c;
   if (!p || p.broken) return;
   if (p.assetId === 'interior-bowling-pins') c.dozerPins.add(p);
-  applyAssetHit(p, (8 + speed * 4) * c.bladeMul * c.dt, Math.cos(dozer.heading), Math.sin(dozer.heading));
+  applyAssetHit(p, (8 + speed * 4) * c.bladeMul * c.dt, Math.cos(dozer.heading), Math.sin(dozer.heading), c.town);
   shakeTree(c.town, p, (0.6 + speed * 0.2) * c.dt, Math.cos(dozer.heading), Math.sin(dozer.heading));
   const def = getAsset(p.assetId);
   if (def.sparks && p.hp < p.maxHp * 0.75) {

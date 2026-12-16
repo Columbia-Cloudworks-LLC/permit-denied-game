@@ -22,6 +22,7 @@ export class GroundDetails {
   readonly root = new Container();
   roadQuadsRebuilt = 0;
   fieldsRebuilt = 0;
+  private gardens?: () => void;
   private fields: { field: FieldFeature; revision?: number; graphics: Graphics }[] = [];
   private roads: RoadRun[] = [];
   private mesh?: RoadMeshQuad[];
@@ -34,6 +35,7 @@ export class GroundDetails {
     for (const g of this.root.removeChildren()) g.destroy({ context: true });
     this.fields.length = this.roads.length = 0;
     this.drives.clear();
+    this.gardens = undefined;
     this.mesh = undefined;
     this.deckShade = undefined;
     this.closures = undefined;
@@ -57,7 +59,7 @@ export class GroundDetails {
           drawTerrainFeatures(fixed, [feature], condition, town.look);
         }
       }
-      if (view.terrain) farms?.grounds(this.root, town, condition === "snow");
+      if (view.terrain) this.gardens = farms?.grounds(this.root, town, condition === "snow");
       if (view.terrain && estate) estate.grounds(this.root,town,condition === "snow");
       if (town.network.grade && view.terrain) retainingWalls(this.root.addChild(new Graphics()), town);
       if (view.roads) {
@@ -83,6 +85,7 @@ export class GroundDetails {
     }
     this.mesh = mesh;
     this.length = mesh.length;
+    this.gardens?.();
     for (const item of this.fields) {
       const revision = item.field.churnRevision ?? 0;
       if (item.revision === revision) continue;

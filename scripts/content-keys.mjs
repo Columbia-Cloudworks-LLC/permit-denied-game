@@ -81,6 +81,8 @@ const phrases = [
   ",~_F:",
   ",~_T:",
   ",~_U:",
+  // Recurring room paths and fractional coordinates in the compact layouts.
+  '/living"S', "33333333", "66666666", "00000000", "99999999",
 ];
 
 /** @param {string} text */

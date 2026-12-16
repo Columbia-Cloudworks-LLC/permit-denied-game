@@ -1,3 +1,4 @@
+import { farms } from "./farms/registry";
 import { vehiclePanel } from './solidFace';
 import { illuminate, sideLight } from "./lighting";
 import type { Graphics } from 'pixi.js';
@@ -116,7 +117,7 @@ type PartDef = VehicleDef['parts'][number];
 const PART_COLORS: Record<string, number> = { glass: 0x588695, dark: 0x292e2b, beacon: 0xd2352b, siren: 0x2f63d8 };
 const frontNormal = vertex(1, 0, 0), topNormal = vertex(0, 0, 1);
 /** Faces of one part in its posed, deformed frame: a along its length, b across, z up. */
-class PartSkin {
+export class PartSkin {
     readonly faces: VehicleFace[] = [];
     readonly color: number;
     readonly snow: boolean;
@@ -167,6 +168,7 @@ function partFaces(v: VehicleState, i: number, hubcaps: boolean): VehicleFace[] 
     const part = new PartSkin(d, p, s, partPose(v, i), v);
     if (p.shape === 'wheel' || p.shape === 'track') {
         drawRunningGear(part, hubcaps ? undefined : v.odo);
+        farms?.machine(part);
         return part.faces;
     }
     drawPartBox(part);
@@ -183,6 +185,7 @@ function partFaces(v: VehicleState, i: number, hubcaps: boolean): VehicleFace[] 
         drawDents(part);
     if (p.role === 'glass')
         drawGlassMullions(part);
+    farms?.machine(part);
     return part.faces;
 }
 /** A wheel or track: tread ring, side walls, hubs with a turning spoke mark, and track shoes. */

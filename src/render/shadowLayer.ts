@@ -114,9 +114,9 @@ export class ShadowLayer {
     const key = "p" + p.id;
     this.silhouettes.push({ key, version, retain: !p.broken, run: g => propShade(g, currentGround() ? { ...p, elev: 0 } : p, season) });
     if (this.field || p.elev < .3) this.contacts.push({ key, version, retain: !p.broken, run: g => {
-      const round = p.assetId === "yard-pool" || p.assetId === "trampoline" || p.assetId === "paddling-pool";
+      const round = p.assetId === "stock-tank" || p.assetId === "grain-bin" || p.assetId === "water-trough" || p.assetId === "hay-bale-round" || p.assetId === "yard-pool" || p.assetId === "trampoline" || p.assetId === "paddling-pool";
       const size = p.crown?.girth ?? (p.tree ? .42 : round ? p.w * .61 : undefined);
-      contact(g, p.x + p.w / 2, p.y + p.d / 2, size ?? p.w, size ?? p.d, p.parcelAligned ? 0 : p.heading, p.tree || p.crown ? 1.23 : round || p.assetId === "chain-fence" ? .46 : .92);
+      contact(g, p.x + p.w / 2, p.y + p.d / 2, size ?? p.w, round ? p.d*.61 : size ?? p.d, p.parcelAligned ? 0 : p.heading, p.tree || p.crown ? 1.23 : round || p.assetId === "chain-fence" ? .46 : .92);
     } });
   }
 

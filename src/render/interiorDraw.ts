@@ -405,8 +405,8 @@ export function drawRoofFrame(g: Graphics, b: Building, roof: RoofSection, alpha
 }
 
 type InteriorDrawKind = "floor" | "stub" | "fixture" | "partition";
-type InteriorCmd = { paintAlpha?: number; floor:number; depth: number; kind: InteriorDrawKind; run: (g: Graphics) => void };
-type LocalFade = (key: string, x: number, y: number, w: number, d: number, z: number, top: number) => number;
+export type InteriorCmd = { paintAlpha?: number; floor:number; depth: number; kind: InteriorDrawKind; run: (g: Graphics) => void };
+export type LocalFade = (key: string, x: number, y: number, w: number, d: number, z: number, top: number) => number;
 
 /** One building's interior pass: where commands go, how pieces fade, and how high to draw. */
 interface InteriorPass {
@@ -431,6 +431,7 @@ export function interiorCmds(
     maxFloor: options.maxFloor ?? Infinity,
     coverage: interiorFloorCoverage(b, options.reveal),
   };
+  if (b.loft && pass.maxFloor > 0) farms?.loft(b, pass.cmds, pass.localFade, !!pass.reveal);
   for (const tile of b.floorTiles) pushFallingTile(pass, tile);
   // Open-frame columns use their actual collision boxes.
   if (!b.canopy && !b.openDecks) for (const cell of b.cells) pushCellStub(pass, cell);

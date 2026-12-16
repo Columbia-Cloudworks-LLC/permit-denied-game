@@ -12,8 +12,12 @@ import { armFuse, blackout, lightGroundFire } from "./fuse";
 import { breakYardAsset } from "./yardBreaks";
 import { fellTree } from "./trees";
 
-export function applyAssetHit(prop: Prop, amount: number, nx: number, ny: number): void {
-  hitObject(prop, getAsset(prop.assetId), amount, nx, ny);
+export function applyAssetHit(prop: Prop, amount: number, nx: number, ny: number, town?: Town): void {
+  const def = getAsset(prop.assetId);
+  hitObject(prop, def, amount, nx, ny);
+  if (town && prop.hp > 0 && prop.hp <= prop.maxHp * .5 && !prop.releasedPart) {
+    releasePart(town, prop, def, nx, ny);
+  }
 }
 
 export function destroyProp(
@@ -68,10 +72,27 @@ export function destroyProp(
   return cash;
 }
 
+// Release the last piece of the recipe early. No extra mass, cash or bodies.
+// A single lethal hit still produces the same pieces as multiple scrapes.
+function releasePart(town: Town, p: Prop, def: AssetDef, nx: number, ny: number): void {
+  const part = def.id === "windpump" ? "vanes" : def.id === "grain-bin" ? "rungs" :
+    def.id === "farm-implement" ? "lid" : def.id === "solar-panel" ? "pv" : undefined;
+  if (!part) return;
+  const h = def.footprint.h, elev = town.network.grade ? 0 : p.elev;
+  const frag = objectFragments(def, { ...p, h, elev }, nx, ny).pop()!;
+  const long = part === "rungs";
+  addDebrisBody(town, { ...frag, x:p.x+p.w/2, y:p.y+p.d/2, w:long?1.85:.67, d:long?.27:.57,
+    heading:p.heading, elev:elev+h*.79, skin:part, vz:.65, omega:2.4, shape:"panel" });
+  p.releasedPart = true;
+}
+
 function spawnFromRecipe(town: Town, prop: Prop, def: AssetDef, nx: number, ny: number): void {
   if (fellTree(town, prop, def, nx, ny)) return;
   if (def.destruction === 'crush' && def.debris.pileMass > 0) town.pile.addMass(prop.x + prop.w / 2, prop.y + prop.d / 2, def.debris.pileMass, def.material);
-  for (const fragment of objectFragments(def, { ...prop, elev: town.network.grade ? 0 : prop.elev, h: def.footprint.h }, nx, ny)) {
+  if (!prop.releasedPart) releasePart(town, prop, def, nx, ny);
+  const fragments = objectFragments(def, { ...prop, elev: town.network.grade ? 0 : prop.elev, h: def.footprint.h }, nx, ny);
+  if (prop.releasedPart) fragments.pop();
+  for (const fragment of fragments) {
     addDebrisBody(town, { ...fragment, heading: Math.atan2(ny, nx) });
   }
 }
@@ -118,7 +139,10 @@ function blastProp(town: Town, other: Prop, blast: Blast, particles: ParticlePoo
   other.hp -= damage * falloff;
   other.vx += ((ox - x) / dist) * impulse * falloff;
   other.vy += ((oy - y) / dist) * impulse * falloff;
-  if (other.hp > 0) return 0;
+  if (other.hp > 0) {
+    if (other.hp <= other.maxHp*.5 && !other.releasedPart) releasePart(town, other, getAsset(other.assetId), ox-x, oy-y);
+    return 0;
+  }
   const def = getAsset(other.assetId);
   if (def.destruction !== "explosive" || generation < EXPLODE.maxGeneration) {
     return destroyProp(town, other, particles, events, x, y, generation + 1);

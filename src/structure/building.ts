@@ -5,7 +5,7 @@ import { initializeElevatedTank, stepElevatedTank } from './elevatedTank';
 import { initializeMonument, stepMonument, type MonumentImpact } from './monument';
 import { siloAt, siloSupports, stepSilos } from './silos';
 import { initializeFacadeDetails } from './facadeDetails';
-import { CELL, FIRE } from "../game/constants";
+import { CELL, FIRE, FLOOR_Z } from "../game/constants";
 import { cashFor } from "./cellCash";
 import { validateConstruction, validateLayout, roomAt, openingCell, type LayoutDef, type OpeningDef, type ConstructionDef } from "./construction";
 import { debrisKind, ParticlePool } from "../fx/particles";
@@ -441,6 +441,15 @@ function initializeAssemblies(building: Building, archetype: Archetype | undefin
   else initializeEnclosure(building, archetype);
   if (archetype?.coreCollapse) initializeCore(building, archetype.coreCollapse);
   else if (building.floors > DETAILED_FLOORS && !building.elevatedTank && !building.openDecks) initializeCore(building, automaticCore(building));
+  // Two three-cell hay galleries flank the clear aisle. Each joist lands
+  // on the side wall at its own station, independently of the gambrel.
+  if (building.archetypeId === "gable-barn" && building.w === 8 && building.floors === 1) {
+    building.loft = [];
+    for (const gx of [0, 7]) for (let gy = 0; gy < building.d; gy++) {
+      building.loft.push({ floor: 1, gx: gx ? 6 : 1, gy, roomId: "hayloft",
+        support: [{ gx, gy }], state: "intact", fallT: 0 });
+    }
+  }
   initializeFacadeDetails(building);
   if (archetype?.monument) initializeMonument(building, archetype.monument);
 }
@@ -803,7 +812,8 @@ function stepBuildingStructure(
   markSupported(building, scratch);
   for (const cell of building.cells) stepCell(building, cell, dt, scratch, particles, events, result);
 
-  stepFloorTiles(building, dt, result, scratch);
+  stepFloorTiles(building, dt, result, scratch, building.floorTiles);
+  if (building.loft) stepFloorTiles(building, dt, result, scratch, building.loft);
   stepRoofs(building, dt, particles, events, roofSpawns);
   if (building.rooftop.length) stepRooftop(building, dt, particles, events, result, DEAD_LOAD_DAMAGE);
   const interiors = stepInteriors(building, particles, events);
@@ -820,6 +830,7 @@ function buildingAllDown(building: Building): boolean {
   if (!building.cells.every((c) => c.state === "gone")) return false;
   if (!building.roofs.every((r) => r.state === "gone")) return false;
   if (!building.rooftop.every((f) => f.state === "gone")) return false;
+  if (building.loft?.some(t => t.state !== "gone")) return false;
   if (building.floorTiles.some(t => !t.void && t.floor > 0 && t.state !== "gone")) return false;
   if (building.elevatedTank && building.elevatedTank.phase !== 'gone') return false;
   if (building.monument && building.monument.phase !== 'gone') return false;
@@ -925,13 +936,14 @@ function buildingStillUnsettled(building: Building): boolean {
   if (building.silos?.some(s=>s.phase==='falling')) return true;
   if (building.monument && ['warning','falling','chain'].includes(building.monument.phase)) return true;
   if (building.fullyDown) return false;
+  if (building.loft?.some(t => t.state === "falling" || t.strain)) return true;
   if (building.floorTiles.some(t => t.state === "falling" || t.strain)) return true;
   return anyCellUnsettled(building);
 }
 
 /** Ground slabs persist. Upper slabs fall only when their authored bearing line is lost. */
-function stepFloorTiles(building: Building, dt: number, result: StructureStepResult, grounded: boolean[]): void {
-  for (const tile of building.floorTiles) {
+function stepFloorTiles(building: Building, dt: number, result: StructureStepResult, grounded: boolean[], tiles: Building["floorTiles"]): void {
+  for (const tile of tiles) {
     if (tile.void || tile.floor === 0 || tile.state === "gone") continue;
     if (tile.state === "intact") {
       if (carried(building, tile, tile.floor, tile.support, grounded)) {
@@ -944,11 +956,31 @@ function stepFloorTiles(building: Building, dt: number, result: StructureStepRes
       tile.strain = 0;
       building.collisionDirty = true;
     }
+    const loft = tiles === building.loft;
+    if (loft && tile.state === "intact" && tile.gy % 3) {
+      // The binding slips as the joist lets go. The load becomes a separate
+      // moving body and can be pushed even after the deck has settled.
+      result.fixtureFrags.push({
+        x: building.x + (tile.gx + .5) * building.cellSize,
+        y: building.y + (tile.gy + .5) * building.cellSize,
+        w: 1.14, d: .83, material: "wood", shape: "chunk", layer: "remnant",
+        skin: "hay", mass: 1.4, elev: FLOOR_Z + .09, vx: tile.gx === 1 ? 1.6 : -1.6, vy: .51, omega: 1.8,
+      });
+    }
     tile.state = "falling";
     tile.fallT += dt / .55;
     building.structureDirty = true;
     if (tile.fallT < 1) continue;
     tile.state = "gone";
+    if (loft) {
+      for (const sign of [-1, 1]) result.fixtureFrags.push({
+        x: building.x + (tile.gx + .5 + sign * .72) * building.cellSize,
+        y: building.y + (tile.gy + .5) * building.cellSize,
+        w: building.cellSize * 1.45, d: building.cellSize * .63, material: "wood", shape: "panel",
+        skin: "joist", layer: "remnant", mass: 1.1, elev: .08, vx: sign * .55, vy: .32, omega: sign * .72,
+      });
+      continue;
+    }
     result.rubbleSpawns.push({
       x: building.x + (tile.gx + .5) * building.cellSize,
       y: building.y + (tile.gy + .5) * building.cellSize,

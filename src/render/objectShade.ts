@@ -1,3 +1,4 @@
+import { farms } from "./farms/registry";
 import type { Graphics } from "pixi.js";
 import { DOZER } from "../game/constants";
 import { drawResidentialTree } from "./residentialTrees";
@@ -57,6 +58,7 @@ export function propShade(g: Graphics, p: Prop, season: SeasonId): void {
     cast(g, sweep(x, y, mast ? .32 : 1.12, .1, heading, mast ? 0 : .46, mast ? 9.2 : 3.7), .84);
     return;
   }
+  if (farms?.equipment(g, p, season, true)) return;
   if (p.tree) {
     const bare = season === "winter" && (def.id.startsWith("oak") || def.id === "mature-tree");
     treeShade(g, x, y, def.footprint.h, def.footprint.w, heading, def.id.startsWith("pine"),

@@ -282,6 +282,9 @@ export interface Building {
   /** How far the HUD has called the signature out: first hit, then collapse. */
   signatureNoticed?: 'hit' | 'down';
   floorTiles: FloorTile[];
+  /** Partial decks inside the roof volume, independent of the roof sheets. */
+  loft?: FloorTile[];
+  gardens?: import("../world/terrainFeatures").FieldFeature[];
   id: number;
   kind: BuildingKind;
   name: string;
@@ -354,7 +357,7 @@ export type DebrisLayer = "remnant" | "fragment";
 export type DebrisShape = "chunk" | "beam" | "panel";
 /** `log`, `leaf` and `fruit` are what a felled tree leaves (`sim/trees.ts`). */
 export type DebrisSkin = "porcelain" | "cushion" | "icebox" | "drawer" | "mattress" | "drum" | "default" | "roofing" | "log" | "leaf" | "fruit"
-  | "ladder" | "toolbox" | "wire" | "boards" | "pickets" | "rails" | "float" | "mat" | "parasol";
+  | "ladder" | "toolbox" | "wire" | "boards" | "pickets" | "rails" | "float" | "mat" | "parasol" | "hay" | "lid" | "rungs" | "joist" | "reel" | "vanes" | "harrow" | "tin" | "pv" | "basin";
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
@@ -488,6 +491,7 @@ export interface Prop {
   heading: number;
   elev: number;
   broken: boolean;
+  releasedPart?: boolean;
   /** A streetlight with no power (`sim/fuse.ts` blackout). */
   dark?: boolean;
   material: Material;
