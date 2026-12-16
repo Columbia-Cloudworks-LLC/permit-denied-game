@@ -106,9 +106,9 @@ Baseline is `0c86335` (1.0.79). The survey uses Node 24.17 on Linux under WSL, a
 | Water cells, raw / final | 18,147 / 15,351 | 25,137 / 25,137 |
 | Median construction time | 116.1 ms | 160.6 ms |
 | Direct typed-array buffers per d10 town | 26,208 B | 243,741 B |
-| Initial production JS | 1,877,103 B | 1,879,137 B |
+| Initial production JS | 1,877,103 B | 1,879,165 B |
 
-The v2 survey also asserts per-cell wet identity before and after development. The larger boundary margin and the original and graded one-unit fields raise buffer cost. This is a count of distinct surface, geography and elevation buffers. It excludes object overhead, renderer textures and temporary allocations. The build remains within both pre-existing budgets, with only 863 bytes left on startup.
+The v2 survey also asserts per-cell wet identity before and after development. The larger boundary margin and the original and graded one-unit fields raise buffer cost. This is a count of distinct surface, geography and elevation buffers. It excludes object overhead, renderer textures and temporary allocations. The build remains within both pre-existing budgets, with only 835 bytes left on startup.
 
 The four production views use Chromium 153 with SwiftShader at 1600 × 900, clear summer weather, late-afternoon light and normal traffic. Each camera uses the same world x, y and zoom on both builds. The Sandbox links resolve to d30 in the game. Chicago is the authored control. Its PNG files match byte for byte. Browser medians use five resets after one warm-up, six warm-up draws and 24 measured draws. There are four simulation ticks per draw. One WebGL pixel read forces synchronization. Heap and backing storage are separate CDP observations after garbage collection. All pairs read baseline → v2.
 
@@ -123,6 +123,12 @@ Software rasterization, initial cache work, the amount visible and other machine
 
 The invariant suite builds 128 random seeds from a reproducible stream, then regenerates with field painting disabled. It checks all cells for finite samples, wet occupancy, positive depth, level pins, bank consistency, adjacent receivers, termination and outlet selection. A synthetic elevation fixture checks a closed lake and a through valley. A boundary fixture exercises ice traversal. Four complete districts also exercise pad and road samples, mesh triangles, picking and material depth. The running crossing test drives from x=79 through a wet, road-supported sample near x=92 at z=0 to dry land beyond x=109. A visual review found stray roadside furniture in wet cells, including a guardrail by this crossing. Seeds 42 and 600 now cover that regression.
 
+### Complete district sweep
+
+After the lightweight surveys, a second pass constructs the full d10 district for each of the same 128 pseudorandom seeds. This exercises all six topology families. One loop had nine dry sites on the original street layout. Ordinary districts now share the existing single alternate street attempt used for non-composition campaign levels. The retry keeps the same public seed, topology, biome, natural heights and water. The existing diagnostic survives if the alternate also fails.
+
+The final sweep retained 1,280 lots. Across 75,264 water cells there were no mask changes, wet lot or building rectangles, or wet driveway control points. All 128 spawn centers had terrain support and the existing town validator reported no issues. This evidence is limited to the tested seeds and existing checks. The four camera captures and timing samples were collected at `86df802` before the additional fallback for underfilled standalone districts. The bundle measurement includes the fallback.
+
 ### Reproduce
 
 Run the capture scripts from this branch after installing dependencies. Use `OUT` to keep different runs separate. To repeat the baseline, build the base revision in a separate checkout and run the first two capture scripts from that working directory using the paths to the scripts and launch helper on this branch. The scripts instrument only the local Playwright response. The shipping entry never exposes the benchmark instance.
@@ -132,7 +138,8 @@ npm run build
 OUT=artifacts/geography/after node scripts/perf/geography.mjs
 OUT=artifacts/geography/after node scripts/perf/geography-survey.mjs
 OUT=artifacts/geography/check node scripts/perf/geography-check.mjs
+OUT=artifacts/geography/check node scripts/perf/geography-towns.mjs
 npx vitest run src/world/geography.test.ts
 ```
 
-The first script writes PNGs and sample JSON. The second writes the 40-seed data. The last browser run verifies all eight layers, retry and new-seed controls, and the live dozer crossing. Full-size comparisons are review artifacts outside Git. The repository includes [the crossing gameplay](../marketing/social/geography/crossing-gameplay.mp4).
+The first script writes PNGs and sample JSON. The second writes the 40-seed data. The last browser run verifies all eight layers, retry and new-seed controls, and the live dozer crossing. The complete district sweep writes `128-towns.json` and fails on invalid or incomplete placement. Full-size comparisons are review artifacts outside Git. The repository includes [the crossing gameplay](../marketing/social/geography/crossing-gameplay.mp4).

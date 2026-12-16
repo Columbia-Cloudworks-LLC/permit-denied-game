@@ -94,6 +94,22 @@ describe("procedural geography", () => {
     expect(geographyAt(g, box.x + 1.2, box.y, true)?.traversable).toBe(true);
   });
 
+  it("recovers lost frontage without rerolling the district, biome or survey", () => {
+    // This watercourse leaves only nine usable sites on the first street layout.
+    const seed = 3541594516;
+    const t = createTown({ district: "d10", seed });
+    expect(t.seed).toBe(seed);
+    expect(t.topology).toBe("loop");
+    expect(t.biome.id).toBe("temperate-broadleaf");
+    expect(t.lots).toHaveLength(10);
+    const grid = t.surface;
+    const original = survey(grid, seed, t.biome, t.climate, i => {
+      if (grid.surface[i] !== SURFACE_ID.water) throw Error("shoreline moved on retry");
+    });
+    expect(grid.geography!.relief.natural.every((z, i) => z === original.relief.natural[i])).toBe(true);
+    checkGrid(grid);
+  });
+
   it.each([42, 600])("keeps roadside furniture on dry ground around crossings in seed %i", seed => {
     const t = createTown({ district: "d30", seed, campaign: campaignLevelById("county"), season: "summer" });
     const furniture = t.props.filter(p => ["guardrail", "stop-sign", "fire-hydrant", "power-pole", "traffic-barrel", "light", "billboard"].includes(p.assetId));

@@ -146,20 +146,21 @@ export function generateRuralLayout(
   campaign?: CampaignLevelDef,
   environment?: LayoutEnvironment,
 ): RuralLayout {
-  const generate = (attemptSeed: number): RuralLayout => generateRuralLayoutInner(id, attemptSeed, topologyOverride, campaign, environment, seed);
-  if (!campaign) return generate(seed);
-  return runWithParcelProfile(campaign.generation.parcel, campaign.generation.parcel, () => {
-    if (!campaign.composition) {
-      const original = generate(seed);
-      // A real frontage shortage survives a second cut on the same streets.
-      // Try exactly one alternate skeleton, only after the original fails,
-      // and preserve the original seed and layout if that also comes up short.
-      if (!environment?.regional?.cityPlan && original.diagnostic.issues.some(issue => issue.code === "capacity")) {
-        const fallback = generate(seed ^ 0x9e3779b9);
-        if (fallback.diagnostic.ok) return withCampaignSeed(fallback, seed);
-      }
-      return withCampaignSeed(original, seed);
+  const generate = (attemptSeed: number, topology = topologyOverride) =>
+    generateRuralLayoutInner(id, attemptSeed, topology, campaign, environment, seed);
+  // A dry frontage shortage gets one alternate street layout on the same
+  // survey. Preserve the original diagnosis if the retry also falls short.
+  const fill = () => {
+    const original = generate(seed);
+    if (!environment?.regional?.cityPlan && original.diagnostic.issues.some(issue => issue.code === "capacity")) {
+      const fallback = generate(seed ^ 0x9e3779b9, original.topology);
+      if (fallback.diagnostic.ok) return withLayoutSeed(fallback, seed);
     }
+    return original;
+  };
+  if (!campaign) return fill();
+  return runWithParcelProfile(campaign.generation.parcel, campaign.generation.parcel, () => {
+    if (!campaign.composition) return fill();
     // Exhaust the original sequence first. Some regional mixes (Clyde River)
     // need more candidate blocks to meet the same skyline and diversity rules.
     const attempts = campaign.composition.placementAttempts * (environment?.regional?.regionId ? 3 : 1);
@@ -167,7 +168,7 @@ export function generateRuralLayout(
     for (let attempt = 0; attempt < attempts; attempt++) {
       const attemptSeed = seed ^ (attempt * 0x9e3779b9);
       try {
-        const layout = withCampaignSeed(generate(attemptSeed), seed);
+        const layout = withLayoutSeed(generate(attemptSeed), seed);
         const report = evaluateCampaignComposition(layout.buildings, campaign, ARCHETYPES);
         if (report.ok && layout.buildings.filter(building => building.campaignLandmark).length === 1) return layout;
         errors.push(`attempt ${attempt}: ${report.issues.join('; ') || 'landmark or count failed'}`);
@@ -179,7 +180,7 @@ export function generateRuralLayout(
   });
 }
 
-function withCampaignSeed(layout: RuralLayout, seed: number): RuralLayout {
+function withLayoutSeed(layout: RuralLayout, seed: number): RuralLayout {
   layout.seed = seed;
   return layout;
 }
