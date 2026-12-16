@@ -82,6 +82,10 @@ export function wallPlaneDepth(b: Building, span: WallSpan): number {
 export class DetailPen {
   constructor(private readonly g: Graphics, readonly point: PlanePoint, private readonly alpha: number, readonly w: number) {}
 
+  plane(point: PlanePoint, width: number, opacity = 1): DetailPen {
+    return new DetailPen(this.g, point, this.alpha * opacity, width);
+  }
+
   world(points: Vec3[], color: number): void {
     drawWorldPoly(this.g, points, color, this.alpha);
   }
