@@ -1,3 +1,4 @@
+import { mosqueHeadroom } from "../render/mosqueRegistry";
 import { churchHeadroom } from "../churches/registry";
 import type { Survival } from '../sim/survival';
 import type { Encore, Show } from '../fx/encore';
@@ -499,6 +500,8 @@ class Game {
     const followed = this.town.yard?.bays.find(b => b.key === followKey)?.vehicle;
     this.town.roadCar = followed ?? null;
     this.followRoadCamera = !!followed;
+    // Direct asset links and binder selections share the same roof-aware framing.
+    if (this.rules.testMap?.kind === "asset" && !this.yardFocus && !followed) this.yardFocus = this.town.yard?.bays[0];
     this.shake.reset();
     this.renderer.bowlingStrikes.clear();
     this.renderer.cashPopups.clear();
@@ -1082,7 +1085,6 @@ class Game {
     const { climateId, season } = this.hud.binder;
     if (isClimateId(climateId)) Object.assign(this.rules, { climateId, season: isSeasonId(season) ? season : "summer" });
     this.reset('same');
-    if (testMap.kind === 'asset' && !this.yardFocus && !this.town.roadCar) this.yardFocus = this.town.yard?.bays[0];
     this.syncSessionUrl();
   }
 
@@ -2152,7 +2154,7 @@ class Game {
   /** Frame a bay's asset; a vehicle is framed by its current boxes so a wreck stays in view. */
   private frameYardBay(bay: YardBay, viewW: number): void {
     const asset = bay.asset;
-    const height = Math.max(asset.vehicle?.height ?? 1, ...bayBuildings(bay).map(b => churchHeadroom.get(b.archetypeId)?.() ?? b.floors * 2.35 + .8));
+    const height = Math.max(asset.vehicle?.height ?? 1, ...bayBuildings(bay).map(b => churchHeadroom.get(b.archetypeId)?.() ?? b.floors * 2.35 + Math.max(.8, mosqueHeadroom(b.archetypeId))));
     let x = bay.x + asset.clearance, y = bay.y + asset.clearance, w = asset.w, d = asset.d;
     const bounds = bay.vehicle ? vehicleBoxes(bay.vehicle).map(boxBounds) : [];
     if (bounds.length) {
