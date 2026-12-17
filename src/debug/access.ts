@@ -1,5 +1,5 @@
 import { DOZER } from "../game/constants";
-import { availableBuildingValue } from "../game/campaignValue";
+import { cashFor } from "../structure/cellCash";
 import { circleAabb, wrapAngle } from "../game/math";
 import { SpatialHash } from "../sim/spatial";
 import { beyondReach, bladeTouches, contactIndex, scarp, terrainPins, type SolidRef } from "../sim/worldSim";
@@ -36,10 +36,17 @@ export function scanAccess(t: Town, bladeWidthMul = 1, limit = 18000) {
   // Ground attachments and late props use the same boxes as the contact hash.
   // Report candidates separately: bridge hardware and moorings may be intentional.
   const wetSolids = [];
+  const piers = new Set(t.roadBridges?.flatMap((b) => b.piers.flat()));
   for (const r of solids) {
     if (r.cell) continue;
     const cell = firstCell(t.surface, r, SURFACE_ID.water);
-    if (cell) wetSolids.push({ owner: r.prop?.assetId ?? r.building?.name, x: cell.x, y: cell.y });
+    if (cell)
+      wetSolids.push({
+        kind: r.prop && piers.has(r.prop) ? "pier" : "review",
+        owner: r.prop?.assetId ?? r.building?.name,
+        x: cell.x,
+        y: cell.y,
+      });
   }
   const cars = new SpatialHash<VehicleBox>(4),
     parts = t.vehicles.flatMap(vehicleBoxes);
@@ -55,12 +62,15 @@ export function scanAccess(t: Town, bladeWidthMul = 1, limit = 18000) {
   d.bladeDown = true;
   const f = t.network.grade,
     inset = bladeClearance(d);
+  const contacts = new Set<Building["cells"][number]>();
   const approaches = new Map<Building, Node>();
-  const blocked: (Pose & { reason: string; from: Node })[] = [];
+  const blocked: (Pose & { reason: string; objectId?: number; from: Node })[] = [];
   const queue: Node[] = [];
   let street: Node | undefined,
     cash = 0;
+  let objectId: number | undefined;
   function probe(x: number, y: number, heading: number, from?: Node) {
+    objectId = undefined;
     d.x = x;
     d.y = y;
     d.heading = heading;
@@ -84,8 +94,10 @@ export function scanAccess(t: Town, bladeWidthMul = 1, limit = 18000) {
         if (
           part.z + part.h > z + 0.25 &&
           boxContact({ x, y, heading, z, w: DOZER.radius * 1.6, d: DOZER.radius * 1.6, h: 0.65 }, part)
-        )
+        ) {
+          objectId = part.vehicle?.id;
           return part.vehicle?.definitionId ?? "parked vehicle";
+        }
       }
     hash.query(x - inset, y - inset, 2 * inset, 2 * inset, nearby);
     for (const r of nearby) {
@@ -95,18 +107,21 @@ export function scanAccess(t: Town, bladeWidthMul = 1, limit = 18000) {
         radius
           ? Math.hypot(x - r.x - r.w / 2, y - r.y - r.d / 2) < radius + DOZER.radius
           : circleAabb(x, y, DOZER.radius, r.x, r.y, r.w, r.d).hit
-      )
+      ) {
+        objectId = r.prop?.id ?? r.building?.id;
         return r.prop?.assetId ?? r.building?.name ?? r.kind;
+      }
     }
     if (!from) return;
     let points;
     for (const r of nearby) {
       const b = r.building;
-      if (!b || !r.cell || approaches.has(b) || (f && beyondReach(d, r))) continue;
+      if (!b || !r.cell || contacts.has(r.cell) || (f && beyondReach(d, r))) continue;
       points ??= bladePoints(d);
       if (points.some((p) => bladeTouches(r, p))) {
-        approaches.set(b, { x, y, heading, parent: from });
-        cash += availableBuildingValue(b);
+        if (!approaches.has(b)) approaches.set(b, { x, y, heading, parent: from });
+        contacts.add(r.cell);
+        cash += cashFor(r.cell, "breach");
       }
     }
   }
@@ -119,9 +134,11 @@ export function scanAccess(t: Town, bladeWidthMul = 1, limit = 18000) {
     const n = queue[cursor++]!;
     if (!street && roadSurfaceAt(t.network, n.x, n.y, 0, true).on) street = n;
     for (const [dx, dy] of directions) {
-      const x = n.x + dx,
-        y = n.y + dy,
-        key = x - root.x + stride * (y - root.y);
+      const ix = Math.round(n.x - root.x) + dx,
+        iy = Math.round(n.y - root.y) + dy,
+        x = root.x + ix,
+        y = root.y + iy,
+        key = ix + stride * iy;
       if (seen.has(key)) continue;
       const angle = Math.atan2(dy, dx);
       // Pivot in place or back up, whichever needs less track rotation.
@@ -145,6 +162,7 @@ export function scanAccess(t: Town, bladeWidthMul = 1, limit = 18000) {
             y: reason === "scarp" ? y : d.y,
             heading: reason === "scarp" ? heading : d.heading,
             reason,
+            objectId: reason === "scarp" ? undefined : objectId,
             from: n,
           });
       } else {
@@ -153,12 +171,65 @@ export function scanAccess(t: Town, bladeWidthMul = 1, limit = 18000) {
       }
     }
   }
+  // The broad flood indexes positions only. At unresolved frontages keep
+  // independent pivot states, including headings reached by backing in.
+  const refined = new Set<Building>();
+  function refine(b: Building) {
+    if (approaches.has(b) || refined.has(b)) return;
+    refined.add(b);
+    const range = (n: Pose) =>
+      Math.hypot(
+        Math.max(0, b.x - n.x, n.x - b.x - b.w * b.cellSize),
+        Math.max(0, b.y - n.y, n.y - b.y - b.d * b.cellSize),
+      );
+    const candidates = queue
+      .filter((n) => range(n) <= 27)
+      .sort((a, b) => range(a) - range(b))
+      .slice(0, 64);
+    const unit = Math.PI / 72;
+    for (const n of candidates) {
+      const distance = range(n);
+      const visited = new Set<number>();
+      for (const sign of [-1, 1])
+        for (let k = 0; k <= 72; k++) {
+          const heading = n.heading + sign * k * unit;
+          if (probe(n.x, n.y, heading, n)) break;
+          if (approaches.has(b)) return;
+          const bin = (144 + sign * k) % 144;
+          if (visited.has(bin)) continue;
+          visited.add(bin);
+          const pivot = { ...n, heading, parent: n };
+          for (const gear of [1, -1]) {
+            const dx = (gear * Math.cos(heading)) / 8,
+              dy = (gear * Math.sin(heading)) / 8;
+            // Discard rays that cannot reach the target's bounding circle.
+            const cx = b.x + (b.w * b.cellSize) / 2 - n.x,
+              cy = b.y + (b.d * b.cellSize) / 2 - n.y;
+            const steps = Math.min(192, Math.ceil(8 * (distance + 6)));
+            const closest = Math.max(0, Math.min(steps, 64 * (cx * dx + cy * dy)));
+            if (Math.hypot(cx - dx * closest, cy - dy * closest) > (Math.hypot(b.w, b.d) * b.cellSize) / 2 + inset)
+              continue;
+            for (let j = 1; j <= steps; j++) {
+              const x = n.x + j * dx,
+                y = n.y + j * dy;
+              const slope = f && scarp(f, x - dx, y - dy);
+              if ((slope && slope.dx * dx + slope.dy * dy > 0) || probe(x, y, heading, pivot)) break;
+              if (approaches.has(b)) return;
+            }
+          }
+        }
+    }
+  }
   return {
+    bladeWidthMul,
+    refine,
     spawn,
     escaped: queue.some((n) => Math.hypot(n.x - root.x, n.y - root.y) >= 3),
     street,
     approaches,
-    cash,
+    get cash() {
+      return cash;
+    },
     blocked,
     queue,
     solids,
@@ -175,29 +246,46 @@ export function assess(
   required = targets.length,
   needsStreet = true,
 ) {
+  let count = targets.filter((b) => scan.approaches.has(b)).length;
+  for (const b of targets) {
+    if (count >= required) break;
+    scan.refine(b);
+    count = targets.filter((b) => scan.approaches.has(b)).length;
+  }
   const missing = targets.filter((b) => !scan.approaches.has(b));
-  const count = targets.length - missing.length;
-  const b = missing[0];
-  const distance = (p: Pose) =>
-    b ? Math.hypot(p.x - b.x - (b.w * b.cellSize) / 2, p.y - b.y - (b.d * b.cellSize) / 2) : 0;
-  const near = scan.blocked.reduce<(typeof scan.blocked)[number] | undefined>(
-    (best, p) => (!best || distance(p) < distance(best) ? p : best),
-    undefined,
-  );
+  const frontiers = missing.map((b) => {
+    const distance = (p: Pose) =>
+      Math.hypot(
+        Math.max(0, b.x - p.x, p.x - b.x - b.w * b.cellSize),
+        Math.max(0, b.y - p.y, p.y - b.y - b.d * b.cellSize),
+      );
+    const near = scan.blocked.reduce<(typeof scan.blocked)[number] | undefined>(
+      (best, p) => (!best || distance(p) < distance(best) ? p : best),
+      undefined,
+    );
+    if (!near) return;
+    const { from, ...pose } = near;
+    return { target: b.id, ...pose, path: pathTo(from) };
+  });
   return {
     status: scan.spawn
       ? "spawn contact"
-      : !scan.escaped || (needsStreet && !scan.street) || count < required || scan.cash < goal
+      : !scan.escaped || (needsStreet && !scan.street) || count < required || (goal > 0 && scan.cash < goal)
         ? "inconclusive"
         : "approached",
     count,
     required,
     missing: missing.map((b) => b.name),
-    cashPotential: scan.cash,
+    blade: scan.bladeWidthMul,
+    contactBreachValue: scan.cash,
+    goal,
+    completion: "unverified",
+    approach: count >= required && scan.escaped && (!needsStreet || !!scan.street) && !scan.spawn,
+    frontiers,
     escaped: scan.escaped,
     street: !!scan.street,
     spawn: scan.spawn,
     truncated: scan.truncated,
-    frontier: near && { x: near.x, y: near.y, heading: near.heading, reason: near.reason },
+    frontier: frontiers[0],
   };
 }

@@ -15,6 +15,7 @@ const sessions = [
   ["waterfront", "region=US-AL&county=4"],
   ["frozen", "region=CA-NT&county=1&season=winter"],
   ["hillside", "region=US-CA&county=1"],
+  ["shore", "destination=gn-5876357"],
   ["driveway", "destination=gn-6075081"],
   ["landmark", "region=CA-NT&county=1"],
   ["frontier", "destination=gn-6158349&contract=big"],
@@ -51,6 +52,7 @@ try {
       const wet = (x, y) => g.surface[Math.floor(y - g.oy) * g.cols + Math.floor(x - g.ox)] === 11;
       let pose = [t.spawnX, t.spawnY, t.spawnHeading];
       if (name === "waterfront") pose = [35.21231, 84.82551160519942, Math.PI / 2];
+      if (name === "shore") pose = [44, 65, Math.PI / 2];
       if (name === "crossing") pose = [79, 13.85, 0];
       if (name === "frozen") {
         const i = g.surface.findIndex(
@@ -72,12 +74,13 @@ try {
           name === "landmark"
             ? segments.find((s) => s.id === lot?.drivewayId)
             : name === "driveway"
-              ? segments.filter((s) => len(s) > 3).sort((a, b) => a.width - b.width || len(b) - len(a))[0]
+              ? segments.find((s) => s.id === "s53")
               : segments.sort(
                   (a, b) =>
                     Math.abs(b.points.at(-1).elev - b.points[0].elev) -
                     Math.abs(a.points.at(-1).elev - a.points[0].elev),
                 )[0];
+        if (!s && name === "driveway") throw Error("Missing Miramichi s53");
         if (s) {
           const a = s.points[0],
             b = s.points.at(-1);
@@ -122,6 +125,7 @@ try {
     if (errors.length) throw Error(errors.join());
     await writeFile(out + "/" + name + ".json", JSON.stringify({ query, ...log }, null, 2));
     execFileSync("ffmpeg", [
+      "-nostdin",
       "-loglevel",
       "error",
       "-y",

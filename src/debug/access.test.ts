@@ -3,7 +3,7 @@ import { orientedRect } from "../game/math";
 import { createBuildingFromArchetype } from "../structure/building";
 import { biomeById } from "../world/biomes";
 import { spawnAsset } from "../world/catalog";
-import { firstCell, occupies, wetEdge } from "../world/footprint";
+import { drySetback, firstCell, occupies, wetEdge } from "../world/footprint";
 import { crossingKind, linePoints, pt, RoadBuilder } from "../world/roads";
 import { generateSurfaceGrid, SURFACE_ID, traversalAt } from "../world/terrain";
 import { validateFeatureLayout } from "../world/terrainFeatures";
@@ -148,4 +148,45 @@ it("validates a blade witness against an actual fixed simulation step", async ()
   const before = b.cells.map((c) => c.hp);
   stepWorld(t, d, new ParticlePool(), 1 / 60);
   expect(b.cells.some((c, i) => c.hp < before[i]!)).toBe(true);
+});
+
+it("requires both banks even when a junction splits the crossing", () => {
+  const t = site(),
+    g = t.surface;
+  const roads = new RoadBuilder();
+  const a = roads.node(1, 15),
+    b = roads.node(13, 15),
+    c = roads.node(30, 15);
+  roads.segment(a, b, linePoints(pt(a), pt(b)), { roadClass: "rural" });
+  roads.segment(b, c, linePoints(pt(b), pt(c)), { roadClass: "rural" });
+  t.network = g.geography!.roads = roads.finish();
+  for (let x = 8; x < 20; x++) g.surface[g.cols * 15 + x] = SURFACE_ID.water;
+  expect(traversalAt(g, 10, 15)).toBe("open");
+  const exit = t.network.segments[1];
+  exit.supportLost = true;
+  expect(traversalAt(g, 10, 15)).toBe("water");
+  exit.supportLost = false;
+  exit.roadClass = "driveway";
+  expect(traversalAt(g, 10, 15)).toBe("water");
+  expect(validateFeatureLayout([], t.network, [], 5, 15, 5, 15, g).join()).toContain("rural");
+});
+
+it("clips only the vacant setback, preserving wet construction as a finding", () => {
+  const g = site().surface;
+  const box = { x: 10.1, y: 10, w: 6, d: 6 };
+  g.surface[10 * g.cols + 10] = SURFACE_ID.water;
+  const dry = drySetback(g, box, { x: 12, y: 10, w: 3, d: 4 }, SURFACE_ID.water);
+  expect(dry.x).toBe(11);
+  expect(firstCell(g, dry, SURFACE_ID.water)).toBeUndefined();
+  expect(drySetback(g, box, box, SURFACE_ID.water)).toEqual(box);
+});
+
+it("reports a blocked route separately from any claim of payout", () => {
+  const t = site();
+  t.props.push(spawnAsset("barricade", 10, 0, 0, 0, { w: 1, d: 32 }));
+  const result = assess(scanAccess(t), t.buildings);
+  expect(result.completion).toBe("unverified");
+  expect(result.frontier?.objectId).toBe(t.props[0].id);
+  expect(result.frontier?.path[0]).toMatchObject({ x: t.spawnX, y: t.spawnY });
+  expect(result.contactBreachValue).toBe(0);
 });

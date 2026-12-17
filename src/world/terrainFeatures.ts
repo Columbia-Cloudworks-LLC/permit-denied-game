@@ -18,8 +18,8 @@ import {
 } from "./fields";
 import { bedHeight, WATER_LEVEL } from "./geography";
 import { firstCell, wetEdge } from "./footprint";
-import { crossingKind, derivedRoadBoxes, pointOnRoad, type RoadNetwork } from "./roads";
-import { intersectsWater, neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
+import { meshQuadPolygon, crossingKind, derivedRoadBoxes, pointOnRoad, type RoadNetwork } from "./roads";
+import { supportedInterval, intersectsWater, neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
 import { aridLandscape, climateForBiome, type Bedrock, type ClimateEnvelope } from "./climate";
 import { aridLandUse, islandOrchardTree, landformIssues, mesaTierAt, placeLandforms, plantOrchard } from "./landforms";
 
@@ -927,6 +927,7 @@ export function validateFeatureLayout(
   lots: readonly Lot[] = [],
   frozen = false,
   diagnostics?: Set<string>,
+  bridges: readonly import("../sim/roadBridge").RoadBridgeState[] = [],
 ): string[] {
   const issues: string[] = [];
   if (movementBlocked(terrainTraversalAt(features, spawnX, spawnY, grid), frozen)) issues.push("spawn blocked by terrain");
@@ -956,14 +957,37 @@ export function validateFeatureLayout(
   }
   for (const lot of lots) {
     const hit = firstCell(grid, lot.boundary?.length >= 3 ? lot.boundary : lot, water);
-    if (hit) (grid.geography ? report : findings).add(`water overlaps lot ${lot.id} at ${hit.x},${hit.y}`);
+    if (hit) (grid.geography ? report : findings).add(`water overlaps lot margin ${lot.id} at ${hit.x},${hit.y}`);
+    const pad = firstCell(grid, lot.buildable, water);
+    if (pad) findings.add(`water overlaps buildable ${lot.id} at ${pad.x},${pad.y}`);
+  }
+  // A clipped private entrance has neither a round cap nor its own shoulder.
+  // Inspect the actual pavement. Retain a conservative fallback for missing mesh.
+  const clipped = new Set<string>();
+  for (const q of network.mesh) {
+    if (q.kind !== "pavement" && q.kind !== "shoulder") continue;
+    if (q.drivewayId) clipped.add(q.drivewayId);
+    if (!q.drivewayId && grid.geography) continue;
+    const hit = firstCell(grid, meshQuadPolygon(q), water);
+    if (!hit) continue;
+    const supported = bridges.some(({ bridge, spans, half }) => {
+      const along = hit[bridge.axis], across = bridge.axis === "x" ? hit.y : hit.x;
+      return across < bridge.at + half && across + grid.cell > bridge.at - half &&
+        spans.some(span => span.phase === "up" && along < span.to && along + grid.cell > span.from);
+    });
+    if (!supported || q.drivewayId)
+      findings.add(`water overlaps ${q.drivewayId ? "driveway " + q.drivewayId : q.kind} at ${hit.x},${hit.y}`);
   }
   const registered = new Set(grid.geography?.roads?.segments);
-  for (const s of network.segments) for (let i = 0; i + 1 < s.points.length; i++) {
-    const support = crossingKind(s, i);
-    if (support === "deck" || (support === "temporary" && registered.has(s))) continue;
-    const hit = wetEdge(grid, s.points[i]!, s.points[i+1]!, s.width/2+s.shoulder, water);
-    if (hit) findings.add(`water overlaps a road ${s.id} (${s.roadClass}) at ${hit.x},${hit.y}`);
+  for (const s of network.segments) {
+    if (s.roadClass === "driveway" && clipped.has(s.id)) continue;
+    for (let i = 0; i + 1 < s.points.length; i++) {
+      const support = crossingKind(s, i);
+      if (support === "deck" || (support && !grid.geography) ||
+          (registered.has(s) && supportedInterval(grid, s, i))) continue;
+      const hit = wetEdge(grid, s.points[i]!, s.points[i+1]!, s.width/2+s.shoulder, water);
+      if (hit) findings.add(`water overlaps a road ${s.id} (${s.roadClass}) at ${hit.x},${hit.y}`);
+    }
   }
   issues.push(...report);
   issues.push(...landformIssues(features, grid, lots, spawnX, spawnY, roadSpawnX, roadSpawnY));

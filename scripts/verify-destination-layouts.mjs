@@ -34,7 +34,7 @@ try {
   const audit = access && await load("debug/access");
   const { GEOGRAPHY_VERSION } = await load("world/geography");
   const { ArcadeRun } = await load('game/arcade');
-  const { installExhibit } = await load('world/exhibit');
+  const { installExhibit, hasExhibit } = await load('world/exhibit');
   const { createTown } = await load('world/town');
   const { DESTINATIONS } = await load('world/destinations');
   const { placementForRules, resolveCountyLink, countyAt, profileFor } = await load('game/overworld');
@@ -52,7 +52,7 @@ try {
   const { postcard } = await load('render/postcard');
   const profiles = new Set();
   const photos = new Set();
-  let checked = 0, failed = 0, alternates = 0;
+  let pass = 0, review = 0, checked = 0, failed = 0, alternates = 0;
 
   function check(site, season, weather) {
     const result = { id: site.id, name: site.name, district: site.districtId, seed: site.seed,
@@ -84,13 +84,14 @@ try {
       photos.add(photo.src);
 
       const start = performance.now();
-      const town = createTown({ seed: rules.seed, district: rules.district, campaign: county.level, regional,
+      const makeTown = () => createTown({ seed: rules.seed, district: rules.district, campaign: county.level, regional,
         season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId), climate: climateById(rules.climateId) });
+      const town = makeTown();
       const generationMs = Math.round(performance.now() - start);
       Object.assign(result, { generationMs, authored: !!site.planId, version: GEOGRAPHY_VERSION,
         pose: [town.spawnX,town.spawnY,town.spawnHeading], query: search });
       const { issues: problems, footprintIssues = [] } = validateTown(town);
-      for (const detail of footprintIssues) result.issues.push({ code: 'terrain-feature', detail });
+      result.footprints = footprintIssues;
       result.issues.push(...problems);
       const objective = town.buildings.find(b => b.campaignLandmark);
       if (!objective || !objective.cells.length || objective.archetypeId !== county.level.landmark.buildingId) throw Error('Wrong or missing objective');
@@ -137,21 +138,32 @@ try {
       result.recommended = brief.recommended;
       if (!brief.available.includes('standard') || !brief.available.includes(brief.recommended)) throw Error('Missing dispatch option');
       if (brief.available.includes('finale') !== (site.id === 'gn-4250542')) throw Error('Wrong finale jurisdiction');
-      installExhibit(town, site.id, brief.recommended);
-      const run = town.exhibit ? new ArcadeRun(town, brief.recommended, site.id) : brief;
-      if (town.exhibit && !town.exhibit.targets.every(b => run.targets.includes(b))) throw Error('Refit target missing');
-      if (audit && town.exhibit) {
-        scan = audit.scanAccess(town, result.blade);
-        const refit = validateTown(town);
-        result.refit = { wetSolids: scan.wetSolids, footprints: refit.footprintIssues,
-          terrain: refit.issues.filter(issue => issue.code === 'terrain-feature') };
-      }
       for (const job of brief.available) {
         if (job === 'standard') continue;
-        run.select(job);
-        if (audit) result.orders[job] = audit.assess(scan, run.targets, 0, run.approachCount);
+        const instance = hasExhibit(site.id, job) ? makeTown() : town;
+        installExhibit(instance, site.id, job);
+        const run = new ArcadeRun(instance, job, site.id);
+        let layout = scan;
+        if (instance !== town && !instance.exhibit) throw Error('Missing refit for ' + job);
+        if (instance.exhibit) {
+          if (job === instance.exhibit.job && !instance.exhibit.targets.every(b => run.targets.includes(b))) throw Error('Refit target missing');
+          const refit = validateTown(instance);
+          result.issues.push(...refit.issues.map(issue => ({...issue, job})));
+          if (audit) {
+            layout = audit.scanAccess(instance, result.blade);
+            if (layout.spawn) result.issues.push({code:'spawn-contact',job,detail:layout.spawn});
+            result.refits ??= {};
+            result.refits[job] = {wetSolids:layout.wetSolids, footprints:refit.footprintIssues, signature:signature(instance)};
+          }
+        }
+        if (audit) {
+          const start = performance.now();
+          result.orders[job] = {...audit.assess(layout, run.targets, 0, run.approachCount),
+            seconds:run.timeLimit(county.level.timeLimit), interaction:instance.exhibit?.kind ?? job};
+          result.validationMs += Math.round(performance.now()-start);
+        }
         if (run.job !== job || run.ready || !run.target || !run.objective || !run.status ||
-            !run.targets.every(b => town.buildings.includes(b) && !b.commandHq && b.cells.some(c => !c.floor && c.state === 'intact'))) {
+            !run.targets.every(b => instance.buildings.includes(b) && !b.commandHq && b.cells.some(c => !c.floor && c.state === 'intact'))) {
           throw Error('Invalid order: ' + job);
         }
         if (job === 'chain' && !run.targets.every(b => b.coreCollapse && run.neighbour(b) && run.neighbour(b) !== b)) {
@@ -165,6 +177,12 @@ try {
       console.error(site.id, season, result.access.status, Object.entries(result.orders)
         .filter(([, order]) => order.status !== 'approached').map(([job]) => job));
     }
+    const flagged = entry => entry.footprints?.length || entry.wetSolids?.some(p=>p.kind==='review');
+    const advisory = flagged(result) || Object.values(result.refits ?? {}).some(flagged) ||
+      (audit && [result.access, ...Object.values(result.orders ?? {})].some(r=>r?.status !== 'approached'));
+    result.status = result.issues.length ? 'fail' : advisory ? 'review' : 'pass';
+    if (result.status === 'pass') pass++;
+    if (result.status === 'review') review++;
     if (result.issues.length) {
       failed++;
       console.error(site.id, site.name, season, JSON.stringify(result.issues));
@@ -186,9 +204,10 @@ try {
       const [season, weather] = [['winter', 'precip'], ['autumn', 'fog'], ['spring', 'storm']][alternates++ % 3];
       check(site, season, weather);
     }
-    if (++checked % 25 === 0) console.error({ checked, alternates, failed });
+    if (++checked % 25 === 0) console.error({ checked, alternates, pass, review, failed });
   }
-  console.error({ checked, alternates, failed });
+  console.error({ checked, alternates, pass, review, failed });
+  if (review && audit) process.exitCode = 2;
   if (failed || (shards === 1 && checked !== (args.size || DESTINATIONS.length))) process.exitCode = 1;
 } finally {
   await vite.close();

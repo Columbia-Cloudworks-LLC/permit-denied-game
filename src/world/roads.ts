@@ -371,7 +371,7 @@ export function roadSurfaceAt(
   x: number,
   y: number,
   currentLayer?: number,
-  crossingOnly = false,
+  crossingOnly: boolean | ((s: RoadSegment, edge: number) => boolean) = false,
 ): RoadSurfaceHit {
   const idx = indexNetwork(network);
   idx.hash.query(x - 1.2, y - 1.2, 2.4, 2.4, nearbySegs);
@@ -380,6 +380,7 @@ export function roadSurfaceAt(
     if (seg.supportLost) return;
     const hit = projectPointToPolyline(seg.points, x, y);
     if (crossingOnly ? !crossingKind(seg, hit.index) : missingSpan(seg, hit.index)) return;
+    if (typeof crossingOnly === "function" && !crossingOnly(seg, hit.index)) return;
     const half = seg.width * 0.5 + seg.shoulder;
     if (hit.dist <= half && hit.dist < best.dist) {
       best = {

@@ -96,3 +96,27 @@ export function wetEdge(grid: SurfaceGrid, a: Point, b: Point, radius: number, w
       }
   }
 }
+
+/** Clip a setback to the bank without moving the parcel, building or water.
+ * Pick the least area loss that retains the occupied part of the setback. */
+export function drySetback(grid: SurfaceGrid, box: Rect, occupied: Rect, water: number) {
+  const result = { ...box };
+  for (;;) {
+    const hit = firstCell(grid, result, water);
+    if (!hit) return result;
+    const right = result.x + result.w,
+      bottom = result.y + result.d;
+    const left = hit.x + hit.w,
+      top = hit.y + hit.d;
+    const options: Rect[] = [];
+    if (occupied.x >= left) options.push({ ...result, x: left, w: right - left });
+    if (occupied.y >= top) options.push({ ...result, y: top, d: bottom - top });
+    if (occupied.x + occupied.w <= hit.x) options.push({ ...result, w: hit.x - result.x });
+    if (occupied.y + occupied.d <= hit.y) options.push({ ...result, d: hit.y - result.y });
+    const best = options
+      .filter((r) => r.w > 0 && r.d > 0 && r.w * r.d < result.w * result.d)
+      .sort((a, b) => b.w * b.d - a.w * a.d)[0];
+    if (!best) return box;
+    Object.assign(result, best);
+  }
+}

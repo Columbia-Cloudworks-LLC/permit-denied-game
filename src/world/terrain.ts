@@ -2,7 +2,7 @@ import type { GroundPatch, Lot, LotIdentity } from "../structure/types";
 import { pointBounds, pointInPoly } from "../game/math";
 import type { BiomeProfile } from "./biomes";
 import { aridLandscape, climateForBiome, type ClimateEnvelope } from "./climate";
-import { roadSurfaceAt, pointOnRoad, polylineLength, samplePolyline, type RoadNetwork, type RoadSegment } from "./roads";
+import { crossingKind, roadSurfaceAt, pointOnRoad, polylineLength, samplePolyline, type RoadNetwork, type RoadSegment } from "./roads";
 
 import { terrainNormal } from "./elevation";
 import { GEOGRAPHY_VERSION, survey, type Geography } from "./geography";
@@ -236,7 +236,7 @@ function floodSurface(grid: SurfaceGrid, start: number, seen: Uint8Array): numbe
   return cells;
 }
 
-function worldToCell(grid: SurfaceGrid, x: number, y: number): { ix: number; iy: number } {
+export function worldToCell(grid: SurfaceGrid, x: number, y: number): { ix: number; iy: number } {
   return {
     ix: Math.floor((x - grid.ox) / grid.cell),
     iy: Math.floor((y - grid.oy) / grid.cell),
@@ -331,12 +331,42 @@ export function lotCostAt(grid: SurfaceGrid, x: number, y: number, identity: Lot
   }
 }
 
+/** The temporary span is the contiguous interval between two dry
+ * approaches. Re-evaluate on demand so a live cut invalidates the span. */
+export function supportedInterval(grid: SurfaceGrid, s: RoadSegment, edge: number) {
+  if (crossingKind(s, edge) !== "temporary") return;
+  // A junction can split the same crossing into several road segments.
+  // Never use the incoming span itself as the opposite abutment.
+  const used = new Set([s]);
+  function bank(seg: RoadSegment, i: number, step: number): boolean {
+    for (;;) {
+      const p = seg.points[i]!;
+      if (surfaceIdAt(grid, p.x, p.y) !== SURFACE_ID.water) return true;
+      const next = i + step;
+      if (!seg.points[next]) break;
+      if (!crossingKind(seg, Math.min(i, next))) return false;
+      i = next;
+    }
+    const node = i ? seg.endId : seg.startId;
+    for (const other of grid.geography?.roads?.segments ?? []) {
+      if (used.has(other) || (other.startId !== node && other.endId !== node)) continue;
+      const forward = other.startId === node;
+      const last = other.points.length - 1;
+      if (crossingKind(other, forward ? 0 : last-1) !== "temporary") continue;
+      used.add(other);
+      if (bank(other, forward ? 1 : last-1, forward ? 1 : -1)) return true;
+    }
+    return false;
+  }
+  return bank(s, edge, -1) && bank(s, edge+1, 1) ? { first:edge, end:edge+1 } : undefined;
+}
+
 /** Water, forest core and standing rock stop movement; everything else, dry washes and talus included, is open. */
 export function traversalAt(grid: SurfaceGrid, x: number, y: number): "open" | "water" | "forest-core" | "rock" {
   const id = surfaceIdAt(grid, x, y);
   if (id === SURFACE_ID.water) {
     const roads = grid.geography?.roads;
-    return roads && roadSurfaceAt(roads, x, y, 0, true).on ? "open" : "water";
+    return roads && roadSurfaceAt(roads, x, y, 0, (s, i) => !!supportedInterval(grid, s, i)).on ? "open" : "water";
   }
   if (id === SURFACE_ID["forest-core"]) return "forest-core";
   if (id === SURFACE_ID.rock) return "rock";

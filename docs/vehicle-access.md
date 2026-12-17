@@ -4,11 +4,13 @@ Phase 2A and 2B diagnostics use the final town. Run them before traffic, respons
 
 ## Land and support
 
-The old validator skipped every wet road check if the network object matched. The movement sampler also granted support to a lone driveway. A wet cell now needs a live, public ground ribbon at the sample for temporary travel. Queries consider all overlapping ribbons so a nearer private entrance cannot hide a legitimate crossing. Independent positive layers support their riders only. A cut or lost span supplies no support. Authored breakable bridges retain their own simulation and flood stamps. Ice changes movement only.
+The movement sampler and inspector require live public ground support. For a wet point, project onto the road and check both ends of the candidate edge. Continue along each submerged approach until it reaches dry ground, including through split junctions. Private entrances, missing spans and upper decks cannot complete that path. The search excludes the incoming span on the return side. This is a temporary geometric rule. It cannot establish engineering capacity or prove that the two dry points are on opposite shores of an entire lake.
 
-A cell center missed thin positive-area contacts. The surface lattice bounds each search. Rectangles use strict inequalities and simple polygons use signed area after clipping to each candidate cell. The test includes rotated and concave parcels without holes, final cell-scaled building bounds, and polylines with shoulders and round ends. The natural triangle bed recovers lost water for inspection without mutating the grid. Ground fixtures and props use the simulation hash for vertical contact. Their water candidates use conservative boxes and include possible moorings and bridge hardware.
+The renderer marks supported wet edges with curbs. At unsupported road ends it shows flooded pavement, using the movement query at cell centers to preserve other crossings. Authored breakable spans keep their own simulation and flood stamps. Ice permits travel without changing construction suitability.
 
-Read both fields from validateTown. Existing layout errors stay in issues. New road and authored parcel contacts are in footprintIssues so legacy admission checks remain usable during review. The destination tool reports both and exits nonzero for findings. A listed edge is a sample of contact, not a count of wet square units. Several edges may share a cell. Construction remains restricted on ice.
+Rectangles use strict intersection. Simple polygons use signed area after clipping to candidate cells, including concave parcels without holes. Test final building bounds, the clipped private pavement and authored shoulders separately. A driveway has no private shoulder mesh. A missing private mesh falls back to the conservative round-capped ribbon. Reconstruct lost survey water for inspection on a copy. Authored setbacks can shrink along dry building edges without moving the occupant. Record remaining parcel margins. Ground fixtures use conservative contact boxes, with registered bridge piers identified separately.
+
+Read diagnosticStatus on validateTown for pass, review or fail. The legacy ok field only covers generation admission. The offline harness also checks refits, spawns, wet solids and approaches. Exit 1 means a failed acceptance check. Exit 2 in access mode means evidence needs review. A pass only covers the checks performed.
 
 ## What the driver can do
 
@@ -21,48 +23,70 @@ Read both fields from validateTown. Existing layout errors stay in issues. New r
 | Ground | Center, front and rear pin offsets are 0, +0.92 and -0.552. Rock, forest core and liquid water stop free travel. The simulation can slide or retain an open center when an outer pin is blocked. The scan conservatively checks all three. The triangle height field and contact plane set elevation and pitch. Squared gradient above 1.1 removes uphill motion. |
 | Roads | Traffic lanes and the terrain flood alone cannot certify hull clearance. Ground routes use public ribbons. Interchange acquisition, rails, falling and landing are separate runtime states. The scan does not search upper layers. |
 
-The lazy inspector and offline tool share scanAccess. It samples quarter-unit translations and pivots up to 0.27 radians per sample, backing up when that reduces the turn. It reuses the contact index, terrain pins, scarp, vehicle SAT, circle tests, blade points and vertical cutoff. It retains one heading per lattice site and stops after 18,000 expansions. This can miss alternate turns, diagonal gaps and routes through breakable clutter. There is no search in the gameplay tick. A witness is a sampled geometric approach. Only the regression fixture replays the blade contact through stepWorld. A route can still require inertia management, damage, heat, track wear or recovery from a fall.
+The inspector and offline tool share scanAccess. The broad search uses integer offsets from spawn with a budget of 18,000 expansions. It samples quarter-unit translations and pivots no larger than 0.27 radians. For unresolved required targets it checks up to 64 nearby poses, pivots in both directions through 144 heading bins and samples forward and reverse rays at eighth-unit intervals up to 24 units. Each probe reuses the contact index, terrain pins, scarp, vehicle SAT, circle tests, blade points and vertical cutoff. Optional targets may remain unsampled once the count is met.
+
+Each failed target gets its own nearest recorded rejection, obstacle ID when available and path back to spawn. The first 2,500 rejected broad steps supply candidates. They can miss the true obstruction. Street and property paths share a spawn. The search does not drive an uninterrupted street-to-target sequence. Static checks cannot establish a win. The live panel recomputes after run setup with the active blade width.
 
 ## Orders
 
-- Standard needs landmark settlement at 90% loss and the dollar goal. The scan sums collapse, rooftop and bonus potential once per contacted building. It excludes unverified prop income. Potential does not guarantee payout.
+- Standard needs landmark settlement at 90% loss and the dollar goal. The scan sums breach prices once per distinct contacted cell, excluding bonuses, collapse, salvage and prop income. The approach flag is independent of the cash screen. Low sampled value triggers review. A high value still does not establish that a player collected the money.
 - Clean Sweep and Springfield need all designated properties. The Big One needs its selected property. Local exhibits refit geometry before the corresponding scan. The cow still requires three supports and a settled landing. Grain discovery and the push alternative remain runtime conditions.
 - Wrecking Run needs multiple properties and timed hits. Overtime requires the actual four or six demolitions. Chain Reaction needs one eligible source and a distinct receiving frontage. The job director supplies candidates and counts. Collapse direction, Chicago points, timing and consecutive scores need playtesting.
 - Sandbox free driving has no imposed landmark or cash requirement. A return menu does not require a physical exit. Yard shopping, special study interactions and expeditions are outside the named-destination sweep.
 
 ## Reproduce
 
-Run the following from the checkout. The last command writes video, stills and poses using the isolated Playwright boot hook and FFmpeg.
+Run the following from the checkout. The capture commands write video, stills and poses using the isolated Playwright boot hook and FFmpeg.
 
 ```sh
 npm run build
 node scripts/verify-destination-layouts.mjs --access --jsonl --seasonal >artifacts/access.jsonl
+npm test -- src/debug/driving.test.ts
+node scripts/perf/access-drives.mjs
 node scripts/perf/access-scenes.mjs
 ```
 
 Pass destination IDs after the flags for a subset. For parallel runs set ACCESS_SHARDS and zero-based ACCESS_INDEX. Each worker selects alternate profiles independently. Add debug=1&geo=access to the game query. Green marks sampled poses, amber unknown space, purple solids, navy vehicle parts, coral rejected steps, gold targets and cyan successful approaches. Red paths lead to a nearby failed step. The nearest obstacle is a lead for inspection. Save survey details for replay. For a specialty use the development lab with lab=1 and contract=big or the chosen order.
 
+## Driving evidence
+
+The five recorded 60 Hz control sequences in src/debug/driving.json begin at the generated spawn. Each integration with stepDozer and stepWorld must reduce HP on the named order target. The production browser replay independently feeds the same controls to the isolated Sandbox game with the order selected. It checks the target HP and the Brinkley retry panel. The four-second videos accelerate the drives. Separate scene clips use local starting poses. The blocked spawn is a deliberately moved prop in a disposable town.
+
+| Site | Order | Target | Blade | Browser HP loss |
+| --- | --- | --- | ---: | ---: |
+| Brinkley | Sweep | Lot 10 Colonial | 1 | 1.24 |
+| Longview | Sweep | Lot 10 Walk-Up | 1 | 5.57 |
+| Chamberlain | Sweep | Lot 8 Colonial | 1 | 4.36 |
+| St. Stephen | Big | Lot 17 Boarding House | 1 | 8.42 |
+| Pittsburgh | Big | Gulf Tower | 1.4 | 2.69 |
+
+Pittsburgh used winter precipitation. The others used clear summer weather. None of these regressions substitutes for completing a timed contract.
+
 ## Phase 2C
 
-Start by distinguishing shared public junction caps from private pavement beyond the supporting ribbon. Clip approaches at real public boundaries and recheck support on the original survey. Review authored pin and shore conflicts with plan owners. For unresolved searches retain multiple headings near bottlenecks and replay candidate controls against disposable copies, including actual prop damage, deck transitions and objective triggers. Retry frontage, setback or orientation locally only after confirming a defect. Keep original drainage and seeds. Recheck all orders after refits and delay hard dispatch rejection until false positives are resolved.
+Inspect the unsupported terminal roads and authored shoreline seams in [the advisory list](access-findings.md). Recheck the actual bases of wet props before moving them. Resolve low cash screens with input-driven demolition, including piles, progressive clearance and settlement. Exercise the special interactions, scoring, consecutive hits, response pressure and deck transitions in full runs. Recheck every offered job on any repaired layout before considering hard dispatch rejection.
 
-## Review run on geography v3
+## Revised sweep on geography v3
 
-Source baseline f5c2f1c, release 1.0.81. Four workers ran the destination harness with clear summer and the stock blade. Each selected its own profile alternates for winter precipitation, autumn fog and spring storms with a 1.4 blade. The first pass conservatively asked for every candidate. A targeted follow-up applied the actual order counts to misses and checked flagged layouts and exhibit refits. All 181 matched replay signatures agreed. The timings below are from the first pass.
+Four shards tested 1,000 summer sites with stock blades and 164 alternates with 1.4x blades. Alternates included 55 winter precipitation, 55 autumn fog and 54 spring storm runs. Each worker picks the first occurrence of each profile in its shard. Reproduce with ACCESS_SHARDS=4 and ACCESS_INDEX from 0 to 3. Five exhibit destinations were retested after correcting instance identity and restricting exhibit membership checks to the exhibit's own job. The results below include those replacements.
 
-| Group | Placed | Sites with footprint findings | Road edge contacts | Wet lots | Standard approaches | Other inconclusive orders | Median scan |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Authored default | 21 | 10 | 163 | 12 | 21 | 0 | 368 ms |
-| Procedural default | 979 | 81 | 97 | 0 | 979 | 4 | 426 ms |
-| Authored alternate | 21 | 10 | 163 | 12 | 21 | 1 | 394 ms |
-| Procedural alternate | 143 | 12 | 16 | 0 | 143 | 0 | 461 ms |
+| Diagnostic | Default | Alternate |
+| --- | ---: | ---: |
+| Generated, clear spawn, escaped and found street | 1,000 | 164 |
+| Standard landmark approach | 1,000 | 164 |
+| Specialty approach counts met | 4,294 | 687 |
+| Independent exhibit refits | 17 | 0 |
+| Diagnostic pass | 838 | 149 |
+| Review | 162 | 15 |
+| Fail | 0 | 0 |
+| Low sampled breach value | 75 | 2 |
+| Sites with footprint findings | 87 | 13 |
+| Sites with public edges lacking two proven approaches | 77 | 3 |
+| Broad search reached budget | 306 | 58 |
+| Median measured scan time | 418 ms | 478 ms |
 
-All 1,000 default sites and 164 alternates generated. No unsupported spawn, wet building rectangle, proven impossible objective or confirmed invisible wall surfaced. The strict harness returned findings at 91 default sites and 22 alternates. The default pass stopped at its search budget on 570 sites even though it found Standard witnesses. The 164 alternate runs comprise 55 winter, 55 autumn and 54 spring cases.
+These categories overlap. None of the five previously missed approaches remains unresolved. No surveyed building conflict, wet buildable envelope, isolated spawn or proven impossible order surfaced. The remaining 13 non-pier wet boxes, 12 parcel margins, 275 shoulder reports and two pavement reports per season set need inspection. The separate 0.02-unit sampling check retained public support for all 239,425 road samples across the original 97 private entrance reports. Sub-sample slivers remain possible.
 
-The 97 procedural contacts are driveway candidates. On 32 early reports a 50 by 50 sample of each reported cell found no point losing support after excluding driveways. These are suspected shared-junction false positives for travel. Miramichi (gn-6075081, seed 30458199) illustrates the mismatch. The rectangular placement margin starts at y 8.1456 while s53 has a 1.075-radius end at x 81.7567. Its cap reaches cell (82, 7), where a public road also provides support. The old network exemption reported nothing. The new report names s53. Authored contacts include shoreline slivers along streets with dry centers. A separate attachment and prop screen on the follow-up subset found candidates in seven default towns including bridge piers. These need individual owner review.
+Eight layout signatures changed from the previous build. Fernie changed in summer and winter. Fermont, Meads, Menomonie, North Port, Thomasville and Ludington changed in summer. Replaying those cases with only the former crossing predicate restored all eight previous signatures. Building counts and dozer starts were stable. North Port gained one prop. The signature covers building placement, props, road geometry, lot boundaries and starts. It excludes setbacks and mutable state.
 
-The remaining Clean Sweep approaches are Brinkley (gn-4103042), Longview (gn-4707814) and Chamberlain (gn-5226824). The Big One missed St. Stephen (gn-6158349) and winter Pittsburgh (gn-5206379). In St. Stephen, seed 2370723978, a local replay facing pi/2 at (59, 24.83859) passed the trash can near the boarding house. The spawn-to-target route remains unresolved. The blocked video is a negative control that moves a vending machine onto the Northwest Territories spawn, not a natural generation defect.
-
-First-pass scans took 451.863 worker seconds for defaults and 79.191 for alternates. Peak sampled worker RSS was 967 MiB including Vite, game code and generation. This does not isolate incremental heap use. Matched d10 seeds 1 through 40 measured 644.7 ms median before and 399.5 ms after with varying host load. Do not infer a speedup. Both recorded 243,741 survey bytes, 25,191 wet cells and zero wet lots or buildings in that sample. Initial production JS rose from 1,874,288 to 1,875,990 bytes under the unchanged 1,880,000 limit. The lazy geography chunk grew from 6.32 to 11.62 kB. No loading screen was added.
-
-See [default destination findings](access-findings.md) for replay IDs and example cells.
+Measured scan time includes the baseline and order assessments. Generation, refit construction and separate refit scans are outside that timer. Peak sampled worker RSS was 982 MiB including generation and Vite. Concurrent tests and captures affect timings. Initial JS moved from 1,875,990 to 1,877,630 bytes. The town chunk is 665,241 bytes. Limits remain 1,880,000 and 665,600 bytes.

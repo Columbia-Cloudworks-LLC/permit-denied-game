@@ -498,6 +498,7 @@ class Game {
     this.renderer.invalidate(this.app.renderer.limits?.maxBatchableTextures);
     this.birds = [];
     this.resetRun(ranch, replay);
+    this.refreshGeography?.();
     this.perf.reset();
     const spawn = cameraFocus(this.dozer.x, this.dozer.y, (this.dozer.elev ?? this.ground(this.dozer.x, this.dozer.y)) + .4, this.renderer.zoom);
     this.renderer.camX = spawn.x;
@@ -613,7 +614,6 @@ class Game {
       : createDozer(this.town.spawnX, this.town.spawnY, this.town.spawnHeading);
     if (this.town.network.grade) this.dozer.elev = this.ground(this.dozer.x, this.dozer.y);
     this.app.renderer.background.color = backdropColor(this.town);
-    this.refreshGeography?.();
     this.particles.reseed(this.rules.seed ^ 0x51f00d);
     this.particles.ownerAt = this.town.debrisOwnerAt;
     this.attachTraffic();

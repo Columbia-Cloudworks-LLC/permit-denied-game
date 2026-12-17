@@ -39,6 +39,8 @@ export interface DistrictIssue {
 export interface DistrictReport {
   /** Phase 2 findings do not change existing dispatch or fixture admission. */
   footprintIssues?: string[];
+  /** Includes advisory evidence, independent of legacy generation admission. */
+  diagnosticStatus?: "pass" | "review" | "fail";
   ok: boolean;
   issues: DistrictIssue[];
 }
@@ -114,7 +116,7 @@ export function validateTown(town: Town): DistrictReport {
   }
 
   pushPileCoverage(town, issues);
-  return { ok: issues.length === 0, issues, footprintIssues: [...footprints] };
+  return { ok: issues.length === 0, issues, diagnosticStatus: issues.length ? "fail" : footprints.size ? "review" : "pass", footprintIssues: [...footprints] };
 }
 
 /** The hand-built classic lot only has to keep its seven buildings, a clear spawn and pile coverage. */
@@ -239,6 +241,7 @@ function terrainIssues(town: Town, issues: DistrictIssue[], footprints: Set<stri
     town.lots,
     town.frozen,
     footprints,
+    town.roadBridges,
   )) {
     issues.push({ code: "terrain-feature", detail });
   }

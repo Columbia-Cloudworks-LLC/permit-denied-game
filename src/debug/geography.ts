@@ -65,23 +65,26 @@ function overlay(c: CanvasRenderingContext2D, t: Town, audit: ReturnType<typeof 
     c.strokeStyle = "#ffda5a";
     c.strokeRect(b.x, b.y, b.w * b.cellSize, b.d * b.cellSize);
     const hit = scan.approaches.get(b);
-    const fail = scan.blocked.find((p) => p.x === report.frontier?.x && p.y === report.frontier.y);
+    const fail = report.frontiers.find(p=>p?.target===b.id);
     c.strokeStyle = hit ? "#00ffff" : "#ff483d";
     c.beginPath();
-    for (const p of pathTo(hit ?? fail?.from)) c.lineTo(p.x, p.y);
+    for (const p of hit ? pathTo(hit) : fail?.path ?? []) c.lineTo(p.x, p.y);
     if (!hit && fail) c.lineTo(fail.x, fail.y);
     c.stroke();
     if (hit) {
       c.fillStyle = "#00ffff";
       disk(hit.x, hit.y, DOZER.radius);
       const d = createDozer(hit.x, hit.y, hit.heading);
+      d.bladeWidthMul = scan.bladeWidthMul;
       d.bladeDown = true;
       for (const p of bladePoints(d)) disk(p.x, p.y, 0.21);
     }
   }
   c.fillStyle = "#ff56d3";
   disk(t.spawnX, t.spawnY, DOZER.radius);
-  for (const p of bladePoints(createDozer(t.spawnX, t.spawnY, t.spawnHeading))) disk(p.x, p.y, 0.21);
+  const start = createDozer(t.spawnX, t.spawnY, t.spawnHeading);
+  start.bladeWidthMul = scan.bladeWidthMul;
+  for (const p of bladePoints(start)) disk(p.x, p.y, 0.21);
 }
 
 function color(layer: Layer, p: Sample, high: number, reached?: number) {
@@ -268,15 +271,17 @@ export function mountGeography(town: () => Town, initial: string, context: () =>
     key.textContent =
       geo || fixed ? layers[layer] + " · spawn pink" : "Open a procedural district to inspect the survey.";
     value.textContent =
-      layer === "access" ? "Initial geometry · sampled poses" : "Terrain only · R retry · N new layout";
+      layer === "access" ? "Live snapshot from spawn · sampled poses" : "Terrain only · R retry · N new layout";
     if (panel.open && (geo || fixed)) {
       const result = draw(canvas, current, layer, context());
       if (result)
         key.textContent +=
           " · " +
-          result.status +
+          result.blade + "x blade / " +
+          (result.required ? result.count + " of " + result.required + " required / completion unverified / " : "free drive / ") +
+          (result.approach && result.contactBreachValue < result.goal ? "cash unresolved" : result.status) +
           " " +
-          (result.spawn ?? (result.missing.join(", ") || "")) +
+          (result.spawn ?? (result.count < result.required ? result.missing.join(", ") : "")) +
           (result.status !== "approached" && result.frontier ? " near " + result.frontier.reason : "");
     }
   }
