@@ -38,7 +38,7 @@
   },
   "campaign": {
     "levels": {
-      "suburb": 0.35,
+      "suburb": 0.035,
       "city-borough": 0.35,
       "city-downtown": 0.35
     },

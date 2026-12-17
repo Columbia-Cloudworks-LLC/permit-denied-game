@@ -168,6 +168,14 @@ export const REGIONAL_FLAVORS: Readonly<Record<RegionFlavorId, RegionalFlavor>> 
  * Like flavor boosts, they only reweight buildings the level already lists.
  */
 export const REGION_BOOSTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  'US-NY': { 'synagogue-moorish': 2, 'synagogue-rowhouse': 2, 'synagogue-storefront': 2 },
+  'US-NJ': { 'synagogue-storefront': 2, 'synagogue-campus': 2 },
+  'US-MA': { 'synagogue-georgian': 2, 'synagogue-classical': 2 },
+  'US-IL': { 'synagogue-classical': 2, 'synagogue-byzantine': 2 },
+  'US-OH': { 'synagogue-moorish': 2, 'synagogue-byzantine': 2 },
+  'US-CA': { 'synagogue-byzantine': 2, 'synagogue-classical': 2 },
+  'CA-ON': { 'synagogue-rowhouse': 2, 'synagogue-byzantine': 2, 'synagogue-storefront': 2 },
+  'CA-QC': { 'synagogue-rowhouse': 2, 'synagogue-classical': 2 },
   // Wisconsin pours more beer than the rest of the Great Lakes Works.
   'US-WI': { 'corner-taproom': 3, 'brick-brewpub': 3 },
 };

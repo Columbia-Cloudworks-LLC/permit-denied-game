@@ -38,7 +38,7 @@
   },
   "campaign": {
     "levels": {
-      "suburb": 1,
+      "suburb": 0.1,
       "township": 1
     },
     "family": "synagogue",
