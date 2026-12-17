@@ -1,5 +1,6 @@
 import '../render/installCityArt';
 import "../render/installStoreys";
+import "../libraries/install";
 import "../render/utilities/install";
 import "../render/farms/install";
 import "../render/installMosques";

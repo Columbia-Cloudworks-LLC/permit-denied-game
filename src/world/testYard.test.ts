@@ -6,6 +6,8 @@ import { createTown } from './town';
 import { ASSET_CATALOG } from './catalog';
 import { churchBuildings } from '../churches/catalog';
 import { ARCHETYPES } from './archetypes';
+import '../libraries/install';
+import { libraryBuildings } from '../libraries/catalog';
 import { BUILDING_SITES } from './buildingSites';
 import { CONTENT_ASSETS } from './contents';
 import { discoverYardAssets, layoutYard, instantiateBay, overlap } from './yardCatalog';
@@ -53,7 +55,7 @@ describe('generated asset test yard', () => {
   it('covers every catalog and archetype, plus both floors of every fixture', () => {
     const t = yard();
     expect(t.yard!.issues).toEqual([]);
-    expect(t.yard!.bays).toHaveLength(ASSET_CATALOG.length - 2 + VEHICLES.length + churchBuildings.length + ARCHETYPES.length + CONTENT_ASSETS.length + BUILDING_SITES.length);
+    expect(t.yard!.bays).toHaveLength(ASSET_CATALOG.length - 2 + VEHICLES.length + churchBuildings.length + libraryBuildings.length + ARCHETYPES.length + CONTENT_ASSETS.length + BUILDING_SITES.length);
     expect(new Set(t.props.map(p => p.assetId))).toEqual(new Set(ASSET_CATALOG.filter(a=>!VEHICLES.some(v=>v.id===a.id)).map(a => a.id)));
     for (const a of [...ARCHETYPES, ...churchBuildings]) expect(t.buildings.some(b => b.archetypeId === a.id)).toBe(true);
     for (const a of CONTENT_ASSETS) {

@@ -1189,7 +1189,7 @@ export class WorldRenderer {
   private pushDeck({ frame, b, live, needsDetails, fadeBox }: BuildingVisit, deck: FlatDeck): void {
     const snow = frame.town.groundCondition === "snow";
     const w = deck.x1 - deck.x0, d = deck.y1 - deck.y0;
-    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : stationRoof(b,deck.floor) ? 2 : civic(b) ? .8 : .4);
+    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : civic(b)?.panel ? 4 : stationRoof(b,deck.floor) ? 2 : civic(b) ? .8 : .4);
     frame.total++;
     const cull = raisedSanctuary(b) && deck.floor === b.floors - 1
       ? sanctuaryBounds(b, deck.z)
@@ -1249,7 +1249,7 @@ export class WorldRenderer {
       right = Math.max(right, v.x); bottom = Math.max(bottom, v.y); top = Math.max(top, v.z);
     }
     const rw = right - rx, rd = bottom - ry;
-    const rz1 = top + (storeys(b) ? (b.floors > 12 ? 9 : 4.4) : utilities?.has(b) ? 3 : farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
+    const rz1 = top + (storeys(b) ? (b.floors > 12 ? 9 : 4.4) : utilities?.has(b) ? 3 : farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (civic(b)?.panel ? 4 : roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
     frame.total++;
     if (live && !this.visibleBox(rx, ry, rw, rd, rz0, rz1)) return;
     const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1);

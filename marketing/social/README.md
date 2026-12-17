@@ -21,6 +21,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 | Governor's estate | [Georgia mansion demolition](estate/mansion.mp4) | [Governor's mansion](estate/mansion-gameplay.mp4) |
 | Response buildings | [Command post demolition](response/command-post.mp4) | [Incident command post](response/command-post-gameplay.mp4) |
 | Civic | [Community hall demolition](civic/community-hall.mp4) | [Portico and roof collapse](civic/community-hall-gameplay.mp4) |
+| Libraries | [Two reading rooms](libraries/reading-room.mp4) | [Gothic and Romanesque collapses](libraries/reading-room-gameplay.mp4) |
 | Residential | [Duplex demolition](residential/duplex.mp4) | [Side-by-side duplex](residential/duplex-gameplay.mp4) |
 | Main Street | [Tenpin teardown](main-street/lanes.mp4) | [Bowling alley](main-street/lanes-gameplay.mp4) |
 | Industrial realism | [Freight breach](industrial/freight.mp4) | [Depot approach](industrial/freight-gameplay.mp4) |
