@@ -258,12 +258,12 @@ function generateRuralLayoutInner(
 
   const buildings: Building[] = [];
   const used = new Map<string, number>();
-  // Adding even a low-weight candidate rerolls an authored plan's seeded streets.
-  // Keep ordinary towns open to all styles. On surveyed maps, use the regional
+  // Adding even a low-weight candidate rerolls seeded streets.
+  // Keep standalone levels open to all styles. Atlas towns use the regional
   // selection or a named frontage, including when a planned building won't fit.
-  const stock = plan ? ARCHETYPES.filter(a =>
+  const stock = plan || growth ? ARCHETYPES.filter(a =>
     a.campaign?.family !== "mosque" || regionalWeight(environment?.regional, a.id) > 1 ||
-    plan.frontages?.some(band => band.types.includes(a.id)),
+    plan?.frontages?.some(band => band.types.includes(a.id)),
   ) : ARCHETYPES;
   const run: RuralPlacement = {
     stock,
