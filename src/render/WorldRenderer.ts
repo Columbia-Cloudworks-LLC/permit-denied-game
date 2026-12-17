@@ -10,8 +10,8 @@ import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
 import { gearPose, stationRoof } from "./responseRoof";
 import { civicCrown } from "./civicRoof";
-import { civic } from "./civicStyle";
-import { civicEntry } from "./civicFacade";
+import { civic, sanctuaryBounds } from "./civicStyle";
+import { civicArt } from "./civicArt";
 import { elevation } from "./homeStyles";
 import { canopyPost } from "./serviceBays";
 import { regionBackdrop } from "./regionBackdrop";
@@ -101,7 +101,7 @@ import { chimneyWorld, drawChimney, drawRoofBay } from "./roofDraw";
 import { deckHasFrontParapet, drawDeckFrontParapet, drawFlatDeck } from "./roofFinish";
 import { AmbientActivity, type ActivityHost } from "./ambientActivity";
 import { drawRooftopFixture, rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
-import { rooftopCells, rooftopClearance } from "../structure/rooftop";
+import { raisedSanctuary, rooftopCells, rooftopClearance } from "../structure/rooftop";
 import {
   debrisVersion,
   drawBird, drawSpotter,
@@ -775,7 +775,7 @@ export class WorldRenderer {
     const bw = b.w * b.cellSize;
     const bd = b.d * b.cellSize;
     // Rooftop plant stands above the parapet: keep it inside the building's cull box.
-    const z1 = churchArt.has(b.archetypeId) ? 40 : b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : storeys(b) ? (b.floors > 12 ? 9 : 4.4) : farms?.farm(b) ? 8 : b.placeRoof || estate?.style(b) ? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b), mosqueHeadroom(b.archetypeId)));
+    const z1 = churchArt.has(b.archetypeId) ? 40 : b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : raisedSanctuary(b) ? 4.5 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : storeys(b) ? (b.floors > 12 ? 9 : 4.4) : farms?.farm(b) ? 8 : b.placeRoof || estate?.style(b) ? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b), mosqueHeadroom(b.archetypeId)));
     // A toppling statue lies its whole height beyond the plinth; a rolling one travels its reach.
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
@@ -1008,7 +1008,7 @@ export class WorldRenderer {
     const suite = storeys(b);
     if ((suite && !suite.retain) || utilities?.has(b) || farms?.farm(b)) return;
     const style = estate?.style(b);
-    const porch = frame.view.walls && (style || needsDetails) && (style ? estate!.entry(b, frame.view.maxFloor, style) : civicEntry(b, frame.view.maxFloor));
+    const porch = frame.view.walls && (style || needsDetails) && (style ? estate!.entry(b, frame.view.maxFloor, style) : civicArt?.civicEntry(b, frame.view.maxFloor));
     if (porch && (!live || this.cullBoxVisible(porch))) {
       const alpha = fadeBox("portico",porch.x,porch.y,porch.w,porch.d,0,porch.z1);
       frame.visible++;
@@ -1191,15 +1191,17 @@ export class WorldRenderer {
     const w = deck.x1 - deck.x0, d = deck.y1 - deck.y0;
     const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : stationRoof(b,deck.floor) ? 2 : civic(b) ? .8 : .4);
     frame.total++;
-    if (live && !this.visibleBox(deck.x0, deck.y0, w, d, deck.z - .2, top)) return;
+    const cull = raisedSanctuary(b) && deck.floor === b.floors - 1
+      ? sanctuaryBounds(b, deck.z)
+      : { x: deck.x0, y: deck.y0, w, d, z0: deck.z - .2, z1: top };
+    if (live && !this.cullBoxVisible(cull)) return;
     // A long deck's screen bounds span far more than the deck, so test only the part nearest the dozer.
     const reach = 1.4;
     const shift = Math.max(0, deck.z - (frame.dozer.elev ?? 0) - .6) * ISO_Z / (2 * ISO_H);
     const nx = Math.max(deck.x0, Math.min(deck.x1, frame.dozer.x + shift));
     const ny = Math.max(deck.y0, Math.min(deck.y1, frame.dozer.y + shift));
     const fx = Math.max(deck.x0, nx - reach), fy = Math.max(deck.y0, ny - reach);
-    const alpha = fadeBox(`deck:${deck.floor}:${deck.gx0}:${deck.gy0}`, fx, fy, Math.min(deck.x1, nx + reach) - fx, Math.min(deck.y1, ny + reach) - fy, deck.z - .2, top);
-    const cull = { x: deck.x0, y: deck.y0, w, d, z0: deck.z - .2, z1: top };
+    const alpha = fadeBox(`deck:${deck.floor}:${deck.gx0}:${deck.gy0}`, fx, fy, Math.min(deck.x1, nx + reach) - fx, Math.min(deck.y1, ny + reach) - fy, cull.z0, cull.z1);
     const key = `building:${b.id}:deck:${deck.floor}:${deck.gx0}:${deck.gy0}`;
     const options = { alpha, detail: needsDetails, snow, gear: frame.view.gear };
     frame.visible++;

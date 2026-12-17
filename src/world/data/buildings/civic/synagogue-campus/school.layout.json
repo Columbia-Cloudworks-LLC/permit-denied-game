@@ -1,0 +1,38 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "room",
+      "kind": "living",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "tile",
+      "contents": [
+        {
+          "id": "class",
+          "kind": "school-desks",
+          "x": 0.15,
+          "y": 0.21,
+          "w": 0.7,
+          "d": 0.66,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "teacher",
+          "kind": "office-desk",
+          "x": 0.35,
+          "y": 0.04,
+          "w": 0.3,
+          "d": 0.12,
+          "h": 0.8,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

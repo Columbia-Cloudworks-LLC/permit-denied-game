@@ -75,10 +75,16 @@ function foodTagged(building: Building): boolean {
   return building.fixtures.some(f => FOOD_FIXTURES.has(f.kind));
 }
 
+export function raisedSanctuary(b: Building): boolean {
+  return /^synagogue-(campus|modern|moorish|classical|byzantine)$/.test(b.archetypeId);
+}
+
 /** Which equipment family an occupancy puts on its roof; null leaves the roof bare. */
 export function rooftopKit(building: Building): RooftopKit | null {
   if (building.canopy || building.openDecks || building.elevatedTank || building.monument) return null;
   const id = building.archetypeId;
+  // Keep the sanctuary roof and tower caps clear of mechanical equipment.
+  if (raisedSanctuary(building)) return null;
   if (id.startsWith("mosque-") && id !== "mosque-storefront") return null;
   const listed = KIT_BY_ID[id] ?? (id.startsWith("office-") ? "office" : undefined);
   if (listed) return listed;

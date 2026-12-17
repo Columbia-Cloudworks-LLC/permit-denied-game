@@ -4,7 +4,7 @@ import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
 import { estate } from "./estate/registry";
 import { civic } from "./civicStyle";
-import { civicWall } from "./civicFacade";
+import { civicArt } from "./civicArt";
 import { drawHomeWall } from "./homeWalls";
 import { elevation } from "./homeStyles";
 import { dockColor, dockPiers } from "./industrial";
@@ -62,7 +62,7 @@ function paintWall(g: Graphics, b: Building, span: WallSpan, alpha: number, deta
   const color = wallTone(b, mat, span.dir, span.visual !== "intact");
   if (span.dir === "south") drawSouthWall(g, b, span, mat, color, alpha, detail);
   else drawEastWall(g, b, span, mat, color, alpha, detail);
-  if (detail && !civicWall(g,b,span,alpha) && !drawHomeWall(g,b,span,alpha)) drawSpanTrim(g, b, span, mat, alpha);
+  if (detail && !civicArt?.civicWall(g,b,span,alpha) && !drawHomeWall(g,b,span,alpha)) drawSpanTrim(g, b, span, mat, alpha);
   if (span.floor === 0 || span.floor === b.floors - 1) {
     const south = span.dir === "south", cs = b.cellSize;
     const x = b.x + (span.gx0 + +!south) * cs, y = b.y + (span.gy0 + +south) * cs;
@@ -127,7 +127,7 @@ function drawSouthWall(g: Graphics, b: Building, span: WallSpan, mat: Cell["mate
   if (span.visual === "broken-edge") {
     drawThickBrokenWall(g, b, "south", x0, y1, w, z0, mat, alpha);
   }
-  if (!detail || span.visual !== "intact" || (!elevation(b) && !civic(b))) drawSouthFacadeDecor(g, b, span, alpha, detail);
+  if (!detail || span.visual !== "intact" || (!elevation(b) && !(civicArt && civic(b)))) drawSouthFacadeDecor(g, b, span, alpha, detail);
 }
 
 /** Stable 0..1 jitter for a crack vertex, so cached facades redraw the same fracture. */
@@ -176,7 +176,7 @@ function drawEastWall(g: Graphics, b: Building, span: WallSpan, mat: Cell["mater
   if (span.visual === "broken-edge") {
     drawThickBrokenWall(g, b, "east", x1, y0, d, z0, mat, alpha);
   }
-  if (!detail || span.visual !== "intact" || (!elevation(b) && !civic(b))) drawEastWindows(g, b, span, alpha, z0, z1);
+  if (!detail || span.visual !== "intact" || (!elevation(b) && !(civicArt && civic(b)))) drawEastWindows(g, b, span, alpha, z0, z1);
 }
 
 function drawGlassWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number): void {

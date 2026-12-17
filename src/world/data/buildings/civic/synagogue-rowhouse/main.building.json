@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "id": "synagogue-rowhouse",
+  "label": "ROWHOUSE SHUL",
+  "w": 5,
+  "d": 9,
+  "floors": 3,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "wallColor": 8406840,
+  "fasciaColor": 4409683,
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "synagogue"
+    ],
+    "form": [
+      "rowhouse"
+    ],
+    "style": [
+      "civic",
+      "rowhouse"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "city-borough": 0.35,
+      "city-downtown": 0.35
+    },
+    "family": "synagogue",
+    "maxRepeats": 1,
+    "urbanBands": [
+      "borough-mixed",
+      "downtown-transition",
+      "downtown-core"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "sanctuary",
+      "role": "sanctuary",
+      "x": 0,
+      "y": 0,
+      "w": 5,
+      "d": 9,
+      "floor": 0,
+      "floors": 3,
+      "layout": "sanctuary.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ]
+}
