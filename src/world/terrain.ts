@@ -2,7 +2,7 @@ import type { GroundPatch, Lot, LotIdentity } from "../structure/types";
 import { pointBounds, pointInPoly } from "../game/math";
 import type { BiomeProfile } from "./biomes";
 import { aridLandscape, climateForBiome, type ClimateEnvelope } from "./climate";
-import { pointOnRoad, polylineLength, samplePolyline, type RoadNetwork, type RoadSegment } from "./roads";
+import { roadSurfaceAt, pointOnRoad, polylineLength, samplePolyline, type RoadNetwork, type RoadSegment } from "./roads";
 
 import { terrainNormal } from "./elevation";
 import { GEOGRAPHY_VERSION, survey, type Geography } from "./geography";
@@ -336,7 +336,7 @@ export function traversalAt(grid: SurfaceGrid, x: number, y: number): "open" | "
   const id = surfaceIdAt(grid, x, y);
   if (id === SURFACE_ID.water) {
     const roads = grid.geography?.roads;
-    return roads && pointOnRoad(roads, x, y, 0) ? "open" : "water";
+    return roads && roadSurfaceAt(roads, x, y, 0, true).on ? "open" : "water";
   }
   if (id === SURFACE_ID["forest-core"]) return "forest-core";
   if (id === SURFACE_ID.rock) return "rock";

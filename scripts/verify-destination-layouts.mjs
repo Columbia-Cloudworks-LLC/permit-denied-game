@@ -1,4 +1,5 @@
 // Offline single-worker acceptance test. No arguments = full catalog, summer.
+// --access adds initial hull, street and blade witnesses. Use --jsonl to retain frontier poses.
 // --seasonal adds one alternate season for authored and regression sites and
 // a representative of every other profile. --jsonl emits one record per run.
 import { createHash } from 'node:crypto';
@@ -6,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'vite';
 
 const args = new Set(process.argv.slice(2));
+const access = args.delete("--access");
 const json = args.delete('--jsonl');
 const seasonal = args.delete('--seasonal');
 const regressions = new Set([
@@ -13,7 +15,7 @@ const regressions = new Set([
   'gn-5301442', 'gn-5495380', 'gn-5513795', 'gn-4554800', 'gn-4672145', 'gn-5296013',
   'gn-5300182', 'gn-5497914', 'gn-5550561', 'gn-4556050', 'gn-4542557', 'gn-5526337', 'gn-5529514',
 ]);
-const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, logLevel: 'error' });
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, logLevel: 'error' });
 const load = name => vite.ssrLoadModule('/src/' + name + '.ts');
 
 // Geometry only. This signature excludes transient IDs, weather and mutable renderer state.
@@ -29,6 +31,8 @@ function signature(town) {
 }
 
 try {
+  const audit = access && await load("debug/access");
+  const { GEOGRAPHY_VERSION } = await load("world/geography");
   const { ArcadeRun } = await load('game/arcade');
   const { installExhibit } = await load('world/exhibit');
   const { createTown } = await load('world/town');
@@ -83,10 +87,25 @@ try {
       const town = createTown({ seed: rules.seed, district: rules.district, campaign: county.level, regional,
         season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId), climate: climateById(rules.climateId) });
       const generationMs = Math.round(performance.now() - start);
-      const problems = validateTown(town).issues;
+      Object.assign(result, { generationMs, authored: !!site.planId, version: GEOGRAPHY_VERSION,
+        pose: [town.spawnX,town.spawnY,town.spawnHeading], query: search });
+      const { issues: problems, footprintIssues = [] } = validateTown(town);
+      for (const detail of footprintIssues) result.issues.push({ code: 'terrain-feature', detail });
       result.issues.push(...problems);
       const objective = town.buildings.find(b => b.campaignLandmark);
       if (!objective || !objective.cells.length || objective.archetypeId !== county.level.landmark.buildingId) throw Error('Wrong or missing objective');
+      let scan;
+      if (audit) {
+        const begin = performance.now();
+        result.blade = season === "summer" ? 1 : 1.4;
+        scan = audit.scanAccess(town, result.blade);
+        result.wetSolids = scan.wetSolids;
+        result.access = audit.assess(scan, [objective], county.level.dollarTarget);
+        result.validationMs = Math.round(performance.now()-begin);
+        result.rss = process.memoryUsage().rss;
+        result.orders = {};
+        if (scan.spawn) result.issues.push({ code: 'spawn-contact', detail: scan.spawn });
+      }
       const cash = availableTownValue(town);
       if (!(cash >= county.level.dollarTarget)) throw Error('Unreachable cash target');
       const { minX, minY, maxX, maxY, spawnX, spawnY, network } = town;
@@ -121,9 +140,16 @@ try {
       installExhibit(town, site.id, brief.recommended);
       const run = town.exhibit ? new ArcadeRun(town, brief.recommended, site.id) : brief;
       if (town.exhibit && !town.exhibit.targets.every(b => run.targets.includes(b))) throw Error('Refit target missing');
+      if (audit && town.exhibit) {
+        scan = audit.scanAccess(town, result.blade);
+        const refit = validateTown(town);
+        result.refit = { wetSolids: scan.wetSolids, footprints: refit.footprintIssues,
+          terrain: refit.issues.filter(issue => issue.code === 'terrain-feature') };
+      }
       for (const job of brief.available) {
         if (job === 'standard') continue;
         run.select(job);
+        if (audit) result.orders[job] = audit.assess(scan, run.targets, 0, run.approachCount);
         if (run.job !== job || run.ready || !run.target || !run.objective || !run.status ||
             !run.targets.every(b => town.buildings.includes(b) && !b.commandHq && b.cells.some(c => !c.floor && c.state === 'intact'))) {
           throw Error('Invalid order: ' + job);
@@ -135,6 +161,10 @@ try {
     } catch (error) {
       result.issues.push({ code: 'acceptance', detail: String(error) });
     }
+    if (result.access && !json) {
+      console.error(site.id, season, result.access.status, Object.entries(result.orders)
+        .filter(([, order]) => order.status !== 'approached').map(([job]) => job));
+    }
     if (result.issues.length) {
       failed++;
       console.error(site.id, site.name, season, JSON.stringify(result.issues));
@@ -142,7 +172,12 @@ try {
     if (json) console.log(JSON.stringify(result));
   }
 
-  for (const site of DESTINATIONS) {
+  const shards = Number(process.env.ACCESS_SHARDS ?? 1);
+  const shard = Number(process.env.ACCESS_INDEX ?? 0);
+  if (!Number.isInteger(shards) || !Number.isInteger(shard) || shard < 0 || shard >= shards)
+    throw Error('Invalid destination shard');
+  for (const [index, site] of DESTINATIONS.entries()) {
+    if (index % shards !== shard) continue;
     if (args.size && !args.has(site.id)) continue;
     check(site, 'summer', 'clear');
     const profile = profileFor(site).id;
@@ -154,7 +189,7 @@ try {
     if (++checked % 25 === 0) console.error({ checked, alternates, failed });
   }
   console.error({ checked, alternates, failed });
-  if (failed || checked !== (args.size || DESTINATIONS.length)) process.exitCode = 1;
+  if (failed || (shards === 1 && checked !== (args.size || DESTINATIONS.length))) process.exitCode = 1;
 } finally {
   await vite.close();
 }

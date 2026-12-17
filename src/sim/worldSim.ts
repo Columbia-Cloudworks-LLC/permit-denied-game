@@ -71,7 +71,7 @@ export interface SimFrame {
   metrics: SimMetrics;
 }
 
-interface SolidRef {
+export interface SolidRef {
   order: number;
   kind: "cell" | "prop" | "fixture";
   building?: Building;
@@ -237,9 +237,9 @@ export function stepWorld(
   if (relief) {
     // Slide along an uncut scarp. Reverse motion and the graded roads stay available.
     const x = dozer.motionStartX ?? dozer.x, y = dozer.motionStartY ?? dozer.y;
-    const { dx, dy } = gradient(relief, x, y, .55);
-    const square = dx * dx + dy * dy;
-    if (!dozer.deckId && !dozer.fall && square > 1.1) {
+    const slope = scarp(relief, x, y);
+    if (!dozer.deckId && !dozer.fall && slope) {
+      const { dx, dy, square } = slope;
       const gain = ((dozer.x - x) * dx + (dozer.y - y) * dy) / square;
       if (gain > 0) {
         dozer.x -= dx * gain;
@@ -347,12 +347,17 @@ function stepYardBreaks(town: Town, particles: ParticlePool, dt: number): void {
 }
 
 /** Blade point contact with every solid it sits inside. */
+export function bladeTouches(ref: SolidRef, pt: { x: number; y: number }) {
+  if (pt.x < ref.x || pt.y < ref.y || pt.x > ref.x + ref.w || pt.y > ref.y + ref.d) return false;
+  const radius = ref.prop ? roundRadius(ref.prop) : 0;
+  if (radius && Math.hypot(pt.x - ref.x - ref.w / 2, pt.y - ref.y - ref.d / 2) > radius) return false;
+  return true;
+}
+
 function bladePointContacts({ hash, nearby }: WorldCollision, c: DozerContact, pt: { x: number; y: number }, cash: number): number {
   hash.query(pt.x - 0.2, pt.y - 0.2, 0.4, 0.4, nearby);
   for (const ref of nearby) {
-    if (pt.x < ref.x || pt.y < ref.y || pt.x > ref.x + ref.w || pt.y > ref.y + ref.d) continue;
-    const radius = ref.prop ? roundRadius(ref.prop) : 0;
-    if (radius && Math.hypot(pt.x - ref.x - ref.w / 2, pt.y - ref.y - ref.d / 2) > radius) continue;
+    if (!bladeTouches(ref, pt)) continue;
     cash += bladeContact(c, ref);
   }
   return cash;
@@ -472,7 +477,7 @@ function landOnSolids(c: DozerContact, nearby: SolidRef[], speed: number): numbe
 }
 
 /** The blade cannot grind a wall a storey above the tracks, even at adjacent x/y. */
-function beyondReach(d: Dozer, ref: SolidRef) {
+export function beyondReach(d: Dozer, ref: SolidRef) {
   const base = ref.building?.elev ?? ref.prop?.elev;
   return d.elev !== undefined && base !== undefined && Math.abs(d.elev - base) > 1.15;
 }
@@ -662,13 +667,29 @@ function payCollapseBonuses(town: Town, events: WorldEvent[], cash: number): num
   return cash;
 }
 
-/** Keep the dozer out of water and forest cores, leave seasonal tracks, and flatten crops. */
-function dozerOnTerrain(town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEvent[], dt: number, cash: number): number {
-  const pins = [
+export function terrainPins(dozer: Pick<Dozer, "x" | "y" | "heading">) {
+  return [
     { x: dozer.x, y: dozer.y },
     { x: dozer.x + Math.cos(dozer.heading) * DOZER.radius, y: dozer.y + Math.sin(dozer.heading) * DOZER.radius },
     { x: dozer.x - Math.cos(dozer.heading) * DOZER.radius * 0.6, y: dozer.y - Math.sin(dozer.heading) * DOZER.radius * 0.6 },
   ];
+}
+
+/** Borrow the current contact index for a synchronous read-only scan. */
+export function contactIndex(town: Town) {
+  const { hash, byBuilding, props } = syncCollision(town).world;
+  return { hash, solids: [...byBuilding.flat(), ...props].filter(r => !r.prop?.broken) };
+}
+
+export function scarp(f: NonNullable<Town["network"]["grade"]>, x: number, y: number) {
+  const { dx, dy } = gradient(f, x, y, .55);
+  const square = dx * dx + dy * dy;
+  return square > 1.1 ? { dx, dy, square } : undefined;
+}
+
+/** Keep the dozer out of water and forest cores, leave seasonal tracks, and flatten crops. */
+function dozerOnTerrain(town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEvent[], dt: number, cash: number): number {
+  const pins = terrainPins(dozer);
   if (pins.some((pin) => movementBlocked(terrainTraversalAt(town.features, pin.x, pin.y, town.surface), town.frozen))) {
     const startX = dozer.motionStartX ?? dozer.x;
     const startY = dozer.motionStartY ?? dozer.y;

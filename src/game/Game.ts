@@ -341,7 +341,9 @@ class Game {
     this.attachDebugBridge();
     if (params.get("debug") === "1" && params.has("geo")) {
       const { mountGeography } = await import("../debug/geography");
-      this.refreshGeography = mountGeography(() => this.town, params.get("geo")!);
+      this.refreshGeography = mountGeography(() => this.town, params.get("geo")!, () => ({
+        run: this.arcade, blade: this.dozer.bladeWidthMul, standard: this.rules.kind !== "sandbox",
+      }));
     }
     if (import.meta.env.DEV && params.get('lab') === 'villa' && this.rules.home) {
       const { mountVillaLab } = await import('../debug/villaLab');

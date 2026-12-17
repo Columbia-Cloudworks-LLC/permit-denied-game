@@ -195,3 +195,7 @@ npx vitest run src/world/geography.test.ts src/world/geographyReview.test.ts src
 ```
 
 The first script writes PNGs and sample JSON. The second writes the 40-seed data. The panel smoke verifies all eight layers, retry and new-seed controls, HUD placement, a saved survey and the live dozer crossing. The county check writes a row per launch to `counties.json` and fails on incomplete coverage or violations. The scene script captures matched cameras, both northern seasons, an Alabama bank approach and a HUD screenshot. The complete district sweep writes `128-towns.json` and fails on invalid or incomplete placement. Full-size comparisons are review artifacts outside Git. The repository includes [the crossing gameplay](../marketing/social/geography/crossing-gameplay.mp4).
+
+## Phase 2 diagnostics
+
+See [Building and driving on the survey](vehicle-access.md) for final footprints, crossing support, the dozer scan and replay instructions. The access panel now samples vehicle poses.

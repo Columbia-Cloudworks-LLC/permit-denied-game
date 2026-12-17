@@ -16,7 +16,9 @@ import {
   fieldWorldBox,
   isPrimaryField,
 } from "./fields";
-import { derivedRoadBoxes, pointOnRoad, type RoadNetwork } from "./roads";
+import { bedHeight, WATER_LEVEL } from "./geography";
+import { firstCell, wetEdge } from "./footprint";
+import { crossingKind, derivedRoadBoxes, pointOnRoad, type RoadNetwork } from "./roads";
 import { intersectsWater, neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
 import { aridLandscape, climateForBiome, type Bedrock, type ClimateEnvelope } from "./climate";
 import { aridLandUse, islandOrchardTree, landformIssues, mesaTierAt, placeLandforms, plantOrchard } from "./landforms";
@@ -924,6 +926,7 @@ export function validateFeatureLayout(
   grid: SurfaceGrid,
   lots: readonly Lot[] = [],
   frozen = false,
+  diagnostics?: Set<string>,
 ): string[] {
   const issues: string[] = [];
   if (movementBlocked(terrainTraversalAt(features, spawnX, spawnY, grid), frozen)) issues.push("spawn blocked by terrain");
@@ -931,6 +934,36 @@ export function validateFeatureLayout(
   const report = new Set<string>();
   for (let iy = 0; iy < grid.rows; iy++) {
     for (let ix = 0; ix < grid.cols; ix++) surfaceCellOverlaps(grid, ix, iy, network, buildings, lots, report);
+  }
+  // Legacy admission checks stay separate from the new diagnostic findings.
+  // A direct call returns both unless the caller collects diagnostics separately.
+  const findings = diagnostics ?? report;
+  const water = SURFACE_ID.water;
+  if (grid.geography) {
+    const f = grid.geography.relief;
+    let original: Uint8Array | undefined;
+    for (let i = 0; i < grid.surface.length; i++) {
+      if (grid.surface[i] === water || bedHeight(f, i) >= WATER_LEVEL) continue;
+      original ??= grid.surface.slice();
+      original[i] = water;
+      findings.add(`survey water lost at ${grid.ox+i%grid.cols},${grid.oy+Math.floor(i/grid.cols)}`);
+    }
+    if (original) grid = { ...grid, surface: original };
+  }
+  for (const b of buildings) {
+    const hit = firstCell(grid, buildingBox(b, 0), water);
+    if (hit) report.add(`water overlaps ${b.name} at ${hit.x},${hit.y}`);
+  }
+  for (const lot of lots) {
+    const hit = firstCell(grid, lot.boundary?.length >= 3 ? lot.boundary : lot, water);
+    if (hit) (grid.geography ? report : findings).add(`water overlaps lot ${lot.id} at ${hit.x},${hit.y}`);
+  }
+  const registered = new Set(grid.geography?.roads?.segments);
+  for (const s of network.segments) for (let i = 0; i + 1 < s.points.length; i++) {
+    const support = crossingKind(s, i);
+    if (support === "deck" || (support === "temporary" && registered.has(s))) continue;
+    const hit = wetEdge(grid, s.points[i]!, s.points[i+1]!, s.width/2+s.shoulder, water);
+    if (hit) findings.add(`water overlaps a road ${s.id} (${s.roadClass}) at ${hit.x},${hit.y}`);
   }
   issues.push(...report);
   issues.push(...landformIssues(features, grid, lots, spawnX, spawnY, roadSpawnX, roadSpawnY));
@@ -940,26 +973,24 @@ export function validateFeatureLayout(
 const pointInBox = (x: number, y: number, box: Box): boolean => x >= box.x && y >= box.y && x <= box.x + box.w && y <= box.y + box.d;
 
 const OVERLAP_LABELS: Readonly<Record<number, string>> = {
-  [SURFACE_ID.water]: "water",
   [SURFACE_ID["forest-core"]]: "forest-core",
   [SURFACE_ID["forest-floor"]]: "forest-floor",
   [SURFACE_ID.rock]: "rock",
   [SURFACE_ID.talus]: "talus",
 };
 
-/** Water, forest and rock cells may not sit on roads or buildings, and forest and rock may not sit on lots; each message once. */
+/** Forest and rock cells may not sit on roads or buildings, and forest and rock may not sit on lots; each message once. */
 function surfaceCellOverlaps(grid: SurfaceGrid, ix: number, iy: number, network: RoadNetwork, buildings: readonly Building[], lots: readonly Lot[], report: Set<string>): void {
   const id = grid.surface[iy * grid.cols + ix]!;
   const label = OVERLAP_LABELS[id];
   if (!label) return;
   const x = grid.ox + (ix + 0.5) * grid.cell;
   const y = grid.oy + (iy + 0.5) * grid.cell;
-  const crossing = id === SURFACE_ID.water && grid.geography?.roads === network;
-  if (!crossing && pointOnRoad(network, x, y)) report.add(`${label} overlaps a road`);
+  if (pointOnRoad(network, x, y)) report.add(`${label} overlaps a road`);
   for (const building of buildings) {
     if (pointInBox(x, y, buildingBox(building, 0))) report.add(`${label} overlaps ${building.name}`);
   }
-  if (id === SURFACE_ID.water && !grid.geography) return;
+
   for (const lot of lots) {
     if (pointInBox(x, y, lot)) report.add(`${label} overlaps lot ${lot.id}`);
   }
