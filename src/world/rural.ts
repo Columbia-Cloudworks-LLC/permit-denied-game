@@ -1367,6 +1367,12 @@ export function spawnPointClear(buildings: readonly Building[], props: readonly 
   return true;
 }
 
+// Borough centers share a band with lower streets. Check the actual lot
+// when substituting for a planned building that did not fit.
+function fitsSkyline(entry: Archetype, lot: Lot): boolean {
+  return entry.floors > 1 || (lot.districtRole !== "borough-center" && lot.districtRole !== "downtown-core");
+}
+
 function assignedPicker(
   stock: readonly Archetype[],
   campaign: CampaignLevelDef,
@@ -1384,7 +1390,7 @@ function assignedPicker(
     }
     if (!campaign.composition) return fallback?.(lot, rng, tried);
     const fallbacks = sameBandCandidates(assigned, campaign, stock, used, ordinaryTarget)
-      .filter(entry => !tried.has(entry.id))
+      .filter(entry => !tried.has(entry.id) && fitsSkyline(entry, lot))
       .sort((a, b) => {
         if (assigned.floors >= 8) {
           const prefer = (entry: Archetype) => entry.floors >= 8 ? 0 : 1;
@@ -1478,7 +1484,7 @@ function campaignPicker(campaign: CampaignLevelDef, used: Map<string, number>, b
     const legal = campaign.composition
       ? legalOrdinaryCandidates(campaign, stock, used, ordinaryTarget)
       : stock.filter(a => campaignEligible(a.campaign, campaign.id, { zone: lot.zone, used: used.get(a.id) ?? 0 }));
-    const pool = legal.filter(a =>
+    const pool = legal.filter(a => fitsSkyline(a, lot) &&
       !tried.has(a.id) &&
       campaignEligible(a.campaign, campaign.id, {
         zone: lot.zone,
