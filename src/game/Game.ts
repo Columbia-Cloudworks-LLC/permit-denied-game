@@ -1,3 +1,4 @@
+import { churchHeadroom } from "../churches/registry";
 import type { Survival } from '../sim/survival';
 import type { Encore, Show } from '../fx/encore';
 import { startsAtTitle } from './session';
@@ -2151,7 +2152,7 @@ class Game {
   /** Frame a bay's asset; a vehicle is framed by its current boxes so a wreck stays in view. */
   private frameYardBay(bay: YardBay, viewW: number): void {
     const asset = bay.asset;
-    const height = Math.max(asset.vehicle?.height ?? 1, ...bayBuildings(bay).map(b => b.floors * 2.35 + .8));
+    const height = Math.max(asset.vehicle?.height ?? 1, ...bayBuildings(bay).map(b => churchHeadroom.get(b.archetypeId)?.() ?? b.floors * 2.35 + .8));
     let x = bay.x + asset.clearance, y = bay.y + asset.clearance, w = asset.w, d = asset.d;
     const bounds = bay.vehicle ? vehicleBoxes(bay.vehicle).map(boxBounds) : [];
     if (bounds.length) {

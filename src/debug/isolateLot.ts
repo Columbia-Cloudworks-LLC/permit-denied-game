@@ -1,3 +1,4 @@
+import { churchHeadroom } from "../churches/registry";
 import { CELL, FLOOR_Z } from '../game/constants';
 import { createTown, type Town } from '../world/town';
 import { bayBuildings, bayProps, bayVehicles, instantiateBay, type YardAsset, type YardBay } from '../world/yardCatalog';
@@ -69,7 +70,7 @@ export function createIsolateLot(asset: YardAsset, variant = 0): IsolateLot {
   town.debrisOwnerAt = () => bay.key;
   town.pile.ownerAt = town.debrisOwnerAt;
   const dozer = createDozer(CATALOG_CAPTURE_DOZER.x, CATALOG_CAPTURE_DOZER.y, CATALOG_CAPTURE_DOZER.heading);
-  const height = Math.max(1, ...town.buildings.map(b => b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : 1.5)), asset.prop?.footprint.h ?? 0);
+  const height = Math.max(1, ...town.buildings.map(b => churchHeadroom.get(b.archetypeId)?.() ?? b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : 1.5)), asset.prop?.footprint.h ?? 0);
   const camera = worldBoundsToScreen(pad - 3, pad - 3, asset.w + 6, asset.d + 6, 0, height);
   return { town, bay, dozer, camera, pad };
 }

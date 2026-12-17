@@ -2,6 +2,7 @@ import '../render/installCityArt';
 import "../render/installStoreys";
 import "../render/utilities/install";
 import "../render/farms/install";
+import "../churches/install";
 import '../render/estate/install';
 import { testVehicleImpact, yardVehicleRoute } from '../world/testYard';
 import { hitVehicle, partPose } from '../vehicle/runtime';
