@@ -899,7 +899,8 @@ describe('career: escrow settlement and the Home Yard', () => {
 });
 
 describe('county contract desk', () => {
-  it('refits on selection, keeps the order on retry and restores the original town on Standard', async () => {
+  // Initial selection, exhibit refit, retry and Standard each build a full 200+ building town.
+  it('refits on selection, keeps the order on retry and restores the original town on Standard', { timeout: 120_000 }, async () => {
     await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 1,
       destinationId: 'gn-4243951', weather: 'clear', effects: 'on', mapSeed: 17 });
     frames(1);

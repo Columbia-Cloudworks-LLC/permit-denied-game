@@ -2665,54 +2665,9 @@ authoritySnapshot: () => {
   }
 
   private async runVehiclePerfHarness() {
-    const { createVehicle, stepDetached } = await import("../vehicle/runtime");
-    const { VEHICLES } = await import("../vehicle/definitions");
-    const { stepVehicleWorld, vehicleStats } = await import("../vehicle/world");
-    const { testVehicleImpact, yardVehicleRoute } = await import("../world/testYard");
+    const { runVehiclePerfHarness } = await import("../debug/vehiclePerfHarness");
     this.mode = "pause";
-    const town = this.town;
-    town.yard = undefined;
-    town.buildings = [];
-    town.props = [];
-    town.vehicles = [];
-    town.roadCar = null;
-    town.ground = [];
-    town.roads = [];
-    town.rubble = [];
-    town.maxX = 160;
-    town.maxY = 160;
-    town.siteRevision++;
-    for (let i = 0; i < 132; i++) {
-      const vehicle = createVehicle(VEHICLES[i % 12]!.id, 10 + (i % 12) * 10, 10 + Math.floor(i / 12) * 12);
-      if (i < 120) {
-        for (let n = 0; n < 5; n++) testVehicleImpact(vehicle, "overhead", 40);
-        stepDetached(vehicle, 0.02, { remaining: 0 }, () => 0);
-        vehicle.sleeping = true;
-      } else yardVehicleRoute(vehicle);
-      town.vehicles.push(vehicle);
-    }
-    const sim: number[] = [];
-    const render: number[] = [];
-    this.renderer.camX = 0;
-    this.renderer.camY = 400;
-    this.renderer.zoom = 0.4;
-    for (let i = 0; i < 180; i++) {
-      let start = performance.now();
-      stepVehicleWorld(town, this.dozer, this.particles, [], 1 / 60);
-      if (i > 30) sim.push(performance.now() - start);
-      start = performance.now();
-      this.renderer.draw(town, this.dozer, this.particles, [], 1 / 60);
-      this.app.render();
-      if (i > 30) render.push(performance.now() - start);
-    }
-    const p95 = (values: number[]) => values.slice().sort((a, b) => a - b)[Math.floor(values.length * 0.95)] ?? 0;
-    return {
-      vehicles: town.vehicles.length,
-      simP95Ms: p95(sim),
-      renderSubmitP95Ms: p95(render),
-      stats: { ...vehicleStats },
-      renderStats: { ...this.renderer.stats },
-    };
+    return runVehiclePerfHarness(this.town, this.dozer, this.particles, this.renderer, this.app);
   }
 }
 
