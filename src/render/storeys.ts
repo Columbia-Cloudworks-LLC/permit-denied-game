@@ -1,3 +1,4 @@
+import { yardGrocers } from "../grocers/registry";
 import { yardLibraries } from "../libraries/registry";
 import { civicArt } from "./civicArt";
 import type { Building } from "../structure/types";
@@ -16,5 +17,6 @@ export function storeys(b: Building) {
 export function approaches(root: Container, t: Town, snow: boolean) {
   civicArt?.synagogueGrounds(root,t,snow);
   for (const art of suites) art.grounds(root, t, snow);
+  yardGrocers.grounds?.(root, t, snow);
   yardLibraries.grounds?.(root, t, snow);
 }

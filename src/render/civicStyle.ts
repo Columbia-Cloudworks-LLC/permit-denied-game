@@ -12,6 +12,7 @@ interface PublicBuilding {
   width: number;
   windows: "arch" | "ribbon" | "pier" | "sash";
   peak?: number;
+  storefront?(p: DetailPen, index: number, floor: number, front: boolean, glass: number): boolean;
   canopy?: boolean;
   recess?: number;
   bay?(p: DetailPen, index: number, floor: number, front: boolean, glass: number): boolean;

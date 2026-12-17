@@ -246,7 +246,7 @@ export function civicDeck(
       (k) => k.floor === deck.floor && (!station || k.state === "mounted"),
     )
     .flatMap(rooftopCells);
-  // Domes and turrets project over adjacent cells. Paint them after the
+  // Domes, cupolas and turrets project over adjacent cells. Paint them after the
   // deck, retaining the supporting cell's transform on detached panels.
   let crown: (() => void) | undefined;
   function module(gx: number, gy: number, z: number) {

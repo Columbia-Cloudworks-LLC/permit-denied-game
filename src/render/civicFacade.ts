@@ -169,6 +169,7 @@ export function civicWall(
     }
     const roll = address(b, 71 + f * 197 + gx * 17 + gy);
     const glass = roll < 0.16 ? 0x917b55 : roll < 0.58 ? 0x476270 : 0x374955;
+    if (style.storefront?.(p, i, f, front, glass)) continue;
     const tower = (id === "city-hall" || id === "clock-hall") && f >= 2;
     if (!f) {
       p.rect(0, 0, 1, 0.29, 0x716758);
@@ -258,6 +259,11 @@ export function civicEntry(b: Building, maxFloor: number) {
         w,
       );
       const color = b.fasciaColor ?? style.trim;
+      if (style.storefront) {
+        p.box(0, 0, 1.91, w, 0.69, 0.65, color);
+        p.label(style.label, 2.01, 0.43, cream, 0.71, 1);
+        return;
+      }
       if (!canopy) {
         for (let j = 0; j < 4; j++) {
           const k = j * 0.055;
