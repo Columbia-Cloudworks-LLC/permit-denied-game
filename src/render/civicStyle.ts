@@ -1,3 +1,4 @@
+import type { DetailPen } from "./facadeDetails";
 import type { Building } from "../structure/types";
 
 export type Station =
@@ -11,11 +12,15 @@ interface PublicBuilding {
   width: number;
   windows: "arch" | "ribbon" | "pier" | "sash";
   peak?: number;
+  canopy?: boolean;
+  recess?: number;
+  bay?(p: DetailPen, index: number, floor: number, front: boolean, glass: number): boolean;
+  panel?(p: DetailPen, b: Building, x: number, y: number, floor: number, snow: boolean): (() => void) | void;
 }
 
 // Portico dimensions use the original front grid, independent of breaches.
 // Keep these explicit. Several regional monuments reuse the civic theme.
-const styles: Record<string, PublicBuilding> = {
+export const civicStyles: Record<string, PublicBuilding> = {
   "county-sheriff-office": {
     masonry: 0xa85b3e,
     trim: 0x355f54,
@@ -185,14 +190,14 @@ const styles: Record<string, PublicBuilding> = {
 };
 
 export function civic(b: Building): PublicBuilding | undefined {
-  return styles[b.archetypeId];
+  return civicStyles[b.archetypeId];
 }
 
 export function civicEntryMounted(b: Building, floor = 0) {
   const style = civic(b);
   if (!style) return false;
   for (let i = style.start; i < style.start + style.width; i++) {
-    const c = b.grid[floor]?.[i]?.[b.d - 1];
+    const c = b.grid[floor]?.[i]?.[b.d - 1 - (style.recess ?? 0)];
     if (
       c?.state !== "intact" ||
       c.sag ||

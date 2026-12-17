@@ -127,7 +127,7 @@ export function civicFixture(
   const id = b.archetypeId,
     trim = civic(b)!.trim,
     kind = f.kind;
-  const library = id === "branch-library",
+  const library = id === "branch-library" || id.startsWith("library-"),
     mail = id === "post-office",
     clinic = id === "neighborhood-clinic";
   const colors = (i: number) =>

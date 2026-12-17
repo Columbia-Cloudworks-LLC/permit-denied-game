@@ -247,6 +247,8 @@ export function rooftopCells(fixture: Pick<RooftopFixture, "gx" | "gy" | "span" 
  * cells clear of skylights, shafts, roof-mounted facade details, bulkhead lids and each other.
  */
 export function generateRooftop(building: Building, seed = rooftopSeed(building), region?: RoofRegion): RooftopFixture[] {
+  // Library panels own their pitched shells, skylights and mechanical equipment.
+  if (building.archetypeId.startsWith("library-")) return [];
   const sites = roofSites(building);
   if (!sites.size) return [];
   const flatByFloor = new Map<number, number>();
