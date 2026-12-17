@@ -16,7 +16,7 @@ import { countyAt, countyEnvironment } from "../src/world/counties";
 import { buildingOccupy } from "../src/world/dressing";
 import { landings } from "../src/world/parcelSpace";
 import { aabbContainedInPoly } from "../src/world/parcels";
-import { regionalPlacement } from "../src/world/regionalCatalog";
+import { placementForRules } from "../src/game/overworld";
 import { REGIONS } from "../src/world/regions";
 import { aabbOverlapsRoad, pointOnRoad } from "../src/world/roads";
 import { traversalAt } from "../src/world/terrain";
@@ -44,7 +44,7 @@ for (const [i, region] of REGIONS.entries()) {
     try {
       town = createTown({ district: "d30", seed, campaign: county.level,
         season: (["spring", "summer", "autumn", "winter"] as const)[(i + index + (pass >= 6 ? pass : 0)) % 4],
-        biome: biomeById(env.biomeId), climate: climateById(env.climateId), regional: regionalPlacement(region, index) });
+        biome: biomeById(env.biomeId), climate: climateById(env.climateId), regional: placementForRules({ regionId: region.id, countyIndex: index }) });
     } catch (err) {
       // Record a pre-composition campaign rejection separately from spatial
       // failures. Do not retry with looser requirements or substitute a seed.

@@ -82,6 +82,9 @@ export interface Town {
   placeDecor?: (town: Town, dozer: { x: number; y: number }, clock: number) => import('../render/cityDecor').DecorPiece[];
   /** Lazy plan's fixed, ground-conforming built landscape. No destructible parts here. */
   placeGround?: (g: import("pixi.js").Graphics, town: Town) => void;
+  /** Total scenery allowance for scaled towns and plans with their own planting. */
+  sceneryLimit?: number;
+  batchOverview?: boolean;
   perimeter?: import('./cityPlan').CityPlan['perimeter'];
   authoredRelief?: boolean;
   pavedWalks?: boolean;
@@ -256,6 +259,7 @@ function createTownLayout(options: TownOptions = {}): Town {
     rubble: [],
     marks: [],
     perimeter,
+    batchOverview: !!perimeter?.batchOverview || !!regional?.growth,
     pile: new PileField(layout.minX - pad, layout.minY - pad, pileW, pileD),
     vehicles: [...placeRailCars(layout.cityDecor?.rails ?? []), ...placeFerries(layout.cityDecor?.ferries ?? [])],
     ...(monorails.length ? { monorails } : {}),

@@ -64,7 +64,7 @@ try {
     if (regional.cityPlan) continue;
     const campaign = countyAt(state, index, site.id).level;
     const { biomeId, climateId } = countyEnvironment(region, index);
-    const seed = site.seed, demand = campaign.generation.buildingCount + 1;
+    const seed = site.seed, demand = regional.growth?.total ?? campaign.generation.buildingCount + 1;
     const row = { state, index, seed, destination: site.id, biome: biomeId, climate: climateId, demand };
     try {
       const start = performance.now();

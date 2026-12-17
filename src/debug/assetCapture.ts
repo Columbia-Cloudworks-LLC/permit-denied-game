@@ -1,3 +1,4 @@
+import '../render/installCityArt';
 import "../render/installStoreys";
 import "../render/utilities/install";
 import "../render/farms/install";

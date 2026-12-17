@@ -10,15 +10,21 @@ import { pavement } from './streetSurface';
 export function regionBackdrop(layer: Container, t: Town, grid: SurfaceGrid, dry: boolean, snow: boolean) {
   const g = layer.addChild(new Graphics());
   const rng = new Rng(t.seed ^ 0x4956);
-  const urban = t.buildings.length > 35 && !t.home;
+  // The extra neighborhoods are inside the playable survey. Beyond it,
+  // carry the regional landscape through with lower buildings near the exits.
+  const expanded = !!t.batchOverview && !t.perimeter;
+  const urban = !expanded && t.buildings.length > 35 && !t.home;
+  const outskirts = expanded && (t.campaignLevel === 'city-borough' || t.campaignLevel === 'city-downtown');
+  const horizon = expanded ? 540 : 260;
   const island = t.biome.id === 'tropical-island';
-  const farm = !urban && t.biome.id === 'agricultural-plain';
+  const farm = !urban && !outskirts && t.biome.id === 'agricultural-plain';
   const land = snow ? 0xd1d4cc : dry ? 0xc49d70 : urban ? 0x888679 : island ? 0x668843 : 0x718047;
   const sea = island ? 0x288e9d : 0x416f81;
   const { ox, oy, cols, rows } = grid;
   const rect = (x: number, y: number, w: number, d: number, color: number, alpha = 1) =>
     drawGroundPoly(g, x, y, w, d, color, alpha, -0.04);
-  rect(ox - 500, oy - 500, cols + 1000, rows + 1000, island ? sea : land);
+  const pad = expanded ? 650 : 500;
+  rect(ox - pad, oy - pad, cols + 2 * pad, rows + 2 * pad, island ? sea : land);
   const buildings: { x: number; y: number; h: number }[] = [];
   for (const vertical of [true, false])
     for (const side of [-1, 1]) {
@@ -46,7 +52,7 @@ export function regionBackdrop(layer: Container, t: Town, grid: SurfaceGrid, dry
           u = first + i;
         const sample = at - side * 0.55;
         const water = surfaceAt(grid, vertical ? sample : u + w / 2, vertical ? u + w / 2 : sample) === 'water';
-        band(u, 0, w, 260, water ? sea : land);
+        band(u, 0, w, horizon, water ? sea : land);
         if (water) {
           for (let k = 0; k < 8; k++) band(u + rng.range(0, w), rng.range(0, 72), 1.8, 0.09, 0xc0e1d8, 0.32);
           continue;
@@ -60,8 +66,9 @@ export function regionBackdrop(layer: Container, t: Town, grid: SurfaceGrid, dry
             b = u + 6;
           const x = vertical ? a : b,
             y = vertical ? b : a;
-          if (urban || (farm && rng.chance(0.15))) {
-            const h = urban ? rng.range(3, j ? 22 : 9) : 3;
+          const roadside = outskirts && exits.some(e => Math.abs(e.u - b) < 52) && rng.chance(.46);
+          if (urban || roadside || (farm && rng.chance(0.15))) {
+            const h = urban ? rng.range(3, j ? 22 : 9) : roadside ? rng.range(2.6, 7) : 3;
             if (urban) {
               band(u + 0.4, v + 0.4, w - 0.8, 17.2, 0xb8b09e);
               band(u + 0.8, v + 1.1, w - 1.6, 15.8, 0x656264);
@@ -92,8 +99,8 @@ export function regionBackdrop(layer: Container, t: Town, grid: SurfaceGrid, dry
         }
       }
       for (const { u, w } of exits) {
-        band(u - w / 2 - 0.35, 0, w + 0.7, 260, 0xaaa495);
-        band(u - w / 2, 0, w, 260, pavement.asphalt);
+        band(u - w / 2 - 0.35, 0, w + 0.7, horizon, 0xaaa495);
+        band(u - w / 2, 0, w, horizon, pavement.asphalt);
         for (let j = 0; j < 90; j += 3) band(u - 0.06, j, 0.12, 1.6, pavement.yellow);
       }
     }

@@ -148,11 +148,14 @@ class Game {
   private readonly renderer = new WorldRenderer();
   private readonly perf = new PerfCollector();
   private hud!: Hud;
+  private lightCounterOnArrival = false;
+  private impactsPrepared = false;
   private hudRoot!: HTMLElement;
   private yardPanel?: YardPanel;
   private yardPanelInit?: Promise<void>;
   private followRoadCamera = true;
   private followZoom = 1.15;
+  private collapseView?: "manual" | { overview: boolean; zoom: number };
   private studies?: typeof import("../world/terrainStudies");
 
   private ground(x: number, y: number): number {
@@ -253,6 +256,7 @@ class Game {
       resolution: Math.min(window.devicePixelRatio || 1, 2),
       preference: "webgl",
     });
+    this.renderer.device = this.app.renderer;
     root.appendChild(this.app.canvas);
     this.app.canvas.tabIndex = 0;
     this.app.canvas.setAttribute('aria-label', 'Demolition site. W and S drive, A and D steer, Space powers the blade, Escape opens the menu.');
@@ -288,6 +292,7 @@ class Game {
     window.addEventListener('pagehide', this.cashOutOnExit);
     this.touch = new TouchControls(hudRoot, {
       change: state => this.input.setTouch(state),
+      toggleOverview: () => this.toggleOverview(),
       release: () => this.input.reset(),
       interact: () => { void this.audio.unlock(); },
       resize: () => this.app.resize(),
@@ -297,15 +302,15 @@ class Game {
     const params = new URLSearchParams(window.location.search);
     this.diagnostics = params.get("diagnostics") === "1";
     this.unranked ||= this.diagnostics;
-    if (this.rules.terrainStudy) {
-      this.studies = await import("../world/terrainStudies");
-      this.app.canvas.addEventListener("wheel", event => {
-        if (!this.town.network.grade || this.mode !== "play" || this.renderer.showNhood) return;
-        event.preventDefault();
-        const ratio = Math.exp(-Math.sign(event.deltaY) * .12);
-        this.followZoom = Math.max(.42, Math.min(3.2, this.followZoom * ratio));
-      }, { passive: false });
-    }
+    if (this.rules.terrainStudy) this.studies = await import("../world/terrainStudies");
+    this.app.canvas.addEventListener("wheel", event => {
+      const largeTown = this.town?.batchOverview;
+      if ((!this.rules.terrainStudy && !largeTown) || !this.town?.network.grade || this.mode !== "play" || this.renderer.showNhood) return;
+      event.preventDefault();
+      if (this.collapseView) this.collapseView = "manual";
+      const ratio = Math.exp(-Math.sign(event.deltaY) * .12);
+      this.followZoom = Math.max(largeTown ? .20 : .42, Math.min(3.2, this.followZoom * ratio));
+    }, { passive: false });
     const graph = params.get("nhood") === "1";
     this.renderer.showNhood = graph;
     this.renderer.debug.graph = graph;
@@ -484,6 +489,7 @@ class Game {
     const followKey = this.followRoadCamera ? this.town.roadCar?.yardOwner : undefined;
     this.releaseControls();
     this.followRoadCamera = true;
+    this.restoreCollapseView();
     this.followZoom = 1.15;
     this.resolveResetSetup(kind, keepSetup);
     this.replayRun = replay;
@@ -572,6 +578,19 @@ class Game {
     if (this.rules.home) this.rules.homeYard ??= this.replayRun
       ? {yardTier:0,countiesCleared:0,lifetimeEarned:0}
       : this.liveHomeOptions();
+    this.placement = level && !this.rules.home ? (study ? this.studies!.terrainPlacement(study) : this.regionalPlacement()) : undefined;
+    // This touches shared simulation counters. Always reset them with createTown immediately afterwards.
+    if (!this.impactsPrepared && this.overworld && (this.placement?.cityPlan?.perimeter?.batchOverview || this.placement?.growth)) {
+      this.impactsPrepared = true;
+      try {
+        const start = performance.now();
+        this.overworld.prepareGalenaImpacts(this.app.renderer);
+        performance.measure("Town impact preparation", { start });
+        this.lightCounterOnArrival = true;
+      } catch (error) {
+        console.warn("Starting town without impact preparation", error);
+      }
+    }
     this.town = this.rules.home && homeBase ? createTown({ seed: this.rules.seed, populate: town => homeBase.populateHomeYard(town, this.homeOptions()) }) : createTown({
       towerTest: this.rules.towerTest,
       district: this.rules.district,
@@ -579,7 +598,7 @@ class Game {
       showcase: !!this.rules.demo,
       testMap: this.rules.testMap,
       topology: this.rules.topology,
-      campaign: level && regionalLevel(level, this.placement = study ? this.studies!.terrainPlacement(study) : this.regionalPlacement()),
+      campaign: level && regionalLevel(level, this.placement),
       season: this.rules.season,
       biome: biomeById(this.rules.biomeId),
       climate: climateById(this.rules.climateId),
@@ -1135,6 +1154,7 @@ class Game {
       if (!flight.active) this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
       return;
     }
+    if (this.touch?.enabled) this.touch.setOverview(!!this.town?.batchOverview, this.renderer.showNhood);
     this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
     const now = performance.now();
     const frameMs = this.perf.markFrameStart(now);
@@ -1146,6 +1166,7 @@ class Game {
     if (this.input.down.size > 0) void this.audio.unlock();
     this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
     const simCpuMs = this.advance(realDt);
+    if (this.town.batchOverview && simCpuMs > 0) this.checkCollapseView();
     this.playthrough.settle(() => this.playthroughDigest());
     const prepStart = performance.now();
     this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
@@ -1184,6 +1205,46 @@ class Game {
     if (this.input.consume("Escape")) this.escape();
   }
 
+  // Confine drawing to the cab's surroundings during town-wide failures.
+  // Never throttle the simulation or override a deliberate camera change.
+  private checkCollapseView(): void {
+    const active = this.lastMetrics.buildingsStepped;
+    if (this.collapseView) {
+      if (active <= 12 || this.mode !== "play") this.restoreCollapseView();
+      return;
+    }
+    if (active < 40 || this.mode !== "play" || (this.followRoadCamera && this.town.roadCar) || this.yardFocus) return;
+    // Initial structural settlement can also step every building.
+    let damaged = 0;
+    for (const b of this.town.buildings) {
+      if (b.cells.some(c => c.hp <= 0) && ++damaged >= 24) break;
+    }
+    if (damaged < 24) return;
+    const zoom = Math.max(2.1, Math.min(3.2, this.app.renderer.width / 760));
+    if (!this.renderer.showNhood && this.followZoom >= zoom) return;
+    this.collapseView = { overview: this.renderer.showNhood, zoom: this.followZoom };
+    this.frameDozer(zoom);
+  }
+
+  private restoreCollapseView(): void {
+    const view = this.collapseView;
+    if (view && view !== "manual") {
+      this.renderer.showNhood = view.overview;
+      this.followZoom = view.zoom;
+    }
+    this.collapseView = undefined;
+  }
+
+  private toggleOverview() {
+    if (this.collapseView && this.collapseView !== "manual") {
+      this.followZoom = this.collapseView.zoom;
+      this.collapseView = "manual";
+    }
+    this.renderer.showNhood = !this.renderer.showNhood;
+    if (this.renderer.showNhood) this.followRoadCamera = false;
+    this.syncDebug();
+  }
+
   /** Restart, new layout, road car, neighborhood overview and perf overlay. */
   private handleRunKeys(): void {
     if (this.consumeKey("r")) {
@@ -1193,7 +1254,7 @@ class Game {
     if (this.consumeKey("n")) this.reset("new");
     if (this.consumeKey("v") && !this.rules.testMap && !this.rules.home) this.spawnRoadVehicle();
     if (this.consumeKey("p") && !this.rules.home) this.spawnPolice();
-    if (this.consumeKey("g")) { this.renderer.showNhood = !this.renderer.showNhood; this.syncDebug(); }
+    if (this.consumeKey("g")) this.toggleOverview();
     if (this.input.consume("`")) {
       this.renderer.debug.perf = !this.renderer.debug.perf;
       this.syncDebug();
@@ -2027,6 +2088,12 @@ class Game {
 
   private paintHud(): void {
     this.hud.render(this.hudState());
+    // Wait for the dashboard to appear. At zero opacity the compositor
+    // skips the blur and brightness filters until the first real payout.
+    if (this.lightCounterOnArrival && (this.renderer.airlift?.hudProgress ?? 1) > .25) {
+      this.lightCounterOnArrival = false;
+      this.hud.lightCashCounter();
+    }
     this.careerStrip?.update(this.careerStripState());
     this.playthroughPanel?.render(this.playthrough.status());
   }
@@ -2599,54 +2666,9 @@ authoritySnapshot: () => {
   }
 
   private async runVehiclePerfHarness() {
-    const { createVehicle, stepDetached } = await import("../vehicle/runtime");
-    const { VEHICLES } = await import("../vehicle/definitions");
-    const { stepVehicleWorld, vehicleStats } = await import("../vehicle/world");
-    const { testVehicleImpact, yardVehicleRoute } = await import("../world/testYard");
+    const { runVehiclePerfHarness } = await import("../debug/vehiclePerfHarness");
     this.mode = "pause";
-    const town = this.town;
-    town.yard = undefined;
-    town.buildings = [];
-    town.props = [];
-    town.vehicles = [];
-    town.roadCar = null;
-    town.ground = [];
-    town.roads = [];
-    town.rubble = [];
-    town.maxX = 160;
-    town.maxY = 160;
-    town.siteRevision++;
-    for (let i = 0; i < 132; i++) {
-      const vehicle = createVehicle(VEHICLES[i % 12]!.id, 10 + (i % 12) * 10, 10 + Math.floor(i / 12) * 12);
-      if (i < 120) {
-        for (let n = 0; n < 5; n++) testVehicleImpact(vehicle, "overhead", 40);
-        stepDetached(vehicle, 0.02, { remaining: 0 }, () => 0);
-        vehicle.sleeping = true;
-      } else yardVehicleRoute(vehicle);
-      town.vehicles.push(vehicle);
-    }
-    const sim: number[] = [];
-    const render: number[] = [];
-    this.renderer.camX = 0;
-    this.renderer.camY = 400;
-    this.renderer.zoom = 0.4;
-    for (let i = 0; i < 180; i++) {
-      let start = performance.now();
-      stepVehicleWorld(town, this.dozer, this.particles, [], 1 / 60);
-      if (i > 30) sim.push(performance.now() - start);
-      start = performance.now();
-      this.renderer.draw(town, this.dozer, this.particles, [], 1 / 60);
-      this.app.render();
-      if (i > 30) render.push(performance.now() - start);
-    }
-    const p95 = (values: number[]) => values.slice().sort((a, b) => a - b)[Math.floor(values.length * 0.95)] ?? 0;
-    return {
-      vehicles: town.vehicles.length,
-      simP95Ms: p95(sim),
-      renderSubmitP95Ms: p95(render),
-      stats: { ...vehicleStats },
-      renderStats: { ...this.renderer.stats },
-    };
+    return runVehiclePerfHarness(this.town, this.dozer, this.particles, this.renderer, this.app);
   }
 }
 

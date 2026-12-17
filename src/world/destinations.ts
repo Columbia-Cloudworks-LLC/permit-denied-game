@@ -51,7 +51,7 @@ export function destinationPlan(site: Pick<Destination, 'primary' | 'id' | 'regi
   return override ?? (site.primary ? cityPlanFor(site.regionId, site.index) : undefined);
 }
 
-const reviewed = new Set<number>([4736260, 4893384]);
+const reviewed = new Set<number>([4736260]);
 
 /** Gazetteer identity survives a rename or plan upgrade. The inaugural place in each
  * district inherits that district's layout and plan. Extra sites can own their own seeds. */

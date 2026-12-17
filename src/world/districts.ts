@@ -58,6 +58,7 @@ export function generateDistrictLayout(
   const climate = environment?.climate ?? climateForBiome(rural.biome);
   return {
     buildings: rural.buildings,
+    sceneryLimit: rural.sceneryLimit,
     props: rural.props,
     spawnX: rural.spawnX,
     spawnY: rural.spawnY,
@@ -171,7 +172,7 @@ function propIssues(town: Town, issues: DistrictIssue[]): void {
   const budget = town.campaignLevel
     ? campaignLevelById(town.campaignLevel).generation.dressingBudget
     : DRESSING.districtMax[town.district];
-  const detail = sceneryBudgetIssue(town, budget);
+  const detail = sceneryBudgetIssue(town, town.sceneryLimit ?? budget);
   if (detail) issues.push({ code: "density", detail });
 }
 
