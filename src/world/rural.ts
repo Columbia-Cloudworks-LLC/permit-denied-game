@@ -196,6 +196,7 @@ type ArchetypePick = (lot: Lot, rng: Rng, tried: ReadonlySet<string>) => Archety
 
 /** Placement state shared by every phase of one rural or campaign layout attempt. */
 interface RuralPlacement {
+  stock: readonly Archetype[];
   campaign: CampaignLevelDef | undefined;
   count: number;
   rng: Rng;
@@ -257,11 +258,19 @@ function generateRuralLayoutInner(
 
   const buildings: Building[] = [];
   const used = new Map<string, number>();
+  // Adding even a low-weight candidate rerolls seeded streets.
+  // Keep standalone levels open to all styles. Atlas towns use the regional
+  // selection or a named frontage, including when a planned building won't fit.
+  const stock = plan || growth ? ARCHETYPES.filter(a =>
+    a.campaign?.family !== "mosque" || regionalWeight(environment?.regional, a.id) > 1 ||
+    plan?.frontages?.some(band => band.types.includes(a.id)),
+  ) : ARCHETYPES;
   const run: RuralPlacement = {
+    stock,
     campaign, count, rng, b, surface,
     issues: [], rejected: [], buildings, kept: [], corridors: [], used,
     publicSegs: () => b.segments.filter((s) => s.roadClass !== "driveway" && s.roadClass !== "ramp"),
-    pick: campaign ? campaignPicker(campaign, used, buildings, environment?.regional) : undefined,
+    pick: campaign ? campaignPicker(campaign, used, buildings, stock, environment?.regional) : undefined,
     regional: environment?.regional,
     plan,
   };
@@ -464,7 +473,7 @@ function planOrdinaryLots(run: RuralPlacement, pool: readonly Lot[]): { lots: Lo
   // Still plan the full skyline quota. Local streets consume the low end of the
   // height-sorted queue. The whole city's ordinary stock must pass composition.
   const plan = planCampaignComposition(campaign, reserved.size ? lots.filter(l => !reserved.has(l.id)) : lots,
-    needed, ARCHETYPES, run.rng, run.regional);
+    needed, run.stock, run.rng, run.regional);
   for (const [lotId, buildingId] of reserved) plan.assignments.unshift({ lotId, buildingId });
   for (const detail of plan.issues.filter(text => !text.includes('planned'))) {
     run.issues.push({ code: 'composition-plan', detail });
@@ -1358,6 +1367,7 @@ export function spawnPointClear(buildings: readonly Building[], props: readonly 
 }
 
 function assignedPicker(
+  stock: readonly Archetype[],
   campaign: CampaignLevelDef,
   used: Map<string, number>,
   assignedId: string,
@@ -1372,7 +1382,7 @@ function assignedPicker(
       if (size.w + 0.08 <= lot.buildable.w && size.d + 0.08 <= lot.buildable.d) return assigned;
     }
     if (!campaign.composition) return fallback?.(lot, rng, tried);
-    const fallbacks = sameBandCandidates(assigned, campaign, ARCHETYPES, used, ordinaryTarget)
+    const fallbacks = sameBandCandidates(assigned, campaign, stock, used, ordinaryTarget)
       .filter(entry => !tried.has(entry.id))
       .sort((a, b) => {
         if (assigned.floors >= 8) {
@@ -1399,7 +1409,7 @@ function placeCampaignLot(run: RuralPlacement, lot: Lot, assignedId: string | un
   }
   if (campaign && assignedId) growLotForAssigned(run, lot, archetypeFootprint(archetypeById(assignedId)), neighbors);
   const ordinaryTarget = campaign ? campaign.generation.buildingCount - 1 : 0;
-  const picker = local ?? (campaign && assignedId ? assignedPicker(campaign, run.used, assignedId, ordinaryTarget,
+  const picker = local ?? (campaign && assignedId ? assignedPicker(run.stock, campaign, run.used, assignedId, ordinaryTarget,
     run.plan?.frontages?.some(band => band.types.includes(assignedId)), run.pick) : run.pick);
   const building = placeBuildingInLot(lot, run.rng, run.buildings, run.publicSegs(), run.corridors, picker);
   if (!building) {
@@ -1461,12 +1471,12 @@ function neighborSharesArchetype(buildings: readonly Building[], lot: Lot, id: s
   return false;
 }
 
-function campaignPicker(campaign: CampaignLevelDef, used: Map<string, number>, buildings: readonly Building[], regional?: RegionalPlacement) {
+function campaignPicker(campaign: CampaignLevelDef, used: Map<string, number>, buildings: readonly Building[], stock: readonly Archetype[], regional?: RegionalPlacement) {
   return (lot: Lot, rng: Rng, tried: ReadonlySet<string>) => {
     const ordinaryTarget = campaign.generation.buildingCount - 1;
     const legal = campaign.composition
-      ? legalOrdinaryCandidates(campaign, ARCHETYPES, used, ordinaryTarget)
-      : ARCHETYPES.filter(a => campaignEligible(a.campaign, campaign.id, { zone: lot.zone, used: used.get(a.id) ?? 0 }));
+      ? legalOrdinaryCandidates(campaign, stock, used, ordinaryTarget)
+      : stock.filter(a => campaignEligible(a.campaign, campaign.id, { zone: lot.zone, used: used.get(a.id) ?? 0 }));
     const pool = legal.filter(a =>
       !tried.has(a.id) &&
       campaignEligible(a.campaign, campaign.id, {
