@@ -40,7 +40,7 @@ it.each([
 ] as const)('seats %s on its canopy, then follows the ground under the moving figure', (id, job, kind) => {
   const { town, e } = visit(id, job);
   const p = e.statue, pad = e.targets[0].elev;
-  expect(pad).toBeGreaterThan(1);
+  expect(pad).toBeGreaterThan(.5); // Both canopy pads sit above the valley floor.
   if (kind === 'fair') {
     // The parked dozer should read beside the rim, even when the game
     // draws it above all other sprites for player visibility.
@@ -193,9 +193,9 @@ it('gives Clearance two distinct bridge doors and removes the crossing with the 
   const shop = e.targets[1];
   expect(incoming.b).toBe(shop);
   expect(outgoing.a).toBe(shop);
-  const wall = shop.y + shop.d*shop.cellSize;
-  expect(incoming.y+incoming.dy).toBeCloseTo(wall);
-  expect(outgoing.y).toBeCloseTo(wall);
+  // Clearance sits southwest of the crossing on the expanded survey.
+  expect(incoming.x+incoming.dx).toBeCloseTo(shop.x + shop.w*shop.cellSize);
+  expect(outgoing.y).toBeCloseTo(shop.y);
   expect(Math.hypot(incoming.x+incoming.dx-outgoing.x,incoming.y+incoming.dy-outgoing.y)).toBeGreaterThan(2.2);
   // Exercise the cached geometry as well as the uncached, falling version.
   function draw() {

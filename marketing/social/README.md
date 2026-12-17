@@ -5,6 +5,8 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
 | Synagogues | [Six sanctuary designs](synagogues/halls.mp4) | [Paired roof and facade damage](synagogues/halls-gameplay.mp4) |
+| Churches | [Meetinghouse demolition](churches/meetinghouse.mp4) | [New England meetinghouse breach and steeple collapse](churches/meetinghouse-gameplay.mp4) |
+| Towns | [From the valley to the skyline](towns/valley.mp4) | [Galena and Aurora from above and on the street](towns/valley-gameplay.mp4) |
 | Geography | [Off the canopy](geography/exhibits.mp4) | [Gladys and the county fair wheel](geography/exhibits-gameplay.mp4) |
 | Geography | [Over the water](geography/crossing.mp4) | [Dozer crossing a river valley](geography/crossing-gameplay.mp4) |
 | Geography | [At the bank](geography/banks.mp4) | [Flooded road end, supported crossing and private entrance](geography/banks-gameplay.mp4) |

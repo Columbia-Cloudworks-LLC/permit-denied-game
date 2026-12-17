@@ -2,6 +2,7 @@ import type { CityPlan } from '../cityPlan';
 import { LOS_ANGELES } from './losAngeles';
 import { AUSTIN } from './austin';
 import { CHICAGO } from './chicago';
+import { GALENA } from './galena';
 import { HAWAII_COUNTIES } from './hawaii';
 import { LAS_VEGAS } from './lasVegas';
 import { MILWAUKEE } from './milwaukee';
@@ -35,6 +36,7 @@ export const CITY_PLANS: Readonly<Record<string, CityPlan>> = {
  */
 export const COUNTY_PLANS: Readonly<Record<string, Readonly<Record<number, CityPlan>>>> = {
   'US-HI': HAWAII_COUNTIES,
+  'US-IL': { 2: GALENA },
 };
 
 export function cityPlanFor(regionId: string | undefined, countyIndex: number): CityPlan | undefined {

@@ -1,6 +1,9 @@
+import '../render/installCityArt';
 import "../render/installStoreys";
 import "../render/utilities/install";
 import "../render/farms/install";
+import "../render/installMosques";
+import "../churches/install";
 import '../render/estate/install';
 export { Airlift } from './airlift';
 export { Rampage } from './rampage';

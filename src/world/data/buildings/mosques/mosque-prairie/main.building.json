@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "id": "mosque-prairie",
+  "label": "PRAIRIE PIONEER MOSQUE",
+  "w": 7,
+  "d": 8,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "timber-house",
+  "roof": "gable",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "mosque"
+    ],
+    "form": [
+      "prairie"
+    ],
+    "style": [
+      "civic"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "hall",
+      "role": "hall",
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "d": 8,
+      "floor": 0,
+      "floors": 1,
+      "layout": "hall.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "county": 0.025,
+      "village": 0.045,
+      "township": 0.025
+    },
+    "urbanBands": [
+      "rural",
+      "village-main-street",
+      "suburban"
+    ],
+    "family": "mosque",
+    "maxRepeats": 1
+  }
+}

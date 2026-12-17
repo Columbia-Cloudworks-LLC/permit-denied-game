@@ -1,3 +1,4 @@
+import { mosqueArt } from "./mosqueRegistry";
 import { storeys } from "./storeys";
 import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
@@ -51,6 +52,7 @@ export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: nu
 }
 
 function paintWall(g: Graphics, b: Building, span: WallSpan, alpha: number, detail: boolean, roofs: boolean) {
+  if (mosqueArt?.mosqueWall(g, b, span, alpha, detail)) return;
   if (estate?.wall(g,b,span,alpha,detail)) return;
   if (b.construction.skin === 'glass') {
     drawGlassWallSpan(g, b, span, alpha);

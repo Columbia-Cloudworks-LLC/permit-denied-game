@@ -16,7 +16,7 @@ import { stepVehicleWorld, vehicleStats } from "../../src/vehicle/world";
 import { biomeById } from "../../src/world/biomes";
 import { climateById } from "../../src/world/climate";
 import { countyAt, countyEnvironment } from "../../src/world/counties";
-import { regionalPlacement } from "../../src/world/regionalCatalog";
+import { placementForRules } from "../../src/game/overworld";
 import { regionById } from "../../src/world/regions";
 import { createTown } from "../../src/world/town";
 
@@ -28,7 +28,7 @@ function run(mult: number, parked: number) {
   const { level, seed } = countyAt(regionId, county)!;
   const town = createTown({
     seed, district: "d30", campaign: level, biome: biomeById(env.biomeId), climate: climateById(env.climateId),
-    regional: regionalPlacement(region, county), season: "summer", weather: "clear",
+    regional: placementForRules({ regionId: region.id, countyIndex: county }), season: "summer", weather: "clear",
   });
   const d = createDozer(town.spawnX, town.spawnY, town.spawnHeading);
   const particles = new ParticlePool();

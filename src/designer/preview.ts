@@ -1,3 +1,4 @@
+import '../render/installCityArt';
 import { Application } from 'pixi.js';
 import { SIM_DT } from '../game/constants';
 import { ParticlePool } from '../fx/particles';

@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "id": "mosque-mamluk",
+  "label": "MAMLUK LANDMARK MOSQUE",
+  "w": 9,
+  "d": 8,
+  "floors": 4,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "mosque"
+    ],
+    "form": [
+      "mamluk"
+    ],
+    "style": [
+      "civic"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "hall",
+      "role": "hall",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "d": 8,
+      "floor": 0,
+      "floors": 1,
+      "layout": "hall.layout.json"
+    },
+    {
+      "id": "gallery",
+      "role": "gallery",
+      "x": 1,
+      "y": 1,
+      "w": 7,
+      "d": 6,
+      "floor": 1,
+      "floors": 1,
+      "layout": "gallery.layout.json"
+    },
+    {
+      "id": "library",
+      "role": "library",
+      "x": 1,
+      "y": 1,
+      "w": 7,
+      "d": 6,
+      "floor": 2,
+      "floors": 1,
+      "layout": "library.layout.json"
+    },
+    {
+      "id": "classroom",
+      "role": "classroom",
+      "x": 1,
+      "y": 1,
+      "w": 7,
+      "d": 6,
+      "floor": 3,
+      "floors": 1,
+      "layout": "classroom.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "city-borough": 0.04,
+      "city-downtown": 0.05
+    },
+    "urbanBands": [
+      "borough-mixed",
+      "downtown-transition",
+      "downtown-core"
+    ],
+    "family": "mosque",
+    "maxRepeats": 1
+  }
+}

@@ -1,4 +1,5 @@
 import type { Graphics } from "pixi.js";
+import type { OverviewMesh } from "./overviewMesh";
 import { orientedRect } from "../game/math";
 import { worldToScreen } from "../world/iso";
 import { currentGround, drape, groundZ } from "./groundProjection";
@@ -66,17 +67,16 @@ export function spreadSweep(shape: Point[], low: number, high: number, tip: numb
 
 export function cast(g: Graphics, points: Point[], alpha = 1, z = 0, color = daylight().shade): void {
   if (points.length < 3) return;
-  if (currentGround()) {
-    const outline = drape(points, z);
-    if (outline.length >= 6) g.poly(outline).fill({ color, alpha });
-    return;
-  }
-  const vertices: number[] = [];
-  for (const p of points) {
+  const ground = currentGround();
+  const vertices: number[] = ground ? drape(points, z) : [];
+  if (!ground) for (const p of points) {
     const screen = worldToScreen(p.x, p.y, z);
     vertices.push(screen.x, screen.y);
   }
-  g.poly(vertices).fill({ color, alpha });
+  if (vertices.length < 6) return;
+  const sink = (g as Graphics & { shadowFaces?: Pick<OverviewMesh, 'polygon'> }).shadowFaces;
+  if (sink) sink.polygon(vertices, color, alpha);
+  else g.poly(vertices).fill({ color, alpha });
 }
 
 /** Nested contact patches stay visible in diffuse light. */

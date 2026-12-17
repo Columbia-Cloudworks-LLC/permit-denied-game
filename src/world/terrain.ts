@@ -14,6 +14,7 @@ const SURFACE_CELL = 1;
 export const SURFACE_CHUNK = 16;
 const SURFACE_MAX = 512;
 export const FOREST_DEVELOPMENT_CLEAR = 1.6;
+const FOREST_CLEAR_VARIATION = .55;
 
 const TERRAIN_SURFACES = [
   "grass",
@@ -500,17 +501,42 @@ export function enforceOpenCorridors(
 ): void {
   if (grid.geography) grid.geography.roads = network;
   const pad = FOREST_DEVELOPMENT_CLEAR;
+  const nearby = grid.geography && lots.length >= 100 ? developmentMask(grid, network, lots, buildings) : undefined;
   forEachSurfaceCell(grid, (i, ix, iy, id) => {
     const wooded = id === SURFACE_ID["forest-core"] || id === SURFACE_ID["forest-floor"];
     const water = id === SURFACE_ID.water;
-    if (!wooded && (!water || grid.geography)) return;
+    if ((!wooded && (!water || grid.geography)) || (nearby && !nearby[i])) return;
     const x = grid.ox + (ix + 0.5) * grid.cell;
     const y = grid.oy + (iy + 0.5) * grid.cell;
-    const jitter = wooded ? (hash2(ix, iy, 0xf02e57) - 0.5) * 0.55 : 0;
+    const jitter = wooded ? (hash2(ix, iy, 0xf02e57) - 0.5) * FOREST_CLEAR_VARIATION : 0;
     const clear = wooded ? Math.max(0.85, pad + jitter) : 0;
     if (developmentNear(network, lots, buildings, x, y, wooded, clear)) grid.surface[i] = openReplacement(grid, i);
   });
   paintWetEdge(grid);
+}
+
+// Reject distant forest cells in one lookup. The mask includes the full
+// jitter range and every shoulder. Border cells still use the exact tests.
+function developmentMask(grid: SurfaceGrid, network: RoadNetwork, lots: readonly Lot[],
+  buildings: readonly { x: number; y: number; w: number; d: number; cellSize: number }[]) {
+  const mask = new Uint8Array(grid.surface.length);
+  const mark = (x: number, y: number, w: number, d: number, extra = 0) => {
+    const pad = FOREST_DEVELOPMENT_CLEAR + FOREST_CLEAR_VARIATION / 2 + extra;
+    const lo = worldToCell(grid, x - pad, y - pad);
+    const hi = worldToCell(grid, x + w + pad, y + d + pad);
+    const start = Math.max(0, lo.ix), end = Math.min(grid.cols, hi.ix + 1);
+    if (end <= start) return;
+    for (let row = Math.max(0, lo.iy); row <= hi.iy && row < grid.rows; row++) {
+      mask.fill(1, row * grid.cols + start, row * grid.cols + end);
+    }
+  };
+  for (const lot of lots) mark(lot.x, lot.y, lot.w, lot.d);
+  for (const b of buildings) mark(b.x, b.y, b.w * b.cellSize, b.d * b.cellSize);
+  for (const road of network.segments) {
+    const { minX, minY, maxX, maxY } = pointBounds(road.points);
+    mark(minX, minY, maxX - minX, maxY - minY, road.width / 2 + road.shoulder);
+  }
+  return mask;
 }
 
 /** Only legacy authored plans clear water. Surveyed towns keep the bed beneath crossings. */

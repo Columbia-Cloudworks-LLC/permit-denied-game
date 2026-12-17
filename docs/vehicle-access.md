@@ -52,15 +52,15 @@ Pass destination IDs after the flags for a subset. For parallel runs set ACCESS_
 
 The five recorded 60 Hz control sequences in src/debug/driving.json begin at the generated spawn. Each integration with stepDozer and stepWorld must reduce HP on the named order target. The production browser replay independently feeds the same controls to the isolated Sandbox game with the order selected. It checks the target HP and the Brinkley retry panel. The four-second videos accelerate the drives. Separate scene clips use local starting poses. The blocked spawn is a deliberately moved prop in a disposable town.
 
-| Site | Order | Target | Blade | Browser HP loss |
-| --- | --- | --- | ---: | ---: |
-| Brinkley | Sweep | Lot 10 Colonial | 1 | 1.24 |
-| Longview | Sweep | Lot 10 Walk-Up | 1 | 5.57 |
-| Chamberlain | Sweep | Lot 8 Colonial | 1 | 4.36 |
-| St. Stephen | Big | Lot 17 Boarding House | 1 | 8.42 |
-| Pittsburgh | Big | Gulf Tower | 1.4 | 2.69 |
+| Site | Order | Target | Blade |
+| --- | --- | --- | ---: |
+| Brinkley | Sweep | Lot 5 Detached Garage | 1 |
+| Longview | Sweep | Lot 4 Corner Taproom | 1 |
+| Chamberlain | Sweep | Lot 3 Side by Side Duplex | 1 |
+| St. Stephen | Big | Lot 110 Bakery Walkup | 1 |
+| Pittsburgh | Big | Gulf Tower | 1.4 |
 
-Pittsburgh used winter precipitation. The others used clear summer weather. None of these regressions substitutes for completing a timed contract.
+Pittsburgh used winter precipitation. The others used clear summer weather. The four generated stops have new 60 Hz recordings for their expanded street networks. Each trace ends at a damaging contact. Completing a timed contract needs a separate check.
 
 ## Phase 2C
 

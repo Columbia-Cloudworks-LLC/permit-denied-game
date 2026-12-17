@@ -85,6 +85,7 @@ export function rooftopKit(building: Building): RooftopKit | null {
   const id = building.archetypeId;
   // Keep the sanctuary roof and tower caps clear of mechanical equipment.
   if (raisedSanctuary(building)) return null;
+  if (id.startsWith("mosque-") && id !== "mosque-storefront") return null;
   const listed = KIT_BY_ID[id] ?? (id.startsWith("office-") ? "office" : undefined);
   if (listed) return listed;
   if (foodTagged(building)) return "food";

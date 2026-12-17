@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "id": "mosque-adobe",
+  "label": "SOUTHWESTERN ADOBE MOSQUE",
+  "w": 8,
+  "d": 7,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "mosque"
+    ],
+    "form": [
+      "adobe"
+    ],
+    "style": [
+      "civic"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "hall",
+      "role": "hall",
+      "x": 0,
+      "y": 0,
+      "w": 8,
+      "d": 7,
+      "floor": 0,
+      "floors": 1,
+      "layout": "hall.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "village": 0.004,
+      "township": 0.005,
+      "suburb": 0.005
+    },
+    "urbanBands": [
+      "village-main-street",
+      "suburban",
+      "rural"
+    ],
+    "family": "mosque",
+    "maxRepeats": 1
+  }
+}

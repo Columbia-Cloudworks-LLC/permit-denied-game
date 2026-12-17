@@ -4,6 +4,7 @@
  * startup graph may import this module statically, or the chunk folds back into the initial JS.
  */
 import { destinationById, destinationFor } from '../world/destinations';
+export { prepareGalenaImpacts } from './galenaImpact';
 import { prepareSiteArt } from '../world/cityPlans/siteArt';
 import { applyProfile } from '../world/placeProfiles';
 import { countyAt, countyEnvironment, COUNTIES_PER_REGION } from '../world/counties';
@@ -51,7 +52,7 @@ export function resolveCountyLink(rules: SessionRules, search: string): void {
 }
 
 /** Regional flavor for the rules' county; none on legacy level links. */
-export function placementForRules(rules: Pick<SessionRules, 'regionId' | 'countyIndex' | 'destinationId'>) {
+export function placementForRules(rules: Pick<SessionRules, 'regionId' | 'countyIndex' | 'destinationId'> & Partial<Pick<SessionRules, 'kind'>>) {
   const region = regionById(rules.regionId);
   if (!region || !rules.countyIndex) return undefined;
   const site = destinationFor(region.id, rules.countyIndex, rules.destinationId);
