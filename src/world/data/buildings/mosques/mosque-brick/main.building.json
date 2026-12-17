@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "id": "mosque-brick",
+  "label": "SUBURBAN BRICK ISLAMIC CENTER",
+  "w": 9,
+  "d": 7,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "mosque"
+    ],
+    "form": [
+      "brick"
+    ],
+    "style": [
+      "civic"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "hall",
+      "role": "hall",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "d": 7,
+      "floor": 0,
+      "floors": 1,
+      "layout": "hall.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "suburb": 0.18,
+      "township": 0.06
+    },
+    "urbanBands": [
+      "suburban",
+      "village-main-street"
+    ],
+    "family": "mosque",
+    "maxRepeats": 1
+  },
+  "cellSize": 0.96
+}

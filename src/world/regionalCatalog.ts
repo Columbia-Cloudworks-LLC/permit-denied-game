@@ -168,6 +168,29 @@ export const REGIONAL_FLAVORS: Readonly<Record<RegionFlavorId, RegionalFlavor>> 
  * Like flavor boosts, they only reweight buildings the level already lists.
  */
 export const REGION_BOOSTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  'CA-AB': {'mosque-prairie': 3},
+  'CA-MB': {'mosque-prairie': 3},
+  'CA-ON': {'mosque-ottoman': 3, 'mosque-mughal': 3, 'mosque-storefront': 3},
+  'CA-QC': {'mosque-ottoman': 3, 'mosque-storefront': 3},
+  'CA-SK': {'mosque-prairie': 3},
+  'US-AZ': {'mosque-andalusian': 3, 'mosque-adobe': 20},
+  'US-CA': {'mosque-andalusian': 3},
+  'US-FL': {'mosque-andalusian': 3},
+  'US-IA': {'mosque-prairie': 3},
+  'US-IL': {'mosque-ottoman': 3, 'mosque-mughal': 3, 'mosque-storefront': 3},
+  'US-KS': {'mosque-prairie': 3},
+  'US-MD': {'mosque-ottoman': 3, 'mosque-mamluk': 3},
+  'US-MI': {'mosque-ottoman': 3, 'mosque-mamluk': 3},
+  'US-MN': {'mosque-prairie': 3},
+  'US-ND': {'mosque-prairie': 3},
+  'US-NE': {'mosque-prairie': 3},
+  'US-NJ': {'mosque-ottoman': 3, 'mosque-mughal': 3},
+  'US-NM': {'mosque-adobe': 20},
+  'US-NY': {'mosque-mamluk': 3, 'mosque-storefront': 3},
+  'US-PA': {'mosque-storefront': 3},
+  'US-SD': {'mosque-prairie': 3},
+  'US-TX': {'mosque-mughal': 3, 'mosque-andalusian': 3},
+  'US-VA': {'mosque-ottoman': 3, 'mosque-mamluk': 3},
   // Wisconsin pours more beer than the rest of the Great Lakes Works.
   'US-WI': { 'corner-taproom': 3, 'brick-brewpub': 3 },
 };

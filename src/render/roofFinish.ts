@@ -1,3 +1,4 @@
+import { mosqueRoof } from "./mosque";
 import { estate } from "./estate/registry";
 import { stationRoof } from "./responseRoof";
 import { civic } from "./civicStyle";
@@ -31,7 +32,8 @@ const COPING_H = 0.045;
  * dark EPDM), then the walls (old brick and timber carry tar and gravel).
  */
 export function roofFinishFor(b: Building): RoofFinish {
-  if (b.roofForm?.id === "adobe-flat") return "adobe";
+  if (b.roofForm?.id === "adobe-flat" || b.archetypeId === "mosque-adobe") return "adobe";
+  if (b.archetypeId.startsWith("mosque-") && b.construction.skin === "concrete") return "tpo";
   if (b.roofForm?.id === "cool-flat") return "tpo";
   const kit = rooftopKit(b);
   if (kit === "cold" || kit === "retail") return "tpo";
@@ -290,6 +292,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   drawParapetShadow(g, b, deck, alpha);
   const parapet = parapetTone(b);
   for (const side of ["north", "west"] as const) for (const run of openRuns(deck, side)) drawParapetRun(g, b, deck, side, run, parapet, alpha, detail, snow);
+  mosqueRoof(g, b, deck, alpha, snow);
   if (gear && detail && !snow) serviceRoof(g,b,deck,alpha);
 }
 

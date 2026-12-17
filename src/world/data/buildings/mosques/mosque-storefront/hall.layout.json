@@ -1,0 +1,85 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "prayer",
+      "kind": "living",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 0.72,
+      "finish": "plank",
+      "contents": [
+        {
+          "id": "prayer-0",
+          "kind": "shelf",
+          "x": 0.09,
+          "y": 0.1,
+          "w": 0.22,
+          "d": 0.32,
+          "h": 0.9,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "wash",
+      "kind": "bathroom",
+      "floor": 0,
+      "x": 0,
+      "y": 0.72,
+      "w": 0.3,
+      "d": 0.28,
+      "finish": "tile",
+      "contents": [
+        {
+          "id": "wash-0",
+          "kind": "toilet",
+          "x": 0.09,
+          "y": 0.1,
+          "w": 0.22,
+          "d": 0.32,
+          "h": 0.9,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "entry",
+      "kind": "storage",
+      "floor": 0,
+      "x": 0.3,
+      "y": 0.72,
+      "w": 0.7,
+      "d": 0.28,
+      "finish": "tile",
+      "contents": [
+        {
+          "id": "entry-0",
+          "kind": "rack",
+          "x": 0.09,
+          "y": 0.1,
+          "w": 0.22,
+          "d": 0.32,
+          "h": 0.9,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "a": "prayer",
+      "b": "entry",
+      "at": 0.38,
+      "width": 0.28
+    },
+    {
+      "a": "wash",
+      "b": "entry",
+      "at": 0.5,
+      "width": 0.5
+    }
+  ]
+}

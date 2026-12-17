@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "id": "mosque-andalusian",
+  "label": "ANDALUSIAN MOSQUE",
+  "w": 9,
+  "d": 9,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "mosque"
+    ],
+    "form": [
+      "andalusian"
+    ],
+    "style": [
+      "civic"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "hall",
+      "role": "hall",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "d": 6,
+      "floor": 0,
+      "floors": 1,
+      "layout": "hall.layout.json"
+    },
+    {
+      "id": "west",
+      "role": "west",
+      "x": 0,
+      "y": 6,
+      "w": 2,
+      "d": 3,
+      "floor": 0,
+      "floors": 1,
+      "layout": "west.layout.json"
+    },
+    {
+      "id": "east",
+      "role": "east",
+      "x": 7,
+      "y": 6,
+      "w": 2,
+      "d": 3,
+      "floor": 0,
+      "floors": 1,
+      "layout": "east.layout.json"
+    }
+  ],
+  "connections": [
+    {
+      "a": "hall/0/entry",
+      "b": "east/0/east",
+      "at": 0.5,
+      "width": 0.45
+    },
+    {
+      "a": "hall/0/wash",
+      "b": "west/0/west",
+      "at": 0.5,
+      "width": 0.45
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "suburb": 0.03,
+      "city-borough": 0.02
+    },
+    "urbanBands": [
+      "suburban",
+      "borough-mixed"
+    ],
+    "family": "mosque",
+    "maxRepeats": 1
+  },
+  "cellSize": 0.96
+}
