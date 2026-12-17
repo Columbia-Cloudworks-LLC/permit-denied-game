@@ -190,3 +190,16 @@ it("reports a blocked route separately from any claim of payout", () => {
   expect(result.frontier?.path[0]).toMatchObject({ x: t.spawnX, y: t.spawnY });
   expect(result.contactBreachValue).toBe(0);
 });
+
+it.each([false, true])("rejects a shortcut inside the blade margin (graded %s)", (graded) => {
+  const t = site();
+  if (graded) {
+    t.network.grade = t.surface.geography!.relief;
+    t.network.grade.height.fill(0);
+  }
+  t.maxY = graded ? 28 : 32;
+  t.props.push(spawnAsset("barricade", 10, 0, 0, 0, { w: 1, d: t.maxY - 1.5 }));
+  const result = assess(scanAccess(t), t.buildings);
+  expect(result.escaped).toBe(true);
+  expect(result.missing).toEqual(["Test landmark"]);
+});

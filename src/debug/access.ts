@@ -8,6 +8,7 @@ import type { Building } from "../structure/types";
 import { bladeClearance, bladePoints, createDozer } from "../vehicle/dozer";
 import { boxBounds, boxContact, vehicleBoxes, type VehicleBox } from "../vehicle/world";
 import { firstCell } from "../world/footprint";
+import { keepInside, playableBounds } from "../world/survey";
 import { SURFACE_ID } from "../world/terrain";
 import { heightAt } from "../world/elevation";
 import { roadSurfaceAt, terrainHeightAt } from "../world/roads";
@@ -61,6 +62,7 @@ export function scanAccess(t: Town, bladeWidthMul = 1, limit = 18000) {
   d.bladeWidthMul = bladeWidthMul;
   d.bladeDown = true;
   const f = t.network.grade,
+    bounds = playableBounds(t),
     inset = bladeClearance(d);
   const contacts = new Set<Building["cells"][number]>();
   const approaches = new Map<Building, Node>();
@@ -74,15 +76,13 @@ export function scanAccess(t: Town, bladeWidthMul = 1, limit = 18000) {
     d.x = x;
     d.y = y;
     d.heading = heading;
-    if (
-      x < t.minX ||
-      x > t.maxX ||
-      y < t.minY ||
-      y > t.maxY ||
-      (f &&
-        (x < f.ox + inset || x > f.ox + f.cols - 1 - inset || y < f.oy + inset || y > f.oy + f.rows - 1 - inset))
-    )
+    keepInside(bounds, d, inset);
+    if (d.x !== x || d.y !== y) {
+      // Preserve the attempted pose for the rejected-step overlay.
+      d.x = x;
+      d.y = y;
       return "bounds";
+    }
     for (const p of terrainPins(d)) {
       const kind = terrainTraversalAt(t.features, p.x, p.y, t.surface);
       if (movementBlocked(kind, t.frozen)) return kind;
