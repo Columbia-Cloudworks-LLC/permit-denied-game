@@ -1449,6 +1449,37 @@ export class RoadBuilder {
     this.stripDegenerate();
   }
 
+  /** A street that ends in water has no opposite bank. Pull back only its free
+   * end, keeping all junctions, driveway mouths and through crossings intact. */
+  trimDeadEnds(wet: (x: number, y: number) => boolean): void {
+    const byId = new Map(this.segments.map(s => [s.id, s]));
+    const ends = this.nodes.filter(n => n.segmentIds.length === 1 && wet(n.x, n.y));
+    if (!ends.length) return;
+    for (const n of ends) {
+      const s = byId.get(n.segmentIds[0]!);
+      if (!s || s.layer || s.roadClass === "driveway") continue;
+      const first = s.startId === n.id;
+      const points = first ? s.points : [...s.points].reverse();
+      const cut = points.findIndex(p => !wet(p.x, p.y));
+      const accesses = this.accesses.filter(a => a.segmentId === s.id);
+      if (cut === -1 || cut === points.length - 1) {
+        if (!accesses.length) {
+          this.detachSegment(s);
+          const next = this.nodeById(first ? s.endId : s.startId);
+          if (next?.segmentIds.length === 1 && wet(next.x, next.y)) ends.push(next);
+        }
+        continue;
+      }
+      if (cut === 0 || accesses.some(a => a.t !== (first ? 1 : 0))) continue;
+      const end = points[cut]!;
+      n.x = end.x;
+      n.y = end.y;
+      n.elev = end.elev;
+      s.points = first ? points.slice(cut) : points.slice(cut).reverse();
+    }
+    this.stripDegenerate();
+  }
+
   /** Keep a lot's own driveway or ramp, or split off the stretch of public street that serves the lots. */
   private keepNearLots(
     seg: RoadSegment,

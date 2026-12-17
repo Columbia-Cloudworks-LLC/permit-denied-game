@@ -532,8 +532,15 @@ export function parcelHitsRoad(
   pad = 0,
 ): boolean {
   if (boundary.length < 3) return false;
+  // Avoid constructing corridor polygons for every street in town on every
+  // placement attempt. Match convexOverlap's contact tolerance at the boundary.
+  const lot = pointBounds(boundary);
   for (const seg of segments) {
     if (seg.roadClass === "driveway") continue;
+    const road = pointBounds(seg.points);
+    const reach = seg.width * .5 + seg.shoulder + pad + .0001;
+    if (road.minX > lot.maxX + reach || road.maxX < lot.minX - reach ||
+        road.minY > lot.maxY + reach || road.maxY < lot.minY - reach) continue;
     for (const corridor of streetCorridors(seg, pad)) {
       if (convexOverlap(boundary, corridor)) return true;
     }

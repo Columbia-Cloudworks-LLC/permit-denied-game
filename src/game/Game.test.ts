@@ -52,6 +52,10 @@ type Game = Awaited<ReturnType<GameModule['boot']>>;
 /** Private game state the tests read and drive. */
 interface GameInternals {
   frame(dt: number): void;
+  checkCollapseView(): void;
+  toggleOverview(): void;
+  followZoom: number;
+  lastMetrics: { buildingsStepped: number };
   step(dt: number): void;
   react(events: { kind: string; mag: number; material?: string }[]): void;
   mode: string;
@@ -134,6 +138,38 @@ describe('sandbox play', () => {
     expect(internal.renderer.debug.perf).toBe(true);
     expect(document.querySelector('#perf-root')).not.toBeNull();
     key('`'); frames(1);
+  });
+
+  it('temporarily follows the dozer through town-wide failure and respects a manual view change', () => {
+    game.frameDozer(.8);
+    game.lookAtTown('overview');
+    const cells = Array.from({ length: 200 }, () => ({ hp: 1 }));
+    const buildings = internal.town.buildings;
+    internal.town.buildings = cells.map(cell => ({ cells: [cell] }));
+    const step = (count: number) => {
+      internal.lastMetrics.buildingsStepped = count;
+      internal.checkCollapseView();
+      return internal.renderer.showNhood;
+    };
+    try {
+      expect(step(200)).toBe(true); // Initial settlement.
+      for (const cell of cells) cell.hp = 0;
+      expect(step(30)).toBe(true);
+      expect(step(200)).toBe(false);
+      expect(internal.renderer.zoom).toBeGreaterThan(2);
+      expect(step(21)).toBe(false);
+      expect(step(10)).toBe(true);
+      expect(internal.followZoom).toBe(.8);
+      expect(step(200)).toBe(false);
+      internal.toggleOverview();
+      expect(step(200)).toBe(true);
+      internal.toggleOverview();
+      expect(step(200)).toBe(false);
+      expect(step(0)).toBe(false);
+      expect(internal.followZoom).toBe(.8);
+    } finally {
+      internal.town.buildings = buildings;
+    }
   });
 
   it('shakes and plays sound for each kind of world event', () => {
@@ -863,7 +899,8 @@ describe('career: escrow settlement and the Home Yard', () => {
 });
 
 describe('county contract desk', () => {
-  it('refits on selection, keeps the order on retry and restores the original town on Standard', async () => {
+  // Initial selection, exhibit refit, retry and Standard each build a full 200+ building town.
+  it('refits on selection, keeps the order on retry and restores the original town on Standard', { timeout: 120_000 }, async () => {
     await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 1,
       destinationId: 'gn-4243951', weather: 'clear', effects: 'on', mapSeed: 17 });
     frames(1);

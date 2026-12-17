@@ -98,7 +98,9 @@ it('validates rural offers, contract completion, bounded overtime and no fallbac
     }
   }
   for (const r of runs) expect(r.ready).toBe(true);
-  expect(bonus).toBe(45);
+  // Towns with more than 25 eligible properties require six demolitions.
+  expect(runs[2].approachCount).toBe(6);
+  expect(bonus).toBe(75);
   expect(ticks(runs[2], 240)).toBe(0);
   runs[2].select('standard');
   expect(runs[2].job).toBe('overtime');

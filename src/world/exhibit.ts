@@ -32,16 +32,16 @@ const leases: Record<Kind, Tenant[]> = {
   grain: [['', 'The Great Grain Avalanche', 'CORN RESERVE']],
   cow: [['', 'Gladys • World’s Largest Fiberglass Cow', 'WORLD RECORD MILK', 'service-station-canopy']],
   mall: [
-    ['lot0', 'Dead Mall • Anchor Store', 'MALL CLOSED'],
-    ['lot3', 'Permanent Clearance', 'CLEARANCE', 'laundromat'],
-    ['lot2', 'Food Court of Appeals', 'FOOD COURT'],
-    ['lot1', 'Vacancy Outfitters', 'VACANCY', 'storefront'],
+    ['', 'Dead Mall • Anchor Store', 'MALL CLOSED'],
+    ['', 'Permanent Clearance', 'CLEARANCE', 'laundromat'],
+    ['', 'Food Court of Appeals', 'FOOD COURT'],
+    ['', 'Vacancy Outfitters', 'VACANCY', 'storefront'],
   ],
   fair: [
-    ['lot1', 'County Fair • Wheel of Cheese', 'COUNTY FAIR', 'service-station-canopy'],
-    ['lot2', 'Exhibition Hall', 'PRIZE HOGS', 'small-grocery'],
-    ['lot0', 'Everything Fried', 'FRIED CORN'],
-    ['lot20', 'Bureau of Ribbons', 'BLUE RIBBON'],
+    ['', 'County Fair • Wheel of Cheese', 'COUNTY FAIR', 'service-station-canopy'],
+    ['', 'Exhibition Hall', 'PRIZE HOGS', 'small-grocery'],
+    ['', 'Everything Fried', 'FRIED CORN'],
+    ['', 'Bureau of Ribbons', 'BLUE RIBBON'],
   ],
   office: [
     ['estate-3', 'Department of Permit Applications', 'APPLICATIONS'],
@@ -92,23 +92,36 @@ function link(a: Building, b: Building): Link {
   return { a, b, x: p.x + dx*u, y: p.y + dy*u, dx: dx*span, dy: dy*span, fall: 0 };
 }
 
-// This storefront takes two bridges on the same wall. Reserve a separate
-// entrance for each one, keeping the western span clear of the office next door.
-// The collapse simulation and rendering use these same wall sockets.
-function mallLinks([anchor, clearance, food, vacancy]: Building[]): Link[] {
-  if (anchor.y < clearance.y || food.y < clearance.y + clearance.d*clearance.cellSize) {
-    return [link(anchor,clearance),link(clearance,food),link(food,vacancy),link(vacancy,anchor)];
+// Pick a walkable group on this survey. Parcel numbers change as water moves
+// the street grid, and the wheel needs an actual canopy-sized foundation.
+function streetHosts(town: Town, tenants: Tenant[]) {
+  const hosts: Building[] = [];
+  const lots = new Map(town.lots.map(lot => [lot.id, lot]));
+  const candidates = town.buildings.filter(b => !b.commandHq && !b.campaignLandmark && b.lotId && lots.get(b.lotId)?.drivewayId);
+  for (const [, , , id] of tenants) {
+    const spec = id && archetypeById(id);
+    const aim = hosts.length ? center(hosts[0]) : { x: town.spawnX, y: town.spawnY };
+    const distance = (b: Building) => Math.hypot(center(b).x - aim.x, center(b).y - aim.y);
+    const host = candidates.filter(b => {
+      const pad = lots.get(b.lotId!)!.buildable;
+      return !hosts.includes(b) && (spec ? spec.w * b.cellSize <= pad.w && spec.d * b.cellSize <= pad.d : b.floors <= 3);
+    }).sort((a, b) => distance(a) - distance(b))[0];
+    if (!host) return [];
+    hosts.push(host);
   }
-  const door = clearance.y + clearance.d*clearance.cellSize;
-  const left = clearance.x + clearance.cellSize*1.5;
-  const right = clearance.x + (clearance.w-1.5)*clearance.cellSize;
-  const x = anchor.x + 2*anchor.cellSize;
-  const court = center(food);
-  return [
-    { a:anchor, b:clearance, x, y:anchor.y, dx:right-x, dy:door-anchor.y, fall:0 },
-    { a:clearance, b:food, x:left, y:door, dx:court.x-left, dy:food.y-door, fall:0 },
-    link(food,vacancy), link(vacancy,anchor),
-  ];
+  return hosts;
+}
+
+function mallLinks(targets: Building[]): Link[] {
+  const x = targets.reduce((sum, b) => sum + center(b).x, 0) / targets.length;
+  const y = targets.reduce((sum, b) => sum + center(b).y, 0) / targets.length;
+  const angle = (b: Building) => Math.atan2(center(b).y - y, center(b).x - x);
+  const ring = [...targets].sort((a, b) => angle(a) - angle(b));
+  // The first and third spans meet at the lantern landing. Connect the
+  // diagonals first and put the second doorway on Clearance's adjacent wall.
+  const shop = ring.indexOf(targets[1]);
+  const at = (offset: number) => ring[(shop + offset) % ring.length];
+  return [link(at(2), at(0)), link(at(0), at(1)), link(at(1), at(3)), link(at(3), at(2))];
 }
 
 function refit(town: Town, b: Building, id: string, name: string) {
@@ -142,8 +155,9 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
   // needs a real approach from its own frontage, clear of the command post.
   const single = kind === 'cow' || kind === 'grain';
   const hosts = single ? [town.buildings.find(b => b.campaignLandmark && !b.commandHq)]
+    : kind !== 'office' ? streetHosts(town, tenants)
     : tenants.map(([id]) => town.buildings.find(b => b.lotId === id && !b.commandHq));
-  if (hosts.some(b => !b)) return;
+  if (hosts.length !== tenants.length || hosts.some(b => !b)) return;
   const targets = tenants.map(([, name,, id], i) => {
     const host = hosts[i]!;
     const b = id ? refit(town, host, id, name) : host;
@@ -160,16 +174,7 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
     gradeSurvey(town, f);
   }
   const c = center(targets[0]);
-  if (kind === 'fair') {
-    // The original approach looks straight through the wheel. Stay on the
-    // same road, abreast of the ride, with a direct pass at its centre posts.
-    const road = town.network.segments.find(s => projectPointToPolyline(s.points,town.spawnX,town.spawnY).dist < .01);
-    if (road) {
-      const p = projectPointToPolyline(road.points,c.x,c.y);
-      town.spawnX = p.x;
-      town.spawnY = p.y;
-    }
-  } else if (single || kind === 'mall') {
+  if (kind !== 'office') {
     const lot = town.lots.find(l => l.id === targets[0].lotId);
     const drive = town.network.segments.find(s => s.id === lot?.drivewayId);
     if (drive) {
