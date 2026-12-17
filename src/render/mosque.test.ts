@@ -4,7 +4,10 @@ import { createBuildingFromArchetype } from "../structure/building";
 import { ARCHETYPES } from "../world/archetypes";
 import { flatRoofDecks, getBuildingSurfaces } from "./buildingSurfaces";
 import { drawWallSpan } from "./facadeDraw";
-import { mosqueRoof } from "./mosque";
+import "./installMosques";
+import { mosqueArt } from "./mosqueRegistry";
+
+const { mosqueRoof } = mosqueArt!;
 
 const mosques = ARCHETYPES.filter((a) => a.traits?.use?.includes("mosque"));
 

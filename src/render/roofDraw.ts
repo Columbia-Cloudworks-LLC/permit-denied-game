@@ -1,4 +1,4 @@
-import { mosqueRoof } from "./mosque";
+import { mosqueArt } from "./mosqueRegistry";
 import { storeys } from "./storeys";
 import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
@@ -181,7 +181,7 @@ function drawRoofSection(
   if (!snow && roof.style !== "flat" && !roof.hip) roofLights(g,b,roof,faded);
   drawRidgeCap(g, b, roof, cols.edge, faded, drawnRidges);
   if (detail && (b.kind === "house" || civic(b))) housePanel(g,b,roof,faded,snow,cols.top);
-  mosqueRoof(g, b, roof, faded, snow);
+  mosqueArt?.mosqueRoof(g, b, roof, faded, snow);
   if (civic(b)) {
     if (roof.style === "flat") civicDeck(g, b, roof, faded, snow);
     else civicRidge(g, b, roof, faded, snow);

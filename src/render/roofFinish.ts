@@ -1,4 +1,4 @@
-import { mosqueRoof } from "./mosque";
+import { mosqueArt } from "./mosqueRegistry";
 import { estate } from "./estate/registry";
 import { stationRoof } from "./responseRoof";
 import { civic } from "./civicStyle";
@@ -292,7 +292,7 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   drawParapetShadow(g, b, deck, alpha);
   const parapet = parapetTone(b);
   for (const side of ["north", "west"] as const) for (const run of openRuns(deck, side)) drawParapetRun(g, b, deck, side, run, parapet, alpha, detail, snow);
-  mosqueRoof(g, b, deck, alpha, snow);
+  mosqueArt?.mosqueRoof(g, b, deck, alpha, snow);
   if (gear && detail && !snow) serviceRoof(g,b,deck,alpha);
 }
 

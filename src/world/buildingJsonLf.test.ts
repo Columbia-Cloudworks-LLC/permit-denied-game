@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BUILDING_FILES, parseContentFiles } from "./archetypes";
 
 const RAW_BUILDING_TEXT = import.meta.glob<string>(
   ["./data/**/*.building.json", "./data/**/*.layout.json", "./data/**/*.construction.json"],
@@ -6,6 +7,10 @@ const RAW_BUILDING_TEXT = import.meta.glob<string>(
 );
 
 describe("authored building JSON line endings", () => {
+  it("preserves every authored path and definition in the runtime catalog", () => {
+    expect(BUILDING_FILES).toEqual(parseContentFiles(RAW_BUILDING_TEXT));
+  });
+
   it("stays LF so Windows CI does not inflate the buildings chunk past 650 KiB", () => {
     const crlf = Object.entries(RAW_BUILDING_TEXT)
       .filter(([, text]) => text.includes("\r"))

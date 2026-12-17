@@ -1,6 +1,7 @@
 import "../render/installStoreys";
 import "../render/utilities/install";
 import "../render/farms/install";
+import "../render/installMosques";
 import '../render/estate/install';
 import { testVehicleImpact, yardVehicleRoute } from '../world/testYard';
 import { hitVehicle, partPose } from '../vehicle/runtime';
