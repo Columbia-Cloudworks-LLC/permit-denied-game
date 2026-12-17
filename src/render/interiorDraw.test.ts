@@ -15,6 +15,27 @@ function smash(b: ReturnType<typeof createBuildingFromArchetype>, gx: number, gy
 }
 
 describe("ranch interior draw order", () => {
+  it("keeps unique slab and fixture identities when a falling tile changes the list", () => {
+    const b = createBuildingFromArchetype("ranch", "POSE", 0, 0);
+    const before = interiorCmds(b, 1, {reveal:true, trackPaint:true});
+    const ids = before.flatMap(c => c.stationaryId ? [c.stationaryId] : []);
+    expect(ids.some(k => k.startsWith("fixture:"))).toBe(true);
+    expect(ids.some(k => k.startsWith("slab:"))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    b.floorTiles.push({...b.floorTiles[0]!, state:"falling", fallT:.3});
+    const after = interiorCmds(b, 1, {reveal:true, trackPaint:true});
+    expect(after).toHaveLength(before.length + 1);
+    expect(after[0]!.stationaryId).toBeUndefined();
+    expect(after.flatMap(c => c.stationaryId ? [c.stationaryId] : [])).toEqual(ids);
+    const fixture = b.fixtures.find(f => ids.includes("fixture:"+f.id))!;
+    const key = "fixture:"+fixture.id;
+    const pose = before.find(c => c.stationaryId === key)!.interiorPaint;
+    fixture.pose.crush += .1;
+    b.visualRevision++;
+    const next = interiorCmds(b, 1, {reveal:true, trackPaint:true});
+    expect(next.find(c => c.stationaryId === key)!.interiorPaint).not.toEqual(pose);
+  });
+
   it("paints the kitchen slab behind the back-wall counter", () => {
     const b = createBuildingFromArchetype("ranch", "ORDER", 0, 0);
     for (const gy of [1, 2]) {

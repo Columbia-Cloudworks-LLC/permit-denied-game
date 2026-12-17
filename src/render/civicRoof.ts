@@ -1,3 +1,4 @@
+import { civicArt } from "./civicArt";
 import { stationRoof, stationPanel } from "./responseRoof";
 import type { Graphics } from "pixi.js";
 import type { Building, RoofSection, RooftopFixture } from "../structure/types";
@@ -224,6 +225,10 @@ export function civicDeck(
   alpha: number,
   snow: boolean,
 ) {
+  if (b.archetypeId.startsWith("synagogue-")) {
+    if (!("verts" in deck)) civicArt?.synagogueRoof(g, b, deck, alpha, snow);
+    return;
+  }
   const style = civic(b);
   if (!style || b.roofForm?.id === "adobe-flat") return;
   const panel = "verts" in deck ? deck : undefined;

@@ -1,0 +1,97 @@
+<!doctype html><meta charset="utf-8" /><title>Permit Denied · Churches</title>
+<style>
+  body {
+    background: #f8f5ec;
+    color: #1d3436;
+    margin: 3vw;
+    font: 16px system-ui;
+  }
+  h1 {
+    letter-spacing: -0.04em;
+    margin: 4px 0 20px;
+  }
+  main {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 24px 16px;
+  }
+  article {
+    background: #e0e6df;
+    padding: 14px;
+  }
+  img {
+    display: block;
+    width: 100%;
+    cursor: zoom-in;
+  }
+  small {
+    font: 12px monospace;
+    color: #415e5c;
+    line-height: 1.5;
+  }
+  dialog {
+    background: #e0e6df;
+    border: none;
+    width: min(86vw, 950px);
+  }
+  dialog img {
+    max-height: 78vh;
+    object-fit: contain;
+    cursor: zoom-out;
+  }
+  dialog::backdrop {
+    background: #102026cc;
+  }
+</style>
+<small>PERMIT DENIED &nbsp; / &nbsp; BUILDING STUDIES &nbsp; / &nbsp; 20 ARCHETYPES</small>
+<h1>Churches of North America</h1>
+<main></main>
+<dialog onclick="this.close()"></dialog>
+<script type="module">
+  import { Application, Graphics } from 'pixi.js';
+  import { churches } from './catalog';
+  import { drawChurch } from './exterior';
+  const app = new Application();
+  await app.init({ width: 1000, height: 880, backgroundAlpha: 0, antialias: true });
+  for (const [index, c] of churches.entries()) {
+    const g = new Graphics();
+    drawChurch(g, c);
+    const b = g.getLocalBounds(),
+      s = Math.min(946 / b.width, 832 / b.height);
+    g.scale.set(s);
+    g.position.set(500 - (b.x + b.width / 2) * s, 440 - (b.y + b.height / 2) * s);
+    app.stage.addChild(g);
+    app.render();
+    const card = document.createElement('article');
+    card.innerHTML =
+      '<small>' +
+      String(index + 1).padStart(2, '0') +
+      ' / ' +
+      c.settings.join(' · ').toUpperCase() +
+      '</small><img alt="' +
+      c.name +
+      '" src="' +
+      app.canvas.toDataURL() +
+      '"><strong>' +
+      c.name +
+      '</strong><br><small>' +
+      (c.regions[0] === '*'
+        ? c.key === 'mega'
+          ? 'US & Canada · Sun Belt preferred'
+          : 'US & Canada'
+        : 'Preferred · ' + [...new Set(c.regions)].join(' ')) +
+      '</small>';
+    document.querySelector('main').append(card);
+    g.destroy();
+  }
+  app.destroy();
+</script>
+<script>
+  document.querySelector('main').onclick = (e) => {
+    const card = e.target.closest('article');
+    if (!card) return;
+    const dialog = document.querySelector('dialog');
+    dialog.innerHTML = card.innerHTML;
+    dialog.showModal();
+  };
+</script>

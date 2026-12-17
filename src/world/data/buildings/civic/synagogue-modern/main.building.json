@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "id": "synagogue-modern",
+  "label": "SCULPTURAL MODERN SYNAGOGUE",
+  "w": 9,
+  "d": 8,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "wallColor": 13226188,
+  "fasciaColor": 3433092,
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "synagogue"
+    ],
+    "form": [
+      "modern"
+    ],
+    "style": [
+      "civic",
+      "modern"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "suburb": 0.035,
+      "city-borough": 0.35,
+      "city-downtown": 0.35
+    },
+    "family": "synagogue",
+    "maxRepeats": 1,
+    "urbanBands": [
+      "suburban",
+      "borough-mixed",
+      "downtown-transition",
+      "downtown-core"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "sanctuary",
+      "role": "sanctuary",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "d": 8,
+      "floor": 0,
+      "floors": 1,
+      "layout": "sanctuary.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ]
+}

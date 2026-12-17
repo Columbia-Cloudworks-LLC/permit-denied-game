@@ -8,7 +8,8 @@ import type { TrafficAgent } from '../vehicle/types';
 import { worldToScreen } from '../world/iso';
 import { createTown } from '../world/town';
 import { WorldRenderer } from './WorldRenderer';
-import { vehicleFaces, vehiclePaint } from './modularVehicle';
+import { daylight, setSunlight } from './lighting';
+import { drawVehicleAssembly, vehicleFaces, vehiclePaint } from './modularVehicle';
 
 function moving(id: string) {
     const v = createVehicle(id, 13.14, 5.6);
@@ -141,4 +142,37 @@ it('tracks paint, elevation and steering, switching to full detail for impacts, 
     hitVehicle(v, [{ x: v.x, y: v.y, z: 1, nx: 1, ny: 0, nz: 0, impulse: 6, source: 'dozer' }]);
     expect(v.compact.target).toBeGreaterThan(0);
     expect(vehiclePaint(v, 1).model).toBe(v);
+});
+
+it('preserves every panel through a translation, turn and lighting change', () => {
+    const v = moving('car');
+    const sun = daylight();
+    const paint = (model: typeof v) => {
+        const panels: number[][] = [];
+        const g = {overviewFaces: {
+            polygon(xy:number[], color:number) { panels.push([...xy,color]); },
+            quad(...args:number[]) { panels.push(args); },
+        }} as unknown as Graphics;
+        drawVehicleAssembly(g, model, [undefined], true);
+        return panels;
+    };
+    try {
+        const first = vehiclePaint(v, .1).model;
+        const panels = paint(first);
+        expect(panels.length).toBeGreaterThan(40);
+        v.x += 5;
+        const translated = vehiclePaint(v,.1).model;
+        expect(translated).toBe(first);
+        expect(paint(translated)).toEqual(panels);
+        setSunlight({ ...sun, key:'relit', direct: sun.direct + .3 });
+        const changed = paint(translated);
+        expect(changed).not.toEqual(panels);
+        expect(changed).toEqual(paint({...translated}));
+        v.heading += .4;
+        const turned = vehiclePaint(v,.1).model;
+        expect(turned).not.toBe(first);
+        expect(paint(turned)).toEqual(paint({...turned}));
+        v.parts[0]!.damage = .2;
+        expect(vehiclePaint(v,.1).model).toBe(v);
+    } finally { setSunlight(sun); }
 });

@@ -1,0 +1,28 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "east",
+      "kind": "living",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "tile",
+      "contents": [
+        {
+          "id": "east-0",
+          "kind": "table",
+          "x": 0.09,
+          "y": 0.1,
+          "w": 0.22,
+          "d": 0.32,
+          "h": 0.9,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

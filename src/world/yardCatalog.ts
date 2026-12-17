@@ -7,6 +7,7 @@ import { createBuilding, createBuildingFromDefinition } from '../structure/build
 import { makeFixture } from '../structure/interior';
 import type { Building, FixtureKind, Prop } from '../structure/types';
 import { ASSET_CATALOG, spawnAssetDefinition, type AssetDef } from './catalog';
+import { churchCatalog } from '../churches/registry';
 import { ARCHETYPES, archetypeById, type Archetype } from './archetypes';
 import { CONTENT_ASSETS } from './contents';
 import { BUILDING_SITES, instantiateBuildingSite, type BuildingSite } from './buildingSites';
@@ -20,12 +21,12 @@ export interface YardAsset {
   fixtureLevels?: number;
   site?: BuildingSite;
 }
-export function discoverYardAssets(props: readonly AssetDef[] = ASSET_CATALOG, buildings: readonly Archetype[] = [...ARCHETYPES, ...yardLibraries.buildings], sites: readonly BuildingSite[] = BUILDING_SITES, vehicles: readonly VehicleDefinition[] = VEHICLES): YardAsset[] {
+export function discoverYardAssets(props: readonly AssetDef[] = ASSET_CATALOG, buildings: readonly Archetype[] = [...ARCHETYPES, ...(churchCatalog?.churchBuildings ?? []), ...yardLibraries.buildings], sites: readonly BuildingSite[] = BUILDING_SITES, vehicles: readonly VehicleDefinition[] = VEHICLES): YardAsset[] {
   const fixtures = new Set(CONTENT_ASSETS.map(a => a.id));
   return [
     ...buildings.map(a => ({ id: `building:${a.id}`, name: a.label, category: 'building', material: a.construction.structure,
       destruction: `${a.construction.walls} collapse`, variants: 1,
-      w: a.w * (a.cellSize ?? CELL), d: a.d * (a.cellSize ?? CELL), clearance: Math.max(5, a.floors * .55 + 3), archetype: a })),
+      w: a.w * (a.cellSize ?? CELL), d: (a.d + (churchCatalog?.churches.find(c => c.id === a.id)?.parking ?? 0)) * (a.cellSize ?? CELL), clearance: Math.max(5, a.floors * .55 + 3), archetype: a })),
     ...sites.map(site => ({ id: `site:${site.id}`, name: site.label, category: 'site', material: 'mixed',
       destruction: 'independent buildings + equipment', variants: 1, w: site.w, d: site.d, clearance: 6, site })),
     ...vehicles.map(vehicle=>({id:`vehicle:${vehicle.id}`,name:vehicle.name,category:'vehicle',material:'mixed',destruction:'assembly',variants:2,w:vehicle.length*(vehicle.id==='tractor-trailer'?2:1.8),d:vehicle.width*1.6,clearance:10,vehicle})),

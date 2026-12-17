@@ -527,6 +527,7 @@ export class Hud {
   };
 
   resetCash(): void { this.cashCounter.reset(); }
+  lightCashCounter(): void { this.cashCounter.light(); }
 
   render(s: HudState): void {
     const permitInMenu = !!this.permitLogo.root.closest('.menu-permit-host');

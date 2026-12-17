@@ -1,0 +1,28 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "room",
+      "kind": "living",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "tile",
+      "contents": [
+        {
+          "id": "books",
+          "kind": "shelf",
+          "x": 0.05,
+          "y": 0.05,
+          "w": 0.9,
+          "d": 0.21,
+          "h": 1.2,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

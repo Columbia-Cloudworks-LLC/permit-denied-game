@@ -1,3 +1,4 @@
+import { mosqueArt } from "./mosqueRegistry";
 import { storeys } from "./storeys";
 import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
@@ -135,15 +136,17 @@ function ridgeKey(ridge: NonNullable<RoofSection["ridge"]>): string {
 }
 
 /** One roof panel. `snow` caps it white: winter, in a climate that allows snow. `detail` adds tile courses and seams. */
-export function drawRoofBay(g: Graphics, b: Building, roof: RoofSection, alpha: number, snow = false, detail = true): void {
+export function drawRoofBay(g: Graphics, b: Building, roof: RoofSection, alpha: number, snow = false, detail = true, moved?: Vert[], prepared?: (g: Graphics) => boolean, mask?: number): void {
   if (storeys(b)?.panel(g, b, roof, alpha, snow, detail)) return;
   if (utilities?.panel(g,b,roof,alpha,snow,detail)) return;
   if (farms?.panel(g, b, roof, alpha, snow, detail)) return;
   if (estate?.panel(g,b,roof,alpha,snow,detail)) return;
+  const pose = moved ?? displacedRoofVerts(roof);
   const drawn = new Set<string>();
-  drawRoofSection(g, b, roof, alpha, drawn, snow, detail, () => {
-    if (roof.material === 'glass' || roofShowsFrame(b, roof)) {
-      drawRoofFrame(g, b, roof, alpha * 0.92);
+  drawRoofSection(g, b, roof, alpha, drawn, snow, detail, pose, mask, () => {
+    if (roof.material === 'glass' || roof.state === 'falling' || roof.state === 'sagging' ||
+        (mask === undefined ? roofShowsFrame(b, roof) : mask)) {
+      if (!prepared?.(g)) drawRoofFrame(g, b, roof, alpha * 0.92, pose);
     }
   });
 }
@@ -156,9 +159,11 @@ function drawRoofSection(
   drawnRidges: Set<string>,
   snow: boolean,
   detail: boolean,
+  pose: Vert[],
+  mask: number | undefined,
   beforeCover?: () => void,
 ): void {
-  const verts = applyBrokenRoofEdge(b, roof, displacedRoofVerts(roof));
+  const verts = applyBrokenRoofEdge(b, roof, pose, mask);
   const cols = roofColors(b, roof, verts, snow);
   const faded = (roof.state === "falling" ? alpha * 0.9 : alpha) * (roof.material === 'glass' ? .28 : 1);
   // A brand fascia paints the eave band of a flat or canopy roof; the underside keeps the roof's own edge colour.
@@ -180,6 +185,7 @@ function drawRoofSection(
   if (!snow && roof.style !== "flat" && !roof.hip) roofLights(g,b,roof,faded);
   drawRidgeCap(g, b, roof, cols.edge, faded, drawnRidges);
   if (detail && (b.kind === "house" || civic(b))) housePanel(g,b,roof,faded,snow,cols.top);
+  mosqueArt?.mosqueRoof(g, b, roof, faded, snow);
   if (civic(b)) {
     if (roof.style === "flat") civicDeck(g, b, roof, faded, snow);
     else civicRidge(g, b, roof, faded, snow);

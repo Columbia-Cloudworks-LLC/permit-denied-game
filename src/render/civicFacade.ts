@@ -1,3 +1,4 @@
+import { synagogueBay, synagogueEntry } from "./synagogue";
 import { responseBay, postBadge } from "./responseFacade";
 import type { Graphics } from "pixi.js";
 import type { Building } from "../structure/types";
@@ -162,6 +163,10 @@ export function civicWall(
       alpha,
       1,
     );
+    if (id.startsWith("synagogue-")) {
+      synagogueBay(p, b, i, f, front, front && c.doorS);
+      continue;
+    }
     const roll = address(b, 71 + f * 197 + gx * 17 + gy);
     const glass = roll < 0.16 ? 0x917b55 : roll < 0.58 ? 0x476270 : 0x374955;
     const tower = (id === "city-hall" || id === "clock-hall") && f >= 2;
@@ -221,6 +226,8 @@ export function civicEntry(b: Building, maxFloor: number) {
     cs = b.cellSize,
     x = b.x + style.start * cs,
     y = b.y + (b.d - (style.recess ?? 0)) * cs;
+  if (id.startsWith("synagogue-"))
+    return synagogueEntry(b, x, y, style.width * cs, maxFloor);
   const tall = id === "city-hall" && maxFloor >= 1 && civicEntryMounted(b, 1);
   const canopy = style.canopy ||
     id === "neighborhood-clinic" ||
