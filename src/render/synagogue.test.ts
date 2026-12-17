@@ -4,6 +4,8 @@ import { createBuildingFromArchetype } from "../structure/building";
 import { ARCHETYPES } from "../world/archetypes";
 import { flatRoofDecks, getBuildingSurfaces } from "./buildingSurfaces";
 import { civicEntry, civicWall } from "./civicFacade";
+import { raisedSanctuary } from "../structure/rooftop";
+import { sanctuaryBounds } from "./civicStyle";
 import { synagogueRoof } from "./synagogueRoof";
 
 const roster = ARCHETYPES.filter((a) => a.traits?.use?.includes("synagogue"));
@@ -52,3 +54,20 @@ it.each([
     g.destroy();
   },
 );
+
+it("keeps the campus roof visible beyond its northern owner deck", () => {
+  const b = createBuildingFromArchetype("synagogue-campus", "TEST", 12, 14);
+  const g = new Graphics();
+  const owner = flatRoofDecks(b).decks.find(deck => {
+    g.clear();
+    synagogueRoof(g, b, deck, 1, false);
+    return g.getLocalBounds().width > 0;
+  })!;
+  expect(raisedSanctuary(b)).toBe(true);
+  const bounds = sanctuaryBounds(b, owner.z);
+  expect(owner.gy1).toBeLessThan(7);
+  expect(bounds.y + bounds.d).toBeGreaterThanOrEqual(b.y + 8 * b.cellSize);
+  expect(bounds.x + bounds.w).toBeGreaterThanOrEqual(owner.x1);
+  expect(bounds.z1).toBeGreaterThanOrEqual(owner.z + 1.61);
+  g.destroy();
+});

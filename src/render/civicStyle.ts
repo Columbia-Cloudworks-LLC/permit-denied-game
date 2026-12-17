@@ -210,3 +210,14 @@ export function civicEntryMounted(b: Building, floor = 0) {
   }
   return true;
 }
+
+// Raised sanctuary roofs can span several merged decks. Their last
+// painter owns the entire skin even when its own rectangle is offscreen.
+export function sanctuaryBounds(b: Building, z: number) {
+  const pad = .15; // Include the outer deck's eave overhang.
+  return {
+    x: b.x - pad, y: b.y - pad,
+    w: b.w * b.cellSize + 2 * pad, d: b.d * b.cellSize + 2 * pad,
+    z0: z - .2, z1: z + 4.5,
+  };
+}
