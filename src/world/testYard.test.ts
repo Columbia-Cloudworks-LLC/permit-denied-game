@@ -1,3 +1,5 @@
+import "../grocers/install";
+import {grocerBuildings} from "../grocers/catalog";
 import { VEHICLES } from '../vehicle/definitions';
 import { describe, it, expect } from 'vitest';
 import { FLOOR_Z } from '../game/constants';
@@ -51,7 +53,7 @@ describe('generated asset test yard', () => {
   it('covers every catalog and archetype, plus both floors of every fixture', () => {
     const t = yard();
     expect(t.yard!.issues).toEqual([]);
-    expect(t.yard!.bays).toHaveLength(ASSET_CATALOG.length - 2 + VEHICLES.length + ARCHETYPES.length + CONTENT_ASSETS.length + BUILDING_SITES.length);
+    expect(t.yard!.bays).toHaveLength(ASSET_CATALOG.length - 2 + VEHICLES.length + ARCHETYPES.length + grocerBuildings.length + CONTENT_ASSETS.length + BUILDING_SITES.length);
     expect(new Set(t.props.map(p => p.assetId))).toEqual(new Set(ASSET_CATALOG.filter(a=>!VEHICLES.some(v=>v.id===a.id)).map(a => a.id)));
     for (const a of ARCHETYPES) expect(t.buildings.some(b => b.archetypeId === a.id)).toBe(true);
     for (const a of CONTENT_ASSETS) {

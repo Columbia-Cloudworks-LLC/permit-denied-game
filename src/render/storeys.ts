@@ -1,3 +1,4 @@
+import { yardGrocers } from "../grocers/registry";
 import type { Building } from "../structure/types";
 import type { Town } from "../world/town";
 import type { Container } from "pixi.js";
@@ -13,4 +14,5 @@ export function storeys(b: Building) {
 }
 export function approaches(root: Container, t: Town, snow: boolean) {
   for (const art of suites) art.grounds(root, t, snow);
+  yardGrocers.grounds?.(root, t, snow);
 }

@@ -1103,7 +1103,7 @@ export class WorldRenderer {
   private pushDeck({ frame, b, live, needsDetails, fadeBox }: BuildingVisit, deck: FlatDeck): void {
     const snow = frame.town.groundCondition === "snow";
     const w = deck.x1 - deck.x0, d = deck.y1 - deck.y0;
-    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : stationRoof(b,deck.floor) ? 2 : civic(b) ? .8 : .4);
+    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : civic(b)?.panel ? 4 : stationRoof(b,deck.floor) ? 2 : civic(b) ? .8 : .4);
     frame.total++;
     if (live && !this.visibleBox(deck.x0, deck.y0, w, d, deck.z - .2, top)) return;
     // A long deck's screen bounds span far more than the deck, so test only the part nearest the dozer.
@@ -1157,7 +1157,7 @@ export class WorldRenderer {
     const moved = displacedRoofVerts(roof);
     const xs = moved.map(v => v.x), ys = moved.map(v => v.y), zs = moved.map(v => v.z);
     const rx = Math.min(...xs), ry = Math.min(...ys), rw = Math.max(...xs) - rx, rd = Math.max(...ys) - ry;
-    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (storeys(b) ? (b.floors > 12 ? 9 : 4.4) : utilities?.has(b) ? 3 : farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
+    const rz0 = Math.min(...zs), rz1 = Math.max(...zs) + (storeys(b) ? (b.floors > 12 ? 9 : 4.4) : utilities?.has(b) ? 3 : farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (civic(b)?.panel ? 4 : roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
     frame.total++;
     if (live && !this.visibleBox(rx, ry, rw, rd, rz0, rz1)) return;
     const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1);

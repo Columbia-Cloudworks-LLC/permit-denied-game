@@ -1,3 +1,4 @@
+import { yardGrocers } from "../grocers/registry";
 import { VEHICLES, vehicleDefinition } from '../vehicle/definitions';
 import { createVehicle } from '../vehicle/runtime';
 import type { VehicleDefinition, VehicleState } from '../vehicle/types';
@@ -19,7 +20,7 @@ export interface YardAsset {
   fixtureLevels?: number;
   site?: BuildingSite;
 }
-export function discoverYardAssets(props: readonly AssetDef[] = ASSET_CATALOG, buildings: readonly Archetype[] = ARCHETYPES, sites: readonly BuildingSite[] = BUILDING_SITES, vehicles: readonly VehicleDefinition[] = VEHICLES): YardAsset[] {
+export function discoverYardAssets(props: readonly AssetDef[] = ASSET_CATALOG, buildings: readonly Archetype[] = [...ARCHETYPES, ...yardGrocers.buildings], sites: readonly BuildingSite[] = BUILDING_SITES, vehicles: readonly VehicleDefinition[] = VEHICLES): YardAsset[] {
   const fixtures = new Set(CONTENT_ASSETS.map(a => a.id));
   return [
     ...buildings.map(a => ({ id: `building:${a.id}`, name: a.label, category: 'building', material: a.construction.structure,

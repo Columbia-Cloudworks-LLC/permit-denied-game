@@ -3,6 +3,7 @@
 Use the finished posts for sharing. Each includes original sound effects, the stamped application and the play address. The gameplay cuts include the machine and impact mix so editors can reuse them independently.
 
 | Clip | Ready to post | Gameplay only |
+| Grocers | [Last checkout](grocers/checkout.mp4) | [Cedar market and co-op collapse](grocers/checkout-gameplay.mp4) |
 | --- | --- | --- |
 | Geography | [Off the canopy](geography/exhibits.mp4) | [Gladys and the county fair wheel](geography/exhibits-gameplay.mp4) |
 | Geography | [Over the water](geography/crossing.mp4) | [Dozer crossing a river valley](geography/crossing-gameplay.mp4) |

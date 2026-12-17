@@ -77,7 +77,7 @@ function lantern(
 }
 
 export function civicCrown(b: Building, f: RooftopFixture) {
-  return f.kind === "bulkhead" && !!civic(b);
+  return f.kind === "bulkhead" && !!civic(b) && !civic(b)?.panel;
 }
 
 export function drawCrown(
@@ -241,10 +241,13 @@ export function civicDeck(
       (k) => k.floor === deck.floor && (!station || k.state === "mounted"),
     )
     .flatMap(rooftopCells);
+  // A cupola can project over adjacent cells. Paint them after the
+  // deck, retaining the supporting cell's transform on detached panels.
+  let crown: (() => void) | undefined;
   function module(gx: number, gy: number, z: number) {
     const kind = roofBay(b, gx, gy, deck.floor);
     const occupied = kit.some((c) => c.gx === gx && c.gy === gy);
-    if (!station && (!kind || occupied)) return;
+    if (!style?.panel && !station && (!kind || occupied)) return;
     const x = b.x + gx * cs,
       y = b.y + gy * cs;
     const p = new DetailPen(
@@ -258,6 +261,11 @@ export function civicDeck(
       alpha,
       1,
     );
+    if (style?.panel) {
+      const finish = style.panel(p, b, gx, gy, deck.floor, snow);
+      if (finish) crown = finish;
+      return;
+    }
     if (station) return stationPanel(p, b, station, gx, gy, snow, occupied);
     const high = kind === "saw" ? 0.76 : 0.46;
     const color = style!.trim;
@@ -326,4 +334,5 @@ export function civicDeck(
   } else
     for (let gx = deck.gx0; gx <= deck.gx1; gx++)
       for (let gy = deck.gy0; gy <= deck.gy1; gy++) module(gx, gy, deck.z);
+  crown?.();
 }
