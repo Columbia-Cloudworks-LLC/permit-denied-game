@@ -1,3 +1,4 @@
+import { buildingPackages } from './data/buildings/packages';
 import { parseCampaignPlacement } from './campaignPlacement';
 import { validateConstruction, validateLayout, stairLandingCells, type ConstructionDef, type LayoutDef, type OpeningDef } from '../structure/construction';
 import type { BuildingFeatureSpec, BuildingKind, FacadeTheme, LotZone, RoofAxis, RoofStyle } from '../structure/types';
@@ -488,7 +489,10 @@ export function occupiedMask(a: Archetype, w = a.w, d = a.d, floors = a.floors):
   }
   return a.footprint.map(layer => Array.from({ length: w }, (_, gx) => Array.from({ length: d }, (_, gy) => layer[gy]![gx] === '#')));
 }
-export const BUILDING_FILES = parseContentFiles(import.meta.glob<string>(['./data/**/*.building.json', './data/**/*.layout.json', './data/**/*.construction.json'], { eager: true, query: '?raw', import: 'default' }));
+export const BUILDING_FILES = parseContentFiles({
+  ...buildingPackages,
+  ...import.meta.glob<string>('./data/**/*.construction.json', { eager: true, query: '?raw', import: 'default' }),
+});
 export const ARCHETYPES = parseBuildingPackages(BUILDING_FILES);
 const BY_ID = new Map(ARCHETYPES.map(a => [a.id, a]));
 /** Lazily loaded packages (regional landmarks) join the id lookup; `ARCHETYPES` stays the eager roster. */

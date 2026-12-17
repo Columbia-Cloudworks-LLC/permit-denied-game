@@ -88,6 +88,13 @@ try {
         season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId), climate: climateById(rules.climateId) });
       const town = makeTown();
       const generationMs = Math.round(performance.now() - start);
+      if (!site.planId && site.index !== 7) {
+        if (town.buildings.length < 200 || town.buildings.length !== regional.growth?.total ||
+            town.lots.length !== town.buildings.length || town.buildings.some(b => !b.cells.length) ||
+            town.buildings.filter(b => b.commandHq).length !== 1) throw Error('Incomplete playable town');
+        result.homes = town.lots.filter(l => l.identity === 'residence').length;
+        result.streetSegments = town.network.segments.filter(s => s.roadClass !== 'driveway').length;
+      }
       Object.assign(result, { generationMs, authored: !!site.planId, version: GEOGRAPHY_VERSION,
         pose: [town.spawnX,town.spawnY,town.spawnHeading], query: search });
       const { issues: problems, footprintIssues = [] } = validateTown(town);

@@ -1,3 +1,5 @@
+import type { FaceGraphics } from './solidFace';
+import { beamFaces } from './beamFaces';
 import { storeys } from "./storeys";
 import { utilities } from "./utilities/registry";
 import { farms } from "./farms/registry";
@@ -374,48 +376,29 @@ export function roofCommandDepth(b: Building, roof: RoofSection, verts: RoofSect
   return Number.isFinite(walls) ? Math.max(depth, walls + 1) : depth;
 }
 
-function drawSlopedBeam(
-  g: Graphics,
-  a: { x: number; y: number; z: number },
-  b: { x: number; y: number; z: number },
-  halfW: number,
-  top: number,
-  side: number,
-  alpha: number,
-): void {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const px = (-dy / len) * halfW;
-  const py = (dx / len) * halfW;
-  const thick = 0.09;
-  const topQuad = [
-    { x: a.x + px, y: a.y + py, z: a.z },
-    { x: a.x - px, y: a.y - py, z: a.z },
-    { x: b.x - px, y: b.y - py, z: b.z },
-    { x: b.x + px, y: b.y + py, z: b.z },
-  ];
-  const under = topQuad.map((v) => ({ x: v.x, y: v.y, z: v.z - thick }));
-  drawSlopedQuad(g, under, side, side, alpha * 0.9);
-  drawSlopedQuad(g, [topQuad[0]!, topQuad[3]!, under[3]!, under[0]!], side, side, alpha);
-  drawSlopedQuad(g, [topQuad[1]!, topQuad[2]!, under[2]!, under[1]!], side, side, alpha);
-  drawSlopedQuad(g, topQuad, top, side, alpha);
-}
-
-export function drawRoofFrame(g: Graphics, b: Building, roof: RoofSection, alpha: number): void {
-  const beams = roofFrameBeams(roof);
+export function drawRoofFrame(g: Graphics, b: Building, roof: RoofSection, alpha: number, pose?: RoofSection["verts"]): void {
+  const beams = roofFrameBeams(roof, pose);
   if (beams.length === 0) return;
   const steel = roof.bay || b.construction.structure === 'metal';
   const top = steel ? PAL.roofMetal : PAL.woodTop;
   const side = steel ? PAL.metalDark : PAL.woodDark;
   for (const beam of beams) {
     const half = beam.kind === "plate" ? 0.055 : 0.045;
-    drawSlopedBeam(g, beam.a, beam.b, half, top, side, alpha);
+    if ((g as FaceGraphics).overviewFaces?.beam(beam.a, beam.b, half, top, side, alpha)) continue;
+    beamFaces((face, color, opacity) => drawSlopedQuad(g, face, color, color, opacity), beam.a, beam.b, half, top, side, alpha);
   }
 }
 
 type InteriorDrawKind = "floor" | "stub" | "fixture" | "partition";
-export type InteriorCmd = { paintAlpha?: number; floor:number; depth: number; kind: InteriorDrawKind; run: (g: Graphics) => void };
+export type InteriorCmd = {
+  stationaryId?: string;
+  interiorPaint?: string;
+  paintAlpha?: number;
+  floor: number;
+  depth: number;
+  kind: InteriorDrawKind;
+  run: (g: Graphics) => void;
+};
 export type LocalFade = (key: string, x: number, y: number, w: number, d: number, z: number, top: number) => number;
 
 /** One building's interior pass: where commands go, how pieces fade, and how high to draw. */
@@ -426,19 +409,24 @@ interface InteriorPass {
   localFade: LocalFade;
   maxFloor: number;
   reveal?: boolean;
+  trackPaint: boolean;
   coverage: ReturnType<typeof interiorFloorCoverage>;
 }
 
 export function interiorCmds(
   b: Building,
   fade: number,
-  options: { reveal?: boolean; maxFloor?: number;
+  options: { reveal?: boolean; maxFloor?: number; trackPaint?: boolean;
     fadeBox?: LocalFade } = {},
 ): InteriorCmd[] {
   const pass: InteriorPass = {
     b, fade, cmds: [], reveal: options.reveal,
     localFade: (key, x, y, w, d, z, top) => fade * (options.fadeBox?.(key, x, y, w, d, z, top) ?? 1),
     maxFloor: options.maxFloor ?? Infinity,
+    // Specialized interiors can ride moving supports or supply their own
+    // animated decorations. Keep those on the per-frame paint path.
+    trackPaint: !!options.trackPaint && !b.openDecks && !b.silos && !b.elevatedTank &&
+      !storeys(b) && !utilities?.has(b) && !farms?.farm(b) && !estate?.style(b) && !dockColor(b),
     coverage: interiorFloorCoverage(b, options.reveal),
   };
   if (b.loft && pass.maxFloor > 0) farms?.loft(b, pass.cmds, pass.localFade, !!pass.reveal);
@@ -509,7 +497,27 @@ function floorSpans(spans: Spans): Spans {
   return split;
 }
 
-function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage }: InteriorPass, span: ReturnType<typeof interiorFloorCoverage>["spans"][number]): void {
+// A structural step increments the whole building revision even when only
+// the roof moved. Encode the actual inputs to the slab paint per tile, with
+// no hash collisions: broken edges, overhead light, wall and column contacts.
+function slabPaint(b: Building, span: InteriorFloorSpan, coverage: InteriorPass["coverage"]): string {
+  const cover = overhead(b), sun = daylight(), f = span.floor;
+  const dx = Math.round(sun.dx * FLOOR_Z / b.cellSize), dy = Math.round(sun.dy * FLOOR_Z / b.cellSize);
+  const {hasFloor} = coverage;
+  let paint = "";
+  for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
+    const cell = b.grid[f]![gx]?.[gy], sx = gx - dx, sy = gy - dy;
+    let bits = (hasFloor(gx-1,gy,f) ? 1 : 0) | (hasFloor(gx+1,gy,f) ? 2 : 0) |
+      (hasFloor(gx,gy-1,f) ? 4 : 0) | (hasFloor(gx,gy+1,f) ? 8 : 0);
+    if (cover[gy*b.w+gx]! > f) bits |= 16;
+    if (sx >= 0 && sy >= 0 && sx < b.w && sy < b.d && cover[sy*b.w+sx]! > f) bits |= 32;
+    if (cell && cellPresent(cell)) bits |= cell.cladding?.hp === 0 ? 128 : 64;
+    paint += String.fromCharCode(bits);
+  }
+  return paint;
+}
+
+function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage, trackPaint }: InteriorPass, span: ReturnType<typeof interiorFloorCoverage>["spans"][number]): void {
   if (span.floor > maxFloor || (!b.openDecks && !paintsFloorSlab(span.floor))) return;
   const cs = b.cellSize;
   const alpha = localFade(`floor:${span.floor}:${span.gx0}:${span.gy0}`, b.x + span.gx0 * cs,
@@ -517,13 +525,15 @@ function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage }: InteriorPass,
     span.floor * FLOOR_Z, span.floor * FLOOR_Z + FLOOR_H);
   cmds.push({
     paintAlpha: alpha, floor:span.floor, kind: "floor",
+    interiorPaint: trackPaint ? slabPaint(b, span, coverage) : undefined,
+    stationaryId: trackPaint ? `slab:${span.floor}:${span.gx0}:${span.gy0}:${span.gx1}:${span.gy1}:${span.finish}` : undefined,
     depth: interiorFloorPainterDepth(b, span) - (b.openDecks ? 100 : 0),
     run: (g) => { drawInteriorFloorSpan(g, b, span, alpha, coverage.hasFloor); drawBowlingLanes(g, b, span, alpha); },
   });
 }
 
 /** Fixtures show on an exposed floor, or anywhere when the interior is revealed. */
-function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal }: InteriorPass, fixture: Building["fixtures"][number]): void {
+function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal, trackPaint }: InteriorPass, fixture: Building["fixtures"][number]): void {
   if (fixture.broken || fixture.floor > maxFloor) return;
   const exposed = fixture.support.some(s => coverage.hasFloor(s.gx, s.gy, fixture.floor));
   if (!reveal && !exposed) return;
@@ -543,6 +553,9 @@ function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal }: Interio
   }
   cmds.push({
     paintAlpha: alpha, floor:fixture.floor, kind: fixture.kind === "partition" ? "partition" : "fixture", depth,
+    stationaryId: trackPaint ? "fixture:" + fixture.id : undefined,
+    interiorPaint: trackPaint ? [fixture.x, fixture.y, fixture.w, fixture.d, fixture.h,
+      fixture.floor, fixture.heading, fixture.hp, fixture.pose.crush].join(":") : undefined,
     run: (g) => drawInteriorFixture(g, b, fixture, alpha, true),
   });
 }

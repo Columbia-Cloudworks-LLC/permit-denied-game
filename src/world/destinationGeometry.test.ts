@@ -4,6 +4,7 @@ import { countyAt, placementForRules, resolveCountyLink } from '../game/overworl
 import { parseSessionFromSearch } from '../game/session';
 import { biomeById } from './biomes';
 import { climateById } from './climate';
+import { DESTINATIONS } from './destinations';
 import { validateTown } from './districts';
 import { createTown } from './town';
 
@@ -23,10 +24,34 @@ function build(region: string, index: number) {
   return town;
 }
 
-it('fills the spare frontage deterministically including the authority building', () => {
-  const lots = () => build('US-MD', 4).buildings.map(b => [b.x, b.y, b.archetypeId]);
+it('sizes every generated stop independently of its siblings, leaving plans and estates intact', () => {
+  for (const site of DESTINATIONS) {
+    const place = placementForRules({ regionId: site.regionId, countyIndex: site.index, destinationId: site.id })!;
+    if (site.planId || site.index === 7) {
+      expect(place.cityPlan?.id).toBe(site.planId);
+      expect(place.growth?.total).toBeUndefined();
+    } else {
+      expect(place.cityPlan).toBeUndefined();
+      expect(place.growth?.total).toBeGreaterThanOrEqual(200);
+      expect(place.growth?.total).toBeLessThanOrEqual(250);
+    }
+  }
+});
+
+it('fills neighborhoods deterministically including the authority building', () => {
+  const lots = () => {
+    const town = build('US-MD', 4);
+    expect(town.batchOverview).toBe(true);
+    expect(town.sceneryLimit).toBe(town.buildings.length * 4);
+    expect(town.buildings.filter(b => b.commandHq)).toHaveLength(1);
+    expect(town.buildings.every(b => b.cells.length && b.lotId)).toBe(true);
+    expect(town.lots.filter(l => l.identity === 'residence').length).toBeGreaterThan(80);
+    expect(new Set(town.lots.map(l => l.frontage.segmentId)).size).toBeGreaterThan(60);
+    return town.buildings.map(b => [b.x, b.y, b.archetypeId]);
+  };
   const original = lots();
-  expect(original).toHaveLength(29);
+  expect(original.length).toBeGreaterThanOrEqual(200);
+  expect(new Set(original.map(([x, y]) => x + ',' + y)).size).toBe(original.length);
   expect(lots()).toEqual(original);
 }, 30000);
 

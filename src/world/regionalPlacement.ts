@@ -47,6 +47,8 @@ export interface RegionalPlacement {
   dressTown?: (town: import('./town').Town) => void;
   regionId?: string;
   trafficScale?: number;
+  /** Atlas street plan and occupied lot count, including the civic core and HQ. */
+  growth?: ReturnType<typeof import('./townGrowth').townGrowth>;
   blockExtra?: number;
   flavor: Pick<RegionalFlavor, 'boosts' | 'signatures'>;
   archetype: Pick<CountyArchetype, 'boosts' | 'signatures'>;

@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "id": "synagogue-chabad",
+  "label": "CHABAD HOUSE",
+  "w": 7,
+  "d": 6,
+  "floors": 2,
+  "kind": "house",
+  "construction": "timber-house",
+  "roof": "gable",
+  "roofAxis": "x",
+  "theme": "civic",
+  "wallColor": 15060903,
+  "fasciaColor": 3231347,
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": true,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "synagogue"
+    ],
+    "form": [
+      "chabad"
+    ],
+    "style": [
+      "civic",
+      "chabad"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "township": 0.35,
+      "suburb": 0.035,
+      "city-borough": 0.35
+    },
+    "family": "synagogue",
+    "maxRepeats": 1,
+    "urbanBands": [
+      "suburban",
+      "borough-mixed"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "sanctuary",
+      "role": "sanctuary",
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "d": 6,
+      "floor": 0,
+      "floors": 1,
+      "layout": "sanctuary.layout.json"
+    },
+    {
+      "id": "residence",
+      "role": "residence",
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "d": 6,
+      "floor": 1,
+      "floors": 1,
+      "layout": "residence.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.92,
+      "kind": "door"
+    }
+  ]
+}

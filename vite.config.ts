@@ -41,8 +41,8 @@ const VENDOR_CHUNKS: [string, string[]][] = [
   ["vehicles", ["/src/vehicle/"]],
   // Vertex sampling, drainage and pad fitting are shared by terrain planning, contact and rendering.
   ["relief", ["/src/world/elevation.ts", "/src/world/geography.ts", "/src/world/terracing.ts", "/src/world/footprint.ts", "/src/world/groundCondition.ts", "/src/world/climate.ts"]],
-  // Pure paint tables shared by the town renderer and gameplay artwork.
-  ["finishes", ["/src/render/palette.ts", "/src/render/civicStyle.ts", "/src/render/lighting.ts"]],
+  // Building detail and paint helpers shared by the town renderer and gameplay artwork.
+  ["finishes", ["/src/render/palette.ts", "/src/render/civicStyle.ts", "/src/render/buildingLod.ts", "/src/render/lighting.ts"]],
 ];
 
 const testShared = {

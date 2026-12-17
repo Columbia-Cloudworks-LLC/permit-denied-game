@@ -6,6 +6,7 @@ import { Rng } from "../game/rng";
 import { DISTRICT_COUNTS, type DistrictId } from "../game/session";
 import type { Building, GroundPatch, Lot, Prop } from "../structure/types";
 import { selectBiome, type BiomeProfile } from "./biomes";
+import type { Survey } from "./townGrowth";
 import { ruralGridDims } from "./terrain";
 import type { SeasonId } from "./season";
 import { aridLandscape, climateForBiome, type ClimateEnvelope } from "./climate";
@@ -93,6 +94,7 @@ export interface LayoutIssue {
 export type TopologyFamily = "county" | "crossroads" | "tjunction" | "curve-farm" | "loop" | "frontage";
 
 export interface RuralLayout {
+  sceneryLimit?: number;
   buildings: Building[];
   props: Prop[];
   lots: Lot[];
@@ -161,7 +163,9 @@ export function generateRuralLayout(
     throw Error(`Insufficient dry frontage for ${campaign?.id ?? id} seed ${seed} after six layouts`);
   };
   if (!campaign) return fill();
-  return runWithParcelProfile(campaign.generation.parcel, campaign.generation.parcel, () => {
+  const growth = environment?.regional?.cityPlan ? undefined : environment?.regional?.growth;
+  const parcel = growth?.parcels(campaign) ?? campaign.generation.parcel;
+  return runWithParcelProfile(parcel, parcel, () => {
     if (!campaign.composition) return fill();
     // Exhaust the original sequence first. Some regional mixes (Clyde River)
     // need more candidate blocks to meet the same skyline and diversity rules.
@@ -170,7 +174,9 @@ export function generateRuralLayout(
     for (let attempt = 0; attempt < attempts; attempt++) {
       try {
         const layout = withLayoutSeed(generate(attempt), seed);
-        const report = evaluateCampaignComposition(layout.buildings, campaign, ARCHETYPES);
+        // The district quotas apply to the original core, including the objective and dispatch.
+        const core = growth ? layout.buildings.slice(0, campaign.generation.buildingCount + 1) : layout.buildings;
+        const report = evaluateCampaignComposition(core, campaign, ARCHETYPES);
         if (report.ok && (environment?.regional?.cityPlan || layout.diagnostic.ok) && layout.buildings.filter(building => building.campaignLandmark).length === 1) return layout;
         errors.push(`attempt ${attempt}: ${report.issues.join('; ') || 'landmark or count failed'}`);
       } catch (err) {
@@ -190,6 +196,7 @@ type ArchetypePick = (lot: Lot, rng: Rng, tried: ReadonlySet<string>) => Archety
 
 /** Placement state shared by every phase of one rural or campaign layout attempt. */
 interface RuralPlacement {
+  stock: readonly Archetype[];
   campaign: CampaignLevelDef | undefined;
   count: number;
   rng: Rng;
@@ -233,31 +240,56 @@ function generateRuralLayoutInner(
   // Reserve enough candidate frontage for rejected shore lots. Dense profiles
   // already include a separate budget for urban composition and open space.
   const demand = campaign?.composition ? count + 8 : Math.ceil(count * 1.45);
+  const regional = environment?.regional;
+  const growth = !plan && campaign ? regional?.growth : undefined;
+  const total = growth?.total;
+  const area = campaign ? growth?.survey(campaign, geographySeed) : undefined;
   const surface = plan
     ? paintSurfaceGrid({ minX: 0, minY: 0, maxX: plan.width, maxY: plan.depth }, seed, planSurfaceAt(plan), planIrrigatedAt(plan))
-    : ruralSurface(geographySeed, biome, demand, campaign, originX, originY, climate);
+    : ruralSurface(geographySeed, biome, demand, campaign, originX, originY, climate, area);
   // A new random stream alone barely moves a rectangular grid. Explore
   // distinct offsets within the existing survey margin after a shortfall.
   const dx = attempt ? (attempt % 2 ? 10 : -4) : 0;
   const dy = attempt === 1 ? -10 : 0;
-  const b = plan ? new RoadBuilder()
+  const b = area && growth ? growth.streets(area, surface, seed, attempt) : plan ? new RoadBuilder()
     : pickSkeleton(surface, topology, demand, originX + dx, originY + dy, seed, campaign, attempt >= 2).builder;
   if (plan) buildPlanStreets(b, plan);
-  else growStreets(b, rng, count, campaign, surface);
+  else if (!area) growStreets(b, rng, count, campaign, surface);
 
   const buildings: Building[] = [];
   const used = new Map<string, number>();
+  // Adding even a low-weight candidate rerolls seeded streets.
+  // Keep standalone levels open to all styles. Atlas towns use the regional
+  // selection or a named frontage, including when a planned building won't fit.
+  const stock = plan || growth ? ARCHETYPES.filter(a =>
+    (a.campaign?.family === "synagogue" ? (regional?.regionBoosts?.[a.id] ?? 1) > 1 :
+      a.campaign?.family !== "mosque" || regionalWeight(regional, a.id) > 1) ||
+    plan?.frontages?.some(band => band.types.includes(a.id)),
+  ) : ARCHETYPES;
   const run: RuralPlacement = {
+    stock,
     campaign, count, rng, b, surface,
     issues: [], rejected: [], buildings, kept: [], corridors: [], used,
     publicSegs: () => b.segments.filter((s) => s.roadClass !== "driveway" && s.roadClass !== "ramp"),
-    pick: campaign ? campaignPicker(campaign, used, buildings, environment?.regional) : undefined,
+    pick: campaign ? campaignPicker(campaign, used, buildings, stock, environment?.regional) : undefined,
     regional: environment?.regional,
     plan,
   };
   if (plan) placePlanLandmarks(run, plan);
-  const { pool, urban } = plan && campaign ? planLotPool(run, plan, campaign, seed) : ruralLotPool(run, seed);
-  placeRuralBuildings(run, pool, seed);
+  const { pool, urban } = plan && campaign ? planLotPool(run, plan, campaign, seed) : ruralLotPool(run, seed, total);
+  if (area && growth && total && regional && campaign) {
+    const districts = growth.neighborhoods(pool, b, area, seed, regional, campaign);
+    placeRuralBuildings(run, districts.core, seed);
+    run.count = total;
+    for (const { lot, stock } of districts.streets) {
+      if (run.kept.length >= total) break;
+      if (lot.openSpaceName || run.kept.some(other => other.id === lot.id)) continue;
+      placeCampaignLot(run, lot, undefined, pool, (parcel, random, tried) => districts.pick(stock, parcel, random, tried));
+    }
+    if (run.kept.length < total) run.issues.push({
+      code: "capacity", detail: `placed ${run.kept.length} of ${total} from ${pool.length} lots`,
+    });
+  } else placeRuralBuildings(run, pool, seed);
   const { network, bounds } = finishRuralNetwork(run, urban, originX, originY);
   dressAridRoads(network, climate, bounds, (x, y) => surfaceAt(surface, x, y) === "wash");
   const kept = run.kept;
@@ -275,7 +307,7 @@ function generateRuralLayoutInner(
 
   const roads = derivedRoadBoxes(network);
   const { spawn, roadSpawn } = ruralSpawns(network, buildings, props, campaign, surface);
-  const propBudget = campaign?.generation.dressingBudget ?? DRESSING.districtMax[id];
+  const propBudget = total ? total * 4 : campaign?.generation.dressingBudget ?? DRESSING.districtMax[id];
   if (plan) stampPlanFarms(surface, plan);
   const features = deriveTerrainFeatures({
     biome,
@@ -328,17 +360,18 @@ function generateRuralLayoutInner(
     surface,
     features,
     campaignLevel: campaign?.id,
-    diagnostic: { ok: run.issues.length === 0 && kept.length === count, issues: run.issues },
+    sceneryLimit: total ? propBudget : undefined,
+    diagnostic: { ok: run.issues.length === 0 && kept.length === run.count, issues: run.issues },
     nhood: { rejected: run.rejected, urban },
     urban,
     cityDecor: planDecor(plan),
   };
 }
 
-function ruralSurface(seed: number, biome: BiomeProfile, count: number, campaign: CampaignLevelDef | undefined, originX: number, originY: number, climate: ClimateEnvelope): SurfaceGrid {
+function ruralSurface(seed: number, biome: BiomeProfile, count: number, campaign: CampaignLevelDef | undefined, originX: number, originY: number, climate: ClimateEnvelope, area?: Survey): SurfaceGrid {
   const blockW = campaign?.generation.parcel.blockW ?? 40;
   const blockD = campaign?.generation.parcel.blockD ?? 36;
-  const bounds = estimateRuralSurfaceBounds(count, originX, originY, blockW, blockD);
+  const bounds = area ?? estimateRuralSurfaceBounds(count, originX, originY, blockW, blockD);
   return generateSurfaceGrid({
     seed,
     biome,
@@ -367,16 +400,16 @@ function growStreets(b: RoadBuilder, rng: Rng, count: number, campaign: Campaign
 }
 
 /** Cut lots along a compact street cluster; campaign lots also get urban roles and reserved open spaces. */
-function ruralLotPool(run: RuralPlacement, seed: number): { pool: Lot[]; urban: UrbanGeographyReport | undefined } {
+function ruralLotPool(run: RuralPlacement, seed: number, total?: number): { pool: Lot[]; urban: UrbanGeographyReport | undefined } {
   const { b, campaign, count } = run;
-  const developed = selectStreetCluster(
+  const developed = total ? b.segments : selectStreetCluster(
     b.segments,
     b.nodes,
     campaign ? Math.ceil(count * 2.4) + 4 : Math.ceil(count * 1.7) + 6,
     new Rng(seed ^ 0x51a11),
   );
-  const alloc = allocateFrontage(developed, b.nodes, campaign ? count * 4 : count * 3, new Rng(seed ^ 0x51a11), [], b.segments, run.surface);
-  const pool = selectLotCluster(alloc.lots, campaign ? Math.min(alloc.lots.length, count * 3) : count * 2, new Rng(seed ^ 0xc1a55));
+  const alloc = allocateFrontage(developed, b.nodes, total ?? (campaign ? count * 4 : count * 3), new Rng(seed ^ 0x51a11), [], b.segments, run.surface);
+  const pool = total ? alloc.lots : selectLotCluster(alloc.lots, campaign ? Math.min(alloc.lots.length, count * 3) : count * 2, new Rng(seed ^ 0xc1a55));
   run.rejected.push(...alloc.rejected);
   if (!campaign) return { pool, urban: undefined };
   const urban = reserveNamedOpenSpaces(campaign, pool, classifyUrbanGeography(campaign, pool, b.segments, b.nodes));
@@ -441,7 +474,7 @@ function planOrdinaryLots(run: RuralPlacement, pool: readonly Lot[]): { lots: Lo
   // Still plan the full skyline quota. Local streets consume the low end of the
   // height-sorted queue. The whole city's ordinary stock must pass composition.
   const plan = planCampaignComposition(campaign, reserved.size ? lots.filter(l => !reserved.has(l.id)) : lots,
-    needed, ARCHETYPES, run.rng, run.regional);
+    needed, run.stock, run.rng, run.regional);
   for (const [lotId, buildingId] of reserved) plan.assignments.unshift({ lotId, buildingId });
   for (const detail of plan.issues.filter(text => !text.includes('planned'))) {
     run.issues.push({ code: 'composition-plan', detail });
@@ -649,6 +682,7 @@ function finishRuralNetwork(run: RuralPlacement, urban: UrbanGeographyReport | u
     ...run.buildings.flatMap(buildingOccupy),
     ...(urban?.openSpaces ?? []).map(space => ({ x: space.x, y: space.y, w: space.w, d: space.d })),
   ]);
+  if (run.regional?.growth) b.trimDeadEnds((x, y) => surfaceAt(run.surface, x, y) === "water");
   const network = b.finish({ normalize: false });
   if (run.plan?.perimeter) network.survey = bounds;
   for (const lot of kept) {
@@ -1333,7 +1367,14 @@ export function spawnPointClear(buildings: readonly Building[], props: readonly 
   return true;
 }
 
+// Borough centers share a band with lower streets. Check the actual lot
+// when substituting for a planned building that did not fit.
+function fitsSkyline(entry: Archetype, lot: Lot): boolean {
+  return entry.floors > 1 || (lot.districtRole !== "borough-center" && lot.districtRole !== "downtown-core");
+}
+
 function assignedPicker(
+  stock: readonly Archetype[],
   campaign: CampaignLevelDef,
   used: Map<string, number>,
   assignedId: string,
@@ -1348,8 +1389,8 @@ function assignedPicker(
       if (size.w + 0.08 <= lot.buildable.w && size.d + 0.08 <= lot.buildable.d) return assigned;
     }
     if (!campaign.composition) return fallback?.(lot, rng, tried);
-    const fallbacks = sameBandCandidates(assigned, campaign, ARCHETYPES, used, ordinaryTarget)
-      .filter(entry => !tried.has(entry.id))
+    const fallbacks = sameBandCandidates(assigned, campaign, stock, used, ordinaryTarget)
+      .filter(entry => !tried.has(entry.id) && fitsSkyline(entry, lot))
       .sort((a, b) => {
         if (assigned.floors >= 8) {
           const prefer = (entry: Archetype) => entry.floors >= 8 ? 0 : 1;
@@ -1366,7 +1407,7 @@ function assignedPicker(
   };
 }
 
-function placeCampaignLot(run: RuralPlacement, lot: Lot, assignedId: string | undefined, neighbors: Lot[]): boolean {
+function placeCampaignLot(run: RuralPlacement, lot: Lot, assignedId: string | undefined, neighbors: Lot[], local?: ArchetypePick): boolean {
   const { campaign, kept, rejected } = run;
   lot.zone = zoneForIndex(kept.length, run.count, lot.frontage.segmentId, run.b.segments);
   if (lot.boundary.length >= 3 && kept.some((k) => k.boundary.length >= 3 && convexOverlap(lot.boundary, k.boundary))) {
@@ -1375,8 +1416,8 @@ function placeCampaignLot(run: RuralPlacement, lot: Lot, assignedId: string | un
   }
   if (campaign && assignedId) growLotForAssigned(run, lot, archetypeFootprint(archetypeById(assignedId)), neighbors);
   const ordinaryTarget = campaign ? campaign.generation.buildingCount - 1 : 0;
-  const picker = campaign && assignedId ? assignedPicker(campaign, run.used, assignedId, ordinaryTarget,
-    run.plan?.frontages?.some(band => band.types.includes(assignedId)), run.pick) : run.pick;
+  const picker = local ?? (campaign && assignedId ? assignedPicker(run.stock, campaign, run.used, assignedId, ordinaryTarget,
+    run.plan?.frontages?.some(band => band.types.includes(assignedId)), run.pick) : run.pick);
   const building = placeBuildingInLot(lot, run.rng, run.buildings, run.publicSegs(), run.corridors, picker);
   if (!building) {
     rejected.push({ kind: "building", reason: assignedId ? `no-fit:${assignedId}` : "no-fit", points: lot.boundary });
@@ -1437,13 +1478,13 @@ function neighborSharesArchetype(buildings: readonly Building[], lot: Lot, id: s
   return false;
 }
 
-function campaignPicker(campaign: CampaignLevelDef, used: Map<string, number>, buildings: readonly Building[], regional?: RegionalPlacement) {
+function campaignPicker(campaign: CampaignLevelDef, used: Map<string, number>, buildings: readonly Building[], stock: readonly Archetype[], regional?: RegionalPlacement) {
   return (lot: Lot, rng: Rng, tried: ReadonlySet<string>) => {
     const ordinaryTarget = campaign.generation.buildingCount - 1;
     const legal = campaign.composition
-      ? legalOrdinaryCandidates(campaign, ARCHETYPES, used, ordinaryTarget)
-      : ARCHETYPES.filter(a => campaignEligible(a.campaign, campaign.id, { zone: lot.zone, used: used.get(a.id) ?? 0 }));
-    const pool = legal.filter(a =>
+      ? legalOrdinaryCandidates(campaign, stock, used, ordinaryTarget)
+      : stock.filter(a => campaignEligible(a.campaign, campaign.id, { zone: lot.zone, used: used.get(a.id) ?? 0 }));
+    const pool = legal.filter(a => fitsSkyline(a, lot) &&
       !tried.has(a.id) &&
       campaignEligible(a.campaign, campaign.id, {
         zone: lot.zone,

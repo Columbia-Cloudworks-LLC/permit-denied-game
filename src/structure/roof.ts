@@ -1028,13 +1028,29 @@ function roofNeighborFallDelay(building: Building, roof: RoofSection): number {
   return (Math.abs(mine) % 3) * ROOF_NEIGHBOR_FALL_DELAY;
 }
 
-function exposedRoofEdges(building: Building, roof: RoofSection): RoofEdge[] {
+// Only the renderer caches adjacency. The occupancy of each bay is sampled
+// every frame, including when its neighbour starts falling without retiring.
+const adjacent = new WeakMap<RoofSection, {
+  roofs: RoofSection[]; left?: RoofSection; right?: RoofSection;
+}>();
+
+export function openBayMask(b: Building, roof: RoofSection) {
+  let pair = adjacent.get(roof);
+  if (!pair || pair.roofs !== b.roofs) {
+    pair = { roofs: b.roofs, left: neighborRoofBay(b, roof, -1), right: neighborRoofBay(b, roof, 1) };
+    adjacent.set(roof, pair);
+  }
+  const open = (r?: RoofSection) => r?.state === 'gone' || r?.state === 'falling';
+  return +open(pair.left) | (+open(pair.right) << 1);
+}
+
+function exposedRoofEdges(building: Building, roof: RoofSection, mask?: number): RoofEdge[] {
   const edges: RoofEdge[] = [];
   if (roof.state === "gone") return edges;
   if (roof.neighbors) return (["minX", "maxX", "minY", "maxY"] as const).filter(edge => roofEdgeOpen(building, roof, edge));
   const alongY = roof.style === "gable" && building.roofAxis === "y";
-  if (neighborRoofBayOpen(building, roof, -1)) edges.push(alongY ? "minY" : "minX");
-  if (neighborRoofBayOpen(building, roof, 1)) edges.push(alongY ? "maxY" : "maxX");
+  if (mask === undefined ? neighborRoofBayOpen(building, roof, -1) : mask & 1) edges.push(alongY ? "minY" : "minX");
+  if (mask === undefined ? neighborRoofBayOpen(building, roof, 1) : mask & 2) edges.push(alongY ? "maxY" : "maxX");
   if (roof.state === "sagging" || roof.state === "falling") pushFallEdges(roof, edges);
   return edges;
 }
@@ -1056,8 +1072,9 @@ export function applyBrokenRoofEdge(
   building: Building,
   roof: RoofSection,
   verts: { x: number; y: number; z: number }[],
+  mask?: number,
 ): { x: number; y: number; z: number }[] {
-  const edges = exposedRoofEdges(building, roof);
+  const edges = exposedRoofEdges(building, roof, mask);
   if (edges.length === 0) return verts;
   const bounds = pointBounds(verts);
   const minZ = Math.min(...verts.map((v) => v.z));
@@ -1112,10 +1129,13 @@ function lerp3(
 }
 
 /** Sloped framing that rides the displaced roof plane. */
-export function roofFrameBeams(roof: RoofSection): RoofRafterBeam[] {
-  const verts = displacedRoofVerts(roof);
+export function roofFrameBeams(roof: RoofSection, verts = displacedRoofVerts(roof)): RoofRafterBeam[] {
+  return frameBeamsAtPose(!!roof.bay, verts);
+}
+
+export function frameBeamsAtPose(bay: boolean, verts: RoofSection['verts']): RoofRafterBeam[] {
   if (verts.length < 4) return [];
-  if (roof.bay) {
+  if (bay) {
     const lowered = verts.map(v => ({ ...v, z: Math.max(.08, v.z - .08) }));
     const [a, b, c, d] = lowered as [typeof verts[number], typeof verts[number], typeof verts[number], typeof verts[number]];
     return [

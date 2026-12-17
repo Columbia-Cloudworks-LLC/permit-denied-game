@@ -39,11 +39,11 @@ it('keeps attachments in front of intact and split host-wall runs at every viewi
 
 /** Records every fill colour a detail paints, so colour overrides can be checked without a canvas. */
 function paintedColors(b: Building, detail: FacadeDetailDef): number[] {
-  const colors: number[] = [];
-  const g = new Proxy({}, { get: (_target, key) => key === 'fill'
-    ? (style: number | { color?: number }) => { colors.push(typeof style === 'number' ? style : style.color ?? -1); return g; }
-    : () => g });
-  facadeDetailCommand(b, detail)!.run(g as never);
+  const g = new Graphics();
+  facadeDetailCommand(b, detail)!.run(g);
+  const colors = g.context.instructions.filter(i => i.action !== 'stroke')
+    .map(i => i.action === 'texture' ? i.data.style : i.data.style.color);
+  g.destroy();
   return colors;
 }
 

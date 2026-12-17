@@ -5,6 +5,9 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
 | Grocers | [Last checkout](grocers/checkout.mp4) | [Cedar market and co-op collapse](grocers/checkout-gameplay.mp4) |
+| Synagogues | [Six sanctuary designs](synagogues/halls.mp4) | [Paired roof and facade damage](synagogues/halls-gameplay.mp4) |
+| Churches | [Meetinghouse demolition](churches/meetinghouse.mp4) | [New England meetinghouse breach and steeple collapse](churches/meetinghouse-gameplay.mp4) |
+| Towns | [From the valley to the skyline](towns/valley.mp4) | [Galena and Aurora from above and on the street](towns/valley-gameplay.mp4) |
 | Geography | [Off the canopy](geography/exhibits.mp4) | [Gladys and the county fair wheel](geography/exhibits-gameplay.mp4) |
 | Geography | [Over the water](geography/crossing.mp4) | [Dozer crossing a river valley](geography/crossing-gameplay.mp4) |
 | Geography | [At the bank](geography/banks.mp4) | [Flooded road end, supported crossing and private entrance](geography/banks-gameplay.mp4) |
@@ -19,6 +22,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 | Governor's estate | [Georgia mansion demolition](estate/mansion.mp4) | [Governor's mansion](estate/mansion-gameplay.mp4) |
 | Response buildings | [Command post demolition](response/command-post.mp4) | [Incident command post](response/command-post-gameplay.mp4) |
 | Civic | [Community hall demolition](civic/community-hall.mp4) | [Portico and roof collapse](civic/community-hall-gameplay.mp4) |
+| Libraries | [Two reading rooms](libraries/reading-room.mp4) | [Gothic and Romanesque collapses](libraries/reading-room-gameplay.mp4) |
 | Residential | [Duplex demolition](residential/duplex.mp4) | [Side-by-side duplex](residential/duplex-gameplay.mp4) |
 | Main Street | [Tenpin teardown](main-street/lanes.mp4) | [Bowling alley](main-street/lanes-gameplay.mp4) |
 | Industrial realism | [Freight breach](industrial/freight.mp4) | [Depot approach](industrial/freight-gameplay.mp4) |

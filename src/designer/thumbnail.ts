@@ -1,3 +1,4 @@
+import '../render/installCityArt';
 import { Application } from 'pixi.js';
 import { AssetCaptureSession } from '../debug/assetCapture';
 import { WorldRenderer } from '../render/WorldRenderer';

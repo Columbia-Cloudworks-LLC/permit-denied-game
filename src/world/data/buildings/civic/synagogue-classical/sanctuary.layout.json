@@ -1,0 +1,58 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "room",
+      "kind": "living",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "tile",
+      "contents": [
+        {
+          "id": "ark",
+          "kind": "cabinet",
+          "x": 0.36,
+          "y": 0.03,
+          "w": 0.28,
+          "d": 0.09,
+          "h": 1.65,
+          "rotation": 0
+        },
+        {
+          "id": "bimah",
+          "kind": "table",
+          "x": 0.39,
+          "y": 0.23,
+          "w": 0.22,
+          "d": 0.13,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "seats-0",
+          "kind": "theater-seats",
+          "x": 0.09,
+          "y": 0.46,
+          "w": 0.31,
+          "d": 0.4,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "seats-1",
+          "kind": "theater-seats",
+          "x": 0.6,
+          "y": 0.46,
+          "w": 0.31,
+          "d": 0.4,
+          "h": 0.8,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

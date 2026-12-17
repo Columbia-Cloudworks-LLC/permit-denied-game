@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "id": "synagogue-prairie",
+  "label": "PRAIRIE SYNAGOGUE",
+  "w": 5,
+  "d": 7,
+  "floors": 1,
+  "kind": "house",
+  "construction": "timber-house",
+  "roof": "gable",
+  "roofAxis": "y",
+  "theme": "civic",
+  "wallColor": 15062700,
+  "fasciaColor": 3764842,
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "synagogue"
+    ],
+    "form": [
+      "prairie"
+    ],
+    "style": [
+      "civic",
+      "prairie"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "county": 0.35,
+      "village": 0.35,
+      "township": 0.35
+    },
+    "family": "synagogue",
+    "maxRepeats": 1,
+    "urbanBands": [
+      "rural",
+      "village-main-street"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "sanctuary",
+      "role": "sanctuary",
+      "x": 0,
+      "y": 0,
+      "w": 5,
+      "d": 7,
+      "floor": 0,
+      "floors": 1,
+      "layout": "sanctuary.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ]
+}

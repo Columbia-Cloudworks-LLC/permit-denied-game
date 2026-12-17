@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "id": "synagogue-campus",
+  "label": "MID-CENTURY SYNAGOGUE CAMPUS",
+  "w": 12,
+  "d": 8,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "wallColor": 11364427,
+  "fasciaColor": 3700608,
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "synagogue"
+    ],
+    "form": [
+      "campus"
+    ],
+    "style": [
+      "civic",
+      "campus"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "suburb": 0.1,
+      "township": 1
+    },
+    "family": "synagogue",
+    "maxRepeats": 1,
+    "urbanBands": [
+      "suburban"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "sanctuary",
+      "role": "sanctuary",
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "d": 8,
+      "floor": 0,
+      "floors": 1,
+      "layout": "sanctuary.layout.json"
+    },
+    {
+      "id": "school",
+      "role": "school",
+      "x": 7,
+      "y": 0,
+      "w": 5,
+      "d": 5,
+      "floor": 0,
+      "floors": 1,
+      "layout": "school.layout.json"
+    }
+  ],
+  "connections": [
+    {
+      "a": "sanctuary/0/room",
+      "b": "school/0/room",
+      "at": 0.5,
+      "width": 0.35
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.2916666666666667,
+      "kind": "door"
+    }
+  ]
+}

@@ -13,6 +13,9 @@ interface PublicBuilding {
   windows: "arch" | "ribbon" | "pier" | "sash";
   peak?: number;
   storefront?(p: DetailPen, index: number, floor: number, front: boolean, glass: number): boolean;
+  canopy?: boolean;
+  recess?: number;
+  bay?(p: DetailPen, index: number, floor: number, front: boolean, glass: number): boolean;
   panel?(p: DetailPen, b: Building, x: number, y: number, floor: number, snow: boolean): (() => void) | void;
 }
 
@@ -188,6 +191,13 @@ export const civicStyles: Record<string, PublicBuilding> = {
 };
 
 export function civic(b: Building): PublicBuilding | undefined {
+  if (b.archetypeId.startsWith("synagogue-")) {
+    const width = b.archetypeId === "synagogue-storefront" ? 6 : 3;
+    return {
+      masonry: b.wallColor!, trim: b.fasciaColor!, label: "", windows: "arch",
+      start: b.archetypeId === "synagogue-campus" ? 2 : (b.w - width) / 2, width,
+    };
+  }
   return civicStyles[b.archetypeId];
 }
 
@@ -195,7 +205,7 @@ export function civicEntryMounted(b: Building, floor = 0) {
   const style = civic(b);
   if (!style) return false;
   for (let i = style.start; i < style.start + style.width; i++) {
-    const c = b.grid[floor]?.[i]?.[b.d - 1];
+    const c = b.grid[floor]?.[i]?.[b.d - 1 - (style.recess ?? 0)];
     if (
       c?.state !== "intact" ||
       c.sag ||
@@ -205,4 +215,15 @@ export function civicEntryMounted(b: Building, floor = 0) {
       return false;
   }
   return true;
+}
+
+// Raised sanctuary roofs can span several merged decks. Their last
+// painter owns the entire skin even when its own rectangle is offscreen.
+export function sanctuaryBounds(b: Building, z: number) {
+  const pad = .15; // Include the outer deck's eave overhang.
+  return {
+    x: b.x - pad, y: b.y - pad,
+    w: b.w * b.cellSize + 2 * pad, d: b.d * b.cellSize + 2 * pad,
+    z0: z - .2, z1: z + 4.5,
+  };
 }

@@ -1,3 +1,4 @@
+import { synagogueBay, synagogueEntry } from "./synagogue";
 import { responseBay, postBadge } from "./responseFacade";
 import type { Graphics } from "pixi.js";
 import type { Building } from "../structure/types";
@@ -41,8 +42,9 @@ function windowBay(
 ) {
   const { windows, trim } = civic(b)!;
   const id = b.archetypeId;
+  if (civic(b)?.bay?.(p, i, f, front, glass)) return;
   if (civic(b)?.station && responseBay(p, b, i, f, front, glass)) return;
-  if (windows === "arch" && (!f || id === "branch-library")) {
+  if (windows === "arch" && (!f || id === "branch-library" || civic(b)?.bay)) {
     // A deep stone reveal around a fanlight. The bottom edge meets the transom.
     p.rect(0.085, 0.39, 0.83, 1.05, stone);
     arch(p, 0.415, 1.44, stone, 0.06);
@@ -161,6 +163,10 @@ export function civicWall(
       alpha,
       1,
     );
+    if (id.startsWith("synagogue-")) {
+      synagogueBay(p, b, i, f, front, front && c.doorS);
+      continue;
+    }
     const roll = address(b, 71 + f * 197 + gx * 17 + gy);
     const glass = roll < 0.16 ? 0x917b55 : roll < 0.58 ? 0x476270 : 0x374955;
     if (style.storefront?.(p, i, f, front, glass)) continue;
@@ -220,9 +226,11 @@ export function civicEntry(b: Building, maxFloor: number) {
   const id = b.archetypeId,
     cs = b.cellSize,
     x = b.x + style.start * cs,
-    y = b.y + b.d * cs;
+    y = b.y + (b.d - (style.recess ?? 0)) * cs;
+  if (id.startsWith("synagogue-"))
+    return synagogueEntry(b, x, y, style.width * cs, maxFloor);
   const tall = id === "city-hall" && maxFloor >= 1 && civicEntryMounted(b, 1);
-  const canopy =
+  const canopy = style.canopy ||
     id === "neighborhood-clinic" ||
     id === "school-classroom-wing" ||
     (style.station && !style.peak && style.station !== "tower");
@@ -319,7 +327,7 @@ export function civicEntry(b: Building, maxFloor: number) {
         );
       }
       p.box(-0.12, 0, h - 0.42, w + 0.24, projection + 0.16, 0.35, color);
-      const columns = tall
+      const columns = tall || (style.bay && style.peak && style.width >= 5)
         ? [0.21, 1.21, w - 1.21, w - 0.21]
         : [0.18, w - 0.18];
       for (const u of columns) {
@@ -419,7 +427,7 @@ export function civicEntry(b: Building, maxFloor: number) {
           );
         }
         // Relief in the pediment, an open book over the library entrance.
-        if (id === "branch-library") {
+        if (id === "branch-library" || style.bay) {
           for (const k of [-1, 1])
             p.poly(
               [

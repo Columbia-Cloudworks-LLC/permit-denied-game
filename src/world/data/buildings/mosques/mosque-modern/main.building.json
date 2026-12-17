@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "id": "mosque-modern",
+  "label": "CONTEMPORARY MOSQUE",
+  "w": 7,
+  "d": 7,
+  "floors": 4,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "mosque"
+    ],
+    "form": [
+      "modern"
+    ],
+    "style": [
+      "civic"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "hall",
+      "role": "hall",
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "d": 7,
+      "floor": 0,
+      "floors": 1,
+      "layout": "hall.layout.json"
+    },
+    {
+      "id": "gallery",
+      "role": "gallery",
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "d": 7,
+      "floor": 1,
+      "floors": 1,
+      "layout": "gallery.layout.json"
+    },
+    {
+      "id": "library",
+      "role": "library",
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "d": 7,
+      "floor": 2,
+      "floors": 1,
+      "layout": "library.layout.json"
+    },
+    {
+      "id": "classroom",
+      "role": "classroom",
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "d": 7,
+      "floor": 3,
+      "floors": 1,
+      "layout": "classroom.layout.json"
+    }
+  ],
+  "connections": [],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "city-borough": 0.045,
+      "city-downtown": 0.08,
+      "suburb": 0.025
+    },
+    "urbanBands": [
+      "borough-mixed",
+      "downtown-core",
+      "downtown-transition",
+      "suburban"
+    ],
+    "family": "mosque",
+    "maxRepeats": 1
+  }
+}
