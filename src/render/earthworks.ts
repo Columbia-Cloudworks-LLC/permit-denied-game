@@ -1,6 +1,6 @@
 import { bridgeFloodBox } from "../sim/roadBridge";
 import type { Graphics } from "pixi.js";
-import { intersectsWater, surfaceAt } from "../world/terrain";
+import { worldToCell, intersectsWater, surfaceAt, supportedInterval, traversalAt } from "../world/terrain";
 import { Rng } from "../game/rng";
 import { drape } from "./groundProjection";
 import { heightAt } from "../world/elevation";
@@ -128,12 +128,29 @@ export function footways(g: Graphics, town: Town) {
  * supported edges with a dark sill and a pale curb, within the shoulder.
  * These are static surface details, with no additional traversal rights. */
 export function crossingEdges(g: Graphics, town: Town) {
+  const flooded = new Set<number>();
   for (const s of town.network.segments) {
     if (s.layer || s.roadClass === "driveway" || s.supportLost) continue;
     for (let j = 1; j < s.points.length; j++) {
       const a = s.points[j-1], b = s.points[j];
       const dx = b.x-a.x, dy = b.y-a.y, length = Math.hypot(dx,dy);
       if (length < .01) continue;
+      // Flood the unsupported end of the painted street. The live query
+      // preserves junctions carried by a different crossing.
+      if (!supportedInterval(town.surface, s, j-1)) {
+        const r = s.width/2 + s.shoulder;
+        for (let y = Math.floor(Math.min(a.y,b.y)-r); y < Math.max(a.y,b.y)+r; y++)
+          for (let x = Math.floor(Math.min(a.x,b.x)-r); x < Math.max(a.x,b.x)+r; x++)
+            if (traversalAt(town.surface,x+.5,y+.5) === "water" && pointOnRoad(town.network,x+.5,y+.5)) {
+              const { ix, iy } = worldToCell(town.surface,x+.5,y+.5);
+              const index = iy * town.surface.cols + ix;
+              if (flooded.has(index)) continue;
+              flooded.add(index);
+              const bank = town.surface.geography!.shore[index] <= 1;
+              drawGroundPoly(g,x,y,1,1,town.frozen ? 0xaccddd : bank ? 0x428684 : 0x214969,bank ? .69 : .91);
+            }
+        continue;
+      }
       const h = Math.atan2(dy,dx), parts = Math.ceil(length / 1.2);
       for (const side of [-1,1]) {
         const offset = side * (s.width/2 + s.shoulder - .15);

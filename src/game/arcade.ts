@@ -153,6 +153,16 @@ export class ArcadeRun implements DamageObserver {
     this.targets = this.plots[this.job] ?? [];
   }
 
+  /** Distinct properties that need an approach, independent of score and timing. */
+  get approachCount() {
+    switch (this.job) {
+      case 'chain': return 1;
+      case 'wrecking': return 2;
+      case 'overtime': return this.overtimeGoal;
+      default: return this.targets.length;
+    }
+  }
+
   get multiplier() { return TIERS[this.rank][1]; }
   get tier() { return TIERS[this.rank][2]; }
   get fill() { return this.span ? this.timer / this.span : 0; }

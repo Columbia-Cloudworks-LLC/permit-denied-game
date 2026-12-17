@@ -1,3 +1,4 @@
+import { drySetback } from "./footprint";
 import { gradeSurvey } from "./grading";
 import { paintStreetSurface } from "../render/streetSurface";
 import type { VehicleState } from '../vehicle/types';
@@ -48,6 +49,7 @@ import { buildMonorail, type MonorailState } from "../sim/monorail";
 import { buildRoadBridge, roadBridgeProps, type RoadBridgeState } from "../sim/roadBridge";
 import { deriveTerrainFeatures, type TerrainFeature } from "./terrainFeatures";
 import {
+  SURFACE_ID,
   emptyGrassGrid,
   enforceOpenCorridors,
   finalizeStampedSurface,
@@ -200,6 +202,11 @@ export function createTown(options: TownOptions = {}): Town {
   if (!town.streetPaint && !town.roadBridges?.length && !town.network.hasDecks &&
       town.network.segments.length && (town.campaignLevel || town.home)) {
     town.streetPaint = (g,t) => paintStreetSurface(g,t.network);
+  }
+  if (!town.surface.geography) for (const lot of town.lots) {
+    const b = town.buildings.find(b => b.lotId === lot.id);
+    if (b && lot.buildable) lot.buildable = drySetback(town.surface, lot.buildable,
+      { x: b.x, y: b.y, w: b.w * b.cellSize, d: b.d * b.cellSize }, SURFACE_ID.water);
   }
   return town;
 }

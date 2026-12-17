@@ -19,6 +19,10 @@ const locations = {
   'gn-4235980': 'grain', 'gn-4243951': 'cow', 'gn-4915703': 'fair',
   'gn-4233813': 'mall', 'gn-4250542': 'office',
 } as const;
+export function hasExhibit(id: string | undefined, job: JobKind) {
+  const kind = locations[id as keyof typeof locations];
+  return !!kind && job !== 'standard' && (kind !== 'office' || job === 'finale');
+}
 type Kind = typeof locations[keyof typeof locations];
 type Tenant = [lot: string, title: string, sign: string, refit?: string];
 
@@ -132,7 +136,7 @@ function refit(town: Town, b: Building, id: string, name: string) {
 
 export function installExhibit(town: Town, destinationId: string | undefined, job: JobKind): void {
   const kind = locations[destinationId as keyof typeof locations];
-  if (!kind || job === 'standard' || town.exhibit || (kind === 'office' && job !== 'finale')) return;
+  if (town.exhibit || !hasExhibit(destinationId, job)) return;
   const tenants = leases[kind];
   // Parcel indices change as rivers displace lots. A single attraction
   // needs a real approach from its own frontage, clear of the command post.

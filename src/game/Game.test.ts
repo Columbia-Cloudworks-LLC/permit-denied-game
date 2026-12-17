@@ -87,6 +87,9 @@ beforeEach(async () => {
   history.replaceState(null, '', '/?mode=sandbox&level=county&seed=7');
   document.body.innerHTML = '<div id="game-root"></div><div id="hud-root"></div>';
   game?.destroy();
+  // Long runs of synchronous frames can starve Vitest's worker messages on Windows.
+  // Yield between boots, outside the fixed-step simulation.
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
   game = await boot();
   internal = game as unknown as GameInternals;
 });

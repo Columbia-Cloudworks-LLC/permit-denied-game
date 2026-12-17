@@ -359,11 +359,19 @@ export function missingSpan(s: RoadSegment, edge: number): boolean {
 
 const nearbySegs: RoadSegment[] = [];
 
+/** Temporary at-grade public ribbons support travel until permanent bridges
+ * are authored. Private entrances never confer support, even on ice. */
+export function crossingKind(s: RoadSegment, edge: number) {
+  if (missingSpan(s, edge) || s.roadClass === "driveway") return;
+  return s.layer > 0 ? "deck" : s.layer === 0 ? "temporary" : undefined;
+}
+
 export function roadSurfaceAt(
   network: RoadNetwork,
   x: number,
   y: number,
   currentLayer?: number,
+  crossingOnly: boolean | ((s: RoadSegment, edge: number) => boolean) = false,
 ): RoadSurfaceHit {
   const idx = indexNetwork(network);
   idx.hash.query(x - 1.2, y - 1.2, 2.4, 2.4, nearbySegs);
@@ -371,7 +379,8 @@ export function roadSurfaceAt(
   const consider = (seg: RoadSegment): void => {
     if (seg.supportLost) return;
     const hit = projectPointToPolyline(seg.points, x, y);
-    if (missingSpan(seg, hit.index)) return;
+    if (crossingOnly ? !crossingKind(seg, hit.index) : missingSpan(seg, hit.index)) return;
+    if (typeof crossingOnly === "function" && !crossingOnly(seg, hit.index)) return;
     const half = seg.width * 0.5 + seg.shoulder;
     if (hit.dist <= half && hit.dist < best.dist) {
       best = {

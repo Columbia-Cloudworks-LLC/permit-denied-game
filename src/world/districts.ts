@@ -37,6 +37,10 @@ export interface DistrictIssue {
 }
 
 export interface DistrictReport {
+  /** Phase 2 findings do not change existing dispatch or fixture admission. */
+  footprintIssues?: string[];
+  /** Includes advisory evidence, independent of legacy generation admission. */
+  diagnosticStatus?: "pass" | "review" | "fail";
   ok: boolean;
   issues: DistrictIssue[];
 }
@@ -102,7 +106,8 @@ export function validateTown(town: Town): DistrictReport {
     }
   }
   spawnIssues(town, issues);
-  terrainIssues(town, issues);
+  const footprints = new Set<string>();
+  terrainIssues(town, issues, footprints);
   streetIssues(town, issues);
   for (let i = 0; i < town.lots.length; i++) lotIssues(town, i, issues);
   drivewayRouteIssues(town, issues);
@@ -111,7 +116,7 @@ export function validateTown(town: Town): DistrictReport {
   }
 
   pushPileCoverage(town, issues);
-  return { ok: issues.length === 0, issues };
+  return { ok: issues.length === 0, issues, diagnosticStatus: issues.length ? "fail" : footprints.size ? "review" : "pass", footprintIssues: [...footprints] };
 }
 
 /** The hand-built classic lot only has to keep its seven buildings, a clear spawn and pile coverage. */
@@ -223,7 +228,7 @@ function spawnIssues(town: Town, issues: DistrictIssue[]): void {
   }
 }
 
-function terrainIssues(town: Town, issues: DistrictIssue[]): void {
+function terrainIssues(town: Town, issues: DistrictIssue[], footprints: Set<string>): void {
   for (const detail of validateFeatureLayout(
     town.features,
     town.network,
@@ -235,6 +240,8 @@ function terrainIssues(town: Town, issues: DistrictIssue[]): void {
     town.surface,
     town.lots,
     town.frozen,
+    footprints,
+    town.roadBridges,
   )) {
     issues.push({ code: "terrain-feature", detail });
   }
