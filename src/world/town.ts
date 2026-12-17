@@ -205,7 +205,7 @@ export function createTown(options: TownOptions = {}): Town {
   }
   if (!town.surface.geography) for (const lot of town.lots) {
     const b = town.buildings.find(b => b.lotId === lot.id);
-    if (b) lot.buildable = drySetback(town.surface, lot.buildable,
+    if (b && lot.buildable) lot.buildable = drySetback(town.surface, lot.buildable,
       { x: b.x, y: b.y, w: b.w * b.cellSize, d: b.d * b.cellSize }, SURFACE_ID.water);
   }
   return town;

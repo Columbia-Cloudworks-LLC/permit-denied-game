@@ -958,7 +958,7 @@ export function validateFeatureLayout(
   for (const lot of lots) {
     const hit = firstCell(grid, lot.boundary?.length >= 3 ? lot.boundary : lot, water);
     if (hit) (grid.geography ? report : findings).add(`water overlaps lot margin ${lot.id} at ${hit.x},${hit.y}`);
-    const pad = firstCell(grid, lot.buildable, water);
+    const pad = lot.buildable && firstCell(grid, lot.buildable, water);
     if (pad) findings.add(`water overlaps buildable ${lot.id} at ${pad.x},${pad.y}`);
   }
   // A clipped private entrance has neither a round cap nor its own shoulder.
