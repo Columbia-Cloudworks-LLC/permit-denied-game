@@ -1,3 +1,4 @@
+import '../churches/install';
 import { VEHICLES } from '../vehicle/definitions';
 import { describe, it, expect } from 'vitest';
 import { FLOOR_Z } from '../game/constants';
