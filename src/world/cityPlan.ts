@@ -234,6 +234,8 @@ export interface CityPlanCore {
 export interface CityPlan {
   /** End simulation at the survey. Only the renderer receives scenery beyond it. */
   perimeter?: {
+    overviewFloor?: number;
+    batchOverview?: boolean;
     band: number;
     backdrop(layer: import('pixi.js').Container, field: import('./elevation').Relief, network: import('./roads').RoadNetwork): void;
     tape(g: import('pixi.js').Graphics, field: import('./elevation').Relief, x: number, y: number, inset: number): void;
@@ -282,6 +284,7 @@ export interface CityPlan {
   gimmicks?: readonly CityPlanGimmick[];
   streets: readonly CityPlanStreet[];
   /** At-grade slip roads. Their two endpoints split the adjoining streets into junctions. */
+  connectorClass?: RoadClass;
   ramps?: readonly (readonly PlanPoint[])[];
   parks: readonly CityPlanPark[];
   /** Pinned landmarks. The first is the county's objective; the rest pay as regional signatures. */
@@ -576,7 +579,7 @@ export function buildPlanStreets(b: RoadBuilder, plan: CityPlan): void {
   }
   for (const ramp of plan.ramps ?? []) {
     const points = ramp.map(([x, y]) => ({ x, y, elev: 0 }));
-    b.segment(b.node(...ramp[0]), b.node(...ramp.at(-1)!), points, { roadClass: 'ramp' });
+    b.segment(b.node(...ramp[0]), b.node(...ramp.at(-1)!), points, { roadClass: plan.connectorClass ?? 'ramp' });
   }
   b.normalizeJunctions();
 }

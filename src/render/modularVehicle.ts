@@ -1,6 +1,6 @@
 import { farms } from "./farms/registry";
 import { vehiclePanel } from './solidFace';
-import { illuminate, sideLight } from "./lighting";
+import { daylight, illuminate, sideLight } from "./lighting";
 import type { Graphics } from 'pixi.js';
 import { ISO_W, ISO_Z } from '../game/constants';
 import { vehicleDefinition } from '../vehicle/definitions';
@@ -60,6 +60,13 @@ interface VehiclePaint {
     offsetY: number;
 }
 const roadPoses = new WeakMap<VehicleState, VehiclePaint>();
+// Only temporary origin-relative road models are eligible. A new pose gets
+// a new model, so the previous projected panels can be garbage collected.
+interface RoadPanels {
+    sun?: string;
+    panels: { points: number[]; color: number }[];
+}
+const projectedRoad = new WeakMap<VehicleState, RoadPanels>();
 const ROAD_ZOOM = 1.35;
 const PROJECT = Math.SQRT2 * ISO_W * ROAD_ZOOM;
 
@@ -103,6 +110,7 @@ export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number
     let pose = roadPoses.get(v);
     if (pose?.version !== version) {
         const model = { ...v, x: 0, y: 0, elev: base, pitch, roll, heading: bin * (Math.PI / 2) / divisions, steer: wheel / (v.scale * 60) };
+        projectedRoad.set(model, { panels: [] });
         roadPoses.set(v, pose = { model, version, offsetX: 0, offsetY: 0 });
     }
     pose.offsetX = at.x;
@@ -132,7 +140,7 @@ export class PartSkin {
         this.color = p.color === 'paint' ? (primer ? 0x815347 : car?.paint ?? v.traffic?.paint ?? d.paints[v.variant]!) : PART_COLORS[p.color] ?? 0x778079;
         this.snow = !!car?.snow && !v.revision && (p.id === 'roof' || p.id === 'hood' || p.id === 'bed-floor');
     }
-    private transform({ x: a, y: b, z }: Vertex): Vertex {
+    transform({ x: a, y: b, z }: Vertex): Vertex {
         // Decoration follows the same deformed surface as its panel.
         const q = this.q, t = z / q.height, x = a + q.shearX * t, y = b + q.shearY * t;
         return { x: q.x + this.cos * x - this.sin * y,
@@ -140,7 +148,9 @@ export class PartSkin {
             z: Math.max(0, q.z + z + q.pitch * x + q.roll * y) };
     }
     poly(points: Vertex[], tint: number): void {
-        const world = points.map(point => this.transform(point));
+        this.worldPoly(points.map(point => this.transform(point)), tint);
+    }
+    worldPoly(world: Vertex[], tint: number): void {
         if (faceVisible(world))
             this.faces.push({ points: world, color: tint, part: this.p.id });
     }
@@ -188,20 +198,33 @@ function partFaces(v: VehicleState, i: number, hubcaps: boolean): VehicleFace[] 
     farms?.machine(part);
     return part.faces;
 }
+function ringAngles(divisions: number) {
+    return Array.from({ length: divisions * 2 }, (_, k) => {
+        const angle = k * Math.PI / divisions;
+        return { cos: Math.cos(angle), sin: Math.sin(angle) };
+    });
+}
+const tread = ringAngles(8), hub = ringAngles(6);
 /** A wheel or track: tread ring, side walls, hubs with a turning spoke mark, and track shoes. */
 function drawRunningGear(part: PartSkin, odo?: number): void {
     const { q, color } = part;
     const track = part.p.shape === 'track', radius = q.height / 2;
-    const rim = (angle: number, b: number) => vertex(track ? Math.cos(angle) * radius + Math.sign(Math.cos(angle)) * (q.length - q.height) / 2 : Math.cos(angle) * q.length / 2, b, radius + Math.sin(angle) * radius);
-    const rings = [-1, 1].map(side => Array.from({ length: 16 }, (_, k) => rim(k * Math.PI / 8, side * q.width / 2)));
-    for (let k = 0; k < 16; k++)
-        part.poly([rings[0]![k]!, rings[1]![k]!, rings[1]![(k + 1) % 16]!, rings[0]![(k + 1) % 16]!], shade(color, k % 2 ? .8 : 1));
-    part.poly(rings[0]!, shade(color, .85));
-    part.poly([...rings[1]!].reverse(), shade(color, .7));
+    const point = (cos: number, sin: number, b: number) =>
+        vertex(track ? cos * radius + Math.sign(cos) * (q.length - q.height) / 2 : cos * q.length / 2, b, radius + sin * radius);
+    // Each rim vertex belongs to two tread facets and a sidewall. Pose it once.
+    const ring = (b: number) => tread.map(({cos,sin}) => part.transform(point(cos,sin,b)));
+    const left = ring(-q.width / 2), right = ring(q.width / 2);
+    for (let k = 0; k < 16; k++) {
+        const next = (k + 1) % 16;
+        part.worldPoly([left[k]!, right[k]!, right[next]!, left[next]!], shade(color, k % 2 ? .8 : 1));
+    }
+    part.worldPoly(left, shade(color, .85));
+    part.worldPoly(right.reverse(), shade(color, .7));
     for (const side of [-1, 1])
         drawHubs(part, side, track, radius, odo);
     if (!track || odo === undefined)
         return;
+    const rim = (angle: number, b: number) => point(Math.cos(angle), Math.sin(angle), b);
     const phase = (odo / Math.max(.1, q.length)) % 1;
     for (let k = 0; k < 24; k++) {
         const angle = (k + phase) * Math.PI / 12;
@@ -212,7 +235,7 @@ function drawHubs(part: PartSkin, side: number, track: boolean, radius: number, 
     const q = part.q;
     const normal = vertex(0, side, 0), b = side * (q.width / 2 + .002);
     const disc = (a: number, z: number, r: number, tint: number) => {
-        const points = Array.from({ length: 12 }, (_, k) => { const angle = k * Math.PI / 6; return vertex(a + Math.cos(angle) * r, b, z + Math.sin(angle) * r); });
+        const points = hub.map(({cos,sin}) => vertex(a + cos * r, b, z + sin * r));
         part.poly(side < 0 ? points : points.reverse(), tint);
     };
     for (const a of track ? [-q.length * .3, 0, q.length * .3] : [0]) {
@@ -312,6 +335,17 @@ export function vehicleFaces(v: VehicleState, root?: number | readonly (number |
     return orderVehicleFaces(faces);
 }
 export function drawVehicleAssembly(g: Graphics, v: VehicleState, root: number | undefined | readonly (number | undefined)[], hubcaps = false): void {
+    // Even a pure translation requires fresh instance positions. Keep the
+    // original projected doubles and BSP order until lighting or pose changes.
+    const road = hubcaps && !v.debugParts && Array.isArray(root) && root.length === 1 && root[0] === undefined
+        ? projectedRoad.get(v) : undefined;
+    if (road) {
+        if (road.sun === daylight().key) {
+            for (const panel of road.panels) vehiclePanel(g, panel.points, panel.color);
+            return;
+        }
+        road.panels.length = 0;
+    }
     for (const face of vehicleFaces(v, root, hubcaps)) {
         const points = new Array<number>(face.points.length * 2);
         let i = 0;
@@ -321,7 +355,9 @@ export function drawVehicleAssembly(g: Graphics, v: VehicleState, root: number |
             points[i++] = t.y;
         }
         vehiclePanel(g, points, face.color);
+        if (road) road.panels.push({ points, color: face.color });
     }
+    if (road) road.sun = daylight().key;
     if (v.debugParts) {
         const d = vehicleDefinition(v.definitionId);
         v.parts.forEach((s, i) => {

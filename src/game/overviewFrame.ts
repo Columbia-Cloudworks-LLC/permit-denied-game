@@ -28,7 +28,7 @@ export function frameTownOverview(
   const spanY = Math.max(1, box.maxY - box.minY);
   const playW = Math.max(160, viewW);
   const playH = Math.max(160, viewH - HUD_TOP - HUD_BOTTOM);
-  const zoom = Math.min(0.95, Math.max(0.1, 0.9 * Math.min(playW / spanX, playH / spanY)));
+  const zoom = Math.min(0.95, Math.max(town.perimeter?.overviewFloor ?? (town.batchOverview ? .02 : .1), 0.9 * Math.min(playW / spanX, playH / spanY)));
   const playCenterY = (HUD_TOP + (viewH - HUD_BOTTOM)) / 2;
   const screenCenterY = viewH / 2;
   return {
