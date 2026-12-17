@@ -66,13 +66,16 @@ export class CashCounter {
       this.draw(wheel);
     });
     this.initialized = true;
-    if (!immediate && direction > 0 && now - this.flashedAt > 320) this.flash(now);
+    if (!immediate && direction > 0 && now - this.flashedAt > 320) {
+      this.flashedAt = now;
+      this.light();
+    }
     if (!immediate && !this.frame) this.frame = requestAnimationFrame(this.tick);
   }
 
-  /** A gain lights the counter gold and settles back while the wheels roll. */
-  private flash(now: number): void {
-    this.flashedAt = now;
+  /** Lighting the instrument alone never changes the balance or throttles a gain. */
+  light(): void {
+    if (this.reduced.matches || document.hidden) return;
     this.root.animate?.(
       [{ filter: 'brightness(1.7) drop-shadow(0 0 6px #ffcf5c)', transform: 'scale(1.06)' }, { filter: 'none', transform: 'none' }],
       { duration: 420, easing: 'ease-out' },

@@ -24,7 +24,7 @@ import { boxContact, vehicleBoxes } from '../../src/vehicle/world';
 import { biomeById } from '../../src/world/biomes';
 import { climateById } from '../../src/world/climate';
 import { countyAt, countyEnvironment } from '../../src/world/counties';
-import { regionalPlacement } from '../../src/world/regionalCatalog';
+import { placementForRules } from '../../src/game/overworld';
 import { regionById } from '../../src/world/regions';
 import { roadSurfaceAt } from '../../src/world/roads';
 import { traversalAt } from '../../src/world/terrain';
@@ -142,7 +142,7 @@ function trial(code: string) {
   const { level, seed, name } = countyAt(region.id, county)!; // countyAt already applies the regional level
   const env = countyEnvironment(region, county);
   const town = createTown({ seed, district: 'd10', campaign: level, biome: biomeById(env.biomeId), climate: climateById(env.climateId),
-    regional: regionalPlacement(region, county), season: 'summer', weather: 'clear' });
+    regional: placementForRules({ regionId: region.id, countyIndex: county }), season: 'summer', weather: 'clear' });
   const d = createDozer(town.spawnX, town.spawnY, town.spawnHeading);
   d.bladeWidthMul = STOCK_LOADOUT.bladeWidthMul;
   d.resistanceCut = STOCK_LOADOUT.resistanceCut;

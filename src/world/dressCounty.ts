@@ -29,7 +29,7 @@ export function dressCounty(t: Town) {
   roofScreens(t, 'county');
   const native = t.biome.trees[0] ?? 'oak';
   const assets = ['light', 'trash-can', native, 'fire-hydrant', 'mailbox'];
-  const budget = t.campaignLevel ? campaignLevelById(t.campaignLevel).generation.dressingBudget : 0;
+  const budget = t.sceneryLimit ?? (t.campaignLevel ? campaignLevelById(t.campaignLevel).generation.dressingBudget : 0);
   const limit = Math.min(14, budget - t.props.length);
   let count = 0;
   for (const s of t.network.segments) {

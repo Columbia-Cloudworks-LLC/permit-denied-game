@@ -28,9 +28,11 @@ function county(id: string, index: number, season: "summer" | "winter" = "summer
 
 describe("surveyed counties", () => {
   it.each([
-    ["CA-NT", 1, "summer", 13], ["CA-NT", 1, "winter", 13],
-    ["CA-PE", 1, "summer", 13], ["US-FL", 6, "summer", 37],
-  ] as const)("fills %s %s in %s on the original survey", (id, index, season, demand) => {
+    ["CA-NT", 1, "summer"], ["CA-NT", 1, "winter"],
+    ["CA-PE", 1, "summer"], ["US-FL", 6, "summer"], ["CA-BC", 2, "summer"],
+  ] as const)("fills %s %s in %s on the original survey", (id, index, season) => {
+    const demand = applyProfile(regionalPlacement(regionById(id)!, index), destinationFor(id, index)!).growth?.total!;
+    expect(demand).toBeGreaterThanOrEqual(200);
     const t = county(id, index, season);
     expect(t.surface.geography!.seed).toBe(destinationFor(id, index)!.seed);
     expect(t.buildings).toHaveLength(demand);
@@ -39,7 +41,9 @@ describe("surveyed counties", () => {
     expect(t.buildings.filter(b => b.commandHq)).toHaveLength(1);
     expect(t.lots.some(l => intersectsWater(t.surface, l))).toBe(false);
     expect(t.diagnostic.issues).toEqual([]);
-    expect(validateTown(t).issues).toEqual([]);
+    const report = validateTown(t);
+    expect(report.issues).toEqual([]);
+    expect(report.footprintIssues).toEqual([]);
   });
 
   it("fits the California roads and reports a grade fault between level endpoints", () => {

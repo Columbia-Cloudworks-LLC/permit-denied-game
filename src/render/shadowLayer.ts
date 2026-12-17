@@ -1,4 +1,6 @@
-import { AlphaFilter, Container, type Graphics } from "pixi.js";
+import { OverviewBatches } from './overviewBatches';
+import { OverviewMesh } from './overviewMesh';
+import { AlphaFilter, Bounds, Container, type Graphics, type Renderer, type WebGLRenderer } from "pixi.js";
 import type { DebugView } from "../debug/view";
 import { ISO_H, ISO_W } from "../game/constants";
 import type { Building, Prop } from "../structure/types";
@@ -34,6 +36,7 @@ export class ShadowLayer {
 
   constructor() {
     this.root.addChild(this.direct.root, this.ao.root);
+    this.root.once("destroyed", () => this.releaseMeshes());
     // CPU-only scene preparation (the Node benches) has no graphics context.
     if (typeof WebGLRenderingContext !== "undefined") {
       const filter = this.filter = new AlphaFilter({ alpha: .38, resolution: .5 });
@@ -42,21 +45,73 @@ export class ShadowLayer {
     }
   }
 
+  private readonly directGroups = new OverviewBatches();
+  private readonly contactGroups = new OverviewBatches();
+
+  private meshes?: { direct: OverviewMesh; contact: OverviewMesh; bounds: Bounds };
+  private fallback = false;
+
+  private releaseMeshes() {
+    if (!this.meshes) return;
+    this.meshes.direct.destroy();
+    this.meshes.contact.destroy();
+    this.meshes = undefined;
+    this.direct.root.filterArea = undefined;
+  }
+
+  // Preserve the existing union filter, its world-space sampling bounds
+  // and the separate full-resolution contacts. Only replace the casters.
+  private drawMeshes(renderer: WebGLRenderer) {
+    if (!this.meshes) {
+      this.direct.clear();
+      this.ao.clear();
+      this.directGroups.clear();
+      this.contactGroups.clear();
+      this.meshes = { direct: new OverviewMesh(true), contact: new OverviewMesh(true), bounds: new Bounds() };
+      this.direct.root.addChild(this.meshes.direct.mesh);
+      this.ao.root.addChild(this.meshes.contact.mesh);
+    }
+    const { direct, contact, bounds } = this.meshes;
+    if (!direct.draw(renderer, this.silhouettes, bounds) || !contact.draw(renderer, this.contacts)) {
+      this.fallback = true;
+      return false;
+    }
+    this.direct.root.filterArea = bounds.isValid ? bounds.rectangle : undefined;
+    this.direct.rebuilt = direct.rebuilt;
+    this.ao.rebuilt = contact.rebuilt;
+    return true;
+  }
+
   clear(): void {
+    this.releaseMeshes();
+    this.fallback = false;
+    this.directGroups.clear();
+    this.contactGroups.clear();
     this.bases = new WeakMap();
     this.direct.clear();
     this.ao.clear();
     this.silhouettes.length = this.contacts.length = 0;
   }
 
-  submit(zoom: number): void {
+  submit(zoom: number, batch = false, device?: Renderer): void {
     if (this.filter) {
       this.filter.alpha = daylight().opacity;
       this.filter.resolution = zoom < .95 ? .375 : .5;
     }
     else this.direct.root.alpha = daylight().opacity;
-    this.direct.draw(this.silhouettes);
-    this.ao.draw(this.contacts);
+    if (batch && device && "gl" in device && device.context.webGLVersion === 2 &&
+        !this.fallback && this.drawMeshes(device)) {
+      this.silhouettes.length = this.contacts.length = 0;
+      return;
+    }
+    this.releaseMeshes();
+    if (!batch) {
+      this.fallback = false;
+      this.directGroups.clear();
+      this.contactGroups.clear();
+    }
+    this.direct.draw(batch ? this.directGroups.collect(this.silhouettes) : this.silhouettes);
+    this.ao.draw(batch ? this.contactGroups.collect(this.contacts) : this.contacts);
     this.silhouettes.length = this.contacts.length = 0;
   }
 
@@ -106,7 +161,9 @@ export class ShadowLayer {
     const version = moving ? undefined : [b.visualRevision, +view.walls, +view.roofs, +view.gear, +detail, view.maxFloor].join(":");
     let runs: ReturnType<typeof shadowColumns> | undefined;
     const columns = () => runs ??= view.walls ? mergeColumns(shadowColumns(b, view.maxFloor)) : [];
-    this.silhouettes.push({ key, version, retain: !moving, run: g => drawStructureShade(g, b, view, detail, columns()) });
+    // An empty Graphics contributes the origin to Pixi's filter bounds.
+    // Keep collapsed casters separate so grouping cannot shift shadow sampling.
+    this.silhouettes.push({ key, version, retain: !moving && !b.fullyDown, run: g => drawStructureShade(g, b, view, detail, columns()) });
     if (view.walls) this.contacts.push({ key, version, retain: !moving, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
   }
 
@@ -120,16 +177,33 @@ export class ShadowLayer {
     } });
   }
 
-  forest(tree: ForestGarnish): void {
+  private readonly forestPairs = new WeakMap<ForestGarnish, { cast: CachedDraw; foot: CachedDraw }>();
+
+  forest(tree: ForestGarnish, overview = false): void {
+    // Authored grove geometry is fixed for the life of the garnish plan.
+    // Keep both commands in the same order even when neighbouring lots fall.
+    const pair = overview && this.forestPairs.get(tree);
+    if (pair) {
+      this.silhouettes.push(pair.cast);
+      this.contacts.push(pair.foot);
+      return;
+    }
     const key = "f" + tree.seed;
-    this.silhouettes.push({ key, version: 1, retain: true, run: g => forestShade(g, tree) });
-    this.contacts.push({ key, version: 1, retain: true, run: g => contact(g, tree.x, tree.y, .64 * tree.scale, .61 * tree.scale, tree.heading) });
+    const cast = { key, version: 1, retain: true, immutable: overview, run: (g: Graphics) => forestShade(g, tree) };
+    const foot = { key, version: 1, retain: true, immutable: overview,
+      run: (g: Graphics) => contact(g, tree.x, tree.y, .64 * tree.scale, .61 * tree.scale, tree.heading) };
+    if (overview) this.forestPairs.set(tree, { cast, foot });
+    this.silhouettes.push(cast);
+    this.contacts.push(foot);
   }
 
+  groupParked = false;
+
   vehicle(v: VehicleState, version: string, offsetX = 0, offsetY = 0): void {
+    const retain = this.groupParked && !!v.residential && v.status === "operational";
     const key = "v" + v.id;
-    this.silhouettes.push({ key, version, offsetX, offsetY, run: g => vehicleShade(g, v, false) });
-    this.contacts.push({ key, version, offsetX, offsetY, run: g => vehicleShade(g, v, true) });
+    this.silhouettes.push({ key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, false) });
+    this.contacts.push({ key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, true) });
   }
 
   player(d: Dozer): void {
@@ -138,7 +212,7 @@ export class ShadowLayer {
     if (!d.fall) this.contacts.push({ key: "player", version, run: g => dozerContact(g, d) });
   }
 
-  batch(key: string, version: string | number | undefined, run: (g: Graphics) => void): void {
-    this.silhouettes.push({ key, version, run });
+  batch(key: string, version: string | number | undefined, run: (g: Graphics) => void, retain = false): void {
+    this.silhouettes.push({ key, version, run, retain });
   }
 }

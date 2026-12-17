@@ -18,7 +18,7 @@ import { biomeById } from '../../src/world/biomes';
 import { climateById } from '../../src/world/climate';
 import { countyAt, countyEnvironment } from '../../src/world/counties';
 import { screenAabbVisible, worldToScreen } from '../../src/world/iso';
-import { regionalPlacement } from '../../src/world/regionalCatalog';
+import { placementForRules } from '../../src/game/overworld';
 import { regionById } from '../../src/world/regions';
 import { createTown } from '../../src/world/town';
 
@@ -29,7 +29,7 @@ const env = countyEnvironment(region, county);
 const { level, seed } = countyAt(regionId, county)!;
 const town = createTown({
     seed, district: 'd30', campaign: level, biome: biomeById(env.biomeId), climate: climateById(env.climateId),
-    regional: regionalPlacement(region, county), season: 'summer', weather: 'clear',
+    regional: placementForRules({ regionId: region.id, countyIndex: county }), season: 'summer', weather: 'clear',
 });
 const dozer = createDozer(town.spawnX, town.spawnY, town.spawnHeading);
 const particles = new ParticlePool();

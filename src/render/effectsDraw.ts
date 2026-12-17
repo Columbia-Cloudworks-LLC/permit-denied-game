@@ -1,3 +1,4 @@
+import type { FaceGraphics } from './solidFace';
 import { farms } from "./farms/registry";
 import { drawYardRubble } from "./yardBreakDraw";
 import { daylight, illuminate } from "./lighting";
@@ -72,6 +73,8 @@ export function drawParticleSpeck(g: Graphics, p: Particle): void {
   const c = worldToScreen(p.x, p.y, p.z);
   const { color, len, wid } = particleChip(p);
   const s = (len + wid) * ISO_W * 0.5;
+  const fast = (g as FaceGraphics).overviewFaces;
+  if (fast) return fast.quad(c.x-s/2,c.y-s/4,c.x+s/2,c.y-s/4,c.x-s/2,c.y+s/4,color,(p.kind === "crop" ? 0.88 : 0.92)*fade);
   g.rect(c.x - s / 2, c.y - s / 4, s, s / 2);
   g.fill({ color, alpha: (p.kind === "crop" ? 0.88 : 0.92) * fade });
 }
@@ -79,8 +82,11 @@ export function drawParticleSpeck(g: Graphics, p: Particle): void {
 function drawDustSpeck(g: Graphics, p: Particle, fade: number): void {
   const c = worldToScreen(p.x, p.y, p.z);
   const r = 5 + p.size * 10;
+  const color = illuminate(p.tint ?? PAL.dust, .38 + Math.min(.6, Math.max(0, p.z) * .19));
+  const fast = (g as FaceGraphics).overviewFaces;
+  if (fast) return fast.quad(c.x-r/2,c.y-r/2,c.x+r/2,c.y-r/2,c.x-r/2,c.y+r/2,color,.32*fade);
   g.rect(c.x - r / 2, c.y - r / 2, r, r);
-  g.fill({ color: illuminate(p.tint ?? PAL.dust, .38 + Math.min(.6, Math.max(0, p.z) * .19)), alpha: 0.32 * fade });
+  g.fill({ color, alpha: 0.32 * fade });
 }
 
 const CHIP_COLORS: Partial<Record<ParticleKind, { color: number; dark: number }>> = {
@@ -126,8 +132,10 @@ function drawVapor(g: Graphics, p: Particle, fade: number, scale = 1): void {
   const { color, alpha } = VAPOR[p.kind];
   const c = worldToScreen(p.x, p.y, p.z);
   const r = (5 + p.size * 16) * (1 + (1 - fade) * 1.3) * scale;
-  g.poly([c.x - r, c.y, c.x - r * 0.5, c.y - r * 0.7, c.x + r * 0.5, c.y - r * 0.7, c.x + r, c.y, c.x + r * 0.5, c.y + r * 0.6, c.x - r * 0.5, c.y + r * 0.6]);
-  g.fill({ color: p.tint ?? color, alpha: alpha * fade });
+  const points = [c.x - r, c.y, c.x - r * 0.5, c.y - r * 0.7, c.x + r * 0.5, c.y - r * 0.7, c.x + r, c.y, c.x + r * 0.5, c.y + r * 0.6, c.x - r * 0.5, c.y + r * 0.6];
+  const fast = (g as FaceGraphics).overviewFaces;
+  if (fast) return fast.polygon(points, p.tint ?? color, alpha * fade);
+  g.poly(points).fill({ color: p.tint ?? color, alpha: alpha * fade });
 }
 
 /** A tongue of flame: an orange body with a yellow heart that shrinks and reddens as it burns out. */
@@ -163,8 +171,9 @@ export function drawParticle(g: Graphics, p: Particle): void {
   }
   // The contact shadow is a few pixels; a rect tessellates to two triangles where an ellipse takes dozens.
   const s = worldToScreen(p.x, p.y, 0);
-  g.rect(s.x - 3, s.y - 1.4, 6, 2.8);
-  g.fill({ color: PAL.shadow, alpha: 0.2 * fade });
+  const fast = (g as FaceGraphics).overviewFaces;
+  if (fast) fast.quad(s.x-3,s.y-1.4,s.x+3,s.y-1.4,s.x-3,s.y+1.4,PAL.shadow,.2*fade);
+  else g.rect(s.x - 3, s.y - 1.4, 6, 2.8).fill({ color: PAL.shadow, alpha: 0.2 * fade });
   const { color, dark, len, wid } = particleChip(p);
   if (p.kind === "crop") {
     drawOrientedIsoBox(g, p.x, p.y, p.rot, len, wid, p.z, Math.max(0.03, p.size * 0.12), color, dark, shade(color, 0.8), 0.88 * fade);

@@ -1,6 +1,20 @@
 # Road atlas field guide
 
-The Living Atlas covers 1,000 real sites in all 441 campaign districts across 50 states and 13 Canadian provinces and territories. The United States has 795 sites and Canada has 205. Fifteen destinations run authored plans. The other 985 use the existing deterministic generator. The gazetteer anchors the place on the atlas. Streets, climate, traffic, vegetation, landmarks and weather in play are game interpretations. Campaign districts have no administrative standing.
+The Living Atlas covers 1,000 real sites in all 441 campaign districts across 50 states and 13 Canadian provinces and territories. The United States has 795 sites and Canada has 205. The catalog contains 22 authored destinations, 890 procedural towns and 88 fixed estate sites. The gazetteer anchors the place on the atlas. Streets, climate, traffic, vegetation, landmarks and weather in play are game interpretations. Campaign districts have no administrative standing.
+
+## Town scale
+
+Galena is the authored Illinois district 2 map at `gn-4893384`. Both the district link and the exact destination use the same 202 buildings, two cuttable bridges and seven gateways. Other stops in that district keep their own seeds and layouts.
+
+For a generated town, resolve the destination with `placementForRules` before calling `createTown`. The campaign count controls the civic core and skyline. The full count includes that core, one command post and surrounding streets. The population bands start at 200, 212 and 224 buildings. A stable offset of zero to eight comes from the destination seed. A sandbox reroll changes the streets and lots while keeping that town's size. These bands are gameplay choices. Real population does not map directly to a building count.
+
+[The street generator](../src/world/townGrowth.ts) connects each row to a spine, routes secondary streets by terrain cost and allocates local shops, homes and workshops on the surveyed lots. Missing frontage triggers a bounded retry on the same geography. The same driveway and collision checks apply to every occupied parcel. The road atlas, Time Challenge and Sandbox use this path. Fixed estates, authored plans, test districts and the Home Yard keep their own layouts.
+
+Press **G** to switch views on desktop. The touch deck in large towns has **Town View** and **Dozer View** above the steering stick. The overview uses the same buildings, simulation and destruction as the close camera.
+
+When at least 40 buildings are resolving at once and at least 24 have lost cells, large towns temporarily follow the dozer more closely. The previous view returns at 12 or fewer active structures. Switching views or scrolling to zoom overrides the automatic camera for that event. Damage, debris and physics continue throughout the town.
+
+Run `node scripts/verify-destination-layouts.mjs --jsonl` to check the catalog. Add space-separated destination IDs for a smaller check. Inspect `issues` and `footprints` independently. The records include occupied home lots and street segments. Each driveway connection can split a street into several segments.
 
 ## How the index works
 

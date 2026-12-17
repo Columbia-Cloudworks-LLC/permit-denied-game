@@ -4,6 +4,7 @@ import { Rng } from "../game/rng";
 import type { Building, GroundPatch, Lot, Prop } from "../structure/types";
 import { campaignEligible } from "./campaignPlacement";
 import { getAsset, spawnAsset } from "./catalog";
+import { PALM_GROVES } from "./landforms";
 import { communityMap } from "./communities";
 import { aridLandscape } from "./climate";
 import { chooseHousehold, type PropertyStudy } from "./household";
@@ -356,8 +357,8 @@ export function composeNeighborhoods(town: Town, region: string, study?: Propert
   const removed = new Set(originals);
   town.props = town.props.filter(p => !removed.has(p));
   const survey = parcelSurvey(town);
-  const cap = town.campaignLevel ? campaignLevelById(town.campaignLevel).generation.dressingBudget : DRESSING.districtMax[town.district];
-  const groves = town.climate.landscape === "tropical-island" ? town.props.filter(p => p.assetId === "coconut-palm").length : 0;
+  const cap = town.sceneryLimit ?? (town.campaignLevel ? campaignLevelById(town.campaignLevel).generation.dressingBudget : DRESSING.districtMax[town.district]);
+  const groves = town.climate.landscape === "tropical-island" ? Math.min(PALM_GROVES.cap, town.props.filter(p => p.assetId === "coconut-palm").length) : 0;
   for (const [i, lot] of lots.entries()) {
     const building = homes.get(lot.id)!;
     const profile = chooseHousehold(town, lot, building, region, study, blocks.get(lot));
