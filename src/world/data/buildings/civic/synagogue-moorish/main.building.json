@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "id": "synagogue-moorish",
+  "label": "MOORISH REVIVAL SYNAGOGUE",
+  "w": 9,
+  "d": 8,
+  "floors": 3,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "wallColor": 11358262,
+  "fasciaColor": 3567475,
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "synagogue"
+    ],
+    "form": [
+      "moorish"
+    ],
+    "style": [
+      "civic",
+      "moorish"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "city-borough": 0.35,
+      "city-downtown": 0.35
+    },
+    "family": "synagogue",
+    "maxRepeats": 1,
+    "urbanBands": [
+      "borough-mixed",
+      "downtown-transition",
+      "downtown-core"
+    ]
+  },
+  "partitions": true,
+  "sections": [
+    {
+      "id": "sanctuary",
+      "role": "sanctuary",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "d": 8,
+      "floor": 0,
+      "floors": 2,
+      "layout": "sanctuary.layout.json"
+    },
+    {
+      "id": "west",
+      "role": "west",
+      "x": 0,
+      "y": 6,
+      "w": 2,
+      "d": 2,
+      "floor": 2,
+      "floors": 1,
+      "layout": "tower.layout.json"
+    },
+    {
+      "id": "east",
+      "role": "east",
+      "x": 7,
+      "y": 6,
+      "w": 2,
+      "d": 2,
+      "floor": 2,
+      "floors": 1,
+      "layout": "tower.layout.json"
+    },
+    {
+      "id": "gallery",
+      "role": "gallery",
+      "x": 2,
+      "y": 6,
+      "w": 5,
+      "d": 1,
+      "floor": 2,
+      "floors": 1,
+      "layout": "gallery.layout.json"
+    }
+  ],
+  "connections": [
+    {
+      "a": "west/2/room",
+      "b": "gallery/2/room",
+      "at": 0.5,
+      "width": 0.35
+    },
+    {
+      "a": "east/2/room",
+      "b": "gallery/2/room",
+      "at": 0.5,
+      "width": 0.35
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ]
+}

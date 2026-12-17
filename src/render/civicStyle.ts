@@ -185,6 +185,13 @@ const styles: Record<string, PublicBuilding> = {
 };
 
 export function civic(b: Building): PublicBuilding | undefined {
+  if (b.archetypeId.startsWith("synagogue-")) {
+    const width = b.archetypeId === "synagogue-storefront" ? 6 : 3;
+    return {
+      masonry: b.wallColor!, trim: b.fasciaColor!, label: "", windows: "arch",
+      start: b.archetypeId === "synagogue-campus" ? 2 : (b.w - width) / 2, width,
+    };
+  }
   return styles[b.archetypeId];
 }
 

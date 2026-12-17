@@ -79,6 +79,8 @@ function foodTagged(building: Building): boolean {
 export function rooftopKit(building: Building): RooftopKit | null {
   if (building.canopy || building.openDecks || building.elevatedTank || building.monument) return null;
   const id = building.archetypeId;
+  // Keep the sanctuary roof and tower caps clear of mechanical equipment.
+  if (/^synagogue-(campus|modern|moorish|classical|byzantine)$/.test(id)) return null;
   const listed = KIT_BY_ID[id] ?? (id.startsWith("office-") ? "office" : undefined);
   if (listed) return listed;
   if (foodTagged(building)) return "food";

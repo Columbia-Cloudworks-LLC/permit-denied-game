@@ -96,7 +96,7 @@ const landmark = (countyIndex: number, buildingId: string, label: string, region
 export const REGIONAL_FLAVORS: Readonly<Record<RegionFlavorId, RegionalFlavor>> = {
   'grain-belt': {
     id: 'grain-belt', label: 'Grain Belt', biome: 'agricultural-plain',
-    boosts: { 'grain-elevator': 6, 'feed-store': 3, 'gable-barn': 2, 'farm-equipment-shed': 2, 'dairy-building': 2, 'hardware-store': 1.5 },
+    boosts: { 'grain-elevator': 6, 'feed-store': 3, 'gable-barn': 2, 'farm-equipment-shed': 2, 'dairy-building': 2, 'hardware-store': 1.5, 'synagogue-prairie': 3 },
     signatures: [{ buildingId: 'grain-elevator', label: 'Grain Elevator' }, { buildingId: 'feed-store', label: 'Co-op Feed Store' }],
     brands: ['kaseys-general', 'mennards', 'tractor-depot', 'culvers-custard', 'timmys-coffee', 'canuck-tire'],
     landmarks: [
@@ -107,7 +107,7 @@ export const REGIONAL_FLAVORS: Readonly<Record<RegionFlavorId, RegionalFlavor>> 
   },
   'great-lakes-works': {
     id: 'great-lakes-works', label: 'Great Lakes Works', biome: 'mixed-woodland',
-    boosts: { 'sawtooth-factory': 4, 'steel-warehouse': 3, 'auto-repair-shop': 2.5, 'printing-works': 2, warehouse: 2, 'side-by-side-duplex': 1.5 },
+    boosts: { 'sawtooth-factory': 4, 'steel-warehouse': 3, 'auto-repair-shop': 2.5, 'printing-works': 2, warehouse: 2, 'side-by-side-duplex': 1.5, 'synagogue-moorish': 2, 'synagogue-byzantine': 2, 'synagogue-classical': 1.5 },
     signatures: [{ buildingId: 'sawtooth-factory', label: 'Sawtooth Auto Plant' }, { buildingId: 'steel-warehouse', label: 'Steel Works' }],
     brands: ['mennards', 'culvers-custard', 'krogers-fresh', 'timmys-coffee', 'canuck-tire', 'tractor-depot'],
     landmarks: [
@@ -118,14 +118,14 @@ export const REGIONAL_FLAVORS: Readonly<Record<RegionFlavorId, RegionalFlavor>> 
   },
   'northeast-rowhouse': {
     id: 'northeast-rowhouse', label: 'Northeast Rowhouse', biome: 'temperate-broadleaf',
-    boosts: { 'rowhouse-unit': 5, walkup: 2.5, 'walkup-block': 2, 'corner-shop': 2, 'bakery-walkup': 2, 'textile-mill': 3, colonial: 1.5 },
+    boosts: { 'rowhouse-unit': 5, walkup: 2.5, 'walkup-block': 2, 'corner-shop': 2, 'bakery-walkup': 2, 'textile-mill': 3, colonial: 1.5, 'synagogue-rowhouse': 3, 'synagogue-georgian': 2, 'synagogue-moorish': 2, 'synagogue-classical': 2, 'synagogue-storefront': 2 },
     signatures: [{ buildingId: 'rowhouse-unit', label: 'Rowhouse Terrace' }, { buildingId: 'textile-mill', label: 'Old Textile Mill' }],
     brands: ['wahoo-market', 'dunkies'],
     landmarks: [landmark(7, 'granite-statehouse', 'Granite Statehouse')],
   },
   'southern-roadside': {
     id: 'southern-roadside', label: 'Southern Roadside', biome: 'temperate-broadleaf',
-    boosts: { 'porch-house': 3, 'poultry-house': 4, 'roadside-diner': 2.5, 'manufactured-home': 2, 'service-station-canopy': 2 },
+    boosts: { 'porch-house': 3, 'poultry-house': 4, 'roadside-diner': 2.5, 'manufactured-home': 2, 'service-station-canopy': 2, 'synagogue-georgian': 1.5, 'synagogue-prairie': 1.5 },
     signatures: [{ buildingId: 'poultry-house', label: 'Poultry Barn' }, { buildingId: 'roadside-diner', label: 'Highway Diner' }],
     brands: ['huddle-griddle', 'buccees-plaza', 'krogers-fresh', 'tractor-depot'],
     landmarks: [
@@ -149,7 +149,7 @@ export const REGIONAL_FLAVORS: Readonly<Record<RegionFlavorId, RegionalFlavor>> 
   },
   pacific: {
     id: 'pacific', label: 'Pacific Coast', biome: 'mixed-woodland',
-    boosts: { 'orchard-packing-shed': 5, greenhouse: 4, 'garden-center-shop': 3, 'campus-office': 2, 'stepped-apartments': 1.5 },
+    boosts: { 'orchard-packing-shed': 5, greenhouse: 4, 'garden-center-shop': 3, 'campus-office': 2, 'stepped-apartments': 1.5, 'synagogue-modern': 2, 'synagogue-byzantine': 2, 'synagogue-classical': 1.5 },
     signatures: [{ buildingId: 'orchard-packing-shed', label: 'Orchard Packing Shed' }, { buildingId: 'greenhouse', label: 'Nursery Greenhouse' }],
     brands: ['in-n-outpost', 'trader-moes', 'dino-fuel'],
     landmarks: [landmark(7, 'granite-statehouse', 'Sandstone Statehouse')],

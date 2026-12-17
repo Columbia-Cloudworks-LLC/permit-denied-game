@@ -5,7 +5,7 @@ import { estate } from "./estate/registry";
 import { gearPose, stationRoof } from "./responseRoof";
 import { civicCrown } from "./civicRoof";
 import { civic } from "./civicStyle";
-import { civicEntry } from "./civicFacade";
+import { civicArt } from "./civicArt";
 import { elevation } from "./homeStyles";
 import { canopyPost } from "./serviceBays";
 import { regionBackdrop } from "./regionBackdrop";
@@ -925,7 +925,7 @@ export class WorldRenderer {
     const suite = storeys(b);
     if ((suite && !suite.retain) || utilities?.has(b) || farms?.farm(b)) return;
     const style = estate?.style(b);
-    const porch = frame.view.walls && (style || needsDetails) && (style ? estate!.entry(b, frame.view.maxFloor, style) : civicEntry(b, frame.view.maxFloor));
+    const porch = frame.view.walls && (style || needsDetails) && (style ? estate!.entry(b, frame.view.maxFloor, style) : civicArt?.civicEntry(b, frame.view.maxFloor));
     if (porch && (!live || this.cullBoxVisible(porch))) {
       const alpha = fadeBox("portico",porch.x,porch.y,porch.w,porch.d,0,porch.z1);
       frame.visible++;
@@ -1103,7 +1103,7 @@ export class WorldRenderer {
   private pushDeck({ frame, b, live, needsDetails, fadeBox }: BuildingVisit, deck: FlatDeck): void {
     const snow = frame.town.groundCondition === "snow";
     const w = deck.x1 - deck.x0, d = deck.y1 - deck.y0;
-    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : stationRoof(b,deck.floor) ? 2 : civic(b) ? .8 : .4);
+    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : b.archetypeId.startsWith("synagogue-") ? 4.5 : stationRoof(b,deck.floor) ? 2 : civic(b) ? .8 : .4);
     frame.total++;
     if (live && !this.visibleBox(deck.x0, deck.y0, w, d, deck.z - .2, top)) return;
     // A long deck's screen bounds span far more than the deck, so test only the part nearest the dozer.
