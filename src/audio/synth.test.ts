@@ -173,6 +173,22 @@ it('gates machine-break cues so a collapsing plant room cannot stack voices', as
   expect(ctx.sources.length + ctx.oscillators.length - before).toBe(6);
 });
 
+it('recovers the same muted graph after an interruption and a denied resume', async () => {
+  const bus = new AudioBus();
+  await bus.recover();
+  expect(FakeContext.created).toHaveLength(0);
+  await bus.unlock();
+  bus.setMuted(true);
+  const ctx = FakeContext.created[0]!;
+  Object.assign(ctx, { state: 'interrupted' });
+  vi.spyOn(ctx, 'resume').mockRejectedValueOnce(new Error('Gesture required'));
+  await bus.recover();
+  await bus.unlock();
+  expect(ctx.state).toBe('running');
+  expect(ctx.gains[0]!.gain.value).toBe(0);
+  expect(FakeContext.created).toHaveLength(1);
+});
+
 it('keeps interactions usable when the browser cannot start its audio device', async () => {
   const close = vi.fn(async () => {});
   class DeviceMissing extends FakeContext {

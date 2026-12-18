@@ -65,8 +65,15 @@ export class AudioBus {
   private ambientKind: WeatherKind | "off" = "off";
   private ambientDetail: WeatherDetail = "off";
 
+  /** Safari also reports "interrupted" after calls. Retry denied resumes on user gestures. */
+  async recover(): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === "running" || ctx.state === "closed") return;
+    try { await ctx.resume(); } catch { /* Try again on the next gesture. */ }
+  }
+
   async unlock(): Promise<void> {
-    if (this.started) return;
+    if (this.started) return this.recover();
     this.started = true;
     try {
       await this.startAudio();

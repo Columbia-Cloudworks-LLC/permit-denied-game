@@ -1,6 +1,7 @@
 import { lastStop } from '../game/lastStop';
 import './dispatchDesk.css';
 import { clockValue } from './instrumentValues';
+import { displayMode, type DisplayMode } from '../game/device';
 import { isDensity, preferredTraffic, rememberTraffic, TRAFFIC } from '../game/trafficPreference';
 import { TITLE } from '../game/constants';
 import { PermitIntro, permitDocument, type PermitSound } from './permitIntro';
@@ -100,6 +101,10 @@ export class OperatorMenu {
   private session: SessionKind = 'sandbox';
   private season: SeasonId = 'summer';
   private traffic = preferredTraffic();
+  display = displayMode(preference('display'));
+  haptics = preference('haptics') === 'on';
+  keepAwake = preference('keepAwake') !== 'off';
+  onDisplay?: (mode: DisplayMode) => void;
   private effects: WeatherDetail = 'on';
   /** One overworld visit: weather is rolled per county on map load; overrides live only here. */
   private mapSeed = 0;
@@ -477,6 +482,19 @@ export class OperatorMenu {
       const note = this.body.querySelector('#traffic-hint');
       if (note) note.textContent = TRAFFIC[value][2];
     },
+    'display-mode': value => {
+      this.display = displayMode(value);
+      remember('display', this.display);
+      this.onDisplay?.(this.display);
+    },
+    haptics: value => {
+      this.haptics = value === 'on';
+      remember('haptics', value);
+    },
+    'keep-awake': value => {
+      this.keepAwake = value === 'on';
+      remember('keepAwake', value);
+    },
     'default-effects': value => {
       if (!isWeatherDetail(value)) return;
       this.defaultEffects = value;
@@ -682,12 +700,16 @@ export class OperatorMenu {
     settings: () => {
       this.body.innerHTML = `<div class="desk-settings">
         <button data-menu-action="mute"></button>
+        <label>Graphics<select id="display-mode"><option value="standard">Standard</option><option value="balanced">Balanced</option><option value="saver">Battery saver</option></select></label>
+        ${navigator.wakeLock ? `<label>Keep screen awake during play<select id="keep-awake"><option value="on">On</option><option value="off" ${this.keepAwake ? '' : 'selected'}>Off</option></select></label>` : ''}
+        ${typeof navigator.vibrate === 'function' ? `<label>Blade and impact vibration<select id="haptics"><option value="off">Off</option><option value="on" ${this.haptics ? 'selected' : ''}>On</option></select></label>` : ''}
         <label>Title animation<select id="skip-stamp"><option value="show">Play once</option><option value="skip">Skip</option></select></label>
         <label>Weather effects for new trips<select id="default-effects"><option value="on">Full</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
         <label>Sandbox traffic<select id="county-traffic">${Object.entries(TRAFFIC).map(([key, [name]]) => `<option value="${key}">${name}</option>`).join('')}</select></label>
         ${this.mode === 'title' ? '<button data-nav="reset">Clear progress…</button>' : `<button class="desk-debug" data-menu-action="debug">${MENU_ICONS.wrench}${L.debug}</button>`}
       </div>`;
       this.body.querySelector<HTMLSelectElement>('#default-effects')!.value = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
+      this.body.querySelector<HTMLSelectElement>('#display-mode')!.value = this.display;
       this.body.querySelector<HTMLSelectElement>('#skip-stamp')!.value = this.skipStamp ? 'skip' : 'show';
       this.body.querySelector<HTMLSelectElement>('#county-traffic')!.value = this.traffic;
     },
