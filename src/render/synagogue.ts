@@ -97,9 +97,36 @@ export function synagogueBay(
     };
     arch(0.424, frame);
     arch(0.354, lead);
-    arch(0.288, panes[(i + floor) % 5]!);
+    arch(
+      0.288,
+      form === "byzantine"
+        ? i === 4
+          ? 0xab4845
+          : floor
+            ? 0x396796
+            : 0x347f87
+        : panes[(i + floor) % 5]!,
+    );
     p.rect(0.47, 0.4, 0.06, 1.41, lead);
     p.rect(0.19, 1.24, 0.62, 0.069, lead);
+    if (form === "byzantine") {
+      for (const [r, c] of [
+        [0.185, lead],
+        [0.14, gold],
+        [0.09, floor ? 0x71cfd3 : 0xcf6245],
+      ] as const)
+        p.poly(
+          [
+            [0.5 - r, 1.13],
+            [0.5, 1.13 + r * 1.93],
+            [0.5 + r, 1.13],
+            [0.5, 1.13 - r * 1.93],
+          ],
+          c,
+        );
+      p.rect(0, 2.05, 1, 0.1, gold);
+      p.box(0.02, 0, 1.9, 0.25, 0.21, 0.15, ivory);
+    }
     p.box(0.09, 0, 0.32, 0.82, 0.14, 0.12, frame);
   }
   p.box(0, 0, 2.16, 1, 0.14, 0.16, sash || moor ? frame : trim);
@@ -224,6 +251,23 @@ export function synagogueEntry(
           depth + 0.25,
         );
         star(p, mid, base + 0.34, 0.33, depth + 0.26);
+      } else if (form === "byzantine" && tall) {
+        const ray = (i: number, r: number) => [
+          mid + r * Math.cos((i * Math.PI) / 12),
+          3.58 + 1.44 * r * Math.sin((i * Math.PI) / 12),
+        ];
+        for (let j = 0; j < 24; j++) {
+          for (const [r, c] of [
+            [1.13, ivory],
+            [1.04, lead],
+            [0.98, j % 2 ? 0x427b9e : 0x96424c],
+            [0.73, gold],
+            [0.68, lead],
+          ] as const)
+            p.poly([ray(j, r), ray(j + 1, r), [mid, 3.58]], c, 0.33);
+        }
+        star(p, mid, 3.58, 0.66, 0.36);
+        p.rect(-0.08, h + 0.11, w + 0.16, 0.06, gold, depth + 0.23);
       } else if (form === "moorish" && tall) {
         for (let i = 0; i < 16; i++) {
           const ray = (k: number, r: number) => [

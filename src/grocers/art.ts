@@ -1,3 +1,5 @@
+import { stall } from './hall';
+import { market } from './market';
 import { Graphics, type Container } from 'pixi.js';
 import type { Town } from '../world/town';
 import type { DetailPen } from '../render/facadeDetails';
@@ -83,6 +85,7 @@ export function bay(g: Grocer, p: DetailPen, i: number, f: number, front: boolea
   if (box) p.rect(0, 1.91, 1, 0.09, k === 'discount' ? gold : cream, 0.16);
   if (!front) {
     services(g, p, i);
+    if (k === 'independent') market(p, i, false);
     return true;
   }
   const tire = k === 'club' && i >= w - 4;
@@ -121,6 +124,10 @@ export function bay(g: Grocer, p: DetailPen, i: number, f: number, front: boolea
           0.16,
           cream,
         );
+  }
+  if (k === 'hall') {
+    stall(p, i);
+    return true;
   }
   const porch = ['timber', 'cedar', 'general', 'mansard', 'regional', 'googie'].includes(k);
   const striped = ['bodega', 'hall', 'carniceria'].includes(k);
@@ -168,6 +175,7 @@ export function bay(g: Grocer, p: DetailPen, i: number, f: number, front: boolea
       for (const u of [0.23, 0.66]) p.rect(u, 1.47, 0.09, 0.15, cream, 0.27);
     }
   }
+  if (k === 'independent') market(p, i, true);
   if (door) return true;
   if (k === 'coop' && i === 1) {
     p.box(0.03, 0.06, 0.42, 0.94, 0.25, 1.19, wood);
@@ -206,13 +214,18 @@ export function bay(g: Grocer, p: DetailPen, i: number, f: number, front: boolea
     p.box(0.08, 2.68, 0.69, 0.71, 0.16, 0.18, green);
     for (const u of [0.08, 0.63]) p.box(u, 2.68, 0.84, 0.16, 0.17, 0.28, green);
   }
-  if ((k === 'dollar' && i === 1) || (k === 'supercenter' && i === w - 7) || (k === 'general' && i === w - 1)) {
+  if (
+    (k === 'dollar' && i === 1) ||
+    (k === 'supercenter' && i === w - 7) ||
+    (k === 'general' && i === w - 1)
+  ) {
     p.box(0.05, 0.06, 0, 0.89, 0.61, 1.07, steel);
     for (let j = 0; j < 5; j++) p.rect(0.12 + j * 0.16, 0.08, 0.05, 0.93, iron, 0.68);
     p.rect(0.06, 0.41, 0.88, 0.21, red, 0.69);
   }
 
-  if (['hall', 'cedar', 'bodega', 'coop', 'asian', 'carniceria', 'eifs'].includes(k) && i % 2 === 0) produce(p);
+  if (['hall', 'cedar', 'bodega', 'coop', 'asian', 'carniceria', 'eifs'].includes(k) && i % 2 === 0)
+    produce(p);
   if (k === 'bodega' || k === 'general' || k === 'coop' || k === 'carniceria') {
     p.rect(0.1, 1.04, 0.76, 0.54, i % 2 ? red : green, 0.14);
     p.label(
@@ -288,9 +301,17 @@ export function bay(g: Grocer, p: DetailPen, i: number, f: number, front: boolea
     p.rect(0.15, 0.64, 0.54, 0.46, iron, 0.63);
   }
   if (
-    ['club', 'supercenter', 'discount', 'asian', 'mansard', 'googie', 'timber', 'eifs', 'independent'].includes(
-      k,
-    ) &&
+    [
+      'club',
+      'supercenter',
+      'discount',
+      'asian',
+      'mansard',
+      'googie',
+      'timber',
+      'eifs',
+      'independent',
+    ].includes(k) &&
     (i === w - 5 || (['supercenter', 'club', 'asian'].includes(k) && (i === 3 || i === w - 9)))
   ) {
     const y = k === 'discount' ? 0.26 : 1.58;

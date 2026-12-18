@@ -67,6 +67,49 @@ export function synagogueRoof(
           k = (i + 1) % 16;
         const light = 0.92 + 0.23 * Math.cos(((i + 0.5) * Math.PI) / 8 + 1.1);
         face([lower[i]!, lower[k]!, upper[k]!, upper[i]!], shade(color, light));
+        if (form === "byzantine") {
+          // Interpolate on each facet so the ribs meet across changes of slope.
+          const point = (u: number, t: number) => {
+            const mix = (v: "x" | "y" | "z") =>
+              (lower[i]![v] * (1 - u) + lower[k]![v] * u) * (1 - t) +
+              (upper[i]![v] * (1 - u) + upper[k]![v] * u) * t;
+            return { x: mix("x"), y: mix("y"), z: mix("z") };
+          };
+          if (color === skin) {
+            face(
+              [point(0, 0), point(0.07, 0), point(0.07, 1), point(0, 1)],
+              shade(gold, light),
+            );
+          } else if (color === 0x995438) {
+            for (const x of [0.27, 0.73]) {
+              for (const [r, c] of [
+                [0.21, stone],
+                [0.15, 0x25445e],
+              ] as const)
+                face(
+                  [
+                    point(x - r, 0.07),
+                    point(x - r, 0.62),
+                    point(x - r * 0.68, 0.81),
+                    point(x, 0.91),
+                    point(x + r * 0.68, 0.81),
+                    point(x + r, 0.62),
+                    point(x + r, 0.07),
+                  ],
+                  c,
+                );
+              face(
+                [
+                  point(x - 0.036, 0.1),
+                  point(x - 0.036, 0.75),
+                  point(x + 0.036, 0.75),
+                  point(x + 0.036, 0.1),
+                ],
+                gold,
+              );
+            }
+          }
+        }
       }
       lower = upper;
     }
@@ -91,15 +134,19 @@ export function synagogueRoof(
     dome(4.5, 4.5, 3.38, [
       [0.21, 1, stone],
       [0.29, 0.94, gold],
-      [0.93, 0.94, 0x995438],
-      [1, 1, stone],
-      [1.13, 1, trim],
-      [1.89, 0.95, skin],
+      [1.47, 0.94, 0x995438],
+      [1.54, 1, stone],
+      [1.67, 1, trim],
+      [1.74, 1, gold],
+      [2.13, 0.95, skin],
       [2.65, 0.8, skin],
       [3.27, 0.55, skin],
-      [3.72, 0.24, skin],
-      [3.77, 0.09, gold],
-      [4.08, 0.07, gold],
+      [3.62, 0.21, skin],
+      [3.7, 0.21, gold],
+      [3.76, 0.14, stone],
+      [4.12, 0.14, trim],
+      [4.19, 0.17, gold],
+      [4.46, 0.04, gold],
     ]);
   if (form === "classical" && covers(2, 1, 7, 7))
     dome(5.5, 4.5, 3.32, [

@@ -1,3 +1,6 @@
+import { roundNave } from './romanesque';
+import { timberHall } from './aframe';
+import { nave } from './cathedral';
 import type { Graphics } from 'pixi.js';
 import { roofCoverage } from '../structure/roof';
 import type { Building, Cell, RoofSection } from '../structure/types';
@@ -82,7 +85,20 @@ function bind(c: Church, b: Building) {
       divide(column, 1, (p) => {
         const x = p.reduce((sum, v) => sum + v[0], 0) / p.length,
           y = p.reduce((sum, v) => sum + v[1], 0) / p.length;
-        shell.push({ points: p, color, support: owner(x, y, surface === 'roof') });
+        // From this camera the far slope is the chapel's interior ceiling.
+        // Draw it behind the rafters, never over their hanging lights.
+        const farSlope =
+          c.key === 'aframe' &&
+          surface === 'roof' &&
+          x < b.w / 2 &&
+          y < b.d &&
+          p.some((v) => v[1] !== p[0][1]);
+        const layer = farSlope ? lining : shell;
+        layer.push({
+          points: p,
+          color: farSlope ? 0x624033 : color,
+          support: owner(x, y, surface === 'roof'),
+        });
       }),
     );
   }
@@ -154,13 +170,28 @@ export function churchCommands(c: Church, b: Building, alpha: number) {
       alpha: 1,
       run: (g: Graphics) => paint(g, b, pavement),
     });
-  if (b.cells.some((cell) => cell.state !== 'intact') && lining.some((p) => p.support?.state !== 'gone'))
+  if (
+    (c.key === 'aframe' || b.cells.some((cell) => cell.state !== 'intact')) &&
+    lining.some((p) => p.support?.state !== 'gone')
+  )
     cmds.push({
       key: 'lining:' + b.id,
       depth: depthKey(b.x, b.y) + 1,
       alpha,
       run: (g: Graphics) => paint(g, b, lining),
     });
+  if (
+    (c.key === 'cathedral' || c.key === 'aframe' || c.key === 'romanesque') &&
+    b.cells.some((cell) => cell.state !== 'intact')
+  ) {
+    cmds.push({
+      key: 'nave:' + b.id,
+      depth: depthKey(b.x + b.w * b.cellSize, b.y + b.d * b.cellSize) - 1,
+      alpha,
+      run: (g: Graphics) =>
+        c.key === 'aframe' ? timberHall(g, b) : c.key === 'romanesque' ? roundNave(g, b) : nave(g, b),
+    });
+  }
   if (b.cells.some((cell) => cell.state !== 'gone') || b.roofs.some((r) => r.state !== 'gone'))
     cmds.push({
       key: 'church:' + b.id,

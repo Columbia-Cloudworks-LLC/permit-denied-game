@@ -1,3 +1,6 @@
+import { arcade, stoneRing } from './romanesque';
+import { chapel } from './aframe';
+import { westFront } from './cathedral';
 import type { Graphics } from 'pixi.js';
 import { plan, type Church } from './catalog';
 import { pen, ivory, ink, gold, tone } from './geometry';
@@ -32,7 +35,16 @@ export function drawChurch(g: Graphics | undefined, c: Church, x0 = 0, y0 = 0, c
   }
   mount('wall');
   function hall(a: number, b: number, width: number, depth: number, height: number) {
-    box(a - 0.08, b - 0.08, 0, width + 0.16, depth + 0.16, 0.34, 0x918a7d);
+    box(
+      a - 0.08,
+      b - 0.08,
+      0,
+      width + 0.16,
+      depth + 0.16,
+      0.34,
+      0x918a7d,
+      !is('cathedral', 'aframe', 'romanesque'),
+    );
     box(a, b, 0.34, width, depth, height - 0.34, wall, false);
     const f = face(false, b + depth),
       s = face(true, a + width);
@@ -81,12 +93,22 @@ export function drawChurch(g: Graphics | undefined, c: Church, x0 = 0, y0 = 0, c
       for (let j = 0; j < 6; j++)
         side.rect(i + 0.07, 0.55 + j * 0.61, 0.3, 0.56, [0xd38a48, 0x5382a6, 0x994046][j % 3]);
     } else if (k !== 'aframe') side.windowAt(i, h * 0.24, 1.22, h * 0.62, glass);
+    if (k === 'romanesque') {
+      stoneRing(side, i, h * 0.86 - 0.61, 0.61, 0.83);
+      side.rect(i - 0.72, h * 0.24 - 0.12, 1.44, 0.16, 0xdab582);
+      for (const z of [2, 3.17, 4.34])
+        side.shape(gold, [i - 0.15, z], [i, z + 0.21], [i + 0.15, z], [i, z - 0.21]);
+      box(X, i - 1.31, 0, 0.31, 0.39, h - 0.21, 0x85402d);
+      for (const z of [0.26, 1.13, 4.47, 5.41]) box(X, i - 1.36, z, 0.38, 0.49, 0.18, 0xd0ac82);
+      for (let j = 0; j < 4; j++) box(X, i - 0.92 + j * 0.58, h - 0.37, 0.19, 0.23, 0.3, 0xc8966e);
+    }
     if (is('cathedral', 'revival', 'basilica', 'byzantine')) {
       box(X - 0.08, i - 0.99, 0, 0.44, 0.36, h - 0.28, tone(wall, 0.92));
       box(X - 0.14, i - 1.03, 0.1, 0.6, 0.45, 0.66, ivory);
     }
     if (k === 'cathedral' && i < d - 3) {
       const y = i - 0.8;
+      box(X + 1.59, y - 0.12, 0, 0.89, 0.82, 0.55, 0x9f8b70);
       box(X + 1.72, y, 0, 0.63, 0.58, 4.9, wall);
       box(X + 1.63, y - 0.09, 4.8, 0.81, 0.76, 0.26, ivory);
       poly(
@@ -98,6 +120,9 @@ export function drawChurch(g: Graphics | undefined, c: Church, x0 = 0, y0 = 0, c
         [X + 0.67, y + 0.58, 6.05],
         [X, y + 0.58, 6.29],
       );
+      box(X + 1.74, y, 5.07, 0.55, 0.58, 0.56, ivory);
+      poly(0x658779, [X + 1.65, y + 0.58, 5.63], [X + 2.01, y + 0.29, 6.74], [X + 2.37, y + 0.58, 5.63]);
+      poly(ink, [X + 2.37, y, 5.63], [X + 2.01, y + 0.29, 6.74], [X + 2.37, y + 0.58, 5.63]);
       poly(ivory, [X, y, 7.8], [X, y + 0.58, 7.8], [X + 2.2, y + 0.58, 4.9], [X + 2.2, y, 4.9]);
     }
   }
@@ -125,13 +150,7 @@ export function drawChurch(g: Graphics | undefined, c: Church, x0 = 0, y0 = 0, c
   }
   mount('wall');
   if (k === 'aframe') {
-    for (let i = 1; i < w; i++) {
-      const z = h + rise * (1 - Math.abs(i - w / 2) / (w / 2));
-      front.rect(i - 0.38, 0.24, 0.76, z - 1.14, i % 2 ? 0x59849a : 0x82a9b3);
-      front.rect(i - 0.5, 0.15, 0.1, z - 0.65, 0xd39863);
-    }
-    for (let j = 1; j <= 3; j++) front.rect(j, 2 * j, w - 2 * j, 0.14, ink);
-    cross(m, d, 4, 3, false, ivory);
+    chapel(pen(g, x0, y0, collect), d);
   } else if (is('mega', 'storefront', 'modern')) {
     const span = k === 'mega' ? 14 : w - 0.8,
       z = k === 'storefront' ? 2.23 : h - 0.56;
@@ -157,6 +176,8 @@ export function drawChurch(g: Graphics | undefined, c: Church, x0 = 0, y0 = 0, c
       front.rose(m, k === 'carpenter' ? h + 0.44 : h * 0.85, Math.min(2.25, w * 0.151));
     if (is('meetinghouse', 'country', 'colonial')) front.windowAt(m, h - 0.14, 1, 1.44, 'round');
   }
+  if (k === 'romanesque') arcade(pen(g, x0, y0, collect), m, d, h, rise);
+  if (k === 'cathedral') westFront(pen(g, x0, y0, collect), m, d, h, rise);
   if (wings.length) wing(wings[wings.length - 1]);
   for (let j = 0; j < 3; j++)
     box(m - 1.5 + j * 0.1, d, 0.13 * j, 3 - 0.2 * j, 1.38 - j * 0.33, 0.14, 0xcfc6b2);
@@ -191,9 +212,33 @@ export function drawChurch(g: Graphics | undefined, c: Church, x0 = 0, y0 = 0, c
       [face(false, b + size / 2), a],
       [face(true, a + size / 2), b],
     ] as const) {
+      if (k === 'cathedral') {
+        for (const offset of [-1, 1]) {
+          const u = center + offset * 1.35;
+          panel.rect(u - 0.12, 0.38, 0.24, z - 3.7, ivory);
+          for (const v of [1, 7.1, 7.39]) panel.rect(u - 0.19, v, 0.38, 0.15, 0xa28b68);
+        }
+        for (let j = -2; j <= 2; j++) {
+          panel.arch(center + j * 0.45, 7.63, 0.43, 1.16, ivory, true);
+          panel.arch(center + j * 0.45, 7.73, 0.27, 0.88, 0x716955, true);
+        }
+        panel.rect(center - size / 2, 7.28, size, 0.17, ivory);
+      }
       panel.arch(center, z - size * 0.83, size * 0.53, size * 0.61, ink);
       for (let j = 0; j < 4; j++)
         panel.rect(center - size * 0.21, z - size * (0.76 - 0.091 * j), size * 0.42, 0.055, 0x998974);
+      if (k === 'romanesque') {
+        const base = z - size * 0.83;
+        stoneRing(panel, center, base + size * 0.345, size * 0.265, size * 0.35);
+        panel.rect(center - 0.08, base, 0.16, size * 0.59, ivory);
+        for (const t of [base, base + size * 0.34]) panel.rect(center - 0.17, t, 0.34, 0.12, gold);
+        for (let j = -2; j <= 2; j++) {
+          const u = center + j * 0.44;
+          panel.arch(u, base - 0.91, 0.4, 0.59, ivory);
+          panel.arch(u, base - 0.91, 0.28, 0.48, 0x6e3729);
+        }
+        panel.rect(center - size / 2, base - 1.02, size, 0.12, ivory);
+      }
       if (start === 0) {
         panel.windowAt(center, 1.2, size * 0.43, z * 0.42, glass);
         for (const sign of [-1, 1])
@@ -214,6 +259,30 @@ export function drawChurch(g: Graphics | undefined, c: Church, x0 = 0, y0 = 0, c
     }
     poly(cap, [u, b + size / 2, z], [a, b, z + spire], [a + size / 2, b + size / 2, z]);
     poly(tone(cap, 0.68), [a + size / 2, v, z], [a, b, z + spire], [a + size / 2, b + size / 2, z]);
+    if (k === 'cathedral') {
+      for (const side of [-1, 1]) {
+        const x = a + side * size * 0.5;
+        poly(0x759986, [x, b + size / 2, z], [a, b, z + spire], [x - side * 0.09, b + size / 2, z]);
+      }
+      for (const v of [0.2, 0.45, 0.7]) {
+        const r = (size / 2) * (1 - v),
+          t = z + v * spire;
+        poly(
+          0x668875,
+          [a - r, b + r, t],
+          [a + r, b + r, t],
+          [a + r - 0.04, b + r - 0.04, t + 0.13],
+          [a - r + 0.04, b + r - 0.04, t + 0.13],
+        );
+        poly(
+          0x456958,
+          [a + r, b - r, t],
+          [a + r, b + r, t],
+          [a + r - 0.04, b + r - 0.04, t + 0.13],
+          [a + r - 0.04, b - r + 0.04, t + 0.13],
+        );
+      }
+    }
     if (k !== 'romanesque') cross(a, b, z + spire - 0.08, 1.14);
     mount('wall');
   }

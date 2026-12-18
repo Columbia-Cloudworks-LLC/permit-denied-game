@@ -34,7 +34,8 @@ it.each(churches)('damages and restores $name in a focused yard bay', (c) => {
   const advance = (n: number) => {
     for (let i = 0; i < n; i++) stepStructures([b], 1 / 60, pool, []);
   };
-  for (const cell of targets) applyCellDamage(b, cell, (cell.cladding?.hp ?? 0) + cell.maxHp * 0.6, 0, -1, pool, []);
+  for (const cell of targets)
+    applyCellDamage(b, cell, (cell.cladding?.hp ?? 0) + cell.maxHp * 0.6, 0, -1, pool, []);
   expect(targets.every((cell) => cell.state === 'cracked')).toBe(true);
   expect(render().every(Number.isFinite)).toBe(true);
   for (const cell of targets) applyCellDamage(b, cell, 10000, 0, -1, pool, []);
@@ -47,7 +48,13 @@ it.each(churches)('damages and restores $name in a focused yard bay', (c) => {
   expect(render()[0]).toBeGreaterThan(0);
   for (const cell of b.cells) applyCellDamage(b, cell, 10000, 0, -1, pool, []);
   advance(200);
-  expect(art(b, 1).map((cmd) => cmd.key)).toEqual(c.parking ? ['parking:' + b.id] : []);
+  expect(art(b, 1).map((cmd) => cmd.key)).toEqual(
+    c.parking
+      ? ['parking:' + b.id]
+      : c.key === 'cathedral' || c.key === 'aframe' || c.key === 'romanesque'
+        ? ['nave:' + b.id]
+        : [],
+  );
   restoreBay(town, bay, pool);
   expect(bay.building).not.toBe(b);
   expect(render()).toEqual(intact);

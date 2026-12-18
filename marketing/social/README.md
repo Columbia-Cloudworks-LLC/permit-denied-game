@@ -5,6 +5,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 | Clip | Ready to post | Gameplay only |
 | Community | [Around town](community/around-town.mp4) | [Library and grocery store in Jonesboro](community/around-town-gameplay.mp4) |
 | --- | --- | --- |
+| Architecture | [Fresh produce](architecture/produce.mp4) | [Independent grocer drive-through](architecture/produce-gameplay.mp4) |
 | Grocers | [Last checkout](grocers/checkout.mp4) | [Cedar market and co-op collapse](grocers/checkout-gameplay.mp4) |
 | Synagogues | [Six sanctuary designs](synagogues/halls.mp4) | [Paired roof and facade damage](synagogues/halls-gameplay.mp4) |
 | Churches | [Meetinghouse demolition](churches/meetinghouse.mp4) | [New England meetinghouse breach and steeple collapse](churches/meetinghouse-gameplay.mp4) |

@@ -12,6 +12,8 @@ interface PublicBuilding {
   width: number;
   windows: "arch" | "ribbon" | "pier" | "sash";
   peak?: number;
+  detail?(g: import("pixi.js").Graphics, b: Building, foreground: boolean): void;
+  courtyard?: boolean;
   storefront?(p: DetailPen, index: number, floor: number, front: boolean, glass: number): boolean;
   canopy?: boolean;
   recess?: number;

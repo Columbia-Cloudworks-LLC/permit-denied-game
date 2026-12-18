@@ -898,6 +898,21 @@ export class WorldRenderer {
       this.pushShown(visit.frame, church(b, alpha));
       return;
     }
+    const style = visit.needsDetails && view.maxFloor >= 0 ? civic(b) : undefined;
+    const sanctuary = visit.needsDetails && view.maxFloor >= 0 &&
+      (b.archetypeId === "mosque-brick" || b.archetypeId === "synagogue-byzantine");
+    const detail = style?.detail ?? (sanctuary ? civicArt?.sanctuaryDetails : undefined);
+    if (detail) {
+      // Keep the garden floor behind the near eaves while the crown clears them.
+      const pushLayer = (foreground: boolean) => {
+        visit.frame.visible++;
+        const depth = foreground ? depthKey(b.x + visit.bw, b.y + visit.bd + (sanctuary ? .55 : 0)) + 20
+          : depthKey(b.x + visit.bw / 2, b.y + visit.bd / 2);
+        this.cmds.push({ key: `site-detail:${b.id}:${foreground}`, depth, run: g => detail(g, b, foreground) });
+      };
+      if (style?.courtyard) pushLayer(false);
+      pushLayer(true);
+    }
     this.pushCoreSupports(visit);
     this.pushFacadeDetails(visit);
     // Split long facades only when interior slabs can cover them in painter order.
