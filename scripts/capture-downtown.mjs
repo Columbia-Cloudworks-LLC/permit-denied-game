@@ -91,6 +91,8 @@ async function shoot() {
         '&mode=sandbox&traffic=gridlock&weather=clear&season=summer',
     );
     await page.waitForFunction(() => window.game?.town, null, { timeout: 90000 });
+    // The desktop instrument deck otherwise takes 122px from the portrait canvas.
+    await page.addStyleTag({ content: '#game-root { inset: 0 !important; }' });
     await page.evaluate(
       ({ shot, count }) => {
         const g = window.game,
@@ -98,6 +100,8 @@ async function shoot() {
           r = g.renderer;
         if (g.mode !== 'play' || g.rules.destinationId !== 'gn-' + shot.city) throw Error('Wrong location');
         g.app.resize();
+        const { width, height } = g.app.canvas;
+        if (width !== 720 || height !== 1280) throw Error(`Unexpected capture size ${width}x${height}`);
         const b = shot.hit && t.buildings.find((v) => v.archetypeId === shot.hit);
         if (shot.hit && !b) throw Error(shot.hit);
         if (b?.coreCollapse)
@@ -228,7 +232,7 @@ async function shoot() {
           } else if (shot.city === 5284905) {
             // Reveal the terraced Lavender Pit below the overlook.
             r.camX -= 225 * u * (2 - u);
-            r.camY += 70 * u - 65;
+            r.camY -= 65 + 36 * u;
           } else r.camY -= 95;
           r.layout(720, 1280, 0, 0);
           r.draw(t, d, g.particles, g.birds, 1 / 30);
