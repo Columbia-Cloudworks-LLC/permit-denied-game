@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "id": "automatic-car-wash",
+  "label": "SUDS AND REGRETS",
+  "kind": "shop",
+  "w": 6,
+  "d": 9,
+  "floors": 1,
+  "roof": "flat",
+  "theme": "storefront",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": true
+  },
+  "construction": "steel-hall",
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "automatic-car-wash"
+    ],
+    "form": [
+      "single-volume",
+      "hometown"
+    ]
+  },
+  "partitions": true,
+  "connections": [],
+  "sections": [
+    {
+      "id": "main",
+      "role": "main",
+      "x": 0,
+      "y": 0,
+      "w": 6,
+      "d": 9,
+      "floor": 0,
+      "floors": 1,
+      "layout": "main.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.25,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.8,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "store-1",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 1,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "SUDS"
+    },
+    {
+      "id": "roll-up-door-0",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 0,
+      "gy": 8,
+      "side": "south",
+      "width": 3,
+      "text": "IN"
+    },
+    {
+      "id": "display-glazing-1e",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 5,
+      "gy": 1,
+      "side": "east",
+      "width": 3
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "county": 1,
+      "village": 1,
+      "township": 1,
+      "suburb": 1
+    },
+    "maxRepeats": 1,
+    "urbanBands": [
+      "suburban",
+      "service-industrial",
+      "rural"
+    ]
+  },
+  "cellSize": 1.1,
+  "fasciaColor": 36780,
+  "wallColor": 14874350
+}

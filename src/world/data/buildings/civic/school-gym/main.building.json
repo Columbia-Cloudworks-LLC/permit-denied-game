@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "id": "school-gym",
+  "label": "COUNTY HIGH GYM",
+  "kind": "shop",
+  "w": 10,
+  "d": 12,
+  "floors": 1,
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "construction": "steel-hall",
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "school-gym"
+    ],
+    "form": [
+      "single-volume",
+      "hometown"
+    ],
+    "style": [
+      "civic"
+    ]
+  },
+  "partitions": true,
+  "connections": [],
+  "sections": [
+    {
+      "id": "main",
+      "role": "main",
+      "x": 0,
+      "y": 0,
+      "w": 10,
+      "d": 12,
+      "floor": 0,
+      "floors": 1,
+      "layout": "main.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "store-3",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 3,
+      "gy": 11,
+      "side": "south",
+      "width": 3,
+      "text": "GO HIGH"
+    },
+    {
+      "id": "display-glazing-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 11,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-7",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 7,
+      "gy": 11,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-1e",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 9,
+      "gy": 1,
+      "side": "east",
+      "width": 3
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "village": 1,
+      "township": 1,
+      "suburb": 2
+    },
+    "maxRepeats": 1,
+    "urbanBands": [
+      "village-main-street",
+      "suburban",
+      "service-industrial"
+    ]
+  },
+  "cellSize": 0.84,
+  "fasciaColor": 2641044,
+  "wallColor": 11097915
+}

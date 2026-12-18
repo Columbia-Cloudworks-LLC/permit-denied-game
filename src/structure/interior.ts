@@ -455,6 +455,44 @@ function breakFixture(
   } else if (fixture.kind === "partition") {
     particles.plume("concrete",cx,cy,base+.65,1,0,.72,5);
   }
+  const z=base+.85;
+  switch (fixture.kind) {
+    case 'soda-tower':
+      particles.scatter(cx,cy,z,'drop',24,3,5,[0x732d13,0xff9e29,0xfdf6be]);
+      break;
+    case 'hoop':
+      particles.scatter(cx,cy,z+1,'ball',3,4,4,[0xff7f24]);
+      break;
+    case 'wash-brush':
+      particles.cloud(cx,cy,z,9,2,0xbaf8ff);
+      particles.scatter(cx,cy,z,'drop',18,5,4,[0x48dbff,0xffffff]);
+      break;
+    case 'mall-fountain':
+      particles.scatter(cx,cy,z,'drop',32,2,10,[0x54dfff,0x97eeff]);
+      particles.scatter(cx,cy,z,'ball',5,3,4,[0xffce52]);
+      break;
+    case 'arcade-game':
+      particles.scatter(cx,cy,z,'ticket',13,4,4,[0xff5083,0xffdf65]);
+      break;
+    case 'show-car':
+      particles.plume('glass',cx,cy,z,nx,ny,1,9,true);
+      particles.scatter(cx,cy,z,'strip',6,3,5,[0xb83230,0xa1bfc7]);
+      break;
+    case 'dj-deck':
+      particles.spawn('arc',cx,cy,z,8,5);
+      particles.scatter(cx,cy,z,'ticket',10,3,3,[0xff3dcf,0x38efff,0xb676ff]);
+      break;
+    case 'trampoline':
+      particles.scatter(cx,cy,z,'foam',10,4,11,[0x9af22c,0x284fbc,0xff643c]);
+      break;
+    case 'putt-mill':
+      particles.scatter(cx,cy,z,'ball',12,6,6,[0xfaffea,0xff457c,0xf8ee48]);
+      break;
+    case 'projector':
+      particles.scatter(cx,cy,z,'strip',18,4,6,[0x252433,0x696078]);
+      particles.cloud(cx,cy,z,5,1,0x80788a);
+      break;
+  }
   const def = fixtureCatalog(fixture.kind);
   const frags: FixtureFrag[] = objectFragments(def, { ...fixture, elev: base + .15 }, nx, ny);
   return { cash, frags };

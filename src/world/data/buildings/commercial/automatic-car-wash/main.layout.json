@@ -1,0 +1,108 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "hall",
+      "kind": "retail",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "concrete",
+      "contents": [
+        {
+          "id": "wash-brush-0",
+          "kind": "wash-brush",
+          "x": 0.05,
+          "y": 0.11111,
+          "w": 0.2,
+          "d": 0.13333,
+          "h": 2.1,
+          "rotation": 0
+        },
+        {
+          "id": "wash-brush-1",
+          "kind": "wash-brush",
+          "x": 0.05,
+          "y": 0.42222,
+          "w": 0.2,
+          "d": 0.13333,
+          "h": 2.1,
+          "rotation": 0
+        },
+        {
+          "id": "wash-brush-2",
+          "kind": "wash-brush",
+          "x": 0.05,
+          "y": 0.71111,
+          "w": 0.2,
+          "d": 0.13333,
+          "h": 2.1,
+          "rotation": 0
+        },
+        {
+          "id": "wash-brush-3",
+          "kind": "wash-brush",
+          "x": 0.53333,
+          "y": 0.11111,
+          "w": 0.2,
+          "d": 0.13333,
+          "h": 2.1,
+          "rotation": 0
+        },
+        {
+          "id": "wash-brush-4",
+          "kind": "wash-brush",
+          "x": 0.53333,
+          "y": 0.42222,
+          "w": 0.2,
+          "d": 0.13333,
+          "h": 2.1,
+          "rotation": 0
+        },
+        {
+          "id": "wash-brush-5",
+          "kind": "wash-brush",
+          "x": 0.53333,
+          "y": 0.71111,
+          "w": 0.2,
+          "d": 0.13333,
+          "h": 2.1,
+          "rotation": 0
+        },
+        {
+          "id": "machine-6",
+          "kind": "machine",
+          "x": 0.78333,
+          "y": 0.05556,
+          "w": 0.16667,
+          "d": 0.22222,
+          "h": 1.6,
+          "rotation": 0
+        },
+        {
+          "id": "checkout-register-7",
+          "kind": "checkout-register",
+          "x": 0.78333,
+          "y": 0.55556,
+          "w": 0.16667,
+          "d": 0.11111,
+          "h": 1,
+          "rotation": 0
+        }
+      ],
+      "floorDesigns": [
+        {
+          "id": "wash-track",
+          "kind": "wash-track",
+          "x": 0.19,
+          "y": 0,
+          "w": 0.4,
+          "d": 1
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

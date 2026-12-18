@@ -757,7 +757,7 @@ function anchorAlong(start: number, size: number, span: number, facing: number):
   return clamp(pos, start, start + size - span);
 }
 
-function fitArchetypeInLot(
+export function fitArchetypeInLot(
   lot: Lot,
   archetype: Archetype,
   buildings: readonly Building[],
