@@ -1,3 +1,4 @@
+import { vault } from './hall';
 import type { DetailPen } from '../render/facadeDetails';
 import type { Grocer } from './catalog';
 import { shade } from '../render/palette';
@@ -25,9 +26,9 @@ export function panel(g: Grocer, p: DetailPen, x: number, y: number, snow: boole
     (k === 'regional' && front && (Math.abs(x - 4) <= 2 || Math.abs(x - w + 5) <= 2)) ||
     (k === 'eifs' && front && Math.abs(x - g.entry) <= 2);
   const monitor = k === 'hall' && x >= 5 && x < 11;
-  if (pitch || peak || monitor) {
+  if (monitor) return vault(p, x, y, snow);
+  if (pitch || peak) {
     const rise = (u: number) => {
-      if (monitor) return 1.55;
       if (peak)
         return (
           0.35 + 1.55 * (1 - Math.abs(u - (k === 'eifs' ? g.entry + 0.5 : x < w / 2 ? 4.5 : w - 4.5)) / 2.5)
@@ -38,7 +39,7 @@ export function panel(g: Grocer, p: DetailPen, x: number, y: number, snow: boole
     const a = rise(x),
       b = rise(x + 1),
       at = p.point;
-    const face = monitor ? 0x71949b : peak ? wall : k === 'timber' ? wood : 0xe2cda7;
+    const face = peak ? wall : k === 'timber' ? wood : 0xe2cda7;
     p.poly(
       [
         [0, 0],
@@ -49,8 +50,8 @@ export function panel(g: Grocer, p: DetailPen, x: number, y: number, snow: boole
       face,
       1,
     );
-    p.world([at(1, 0, 0), at(1, 0, 1), at(1, b, 1), at(1, b, 0)], monitor ? 0x70949b : shade(face, 0.76));
-    if (monitor || peak) {
+    p.world([at(1, 0, 0), at(1, 0, 1), at(1, b, 1), at(1, b, 0)], shade(face, 0.76));
+    if (peak) {
       p.rect(0.08, 0.16, 0.84, Math.min(a, b) * 0.68, iron, 1.01);
       p.rect(0.14, 0.22, 0.72, Math.min(a, b) * 0.53, 0x90b6be, 1.02);
     }
@@ -79,6 +80,36 @@ export function panel(g: Grocer, p: DetailPen, x: number, y: number, snow: boole
     return;
   }
   p.box(0, 0, 0, 1, 1, 0.07, skin(roof));
+  if (k === 'hall') {
+    if (!snow) p.box(0, 0, 0.07, 0.035, 1, 0.012, 0xb7ad90);
+    if (x === 4 || x === 11) p.box(x === 4 ? 0.76 : 0, 0, 0.07, 0.24, 1, 0.075, iron);
+    if ((x === 1 || x === 14) && y % 3 === 1) {
+      p.box(0.08, 0.06, 0.08, 0.84, 0.88, 0.19, iron);
+      p.box(0.14, 0.13, 0.27, 0.72, 0.74, 0.08, skin(0x81a5a1));
+      p.box(0.47, 0.13, 0.35, 0.06, 0.74, 0.035, metal);
+    }
+  }
+  if (k === 'independent') {
+    if (!snow) {
+      p.box(0, 0, 0.07, 0.024, 1, 0.006, 0x65665e);
+      if (y === 3 && x > 0 && x < 8) p.box(0, 0.42, 0.07, 1, 0.3, 0.012, 0x928e81);
+    }
+    if (front && x === 4)
+      return () => {
+        for (const u of [-0.65, 1.57]) p.box(u, 0.66, 0, 0.11, 0.16, 1.5, iron);
+        p.box(-1, 0.57, 0.48, 3, 0.32, 1.31, 0xaf3525);
+        const s = p.plane((u, z, v) => p.point(u - 1, z, v), 3);
+        s.rect(0.04, 0.53, 2.92, 1.21, white, 0.91);
+        s.rect(0.1, 0.59, 2.8, 1.09, 0xc23726, 0.92);
+        s.label('IGA', 0.76, 0.79, 0xffefbf, 0.93, 1);
+        for (let j = 0; j < 10; j++) s.box(0.11 + 0.29 * j, 0.91, 1.59, 0.07, 0.04, 0.07, 0xffcb5e);
+      };
+    if (y === 3 && (x === 2 || x === 6)) {
+      p.box(0.06, 0.05, 0.1, 0.88, 0.87, 0.18, iron);
+      p.box(0.13, 0.12, 0.28, 0.74, 0.73, 0.1, skin(0x95c8c6));
+      p.box(0.47, 0.12, 0.38, 0.06, 0.73, 0.05, metal);
+    }
+  }
   if (front || side || !x || !y) {
     const high =
       k === 'mission' ? 0.4 + Math.floor(Math.min(x, w - 1 - x) / 2) * 0.24 : k === 'eifs' ? 0.62 : 0.25;

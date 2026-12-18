@@ -1,3 +1,5 @@
+import { lantern, standards } from './beaux';
+import { stacks } from './pavilion';
 import { Graphics, type Container } from 'pixi.js';
 import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
@@ -35,6 +37,11 @@ export function libraryBay(c: Library, p: DetailPen, i: number, f: number, front
   if (key === 'pueblo') {
     p.box(0.33, 0, 1.98, 0.19, 0.42, 0.18, 0x70462a);
     return false;
+  }
+  if (key === 'beaux-arts' && f && front && (i === 2 || i === 12)) {
+    p.rect(0, 0.12, 1, 2, 0x514438);
+    standards(p, i);
+    return true;
   }
   if (key === 'beaux-arts' && front && !f && (i === 4 || i === 10)) {
     p.box(0.08, 0.69, 0, 0.84, 0.75, 0.64, ivory);
@@ -92,6 +99,7 @@ export function libraryBay(c: Library, p: DetailPen, i: number, f: number, front
     0.07,
   );
   p.rect(0, 1.68, 1, 0.053, frame, 0.08);
+  if (key === 'pavilion' && (front || i >= 4)) stacks(p, i);
   if (mill) {
     for (let j = 1; j < 4; j++) p.rect(j / 4, z, 0.035, 1.64, iron, 0.09);
     for (let j = 1; j < 5; j++) p.rect(0, z + j * 0.33, 1, 0.035, iron, 0.1);
@@ -105,7 +113,8 @@ export function libraryBay(c: Library, p: DetailPen, i: number, f: number, front
     for (const z of [0.14, 0.84, 1.61]) p.box(0.03, 0, z, 0.93, 0.68, 0.08, iron);
   } else if (key === 'net-zero') {
     if (i % 5 === 0)
-      for (let j = 0; j < 7; j++) p.box(0, 0.1, 0.18 + j * 0.27, 0.73, 0.16, 0.26, j % 2 ? 0x587e43 : 0x709755);
+      for (let j = 0; j < 7; j++)
+        p.box(0, 0.1, 0.18 + j * 0.27, 0.73, 0.16, 0.26, j % 2 ? 0x587e43 : 0x709755);
     else for (let j = 0; j < 4; j++) p.box(0, 0, 1.24 + j * 0.23, 1, 0.3, 0.06, wall);
   } else if (key === 'flagship' || key === 'googie') {
     const u = (i + f) % 2 ? 1 : 0;
@@ -159,7 +168,10 @@ function crown(p: DetailPen, kind: string, snow: boolean) {
     for (let j = 0; j < 16; j++) {
       const i = (j + 8) % 16,
         k = (i + 1) % 16;
-      p.world([prev[i], prev[k], next[k], next[i]], shade(color, 0.81 + 0.18 * Math.cos(((i + 2) * Math.PI) / 8)));
+      p.world(
+        [prev[i], prev[k], next[k], next[i]],
+        shade(color, 0.81 + 0.18 * Math.cos(((i + 2) * Math.PI) / 8)),
+      );
     }
     prev = next;
   }
@@ -236,14 +248,30 @@ export function libraryPanel(
   const face = (u: number, v: number, s: number, t: number, tone: number) =>
     p.world([roof(u, v), roof(s, v), roof(s, t), roof(u, t)], tone);
   p.world([at(1, 0, 0), at(1, 0, 1), roof(1, 1), roof(1, 0)], shade(c.wall, 0.81));
-  p.world([at(0, 0, 1), at(1, 0, 1), roof(1, 1), roof(0, 1)], saw && y % 3 === 2 ? pane : shade(c.wall, 0.71));
+  p.world(
+    [at(0, 0, 1), at(1, 0, 1), roof(1, 1), roof(0, 1)],
+    saw && y % 3 === 2 ? pane : shade(c.wall, 0.71),
+  );
   face(0, 0, 1, 1, shade(color, 1 + 0.21 * (a - h)));
+  if (key === 'pavilion') {
+    if (!snow) {
+      face(0.025, 0, 0.055, 1, 0x407f73);
+      face(0, 0, 0.018, 1, 0x154c47);
+      if (y % 3 === 0) face(0, 0.02, 1, 0.05, 0x195751);
+    }
+    if ((y === 2 && x >= 4 && x <= 8) || (y === 5 && (x < 4 || x >= 9))) {
+      p.box(0.04, 0.1, 0.14, 0.92, 0.78, 0.13, iron);
+      p.box(0.08, 0.14, 0.27, 0.84, 0.7, 0.055, snow ? ivory : 0x96d2c8);
+      p.box(0.48, 0.14, 0.32, 0.047, 0.7, 0.04, iron);
+    }
+  }
   if (saw && y % 3 === 2) p.box(0, 0.98, 0.15, 0.055, 0.045, 1.57, iron);
   if (key === 'net-zero' && x % 5 !== 0) {
     face(0.04, 0.04, 0.96, 0.96, snow ? ivory : 0x254868);
     face(0.48, 0.04, 0.51, 0.96, 0x7096b0);
     face(0.04, 0.49, 0.96, 0.52, 0x7096b0);
-  } else if (key === 'suburban' || key === 'timber' || key === 'gothic') face(0, 0, 0.04, 1, shade(color, 1.35));
+  } else if (key === 'suburban' || key === 'timber' || key === 'gothic')
+    face(0, 0, 0.04, 1, shade(color, 1.35));
   if (
     (key === 'romanesque' && f === 1 && x === 9 && y === 7) ||
     (key === 'postmodern' && f === 2 && x === 9 && y === 6)
@@ -268,6 +296,16 @@ export function libraryPanel(
         key === 'brutalist' ? 0.72 : 0.22,
         snow ? ivory : c.wall,
       );
+    if (edge && key === 'pavilion') {
+      if (y === d - 1) {
+        p.box(0, 1.29, 0.26, x === w - 1 ? 1.41 : 1, 0.12, 0.084, iron);
+        for (let i = 0; i < 4; i++) p.box(i * 0.25, 0.11, 0.28, 0.095, 1.17, 0.08, snow ? ivory : 0xe1b16a);
+      }
+      if (x === w - 1) {
+        p.box(1.29, 0, 0.26, 0.12, y === d - 1 ? 1.41 : 1, 0.084, iron);
+        for (let i = 0; i < 4; i++) p.box(0.1, i * 0.25, 0.28, 1.17, 0.095, 0.08, snow ? ivory : 0xe1b16a);
+      }
+    }
     if (edge && key === 'beaux-arts') {
       for (let j = 0; j < 4; j++)
         p.box(y === d - 1 ? j / 4 : 0.92, y === d - 1 ? 0.92 : j / 4, 0.28, 0.13, 0.13, 0.37, ivory);
@@ -282,6 +320,7 @@ export function libraryPanel(
       );
     }
   }
+  if (key === 'beaux-arts') lantern(p, x, y, snow);
   if (key === 'pueblo') {
     if (y === d - 1 || x === w - 1) p.box(0, 0, 0.14, 1, 1, 0.31, c.wall);
     if (y === 3) for (let j = 0; j < 5; j++) p.box(j * 0.2, 0.12, 0.15, 0.18, 1.22, 0.17, trim);
@@ -293,7 +332,6 @@ export function libraryPanel(
   if (key === 'prairie' && y === d - 1) face(0, 0.9, 1, 1, ivory);
   if (
     (key === 'bermed' && y === 2 && x % 3 !== 0) ||
-    (key === 'beaux-arts' && x >= 5 && x <= 9 && y === 3) ||
     (key === 'brutalist' && x >= 4 && x < 7 && y >= 3 && y < 6)
   ) {
     p.box(0.02, 0.03, a, 0.96, 0.94, 0.32, iron);

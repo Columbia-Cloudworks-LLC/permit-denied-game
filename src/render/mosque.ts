@@ -118,6 +118,44 @@ export function mosqueWall(
       if (detail) p.box(0.08, 0, 1.36, 0.84, 0.09, 0.07, trim);
     }
     p.rect(0, 2.12, 1, 0.17, trim);
+    if (key === "brick") {
+      const tile = 0x135365;
+      p.box(0, 0, 2.02, 1, 0.11, 0.29, tile);
+      p.rect(0, 2.29, 1, 0.06, ivory, 0.12);
+      for (const x of [0.16, 0.5, 0.84])
+        p.poly(
+          [
+            [x - 0.14, 2.16],
+            [x, 2.28],
+            [x + 0.14, 2.16],
+            [x, 2.04],
+          ],
+          x === 0.5 ? gold : trim,
+          0.12,
+        );
+      if (i % 2) {
+        p.box(0.38, 0, 0, 0.24, 0.16, 2.05, 0xa24b36);
+        for (const z of [0.12, 1.75, 1.93])
+          p.box(0.33, 0, z, 0.34, 0.21, 0.1, ivory);
+      } else if (!door) {
+        for (const z of [0.73, 1.15, 1.57])
+          for (const [r, color] of [
+            [0.155, gold],
+            [0.1, ink],
+          ] as const)
+            p.poly(
+              [
+                [0.5 - r, z],
+                [0.5, z + r * 1.36],
+                [0.5 + r, z],
+                [0.5, z - r * 1.36],
+              ],
+              color,
+            );
+        p.box(0.08, 0, 0.31, 0.84, 0.14, 0.12, ivory);
+      }
+      continue;
+    }
     if (key === "mamluk" || key === "mughal")
       p.poly(
         [
@@ -257,6 +295,17 @@ export function mosqueRoof(
           [point(l, r, h), point(u, r, h), point(u, s, t), point(l, s, t)],
           shade(color, 0.9 + 0.19 * Math.cos(a + 0.32) + 0.045 * j),
         );
+        if (key === "brick" && color === cap && n === 16) {
+          face(
+            [
+              point(l, r, h),
+              point(l + 0.024, r, h),
+              point(l + 0.024, s, t),
+              point(l, s, t),
+            ],
+            snow ? ivory : 0x93ccb0,
+          );
+        }
       }
     }
   }
@@ -324,14 +373,26 @@ export function mosqueRoof(
     if (finial) crescent(peak);
   }
   function spire(height: number, r: number) {
+    if (key === "brick") block(0.59, 0, 0.32, wall);
     lathe(
       [
-        [r, 0],
+        [r, key === "brick" ? 0.32 : 0],
         [r * 0.72, height],
       ],
       ivory,
       10,
     );
+    if (key === "brick") {
+      for (const z of [0.33, 0.67, 2.16, 2.8, 3.87, 4.4])
+        lathe(
+          [
+            [0.51, z],
+            [0.51, z + 0.09],
+          ],
+          gold,
+          10,
+        );
+    }
     for (const h of [height * 0.57, height * 0.91]) {
       lathe(
         [
@@ -356,8 +417,58 @@ export function mosqueRoof(
   }
   switch (key) {
     case "brick":
-      mount(cx, cy, () => dome(2.38, 0, cap));
-      mount(8, 1.1, () => spire(3, 0.54));
+      mount(cx, cy, () => {
+        lathe(
+          [
+            [2.52, 0],
+            [2.52, 0.15],
+            [2.31, 0.22],
+            [2.31, 0.96],
+          ],
+          wall,
+        );
+        for (let j = -2; j <= 6; j++) {
+          const a = (j * Math.PI) / 8;
+          const pt = (u: number, h: number) => [
+            2.27 * Math.cos(a) - u * Math.sin(a),
+            2.27 * Math.sin(a) + u * Math.cos(a),
+            h,
+          ];
+          for (const [r, c] of [
+            [0.33, ivory],
+            [0.25, 0x154859],
+          ] as const)
+            face(
+              [
+                pt(-r, 0.24),
+                pt(-r, 0.61),
+                pt(0, 0.61 + r),
+                pt(r, 0.61),
+                pt(r, 0.24),
+              ],
+              c,
+            );
+          face(
+            [
+              pt(-0.035, 0.24),
+              pt(-0.035, 0.75),
+              pt(0.035, 0.75),
+              pt(0.035, 0.24),
+            ],
+            gold,
+          );
+        }
+        lathe(
+          [
+            [2.32, 0.94],
+            [2.45, 1],
+            [2.45, 1.1],
+          ],
+          gold,
+        );
+        dome(2.65, 1.1, cap);
+      });
+      mount(8, 1.1, () => spire(4.6, 0.54));
       break;
     case "ottoman":
       mount(1.5, 7.5, () => spire(6.2, 0.45));
