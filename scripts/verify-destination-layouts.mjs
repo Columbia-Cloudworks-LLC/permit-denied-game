@@ -36,6 +36,7 @@ try {
   const { ArcadeRun } = await load('game/arcade');
   const { installExhibit, hasExhibit } = await load('world/exhibit');
   const { createTown } = await load('world/town');
+  const { mosques, synagogues } = await load('world/communityBuildings');
   const { DESTINATIONS } = await load('world/destinations');
   const { placementForRules, resolveCountyLink, countyAt, profileFor } = await load('game/overworld');
   const { parseSessionFromSearch } = await load('game/session');
@@ -88,6 +89,15 @@ try {
         season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId), climate: climateById(rules.climateId) });
       const town = makeTown();
       const generationMs = Math.round(performance.now() - start);
+      const assets = town.buildings.map(b => b.archetypeId).filter(id => /^(church|grocer|library|mosque|synagogue)-/.test(id));
+      if (json) result.assets = assets;
+      for (const [family, approved] of [['mosque', mosques], ['synagogue', synagogues]]) {
+        const found = assets.filter(id => id.startsWith(family + '-'));
+        const surveyed = ['gn-4887398', 'gn-5128581', 'gn-5368361'].includes(site.id) && site.planId;
+        if (found.length > 1 || (!surveyed && found.some(id => id !== family + '-' + approved[site.id]))) {
+          throw Error('Unexpected ' + family + ' placement in ' + site.name);
+        }
+      }
       if (!site.planId && site.index !== 7) {
         if (town.buildings.length < 200 || town.buildings.length !== regional.growth?.total ||
             town.lots.length !== town.buildings.length || town.buildings.some(b => !b.cells.length) ||

@@ -1,7 +1,7 @@
 import type { CampaignLevelDef } from '../game/campaign';
 import { Rng } from '../game/rng';
-import type { Lot } from '../structure/types';
-import { archetypeById } from './archetypes';
+import type { Building, Lot } from '../structure/types';
+import { archetypeById, type Archetype } from './archetypes';
 import { pickWeighted } from './campaignPlacement';
 import { archetypeFootprint } from './parcels';
 import { regionalWeight, type RegionalPlacement } from './regionalPlacement';
@@ -106,12 +106,30 @@ function neighborhoods(pool: Lot[], b: RoadBuilder, area: Survey, seed: number, 
       : corridor && rng.next() < .72 || rng.next() < .06 ? shops
       : street.bias < (urban ? .85 : rural ? .29 : .57) - .34 * dist ? terraces : homes;
     const priority = street.priority + dist * .46 + rng.next() * .1 - (corridor ? .25 : 0);
-    return { lot, stock, priority, dist };
+    return { lot, stock, priority, dist, corridor, workshops };
   });
   const core = lots.slice().sort((a, b) => a.dist - b.dist).slice(0, Math.max(60, level.generation.buildingCount * 3)).map(l => l.lot);
   return {
     core,
     streets: lots.sort((a, b) => a.priority - b.priority),
+    communityLots(def: Archetype, kept: readonly Lot[], buildings: readonly Building[]) {
+      const market = def.id.startsWith('grocer-');
+      const worship = /^(church|mosque|synagogue)-/;
+      const nearby = buildings.filter(b => market
+        ? b.archetypeId.startsWith('grocer-')
+        : worship.test(def.id) ? worship.test(b.archetypeId) : b.archetypeId === 'branch-library');
+      const occupied = new Set(kept.map(l => l.id));
+      // Spread services across neighborhoods. Keep a less ideal site in
+      // consideration when a wider building needs a particularly long frontage.
+      return lots.filter(s => !s.workshops && !s.lot.openSpaceName && !occupied.has(s.lot.id))
+        .map(({ lot, priority, dist, corridor }) => {
+          const x = lot.x + lot.w / 2, y = lot.y + lot.d / 2;
+          const close = nearby.some(b => Math.hypot(b.x + b.w * b.cellSize / 2 - x,
+            b.y + b.d * b.cellSize / 2 - y) < 55);
+          const rank = priority + dist * (market ? .1 : .6) - (corridor ? (market ? 1 : .25) : 0);
+          return { lot, rank: rank + (close ? 3 : 0) };
+        }).sort((a, b) => a.rank - b.rank).slice(0, 80);
+    },
     pick(stock: string[], lot: Lot, random: Rng, tried: ReadonlySet<string>) {
       const fitting = (ids: string[]) => ids.map(archetypeById).filter(def => {
         if (tried.has(def.id)) return false;
@@ -127,6 +145,6 @@ function neighborhoods(pool: Lot[], b: RoadBuilder, area: Survey, seed: number, 
 
 // Loaded with the atlas profile, so legacy levels and the title can keep
 // using the shared layout engine without loading the neighborhood planner.
-export function townGrowth(total: number) {
-  return { total, parcels: townParcels, survey: townSurvey, streets: townStreets, neighborhoods };
+export function townGrowth(total: number, community: Archetype[]) {
+  return { total, community, parcels: townParcels, survey: townSurvey, streets: townStreets, neighborhoods };
 }

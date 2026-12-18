@@ -1,3 +1,4 @@
+import { communityBuildings } from './communityBuildings';
 import { townGrowth } from './townGrowth';
 import { destinationPlan, type Destination } from './destinations';
 import { countyClimate } from './regionClimate';
@@ -59,7 +60,7 @@ export function applyProfile(placement: RegionalPlacement, site: Destination): R
   // The seventh district uses the fixed governor's estate. Authored plans own their counts.
   const population = site.population ?? 10000;
   placement.growth = placement.cityPlan || site.index === 7 ? undefined
-    : townGrowth(200 + (population >= 50000 ? 24 : population >= 2500 ? 12 : 0) + (site.seed >>> 0) % 9);
+    : townGrowth(200 + (population >= 50000 ? 24 : population >= 2500 ? 12 : 0) + (site.seed >>> 0) % 9, communityBuildings(site));
   if (site.primary || site.planId) return placement;
   const profile = profileFor(site);
   placement.trafficScale = profile.traffic;
