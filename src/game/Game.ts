@@ -1,3 +1,5 @@
+import { ChicagoMission } from './chicagoMission';
+import { ChicagoSigns } from '../render/chicagoSigns';
 import { mosqueHeadroom } from "../render/mosqueRegistry";
 import { churchHeadroom } from "../churches/registry";
 import type { Survival } from '../sim/survival';
@@ -264,6 +266,8 @@ class Game {
   private groanCd = 0;
   private droppedSimSec = 0;
   private detachInput: (() => void) | null = null;
+  private chicago?: ChicagoMission;
+  private chicagoSigns?: ChicagoSigns;
   private fieldNotice = "";
   private fieldNoticeUntil = 0;
   private readonly playthrough = new PlaythroughRun();
@@ -849,7 +853,11 @@ class Game {
     this.death = null;
     this.job = this.rules.job && ranch ? new DemolitionJob(ranch) : undefined;
     this.renderer.jobTarget = this.job?.target;
-    this.renderer.landmarkTarget = campaign
+    this.chicagoSigns?.remove();
+    this.chicago = campaign && this.rules.kind === 'challenge' && this.contract === 'standard' &&
+      this.placement?.cityPlan?.id === 'chicago' ? new ChicagoMission(this.town.buildings) : undefined;
+    this.chicagoSigns = this.chicago ? new ChicagoSigns(this.hud.root, this.chicago) : undefined;
+    this.renderer.landmarkTarget = campaign && !this.chicago
       ? this.town.buildings.find(building => building.campaignLandmark)
       : undefined;
     if (this.contract !== 'standard') this.renderer.landmarkTarget = this.arcade?.target;
@@ -1682,16 +1690,26 @@ class Game {
   private judgeCampaign(campaign: CampaignRun): void {
     const level = this.levelOf(campaign);
     const special = this.contract !== 'standard' ? this.arcade : undefined;
-    const ready = special ? special.ready : landmarkDemolitionStatus(this.town.buildings, level).ready;
+    if (this.chicago) {
+      const before = this.chicago.down;
+      this.chicago.step(this.elapsed, this.town.authority);
+      if (this.chicago.down > before) this.audio.radio('dispatch');
+    }
+    const ready = this.chicago?.ready ?? special?.ready ?? landmarkDemolitionStatus(this.town.buildings, level).ready;
     const outcome = evaluateCampaignStep({
       timeLeft: this.timeLeft,
       heat: this.survival?.engine === 0 ? 100 : this.dozer.heat,
       track: this.dozer.track,
       landmarkReady: ready,
-      dollarsReady: special ? ready : dollarsReady(campaign, level),
+      dollarsReady: special || this.chicago ? ready : dollarsReady(campaign, level),
       expired: campaign.expired,
       alreadyComplete: campaign.complete,
     });
+    if (outcome === 'win' && this.chicago && dollarsReady(campaign, level) && !campaign.complete) {
+      creditCampaignEarnings(campaign, 1500);
+      this.escrow += 1500;
+      this.cash = campaign.spendable;
+    }
     const death = applyCampaignOutcome(campaign, outcome);
     if (outcome === 'win' && campaign.county && this.runPays()) {
       const clear = this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index, campaign.county.destinationId);
@@ -2171,6 +2189,7 @@ class Game {
 
   private paintHud(): void {
     this.hud.render(this.hudState());
+    this.chicagoSigns?.render(this.renderer, this.dozer, this.mode === 'play' && !this.rampage);
     // Wait for the dashboard to appear. At zero opacity the compositor
     // skips the blur and brightness filters until the first real payout.
     if (this.lightCounterOnArrival && (this.renderer.airlift?.hudProgress ?? 1) > .25) {
@@ -2337,7 +2356,7 @@ private authorityHud(): HudState["authority"] {
 
   private campaignHud(campaign: CampaignRun): CampaignHud {
     const level = this.levelOf(campaign);
-    const landmark = this.arcade && this.contract !== 'standard' ? this.arcade : landmarkDemolitionStatus(this.town.buildings, level);
+    const landmark = this.chicago ?? (this.arcade && this.contract !== 'standard' ? this.arcade : landmarkDemolitionStatus(this.town.buildings, level));
     const county = campaign.county ? this.overworld?.countyAt(campaign.county.regionId, campaign.county.index, campaign.county.destinationId) : undefined;
     const briefingCounty = county && campaign.county ? { name: county.shortName, weather: campaign.county.weather } : undefined;
     const arcade = this.arcade;
@@ -2354,6 +2373,8 @@ private authorityHud(): HudState["authority"] {
       dollarTarget: level.dollarTarget,
       levelEarned: campaign.levelEarned,
       campaignEarned: campaign.campaignEarned,
+      chicagoDown: this.chicago?.down,
+      chicagoDispatches: this.chicago?.ready ? this.chicago.notices : undefined,
       landmarkProgress: landmark.progress,
       landmarkReady: landmark.ready,
       dollarsReady: dollarsReady(campaign, level),
@@ -2364,7 +2385,7 @@ private authorityHud(): HudState["authority"] {
         bonus: campaign.county.regionId === 'US-IL' ? this.finaleSeconds : undefined,
         district: campaign.county.index, cleared: this.countyProgress?.clearedCount(campaign.county.regionId) ?? 0,
       } : undefined,
-      briefing: special ? special.objective + '\nCounty clock ' + Math.ceil(this.timeLeft) + 's · ' + campaign.season + ' · ' + (campaign.county?.weather ?? 'clear') +
+      briefing: this.chicago ? 'You wrote “Sears Tower.” County records say it no longer exists. Make the paperwork accurate.\nDemolish Hancock, Merchandise Mart and Willis Tower in any order.\n350 seconds · Earn $15,000 for a $1,500 clear bonus.' : special ? special.objective + '\nCounty clock ' + Math.ceil(this.timeLeft) + 's · ' + campaign.season + ' · ' + (campaign.county?.weather ?? 'clear') +
         '\nSalvage limit $' + (level.dollarTarget * 2).toLocaleString('en-US') + ' · Clock bonus up to 25% of salvage.' : campaignBriefingText(level, campaign.season, briefingCounty, this.town.climate) + signatureLine,
       victory: campaign.victory,
       complete: campaign.complete,

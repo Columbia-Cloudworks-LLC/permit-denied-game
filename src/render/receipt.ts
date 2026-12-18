@@ -100,7 +100,8 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
   const { arcade, won, sound, eligible } = report;
   if (!arcade) return;
   const heading = panel.querySelector<HTMLElement>('#result-heading')!;
-  if (won) heading.textContent = finale ? 'ILLINOIS CLOSED' : 'JOB COMPLETE';
+  const chicago = site.id === 'gn-4887398' && arcade.job === 'standard';
+  if (won && !chicago) heading.textContent = finale ? 'ILLINOIS CLOSED' : 'JOB COMPLETE';
   const summary = document.createElement('div');
   summary.className = 'county-receipt';
   const line = (text: string, tag = 'span') => {
@@ -109,7 +110,7 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
     summary.append(element);
   };
   const region = regionById(site.regionId)!.name;
-  line(`${site.name}, ${region} · ${arcade.title} · ${cleared}/7`, 'strong');
+  line(`${site.name}, ${region} · ${chicago ? 'It’s Still Sears' : arcade.title} · ${cleared}/7`, 'strong');
   if (!won && arcade.status) line(arcade.status);
   line(`${run.score.toLocaleString('en-US')} pts · ${run.multiplier}× peak · ${run.streak} in a row · ${run.structures} down`);
   line(`$${run.payout.toLocaleString('en-US')} banked · ${Math.floor(report.elapsed / 60)}:${String(Math.floor(report.elapsed % 60)).padStart(2, '0')} elapsed`);
@@ -120,7 +121,7 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
   if (!stored) line('Records kept for this session only');
   if (trophy || record || discovery) sound(trophy || discovery ? 'delivery' : 'record');
   const details = panel.querySelector('p')!;
-  if (!won && arcade.job === 'standard') summary.append(details.cloneNode(true));
+  if (chicago || (!won && arcade.job === 'standard')) summary.append(details.cloneNode(true));
   details.replaceWith(summary);
   if (discovery && headlines[discovery]) summary.after(clipping(site, headlines[discovery]));
   if (next) panel.append(invitation(next, report.open));

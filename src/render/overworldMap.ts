@@ -473,7 +473,9 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   // The chains this state or province actually stamps onto its storefronts, diners and canopies.
   const brands = brandsForRegion(region).slice(0, 5).map(spec => `<li>${escapeHtml(spec.label)}</li>`).join('');
   const fact = (icon: string, label: string, value: string) => `<div><dt title="${label}">${icon}${sr(label)}</dt><dd>${value}</dd></div>`;
-  const objective = view.kind === 'challenge'
+  const objective = view.kind === 'challenge' && place.id === 'gn-4887398'
+    ? fact(ICO.target, 'Demolish', 'Hancock · Mart · Sears') + fact(ICO.clock, 'County clock', clock(level.timeLimit))
+    : view.kind === 'challenge'
     ? fact(ICO.target, 'Objective', `${sr('Demolish ')}${escapeHtml(level.landmark.label)}`)
       + fact(ICO.cash, 'Earn', `$${level.dollarTarget.toLocaleString('en-US')}`)
       + fact(ICO.clock, 'County clock', clock(level.timeLimit))

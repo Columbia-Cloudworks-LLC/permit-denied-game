@@ -90,7 +90,9 @@ These packages live in `src/world/landmarkData/`, outside the eager `src/world/d
 
 ## How a level works
 
-Each level has two objectives. Both must be done while the county clock still has time:
+**Chicago · It’s Still Sears.** In the Standard Illinois Chicago challenge, demolish Hancock, Merchandise Mart and Willis Tower in any order before the 350-second clock expires. Each site independently requires 90% removal and settled debris as described below. Gold signs show distance and progress. The first two clears request dispatch waves and the second adds a roadblock while headquarters is online. Earning $15,000 adds $1,500 to salvage on a win. Specialty contracts and Sandbox retain their own rules.
+
+Other Standard levels have two objectives. Both must be done while the county clock still has time:
 
 1. **Demolish the landmark.** Tear out 90% of the landmark’s original structural members and let roofs, floors, and falling cells settle. The HUD shows the landmark name and a percent; **DOWN** means the structure is finished.
 2. **Earn the level dollar target.** Cash from this level only. Landmark payout alone is never enough; you have to work the surrounding lots.
