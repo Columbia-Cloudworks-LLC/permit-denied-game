@@ -1,3 +1,4 @@
+import { DUST_TINT } from "../fx/particles";
 import { pointInPoly } from "../game/math";
 import type { Graphics } from "pixi.js";
 import type { FieldCropId } from "../world/biomes";
@@ -332,7 +333,7 @@ function markColor(mark: GroundMark, season: SeasonId = "summer"): number {
 }
 
 /** A burn: a ragged soot stain, `w` across, with a blacker heart. The ragged edge comes from the mark's seed. */
-function drawScorch(g: Graphics, mark: GroundMark, color: number): void {
+function drawStain(g: Graphics, mark: GroundMark, color: number): void {
   for (const [scale, alpha] of [[1, 0.5], [0.58, 0.75]] as const) {
     const pts: number[] = [];
     for (let i = 0; i < 12; i++) {
@@ -349,8 +350,8 @@ function drawScorch(g: Graphics, mark: GroundMark, color: number): void {
 
 export function drawGroundMark(g: Graphics, mark: GroundMark, season: SeasonId = "summer"): void {
   const color = markColor(mark, season);
-  if (mark.kind === "scorch") {
-    drawScorch(g, mark, color);
+  if (mark.kind === "scorch" || mark.kind === "dust") {
+    drawStain(g, mark, mark.kind === "dust" ? DUST_TINT[mark.material] ?? color : color);
     return;
   }
   g.poly(groundQuad(mark.x, mark.y, mark.heading, mark.w, mark.d));

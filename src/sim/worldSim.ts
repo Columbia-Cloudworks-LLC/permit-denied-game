@@ -1,3 +1,4 @@
+import { windHeading } from "../fx/seasonWeather";
 import { damageObservers, strikeNeighbour } from './demolition';
 import { stepVehicleWorld, migrateVehicles, boxContact, crushUnderTracks } from '../vehicle/world';
 import { applyCoreImpact } from './coreImpact';
@@ -232,6 +233,8 @@ export function stepWorld(
   const birds: BirdFlush[] = [];
   let cash = 0;
 
+  particles.wind = windHeading(town.seed);
+  particles.wet = town.weather?.kind === "rain" || town.weather?.kind === "downpour";
   const relief = town.network.grade;
   let landing = 0;
   if (relief) {
@@ -276,6 +279,13 @@ export function stepWorld(
     for (const ref of nearby) cash += bodyContact(contact, ref);
     for (const pt of pts) cash = bladePointContacts(world, contact, pt, cash);
   }
+  // The blade opens a pressure front across the wall, even if the structure stays up.
+  for (const e of events) {
+    if (e.kind !== "breach" && e.kind !== "chip") continue;
+    const force = .78 + Math.min(.65, Math.abs(alongBefore) * .075);
+    particles.plume(e.material ?? "concrete", e.x - fwd.x * .88, e.y - fwd.y * .88,
+      Math.max(.6, e.z), fwd.x, fwd.y, e.kind === "chip" ? .46 : force, e.kind === "chip" ? 3 : 15);
+  }
   cash = clearDestroyedProps(contact, birds, cash);
   cash += stepHazards(town, dozer, particles, events, dt);
 
@@ -288,6 +298,16 @@ export function stepWorld(
 
   const debris = stepDebris(town, dozer, particles, events, engineMul, dt);
 
+  // Cars already process aerial hits against individual parts in vehicle/world.
+  for (const e of events) {
+    if (e.kind !== "rubble-hit" || e.mag < .8) continue;
+    for (const {prop} of hash.query(e.x-.2,e.y-.2,.4,.4,nearby)) {
+      if (!prop || prop.broken || e.x < prop.x-.2 || e.x > prop.x+prop.w+.2 ||
+          e.y < prop.y-.2 || e.y > prop.y+prop.d+.2) continue;
+      applyAssetHit(prop, e.mag*22, e.x-prop.x-prop.w/2, e.y-prop.y-prop.d/2, town);
+      if (prop.hp <= 0) cash += destroyProp(town,prop,particles,events,e.x,e.y);
+    }
+  }
   const roadCar = town.roadCar;
   if(roadCar?.roadDemo && roadCar.autonomous && !roadCar.waypoints.length && roadCar.status==='operational') stepRoadVehicle(roadCar,town,0);
   stepAuthority(town, dozer, dt);

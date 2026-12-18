@@ -1,23 +1,23 @@
 import type { FaceGraphics } from './solidFace';
 import { farms } from "./farms/registry";
 import { drawYardRubble } from "./yardBreakDraw";
-import { daylight, illuminate } from "./lighting";
+import { illuminate } from "./lighting";
 import type { Graphics } from "pixi.js";
-import { ISO_W } from "../game/constants";
+import { ISO_W, ISO_H, ISO_Z } from "../game/constants";
 import { Rng } from "../game/rng";
 import { isVapor } from "../fx/particles";
 import type { WeatherFlake } from "../fx/seasonWeather";
 import type { Bird, Particle, ParticleKind, Rubble } from "../structure/types";
 import type { WeatherKind } from "../world/season";
 import { worldToScreen } from "../world/iso";
-import { cellColors, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
+import { cellColors, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
 import { shade } from "./palette";
 
 /** Centimetre pose steps stay under a pixel at street zoom, even on 2x displays. */
 const poseStep = (v: number) => Math.round(v * 100);
 
 export function debrisVersion(r: Rubble): string {
-  return `${poseStep(r.x)}:${poseStep(r.y)}:${poseStep(r.elev)}:${poseStep(r.heading)}:${r.w}:${r.d}:${r.thickness}:${r.damage}`;
+  return `${poseStep(r.x)}:${poseStep(r.y)}:${poseStep(r.elev)}:${poseStep(r.heading)}:${poseStep(r.pitch ?? 0)}:${r.w}:${r.d}:${r.thickness}:${r.damage}`;
 }
 
 export function settledParticleVersion(p: Particle): string {
@@ -59,7 +59,7 @@ export function particleBelowSpeck(p: Particle): boolean {
 export function drawParticleSpeck(g: Graphics, p: Particle): void {
   const fade = Math.min(1, p.life / p.maxLife);
   if (p.kind === "dust") {
-    drawDustSpeck(g, p, fade);
+    drawDustSpeck(g, p, fade, true);
     return;
   }
   if (isVapor(p.kind)) {
@@ -79,14 +79,27 @@ export function drawParticleSpeck(g: Graphics, p: Particle): void {
   g.fill({ color, alpha: (p.kind === "crop" ? 0.88 : 0.92) * fade });
 }
 
-function drawDustSpeck(g: Graphics, p: Particle, fade: number): void {
+function drawDustSpeck(g: Graphics, p: Particle, fade: number, distant = false): void {
   const c = worldToScreen(p.x, p.y, p.z);
-  const r = 5 + p.size * 10;
-  const color = illuminate(p.tint ?? PAL.dust, .38 + Math.min(.6, Math.max(0, p.z) * .19));
+  const age = 1 - fade;
+  const r = p.plume ? (14 + 53 * Math.sqrt(age)) * p.size : (4 + p.size * 9) * (.7 + age);
+  const color = illuminate(p.tint ?? PAL.dust, .5 + Math.min(.5, p.z * .17));
   const fast = (g as FaceGraphics).overviewFaces;
-  if (fast) return fast.quad(c.x-r/2,c.y-r/2,c.x+r/2,c.y-r/2,c.x-r/2,c.y+r/2,color,.32*fade);
-  g.rect(c.x - r / 2, c.y - r / 2, r, r);
-  g.fill({ color, alpha: 0.32 * fade });
+  // Offset lobes give the cloud a thin fringe and a sunlit crown.
+  const layers = p.plume && !distant ? 4 : 1;
+  for (let j = 0; j < layers; j++) {
+    const points = [];
+    for (let k = 0; k < 9; k++) {
+      const a = k * Math.PI * 2 / 9 + p.rot + age * .7 + j*.45;
+      const d = r * (1 - j * .16) * (1 + .11 * Math.cos(3 * a + p.rot));
+      points.push(c.x + d * Math.cos(a) + j * r * .11 * Math.sin(p.rot + j),
+        c.y + d * Math.sin(a) * .76 - r * j * .09);
+    }
+    const tint = shade(color, .98 + j * .09);
+    const alpha = p.plume ? (distant ? .22 : .07 + j * .045) * fade * fade : .23 * fade;
+    if (fast) fast.polygon(points, tint, alpha);
+    else g.poly(points).fill({color: tint, alpha});
+  }
 }
 
 const CHIP_COLORS: Partial<Record<ParticleKind, { color: number; dark: number }>> = {
@@ -107,6 +120,7 @@ const FLAME_HEART = 0xffe27a;
 const VAPOR = { steam: { color: 0xf1f6f7, alpha: 0.5 }, soot: { color: 0x2a2521, alpha: 0.58 } } as const;
 
 function particleChip(p: Particle): { color: number; dark: number; len: number; wid: number } {
+  if (p.paper) return {color:0xfff6d9, dark:0xc4bda8, len:.28, wid:.21};
   if (p.kind === "crop") {
     const color = p.tint ?? 0xd4c44a;
     return { color, dark: shade(color, 0.65), len: 0.09 + p.size * 0.18, wid: 0.04 + p.size * 0.06 };
@@ -169,17 +183,12 @@ export function drawParticle(g: Graphics, p: Particle): void {
     drawDustSpeck(g, p, fade);
     return;
   }
-  // The contact shadow is a few pixels; a rect tessellates to two triangles where an ellipse takes dozens.
-  const s = worldToScreen(p.x, p.y, 0);
-  const fast = (g as FaceGraphics).overviewFaces;
-  if (fast) fast.quad(s.x-3,s.y-1.4,s.x+3,s.y-1.4,s.x-3,s.y+1.4,PAL.shadow,.2*fade);
-  else g.rect(s.x - 3, s.y - 1.4, 6, 2.8).fill({ color: PAL.shadow, alpha: 0.2 * fade });
   const { color, dark, len, wid } = particleChip(p);
   if (p.kind === "crop") {
-    drawOrientedIsoBox(g, p.x, p.y, p.rot, len, wid, p.z, Math.max(0.03, p.size * 0.12), color, dark, shade(color, 0.8), 0.88 * fade);
+    drawOrientedIsoBox(g, p.x, p.y, p.rot, len, wid, p.z, Math.max(0.03, p.size * 0.12), color, dark, shade(color, 0.8), 0.88 * fade, false, p.paper && !p.settled ? Math.sin(p.rot*3) : 0);
     return;
   }
-  drawOrientedIsoBox(g, p.x, p.y, p.rot, len, wid, p.z, Math.max(0.04, p.size * 0.2), color, dark, color, 0.92 * fade);
+  drawOrientedIsoBox(g, p.x, p.y, p.rot, len, wid, p.z, Math.max(.055, p.size * .27), color, dark, shade(color,.8), .92 * fade, false, p.settled ? 0 : Math.sin(p.rot) * .85);
 }
 
 type Tone = ReturnType<typeof cellColors>;
@@ -193,8 +202,43 @@ const SHARD = 0xc4e4ec;
 const toned = (c: Tone, m: number): Tone => ({ top: shade(c.top, m), left: shade(c.left, m), right: shade(c.right, m) });
 const flat = (color: number): Tone => ({ top: color, left: shade(color, 0.62), right: shade(color, 0.8) });
 
+/** Rotate clipped prisms around one shared axis so reinforcement follows the slab. */
+function fracture(g: Graphics, r: Rubble, along: number, across: number, turn: number,
+  w: number, d: number, z: number, h: number, c: Tone, alpha: number): void {
+  const pitch = r.pitch ?? 0, cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const fx = Math.cos(r.heading), fy = Math.sin(r.heading);
+  const ct = Math.cos(turn), st = Math.sin(turn);
+  const mid = r.thickness / 2;
+  const lift = mid * Math.abs(cp) + r.w * .5 * Math.abs(sp);
+  const cut = .12 + (r.seed % 23) * .012;
+  const rim = [[-.5,-.5],[.5-cut,-.5],[.5,cut-.5],[.5,.5],[cut-.5,.5],[-.5,.36]] as const;
+  function ring(height: number) {
+    return rim.map(([u,v]) => {
+      const a = along + ct*u*w - st*v*d, b = across + st*u*w + ct*v*d;
+      const x = a*cp - (height-mid)*sp;
+      return {x:r.x + fx*x - fy*b, y:r.y + fy*x + fx*b, z:r.elev + lift + a*sp + (height-mid)*cp};
+    });
+  }
+  const bottom = ring(z), top = ring(z+h);
+  const viewZ = 2*ISO_H/ISO_Z;
+  const front = (fx+fy)*cp + viewZ*sp, side = fx-fy;
+  const vx = front*ct + side*st, vy = side*ct - front*st;
+  for (let i=0; i<rim.length; i++) {
+    const j = (i+1)%rim.length;
+    const dx = (rim[j]![0]-rim[i]![0])*w, dy = (rim[j]![1]-rim[i]![1])*d;
+    if (dy*vx <= dx*vy) continue;
+    const color = dx && dy ? shade(c.top, 1.08) : dx ? c.left : c.right;
+    drawWorldPoly(g,[bottom[i]!,bottom[j]!,top[j]!,top[i]!],illuminate(color,.48),alpha);
+  }
+  const up = viewZ*cp > (fx+fy)*sp;
+  drawWorldPoly(g,up ? top : bottom,illuminate(up ? c.top : c.right,.58),alpha);
+}
+
 /** One box of a body, placed in the body's own frame (along, across) and turned from its heading. */
 function part(g: Graphics, r: Rubble, along: number, across: number, turn: number, w: number, d: number, z: number, h: number, c: Tone, alpha = 1): void {
+  if (r.pitch || r.skin === "roofing" || ((r.material === "brick" || r.material === "concrete") && w > .1 && d > .08)) {
+    return fracture(g,r,along,across,turn,w,d,z,h,c,alpha);
+  }
   const fx = Math.cos(r.heading), fy = Math.sin(r.heading);
   drawOrientedIsoBox(g, r.x + fx * along - fy * across, r.y + fy * along + fx * across, r.heading + turn, w, d, r.elev + z, h, c.top, c.left, c.right, alpha);
 }
@@ -233,7 +277,6 @@ export function drawDebris(g: Graphics, r: Rubble): void {
     return;
   }
   if (r.material === "glass") return drawGlassDebris(g, r, rng);
-  if (r.elev < .3) drawOrientedGround(g, r.x, r.y, r.heading, r.w * 1.1, r.d * 1.1, daylight().shade, .23);
   if (r.skin === "roofing") return drawRoofingDebris(g, r, h, rng);
   if (r.skin !== "default" && drawYardRubble(g, r)) return;
   if (r.skin === "log") return drawLog(g, r, h, rng);
@@ -260,21 +303,27 @@ function drawRoofingDebris(g: Graphics, r: Rubble, h: number, rng: Rng): void {
     : metal ? ROOFING_DEBRIS.metal : ROOFING_DEBRIS.shingle;
   part(g, r, 0, 0, 0, r.w, r.d, 0, Math.max(0.04, h * 0.45), { top: under, left: underDark, right: under }, 0.95);
   part(g, r, 0, 0, 0, r.w * 0.9, r.d * 0.86, h * 0.28, Math.max(0.05, h * 0.72), { top, left: edge, right: edge });
-  if (metal || rng.next() <= 0.55) return;
-  part(g, r, r.w * 0.28, 0, rng.range(-0.18, 0.18), r.w * 0.26, r.d * 0.2, h * 0.55, h * 0.28,
+  if (r.w > .6) {
+    for (const side of [-1,1]) part(g,r,0,side*r.d*.17,0,r.w*.76,.025,h,.025,flat(edge));
+  }
+  if (metal || rng.next() <= .55) return;
+  part(g, r, r.w * 0.28, 0, rng.range(-0.18, 0.18), r.w * 0.26, r.d * 0.2, h, h * 0.28,
     { top: PAL.roofShingleDark, left: PAL.woodDark, right: PAL.roofShingle });
 }
 
-/** Bonded courses on a mortar bed, lying in their own mortar dust; fragments are single bricks and bats. */
+/** Bonded courses on a mortar bed, with chipped edges; fragments are single bricks and bats. */
 function drawBrickDebris(g: Graphics, r: Rubble, h: number, rng: Rng, c: Tone): void {
   if (r.layer === "fragment") {
     part(g, r, 0, 0, 0, r.w, r.d, 0, h, c);
     return;
   }
-  drawOrientedGround(g, r.x, r.y, r.heading + 0.4, r.w * 1.5, r.d * 1.7, MORTAR, 0.2);
   part(g, r, 0, 0, 0, r.w, r.d, 0, h * 0.45, c);
   part(g, r, 0, 0, 0, r.w * 0.97, r.d * 0.97, h * 0.45, h * 0.1, flat(MORTAR));
-  part(g, r, rng.range(-0.1, 0.1) * r.w, 0, rng.range(-0.18, 0.18), r.w * rng.range(0.55, 0.9), r.d * 0.94, h * 0.55, h * 0.45, toned(c, rng.range(0.9, 1.12)));
+  const bricks = Math.min(3,Math.ceil(r.w/.36));
+  for (let i=0; i<bricks; i++) {
+    const offset = ((i+.5)/bricks-.5)*r.w;
+    part(g,r,offset,0,rng.range(-.09,.09),r.w*.94/bricks,r.d*rng.range(.76,.96),h*.55,h*.45,toned(c,rng.range(.86,1.13)));
+  }
   if (rng.next() > 0.4) part(g, r, rng.range(-0.3, 0.3) * r.w, rng.range(-0.3, 0.3) * r.d, rng.range(-1.2, 1.2), 0.2, 0.1, h, 0.07, toned(c, 1.16));
 }
 
@@ -353,10 +402,10 @@ function drawBough(g: Graphics, r: Rubble, h: number, rng: Rng): void {
 function drawGlassDebris(g: Graphics, r: Rubble, rng: Rng): void {
   const z = r.elev + 0.02;
   for (let i = 0; i < 3; i++) {
-    const a = rng.range(0, Math.PI * 2), len = Math.max(0.14, r.w) * rng.range(0.5, 1), wid = len * rng.range(0.22, 0.45);
+    const a = r.heading + rng.range(0, Math.PI * 2), len = Math.max(0.14, r.w) * rng.range(0.5, 1), wid = len * rng.range(0.22, 0.45);
     const x = r.x + rng.range(-0.5, 0.5) * r.w, y = r.y + rng.range(-0.5, 0.5) * r.d;
     const ax = Math.cos(a), ay = Math.sin(a);
-    drawWorldPoly(g, [{ x: x + ax * len, y: y + ay * len, z }, { x: x - ay * wid, y: y + ax * wid, z }, { x: x + ay * wid, y: y - ax * wid, z }], i ? SHARD : 0xffffff, i ? 0.55 : 0.85);
+    drawWorldPoly(g, [{ x: x + ax * len, y: y + ay * len, z: z + len * Math.abs(Math.sin(r.pitch ?? 0)) }, { x: x - ay * wid, y: y + ax * wid, z }, { x: x + ay * wid, y: y - ax * wid, z }], i ? SHARD : 0xffffff, i ? 0.55 : 0.85);
   }
 }
 

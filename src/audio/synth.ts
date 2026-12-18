@@ -136,11 +136,11 @@ export class AudioBus {
     return this.muted;
   }
 
-  engineLevel(speed: number, heat: number): void {
+  engineLevel(speed: number, heat: number, load = 0): void {
     if (!this.engine || !this.engineGain || !this.ctx) return;
     const now = this.ctx.currentTime;
-    this.engine.frequency.setTargetAtTime(38 + speed * 9 + heat * 0.2, now, 0.08);
-    this.engineGain.gain.setTargetAtTime(0.04 + Math.min(0.12, speed * 0.012), now, 0.08);
+    this.engine.frequency.setTargetAtTime(38 + speed * 9 + heat * .2 - load * 6, now, 0.08);
+    this.engineGain.gain.setTargetAtTime(0.04 + Math.min(0.12, speed * .012 + load * .06), now, 0.08);
   }
 
   grindLevel(amount: number): void {
@@ -187,8 +187,12 @@ export class AudioBus {
     this.noiseBurst(0.08, mag * 0.2, 400);
   }
 
-  breakMat(mag: number): void {
-    this.noiseBurst(0.14, 0.16 + mag * 0.08, 1200);
+  breakMat(mag: number, material?: string): void {
+    const masonry = material === "brick" || material === "concrete";
+    this.noiseBurst(masonry ? .48 : .14, .16 + mag * .08, masonry ? 760 : 1200);
+    if (masonry) {
+      for (let i=1; i<=5; i++) this.blip(270+i*83,.065,.06/i,"triangle",i*i*.022);
+    }
     this.blip(140, 0.07, 0.08, "triangle");
   }
 
@@ -409,18 +413,19 @@ export class AudioBus {
     this.blip(165, 0.035, 0.07, "square");
   }
 
-  blip(freq: number, dur: number, gain: number, type: OscillatorType): void {
+  blip(freq: number, dur: number, gain: number, type: OscillatorType, delay = 0): void {
     if (!this.ctx || !this.master) return;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = type;
     osc.frequency.value = freq;
-    g.gain.value = gain;
-    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+    const start = this.ctx.currentTime + delay;
+    g.gain.setValueAtTime(gain, start);
+    g.gain.exponentialRampToValueAtTime(.001, start + dur);
     osc.connect(g);
     g.connect(this.master);
-    osc.start();
-    osc.stop(this.ctx.currentTime + dur + 0.02);
+    osc.start(start);
+    osc.stop(start + dur + .02);
   }
 
   noiseBurst(dur: number, gain: number, freq: number): void {

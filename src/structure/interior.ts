@@ -450,6 +450,11 @@ function breakFixture(
   const base = fixture.floor * FLOOR_Z * (1 - Math.min(1, carDrop(building, fixture)) ** 2);
   particles.burst(debrisKind(fixture.material), cx, cy, base + 0.45, 0.55);
   events.push({ kind: "snap", x: cx, y: cy, z: 0.5, mag: 0.35, material: fixture.material, cash });
+  if (fixture.kind === "office-desk" || fixture.kind === "filing-cabinet" || fixture.kind === "school-desks") {
+    particles.papers(cx,cy,base+.8);
+  } else if (fixture.kind === "partition") {
+    particles.plume("concrete",cx,cy,base+.65,1,0,.72,5);
+  }
   const def = fixtureCatalog(fixture.kind);
   const frags: FixtureFrag[] = objectFragments(def, { ...fixture, elev: base + .15 }, nx, ny);
   return { cash, frags };

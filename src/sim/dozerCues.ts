@@ -136,6 +136,10 @@ function movingCues(town: Town, dozer: Dozer, particles: ParticlePool, events: W
     particles.spawn("dust", stackX, stackY, 1.15 + dozer.heat * 0.35, n, 0.18 + speed * 0.04, 0.55);
   }
   if (dozer.bladeDown && speed > 0.9 && odoTick(dozer, speed, dt, 2.4)) bladeSparkCue(town, dozer, particles, events, f, speed);
+  if (odoTick(dozer,speed,dt,1.8) && town.pile.heightAt(dozer.x,dozer.y) > .035) {
+    const bed = town.pile.sample(dozer.x,dozer.y);
+    particles.plume(bed.material,dozer.x-f.x*.7,dozer.y-f.y*.7,.15,-f.x,-f.y,.33,2);
+  }
   if (!cover) return;
   if (SOFT.has(cover) && odoTick(dozer, speed, dt, 1.15) && !pointOnRoad(town.network, dozer.x, dozer.y)) treadCue(town, dozer, particles, cover, f, speed, load);
   if (HARD.has(cover) && speed > 2.4 && odoTick(dozer, speed, dt, 0.85)) scrapeCue(town, dozer, particles, f);

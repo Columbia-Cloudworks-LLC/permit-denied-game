@@ -223,7 +223,7 @@ function markSize(kind: GroundKind, rng: { range: (a: number, b: number) => numb
     case "crack":
       return { w: rng.range(0.45, 0.95), d: rng.range(0.04, 0.08), alpha: 0.4 };
     case "dust":
-      return { w: rng.range(0.12, 0.28), d: rng.range(0.08, 0.2), alpha: 0.22 };
+      return { w: rng.range(.42, 1.2), d: rng.range(.28, .84), alpha: .17 };
     case "chip":
     case "splinter":
     case "glass":
@@ -700,7 +700,7 @@ function trimLayer(
   }
 }
 
-export function crushBody(town: Town, r: Rubble, particles: ParticlePool): void {
+export function crushBody(town: Town, r: Rubble, particles: ParticlePool, landing = false): void {
   const budget = r.mass;
   const idx = town.rubble.indexOf(r);
   if (idx >= 0) town.rubble.splice(idx, 1);
@@ -730,7 +730,7 @@ export function crushBody(town: Town, r: Rubble, particles: ParticlePool): void 
     }
   }
   town.pile.addMass(r.x, r.y, Math.max(0, budget - used), r.material, r.yardOwner);
-  particles.burst(r.material === "wood" ? "wood" : r.material === "brick" ? "brick" : r.material === "metal" ? "metal" : "concrete", r.x, r.y, r.elev + 0.1, 0.45, r.yardOwner);
+  if (!landing) particles.burst(r.material === "wood" ? "wood" : r.material === "brick" ? "brick" : r.material === "metal" ? "metal" : "concrete", r.x, r.y, r.elev + 0.1, 0.45, r.yardOwner);
   addMark(town, r.x, r.y, r.material === "wood" ? "splinter" : "chip", r.material, r.heading, r.yardOwner);
   addMark(town, r.x + 0.08, r.y, "dust", r.material, r.heading, r.yardOwner);
 }
@@ -1040,7 +1040,8 @@ function finishVehicleHit(
 
   const slip = Math.abs(vt);
   if (slip > 0.9 && playRng.chance(0.12)) {
-    particles.spawn("dust", px, py, 0.08, 2, 0.7, 0.45);
+    if (r.material === "metal") particles.sparks(px,py,-v.vx,-v.vy,3,.6);
+    else particles.spawn("dust", px, py, .08, 2, .7, .45, r.yardOwner, DUST_TINT[r.material]);
     addMark(town, px, py, "scrape", r.material, v.heading, r.yardOwner);
     events.push({ kind: "scrape", x: px, y: py, z: 0.1, mag: Math.min(1.1, slip * 0.18), material: r.material });
   } else if (jn > 0.55 && playRng.chance(0.08)) {
@@ -1049,12 +1050,25 @@ function finishVehicleHit(
   return jn * v.profile.resistanceMul;
 }
 
-function integrateBody(town: Town, r: Rubble, particles: ParticlePool, dt: number): void {
+function integrateBody(town: Town, r: Rubble, particles: ParticlePool, events: WorldEvent[], dt: number): void {
   const support = supportHeight(town, r);
   if (r.sleeping && staysAsleep(r, support, dt)) return;
   const airborne = r.elev > support + 0.015 || r.vz > 0;
   const impact = settleVertically(r, support, dt, !!town.network.hasDecks);
+  if (airborne && !impact) {
+    const spin = (r.seed % 2 ? 1 : -1) * Math.min(13, 6 / Math.sqrt(.15 + r.mass));
+    r.pitch = (r.pitch ?? 0) + spin * dt;
+  } else if (r.pitch) {
+    // Rock back onto the nearest broad face after contact.
+    r.pitch = Math.atan(Math.tan(r.pitch)) * Math.max(0, 1 - 16 * dt);
+    if (Math.abs(r.pitch) < .01) r.pitch = 0;
+  }
   if (impact > 0) land(town, r, impact, particles);
+  if (impact > 3 && r.layer === "remnant" && !r.deckId && r.elev < .75) {
+    const mag = Math.min(3, impact * r.mass / 6);
+    if (mag > .48) events.push({kind:"rubble-hit", x:r.x, y:r.y, z:r.elev, mag, material:r.material});
+    if (impact > 8 && mag > 1.8 && r.skin === "default" && (r.material === "brick" || r.material === "concrete")) shattered.push(r);
+  }
   // While travelling on or falling from a deck, do not inherit the
   // slope of a valley moving underneath the airborne body.
   const from = town.network.hasDecks && (r.deckId || airborne)
@@ -1107,6 +1121,7 @@ const BOUNCE: Record<Material, number> = { wood: 0.22, brick: 0.12, concrete: 0.
 
 /** Dust puffs from hard landings this step, so a whole wall coming down is a few puffs, not hundreds. */
 let landingPuffs = 0;
+const shattered: Rubble[] = [];
 
 /** Touchdown: the ground grips the piece by its friction and scrubs its spin; a hard hit throws dust. */
 function land(town: Town, r: Rubble, impact: number, particles: ParticlePool): void {
@@ -1123,6 +1138,7 @@ function land(town: Town, r: Rubble, impact: number, particles: ParticlePool): v
     particles.spawn("dust", r.x + dx * side, r.y + dy * side, r.elev + .05,
       1, side ? 2 * force : .5, side ? .55 : 1 + force, r.yardOwner, DUST_TINT[r.material]);
   }
+  particles.plume(r.material, r.x, r.y, r.elev + .12, Math.cos(r.heading), Math.sin(r.heading), force * .72, 3);
   town.pile.compactPoint(r.x, r.y, Math.min(0.12, impact * r.mass * 0.004));
 }
 
@@ -1334,6 +1350,7 @@ function reactivatePileMass(
       heading: heading + playRng.range(-0.5, 0.5),
       mass: share,
       // Scooped pieces leave with most of the blade's speed, so they roll ahead of it rather than under it.
+      vz: Math.min(2.6, Math.hypot(vx,vy) * .55),
       vx: vx * 0.6 + Math.cos(heading) * playRng.range(0.35, 1.4),
       vy: vy * 0.6 + Math.sin(heading) * playRng.range(0.35, 1.4),
       omega: playRng.range(-4, 4),
@@ -1399,7 +1416,7 @@ function bladeScoop(town: Town, v: VehicleContact, px: number, py: number, avail
   town.pile.compactPoint(px, py, 0.28 * dt);
   if (playRng.chance(0.14 + Math.min(0.2, berm * 0.4))) {
     // The cut throws dust and chips of whatever the heap is made of, more as the berm builds.
-    particles.spawn("dust", px, py, 0.1, 2, 0.8, 0.4);
+    particles.plume(extracted.material, px, py, berm + .12, fx, fy, .48, 2);
     particles.spawn(extracted.material, px + fx * 0.5, py + fy * 0.5, 0.2 + berm, 1, 1.6, 2.2);
     events.push({ kind: "scrape", x: px, y: py, z: 0.08, mag: 0.35 + Math.min(0.3, berm * 0.4), material: extracted.material });
   }
@@ -1496,7 +1513,10 @@ export function stepDebris(
   for (const car of town.vehicles) if (car.alive && (car.autonomous || Math.hypot(car.vx, car.vy) > .01)) carDebrisContact(town, car, events, particles, dt);
 
   landingPuffs = 0;
-  for (const r of town.rubble) integrateBody(town, r, particles, dt);
+  for (const r of town.rubble) integrateBody(town, r, particles, events, dt);
+  // Do not splice the active list while walking it.
+  for (const r of shattered) if (town.rubble.includes(r)) crushBody(town, r, particles, true);
+  shattered.length = 0;
   enforceDistanceCleanup(town, dozer.x, dozer.y, contacted);
   trimActive(town, dozer.x, dozer.y);
   recordDebrisStats(town, contactPairs);
