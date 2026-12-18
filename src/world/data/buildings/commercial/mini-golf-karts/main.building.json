@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "id": "mini-golf-karts",
+  "label": "PUTT OUTTA BUSINESS",
+  "kind": "shop",
+  "w": 9,
+  "d": 7,
+  "floors": 1,
+  "roof": "flat",
+  "theme": "storefront",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": true,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "construction": "brick-mixed-use",
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "mini-golf-karts"
+    ],
+    "form": [
+      "single-volume",
+      "hometown"
+    ]
+  },
+  "partitions": true,
+  "connections": [],
+  "sections": [
+    {
+      "id": "main",
+      "role": "main",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "d": 7,
+      "floor": 0,
+      "floors": 1,
+      "layout": "main.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "store-2",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 3,
+      "gy": 6,
+      "side": "south",
+      "width": 3,
+      "text": "PUTT"
+    },
+    {
+      "id": "display-glazing-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 6,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-6",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 6,
+      "gy": 6,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-1e",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 8,
+      "gy": 1,
+      "side": "east",
+      "width": 3
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "county": 1,
+      "township": 1,
+      "suburb": 1
+    },
+    "maxRepeats": 1,
+    "urbanBands": [
+      "suburban",
+      "service-industrial",
+      "rural"
+    ]
+  },
+  "cellSize": 0.92,
+  "fasciaColor": 1344593,
+  "wallColor": 16571015
+}

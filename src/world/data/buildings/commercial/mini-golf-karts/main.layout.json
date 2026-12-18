@@ -1,0 +1,86 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "hall",
+      "kind": "retail",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "concrete",
+      "contents": [
+        {
+          "id": "putt-mill-0",
+          "kind": "putt-mill",
+          "x": 0.05556,
+          "y": 0.07143,
+          "w": 0.33333,
+          "d": 0.35714,
+          "h": 2.2,
+          "rotation": 0
+        },
+        {
+          "id": "rack-1",
+          "kind": "rack",
+          "x": 0.55556,
+          "y": 0.07143,
+          "w": 0.33333,
+          "d": 0.14286,
+          "h": 1.8,
+          "rotation": 0
+        },
+        {
+          "id": "checkout-register-2",
+          "kind": "checkout-register",
+          "x": 0.05556,
+          "y": 0.57143,
+          "w": 0.22222,
+          "d": 0.14286,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "kart-3",
+          "kind": "kart",
+          "x": 0.55556,
+          "y": 0.42857,
+          "w": 0.15556,
+          "d": 0.35714,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "kart-4",
+          "kind": "kart",
+          "x": 0.77778,
+          "y": 0.42857,
+          "w": 0.15556,
+          "d": 0.35714,
+          "h": 1,
+          "rotation": 0
+        }
+      ],
+      "floorDesigns": [
+        {
+          "id": "putting-green",
+          "kind": "putting-green",
+          "x": 0.03,
+          "y": 0.03,
+          "w": 0.41,
+          "d": 0.53
+        },
+        {
+          "id": "kart-grid",
+          "kind": "kart-grid",
+          "x": 0.51,
+          "y": 0.8,
+          "w": 0.47,
+          "d": 0.13
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

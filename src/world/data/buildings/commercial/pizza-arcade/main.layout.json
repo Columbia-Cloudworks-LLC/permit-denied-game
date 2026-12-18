@@ -1,0 +1,98 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "hall",
+      "kind": "retail",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "arcade-game-0",
+          "kind": "arcade-game",
+          "x": 0.0625,
+          "y": 0.07143,
+          "w": 0.125,
+          "d": 0.14286,
+          "h": 1.8,
+          "rotation": 0
+        },
+        {
+          "id": "arcade-game-1",
+          "kind": "arcade-game",
+          "x": 0.225,
+          "y": 0.07143,
+          "w": 0.125,
+          "d": 0.14286,
+          "h": 1.8,
+          "rotation": 0
+        },
+        {
+          "id": "arcade-game-2",
+          "kind": "arcade-game",
+          "x": 0.3875,
+          "y": 0.07143,
+          "w": 0.125,
+          "d": 0.14286,
+          "h": 1.8,
+          "rotation": 0
+        },
+        {
+          "id": "arcade-game-3",
+          "kind": "arcade-game",
+          "x": 0.55,
+          "y": 0.07143,
+          "w": 0.125,
+          "d": 0.14286,
+          "h": 1.8,
+          "rotation": 0
+        },
+        {
+          "id": "arcade-game-4",
+          "kind": "arcade-game",
+          "x": 0.7125,
+          "y": 0.07143,
+          "w": 0.125,
+          "d": 0.14286,
+          "h": 1.8,
+          "rotation": 0
+        },
+        {
+          "id": "diner-booth-5",
+          "kind": "diner-booth",
+          "x": 0.0625,
+          "y": 0.42857,
+          "w": 0.25,
+          "d": 0.35714,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "commercial-oven-6",
+          "kind": "commercial-oven",
+          "x": 0.6875,
+          "y": 0.35714,
+          "w": 0.25,
+          "d": 0.14286,
+          "h": 1.5,
+          "rotation": 0
+        },
+        {
+          "id": "checkout-register-7",
+          "kind": "checkout-register",
+          "x": 0.6875,
+          "y": 0.64286,
+          "w": 0.125,
+          "d": 0.11429,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

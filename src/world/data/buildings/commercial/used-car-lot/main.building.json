@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "id": "used-car-lot",
+  "label": "UNCLE BUCKS MOTORS",
+  "kind": "shop",
+  "w": 10,
+  "d": 7,
+  "floors": 1,
+  "roof": "flat",
+  "theme": "storefront",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": true,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "construction": "brick-mixed-use",
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "used-car-lot"
+    ],
+    "form": [
+      "single-volume",
+      "hometown"
+    ]
+  },
+  "partitions": true,
+  "connections": [],
+  "sections": [
+    {
+      "id": "main",
+      "role": "main",
+      "x": 0,
+      "y": 0,
+      "w": 10,
+      "d": 7,
+      "floor": 0,
+      "floors": 1,
+      "layout": "main.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "store-3",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 3,
+      "gy": 6,
+      "side": "south",
+      "width": 3,
+      "text": "BUCKS"
+    },
+    {
+      "id": "display-glazing-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 6,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-7",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 7,
+      "gy": 6,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-1e",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 9,
+      "gy": 1,
+      "side": "east",
+      "width": 3
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "township": 1,
+      "suburb": 1,
+      "county": 1
+    },
+    "maxRepeats": 1,
+    "urbanBands": [
+      "suburban",
+      "service-industrial",
+      "rural"
+    ]
+  },
+  "cellSize": 0.82,
+  "fasciaColor": 11741219,
+  "wallColor": 13950179
+}

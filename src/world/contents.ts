@@ -28,7 +28,68 @@ interface ContentSpec {
   boxes: RenderBox[];
 }
 
+const lime = [0xc2f744, 0x447915, 0x80bf1d];
+const pink = [0xff8ab9, 0x882855, 0xe83685];
+const aqua = [0x94ffff, 0x086590, 0x16c4db];
+const yellow = [0xffdb67, 0xaf5a1b, 0xff982f];
+
+function equipment(w:number, d:number, h:number, hp:number, boxes:RenderBox[], material: 'wood'|'metal'='metal'):ContentSpec {
+  return {size:{w,d,h},hp,material,finish:material,destruction:material==='metal'?'crush':'panel-collapse',boxes};
+}
+const wheels = () => [.01,.82].flatMap(x=>[.12,.68].map(y=>box(x,y,.17,.2,0,.3,dark)));
+
 const specs: Record<FixtureKind, ContentSpec> = {
+  'soda-tower': equipment(1.5,1,1.65,20,[
+    box(0,0,1,.95,0,.45,metal),box(0,0,1,.4,.45,.55,dark),box(0,0,1,.95,.76,.24,red),
+    ...[lime,yellow,aqua,pink].map((c,i)=>box(.04+i*.24,.62,.18,.23,.65,.16,c)),
+  ]),
+  hoop: equipment(2,1.4,2.2,18,[
+    box(.42,0,.16,.28,0,1,dark),box(0,.22,1,.12,.59,.41,white),
+    box(.37,.35,.26,.05,.72,.19,red),box(.4,.41,.2,.02,.76,.12,white),
+    ...[.3,.65].map(x=>box(x,.34,.05,.55,.67,.04,red)),box(.3,.88,.4,.07,.67,.04,red),
+  ]),
+  bleachers: equipment(1.8,3.5,1.6,28,Array.from({length:4},(_,i)=>[
+    box(.25*i,0,.25,1,0,(4-i)*.22,wood),box(.25*i,0,.24,1,(4-i)*.22,.08,i%2?white:blue),
+  ]).flat(),'wood'),
+  'wash-brush': equipment(1.2,1.2,2.1,16,[
+    box(.42,.42,.16,.16,0,1,metal),...Array.from({length:8},(_,i)=>{
+      const c=i%2?aqua:blue,z=.04+i*.112;
+      return [box(.23,0,.54,1,z,.1,c),box(0,.23,1,.54,z,.1,c),box(.1,.1,.8,.8,z,.1,c)];
+    }).flat(),
+  ]),
+  'mall-fountain': {material:'concrete',finish:'ceramic',hp:38,destruction:'brittle',size:{w:3,d:3,h:1.5},boxes:[
+    box(0,0,1,1,0,.28,white),box(.06,.06,.88,.88,.28,.02,aqua),box(.43,.43,.14,.14,.3,.64,metal),
+    box(.24,.24,.52,.52,.63,.1,white),box(.28,.28,.44,.44,.73,.02,aqua),box(.4,.4,.2,.2,.91,.09,yellow),
+  ]},
+  'arcade-game': equipment(1,1,1.8,14,[
+    box(0,0,1,.7,0,1,dark),box(0,.7,1,.3,0,.46,pink),box(.1,.71,.8,.03,.51,.32,aqua),
+    box(0,.7,1,.2,.88,.12,yellow),box(.22,.85,.08,.08,.46,.1,red),box(.7,.85,.12,.1,.46,.04,lime),
+  ],'wood'),
+  'show-car': equipment(2.1,4,1.5,45,[
+    ...wheels(),box(.06,0,.88,1,.2,.35,red),box(.12,.18,.76,.51,.55,.35,blue),
+    box(.14,.21,.72,.44,.9,.1,red),box(.1,.97,.8,.03,.3,.12,white),box(.34,.98,.32,.02,.3,.15,dark),
+  ]),
+  'dj-deck': equipment(2,1.4,1.5,22,[
+    box(0,0,1,1,0,.56,dark),box(0,.95,1,.05,.34,.08,pink),
+    ...[.04,.56].flatMap(x=>[box(x,.04,.4,.32,.56,.44,metal),box(x,.43,.4,.5,.56,.06,aqua),box(x+.08,.51,.24,.3,.62,.04,dark)]),
+  ]),
+  trampoline: equipment(2.7,2.7,.8,10,[
+    ...[0,.88].flatMap(x=>[0,.88].map(y=>box(x,y,.12,.12,0,.7,metal))),
+    box(0,0,1,1,.65,.3,lime),box(.09,.09,.82,.82,.95,.03,dark),box(.43,.43,.14,.14,.98,.02,yellow),
+  ]),
+  'putt-mill': equipment(3,2.5,2.2,22,[
+    box(0,0,1,1,0,.06,leaf),... [.26,.56].map(x=>box(x,.15,.18,.45,.06,.6,white)),
+    box(.22,.12,.56,.51,.62,.15,red),box(.34,.2,.32,.35,.77,.13,red),
+    box(.1,.65,.8,.06,.47,.1,yellow),box(.46,.65,.08,.06,.1,.88,yellow),box(.43,.72,.14,.08,.45,.14,red),
+  ],'wood'),
+  kart: equipment(1.4,2.5,1,18,[
+    ...wheels(),box(.17,.06,.66,.88,.15,.23,yellow),box(.25,.2,.5,.16,.38,.62,dark),
+    box(.39,.58,.22,.15,.38,.32,metal),box(.21,.8,.58,.16,.38,.18,red),
+  ]),
+  projector: equipment(2,1.5,1.7,25,[
+    box(.2,.2,.6,.6,0,.38,metal),box(.12,.1,.76,.6,.38,.34,dark),box(.38,.7,.24,.28,.43,.21,aqua),
+    ...[.08,.56].map(x=>box(x,.2,.36,.17,.68,.32,metal)),
+  ]),
   'vehicle-ramp': {size:{w:2.3,d:6.9,h:2.35},material:'concrete',hp:55,finish:'ceramic',destruction:'brittle',boxes:[{...box(0,0,1,1,0,1,white),slope:true}]},
   'staircase': {size:{w:1,d:3.3,h:2.35},material:'wood',hp:28,finish:'wood',destruction:'panel-collapse',boxes:
     Array.from({length:12},(_,i)=>box(0,i/12,1,1/12,0,(12-i)/12,wood))},

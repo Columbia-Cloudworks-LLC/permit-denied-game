@@ -1,0 +1,68 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "hall",
+      "kind": "retail",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "tile",
+      "contents": [
+        {
+          "id": "show-car-0",
+          "kind": "show-car",
+          "x": 0.05,
+          "y": 0.14286,
+          "w": 0.21,
+          "d": 0.57143,
+          "h": 1.5,
+          "rotation": 0
+        },
+        {
+          "id": "show-car-1",
+          "kind": "show-car",
+          "x": 0.31,
+          "y": 0.14286,
+          "w": 0.21,
+          "d": 0.57143,
+          "h": 1.5,
+          "rotation": 0
+        },
+        {
+          "id": "office-desk-2",
+          "kind": "office-desk",
+          "x": 0.7,
+          "y": 0.42857,
+          "w": 0.2,
+          "d": 0.14286,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "filing-cabinet-3",
+          "kind": "filing-cabinet",
+          "x": 0.8,
+          "y": 0.07143,
+          "w": 0.1,
+          "d": 0.14286,
+          "h": 1.4,
+          "rotation": 0
+        },
+        {
+          "id": "sofa-4",
+          "kind": "sofa",
+          "x": 0.7,
+          "y": 0.71429,
+          "w": 0.2,
+          "d": 0.14286,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

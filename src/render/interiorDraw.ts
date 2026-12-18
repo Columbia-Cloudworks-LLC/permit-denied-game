@@ -11,7 +11,7 @@ import { homeFixture, roomSurface, lining } from "./homeInterior";
 import { dockColor, dockFloor, industrialMachine } from "./industrial";
 import { fireEngine } from "./serviceBays";
 import { garageSurface, garageFixture } from "./garage";
-import { drawBowlingLanes } from './bowlingLanes';
+import { drawFloorDesigns } from './floorDesigns';
 import { Graphics } from "pixi.js";
 import { paintsFloorSlab } from "../structure/coreCollapse";
 import { FLOOR_Z } from "../game/constants";
@@ -528,7 +528,7 @@ function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage, trackPaint }: I
     interiorPaint: trackPaint ? slabPaint(b, span, coverage) : undefined,
     stationaryId: trackPaint ? `slab:${span.floor}:${span.gx0}:${span.gy0}:${span.gx1}:${span.gy1}:${span.finish}` : undefined,
     depth: interiorFloorPainterDepth(b, span) - (b.openDecks ? 100 : 0),
-    run: (g) => { drawInteriorFloorSpan(g, b, span, alpha, coverage.hasFloor); drawBowlingLanes(g, b, span, alpha); },
+    run: (g) => { drawInteriorFloorSpan(g, b, span, alpha, coverage.hasFloor); drawFloorDesigns(g, b, span, alpha); },
   });
 }
 

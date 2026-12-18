@@ -39,6 +39,22 @@ export class ParticlePool {
     }
   }
 
+  /** Local cosmetic fragments share the bounded ejecta pool and its independent RNG. */
+  scatter(x:number, y:number, z:number, shape:NonNullable<Particle['shape']>, count:number,
+          speed:number, lift:number, colors:number[]):void {
+    const rng=this.spray;
+    for(let i=0;i<count;i++){
+      const angle=rng.range(0,Math.PI*2), v=speed*rng.range(.35,1);
+      const life=shape==='drop'?1.1:2.2;
+      this.ejecta[this.cursor]={
+        alive:true, settled:false, kind:shape==='ticket'?'crop':'wood', shape, paper:shape==='ticket',
+        x,y,z, vx:v*Math.cos(angle), vy:v*Math.sin(angle), vz:lift*rng.range(.5,1),
+        rot:angle, spin:rng.range(-9,9), size:.32, life,maxLife:life,tint:colors[i%colors.length]!,
+      };
+      this.cursor=(this.cursor+1)%EJECTA_CAP;
+    }
+  }
+
   papers(x: number, y: number, z: number): void {
     const rng = this.spray;
     for (let i=0; i<7; i++) {
@@ -307,7 +323,8 @@ function flyParticle(p: Particle, dt: number): void {
     p.life = Math.min(p.life, 0.05);
     return;
   }
-  p.vz *= -0.28;
+  if (p.shape === 'drop') { p.alive=false; return; }
+  p.vz *= p.shape === 'ball' ? -.76 : -.28;
   p.vx *= 0.55;
   p.vy *= 0.55;
   if (!floats(p) && Math.abs(p.vz) >= 1.1) return;

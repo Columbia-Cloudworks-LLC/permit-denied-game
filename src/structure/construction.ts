@@ -27,7 +27,7 @@ export interface RoomRecipe {
   x: number; y: number; w: number; d: number;
   finish: FloorFinish;
   contents: readonly ContentPlacement[];
-  floorDesigns?: readonly { id: string; kind: "bowling-lane"; x: number; y: number; w: number; d: number }[];
+  floorDesigns?: readonly { id: string; kind: "bowling-lane" | "court" | "rink" | "wash-track" | "putting-green" | "kart-grid"; x: number; y: number; w: number; d: number }[];
 }
 export interface LayoutDef {
   rooms: readonly RoomRecipe[];
@@ -136,7 +136,7 @@ function roomIssues(room: RoomDef, ids: Set<string>, w: number, d: number, floor
 function furnishingIssues(room: RoomDef, issues: string[]): void {
   const designs = new Set<string>();
   for (const design of room.floorDesigns ?? []) {
-    if (!design.id || designs.has(design.id) || design.kind !== 'bowling-lane' || !inside(design.x, design.y, design.w, design.d)) issues.push('Invalid floor design in ' + room.id);
+    if (!design.id || designs.has(design.id) || !['bowling-lane','court','rink','wash-track','putting-green','kart-grid'].includes(design.kind) || !inside(design.x, design.y, design.w, design.d)) issues.push('Invalid floor design in ' + room.id);
     designs.add(design.id);
   }
   const slots = new Set<string>();

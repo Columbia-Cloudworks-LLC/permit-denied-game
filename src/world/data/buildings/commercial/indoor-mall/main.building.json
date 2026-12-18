@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "id": "indoor-mall",
+  "label": "WESTFIELDISH MALL",
+  "kind": "shop",
+  "w": 12,
+  "d": 10,
+  "floors": 1,
+  "roof": "flat",
+  "theme": "storefront",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": true,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "construction": "brick-mixed-use",
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "indoor-mall"
+    ],
+    "form": [
+      "single-volume",
+      "hometown"
+    ]
+  },
+  "partitions": true,
+  "connections": [],
+  "sections": [
+    {
+      "id": "main",
+      "role": "main",
+      "x": 0,
+      "y": 0,
+      "w": 12,
+      "d": 10,
+      "floor": 0,
+      "floors": 1,
+      "layout": "main.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "store-4",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 4,
+      "gy": 9,
+      "side": "south",
+      "width": 3,
+      "text": "MALL"
+    },
+    {
+      "id": "display-glazing-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 9,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-9",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 9,
+      "gy": 9,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-1e",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 11,
+      "gy": 1,
+      "side": "east",
+      "width": 3
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "township": 1,
+      "suburb": 2
+    },
+    "maxRepeats": 1,
+    "urbanBands": [
+      "suburban",
+      "service-industrial"
+    ]
+  },
+  "cellSize": 0.74,
+  "fasciaColor": 1599590,
+  "wallColor": 15649706
+}

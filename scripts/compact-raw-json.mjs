@@ -50,6 +50,14 @@ export function compactRawJson() {
       }
     },
     async load(id) {
+      // In production, share repeated runs across the entire eager catalog.
+      // Dev still uses Vite's file glob and its per-file hot reload.
+      if (id.replaceAll("\\", "/").endsWith("/src/world/data/buildings/packages.ts")) {
+        const files = await buildingArchive();
+        for (const path of files.paths) this.addWatchFile(path);
+        return `import { unpackBuildings } from "/scripts/building-archive.mjs";
+          export const buildingPackages = unpackBuildings(${JSON.stringify(files.archive)});`;
+      }
       const file = rawContentJsonPath(id);
       if (!file) return null;
       const text = compactJsonText(await readFile(file, "utf8"));
@@ -63,4 +71,38 @@ export function compactRawJson() {
       return `import { expandContent } from "/scripts/content-keys.mjs"; export default expandContent(${JSON.stringify(packed)})`;
     },
   };
+}
+
+/** A single sorted stream lets layouts reuse earlier names and coordinate sequences. */
+export async function buildingArchive() {
+  const paths = [];
+  for await (const path of glob("src/world/data/buildings/**/*.{building,layout}.json")) paths.push(path.replaceAll("\\", "/"));
+  const rows = [];
+  for (const path of paths.sort()) {
+    const text = compactJsonText(await readFile(path, "utf8"));
+    const packed = packContent(text);
+    rows.push([path.slice("src/world/".length), packed, packed !== text]);
+  }
+  return { paths, archive: encodeRuns(JSON.stringify(rows)) };
+}
+
+/** Base-36 distance (3 digits) and length (2). Never copy from within a run. */
+function encodeRuns(text) {
+  const last = new Map();
+  let result = "";
+  for (let i=0; i<text.length;) {
+    const key = text.slice(i,i+7);
+    const prev = last.get(key);
+    last.set(key,i);
+    if (prev !== undefined && i-prev < 36**3 && i-prev >= 7) {
+      let n=7;
+      while (n < 36**2-1 && prev+n<i && i+n<text.length && text[prev+n]===text[i+n]) n++;
+      result += "@" + (i-prev).toString(36).padStart(3,"0") + n.toString(36).padStart(2,"0");
+      i+=n;
+    } else {
+      result += text[i]==="@" ? "@@" : text[i];
+      i++;
+    }
+  }
+  return result;
 }
