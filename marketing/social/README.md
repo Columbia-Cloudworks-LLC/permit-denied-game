@@ -3,8 +3,9 @@
 Use the finished posts for sharing. Each includes original sound effects, the stamped application and the play address. The gameplay cuts include the machine and impact mix so editors can reuse them independently.
 
 | Clip | Ready to post | Gameplay only |
-| Community | [Around town](community/around-town.mp4) | [Library and grocery store in Jonesboro](community/around-town-gameplay.mp4) |
 | --- | --- | --- |
+| Downtown | [Downtown V3](downtown/downtown-v3.mp4) | [15-second cut with impacts only](downtown/downtown-v3-gameplay.mp4) |
+| Community | [Around town](community/around-town.mp4) | [Library and grocery store in Jonesboro](community/around-town-gameplay.mp4) |
 | Architecture | [Fresh produce](architecture/produce.mp4) | [Independent grocer drive-through](architecture/produce-gameplay.mp4) |
 | Grocers | [Last checkout](grocers/checkout.mp4) | [Cedar market and co-op collapse](grocers/checkout-gameplay.mp4) |
 | Synagogues | [Six sanctuary designs](synagogues/halls.mp4) | [Paired roof and facade damage](synagogues/halls-gameplay.mp4) |
@@ -39,6 +40,19 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 [Opening stamp](cards/open.mp4) · [Standard ending](cards/close.mp4)
 
 To make a ZIP from a checkout, run `git archive --format=zip --output=artifacts/social-kit.zip HEAD:marketing/social` from the repository root after creating the ignored `artifacts` directory. Keep the ZIP and intermediate renders out of Git. These editorial assets stay outside the Vite public directory and the game download.
+
+## Reusing the Downtown cinematic
+
+The [capture script](../../scripts/capture-downtown.mjs) runs against a separate game build with Playwright Chromium and FFmpeg. From the repository root with dependencies installed, preview the framing, then render the full spot.
+
+```sh
+node scripts/capture-downtown.mjs --proof
+DOWNTOWN_AUDIO=/path/to/mix.wav node scripts/capture-downtown.mjs
+```
+
+Use a 15-second mix. The capture starts directly on gameplay and appends the standard 141-frame closing card with sound. The finished video lands in `artifacts/downtown-v3/Downtown-v3.mp4`. Add `--encode` to the second command to change the soundtrack using existing frames. Render again after changing any shots.
+
+For another ad, copy the script, change its output directory and filename, and edit the shots. Drive cues start at their frame number. Demolition cues mark blade contact with an eight-frame approach. The gameplay file above omits the movie soundtrack and closing card.
 
 ## Every pull request
 
