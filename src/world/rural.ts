@@ -258,14 +258,15 @@ function generateRuralLayoutInner(
 
   const buildings: Building[] = [];
   const used = new Map<string, number>();
-  // Adding even a low-weight candidate rerolls seeded streets.
-  // Keep standalone levels open to all styles. Atlas towns use the regional
-  // selection or a named frontage, including when a planned building won't fit.
-  const stock = plan || growth ? ARCHETYPES.filter(a =>
-    (a.campaign?.family === "synagogue" ? (regional?.regionBoosts?.[a.id] ?? 1) > 1 :
-      a.campaign?.family !== "mosque" || regionalWeight(regional, a.id) > 1) ||
-    plan?.frontages?.some(band => band.types.includes(a.id)),
-  ) : ARCHETYPES;
+  // Expanded towns place these families separately by verified destination.
+  // Only these three surveyed plans have verified city evidence for both
+  // families and retain their original seeded regional choices.
+  const verifiedPlan = plan && ['chicago', 'new-york-city', 'los-angeles'].includes(plan.id);
+  const stock = ARCHETYPES.filter(a => {
+    if (a.campaign?.family === 'synagogue') return verifiedPlan && (regional?.regionBoosts?.[a.id] ?? 1) > 1;
+    if (a.campaign?.family === 'mosque') return verifiedPlan && regionalWeight(regional, a.id) > 1;
+    return true;
+  });
   const run: RuralPlacement = {
     stock,
     campaign, count, rng, b, surface,
@@ -281,11 +282,32 @@ function generateRuralLayoutInner(
     const districts = growth.neighborhoods(pool, b, area, seed, regional, campaign);
     placeRuralBuildings(run, districts.core, seed);
     run.count = total;
-    for (const { lot, stock } of districts.streets) {
-      if (run.kept.length >= total) break;
-      if (lot.openSpaceName || run.kept.some(other => other.id === lot.id)) continue;
-      placeCampaignLot(run, lot, undefined, pool, (parcel, random, tried) => districts.pick(stock, parcel, random, tried));
+    // Keep the original center and inner streets in seed order for recorded drives.
+    let next = 0;
+    const fillStreets = (limit: number) => {
+      while (run.kept.length < limit && next < districts.streets.length) {
+        const { lot, stock } = districts.streets[next++]!;
+        if (lot.openSpaceName || run.kept.some(other => other.id === lot.id)) continue;
+        placeCampaignLot(run, lot, undefined, pool, (parcel, random, tried) => districts.pick(stock, parcel, random, tried));
+      }
+    };
+    // Smaller settlements need fewer sites and can leave more frontage to housing.
+    // Give the agricultural district first choice of farm and home plots.
+    fillStreets(campaign.index === 1 ? total - growth.community.length
+      : Math.floor(total * (growth.community.length <= 2 ? 2 / 3 : .6)));
+    // Work on copies so a failed expansion never consumes a parcel.
+    for (const def of growth.community) {
+      const size = archetypeFootprint(def);
+      for (const { lot } of districts.communityLots(def, run.kept, run.buildings)) {
+        const parcel = { ...lot, frontage: { ...lot.frontage } };
+        if (parcel.buildable.w < size.w + .08 || parcel.buildable.d < size.d + .08) {
+          const expanded = expandLotToFit(parcel, size.w + 2, size.d + 2, run.publicSegs(), run.kept, run.surface);
+          if (!expanded || expanded.length) continue;
+        }
+        if (placeCampaignLot(run, parcel, undefined, pool, (_, __, tried) => tried.size ? undefined : def)) break;
+      }
     }
+    fillStreets(total);
     if (run.kept.length < total) run.issues.push({
       code: "capacity", detail: `placed ${run.kept.length} of ${total} from ${pool.length} lots`,
     });

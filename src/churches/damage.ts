@@ -147,7 +147,7 @@ function paint(g: Graphics, b: Building, pieces: Piece[]) {
 export function churchCommands(c: Church, b: Building, alpha: number) {
   const { shell, lining, pavement } = cache.get(b) ?? bind(c, b);
   const cmds = [];
-  if (pavement.length)
+  if (pavement.length && !b.lotId)
     cmds.push({
       key: 'parking:' + b.id,
       depth: depthKey(b.x, b.y),

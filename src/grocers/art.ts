@@ -304,6 +304,7 @@ export function bay(g: Grocer, p: DetailPen, i: number, f: number, front: boolea
 }
 
 export function grounds(root: Container, t: Town, snow: boolean) {
+  if (!t.yard) return; // Town lots already have terrain-fitted approaches.
   let g: Graphics | undefined;
   for (const b of t.buildings) {
     if (!b.archetypeId.startsWith('grocer-')) continue;

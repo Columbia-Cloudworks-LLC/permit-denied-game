@@ -63,3 +63,17 @@ it('keeps the Chicago landmarks on their authored coordinates and detects a parc
   lot.boundary = [{ x: 99, y: 10 }, { x: 115, y: 10 }, { x: 115, y: 27 }, { x: 99, y: 27 }];
   expect(validateTown(town).issues).toContainEqual({ code: 'parcel-road', detail: lot.id + ' occupies a road corridor' });
 }, 30000);
+
+it('fits all five community families on real streets in the Cleveland district', () => {
+  const town = build('US-OH', 6);
+  for (const family of ['church', 'grocer', 'library', 'mosque', 'synagogue']) {
+    const sites = town.buildings.filter(b => b.archetypeId.startsWith(family + '-'));
+    expect(sites.length, family).toBeGreaterThan(0);
+    for (const b of sites) {
+      expect(b.cells.length).toBeGreaterThan(0);
+      expect(b.roofs.length).toBeGreaterThan(0);
+      expect(town.lots.find(l => l.id === b.lotId)?.drivewayId).toBeTruthy();
+      expect(b.campaignLandmark || b.commandHq).toBeFalsy();
+    }
+  }
+});
