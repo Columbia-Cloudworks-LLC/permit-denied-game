@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { PILE_TILE, type PileField } from '../sim/pile';
 import type { Town } from '../world/town';
 import { corePileAreas, drawCorePiles, pileLead, pileTint, type PileArea } from './corePileDraw';
-import { drawGroundPoly, drawIsoBox, drawOrientedIsoBox } from './drawIso';
+import { drawWorldPoly, drawOrientedIsoBox } from './drawIso';
 import { shade } from './palette';
 
 /** Tiles repainted per frame at most. A tower pulse dirties a whole mound; this spreads it over a few frames. */
@@ -130,16 +130,24 @@ function drawLooseCell(g: Graphics, pile: PileField, areas: readonly PileArea[],
   const y = pile.oy + (iy + 0.12) * pile.cell;
   if (areas.some((a) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.d)) return false;
   const tint = pileTint(pile, i);
-  // A skirt of fines over the whole cell, so neighbours join into one dark patch that reads
-  // against any ground; then the heap itself in its own material.
-  drawGroundPoly(g, pile.ox + ix * pile.cell, pile.oy + iy * pile.cell, pile.cell, pile.cell, shade(tint, 0.55), Math.min(0.5, 0.14 + h * 0.8));
-  if (h <= 0.14) return true;
-  const s = pile.cell * 0.76;
-  const top = Math.min(.42, h * .55);
   const hash = (ix * 73 + iy * 151) % 16;
-  const lit = shade(tint, 0.92 + hash * 0.012);
-  drawIsoBox(g, x + 0.04, y + 0.04, s * 0.72, s * 0.72, 0, top, lit, shade(lit, 0.6), shade(lit, 0.8), Math.min(0.85, 0.35 + h));
-  if (hash < 6) drawHeapAccent(g, pileLead(pile, i), x + s * 0.4, y + s * 0.4, top, hash, lit);
+  const s = pile.cell, cx = x + s*.38, cy = y + s*.38;
+  const top = Math.min(.65,h*.62);
+  const lit = shade(tint, .92 + hash*.012);
+  const peak = {x:cx + s*.15*Math.sin(hash), y:cy + s*.13*Math.cos(hash), z:top};
+  const rim = Array.from({length:7}, (_,k) => {
+    const a = k*Math.PI*2/7 + hash;
+    const radius = s*(.61 + .09*Math.sin(hash+k*5));
+    return {x:cx+radius*Math.cos(a), y:cy+radius*Math.sin(a), z:0};
+  });
+  drawWorldPoly(g,rim,shade(tint,.66),Math.min(.48,.14+h*.8));
+  if (h <= .14) return true;
+  for (let k=0; k<rim.length; k++) {
+    const a = rim[k]!, b = rim[(k+1)%rim.length]!;
+    const light = .84 + .25*(a.y-cy)/s - .34*(a.x-cx)/s;
+    drawWorldPoly(g,[a,b,peak],shade(lit,light),.87);
+  }
+  drawHeapAccent(g,pileLead(pile,i),peak.x,peak.y,top*.78,hash,lit);
   return true;
 }
 

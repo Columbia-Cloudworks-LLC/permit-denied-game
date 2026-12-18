@@ -2,10 +2,55 @@ import { PARTICLE_CAP } from "../game/constants";
 import { Rng } from "../game/rng";
 import type { Particle, ParticleKind } from "../structure/types";
 
+const EJECTA_CAP = 160;
+
 export class ParticlePool {
   ownerAt?: (x: number, y: number) => string | undefined;
   readonly items: Particle[] = [];
   private readonly rng = new Rng(0x51f00d);
+
+  // Cosmetic ejecta never take slots from sparks or chips that deposit physical mass.
+  readonly ejecta: Particle[] = [];
+  private readonly spray = new Rng(71);
+  private cursor = 0;
+  wet = false;
+  wind = 0;
+
+  plume(kind: ParticleKind, x: number, y: number, z: number, dx: number, dy: number, force: number, count: number, vent = false): void {
+    const rng = this.spray;
+    const powder = kind === "metal" || kind === "glass" ? .18 : kind === "wood" ? .65 : 1;
+    const clouds = Math.ceil(count * powder * (this.wet ? .35 : 1));
+    for (let i = 0; i < clouds + count; i++) {
+      const dust = i < clouds, low = dust && i % 2 === 0;
+      const side = (i % 4 < 2 ? 1 : -1) * rng.range(.12, 1.25);
+      const along = vent ? rng.range(.6,1.7) : rng.range(-1.25, 1.15);
+      const speed = force * (dust ? 2.7 : 4);
+      const life = dust ? (low ? rng.range(.8, 1.6) : rng.range(2.1, 4.3)) : rng.range(.65, 1.5);
+      const p: Particle = {
+        kind: dust ? "dust" : kind, plume: dust, alive: true, settled: false,
+        x: x - dy * side * .6, y: y + dx * side * .6, z: low ? .14 : z,
+        vx: (dx * along - dy * side) * speed, vy: (dy * along + dx * side) * speed,
+        vz: low ? .44 : rng.range(1.6, dust ? 4 : 7) * force,
+        life, maxLife: life, size: rng.range(.65, 1.15) * (dust ? force : .36),
+        rot: rng.range(0, 6.28), spin: rng.range(-8, 8), tint: DUST_TINT[kind],
+      };
+      this.ejecta[this.cursor] = p;
+      this.cursor = (this.cursor + 1) % EJECTA_CAP;
+    }
+  }
+
+  papers(x: number, y: number, z: number): void {
+    const rng = this.spray;
+    for (let i=0; i<7; i++) {
+      const life = rng.range(1.8,3.1);
+      this.ejecta[this.cursor] = {
+        alive:true, kind:"crop", paper:true, settled:false, x,y,z, life,maxLife:life,
+        vx:rng.range(-3,3), vy:rng.range(-3,3), vz:rng.range(1.5,4),
+        size:.4, rot:i, spin:rng.range(-5,5), tint:0xfff6d9,
+      };
+      this.cursor = (this.cursor+1)% EJECTA_CAP;
+    }
+  }
 
   constructor() {
     for (let i = 0; i < PARTICLE_CAP; i++) {
@@ -29,11 +74,15 @@ export class ParticlePool {
   }
 
   clear(): void {
+    this.ejecta.length = this.cursor = 0;
+    this.wet = false;
+    this.wind = 0;
     for (const p of this.items) p.alive = false;
   }
 
   reseed(seed = 0x51f00d): void {
     this.rng.reset(seed);
+    this.spray.reset(seed);
     this.clear();
   }
 
@@ -117,7 +166,9 @@ export class ParticlePool {
   }
 
   collapseCloud(x: number, y: number, z: number, dx: number, dy: number, kind?: ParticleKind): void {
-    this.spawn("dust", x, y, z, 28, 3.4, 2.2, undefined, kind && DUST_TINT[kind]);
+    const length = Math.hypot(dx,dy);
+    this.plume(kind ?? "concrete", x, y, z, length ? dx/length : 1, length ? dy/length : 0, .85, 5);
+    this.spawn("dust", x, y, z, 16, 3.4, 2.2, undefined, kind && DUST_TINT[kind]);
     for (const p of this.items) {
       if (!p.alive || p.kind !== "dust") continue;
       if (Math.hypot(p.x - x, p.y - y) > 0.8) continue;
@@ -165,6 +216,28 @@ export class ParticlePool {
   }
 
   step(dt: number): void {
+    const windX = .55 * Math.cos(this.wind), windY = .55 * Math.sin(this.wind);
+    for (const p of this.ejecta) {
+      if (!p.alive) continue;
+      p.life -= dt;
+      if (p.life <= 0) p.alive = false;
+      else if (p.plume) {
+        const drag = Math.min(1, 2.3 * dt);
+        p.vx += (windX - p.vx) * drag;
+        p.vy += (windY - p.vy) * drag;
+        p.vz += ((p.maxLife < 2 ? -.15 : p.life < 1.5 ? -.6 : .32) - p.vz) * drag;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z = Math.max(.08, p.z + p.vz * dt);
+      } else if (!p.settled) {
+        if (p.paper) {
+          p.vx += (windX + Math.sin(p.rot)*2) * dt;
+          p.vy += (windY + Math.cos(p.rot)*2) * dt;
+          p.vz = Math.max(-.76,p.vz);
+        }
+        flyParticle(p, dt);
+      }
+    }
     for (const p of this.items) {
       if (!p.alive) continue;
       p.life -= dt;

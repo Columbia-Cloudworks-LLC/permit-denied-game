@@ -1515,7 +1515,7 @@ class Game {
       grinding ? 0.14 + Math.min(0.1, debrisLoad * 0.04) : 0,
       1 - Math.pow(0.001, dt),
     );
-    this.audio.engineLevel(dozerSpeed(this.dozer), this.dozer.heat);
+    this.audio.engineLevel(dozerSpeed(this.dozer), this.dozer.heat, Math.min(1, debrisLoad * .45));
     this.audio.grindLevel(this.dozer.bladeDown ? 0.08 + this.grindAud : 0);
     this.audio.syncAmbient(this.town.weather.kind, this.town.weatherDetail);
   }
@@ -1720,6 +1720,7 @@ class Game {
     }
   }
 
+  private lastRubbleSound = -1;
   private react(events: WorldEvent[]): void {
     for (const e of events) this.reactions[e.kind]?.(e);
   }
@@ -1733,6 +1734,13 @@ class Game {
       this.shake.punch(e.mag, dir.x, dir.y, e.heft);
       this.audio.impact(e.mag);
     },
+    "rubble-hit": (e) => {
+      if (this.elapsed >= this.lastRubbleSound && this.elapsed - this.lastRubbleSound < .09) return;
+      if (Math.hypot(e.x-this.dozer.x,e.y-this.dozer.y) > 14) return;
+      this.lastRubbleSound = this.elapsed;
+      this.audio.clatter(e.mag,e.material);
+      if (e.mag > 1.6) this.shake.punch(.16*e.mag,0,1);
+    },
     touchdown: (e) => {
       this.shake.punch(e.mag, 0, 1, 1.85);
       this.audio.trackSlam(e.mag);
@@ -1740,7 +1748,7 @@ class Game {
     // The blade landing is a small downward thud on the camera.
     "blade-drop": (e) => { this.shake.punch(e.mag, 0, 1, 1.45); this.audio.bladeThud(e.mag); },
     "track-bind": (e) => this.trackBindSound(e),
-    breach: (e) => { this.shake.punch(e.mag); this.audio.impact(e.mag); this.audio.breakMat(e.mag); },
+    breach: (e) => { this.shake.punch(e.mag); this.audio.impact(e.mag); this.audio.breakMat(e.mag,e.material); },
     collapse: (e) => { this.shake.punch(e.mag * 1.4); this.audio.collapse(e.mag); },
     cash: () => this.audio.cash(),
     chip: (e) => { if (e.mag > 0.5) this.audio.impact(0.3); },

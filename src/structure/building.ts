@@ -601,6 +601,10 @@ function breachCell(cell: Cell, c: { x: number; y: number; z: number }, particle
   cell.hp = 0;
   particles.burst(debrisKind(cell.material), c.x, c.y, c.z, 1.1);
   particles.burst("glass", c.x, c.y, c.z + 0.4, 0.6);
+  // Direct the pressure pulse out of the opening, independent of the incoming blade.
+  const x = Number(cell.windowE) - Number(cell.windowW);
+  const y = Number(cell.windowS || cell.doorS || cell.loadingS) - Number(cell.windowN);
+  if (x || y) particles.plume(cell.material,c.x + x*.65,c.y + y*.65,c.z+.45,x,y,.74,5,true);
   const cash = cashFor(cell, "breach");
   events.push({ kind: "breach", x: c.x, y: c.y, z: c.z, mag: 0.9, material: cell.material, cash: cashFor(cell, "breach") });
   return cash;

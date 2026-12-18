@@ -19,6 +19,18 @@ const block = (town: Town, x: number, material: Material = "concrete", extra: Pa
   addDebrisBody(town, { x, y: 18, w: 0.5, d: 0.5, material, layer: "remnant", mass: 1, ...extra });
 
 describe("body contacts", () => {
+  it("tumbles and fractures a falling slab without creating mass", () => {
+    const town = createTown();
+    const slab = block(town, 12, "concrete", {mass:2, elev:1.55, vz:-3});
+    const mass = totalDebrisMass(town);
+    run(town, 4);
+    expect(Math.abs(slab.pitch ?? 0)).toBeGreaterThan(.1);
+    run(town, 32);
+    expect(town.rubble).not.toContain(slab);
+    expect(town.rubble.filter(r => r.layer === "fragment")).toHaveLength(3);
+    expect(totalDebrisMass(town)).toBeCloseTo(mass,4);
+  });
+
   it("hands momentum from a moving chunk to the one it strikes", () => {
     const town = createTown();
     const striker = block(town, 12, "concrete", { vx: 3 });

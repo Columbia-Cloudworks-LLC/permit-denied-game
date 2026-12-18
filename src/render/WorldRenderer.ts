@@ -1613,9 +1613,11 @@ export class WorldRenderer {
     // airborne fx batch instead of splitting it; at rest it keeps its own geometry.
     const version = debrisVersion(r);
     const moved = this.debrisPoses.get(r.id) !== version;
-    if (!frame.hideDressing && r.material !== "glass" && r.w * r.d >= .3) {
+    if (!frame.hideDressing && r.material !== "glass" && r.w * r.d >= .075) {
       this.shadows.batch("debris" + r.id, version, g => {
-        cast(g, sweep(r.x, r.y, r.w, r.d, r.heading, r.elev, r.elev + r.thickness), .74);
+        const sin = Math.abs(Math.sin(r.pitch ?? 0)), cos = Math.abs(Math.cos(r.pitch ?? 0));
+        const span = r.w*cos + r.thickness*sin, height = r.thickness*cos + r.w*sin;
+        cast(g, sweep(r.x, r.y, span, r.d, r.heading, r.elev, r.elev + height), .74);
       }, this.batching && !moved && r.sleeping);
     }
     debrisPoses.set(r.id, version);
@@ -1685,6 +1687,9 @@ export class WorldRenderer {
     }
     const items = view.effects ? particles.items : [];
     for (let i = 0; i < items.length; i++) if (items[i]!.alive) this.pushParticle(frame, items[i]!, i);
+    if (view.effects) particles.ejecta.forEach((p, i) => {
+      if (p.alive) this.pushParticle(frame, p, items.length + i);
+    });
     for (const bird of view.effects ? birds : []) {
       this.pushFx(frame, bird.x - 0.4, bird.y - 0.4, 0.8, 0.8, bird.z, bird.z + 0.2, depthKey(bird.x, bird.y, bird.z), (g) => drawBird(g, bird));
     }
@@ -1716,7 +1721,8 @@ export class WorldRenderer {
     frame.total++;
     if (speck && particleBelowSpeck(p)) return;
     const f = frame.town.network.grade, base = f ? heightAt(f, p.x, p.y) : 0;
-    if (!this.visibleBox(p.x - 0.3, p.y - 0.3, 0.6, 0.6, base, base + p.z + 0.2)) return;
+    const pad = p.plume ? 2 : .3;
+    if (!this.visibleBox(p.x - pad, p.y - pad, pad * 2, pad * 2, base, base + p.z + pad)) return;
     frame.visible++;
     this.cmds.push({
       ...(p.settled ? { key: `particle:${i}`, version: `${settledParticleVersion(p)}:${speck ? 1 : 0}` } : { chunk: FX_CHUNK }),

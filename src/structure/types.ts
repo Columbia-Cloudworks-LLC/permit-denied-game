@@ -363,6 +363,7 @@ export type DebrisSkin = "porcelain" | "cushion" | "icebox" | "drawer" | "mattre
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
+  pitch?: number;
   /** Independent support, if any. Elevation is still relative to local ground. */
   deckId?: string;
   yardOwner?: string;
@@ -588,6 +589,8 @@ export interface BirdFlush {
 export type ParticleKind = "brick" | "concrete" | "wood" | "glass" | "metal" | "dust" | "crop" | "spark" | "steam" | "soot" | "arc" | "flame";
 
 export interface Particle {
+  plume?: boolean;
+  paper?: boolean;
   yardOwner?: string;
   alive: boolean;
   kind: ParticleKind;
@@ -607,7 +610,7 @@ export interface Particle {
 }
 
 export interface WorldEvent {
-  kind: "touchdown" | "bowling-strike" | "chip" | "breach" | "collapse" | "impact" | "cash" | "snap" | "bird" | "scrape" | "crush" | "spark" | "blast" | "fuse" | "fireball" | "blackout" | "blade-drop" | "track-bind" | "machine-break";
+  kind: "rubble-hit" | "touchdown" | "bowling-strike" | "chip" | "breach" | "collapse" | "impact" | "cash" | "snap" | "bird" | "scrape" | "crush" | "spark" | "blast" | "fuse" | "fireball" | "blackout" | "blade-drop" | "track-bind" | "machine-break";
   x: number;
   y: number;
   z: number;

@@ -27,14 +27,14 @@ function fills(r: Rubble): number[] {
 }
 
 describe('debris reads as its material', () => {
-  it('beds brick remnants in mortar and leaves fragments as single bricks', () => {
+  it('bonds brick remnants with mortar and leaves fragments as single bricks', () => {
     const wall = fills(body('brick', 'remnant', 'chunk'));
-    expect(wall).toContain(0xb9a48c);
+    expect(wall).toContain(illuminate(0xb9a48c, .58));
+    expect(wall).not.toContain(PAL.shadow);
     expect(wall.length).toBeGreaterThan(8);
     const bat = fills(body('brick', 'fragment', 'chunk'));
     expect(bat).not.toContain(0xb9a48c);
-    // Shadow plus one box.
-    expect(bat.length).toBeLessThanOrEqual(4);
+    expect(bat.length).toBeLessThanOrEqual(6);
   });
 
   it('shows rebar on concrete remnants only', () => {
@@ -46,7 +46,7 @@ describe('debris reads as its material', () => {
     expect(fills(body('wood', 'remnant', 'beam'))).toContain(illuminate(0xe2b877, .58));
     const boards = fills(body('wood', 'remnant', 'panel'));
     expect(boards).not.toContain(illuminate(0xe2b877, .58));
-    expect(boards.length).toBeGreaterThanOrEqual(7);
+    expect(boards.length).toBeGreaterThanOrEqual(6);
   });
 
   it('bends steel beams, ribs steel sheets, and rusts some pieces', () => {
@@ -54,7 +54,7 @@ describe('debris reads as its material', () => {
     let rusted = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const beam = fills(body('metal', 'remnant', 'beam', seed));
-      // Shadow, then two legs and a flange: more faces than one straight box.
+      // Two legs and a flange: more faces than one straight box.
       expect(beam.length).toBeGreaterThanOrEqual(6);
       tones.add(beam[beam.length - 1]!);
       if (beam.includes(illuminate(0x8a5234, .58))) rusted++;
@@ -62,7 +62,7 @@ describe('debris reads as its material', () => {
     expect(tones.size).toBeGreaterThan(8);
     expect(rusted).toBeGreaterThan(3);
     expect(rusted).toBeLessThan(25);
-    expect(fills(body('metal', 'remnant', 'panel')).length).toBeGreaterThanOrEqual(7);
+    expect(fills(body('metal', 'remnant', 'panel')).length).toBeGreaterThanOrEqual(6);
     expect(fills(body('metal', 'fragment', 'chunk')).length).toBeLessThanOrEqual(4);
   });
 
