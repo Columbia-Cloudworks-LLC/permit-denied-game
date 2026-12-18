@@ -87,7 +87,7 @@ const output = process.argv[2] || 'docs/visual-verification/mobile-ui';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const errors = [];
-const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 await privacyTestSetup(page);
 page.on('dialog', dialog => dialog.accept());
 page.on('pageerror', error => errors.push(error.message));
@@ -131,7 +131,19 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await deployFirstCounty(page);
+  // The arrival animation intercepts touches even after the HUD becomes visible.
+  const arrival = page.locator('.airlift.arrival');
+  await arrival.locator('button').tap();
+  await arrival.waitFor({ state: 'hidden' });
   await page.locator('.mobile-hud').waitFor({ state: 'visible' });
+  for (const selector of ['.touch-stick', '.stick-guide', '.touch-blade', '#mobile-pause']) {
+    const style = await page.locator(selector).evaluate(el => {
+      const css = getComputedStyle(el);
+      return { selection: css.userSelect || css.webkitUserSelect, gestures: css.touchAction };
+    });
+    assert.equal(style.selection, 'none', selector);
+    if (selector === '.touch-stick' || selector === '.touch-blade') assert.equal(style.gestures, 'none', selector);
+  }
   for (const [width, height] of [[360,640],[640,360],[390,844],[844,390],[430,932],[932,430],[768,1024],[1024,768]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(200);
@@ -159,13 +171,23 @@ try {
     console.log(`${width}x${height}: canvas ${geometry.game.h}px, HUD ${geometry.hud.h}px`);
   }
   await page.setViewportSize({ width:390,height:844 });
-  await page.getByRole('button',{name:'Pause',exact:true}).filter({visible:true}).click();
+  await page.waitForSelector('html.game-playing');
+  assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).overscrollBehaviorY), 'none');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.getByRole('button',{name:'Resume',exact:true}).waitFor();
+  await page.waitForSelector('html.game-playing', { state: 'detached' });
   await page.getByRole('button',{name:'Equipment & Objective',exact:true}).click();
   await page.locator('.equipment-details').waitFor();
   // The page states the run's objective; dozer stats moved to the Home Yard's Heavy Shop.
   assert.match(await page.locator('.equipment-details').innerText(),/Sandbox · demolish freely/);
   await page.getByRole('button',{name:'Back',exact:true}).click();
   await page.locator('[data-nav=settings]').click();
+  for (const [mode, density] of [['saver', 1], ['balanced', 1.5], ['standard', 2]]) {
+    await page.locator('#display-mode').selectOption(mode);
+    const canvas = await page.locator('#game-root canvas').evaluate(el => [el.width, el.clientWidth]);
+    assert.deepEqual(canvas, [390 * density, 390], mode);
+    assert.equal(await page.evaluate(() => localStorage.getItem('pd.display')), mode);
+  }
   await page.locator('.operator-menu').getByRole('button',{name:'Debug',exact:true}).click();
   await page.getByRole('checkbox',{name:'Freeze Simulation',exact:true}).check();
   await page.getByRole('button',{name:'Step One Frame',exact:true}).click();

@@ -25,7 +25,7 @@ import {
 import { heightAt, pickTerrain, terrainNormal } from "../world/elevation";
 import { screenToWorld } from "../world/iso";
 import { cameraFocus } from "./camera";
-import { TouchControls } from '../render/touchControls';
+import type { TouchControls } from '../render/touchControls';
 import { DemolitionJob } from "./job";
 import { advanceSimulation, sweepSubsteps } from "./fixedStep";
 import { Application } from "pixi.js";
@@ -111,6 +111,7 @@ import {
   type SessionRules,
 } from "./session";
 import { bindHudSession } from "./hudBindings";
+import { DISPLAY, Haptics, ScreenAwake } from './device';
 import { startRuntimeTicker } from "./runtime";
 import { bootOpenedSession } from "./sessionBoot";
 import { PlaythroughRun, playthroughDigest } from "./playthroughRun";
@@ -138,12 +139,79 @@ class Game {
   private app!: Application;
   private readonly input = new Input();
   private touch?: TouchControls;
+  private viewport?: ResizeObserver;
+
+  /** Mouse-only desktops need canvas resizing, but can defer the joystick until a touch device connects. */
+  private async bindControls(root: HTMLElement): Promise<void> {
+    this.viewport = new ResizeObserver(() => this.app.resize());
+    this.viewport.observe(root);
+    const coarse = window.matchMedia('(any-pointer: coarse)');
+    const signal = this.deviceEvents.signal;
+    const mount = async () => {
+      const { TouchControls } = await import('../render/touchControls');
+      if (signal.aborted) return;
+      this.touch = new TouchControls(this.hudRoot, {
+        change: state => this.input.setTouch(state),
+        toggleOverview: () => this.toggleOverview(),
+        release: () => this.input.reset(),
+        interact: () => { void this.audio.unlock(); },
+      });
+    };
+    if (coarse.matches || new URLSearchParams(location.search).get('controls') === '1') await mount();
+    else coarse.addEventListener('change', () => { void mount(); }, { signal, once: true });
+  }
 
   private releaseControls(): void {
     this.input.reset();
     this.touch?.reset();
   }
   private readonly audio = new AudioBus();
+  private readonly deviceEvents = new AbortController();
+  private readonly awake = new ScreenAwake();
+  private readonly haptics = new Haptics();
+  private playing = false;
+
+  private syncDevice(active: boolean): void {
+    if (active !== this.playing) {
+      this.playing = active;
+      document.documentElement.classList.toggle('game-playing', active);
+    }
+    this.awake.set(active && this.hud.menu.keepAwake);
+  }
+
+  private readonly interrupt = (): void => {
+    this.syncDevice(false);
+    this.releaseControls();
+    this.abilityQueue.length = 0;
+    this.acc = 0;
+    this.audio.hush();
+    if (this.mode !== 'play') return;
+    if (this.playthrough.replaying) {
+      if (!this.playthrough.status().paused) this.playthrough.togglePause();
+    } else if (!this.renderer.airlift?.active || this.renderer.airlift.arriving) {
+      this.mode = 'pause';
+    }
+  };
+
+  private bindDevice(): void {
+    const signal = this.deviceEvents.signal;
+    const recover = () => { if (!document.hidden) void this.audio.recover(); };
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.interrupt();
+      else recover();
+    }, { signal });
+    window.addEventListener('blur', this.interrupt, { signal });
+    window.addEventListener('focus', recover, { signal });
+    window.addEventListener('pointerup', recover, { signal, capture: true });
+    window.addEventListener('keydown', e => { if (!e.repeat) recover(); }, { signal, capture: true });
+    this.hud.menu.onDisplay = mode => {
+      const { density, fps } = DISPLAY[mode];
+      this.app.ticker.maxFPS = fps;
+      const { width, height } = this.app.screen;
+      this.app.renderer.resize(width, height, Math.min(window.devicePixelRatio || 1, density));
+    };
+    if (this.hud.menu.display !== 'standard') this.hud.menu.onDisplay(this.hud.menu.display);
+  }
   private readonly particles = new ParticlePool();
   private readonly shake = new CameraShake();
   private readonly renderer = new WorldRenderer();
@@ -291,13 +359,7 @@ class Game {
     if (this.rules.testMap) await this.ensureYardPanel();
     this.detachInput = this.input.attach();
     window.addEventListener('pagehide', this.cashOutOnExit);
-    this.touch = new TouchControls(hudRoot, {
-      change: state => this.input.setTouch(state),
-      toggleOverview: () => this.toggleOverview(),
-      release: () => this.input.reset(),
-      interact: () => { void this.audio.unlock(); },
-      resize: () => this.app.resize(),
-    });
+    await this.bindControls(root);
     this.perf.enabled = new URLSearchParams(window.location.search).get("perf") === "1";
     if (this.perf.enabled) this.ensurePerfOverlay();
     const params = new URLSearchParams(window.location.search);
@@ -394,6 +456,7 @@ class Game {
         traffic:this.rules.traffic ?? "default",
       }));
     }
+    this.bindDevice();
     startRuntimeTicker(this.app, (dt) => this.frame(dt));
   }
 
@@ -1144,7 +1207,12 @@ class Game {
   }
 
   private frame(realDt: number): void {
-    if (this.blockedByTerms()) { this.meter?.interrupt(); return; }
+    if (document.hidden) {
+      if (this.mode === 'play') this.interrupt();
+      return;
+    }
+    if (this.blockedByTerms()) { this.syncDevice(false); this.meter?.interrupt(); return; }
+    this.syncDevice(this.mode === 'play' && !this.renderer.debug.freeze && !this.playthrough.holds);
     const flight = this.renderer.airlift;
     if (flight?.playing(this.mode, this.elapsed)) {
       this.touch?.setBlocked(true);
@@ -1165,7 +1233,7 @@ class Game {
       if (this.input.consume('Escape') || this.input.consume('Enter') || this.input.consume(' ')) this.skipShow();
     }
     if (!this.encore || this.encore.done) this.handleFrameKeys();
-    if (this.input.down.size > 0) void this.audio.unlock();
+    if (this.input.pressed.size > 0) void this.audio.unlock();
     this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
     const simCpuMs = this.advance(realDt);
     if (this.town.batchOverview && simCpuMs > 0) this.checkCollapseView();
@@ -1733,6 +1801,7 @@ class Game {
       const dir = worldToScreen(e.dirX ?? 0, e.dirY ?? 0);
       this.shake.punch(e.mag, dir.x, dir.y, e.heft);
       this.audio.impact(e.mag);
+      if (e.mag >= 1.2 && this.hud.menu.haptics && !this.playthrough.replaying) this.haptics.pulse('impact');
     },
     "rubble-hit": (e) => {
       if (this.elapsed >= this.lastRubbleSound && this.elapsed - this.lastRubbleSound < .09) return;
@@ -1746,7 +1815,11 @@ class Game {
       this.audio.trackSlam(e.mag);
     },
     // The blade landing is a small downward thud on the camera.
-    "blade-drop": (e) => { this.shake.punch(e.mag, 0, 1, 1.45); this.audio.bladeThud(e.mag); },
+    "blade-drop": (e) => {
+      this.shake.punch(e.mag, 0, 1, 1.45);
+      this.audio.bladeThud(e.mag);
+      if (this.hud.menu.haptics && !this.playthrough.replaying) this.haptics.pulse('blade');
+    },
     "track-bind": (e) => this.trackBindSound(e),
     breach: (e) => { this.shake.punch(e.mag); this.audio.impact(e.mag); this.audio.breakMat(e.mag,e.material); },
     collapse: (e) => { this.shake.punch(e.mag * 1.4); this.audio.collapse(e.mag); },
@@ -2327,8 +2400,11 @@ private authorityHud(): HudState["authority"] {
   }
 
   destroy(): void {
+    this.deviceEvents.abort();
+    this.syncDevice(false);
     this.meter?.destroy();
     this.homeYard?.destroy();
+    this.viewport?.disconnect();
     this.touch?.destroy();
     this.renderer.airlift?.discard();
     window.removeEventListener('pagehide', this.cashOutOnExit);

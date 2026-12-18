@@ -152,6 +152,7 @@
 .exit-slip section div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 #hud-root .exit-slip button:focus-visible { outline-color: #791f13; }
 .desk-settings { display: grid; gap: 12px; }
+#hud-root .desk-settings label select { min-width: 0; padding-inline: 6px; font-size: 16px; }
 .desk-settings label { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; font: bold 15px Arial,sans-serif; }
 #hud-root .desk-settings [data-menu-action="mute"] { display: flex; align-items: center; gap: 10px; }
 .desk-settings [aria-pressed]::after { content: 'OFF'; margin-left: auto; }

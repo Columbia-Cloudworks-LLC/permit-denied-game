@@ -5,7 +5,6 @@ interface TouchCallbacks {
   change: (state: TouchState) => void;
   release: () => void;
   interact: () => void;
-  resize: () => void;
   toggleOverview: () => void;
 }
 
@@ -25,7 +24,6 @@ export class TouchControls {
   private coarse = window.matchMedia('(any-pointer: coarse)');
   private forced = new URLSearchParams(location.search).get('controls') === '1';
   private lastLayout = '';
-  private observer: ResizeObserver;
 
   constructor(hud: HTMLElement, private callbacks: TouchCallbacks) {
     this.root.id = 'touch-controls';
@@ -85,8 +83,6 @@ export class TouchControls {
     hud.addEventListener('toggle', e => {
       if (e.target instanceof HTMLDetailsElement && e.target.open) this.reset();
     }, { capture: true, signal });
-    this.observer = new ResizeObserver(() => callbacks.resize());
-    this.observer.observe(document.querySelector('#game-root')!);
     this.layout();
   }
 
@@ -151,7 +147,6 @@ export class TouchControls {
   destroy(): void {
     this.reset();
     this.abort.abort();
-    this.observer.disconnect();
     this.root.remove();
     document.documentElement.classList.remove('touch-ui', 'touch-portrait');
   }

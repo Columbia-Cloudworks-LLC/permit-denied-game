@@ -854,6 +854,26 @@ it('keeps traffic demand in Sandbox across county changes and out of Time Challe
   expect(actions.start.mock.calls.at(-1)![0].traffic).toBeUndefined();
 });
 
+it('offers supported device settings and remembers opt-in vibration and wake lock choices', () => {
+  vi.stubGlobal('navigator', { vibrate: vi.fn(), wakeLock: { request: vi.fn() } });
+  menu.show('pause', running);
+  button('[data-nav=settings]').click();
+  expect(menu.haptics).toBe(false);
+  expect(menu.keepAwake).toBe(true);
+  select('haptics', 'on');
+  select('keep-awake', 'off');
+  select('display-mode', 'saver');
+  menu.show(null);
+  menu = new OperatorMenu(parent, actions);
+  expect(menu.haptics).toBe(true);
+  expect(menu.keepAwake).toBe(false);
+  expect(menu.display).toBe('saver');
+  vi.stubGlobal('navigator', {});
+  menu.show('pause', running);
+  button('[data-nav=settings]').click();
+  expect(menu.root.querySelector('#haptics, #keep-awake')).toBeNull();
+});
+
 it('remembers new-trip defaults and keeps the sandbox override out of challenge', () => {
   menu.show('title');
   button('[data-nav=settings]').click();

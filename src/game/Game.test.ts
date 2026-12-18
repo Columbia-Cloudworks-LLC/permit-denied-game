@@ -110,6 +110,35 @@ describe('sandbox play', () => {
     expect(document.querySelector('#game-root canvas')).not.toBeNull();
   });
 
+  it('pauses on interruption, clears held inputs and waits for explicit resume', () => {
+    key('w');
+    const before = game.snapshot();
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+    frames(4);
+    expect(internal.mode).toBe('pause');
+    expect(game.snapshot().elapsed).toBe(before.elapsed);
+    expect(document.documentElement.classList.contains('game-playing')).toBe(false);
+    key('Escape');
+    frames(5);
+    expect(internal.mode).toBe('play');
+    expect(game.snapshot().dozer.x).toBe(before.dozer.x);
+    expect(document.documentElement.classList.contains('game-playing')).toBe(true);
+  });
+
+  it('pauses when the document is hidden without a blur event', () => {
+    const visibility = vi.spyOn(document, 'hidden', 'get');
+    try {
+      visibility.mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(internal.mode).toBe('pause');
+      visibility.mockReturnValue(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      frames(2);
+      expect(internal.mode).toBe('pause');
+    } finally { visibility.mockRestore(); }
+  });
+
   it('pauses on Escape, holds the simulation, and resumes', () => {
     key('Escape');
     frames(1);
