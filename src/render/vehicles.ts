@@ -13,7 +13,7 @@ const CAR_BODY = [0x3d5c8a, 0x7a3a32, 0xc4bba4, 0x3a5a38] as const;
 const CAR_DARK = [0x243850, 0x4a221c, 0x8a8270, 0x243824] as const;
 const CAR_TOP = [0x4a74a4, 0x9a4a42, 0xd8d0b8, 0x4a7848] as const;
 
-export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
+export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 1): void {
   const flight = d.fall ? flightPainter(d) : undefined;
   const box = flight?.box ?? drawOrientedIsoBox;
   const h = d.heading;
@@ -117,16 +117,16 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false): void {
     for (let i = -2; i <= 2; i++) {
       const t = i / 2;
       const yaw = h + t * 0.38;
-      const p = headingOffset(d.x, d.y, h, reach + Math.abs(t) * 0.14, t * DOZER.bladeHalf * 0.9);
-      box(g, p.x, p.y, yaw, 0.2, DOZER.bladeHalf * 0.46, zAt(p, bladeZ), 0.58, steel, 0x414b5b, mixHex(0x788791, steel, .74), 1);
+      const p = headingOffset(d.x, d.y, h, reach + Math.abs(t) * 0.14, t * DOZER.bladeHalf * bladeWidth * 0.9);
+      box(g, p.x, p.y, yaw, 0.2, DOZER.bladeHalf * bladeWidth * 0.46, zAt(p, bladeZ), 0.58, steel, 0x414b5b, mixHex(0x788791, steel, .74), 1);
     }
     const lip = headingOffset(d.x, d.y, h, reach + 0.06, 0);
-    box(g, lip.x, lip.y, h, 0.08, DOZER.bladeHalf * 1.72, zAt(lip, bladeZ + 0.5), 0.1, mixHex(0xcbd6de, sun.highlight, flash), 0x525960, steel, 1);
+    box(g, lip.x, lip.y, h, 0.08, DOZER.bladeHalf * bladeWidth * 1.72, zAt(lip, bladeZ + 0.5), 0.1, mixHex(0xcbd6de, sun.highlight, flash), 0x525960, steel, 1);
     if (look?.blade) {
       // Shaped-charge pucks along the blade top: cold while charging, hot orange when ready.
       const color = look.blade === 'armed' ? (look.flicker ? 0xfff2a0 : 0xff9a30) : look.blade === 'ready' ? 0xff7a1e : 0x5a4636;
       for (let i = -2; i <= 2; i++) {
-        const puck = headingOffset(d.x, d.y, h, reach + 0.02, i * DOZER.bladeHalf * 0.36);
+        const puck = headingOffset(d.x, d.y, h, reach + 0.02, i * DOZER.bladeHalf * bladeWidth * 0.36);
         box(g, puck.x, puck.y, h, 0.14, 0.16, zAt(puck, bladeZ + 0.6), 0.09, color, 0x2a1a10, color, 1);
       }
     }

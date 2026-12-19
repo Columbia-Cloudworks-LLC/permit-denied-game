@@ -769,6 +769,7 @@ class Game {
     await this.overworld!.prepareCountyArt(region.id, county.destinationId);
     this.settleOpenRun("bailout");
     this.contract = deploy.kind === 'challenge' && county.destinationId === 'gn-4250542' ? 'finale' : 'standard';
+    if (deploy.daylight) this.renderer.preset = deploy.daylight;
     this.rules = gameSetupRules(deploy.kind, "d10", this.rules.seed, county.level.id);
     Object.assign(this.rules, {
       seed: county.seed, season: deploy.season, seasonSelection: deploy.season, seasonExplicit: true,
@@ -779,6 +780,7 @@ class Game {
     this.campaign = null;
     if (deploy.kind === "challenge") {
       const run = startCampaign(county.seed);
+      run.briefing = !!deploy.chooseContract;
       run.levelIndex = county.level.index - 1;
       run.season = deploy.season;
       run.biomeId = this.rules.biomeId!;
@@ -1120,8 +1122,8 @@ class Game {
       },
       sound: (kind) => {
         if (kind === "click") void this.audio.unlock().then(() => this.audio.switchClick());
-        else if (kind === "cash") this.audio.cash();
-        else this.audio.collapse(0.5);
+        else if (kind === "rumble") this.audio.collapse(0.5);
+        else void this.audio.unlock().then(() => this.audio.install(kind));
       },
       invalidate: () => this.renderer.invalidate(),
     };
@@ -1173,6 +1175,7 @@ class Game {
         : this.rules.level
           ? { mode: this.rules.kind, level: this.rules.level, seed: String(this.rules.seed) }
           : { mode: this.rules.kind, district: this.rules.district, seed: String(this.rules.seed) });
+    if (this.renderer.preset !== 'default') params.set('daylight', this.renderer.preset);
     if (this.rules.terrainStudy && this.rules.kind === "sandbox") params.set("terrain", this.rules.terrainStudy);
     if (this.rules.topology) params.set('topology', this.rules.topology);
     // A test map keeps its climate preset across a reload.

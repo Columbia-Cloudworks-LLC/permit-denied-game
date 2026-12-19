@@ -1,3 +1,5 @@
+import { exposePrint } from './postcardWeather';
+import { countyClimate } from '../world/regionClimate';
 import { openRecordTab } from './recordPage';
 import { toggleFavorite } from '../game/journal';
 import { StopLayer } from './stopLayer';
@@ -31,8 +33,6 @@ export interface AtlasState {
   progress: CountyProgress;
   kind: SessionKind;
   season: SeasonId;
-  /** A paused run's maps keep the run's season. */
-  seasonLocked: boolean;
   effects: WeatherDetail;
   regionId?: string;
   view: CountyViewState;
@@ -71,10 +71,28 @@ export class AtlasView {
         close.textContent = 'Close ×';
         const caption = card.querySelector('h3')!.textContent + ' · ' + card.querySelector('figcaption')!.textContent;
         viewer.setAttribute('aria-label', caption);
-        viewer.append(card.querySelector('img')!.cloneNode(), close, caption);
+        const print = card.querySelector('.see-print')!;
+        const live = print.querySelector('canvas');
+        const full = card.querySelector('img')!.cloneNode() as HTMLImageElement;
+        if (!live) {
+          const ready = new MutationObserver(() => {
+            const canvas = print.querySelector('canvas');
+            if (canvas && viewer.open) {
+              full.replaceWith(canvas);
+              ready.disconnect();
+            }
+          });
+          ready.observe(print,{ childList:true });
+          viewer.addEventListener('close', () => ready.disconnect(), {once:true});
+        }
+        viewer.append(live ?? full, close, caption);
         viewer.onclick = () => viewer.close();
         viewer.onkeydown = event => event.stopPropagation();
-        viewer.onclose = () => viewer.remove();
+        viewer.onclose = () => {
+          const canvas = viewer.querySelector('canvas');
+          if (canvas && print.isConnected) print.append(canvas);
+          viewer.remove();
+        };
         document.body.append(viewer);
         viewer.showModal();
         return;
@@ -146,7 +164,7 @@ export class AtlasView {
   private renderMacro(s: AtlasState, open = false): void {
     const kept = this.macroZoom?.view ?? this.returnView(s)?.macro;
     this.macroZoom?.destroy();
-    this.body.innerHTML = `<div class="atlas">${atlasMacroHtml(s.atlas, REGIONS, s.progress, { season: s.season, locked: s.seasonLocked }, regionById(s.regionId))}</div>`;
+    this.body.innerHTML = `<div class="atlas">${atlasMacroHtml(s.atlas, REGIONS, s.progress, regionById(s.regionId))}</div>`;
     const viewport = this.body.querySelector<HTMLElement>('[data-pan-zoom="macro"]')!;
     const [x, y, w, h] = s.atlas.viewBox;
     this.installInk(viewport, s.atlas);
@@ -329,11 +347,6 @@ export class AtlasView {
     return true;
   }
 
-  /** Press the season key that is in force. */
-  setSeason(s: AtlasState): void {
-    for (const key of this.body.querySelectorAll<HTMLElement>('.atlas-macro [data-pick="season"]')) key.setAttribute('aria-pressed', String(key.dataset.value === s.season));
-  }
-
   /** Redraw the open sheet for the other mode, keeping its zoom, and put focus back on the mode switch. */
   setMode(s: AtlasState): void {
     const kept = this.sheetZoom?.view;
@@ -427,11 +440,14 @@ export class AtlasView {
 
   /** Set the selects from state; markup `selected` alone is not honored by every DOM. */
   private syncSelects(s: AtlasState): void {
+    const image = this.body.querySelector<HTMLImageElement>('.county-card .see-print img');
+    if (image && s.regionId && s.view.selected) exposePrint(image, {
+      climate: countyClimate(s.regionId, s.view.selected), season: s.season,
+      condition: s.view.weather(s.view.selected), light: s.view.light ?? 'midday', detail: s.effects,
+    });
     const weather = this.body.querySelector<HTMLSelectElement>('#county-weather');
     if (weather && s.view.selected) weather.value = s.view.weather(s.view.selected);
     const traffic = this.body.querySelector<HTMLSelectElement>('#county-traffic');
     if (traffic) traffic.value = s.view.traffic ?? 'normal';
-    const effects = this.body.querySelector<HTMLSelectElement>('#county-effects');
-    if (effects) effects.value = s.effects;
   }
 }

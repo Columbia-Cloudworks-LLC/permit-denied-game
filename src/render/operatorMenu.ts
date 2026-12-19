@@ -1,3 +1,4 @@
+import { TRIP_LIGHT, tripLight } from './tripLight';
 import { lastStop } from '../game/lastStop';
 import './dispatchDesk.css';
 import { clockValue } from './instrumentValues';
@@ -99,6 +100,7 @@ export class OperatorMenu {
   private mode: 'title' | 'pause' | null = null;
   private page: Page = 'home';
   private session: SessionKind = 'sandbox';
+  private light = tripLight(new URLSearchParams(location.search).get('daylight') ?? preference('daylight'));
   private season: SeasonId = 'summer';
   private traffic = preferredTraffic();
   display = displayMode(preference('display'));
@@ -226,6 +228,23 @@ export class OperatorMenu {
     'world-map': () => this.openRunMap('overworld'),
     'state-map': () => this.openRunMap('region'),
     'open-region': () => this.openRegion(),
+    'clear-stop': () => {
+      const target = this.body.querySelector<HTMLElement>('.stop-target[aria-pressed=true]');
+      this.lastPick = undefined;
+      this.countyIndex = undefined;
+      this.destinationId = undefined;
+      this.atlasView?.selectCounty(this.atlasState());
+      target?.focus();
+    },
+    'special-contract': () => this.deploy(true),
+    'shuffle-trip': () => {
+      if (!this.regionId || !this.countyIndex) return;
+      const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
+      this.season = pick(SEASONS);
+      this.light = tripLight(pick(Object.keys(TRIP_LIGHT)));
+      this.weatherOverrides.set(this.world.countyId(this.regionId, this.countyIndex), pick(this.legalWeather(this.countyIndex)));
+      this.refreshSheet('[data-menu-action=shuffle-trip]');
+    },
     'cycle-weather': () => this.cycleWeather(),
     deploy: () => this.deploy(),
     'home-yard': () => this.home ? this.actions.resume() : this.checkOut('Return to Home Yard?', 'Leave', () => this.actions.homeYard?.()),
@@ -307,6 +326,8 @@ export class OperatorMenu {
       if (request !== this.mapRequest || !this.mode || this.page !== 'home') return;
       this.mapSeed = (this.actions.mapSeed?.() ?? Math.floor(Math.random() * 0x100000000)) >>> 0;
       this.weatherOverrides.clear();
+      const last = preference('season');
+      if (!finished && last && (SEASONS as readonly string[]).includes(last)) this.season = last as SeasonId;
       this.resetMapView();
       this.regionId = undefined;
       this.countyIndex = undefined;
@@ -400,13 +421,15 @@ export class OperatorMenu {
   private countyWeather(index: number): WeatherConditionId {
     const regionId = this.regionId ?? '';
     const picked = this.weatherOverrides.get(this.world.countyId(regionId, index));
-    if (picked && (this.isRunningCounty(index) || this.legalWeather(index).includes(picked))) return picked;
+    if (picked && ((this.isRunningCounty(index) && this.runningSetup?.season === this.season) || this.legalWeather(index).includes(picked))) return picked;
+    const prior = preference('sky.' + regionId + '.' + index);
+    if (!picked && prior && isWeatherCondition(prior) && this.legalWeather(index).includes(prior)) return prior;
     return this.world.countyWeather(this.mapSeed, this.season, regionId, index);
   }
 
   private countyView(): CountyViewState {
     const current = this.runCountyHere();
-    return { kind: this.session, traffic: this.traffic, season: this.season, selected: this.countyIndex, destinationId: this.destinationId, current, weather: index => this.countyWeather(index) };
+    return { light: this.light, kind: this.session, traffic: this.traffic, season: this.season, selected: this.countyIndex, destinationId: this.destinationId, current, weather: index => this.countyWeather(index) };
   }
 
   /** Keep the paused atlas mounted so cancel restores the same view, selection and focus. */
@@ -437,15 +460,21 @@ export class OperatorMenu {
     if (focus instanceof HTMLElement || focus instanceof SVGElement) focus.focus();
   }
 
-  private deploy(): void {
+  private deploy(chooseContract = false): void {
     if (!this.regionId || !this.countyIndex || !this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) return;
     const deployment: CountyDeployment = {
+      daylight: this.light, ...(chooseContract ? { chooseContract } : {}),
       kind: this.session, season: this.season, regionId: this.regionId, countyIndex: this.countyIndex, destinationId: this.destinationId,
       ...(this.session === 'sandbox' && this.traffic !== 'normal' ? { traffic: this.traffic } : {}),
       weather: this.countyWeather(this.countyIndex), effects: this.effects, mapSeed: this.mapSeed,
     };
     // The maps slide away and a loading card holds the screen until the level takes over.
-    const start = () => this.actions.start(deployment);
+    const start = () => {
+      remember('season', deployment.season);
+      remember('daylight', this.light);
+      remember('sky.' + deployment.regionId + '.' + deployment.countyIndex, deployment.weather);
+      this.actions.start(deployment);
+    };
     this.checkOut('Start a new run?', 'Start', () => {
       if (this.atlasView) this.atlasView.depart(this.atlasState(), deployment.weather, start);
       else start();
@@ -461,9 +490,15 @@ export class OperatorMenu {
   private readonly setupFields: Record<string, (value: string) => void> = {
     /** The season keys on the world atlas. Weather labels follow the season, so the open sheet refreshes too. */
     season: value => {
-      if (this.runMap || !(SEASONS as readonly string[]).includes(value)) return;
+      if (!(SEASONS as readonly string[]).includes(value)) return;
       this.season = value as SeasonId;
-      this.atlasView?.setSeason(this.atlasState());
+      remember('season', value);
+      this.refreshSheet('[data-pick=season][aria-pressed=true]');
+    },
+    'trip-light': value => {
+      this.light = tripLight(value);
+      remember('daylight', this.light);
+      this.refreshSheet('[data-pick=trip-light][aria-pressed=true]');
     },
     /** Time Challenge or Sandbox, on the state sheet: locks, objectives and the Go button follow. */
     mode: value => {
@@ -505,7 +540,6 @@ export class OperatorMenu {
       this.skipStamp = value === 'skip';
       remember('skipStamp', String(this.skipStamp));
     },
-    'county-effects': value => { if (isWeatherDetail(value)) this.effects = value; },
   };
 
   private onKey(e: KeyboardEvent): void {
@@ -609,7 +643,7 @@ export class OperatorMenu {
 
   private atlasState(): AtlasState {
     return {
-      atlas: this.atlas!, progress: this.progress!, kind: this.session, season: this.season, seasonLocked: this.runMap,
+      atlas: this.atlas!, progress: this.progress!, kind: this.session, season: this.season,
       effects: this.effects, regionId: this.regionId, view: this.countyView(),
       run: { current: this.isRunningCounty(this.countyIndex), replacing: this.mode === 'pause' && !this.home },
     };
@@ -705,13 +739,11 @@ export class OperatorMenu {
         ${typeof navigator.vibrate === 'function' ? `<label>Blade and impact vibration<select id="haptics"><option value="off">Off</option><option value="on" ${this.haptics ? 'selected' : ''}>On</option></select></label>` : ''}
         <label>Title animation<select id="skip-stamp"><option value="show">Play once</option><option value="skip">Skip</option></select></label>
         <label>Weather effects for new trips<select id="default-effects"><option value="on">Full</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
-        <label>Sandbox traffic<select id="county-traffic">${Object.entries(TRAFFIC).map(([key, [name]]) => `<option value="${key}">${name}</option>`).join('')}</select></label>
         ${this.mode === 'title' ? '<button data-nav="reset">Clear progress…</button>' : `<button class="desk-debug" data-menu-action="debug">${MENU_ICONS.wrench}${L.debug}</button>`}
       </div>`;
       this.body.querySelector<HTMLSelectElement>('#default-effects')!.value = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
       this.body.querySelector<HTMLSelectElement>('#display-mode')!.value = this.display;
       this.body.querySelector<HTMLSelectElement>('#skip-stamp')!.value = this.skipStamp ? 'skip' : 'show';
-      this.body.querySelector<HTMLSelectElement>('#county-traffic')!.value = this.traffic;
     },
     reset: () => { this.body.innerHTML = RESET_HTML; },
     equipment: () => { this.body.innerHTML = '<div class="equipment-details"></div><h2>Permit Application</h2><p class="fine-print">Resubmitting spends cash on a county processing fee.</p><div class="menu-permit-host"></div>'; },

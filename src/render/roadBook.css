@@ -252,3 +252,53 @@
  #hud-root .atlas-sheet .atlas-mode button { width:44px; padding:5px; justify-content:center }
  .atlas-sheet .atlas-sheet-body { padding-left:54px }
 }
+
+/* The destination owns all departure controls. */
+#hud-root .atlas-sheet .trip-controls { display:grid; gap:7px; margin:9px 0; color:#222d28; font:bold 14px/1.25 Arial,sans-serif }
+#hud-root .trip-controls :is(.atlas-seasons,.trip-times,.trip-sky) {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; margin:0; padding:0; border:0; background:none; position:static;
+}
+#hud-root .trip-controls .atlas-legend { display:none }
+#hud-root .trip-controls :is(button,select) {
+  width:100%; min-width:0; min-height:36px; height:auto; border:1px solid #a9997d; border-radius:4px;
+  background:#fff8e7; color:#2d3831; padding:5px 1px; font:700 14px/1.2 Arial,sans-serif;
+  display:flex; align-items:center; justify-content:center; flex-direction:column; gap:3px; text-transform:none; letter-spacing:0;
+}
+#hud-root .trip-controls button:hover { background:#ffdf95 }
+#hud-root .trip-controls button[aria-pressed=true] { background:#253831; color:#ffda78; border-color:#13201a; box-shadow:inset 0 -3px #efb947 }
+#hud-root .trip-controls .trip-sky { grid-template-columns:1fr 36px 72px }
+#hud-root .trip-controls .trip-sky label { display:flex; align-items:center; gap:5px; min-width:0 }
+#hud-root .trip-controls svg { width:21px; height:21px; flex:none }
+#hud-root .trip-controls select { appearance:auto; padding-inline:5px; display:block; color-scheme:light }
+#hud-root .trip-controls .special-job { border:0; background:transparent; text-decoration:underline; min-height:26px }
+#hud-root .trip-controls .traffic-choice { margin:0; display:grid; grid-template-columns:auto 1fr; gap:6px; align-items:center }
+.trip-controls .traffic-choice .fine-print { grid-column:1/-1; margin:0 }
+.trip-risk { color:#823522; text-align:center }
+.road-print .weather-print { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }
+.print-viewer .weather-print { display:block; width:100%; margin-bottom:6px; cursor:zoom-out }
+#hud-root .trip-controls #county-traffic { min-height:42px }
+@media(min-width:901px) and (min-height:551px) {
+  #hud-root .atlas-sheet .county-card-host { width:clamp(330px,29vw,420px); top:10px; max-height:calc(100% - 20px) }
+  .atlas-sheet .atlas-sheet-body:has(.county-card) { padding-right:clamp(350px,31vw,440px) }
+  #hud-root .atlas-sheet .road-print { height:clamp(72px,calc(100dvh - 620px),195px); width:100%; aspect-ratio:auto }
+  #hud-root .atlas-sheet .county-card h3 { margin:6px 0 }
+  #hud-root .atlas-sheet .job-target { margin:6px 0; font-size:16px }
+}
+@media(max-width:900px),(max-height:550px) {
+  #hud-root .atlas-sheet .county-card-host:has(.trip-controls) { max-height:calc(100% - 120px); width:min(355px,95%) }
+  #hud-root .trip-controls button { font-size:12px }
+}
+
+#hud-root .county-card .clear-stop {
+  position:absolute; right:8px; top:8px; z-index:3; width:34px; min-height:34px;
+  padding:0; font:bold 23px/1 Arial,sans-serif; border:1px solid #6f5742;
+  color:#402f23; background:#fff6dc; border-radius:50%; box-shadow:0 2px 5px #24190044;
+}
+#hud-root .county-card .clear-stop:hover { background:#ffcf62 }
+#hud-root .county-card .keep-place { right:auto; left:6px }
+#hud-root .trip-controls { clear:both }
+@media(max-width:900px),(max-height:550px) {
+  #hud-root .atlas-sheet .trip-controls { padding-top:5px }
+  #hud-root .atlas-sheet .road-print { max-height:92px }
+  #hud-root .county-card .clear-stop { top:4px; right:4px }
+}

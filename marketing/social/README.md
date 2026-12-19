@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Destination weather | [Forecast](operator/forecast.mp4) | [Rain, morning fog and a night blizzard](operator/forecast-gameplay.mp4) |
 | Demolition | [Brick by brick](demolition/colonial.mp4) | [Two-story Colonial breach](demolition/colonial-gameplay.mp4) |
 | Downtown | [Downtown V3](downtown/downtown-v3.mp4) | [15-second cut with impacts only](downtown/downtown-v3-gameplay.mp4) |
 | Community | [Around town](community/around-town.mp4) | [Library and grocery store in Jonesboro](community/around-town-gameplay.mp4) |

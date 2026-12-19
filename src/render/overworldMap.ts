@@ -1,3 +1,4 @@
+import { TRIP_LIGHT, type TripLight } from './tripLight';
 import { porvenirStage } from '../game/porvenirProgress';
 import { recordTab } from './recordPage';
 import { journal } from '../game/journal';
@@ -23,7 +24,6 @@ import { weatherBadge, type WeatherBadge } from './weatherBadge';
 import {
   seasonLabel,
   SEASONS,
-  WEATHER_DETAILS,
   type SeasonId,
   type WeatherConditionId,
   type WeatherDetail,
@@ -40,6 +40,7 @@ export function escapeHtml(text: string): string {
 }
 
 export interface CountyViewState {
+  light?: TripLight;
   traffic?: Density;
   kind: SessionKind;
   season: SeasonId;
@@ -62,12 +63,6 @@ const STATUS_TEXT = { cleared: 'Cleared', locked: 'Locked', open: 'Not cleared' 
 
 function n(value: number): string {
   return String(Math.round(value * 100) / 100);
-}
-
-/** The map's season, and whether this visit may change it (a paused run's maps may not). */
-export interface MapSeason {
-  season: SeasonId;
-  locked: boolean;
 }
 
 /** Line glyphs for the atlas chrome, so the bars and cards read at a glance instead of in sentences. */
@@ -124,11 +119,10 @@ const MODE_HINTS: Record<SessionKind, string> = {
   sandbox: 'No clock, no breakdowns, every county open. Just for fun: nothing is marked off the map.',
 };
 
-/** The season keys printed in the atlas's ocean: four round buttons in the title box. */
-function seasonPickerHtml({ season, locked }: MapSeason): string {
-  const buttons = SEASONS.map(id => `<button type="button" data-pick="season" data-value="${id}" aria-pressed="${id === season}" aria-label="${seasonLabel(id)}" title="${seasonLabel(id)}"${locked && id !== season ? ' disabled' : ''}>${ICO[id]}</button>`).join('');
-  const note = locked ? 'The season is set by the county you are playing.' : 'The season applies to every county you play from this map.';
-  return `<div class="atlas-seasons" role="group" aria-label="Season"><span class="atlas-legend" aria-hidden="true">Season</span>${buttons}${sr(note)}</div>`;
+/** Season choices for a selected destination. */
+function seasonPickerHtml(season: SeasonId, snowy: boolean): string {
+  const buttons = SEASONS.map(id => `<button type="button" data-pick="season" data-value="${id}" aria-pressed="${id === season}" aria-label="${seasonLabel(id)}" title="${seasonLabel(id)}">${seasonIco(id, snowy)}<span>${seasonLabel(id)}</span></button>`).join('');
+  return `<div class="atlas-seasons" role="group" aria-label="Season"><span class="atlas-legend" aria-hidden="true">Season</span>${buttons}</div>`;
 }
 
 /** Time Challenge or Sandbox, chosen per state sheet in its empty margin. */
@@ -384,10 +378,10 @@ export function macroBarHtml(region: RegionDef | undefined, progress: CountyProg
   return `${atlasNav()}<div class="atlas-bar-center">${center}</div>${go}`;
 }
 
-export function atlasMacroHtml(atlas: AtlasData, regions: readonly RegionDef[], progress: CountyProgress, season: MapSeason, selected?: RegionDef): string {
+export function atlasMacroHtml(atlas: AtlasData, regions: readonly RegionDef[], progress: CountyProgress, selected?: RegionDef): string {
   const fallback = atlas.schematic ? '<p class="atlas-note">Road atlas unavailable offline: showing the schematic map.</p>' : '';
   return `<div class="atlas-macro${atlas.schematic ? ' schematic' : ''}">
-<div class="atlas-paper"><div class="atlas-cartouche"><p class="atlas-title">North America</p><p class="atlas-subtitle">The Great American Road Atlas · No. 01</p>${seasonPickerHtml(season)}<p class="atlas-front-key"><span class="atlas-legend">Route key</span>${FRONT_STATES.map(frontChip).join('')}</p>${fallback}</div>
+<div class="atlas-paper"><div class="atlas-cartouche"><p class="atlas-title">North America</p><p class="atlas-subtitle">The Great American Road Atlas · No. 01</p><p class="atlas-front-key"><span class="atlas-legend">Route key</span>${FRONT_STATES.map(frontChip).join('')}</p>${fallback}</div>
 <div class="atlas-viewport" data-pan-zoom="macro"><div class="atlas-plate">${atlasMacroSvg(atlas, regions, progress, selected?.id)}</div>${ZOOM_CONTROLS}</div></div>
 <div class="atlas-bar" data-atlas-bar="macro">${macroBarHtml(selected, progress)}</div>
 </div>`;
@@ -458,11 +452,11 @@ export interface CountyCardRun {
   replacing: boolean;
 }
 
-const DETAIL_LABELS: Record<WeatherDetail, string> = { on: 'On', reduced: 'Reduced', off: 'Off' };
+
 
 /** The county dossier pinned over the sheet: status, objective, regional flavor, and run warnings. */
 export function countyCardHtml(region: RegionDef, progress: CountyProgress, view: CountyViewState, run: CountyCardRun = { current: false, replacing: false }): string {
-  // Nothing picked: no card. The bar's Go button already says what to do.
+  // Nothing picked: no card. Conditions appear with the destination.
   if (!view.selected) return '';
   const county = countyAt(region.id, view.selected, view.destinationId)!;
   const place = destinationFor(region.id, county.index, view.destinationId)!;
@@ -495,17 +489,40 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
 <select id="county-traffic" aria-describedby="traffic-hint traffic-start">${Object.entries(TRAFFIC).map(([id, [name]]) =>
     `<option value="${id}"${id === density ? ' selected' : ''}>${name}</option>`).join('')}</select>
 <p class="fine-print"><span id="traffic-hint" aria-live="polite">${TRAFFIC[density][2]}</span> <span id="traffic-start">${run.current ? 'Restart to apply.' : 'Applies on dispatch.'}</span></p></div>` : '';
+  const light = view.light ?? 'midday';
+  const times = Object.entries(TRIP_LIGHT).map(([id, name]) =>
+    `<button type="button" data-pick="trip-light" data-value="${id}" aria-pressed="${light === id}">${name}</button>`).join('');
+  const climate = countyClimate(region.id, county.index);
+  const weather = view.weather(county.index);
+  const sky = weatherBadge(view.season, weather, climate);
+  const options = countyConditions(region.id, county.index, view.season, weather)
+    .map(id => `<option value="${id}"${id === weather ? ' selected' : ''}>${weatherBadge(view.season, id, climate).label}</option>`).join('');
+  const risk = view.kind === 'challenge' ? weatherRisk(view.season, weather, climate) : undefined;
+  const pay = risk && hazardPayLabel(risk);
+  const stakes = risk ? [risk.slip && 'Less grip', risk.track && 'Track strain', risk.heat && 'More heat', pay].filter(Boolean).join(' · ') : '';
+  const controls = status === 'locked' ? '' : `<div class="trip-controls">
+    ${seasonPickerHtml(view.season, climate.allowsSnow)}
+    <div class="trip-times" role="group" aria-label="Time of day">${times}</div>
+    <div class="trip-sky" data-weather="${sky.icon}"><label>${skyIco(sky)}${sr('Weather')}<select id="county-weather">${options}</select></label>
+    <button type="button" data-weather-cycle data-menu-action="cycle-weather" aria-label="Next weather">↻</button>
+    <button type="button" data-menu-action="shuffle-trip" title="Random conditions">Shuffle</button></div>
+    ${stakes ? `<div class="trip-risk" role="status">${stakes}</div>` : ''}
+    ${run.current ? '<div class="trip-risk">Changes apply when you restart.</div>' : ''}
+    ${traffic}
+    ${view.kind === 'challenge' ? '<button type="button" class="special-job" data-menu-action="special-contract">Choose specialty contract ›</button>' : ''}
+    </div>`;
   const photo = postcard(place);
   const favorite = journal().favorites.has(place.id);
-  const print = `<figure class="road-print">
+  const print = `<figure class="road-print" data-light="${light}" data-sky="${sky.icon}" data-season="${view.season}">
     <button type="button" class="see-print" aria-label="Enlarge postcard for ${escapeHtml(place.name)}"><img src="${photo.src}" data-fallback="${photo.fallback}" alt="" decoding="async"></button>
     <figcaption>${photo.version ? place.planId ? 'On location' : 'Generated' : 'Generated · Sample layout'}</figcaption>
     <button type="button" class="keep-place" data-favorite="${place.id}" aria-label="Favorite ${escapeHtml(place.name)}" aria-pressed="${favorite}">${favorite ? '★' : '☆'}</button></figure>`;
   return `<section data-place="${place.id}" class="county-card dossier ${status}${holdout ? ' holdout' : ''}" aria-labelledby="county-card-title">
-${print}<h3 id="county-card-title">${escapeHtml(county.shortName)}</h3>
+<button type="button" class="clear-stop" data-menu-action="clear-stop" aria-label="Close destination">×</button>${print}<h3 id="county-card-title">${escapeHtml(county.shortName)}</h3>
 <p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(place.primary ? county.archetype.label : profileFor(place).label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
 <dl class="credits-list county-facts job-target">${objective}</dl>
-${traffic}
+${controls}
+${lockNote}${runNote}
 ${recordTab(place.id)}
 <details class="dossier-facts"><summary>Field notes</summary>
 <dl class="credits-list county-facts">
@@ -518,7 +535,6 @@ ${fact(ICO.weather, 'Climate', escapeHtml(countyClimate(region.id, county.index)
 ${fact(ICO.eye, 'Watch for', `<ul class="watch-list">${signatures}</ul>`)}
 ${brands ? fact(ICO.shop, 'Establishments', `<ul class="watch-list brand-list">${brands}</ul>`) : ''}
 </dl></details>
-${lockNote}${runNote}
 </section>`;
 }
 
@@ -532,25 +548,15 @@ export function countyConditions(regionId: string, index: number, season: Season
 }
 
 /** Back · selected county badge and weather · Go to county (or Resume it). */
-export function sheetBarHtml(region: RegionDef, progress: CountyProgress, view: CountyViewState, run: CountyCardRun, effects: WeatherDetail = 'on'): string {
+export function sheetBarHtml(region: RegionDef, progress: CountyProgress, view: CountyViewState, run: CountyCardRun, _effects: WeatherDetail = 'on'): string {
   const back = atlasNav(true);
   if (!view.selected) {
-    return `${back}<div class="atlas-bar-center"><p class="atlas-bar-hint sr-only">Select a county. Weather can be changed once one is picked.</p></div><button type="button" class="primary atlas-go" data-menu-action="deploy" disabled>Select a County</button>`;
+    return `${back}<div class="atlas-bar-center"><p class="atlas-bar-hint sr-only">Select a county. Weather can be changed once one is picked.</p></div><span class="pick-stop">Select a destination</span>`;
   }
   const county = countyAt(region.id, view.selected, view.destinationId)!;
   const place = destinationFor(region.id, county.index, view.destinationId)!;
   const status = progress.visited(place.id) ? 'cleared' : progress.isUnlocked(view.kind, region.id, county.index) ? 'open' : 'locked';
-  const weather = view.weather(county.index);
-  const effectOptions = WEATHER_DETAILS.map(id => `<option value="${id}"${id === effects ? ' selected' : ''}>${DETAIL_LABELS[id]}</option>`).join('');
-  // Only skies the county's climate can roll this season: no snow, blizzard or ice in a desert winter.
-  const climate = countyClimate(region.id, county.index);
-  const sky = weatherBadge(view.season, weather, climate);
-  const weatherOptions = countyConditions(region.id, county.index, view.season, weather)
-    .map(id => `<option value="${id}"${id === weather ? ' selected' : ''}>${weatherBadge(view.season, id, climate).label}</option>`).join('');
-  // Weather only has stakes, and pay, in Time Challenge; Sandbox keeps it cosmetic and shows no badge.
-  const pay = view.kind === 'challenge' ? hazardPayLabel(weatherRisk(view.season, weather, climate)) : '';
-  const hazard = pay ? `<span class="hazard-pay" title="Hazard Pay: bonus on this run's settled cash for working in this weather">${pay}</span>` : '';
-  const center = `<ol class="county-badges single">${badgeHtml(county, status)}</ol><div class="atlas-bar-intel"><p class="atlas-bar-title">${escapeHtml(county.shortName)}</p><label class="atlas-weather" title="Weather: ${sky.label}" data-weather="${sky.icon}">${skyIco(sky)}${sr('Weather')}<select id="county-weather">${weatherOptions}</select></label><button type="button" class="weather-cycle" data-weather-cycle data-menu-action="cycle-weather" aria-label="Next weather" title="Next weather">↻</button>${hazard}<label class="atlas-weather" title="Weather effects">${ICO.effects}${sr('Effects')}<select id="county-effects">${effectOptions}</select></label></div>`;
+  const center = `<div class="atlas-bar-intel"><p class="atlas-bar-title">${escapeHtml(county.shortName)}</p></div>`;
   let go: string;
   if (run.current) go = `<button type="button" class="primary atlas-go" data-menu-action="resume">Resume ${escapeHtml(county.shortName)}</button>`;
   else if (status === 'locked') go = '<button type="button" class="primary atlas-go" data-menu-action="deploy" disabled aria-describedby="county-lock-note">Locked: Clear Counties 1–6</button>';
@@ -561,7 +567,7 @@ export function sheetBarHtml(region: RegionDef, progress: CountyProgress, view: 
 export function atlasSheetHtml(atlas: AtlasData, region: RegionDef, regions: readonly RegionDef[], progress: CountyProgress, view: CountyViewState, effects: WeatherDetail, run: CountyCardRun): string {
   const title = `${escapeHtml(region.name)}<span> — Capitol: ${escapeHtml(region.capitol)}</span>`;
   return `<section class="atlas-sheet" role="region" aria-labelledby="atlas-sheet-title" data-region-sheet="${region.id}">
-<div class="atlas-paper"><header class="atlas-sheet-head"><h2 id="atlas-sheet-title">${title}</h2><p class="region-summary" title="Counties cleared">${sr(`${escapeHtml(region.id)} · `)}${progress.clearedCount(region.id)}/7${sr(' counties cleared')}</p>${frontChip(regionFront(region.id, progress))}<p class="map-chips"><span>${seasonIco(view.season, regionCounties(region).some(county => countyClimate(region.id, county.index).allowsSnow))}${seasonLabel(view.season)}</span></p></header>
+<div class="atlas-paper"><header class="atlas-sheet-head"><h2 id="atlas-sheet-title">${title}</h2><p class="region-summary" title="Counties cleared">${sr(`${escapeHtml(region.id)} · `)}${progress.clearedCount(region.id)}/7${sr(' counties cleared')}</p>${frontChip(regionFront(region.id, progress))}</header>
 <div class="atlas-sheet-body"><div class="atlas-viewport" data-pan-zoom="sheet">${sheetSvg(atlas, region, regions, progress, view)}${ZOOM_CONTROLS}</div>
 <div class="county-card-host">${countyCardHtml(region, progress, view, run)}</div>${modePickerHtml(view.kind)}</div></div>
 <div class="atlas-bar" data-atlas-bar="sheet">${sheetBarHtml(region, progress, view, run, effects)}</div>

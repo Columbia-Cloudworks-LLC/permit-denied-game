@@ -73,6 +73,9 @@ for(const touch of [false,true]) {
  }
  await page.close();
 }
-assert.deepEqual(reports.filter(r=>!r.touch).map(r=>r.mode),reports.filter(r=>r.touch).map(r=>r.mode));
+// Compact widths share one layout. The wide desktop deck fits without the touch readouts.
+const shared = reports.filter(r=>r.width<960 && !r.boundary);
+assert.deepEqual(shared.filter(r=>!r.touch).map(r=>r.mode),shared.filter(r=>r.touch).map(r=>r.mode));
+for(const sample of reports.filter(r=>!r.touch && r.width>=960)) assert.equal(sample.mode,'full');
 await writeFile(out+'/measurements.json',JSON.stringify(reports,null,2));console.log('HUD measurements passed',reports.length);
 }finally{await browser.close();server?.kill();}

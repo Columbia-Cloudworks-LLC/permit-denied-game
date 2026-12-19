@@ -1,3 +1,4 @@
+import './cockpit.css';
 import type { RampageHud, RampageState } from './rampageHud';
 import { JOB_NAMES, type JobKind } from '../game/arcade';
 import { version as buildVersion } from '../../package.json';
@@ -116,7 +117,7 @@ export class Hud {
   readonly binder = createDebugBinderState();
   private binderBlocked = false;
   private renderedModal?: boolean;
-  private readonly gauges = { heat: NaN, track: NaN };
+  private readonly gauges = { armor: NaN, engine: NaN, heat: NaN, track: NaN };
   private binderWidth = 0;
   private binderVisible = false;
   private binderWasCollapsed = false;
@@ -216,8 +217,9 @@ export class Hud {
         </section>
       </div>
       <div class="instrument-deck">
-        ${gauge('heat', 'ENGINE HEAT')}
-        ${gauge('track', 'TRACK STRESS')}
+        <div class="health-dials" hidden>${gauge('armor','ARMOR')}${gauge('engine','ENGINE')}</div>
+        ${gauge('heat', 'HEAT')}
+        ${gauge('track', 'TRACKS')}
         <div class="blade-module"><div class="blade" id="hud-blade"></div><p id="hud-advisory" role="status"></p><p id="hud-authority" hidden></p></div>
       </div>
       <div class="overlay" id="hud-overlay" role="dialog" aria-modal="true" aria-labelledby="result-heading"><div class="panel" id="hud-panel" tabindex="-1"></div></div>
@@ -266,6 +268,20 @@ export class Hud {
     this.bindSessionBar();
     this.bindDebugMenu();
     const top = root.querySelector<HTMLElement>('.top')!;
+    root.classList.toggle('debug-link', new URLSearchParams(location.search).get('debug') === '1');
+    const dock = () => {
+      const wide = innerWidth >= 960 && !document.documentElement.classList.contains('touch-ui') && !document.body.classList.contains('touch-ui');
+      root.classList.toggle('cockpit', wide);
+      for (const el of root.querySelectorAll<HTMLElement>('.career-strip, #cash-out, #hud-job, #villa-guide')) {
+        const host = wide ? top : root;
+        if (el.parentElement !== host) host.append(el);
+      }
+      this.layoutInstruments();
+    };
+    new MutationObserver(dock).observe(root, { childList: true });
+    new MutationObserver(dock).observe(document.documentElement, { attributes:true, attributeFilter:['class'] });
+    window.addEventListener('resize', dock);
+    dock();
     new ResizeObserver(() => {
       root.style.setProperty('--top-panel-height', top.offsetHeight + 'px');
       this.layoutInstruments();
@@ -294,6 +310,7 @@ export class Hud {
   private layoutInstruments(): void {
     const top = this.root.querySelector<HTMLElement>('.top')!;
     this.root.dataset.hudMode = 'full';
+    if (this.root.classList.contains('cockpit')) return;
     const visible = ([...top.children] as HTMLElement[]).filter(el => !el.hidden && getComputedStyle(el).display !== 'none');
     const width = visible.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
     if (width + Math.max(0, visible.length - 1) * 12 + 24 > top.clientWidth) {
@@ -543,10 +560,20 @@ export class Hud {
     const blade = s.bladeDown ? COPY.bladeDown : COPY.bladeUp;
     if (this.bladeEl.textContent !== blade) this.bladeEl.textContent = blade;
     this.bladeEl.classList.toggle('engaged', s.bladeDown);
+    const rig = s.survival;
+    this.root.querySelector<HTMLElement>('.health-dials')!.hidden = !rig;
+    if (rig) {
+      this.renderGauge('armor', 100 * rig.armor / rig.maxArmor);
+      this.renderGauge('engine', 100 * rig.engine / rig.maxEngine);
+    }
+    const degraded = rig && rig.engine / rig.maxEngine <= .15 ? 'Engine critical' :
+      rig && rig.armor <= 0 ? 'Armor depleted' : '';
+    this.root.classList.toggle('in-yard', !!s.home);
+    this.root.classList.toggle('free-drive', s.session === 'sandbox' && !s.job);
     this.renderGauge('heat', s.heat);
     this.renderGauge('track', s.track);
     const advisory = hudAdvisory(s);
-    this.setNotice('#hud-advisory', advisory);
+    this.setNotice('#hud-advisory', advisory || degraded);
     this.renderAuthority('#hud-authority', s);
     this.setText('#hud-clock-label', s.rampage ? 'Overtime' : elapsedClock ? 'Elapsed' : 'County Clock');
     const modal = s.overlay !== 'none';
@@ -583,6 +610,7 @@ export class Hud {
       this.cashTarget.textContent = 'EXTRA CASH';
       this.root.querySelector<HTMLElement>('#hud-campaign')!.hidden = false;
       this.levelLine = '';
+      this.root.querySelector<HTMLElement>('#hud-campaign-dollars')!.hidden = false;
       this.setText('#hud-level-name','OVERTIME · '+s.rampage.rate+'× PAY');
       this.setText('#hud-campaign-dollars',s.rampage.remaining+' properties left');
       this.setText('#hud-landmark','Hold C to cash out · Keep '+s.rampage.keep+'% if cooked');
@@ -609,18 +637,20 @@ export class Hud {
       label.dataset.weather = weather?.icon ?? '';
       if (weather) label.insertAdjacentHTML('beforeend', WEATHER_ICONS[weather.icon]);
     }
+    this.root.querySelector<HTMLElement>('#hud-campaign-dollars')!.hidden = !campaign.contract?.objective;
     this.root.querySelector('#hud-campaign-dollars')!.textContent = campaign.contract?.objective ? (campaign.contract.selected === 'finale' ? 'Final approval' : JOB_NAMES[campaign.contract.selected]) : `$${Math.floor(campaign.levelEarned).toLocaleString('en-US')}`;
     this.root.querySelector('#hud-landmark')!.textContent = landmarkText(campaign);
   }
 
-  private renderGauge(id: 'heat' | 'track', value: number): void {
+  private renderGauge(id: 'armor' | 'engine' | 'heat' | 'track', value: number): void {
     if (this.gauges[id] === value) return;
     this.gauges[id] = value;
     const el = this.root.querySelector<HTMLElement>('#gauge-' + id)!;
     const clamped = Math.max(0, Math.min(100, value));
     el.style.setProperty('--needle', (clamped * 2.4 - 120) + 'deg');
-    el.classList.toggle('warning', value > GAUGE_WARNING);
-    el.classList.toggle('critical', value >= GAUGE_CRITICAL);
+    const risk = id === 'engine' || id === 'armor' ? 100 - clamped : clamped;
+    el.classList.toggle('warning', risk > GAUGE_WARNING);
+    el.classList.toggle('critical', risk >= GAUGE_CRITICAL);
     el.setAttribute('aria-valuenow', String(Math.round(clamped)));
     el.querySelector('output')!.textContent = Math.round(clamped) + '%';
   }

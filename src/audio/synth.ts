@@ -48,6 +48,8 @@ export class CueGate {
   }
 }
 
+export type ShopCue = 'wrench' | 'spray' | 'latch' | 'construction';
+
 export class AudioBus {
   private readonly machineGate = new CueGate();
   private ctx: AudioContext | null = null;
@@ -388,6 +390,36 @@ export class AudioBus {
     if (tier >= 8) this.blip(note * 2, .42, .045, 'sine');
   }
 
+  /** Schedule on the audio clock so the last impact lands with the turntable. */
+  install(kind: ShopCue): void {
+    if (this.muted || this.ctx?.state !== 'running') return;
+    if (kind === 'spray') {
+      for (const t of [0, .24]) {
+        this.noiseBurst(.32, .13, 7400, t);
+        this.blip(1240, .032, .035, 'triangle', t);
+      }
+    } else if (kind === 'wrench') {
+      this.noiseBurst(.39, .12, 2700);
+      for (const t of [.07, .115, .16, .21, .27, .34]) {
+        this.noiseBurst(.044, .16, 3900, t);
+        this.blip(188 - t * 165, .055, .13, 'triangle', t);
+      }
+    } else if (kind === 'construction') {
+      for (const t of [0, .21, .42]) {
+        this.noiseBurst(.14, .26, 950, t);
+        this.blip(83, .19, .22, 'sine', t);
+      }
+    } else {
+      this.noiseBurst(.095, .14, 3100);
+      this.blip(410, .075, .09, 'triangle');
+    }
+    const end = kind === 'latch' ? .14 : kind === 'construction' ? .58 : .46;
+    this.noiseBurst(.086, .2, 1150, end);
+    this.blip(104, .16, .18, 'sine', end);
+    this.blip(785, .22, .075, 'triangle', end);
+    this.blip(1175, .22, .045, 'sine', end + .052);
+  }
+
   cash(): void {
     this.blip(660, 0.08, 0.09, "square");
     this.blip(880, 0.1, 0.07, "square");
@@ -435,7 +467,7 @@ export class AudioBus {
     osc.stop(start + dur + .02);
   }
 
-  noiseBurst(dur: number, gain: number, freq: number): void {
+  noiseBurst(dur: number, gain: number, freq: number, delay = 0): void {
     if (!this.ctx || !this.master || !this.noiseBuf) return;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
@@ -443,13 +475,14 @@ export class AudioBus {
     filter.type = "lowpass";
     filter.frequency.value = freq;
     const g = this.ctx.createGain();
-    g.gain.value = gain;
-    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+    const start = this.ctx.currentTime + delay;
+    g.gain.setValueAtTime(gain, start);
+    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
     src.connect(filter);
     filter.connect(g);
     g.connect(this.master);
-    src.start();
-    src.stop(this.ctx.currentTime + dur + 0.02);
+    src.start(start);
+    src.stop(start + dur + 0.02);
   }
 
   private makeNoise(ctx: AudioContext): AudioBuffer {
