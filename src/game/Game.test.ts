@@ -15,7 +15,8 @@ vi.mock('pixi.js', async (orig) => {
   class Application {
     canvas = document.createElement('canvas');
     stage = new pixi.Container();
-    renderer = { width: 1280, height: 720, background: { color: 0 } };
+    renderer = { width: 1280, height: 720, background: { color: 0 },
+      extract: { canvas: () => document.createElement('canvas') } };
     async init(): Promise<void> {}
     resize(): void {}
     render(): void {}
@@ -930,7 +931,7 @@ describe('career: escrow settlement and the Home Yard', () => {
 describe('county contract desk', () => {
   // Initial selection, exhibit refit, retry and Standard each build a full 200+ building town.
   it('refits on selection, keeps the order on retry and restores the original town on Standard', { timeout: 120_000 }, async () => {
-    await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 1,
+    await internal.hud.onStart!({ chooseContract: true, kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 1,
       destinationId: 'gn-4243951', weather: 'clear', effects: 'on', mapSeed: 17 });
     frames(1);
     const choose = (job: string) => {

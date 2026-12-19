@@ -270,6 +270,7 @@ export class Hud {
     const top = root.querySelector<HTMLElement>('.top')!;
     root.classList.toggle('debug-link', new URLSearchParams(location.search).get('debug') === '1');
     const dock = () => {
+      if (top.parentElement !== root) return;
       const wide = innerWidth >= 960 && !document.documentElement.classList.contains('touch-ui') && !document.body.classList.contains('touch-ui');
       root.classList.toggle('cockpit', wide);
       for (const el of root.querySelectorAll<HTMLElement>('.career-strip, #cash-out, #hud-job, #villa-guide')) {
@@ -278,17 +279,26 @@ export class Hud {
       }
       this.layoutInstruments();
     };
-    new MutationObserver(dock).observe(root, { childList: true });
-    new MutationObserver(dock).observe(document.documentElement, { attributes:true, attributeFilter:['class'] });
+    const changes = new MutationObserver(dock);
+    changes.observe(root, { childList: true });
+    changes.observe(document.documentElement, { attributes:true, attributeFilter:['class'] });
     window.addEventListener('resize', dock);
     dock();
-    new ResizeObserver(() => {
+    const resize = new ResizeObserver(() => {
       root.style.setProperty('--top-panel-height', top.offsetHeight + 'px');
       this.layoutInstruments();
-    }).observe(top);
-    new ResizeObserver(() => this.layoutInstruments()).observe(root);
-    for (const id of ["#hud-cash", "#hud-time", ".cash-stat", "#hud-campaign", ".clock-stat"]) new ResizeObserver(() => this.layoutInstruments()).observe(root.querySelector(id)!);
+    });
+    resize.observe(top);
+    resize.observe(root);
+    for (const id of ["#hud-cash", "#hud-time", ".cash-stat", "#hud-campaign", ".clock-stat"]) resize.observe(root.querySelector(id)!);
+    this.destroy = () => {
+      changes.disconnect();
+      resize.disconnect();
+      window.removeEventListener('resize', dock);
+    };
   }
+
+  readonly destroy: () => void;
 
   /** R restarts from the results card. */
   private overlayShortcut(e: KeyboardEvent): void {

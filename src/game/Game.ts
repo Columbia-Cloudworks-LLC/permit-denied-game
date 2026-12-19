@@ -2426,6 +2426,7 @@ private authorityHud(): HudState["authority"] {
   }
 
   destroy(): void {
+    this.hud.destroy();
     this.deviceEvents.abort();
     this.syncDevice(false);
     this.meter?.destroy();
