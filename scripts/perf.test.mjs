@@ -79,3 +79,31 @@ test("the double closure checks both crossings and only removes its own deposit"
   restore();
   assert.deepEqual(owners, ["lab-closure", "lab-closure", "lab-closure"]);
 });
+
+test("Chicago tower runs land and equip the replacement dozer before timing", async t => {
+  const stock = scenario("chicagoTower"), max = scenario("chicagoTowerMax");
+  assert.deepEqual(stock.start, max.start);
+  assert.equal(stock.query, max.query);
+  assert.equal(stock.blade, max.blade);
+  assert.equal(stock.maxCore, undefined);
+  const coreUpgrades = { drivetrain: 0, hydraulics: 0, armor: 0 };
+  const calls = [];
+  globalThis.window = { game: {
+    career: { profile: { coreUpgrades } },
+    town: { lots: [], buildings: [], props: [], vehicles: [] },
+    renderer: { airlift: { landForRecording() { calls.push("land"); } } },
+    reset(mode) {
+      assert.deepEqual(Object.values(coreUpgrades), [10, 10, 10]);
+      calls.push(mode);
+      this.loadout = { bladeWidthMul: 1.4 };
+    },
+    lookAtWorld(x, y) { this.dozer = { x, y }; },
+    applyLoadout() { Object.assign(this.dozer, this.loadout); },
+  } };
+  t.after(() => { delete globalThis.window; });
+  const workload = await setup({ scene: max });
+  assert.deepEqual(calls, ["same", "land"]);
+  assert.deepEqual(workload.start, max.start.slice(0, 2));
+  assert.equal(window.game.dozer.bladeWidthMul, 1.4);
+  assert.equal(workload.loadout.bladeWidthMul, 1.4);
+});

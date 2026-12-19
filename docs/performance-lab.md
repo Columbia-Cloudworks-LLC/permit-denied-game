@@ -18,6 +18,20 @@ The default is Playwright Chromium with SwiftShader, useful for compatibility. A
 
 The local driver intercepts a single game entry during boot to stop the application ticker and access the returned Game. It checks the entry shape, blocks service workers, declines analytics in an isolated browser context and validates a full 1600 × 900 drawing buffer. No changes are written to the served application. The HUD overlays the full canvas in live mode. No capture or CDP round trips run inside the timing loop.
 
+## Chicago tower drive
+
+Run both builds against the same lab scripts, changing the output directory for each build.
+
+```sh
+npm run perf -- chicagoTowerMax chicagoTower --fixed 240 --warmup 12 --prepareOnly --repeat 2 --out artifacts/chi-before
+```
+
+The two routes start at (72, 102) and drive east with the blade down. The max run sets every core track to level 10 in the isolated browser profile and leaves optional attachments unequipped. Use `chicagoMax` to drive from the usual spawn. The lab skips the arrival flight so timed frames start with player control.
+
+`--prepareOnly` advances fixed ticks without waiting for display refresh or submitting frames to WebGL. It measures simulation, scene preparation and HUD work. Omit the flag to include submission and use a live run to measure FPS. Compare fixed runs with `node scripts/perf/compare.mjs artifacts/chi-before artifacts/chi-after` and check that each loadout matches its own baseline.
+
+In headless Chromium at 1600 × 900, two runs per build against bc68a7c averaged 20.81 → 18.41 ms of CPU work per tick with all core upgrades and 18.91 → 17.33 ms stock. Scene preparation accounted for 18.53 → 16.13 ms in the upgraded runs. All four state comparisons matched. The route covers initial tower contact and damage. It does not exercise a full tower collapse.
+
 ## Los Angeles perimeter
 
 Use the production preview above. Add `--edge` for GPU-backed Edge on Windows. The control removes the two perimeter drawing callbacks in the isolated page. Both runs keep the same survey, pile grid, player clamp, traffic, seed and camera. Compare the means of `stats.frame.calls` and `stats.frame.cpu` as well as the frame intervals. `laDrive` heads south through the underpass. `laBridge` starts on the west approach and climbs east over it. The two stationary shots show the busiest tower cluster and a stop on the south edge.

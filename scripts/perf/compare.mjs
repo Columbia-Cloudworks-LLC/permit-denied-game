@@ -13,7 +13,7 @@ for (const file of files) {
   if (a.errors?.length || b.errors?.length) throw Error(file + " has page errors");
   const controls = ({ meta: m, config: c, variant, ticks, gc }) => [
     m.query, m.seed, m.width, m.height, m.browser, m.cpu, m.gpu, m.build,
-    c?.scene, c?.fixed, c?.seconds, c?.warmup, c?.historical, c?.diagnostic, c?.plain, c?.film,
+    c?.scene, c?.fixed, c?.seconds, c?.warmup, c?.historical, c?.diagnostic, c?.plain, c?.film, !!c?.prepareOnly,
     variant, variant && ticks, gc,
   ];
   if (!isDeepStrictEqual(controls(a), controls(b))) throw Error(file + " has mismatched controls");

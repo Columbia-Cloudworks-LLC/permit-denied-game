@@ -944,12 +944,15 @@ export class WorldRenderer {
     const offsetY = (c.offsetY ?? 0) - base * ISO_Z;
     const old = c.retain ? this.raisedPieces.get(c) : undefined;
     if (old && old.offsetY === offsetY) return old;
-    // Give the town depth and mesh loops a uniform shape.
-    const lifted = this.batching ? {
+    // Selection and culling are finished. Keep the same compact command
+    // shape for the street painter and overview mesh, even on live towers.
+    const lifted = {
       key: c.key, version: c.version, depth: c.depth + base * 2,
       offsetX: c.offsetX, offsetY, alpha: c.alpha, chunk: c.chunk,
-      retain: c.retain, mobile: c.mobile, run: c.run, activity: c.activity, immutable: c.retain,
-    } : { ...c, offsetY, depth: c.depth + base * 2 };
+      retain: c.retain, mobile: c.mobile, run: c.run, activity: c.activity, immutable: this.batching && c.retain,
+      // Rooftop activity still needs the bounds and baked opacity after projection.
+      cull: c.cull, paintAlpha: c.paintAlpha,
+    };
     if (c.retain) this.raisedPieces.set(c, lifted);
     return lifted;
   }

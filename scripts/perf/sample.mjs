@@ -1,5 +1,5 @@
 // Single browser-side loop. No Playwright round trips, capture or logging in live runs.
-export async function sample({ scene: s, fixed, historical, diagnostic, plain, warmup, seconds, film, observe, stride = 1 }) {
+export async function sample({ scene: s, fixed, historical, diagnostic, plain, warmup, seconds, film, observe, prepareOnly, stride = 1 }) {
   const g = window.game, ctl = window.lab;
   const { app, renderer: r, town: t, dozer: d } = g;
   const gl = app.renderer.gl;
@@ -143,7 +143,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
     const start = now();
     g.frame(dt);
     const submit = now();
-    app.render();
+    if (!prepareOnly) app.render();
     const end = now();
     gpuFinish(q);
     if (!measure) return;
@@ -152,7 +152,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
     if (plain) row = { cpu };
     else {
       row.cpu = cpu;
-      row.submit = end - submit;
+      row.submit = prepareOnly ? 0 : end - submit;
       row.other = cpu - row.submit - row.sim - row.prep - row.camera - row.hud;
       const { commands, cached, rebuilt, visible, total, groundRebuilds } = r.stats;
       Object.assign(row, { commands, cached, rebuilt, visible, total, groundRebuilds,
@@ -193,7 +193,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
   }
   let last, warmMs = 0;
   for (let i = 0; i < warmup; i++) {
-    const stamp = await raf();
+    const stamp = prepareOnly ? now() : await raf();
     const interval = i ? stamp - last : 1000 / 60;
     last = stamp;
     warmMs += interval;
@@ -241,7 +241,7 @@ export async function sample({ scene: s, fixed, historical, diagnostic, plain, w
   }
   if (film) { window.film = { step, finish }; return; }
   while (fixed ? i < fixed : ctl.elapsed < seconds) {
-    const stamp = await raf();
+    const stamp = prepareOnly ? now() : await raf();
     step(stamp - last);
     last = stamp;
   }

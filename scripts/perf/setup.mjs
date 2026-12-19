@@ -5,6 +5,11 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical, obse
   const { id } = s;
   if (!dev && (s.traffic || s.towers || s.trees || s.disturbance || s.parked || s.props || id === "damage"))
     throw Error(id + " requires --dev");
+  if (s.maxCore) {
+    const upgrades = g.career.profile.coreUpgrades;
+    for (const track of Object.keys(upgrades)) upgrades[track] = 10;
+    g.reset("same");
+  }
   if (s.traffic) {
     // Override only the requested civilian cap at the normal pre-garrison
     // attachment point. This keeps vehicle IDs, clearance, and dispatch intact.
@@ -19,7 +24,7 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical, obse
     };
     try { g.reset("same"); } finally { g.attachTraffic = attach; }
   }
-  const { app, town: t, dozer: d, renderer: r } = g;
+  const { app, town: t, renderer: r } = g;
   // Same surveyed bounds, grade, population and input. Suppress just the
   // two render callbacks so fixed-step comparisons can check state parity.
   if (s.noPerimeterArt) {
@@ -27,7 +32,12 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical, obse
     t.perimeter = { ...t.perimeter, backdrop() {}, tape() {} };
     r.invalidate();
   }
-  if (s.start) g.lookAtWorld(...s.start.slice(0, 2), s.start[2] * Math.PI / 2, s.zoom);
+  // Start at the controls. The arrival cinematic consumes frames without advancing simulation.
+  r?.airlift?.landForRecording();
+  if (s.start) {
+    g.lookAtWorld(...s.start.slice(0, 2), s.start[2] * Math.PI / 2, s.zoom);
+    g.applyLoadout();
+  }
   const player = g.dozer;
   // A reinforcement can physically ram the parked dozer during a long take.
   // Keep the garrison and all contacts. Only the film can defer later dispatch.
@@ -36,7 +46,7 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical, obse
     t.authority.waveT = t.authority.roadblockT = Infinity;
   }
   const midpoint = b => [b.x + b.w * b.cellSize / 2, b.y + b.d * b.cellSize / 2];
-  const distance = b => Math.hypot(b.x - d.x, b.y - d.y);
+  const distance = b => Math.hypot(b.x - player.x, b.y - player.y);
   const near = t.buildings.slice().sort((a, b) => distance(a) - distance(b));
   const lot = t.lots.find(l => l.id === s.lot);
   let focus = lot && [lot.x + lot.w / 2, lot.y + lot.d / 2, 1.25];
@@ -166,8 +176,8 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical, obse
     const n = s.parked || s.props, side = Math.ceil(Math.sqrt(n));
     const first = Math.max(0, ...t.props.map(p => p.id)) + 1;
     for (let i = 0; i < n; i++) {
-      const x = d.x + (i % side - side / 2) * (s.parked ? 5.5 : 2);
-      const y = d.y + (Math.floor(i / side) - side / 2) * (s.parked ? 3 : 2);
+      const x = player.x + (i % side - side / 2) * (s.parked ? 5.5 : 2);
+      const y = player.y + (Math.floor(i / side) - side / 2) * (s.parked ? 3 : 2);
       if (s.parked) t.vehicles.push(createVehicle("car", x, y, 0, i % 2, { paint: 0x6383a5, snow: false, project: false }));
       else t.props.push({ ...structuredClone(prop), id: first + i, x, y });
     }
@@ -211,6 +221,7 @@ export async function setup({ scene: s, dev, diagnostic, fixed, historical, obse
     r.camY = ((x + y) * 11 - (z + (t.network.grade ? g.ground(x, y) : 0)) * 14) * zoom;
   };
   return {
+    ...(s.maxCore ? { loadout: g.loadout } : {}),
     start, focus, affected, delay, zoom: s.zoom, buildings: t.buildings.length, props: t.props.length, vehicles: t.vehicles.length,
     requested: t.traffic?.config.civilians ?? 0, exits: t.traffic?.exits.length ?? 0, targets: targets.map(b => b.id),
   };
