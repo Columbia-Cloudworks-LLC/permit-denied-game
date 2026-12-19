@@ -10,6 +10,7 @@ const skies = {
   // Azimuth, elevation in degrees, warmth, direct light, tint of cast shade.
   "early-morning": [153, 23, .68, .86, 0x263758],
   morning: [128, 40, .27, .98, 0x203451],
+  night: [120, 36, 0, .28, 0x101931],
   midday: [-32, 62, .11, 1, 0x172942],
   "late-afternoon": [-62, 33, .57, 1, 0x242747],
   "golden-hour": [-72, 19, 1, 1.1, 0x302451],
@@ -76,7 +77,8 @@ export function sunlightFor(climate: Pick<ClimateEnvelope, "sun">, weather: Pick
   const diffusion = skyDiffusion(weather) * (winter ? .94 : 1);
   const contrast = Math.round(sun.contrast * diffusion * 100) / 100;
   const shadowStrength = Math.round((sun.shadowAlpha / NEUTRAL_SHADOW_ALPHA) * Math.min(1, diffusion) * 100) / 100;
-  const tint = multiplyTint(weather.light, sun.tint);
+  const skyTint = preset === 'night' ? 0x839bd0 : preset === 'golden-hour' ? 0xffd5ac : preset === 'early-morning' ? 0xffe7d7 : 0xffffff;
+  const tint = multiplyTint(multiplyTint(weather.light, sun.tint), skyTint);
   const angle = azimuth * Math.PI / 180;
   const elevation = (altitude - (winter ? 6 : 0)) * Math.PI / 180;
   const x = Math.cos(angle), y = Math.sin(angle);

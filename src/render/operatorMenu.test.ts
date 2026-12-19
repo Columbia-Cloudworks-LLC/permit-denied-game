@@ -38,8 +38,8 @@ const openRegion = (id: string) => {
   tap(region(id));
   go().click();
 };
-/** Press a season key on the world atlas. */
-const season = (id: string) => button(`.atlas-macro [data-pick="season"][data-value="${id}"]`).click();
+/** Press a season key on the destination card. */
+const season = (id: string) => button(`.county-card [data-pick="season"][data-value="${id}"]`).click();
 /** Press Time Challenge or Sandbox on the open state sheet. */
 const mode = (kind: 'challenge' | 'sandbox') => button(`.atlas-sheet [data-pick="mode"][data-value="${kind}"]`).click();
 const pressed = (pick: string) => [...menu.root.querySelectorAll<HTMLElement>(`[data-pick="${pick}"][aria-pressed="true"]`)].map(el => el.dataset.value);
@@ -70,7 +70,7 @@ beforeEach(() => {
   menu = new OperatorMenu(parent, actions);
 });
 
-it('opens the atlas straight from Play, with the season keys on the map and nothing selected', async () => {
+it('opens the atlas straight from Play, without conditions before a destination is selected', async () => {
   menu.show('title');
   expect(menu.root.hidden).toBe(false);
   expect(heading()).toBe(TITLE);
@@ -82,11 +82,7 @@ it('opens the atlas straight from Play, with the season keys on the map and noth
   expect(heading()).toBe('North America');
   expect(menu.root.classList.contains('map-open')).toBe(true);
   expect(menu.root.querySelectorAll('.overworld-map [data-region-id]')).toHaveLength(63);
-  // The season is chosen on the atlas itself; the mode waits for a state sheet.
-  expect([...menu.root.querySelectorAll<HTMLElement>('.atlas-macro [data-pick="season"]')].map(el => el.dataset.value)).toEqual(['spring', 'summer', 'autumn', 'winter']);
-  expect(pressed('season')).toEqual(['summer']);
-  season('winter');
-  expect(pressed('season')).toEqual(['winter']);
+  expect(menu.root.querySelector('[data-pick=season], [data-pick=trip-light], #county-weather')).toBeNull();
   expect(menu.root.querySelector('.atlas-macro [data-pick="mode"]')).toBeNull();
   // The searchable sidebar is gone; the map is the picker.
   expect(menu.root.querySelector('#region-search')).toBeNull();
@@ -157,8 +153,8 @@ it('single-click selects a region and shows its seven county badges; Go opens th
   expect(menu.root.querySelectorAll('.atlas-sheet [data-county-index]')).toHaveLength(7);
   expect(menu.root.querySelector('#atlas-sheet-clip')).not.toBeNull();
   expect(menu.root.querySelector(county(2))!.getAttribute('data-county-completed')).toBe('true');
-  expect(go().disabled).toBe(true);
-  expect(go().textContent).toBe('Select a County');
+  expect(menu.root.querySelector('.atlas-sheet .atlas-go')).toBeNull();
+  expect(menu.root.querySelector('.trip-controls')).toBeNull();
   // Back closes the sheet and keeps the continental map and its selection.
   [...menu.root.querySelectorAll<HTMLButtonElement>('.atlas-sheet [data-nav="back"]')][0]!.click();
   expect(heading()).toBe('North America');
@@ -170,12 +166,11 @@ it('single-click selects a region and shows its seven county badges; Go opens th
 it('defaults to Time Challenge, switches mode on the state sheet, and deploys what is pressed', async () => {
   menu.show('title');
   await openMap();
-  season('autumn');
   tap(region('US-IL'));
   go().click();
   await settle();
   expect(pressed('mode')).toEqual(['challenge']);
-  expect(menu.root.querySelector('.atlas-sheet .map-chips')!.textContent).toContain('Autumn');
+  expect(menu.root.querySelector('.trip-controls')).toBeNull();
   // Time Challenge keeps the capitol locked until Counties 1–6 clear.
   tap(county(7));
   expect(go().disabled).toBe(true);
@@ -188,6 +183,8 @@ it('defaults to Time Challenge, switches mode on the state sheet, and deploys wh
   expect(menu.root.querySelector(county(7))!.classList.contains('locked')).toBe(false);
   expect(menu.root.querySelector(county(7))!.getAttribute('aria-pressed')).toBe('true');
   expect(go().disabled).toBe(false);
+  season('autumn');
+  expect(pressed('season')).toEqual(['autumn']);
   expect([...menu.root.querySelectorAll('.county-card .county-facts dt')].map(dt => dt.textContent)).toEqual(['Landmark', 'Threat tier', 'Command HQ', 'Region', 'Layout', 'District', 'Climate', 'Watch for', 'Establishments']);
   go().click();
   expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'sandbox', season: 'autumn', regionId: 'US-IL', countyIndex: 7 }));
@@ -287,7 +284,6 @@ it('double-click opens a region, and double-click on an open county deploys it',
 it('deploys a sandbox county with its rolled weather, and only the sheet changes weather', async () => {
   menu.show('title');
   await openMap();
-  season('autumn');
   openRegion('US-TX');
   expect(heading()).toBe('Texas');
   mode('sandbox');
@@ -299,16 +295,18 @@ it('deploys a sandbox county with its rolled weather, and only the sheet changes
   expect(menu.root.querySelector('#county-card-title')!.textContent).toBe("Texas State Capitol");
   expect(go().textContent).toBe('Start engine');
   expect(go().disabled).toBe(false);
-  expect(menu.root.querySelector('.atlas-bar [data-county-slot="7"]')).not.toBeNull();
+  season('autumn');
+  button('[data-pick=trip-light][data-value=night]').click();
+  expect(pressed('trip-light')).toEqual(['night']);
   const rolled = menu.root.querySelector<HTMLSelectElement>('#county-weather')!.value;
   expect(rolled).toBe(countyWeather(1234, 'autumn', 'US-TX', 7));
   go().click();
-  expect(actions.start).toHaveBeenLastCalledWith({ kind: 'sandbox', season: 'autumn', regionId: 'US-TX', countyIndex: 7, destinationId: 'gn-4736260', weather: rolled, effects: 'on', mapSeed: 1234 });
+  expect(actions.start).toHaveBeenLastCalledWith({ daylight: 'night', kind: 'sandbox', season: 'autumn', regionId: 'US-TX', countyIndex: 7, destinationId: 'gn-4736260', weather: rolled, effects: 'on', mapSeed: 1234 });
   select('county-weather', 'fog');
-  select('county-effects', 'reduced');
+  expect(menu.root.querySelector('#county-effects')).toBeNull();
   expect(document.activeElement?.id).toBe('county-weather');
   go().click();
-  expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ countyIndex: 7, weather: 'fog', effects: 'reduced' }));
+  expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ countyIndex: 7, weather: 'fog', effects: 'on' }));
   // The cycle button steps to the next condition.
   button('[data-weather-cycle]').click();
   expect(menu.root.querySelector<HTMLSelectElement>('#county-weather')!.value).not.toBe('fog');
@@ -392,7 +390,7 @@ it('keeps only the Dispatch map when it is asked for after a world map that is s
   expect(heading()).toBe('North America');
   // A fresh map: nothing preselected, and the season is free to change.
   expect(menu.root.querySelector('[data-region-id][aria-pressed="true"]')).toBeNull();
-  expect(menu.root.querySelector<HTMLButtonElement>('.atlas-macro [data-pick="season"][data-value="spring"]')!.disabled).toBe(false);
+  expect(menu.root.querySelector('[data-pick=season]')).toBeNull();
 });
 
 it('offers no New Game during a run, and Dispatch only from the Home Yard', async () => {
@@ -451,11 +449,8 @@ it('opens the state map over a paused run without ending it, and resumes from th
   expect(button('[data-menu-action="state-map"]').textContent).toBe(L.stateMap);
   await pauseMap('state-map');
   expect(heading()).toBe('Michigan');
-  expect(menu.root.querySelector('.atlas-sheet .map-chips')!.textContent).toContain('Winter');
   expect(pressed('mode')).toEqual(['challenge']);
-  // The run's maps keep the run's season: the other season keys are locked.
   expect(pressed('season')).toEqual(['winter']);
-  expect([...menu.root.querySelectorAll<HTMLButtonElement>('.atlas-macro [data-pick="season"]')].filter(key => key.disabled).map(key => key.dataset.value)).toEqual(['spring', 'summer', 'autumn']);
   expect(menu.root.querySelector(county(3))!.classList.contains('current')).toBe(true);
   expect(menu.root.querySelector(county(3))!.classList.contains('selected')).toBe(true);
   expect(menu.root.querySelector<HTMLSelectElement>('#county-weather')!.value).toBe('fog');
@@ -529,19 +524,21 @@ it('restarts the running county from its card with the chosen weather', async ()
   expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({ regionId: 'US-MI', countyIndex: 3, weather: 'clear', effects: 'reduced' }));
 });
 
-it('keeps the run season on the run maps: the other season keys do nothing', async () => {
+it('edits the season on the selected destination without modifying the paused run', async () => {
   menu.show('pause', running);
   await pauseMap('world-map');
-  season('spring');
-  expect(pressed('season')).toEqual(['winter']);
+  expect(pressed('season')).toEqual([]);
   go().click();
   await settle();
   tap(county(7));
   expect(go().disabled).toBe(true);
   tap(county(3));
+  season('spring');
+  expect(pressed('season')).toEqual(['spring']);
+  expect(actions.start).not.toHaveBeenCalled();
   button('.county-card [data-menu-action="deploy"]').click();
   button('[data-menu-action=leave]').click();
-  expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'challenge', season: 'winter', effects: 'reduced', regionId: 'US-MI', countyIndex: 3, weather: 'fog' }));
+  expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'challenge', season: 'spring', effects: 'reduced', regionId: 'US-MI', countyIndex: 3, weather: 'fog' }));
 });
 
 it('slides the open atlas up under a state sheet opened straight from pause', async () => {
@@ -768,10 +765,10 @@ it('quotes the current settlement and restores focus when a bailout is canceled'
 it('cycles only the skies a county\'s climate can roll: no snow or blizzard in a desert winter', async () => {
   menu.show('title');
   await openMap();
-  season('winter');
   openRegion('US-AZ');
   mode('sandbox');
   tap(county(2));
+  season('winter');
   const { countyClimate } = await loadOverworld();
   expect(countyClimate('US-AZ', 2).id).toBe('sonoran-desert');
   const weather = () => menu.root.querySelector<HTMLSelectElement>('#county-weather')!;
@@ -799,21 +796,17 @@ it('cycles only the skies a county\'s climate can roll: no snow or blizzard in a
 it('drops a picked sky when the season makes it illegal, and offers hazards in theirs', async () => {
   menu.show('title');
   await openMap();
-  season('summer');
   openRegion('US-AZ');
   tap(county(2));
+  season('summer');
   const weather = () => menu.root.querySelector<HTMLSelectElement>('#county-weather')!;
   const values = () => [...weather().options].map(option => option.value);
   expect(values()).toEqual(expect.arrayContaining(['storm', 'dust', 'heat']));
   select('county-weather', 'heat');
   expect(weather().value).toBe('heat');
-  expect(menu.root.querySelector('.atlas-bar .hazard-pay')!.textContent).toBe('+15% HAZARD PAY');
-  expect(menu.root.querySelector('.atlas-bar [data-weather="heat"]')).not.toBeNull();
-  // Back out to the atlas, turn the calendar to winter, and return: heat is gone.
-  button('.atlas-sheet [data-menu-action="back"], .atlas-sheet .atlas-back').click();
+  expect(menu.root.querySelector('.trip-risk')!.textContent).toContain('+15% HAZARD PAY');
+  expect(menu.root.querySelector('.trip-controls [data-weather="heat"]')).not.toBeNull();
   season('winter');
-  openRegion('US-AZ');
-  tap(county(2));
   expect(values()).not.toContain('heat');
   expect(weather().value).toBe(countyWeather(1234, 'winter', 'US-AZ', 2));
 });
@@ -821,15 +814,15 @@ it('drops a picked sky when the season makes it illegal, and offers hazards in t
 it('keeps snow and blizzards on a Michigan winter sheet', async () => {
   menu.show('title');
   await openMap();
-  season('winter');
   openRegion('US-MI');
   tap(county(3));
+  season('winter');
   const weather = () => menu.root.querySelector<HTMLSelectElement>('#county-weather')!;
   const labels = [...weather().options].map(option => option.textContent);
   expect(labels).toEqual(expect.arrayContaining(['Snow', 'Blizzard']));
   select('county-weather', 'storm');
-  expect(menu.root.querySelector('.atlas-bar [data-weather="blizzard"]')).not.toBeNull();
-  expect(menu.root.querySelector('.atlas-bar .hazard-pay')!.textContent).toBe('+20% HAZARD PAY');
+  expect(menu.root.querySelector('.trip-controls [data-weather="blizzard"]')).not.toBeNull();
+  expect(menu.root.querySelector('.trip-risk')!.textContent).toContain('+20% HAZARD PAY');
 });
 
 it('keeps traffic demand in Sandbox across county changes and out of Time Challenge', async () => {
@@ -879,10 +872,9 @@ it('remembers new-trip defaults and keeps the sandbox override out of challenge'
   button('[data-nav=settings]').click();
   select('skip-stamp', 'skip');
   select('default-effects', 'reduced');
-  select('county-traffic', 'busy');
+  expect(menu.root.querySelector('#county-traffic')).toBeNull();
   expect(localStorage.getItem('pd.skipStamp')).toBe('true');
   expect(localStorage.getItem('pd.weatherDetail')).toBe('reduced');
-  expect(localStorage.getItem('pd.sandboxTraffic')).toBe('busy');
   menu.back();
   expect(menu.root.querySelector('.permit-ready')).not.toBeNull();
 });
@@ -907,4 +899,17 @@ it('keeps three Illinois stops distinct across marker picks, mode changes, dispa
   tap('[data-stop-id="gn-4887398"]');
   expect(go().textContent).toBe('Start engine');
   expect(menu.root.querySelector('#deploy-replace-note')).not.toBeNull();
+});
+
+it('closes the destination card in place and makes contract selection optional', async () => {
+  menu.show('title');
+  await openMap();
+  openRegion('US-IL');
+  tap(county(2));
+  button('[data-menu-action=clear-stop]').click();
+  expect(menu.root.querySelector('.trip-controls')).toBeNull();
+  expect(menu.root.querySelector('.atlas-sheet')).not.toBeNull();
+  tap(county(2));
+  button('[data-menu-action=special-contract]').click();
+  expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({chooseContract:true, countyIndex:2}));
 });

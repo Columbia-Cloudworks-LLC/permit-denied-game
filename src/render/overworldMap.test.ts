@@ -69,15 +69,15 @@ describe('county climate parity', () => {
   const view = (season: SeasonId, selected: number, weather: WeatherConditionId, kind: 'challenge' | 'sandbox' = 'challenge') =>
     ({ kind, season, selected, weather: () => weather });
 
-  it('offers a Sonoran winter no snow, blizzard or ice: in the bar, the tooltips and the loading card', async () => {
-    const { sheetBarHtml, splashHtml, atlasSheetHtml, countyConditions, regionById, countyClimate, progress, atlas } = await load();
+  it('offers a Sonoran winter no snow, blizzard or ice: in the card, the tooltips and the loading card', async () => {
+    const { countyCardHtml, splashHtml, atlasSheetHtml, countyConditions, regionById, countyClimate, progress, atlas } = await load();
     const arizona = regionById('US-AZ')!;
     expect(countyClimate('US-AZ', 2).id).toBe('sonoran-desert');
     const offered = countyConditions('US-AZ', 2, 'winter');
     expect(offered).not.toContain('storm');
     expect(offered).toContain('dust');
     for (const weather of [...offered, ...WEATHER_CONDITIONS]) {
-      const bar = sheetBarHtml(arizona, progress, view('winter', 2, weather), { current: false, replacing: false });
+      const bar = countyCardHtml(arizona, progress, view('winter', 2, weather), { current: false, replacing: false });
       expect(bar, weather).not.toMatch(FROZEN);
       expect(bar).not.toMatch(FROZEN_ICON);
       expect(bar).not.toContain(SNOWFLAKE);
@@ -95,10 +95,10 @@ describe('county climate parity', () => {
   });
 
   it('shows dust, monsoon and heat indicators with their hazard pay when active', async () => {
-    const { sheetBarHtml, splashHtml, regionById, progress } = await load();
+    const { countyCardHtml, splashHtml, regionById, progress } = await load();
     const arizona = regionById('US-AZ')!;
     const bar = (weather: WeatherConditionId, kind: 'challenge' | 'sandbox' = 'challenge') =>
-      sheetBarHtml(arizona, progress, view('summer', 2, weather, kind), { current: false, replacing: false });
+      countyCardHtml(arizona, progress, view('summer', 2, weather, kind), { current: false, replacing: false });
     expect(bar('dust')).toContain('data-weather="dust"');
     expect(bar('dust')).toContain('data-menu-icon="weather-dust"');
     expect(bar('dust')).toContain('Haboob');
@@ -115,29 +115,29 @@ describe('county climate parity', () => {
     expect(splashHtml(arizona, 2, 'challenge', 'summer', 'dust')).toContain('Haboob');
     // A Gulf county's summer storm is a squall.
     const texas = regionById('US-TX')!;
-    const gulf = sheetBarHtml(texas, progress, view('summer', 3, 'storm'), { current: false, replacing: false });
+    const gulf = countyCardHtml(texas, progress, view('summer', 3, 'storm'), { current: false, replacing: false });
     expect(gulf).toContain('Squall');
     expect(gulf).toContain('data-menu-icon="weather-squall"');
   });
 
   it('keeps snow, blizzards and the snowflake in cold counties, the Arizona high country included', async () => {
-    const { sheetBarHtml, splashHtml, atlasSheetHtml, countyConditions, regionById, countyClimate, progress, atlas } = await load();
+    const { countyCardHtml, splashHtml, atlasSheetHtml, countyConditions, regionById, countyClimate, progress, atlas } = await load();
     for (const [regionId, index] of [['US-MI', 3], ['US-MN', 2], ['CA-ON', 4], ['US-CO', 1], ['US-AZ', 1]] as const) {
       const region = regionById(regionId)!;
       expect(countyClimate(regionId, index).allowsSnow, regionId).toBe(true);
       expect(countyConditions(regionId, index, 'winter')).toEqual(expect.arrayContaining(['precip', 'storm']));
       const run = { current: false, replacing: false };
-      const snow = sheetBarHtml(region, progress, view('winter', index, 'precip'), run);
+      const snow = countyCardHtml(region, progress, view('winter', index, 'precip'), run);
       expect(snow).toContain('data-menu-icon="weather-snow"');
       expect(snow).toContain('>Snow<');
       expect(snow).toContain('+10% HAZARD PAY');
-      const blizzard = sheetBarHtml(region, progress, view('winter', index, 'storm'), run);
+      const blizzard = countyCardHtml(region, progress, view('winter', index, 'storm'), run);
       expect(blizzard).toContain('data-menu-icon="weather-blizzard"');
       expect(blizzard).toContain('>Blizzard<');
       expect(splashHtml(region, index, 'challenge', 'winter', 'precip')).toContain(SNOWFLAKE);
       expect(atlasSheetHtml(atlas, region, [region], progress, view('winter', index, 'precip'), 'on', run)).toContain(SNOWFLAKE);
       // Summer never shows any of it.
-      expect(sheetBarHtml(region, progress, view('summer', index, 'precip'), run)).not.toMatch(FROZEN);
+      expect(countyCardHtml(region, progress, view('summer', index, 'precip'), run)).not.toMatch(FROZEN);
     }
   });
 
@@ -194,7 +194,7 @@ describe('demolition front', () => {
 
   it('keys the four front states on the atlas and names the selected region\'s', async () => {
     const { atlasMacroHtml, macroBarHtml, atlas, REGIONS, region, progress } = await load();
-    const html = atlasMacroHtml(atlas, REGIONS, progress, { season: 'summer', locked: false });
+    const html = atlasMacroHtml(atlas, REGIONS, progress);
     for (const label of ['Route key', 'Open', 'In progress', 'Capital unlocked', 'Completed']) expect(html).toContain(label);
     progress.markCleared(region.id, 1);
     expect(macroBarHtml(region, progress)).toContain('front-chip front-contested');

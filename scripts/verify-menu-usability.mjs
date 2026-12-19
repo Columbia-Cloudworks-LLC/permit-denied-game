@@ -71,14 +71,13 @@ try {
     await page.screenshot({ path: `${out}/assets-${size.width}.png` });
   }
   await page.goto(base + '/?debug=1');
-  // Play opens the atlas directly; the season is keyed on the map and the mode on each state sheet.
+  // Play opens the atlas directly; conditions wait for a destination.
   assert.equal(await page.locator('[data-nav=dispatch], #dispatch-mode').count(), 0, 'No setup page stands between Play and the map');
   await page.locator('[data-menu-action=open-map]').click();
   await page.locator('.atlas-macro').waitFor();
   // The atlas arrives folded, cover up, and its flap swings open; wait for it to land.
   await page.waitForFunction(() => !document.querySelector('.atlas-flap'));
-  await page.locator('[data-pick=season][data-value=winter]').click();
-  assert.equal(await page.locator('[data-pick=season][aria-pressed=true]').getAttribute('data-value'), 'winter');
+  assert.equal(await page.locator('[data-pick=season], [data-pick=trip-light], #county-weather').count(), 0);
   assert.equal(await page.locator('.atlas-macro').evaluate(el => el.classList.contains('schematic')), false, 'The road atlas loads from /atlas');
   assert.equal(await page.locator('.overworld-map [data-region-id]').count(), 63);
   assert.equal(await page.locator('#region-search, .region-list').count(), 0, 'The search sidebar is gone');
@@ -137,6 +136,9 @@ try {
   await pickCounty(7);
   assert.equal(await go.isDisabled(), true, 'Capitol stays locked until Counties 1-6 clear');
   await pickCounty(2);
+  await page.locator('[data-pick=season][data-value=winter]').click();
+  assert.equal(await page.locator('[data-pick=season][aria-pressed=true]').getAttribute('data-value'), 'winter');
+  await page.locator('[data-pick=trip-light][data-value=night]').click();
   assert.equal(await go.innerText(), 'Start engine');
   assert.equal(await go.getAttribute('aria-label'), 'Start engine in ' + await page.locator('#county-card-title').textContent());
   const traffic = page.locator('#county-traffic');
@@ -165,6 +167,7 @@ try {
   await go.click();
   await page.waitForFunction(() => /region=US-RI/.test(location.search) && /county=2/.test(location.search));
   const deployed = new URL(page.url()).searchParams;
+  assert.equal(deployed.get('daylight'), 'night');
   assert.equal(deployed.get('traffic'), null);
   assert.equal(deployed.get('season'), 'winter');
   assert.equal(deployed.get('weather'), 'storm');

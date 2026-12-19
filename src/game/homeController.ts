@@ -33,7 +33,7 @@ export interface HomeHost {
   leaveShop(exit: { x: number; y: number; heading: number } | undefined): void;
   /** Pause over the yard with the atlas open. */
   dispatch(): void;
-  sound(kind: 'click' | 'cash' | 'rumble'): void;
+  sound(kind: 'click' | 'rumble' | import('../audio/synth').ShopCue): void;
   invalidate(): void;
   rebuild(renewal: Renewal): void;
 }
@@ -175,9 +175,14 @@ export class HomeYardController {
     const host = this.host;
     this.shop ??= new HeavyShop(host.hudRoot, host.career, {
       close: () => this.closeShop(),
-      resetRange: () => this.resetRange(),
+      testDrive: () => {
+        const lane = host.town().home?.lanes[0];
+        if (!lane) return;
+        this.shop?.hide();
+        host.leaveShop({ x: lane.x + lane.w / 2, y: lane.y + 2, heading: Math.PI / 2 });
+      },
       click: () => host.sound('click'),
-      purchased: () => host.sound('cash'),
+      purchased: kind => host.sound(kind),
       previewRenderer: host.previewRenderer,
     });
     host.career.wash();

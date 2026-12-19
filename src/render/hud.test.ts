@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CASH_TARGET, COPY, TITLE } from '../game/constants';
 import { MENU_LABELS as L } from '../game/menuLabels';
 import './domTestShims';
+import { Survival } from '../sim/survival';
 import { Hud, type CampaignHud, type HudState } from './hud';
 
 
@@ -39,6 +40,19 @@ beforeEach(() => {
 });
 
 describe('play readouts', () => {
+  it('normalizes condition against upgraded capacity and warns at the low end', () => {
+    const survival = new Survival(12, { x: 1, y: 1 });
+    survival.armor = survival.maxArmor * .25;
+    survival.engine = survival.maxEngine * .1;
+    hud.render(state({ survival }));
+    expect(text('#gauge-engine output')).toBe('10%');
+    expect(text('#gauge-armor output')).toBe('25%');
+    expect(root.querySelector('#gauge-armor.warning:not(.critical)')).not.toBeNull();
+    expect(root.querySelector('#gauge-engine.critical')).not.toBeNull();
+    hud.render(state());
+    expect(hidden('.health-dials')).toBe(true);
+  });
+
   it('preserves unchanged instrument nodes while responding to value and modal changes', () => {
     hud.render(state({ heat: 22 }));
     const needle = root.querySelector('#gauge-heat output')!.firstChild;

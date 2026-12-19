@@ -203,3 +203,18 @@ it('keeps interactions usable when the browser cannot start its audio device', a
   expect(close).toHaveBeenCalledTimes(1);
   expect(FakeContext.created).toHaveLength(1);
 });
+
+it('schedules the garage wrench only on an unlocked, audible bus', async () => {
+  const bus = new AudioBus();
+  bus.install('wrench');
+  expect(FakeContext.created).toHaveLength(0);
+  await bus.unlock();
+  const ctx = FakeContext.created[0];
+  const count = ctx.sources.length;
+  bus.setMuted(true);
+  bus.install('spray');
+  expect(ctx.sources.length).toBe(count);
+  bus.setMuted(false);
+  bus.install('wrench');
+  expect(ctx.sources.length).toBe(count + 8);
+});

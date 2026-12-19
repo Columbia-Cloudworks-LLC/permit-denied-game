@@ -1,0 +1,88 @@
+
+.health-dials { display:none }
+#hud-root.cockpit {
+  --brass-light:#ffce63;
+  --rail:linear-gradient(#35403c,#1c2523 55%,#161e1c);
+}
+#hud-root.cockpit .top {
+  inset:0 0 auto; min-height:84px; padding:9px 2vw; gap:clamp(12px,2vw,38px);
+  background:var(--rail); border:0; border-bottom:3px solid #c09952;
+  box-shadow:inset 0 -2px #101814,0 3px 9px #0006; border-radius:0;
+}
+#hud-root.cockpit .top > #hud-permit,
+#hud-root.cockpit:not(.debug-link) #debug-toggle,
+#hud-root.cockpit .condition,
+#hud-root.cockpit.in-yard .cash-stat,
+#hud-root.cockpit.free-drive .clock-stat,
+#hud-root.cockpit .career-strip:has(.arcade-score:not([hidden])) .career-cell:not(.arcade-score),
+#hud-root.cockpit .career-cell.idle,
+#hud-root.cockpit .career-cell.escrow,
+#hud-root.cockpit :is(.gauge-min,.gauge-max) { display:none }
+#hud-root.cockpit .top .campaign-stat { order:-1; flex:1; min-width:0; border:none; padding:0; text-align:left }
+#hud-root.cockpit .top #hud-level-name { color:var(--brass-light); font:700 14px/1.4 Arial,sans-serif; letter-spacing:.05em }
+#hud-root.cockpit .top #hud-landmark { font:700 clamp(15px,1.35vw,22px)/1.25 Arial,sans-serif; white-space:normal; color:#fff5dc }
+#hud-root.cockpit .top .instrument-label { font:bold 14px Arial,sans-serif }
+#hud-root.cockpit .top .cash-counter { font-size:clamp(22px,2vw,32px) }
+#hud-root.cockpit .cash-target { font-size:14px }
+#hud-root.cockpit .hud-actions { order:6 }
+#hud-root.cockpit .clock-stat { order:5 }
+#hud-root.cockpit .career-strip:not([hidden]) { display:contents }
+#hud-root.cockpit :is(.career-cell,.career-hint,.job) {
+  position:static; background:none; border:none; padding:0; font:500 16px/1.3 Arial,sans-serif; max-width:36vw;
+}
+#hud-root.cockpit .career-cell strong { font-size:20px; color:#c6f6c6 }
+#hud-root.cockpit .career-cell small { font-size:14px }
+#hud-root.cockpit .career-hint { margin-right:auto }
+#hud-root.cockpit .top:not(:has(.campaign-stat:not([hidden]))) .hud-actions { margin-left:auto }
+#hud-root.cockpit #cash-out { position:static; order:4; font-size:16px; pointer-events:auto }
+#hud-root.cockpit .instrument-deck {
+  gap:clamp(12px,1.65vw,32px); background:var(--rail); justify-content:center;
+  border-top:3px solid #c09952;
+}
+#hud-root.cockpit .health-dials:not([hidden]) { display:contents }
+#hud-root.cockpit .health-dials .gauge:after { transform:scaleX(-1) rotate(-15deg) }
+#hud-root.cockpit .gauge-module .instrument-label { font:bold 14px Arial,sans-serif; letter-spacing:.09em; color:#ede5cd }
+#hud-root.cockpit .gauge output { font-size:17px; bottom:3px }
+#hud-root.cockpit .blade-module { width:clamp(220px,24vw,380px); padding:0 14px }
+#hud-root.cockpit .blade { font-size:16px; margin:0; color:#fff2ca; border-radius:4px }
+#hud-root.cockpit :is(#hud-advisory,#hud-authority) { font:700 14px/1.22 Arial,sans-serif; min-height:0; letter-spacing:0 }
+#hud-root.cockpit #hud-advisory:empty { display:none }
+#hud-root.cockpit .career-rig {
+  position:fixed; bottom:8px; right:2vw; width:13vw; min-width:0; height:104px;
+  padding:0; border:0; background:none; text-align:center; box-shadow:none;
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+}
+#hud-root.cockpit [data-rig=blade] { left:2vw; right:auto }
+#hud-root.cockpit .career-rig .career-meter {
+  order:-1; height:54px; width:54px; border-radius:50%; border:2px solid #757969;
+  background:radial-gradient(circle,#14211c 53%,transparent 56%),conic-gradient(var(--brass-light) var(--charge),#0e1412 0);
+}
+#hud-root.cockpit .career-meter i { display:none }
+#hud-root.cockpit .career-meter:before { content:'Q'; font:bold 17px/50px var(--mono); color:#fff0cf }
+#hud-root.cockpit [data-rig=aux] .career-meter:before { content:'⇧' }
+#hud-root.cockpit .career-rig strong { color:var(--brass-light); font-size:14px }
+#hud-root.cockpit .career-rig.hot strong { color:#a3e2a4 }
+@media(max-width:1150px) {
+  #hud-root.cockpit .instrument-deck { gap:12px }
+  #hud-root.cockpit .blade-module { width:208px }
+}
+
+#hud-root.cockpit #villa-guide { position:static; order:4; font-size:14px; pointer-events:auto }
+#hud-root.cockpit .top:has(#villa-guide:not([hidden])) .hud-actions { margin-left:0 }
+#hud-root.cockpit #hud-authority:not([hidden])::before {
+  content:''; display:inline-block; margin-right:8px; width:9px; height:9px;
+  border-radius:50%; background:currentColor; box-shadow:0 0 7px currentColor;
+}
+#hud-root.cockpit #hud-authority[data-level=offline]::before { box-shadow:none }
+#hud-root.cockpit .top .cash-stat { display:grid; grid-template-columns:auto auto; align-items:center; column-gap:10px }
+#hud-root.cockpit .cash-stat #hud-cash { grid-column:2; grid-row:1/3 }
+#hud-root.cockpit .cash-stat .cash-target { grid-column:1; grid-row:2 }
+#hud-root.cockpit .clock-stat { display:flex; align-items:center; gap:10px }
+#hud-root.cockpit .top .clock-stat .instrument-label { max-width:65px; white-space:normal }
+#hud-root.cockpit .top .cash-stat .instrument-label { text-align:left }
+#hud-root.cockpit .top .cash-stat .cash-target { text-align:left; margin:0 }
+#hud-root.cockpit .top .cash-stat .cash-counter { padding:4px }
+@media(max-width:1150px) {
+  #hud-root.cockpit .top .clock-stat .instrument-label { display:none }
+  #hud-root.cockpit .top { gap:10px }
+}

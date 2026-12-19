@@ -527,7 +527,7 @@ export class WorldRenderer {
   }
   private weatherTown?: Town;
   private sunKey = "";
-  private readonly preset = daylightPreset(typeof location === "undefined" ? "" : location.search);
+  preset = daylightPreset(typeof location === "undefined" ? "" : location.search);
 
   private beginDraw(town: Town, dozer: Dozer, particles: ParticlePool, birds: Bird[], dt: number, showPlayer: boolean): RenderFrame {
     if (this.weatherTown !== town) {

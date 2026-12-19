@@ -45,6 +45,7 @@ class RigButton {
     if (!r) return;
     setText(this.label, `${r.label} · ${this.key}`);
     setText(this.status, flash ? `${r.status} · BLADE DOWN!` : r.status);
+    this.root.style.setProperty('--charge', Math.round(r.fill * 100) + '%');
     this.meter.style.width = `${Math.round(Math.max(0, Math.min(1, r.fill)) * 100)}%`;
     this.root.classList.toggle('hot', HOT.has(r.status));
     this.root.classList.toggle('career-flash', flash);
@@ -67,7 +68,7 @@ export class CareerStrip {
   private readonly banked = el('div', 'career-banked');
   private readonly wallet = el('div', 'career-cell', '<span class="instrument-label">BANKED</span><strong></strong>');
   private readonly hint = el('div', 'career-hint');
-  private readonly escrow = el('div', 'career-cell', '<span class="instrument-label">ESCROW</span><strong></strong>');
+  private readonly escrow = el('div', 'career-cell escrow', '<span class="instrument-label">ESCROW</span><strong></strong>');
   private readonly points = el('div', 'career-cell arcade-score', '<strong></strong><span class="career-combo"><i></i></span><small></small>');
   private readonly salvage = el('div', 'career-cell', '<span class="instrument-label">SALVAGE</span><strong></strong><span class="career-combo"><i></i></span><small></small>');
   private readonly blade = new RigButton('blade');
@@ -101,6 +102,7 @@ export class CareerStrip {
       setText(this.escrow.querySelector('strong')!, money(s.run.escrow));
       setText(this.salvage.querySelector('strong')!, `${s.run.multiplier.toFixed(2)}×`);
       const chained = s.run.comboCells > 0;
+      this.salvage.classList.toggle('idle', !chained);
       const combo = this.salvage.querySelector<HTMLElement>('.career-combo')!;
       combo.hidden = !chained;
       combo.querySelector('i')!.style.width = `${Math.round(s.run.comboFill * 100)}%`;

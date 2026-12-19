@@ -112,6 +112,8 @@ export interface SessionRules {
 
 /** What the county card hands the game: mode, the locked season, and the chosen county and sky. */
 export interface CountyDeployment {
+  daylight?: import('../render/lighting').Daylight;
+  chooseContract?: boolean;
   traffic?: Density;
   kind: SessionKind;
   season: SeasonId;
