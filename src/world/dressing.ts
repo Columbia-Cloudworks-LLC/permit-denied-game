@@ -1,3 +1,5 @@
+import { schoolById } from "./schoolVariants";
+import { dressSchool } from "./schoolGrounds";
 import { aabbOverlap, pointInPoly } from "../game/math";
 import { Rng } from "../game/rng";
 import type { CoverKind, GroundPatch, Lot, LotIdentity, Prop } from "../structure/types";
@@ -307,6 +309,8 @@ export function dressLot(
   if (building) building.lotId = lot.id;
   const drive = drivewayPatch(lot);
   const cap = Math.min(template.maxAssets, budget);
+  const school = building && schoolById.get(building.archetypeId);
+  if (school) return dressSchool(lot, school);
   const props = placeTemplateSlots(lot, building, template, rng, occ, cap, corridors, eligible);
   if (building) placeServiceYard(lot, building, props, occ, cap, corridors, eligible);
   const cover = lotCover(template.cover, arid);

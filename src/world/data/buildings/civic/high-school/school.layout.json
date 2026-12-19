@@ -1,0 +1,674 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "gym",
+      "kind": "retail",
+      "floor": 0,
+      "x": 0.6,
+      "y": 0.0,
+      "w": 0.4,
+      "d": 1.0,
+      "finish": "plank",
+      "contents": [
+        {
+          "id": "hoop-0",
+          "kind": "hoop",
+          "x": 0.4,
+          "y": 0.03333,
+          "w": 0.2,
+          "d": 0.11667,
+          "h": 2.2,
+          "rotation": 0
+        },
+        {
+          "id": "hoop-1",
+          "kind": "hoop",
+          "x": 0.4,
+          "y": 0.83333,
+          "w": 0.2,
+          "d": 0.11667,
+          "h": 2.2,
+          "rotation": 0
+        },
+        {
+          "id": "display-fridge-2",
+          "kind": "display-fridge",
+          "x": 0.77,
+          "y": 0.83333,
+          "w": 0.18,
+          "d": 0.08333,
+          "h": 1.8,
+          "rotation": 0
+        },
+        {
+          "id": "bleachers-3",
+          "kind": "bleachers",
+          "x": 0.04,
+          "y": 0.16667,
+          "w": 0.18,
+          "d": 0.29167,
+          "h": 1.6,
+          "rotation": 0
+        },
+        {
+          "id": "bleachers-4",
+          "kind": "bleachers",
+          "x": 0.04,
+          "y": 0.5,
+          "w": 0.18,
+          "d": 0.29167,
+          "h": 1.6,
+          "rotation": 0
+        },
+        {
+          "id": "bleachers-5",
+          "kind": "bleachers",
+          "x": 0.78,
+          "y": 0.16667,
+          "w": 0.18,
+          "d": 0.29167,
+          "h": 1.6,
+          "rotation": 0
+        },
+        {
+          "id": "bleachers-6",
+          "kind": "bleachers",
+          "x": 0.78,
+          "y": 0.5,
+          "w": 0.18,
+          "d": 0.29167,
+          "h": 1.6,
+          "rotation": 0
+        }
+      ],
+      "floorDesigns": [
+        {
+          "id": "court",
+          "kind": "court",
+          "x": 0.23,
+          "y": 0.06,
+          "w": 0.54,
+          "d": 0.88
+        }
+      ]
+    },
+    {
+      "id": "commons",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.0,
+      "y": 0.4166666666666667,
+      "w": 0.6,
+      "d": 0.25,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "rack0.7-0.04",
+          "kind": "rack",
+          "x": 0.7,
+          "y": 0.04,
+          "w": 0.24,
+          "d": 0.15,
+          "h": 1.65,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "english",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "w": 0.26666666666666666,
+      "d": 0.4166666666666667,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "school-desks0.1-0.26",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.1-0.65",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.26",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.65",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "office-desk0.34-0.03",
+          "kind": "office-desk",
+          "x": 0.34,
+          "y": 0.03,
+          "w": 0.32,
+          "d": 0.15,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "math",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.26666666666666666,
+      "y": 0.0,
+      "w": 0.3333333333333333,
+      "d": 0.4166666666666667,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "school-desks0.1-0.26",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.1-0.65",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.26",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.65",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "office-desk0.34-0.03",
+          "kind": "office-desk",
+          "x": 0.34,
+          "y": 0.03,
+          "w": 0.32,
+          "d": 0.15,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "office",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.0,
+      "y": 0.6666666666666666,
+      "w": 0.26666666666666666,
+      "d": 0.3333333333333333,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "office-desk0.13-0.34",
+          "kind": "office-desk",
+          "x": 0.13,
+          "y": 0.34,
+          "w": 0.56,
+          "d": 0.26,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "filing-cabinet0.75-0.08",
+          "kind": "filing-cabinet",
+          "x": 0.75,
+          "y": 0.08,
+          "w": 0.2,
+          "d": 0.28,
+          "h": 1.5,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "cafeteria",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.26666666666666666,
+      "y": 0.6666666666666666,
+      "w": 0.3333333333333333,
+      "d": 0.3333333333333333,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "table0.1-0.26",
+          "kind": "table",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "table0.1-0.65",
+          "kind": "table",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "table0.61-0.26",
+          "kind": "table",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "table0.61-0.65",
+          "kind": "table",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "counter0.04-0.03",
+          "kind": "counter",
+          "x": 0.04,
+          "y": 0.03,
+          "w": 0.58,
+          "d": 0.13,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "commercial-oven0.73-0.03",
+          "kind": "commercial-oven",
+          "x": 0.73,
+          "y": 0.03,
+          "w": 0.2,
+          "d": 0.16,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "upper-hall",
+      "kind": "production",
+      "floor": 1,
+      "x": 0.0,
+      "y": 0.4166666666666667,
+      "w": 0.6,
+      "d": 0.25,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "rack0.7-0.04",
+          "kind": "rack",
+          "x": 0.7,
+          "y": 0.04,
+          "w": 0.24,
+          "d": 0.15,
+          "h": 1.65,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "kind": "production",
+      "floor": 1,
+      "x": 0.0,
+      "y": 0.0,
+      "w": 0.26666666666666666,
+      "d": 0.4166666666666667,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "school-desks0.1-0.26",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.1-0.65",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.26",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.65",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "office-desk0.34-0.03",
+          "kind": "office-desk",
+          "x": 0.34,
+          "y": 0.03,
+          "w": 0.32,
+          "d": 0.15,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "biology",
+      "kind": "production",
+      "floor": 1,
+      "x": 0.26666666666666666,
+      "y": 0.0,
+      "w": 0.3333333333333333,
+      "d": 0.4166666666666667,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "table0.1-0.26",
+          "kind": "table",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "table0.1-0.65",
+          "kind": "table",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "table0.61-0.26",
+          "kind": "table",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "table0.61-0.65",
+          "kind": "table",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "counter0.12-0.03",
+          "kind": "counter",
+          "x": 0.12,
+          "y": 0.03,
+          "w": 0.76,
+          "d": 0.14,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "library",
+      "kind": "production",
+      "floor": 1,
+      "x": 0.0,
+      "y": 0.6666666666666666,
+      "w": 0.26666666666666666,
+      "d": 0.3333333333333333,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "shelf0.06-0.07",
+          "kind": "shelf",
+          "x": 0.06,
+          "y": 0.07,
+          "w": 0.13,
+          "d": 0.61,
+          "h": 1.55,
+          "rotation": 0
+        },
+        {
+          "id": "shelf0.39-0.07",
+          "kind": "shelf",
+          "x": 0.39,
+          "y": 0.07,
+          "w": 0.13,
+          "d": 0.61,
+          "h": 1.55,
+          "rotation": 0
+        },
+        {
+          "id": "shelf0.77-0.07",
+          "kind": "shelf",
+          "x": 0.77,
+          "y": 0.07,
+          "w": 0.13,
+          "d": 0.61,
+          "h": 1.55,
+          "rotation": 0
+        },
+        {
+          "id": "table0.29-0.77",
+          "kind": "table",
+          "x": 0.29,
+          "y": 0.77,
+          "w": 0.44,
+          "d": 0.19,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "art",
+      "kind": "production",
+      "floor": 1,
+      "x": 0.26666666666666666,
+      "y": 0.6666666666666666,
+      "w": 0.3333333333333333,
+      "d": 0.3333333333333333,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "school-desks0.1-0.26",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.1-0.65",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.26",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.65",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "office-desk0.34-0.03",
+          "kind": "office-desk",
+          "x": 0.34,
+          "y": 0.03,
+          "w": 0.32,
+          "d": 0.15,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "a": "commons",
+      "b": "english",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "commons",
+      "b": "math",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "commons",
+      "b": "office",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "commons",
+      "b": "cafeteria",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "upper-hall",
+      "b": "history",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "upper-hall",
+      "b": "biology",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "upper-hall",
+      "b": "library",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "upper-hall",
+      "b": "art",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "commons",
+      "b": "gym",
+      "at": 0.5,
+      "width": 0.32
+    }
+  ],
+  "stairs": [
+    {
+      "a": "commons",
+      "b": "upper-hall",
+      "x": 0.03,
+      "y": 0.51,
+      "w": 0.11,
+      "d": 0.14,
+      "rotation": 90
+    }
+  ]
+}
