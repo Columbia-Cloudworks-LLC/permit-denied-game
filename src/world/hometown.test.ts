@@ -34,9 +34,9 @@ it.each(Object.entries(signatures))('renders and breaks %s once', (id,kind)=>{
   expect(p.ejecta.length).toBe(count);
 });
 
-it('places all ten venues across two township layouts without repeats',()=>{
+it('places all ten venues across four township layouts without repeats',()=>{
   const found = new Set<string>();
-  for(const seed of [1,2]){
+  for(const seed of [1,2,3,4]){
     const t=createTown({district:'d30',seed,campaign:campaignLevelById('township')});
     const venues=t.buildings.map(b=>b.archetypeId).filter(id=>id in signatures);
     expect(new Set(venues).size).toBe(venues.length);

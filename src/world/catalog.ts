@@ -662,8 +662,82 @@ const ISLAND_ASSETS: readonly AssetDef[] = [
   ]),
 ];
 
+function schoolEquipment(id: string, w: number, d: number, h: number, boxes: RenderBox[]): AssetDef {
+  const bus = id === "parked-school-bus";
+  return asset({
+    id, family: "commercial", tags: ["commercial"], zones: ["yard"], roadsideOk: false,
+    footprint: { w, d, h }, collision: { w, d }, material: "metal", hp: bus ? 55 : 24,
+    mass: bus ? 6 : 2, resistance: bus ? .8 : .45, bladeMul: 1, trackHazard: 0, cash: bus ? 50 : 16,
+    destruction: bus ? "crush" : "bend-snap", debris: debris(2, 4, 8, .8, .5, "beam"),
+    variants: 1, boxes, minClear: .12, sparks: true, birdGag: false, explodeRadius: 0,
+    explodeImpulse: 0, explodeDamage: 0, yawResist: .5,
+    campaign: { levels: { village: 1, township: 1, suburb: 1 } },
+  });
+}
+
+const schoolEquipmentCatalog = [
+  schoolEquipment("field-scoreboard", 3, .46, 2.45, [
+    ...[-1, 1].map(x => box(x, 0, 0, .14, .18, 1.38, MET.t, MET.l, MET.r)),
+    box(0, 0, 1.3, 3, .3, 1.15, 0x344154, 0x152336, 0x283449),
+    ...[-1, 1].flatMap(side => [
+      box(0, side * .16, 2.23, 2.94, .03, .11, 0xffdb65, 0xffbf37, 0xffca44),
+      ...[-.83, .83].flatMap(x => [
+        box(x, side * .16, 2.03, .82, .04, .08, 0xf2f4fa, 0xe2e7f1, 0xf2f4fa),
+        ...[-.16, .16].flatMap(dx => [
+          box(x + dx, side * .17, 1.5, .24, .05, .39, 0xffcd51, 0xff9a31, 0xffac38),
+          box(x + dx, side * .21, 1.57, .1, .03, .25, 0x283449, 0x152336, 0x283449),
+        ]),
+      ]),
+    ]),
+  ]),
+  schoolEquipment("field-bleachers", 4.6, 1.6, 1.7, [
+    ...[-2, 0, 2].map(x => box(x, -.68, 0, .08, .08, 1.6, MET.t, MET.l, MET.r)),
+    box(0, -.68, 1.6, 4.6, .08, .08, MET.t, MET.l, MET.r),
+    ...[0, 1, 2, 3].flatMap(i => [
+      ...[-1.8, 1.8].map(x => box(x, .6 - i * .38, 0, .1, .24, .23 + .29 * i, MET.t, MET.l, MET.r)),
+      box(0, .6 - i * .38, .23 + .29 * i, 4.6, .35, .12, 0xd8dfe2, 0x647482, 0x8b9ba4),
+      box(0, .47 - i * .38, .35 + .29 * i, 4.6, .12, .12, 0x4274a5, 0x223b62, 0x305380),
+    ]),
+  ]),
+  schoolEquipment("football-upright", .32, 2.5, 3.1, [
+    box(0, 0, 0, .24, .24, .85, 0x355987, 0x213858, 0x20364d),
+    box(0, 0, .85, .09, .09, .65, 0xffdf36, 0xd68d11, 0xffc21c),
+    box(0, 0, 1.5, .09, 2.5, .09, 0xffdf36, 0xd68d11, 0xffc21c),
+    ...[-1.2, 1.2].map(y => box(0, y, 1.59, .09, .09, 1.51, 0xffdf36, 0xd68d11, 0xffc21c)),
+  ]),
+  schoolEquipment("play-tower", 3.6, 1.5, 2.3, [
+    ...[-1.45, -.55].flatMap(x => [-.52, .52].map(y => box(x, y, 0, .1, .1, 2, 0x299eaa, 0x16657b, 0x1a8792))),
+    box(-1, 0, 1, 1.12, 1.22, .13, 0xffba22, 0xd98317, 0xf99c14),
+    box(-1, 0, 1.94, 1.5, 1.5, .19, 0xf24e43, 0xa02525, 0xc83632),
+    box(-1, 0, 2.13, 1.05, 1.05, .17, 0xff6956, 0xa02525, 0xc83632),
+    ...[0, 1, 2, 3, 4].map(i => box(-1.48, 0, .14 + .18 * i, .08, 1, .07, 0xffcc32, 0xaf7117, 0xd98317)),
+    ...Array.from({ length: 12 }, (_, i) => [
+      box(-.36 + .18 * i, 0, 1 - i * .084, .2, .77, .12, 0xffcb24, 0xdb7610, 0xfa9715),
+      ...[-.36, .36].map(y => box(-.36 + .18 * i, y, 1.11 - i * .084, .2, .08, .14, 0xf26133, 0xc5471c, 0xdc4421)),
+    ]).flat(),
+  ]),
+  schoolEquipment("parked-school-bus", 3.8, 1.18, 1.47, [
+    ...[-1.25, 1.23].map(x => box(x, -.49, 0, .44, .2, .44, 0x313338, 0x16171b, 0x23242a)),
+    box(0, 0, .28, 3.8, 1.08, .47, 0xffbf1f, 0xd58308, 0xffaa04),
+    box(-.22, 0, .57, 3.36, 1.1, .08, 0x242527, 0x13151a, 0x1f2326),
+    box(-.22, 0, .75, 3.34, 1.06, .53, 0x425663, 0x1e3749, 0x325369),
+    ...Array.from({ length: 8 }, (_, i) => box(-1.85 + i * .464, 0, .75, .065, 1.1, .53, 0xffc321, 0xce800d, 0xffaf02)),
+    box(-.22, 0, 1.28, 3.36, 1.12, .14, 0xffcf35, 0xd5890c, 0xffae0d),
+    box(1.87, 0, .32, .06, .66, .32, 0x525965, 0x16171b, 0x303234),
+    ...[-1.25, 1.23].flatMap(x => [
+      box(x, .52, 0, .46, .12, .44, 0x313338, 0x16171b, 0x23242a),
+      box(x, .58, .11, .22, .02, .22, 0x9a9c99, 0x80838a, 0x33343a),
+    ]),
+    ...[-.42, .42].map(y => box(1.88, y, .46, .04, .14, .13, 0xfff298, 0xf8dfa2, 0xfff9bf)),
+    box(1.18, .55, .34, .4, .04, .93, 0x373d41, 0x212e39, 0x313d48),
+    box(1.18, .58, .36, .04, .02, .9, 0xa0a5a9, 0x80838a, 0x63686d),
+    ...[-1.24, .54].map(x => box(x, 0, 1.42, .39, .56, .045, 0xf1e6bf, 0x8a8270, 0x948a6c)),
+  ]),
+];
+
 export const ASSET_CATALOG: readonly AssetDef[] = [
   ...CONTENT_ASSETS,
+  ...schoolEquipmentCatalog,
   ...SERVICE_YARD_ASSETS,
   ...RESIDENTIAL_ASSETS,
   asset({

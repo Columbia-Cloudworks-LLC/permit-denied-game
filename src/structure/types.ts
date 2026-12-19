@@ -554,6 +554,8 @@ export interface Lot {
 }
 
 export interface GroundPatch {
+  schoolId?: string;
+  campus?: "parking" | "loop" | "field" | "playground";
   underDrive?: boolean;
   /** Paint in the parcel frame, independent of the axis-aligned cover bounds. */
   parcel?: { heading: number; family: boolean; care?: "tidy" | "usual" | "rough" };

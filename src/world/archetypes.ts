@@ -1,3 +1,4 @@
+import { schools, schoolVariant } from "./schoolVariants";
 import { buildingPackages } from './data/buildings/packages';
 import { parseCampaignPlacement } from './campaignPlacement';
 import { validateConstruction, validateLayout, stairLandingCells, type ConstructionDef, type LayoutDef, type OpeningDef } from '../structure/construction';
@@ -493,7 +494,14 @@ export const BUILDING_FILES = parseContentFiles({
   ...buildingPackages,
   ...import.meta.glob<string>('./data/**/*.construction.json', { eager: true, query: '?raw', import: 'default' }),
 });
-export const ARCHETYPES = parseBuildingPackages(BUILDING_FILES);
+const authored = parseBuildingPackages(BUILDING_FILES);
+const variants = schools.filter(s => s.index > 0).map(school => {
+  const def = schoolVariant(authored.find(a => a.id === school.base)!, school);
+  const issues = validateBuildingDefinition(def);
+  if (issues.length || authored.some(a => a.id === def.id)) throw new Error(def.id + " invalid school " + issues.join(", "));
+  return freezeDefinition(def);
+});
+export const ARCHETYPES = Object.freeze([...authored, ...variants]);
 const BY_ID = new Map(ARCHETYPES.map(a => [a.id, a]));
 /** Lazily loaded packages (regional landmarks) join the id lookup; `ARCHETYPES` stays the eager roster. */
 export function registerArchetypes(extra: readonly Archetype[]): void {

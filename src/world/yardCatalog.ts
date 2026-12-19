@@ -75,7 +75,7 @@ export function layoutYard(assets = discoverYardAssets(), x = 8, y = 12): YardBa
   for (const asset of assets) {
     if (yardAssetIssue(asset)) continue;
     const w = asset.w + asset.clearance * 2, d = asset.d + asset.clearance * 2;
-    if (cx > x && (cx + w > x + 140 || category !== asset.category)) { cx = x; cy += row + 6; row = 0; }
+    if (cx > x && (cx + w > x + 164 || category !== asset.category)) { cx = x; cy += row + 6; row = 0; }
     out.push({ key: `baseline:${asset.id}`, asset, variant: 0, baseline: true, x: cx, y: cy, w, d });
     cx += w + 6; row = Math.max(row, d); category = asset.category;
   }

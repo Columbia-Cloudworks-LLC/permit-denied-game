@@ -802,6 +802,7 @@ export function attachDriveway(
   building: Building,
   others: readonly Lot[],
   grid?: SurfaceGrid,
+  dropOff?: { x: number; y: number },
 ): { corridor: { x: number; y: number }[]; reject?: NhoodReject } | null {
   const seg = b.segments.find((s) => s.id === lot.frontage.segmentId);
   if (!seg) return { corridor: [], reject: { kind: "driveway", reason: "missing-frontage", points: lot.boundary } };
@@ -811,8 +812,8 @@ export function attachDriveway(
   const bd = building.d * building.cellSize;
   const towardStreetX = -Math.cos(lot.heading);
   const towardStreetY = -Math.sin(lot.heading);
-  const arrivalX = building.x + bw * 0.5 + towardStreetX * (Math.abs(towardStreetX) > 0.5 ? bw * 0.5 + 0.55 : 0.2);
-  const arrivalY = building.y + bd * 0.5 + towardStreetY * (Math.abs(towardStreetY) > 0.5 ? bd * 0.5 + 0.55 : 0.2);
+  const arrivalX = dropOff?.x ?? building.x + bw * 0.5 + towardStreetX * (Math.abs(towardStreetX) > 0.5 ? bw * 0.5 + 0.55 : 0.2);
+  const arrivalY = dropOff?.y ?? building.y + bd * 0.5 + towardStreetY * (Math.abs(towardStreetY) > 0.5 ? bd * 0.5 + 0.55 : 0.2);
   const style = drivewayStyle(lot.identity);
   // Preview both snaps without mutating IDs, accesses or neighboring
   // frontage intervals. Reject before committing any graph changes.
