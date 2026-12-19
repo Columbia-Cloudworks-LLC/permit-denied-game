@@ -130,8 +130,8 @@ try {
   assert.equal(await page.locator('#analytics-allow').isDisabled(), true);
   assert.equal(scripts.length, 0);
   await page.locator('#analytics-decline').click();
-  // Time Challenge is the default mode, and a county opens on its briefing with the clock held.
-  await page.locator('[data-act=begin]').click();
+  // Standard dispatch proceeds directly to the drop after the consent gate.
+  assert.equal(await page.locator('[data-act=begin]').isVisible(), false);
   await skipDrop(page);
   await page.waitForFunction(() => window.__pd?.ready?.() === true && window.__pd.snapshot().elapsed > 0);
   await page.reload(); await page.waitForFunction(() => window.__pd?.version === 1);
