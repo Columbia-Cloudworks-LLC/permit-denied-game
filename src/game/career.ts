@@ -260,7 +260,7 @@ export interface Settlement {
 }
 
 export const TIME_BONUS_PER_SECOND = price(250);
-export const CAPITOL_BOUNTY = price(35000);
+export const CAPITOL_BOUNTY = price(250000);
 export const GUARD_RELIEF_BONUS = price(15000);
 
 export function settleRun(input: SettlementInput): Settlement {

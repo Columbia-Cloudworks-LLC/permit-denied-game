@@ -22,8 +22,8 @@ export interface ExplosiveTierSpec {
 }
 
 export const EXPLOSIVE_TIERS: Record<AttachmentTier, ExplosiveTierSpec> = {
-  1: { cooldown: 22, cellRefund: 0.2, vehicleRefund: 1, window: 4, radius: 3.5, icd: 0.4, maxBlasts: 10, steel: 0.5, concrete: 0.5, vehicleImpulse: 9 },
-  2: { cooldown: 18, cellRefund: 0.25, vehicleRefund: 1.25, window: 5, radius: 4.5, icd: 0.35, maxBlasts: 14, steel: 1, concrete: 0.85, vehicleImpulse: 14 },
+  1: { cooldown: 22, cellRefund: 0.2, vehicleRefund: 1, window: 4, radius: 2.5, icd: 0.65, maxBlasts: 3, steel: 0.35, concrete: 0.3, vehicleImpulse: 9 },
+  2: { cooldown: 18, cellRefund: 0.25, vehicleRefund: 1.25, window: 5, radius: 4.5, icd: 0.35, maxBlasts: 9, steel: 0.75, concrete: 0.65, vehicleImpulse: 14 },
   3: { cooldown: 14, cellRefund: 0.3, vehicleRefund: 1.5, window: 6.5, radius: 6, icd: 0.28, maxBlasts: 23, steel: 1, concrete: 1, vehicleImpulse: 26 },
 };
 
@@ -37,7 +37,7 @@ export const JATO_HIT_MUL = 5;
 export const JATO_TURN = 0.3;
 
 export const RIPPER_TIERS: Record<AttachmentTier, { slow: number; radius: number; crack: number }> = {
-  1: { slow: 0.15, radius: 5, crack: 0.35 },
+  1: { slow: 0.15, radius: 4, crack: 0.25 },
   2: { slow: 0.1, radius: 7, crack: 0.5 },
   3: { slow: 0.05, radius: 9, crack: 0.7 },
 };
@@ -78,6 +78,8 @@ export interface AuxState {
 }
 
 export interface AttachmentRig {
+  reinforcedDamage: number;
+  foundationDamage: number;
   blade: ExplosiveBladeState | null;
   aux: AuxState | null;
   /** Presentation: the HUD and audio read and clear these one-shot cues. */
@@ -93,7 +95,14 @@ export function createRig(loadout: DozerLoadout): AttachmentRig {
   const aux = loadout.aux
     ? { id: loadout.aux.id, tier: loadout.aux.tier, cooldown: 0, burn: 0, deployed: false, pulse: 0, trench: 0, tether: null }
     : null;
-  return { blade, aux, cues: [] };
+  // Use the resolved machine stats so saved loadouts and replays scale identically.
+  const hydraulics = Math.min(1, (loadout.bladeWidthMul - 1) / (1.4 - 1));
+  const ballast = Math.min(1, loadout.resistanceCut / 0.98);
+  return {
+    blade, aux, cues: [],
+    reinforcedDamage: 0.4 + 0.6 * hydraulics,
+    foundationDamage: 0.4 + 0.6 * ballast,
+  };
 }
 
 /** Q: arm the charged blade. Only with the blade down; otherwise a buzzer and the indicator flash. */

@@ -1,4 +1,4 @@
-import { ChicagoMission } from './chicagoMission';
+import { ChicagoMission, chicagoSalvage } from './chicagoMission';
 import { ChicagoSigns } from '../render/chicagoSigns';
 import { mosqueHeadroom } from "../render/mosqueRegistry";
 import { churchHeadroom } from "../churches/registry";
@@ -1545,7 +1545,9 @@ class Game {
     // County purchasing orders cover at most two ordinary targets in salvage.
     // Excess demolition still advances score and spendable in-run cash.
     const ceiling = this.campaign && this.contract !== 'standard' ? 2 * this.levelOf(this.campaign).dollarTarget : Infinity;
-    this.escrow = Math.min(ceiling, this.escrow + credited);
+    const gross = this.campaign?.levelEarned ?? 0;
+    const salvage = this.chicago ? chicagoSalvage(gross + credited) - chicagoSalvage(gross) : credited;
+    this.escrow = Math.min(ceiling, this.escrow + salvage);
     if (this.campaign) {
       creditCampaignEarnings(this.campaign, credited);
       this.cash = this.campaign.spendable;
@@ -2385,7 +2387,7 @@ private authorityHud(): HudState["authority"] {
         bonus: campaign.county.regionId === 'US-IL' ? this.finaleSeconds : undefined,
         district: campaign.county.index, cleared: this.countyProgress?.clearedCount(campaign.county.regionId) ?? 0,
       } : undefined,
-      briefing: this.chicago ? 'You wrote “Sears Tower.” County records say it no longer exists. Make the paperwork accurate.\nDemolish Hancock, Merchandise Mart and Willis Tower in any order.\n350 seconds · Earn $15,000 for a $1,500 clear bonus.' : special ? special.objective + '\nCounty clock ' + Math.ceil(this.timeLeft) + 's · ' + campaign.season + ' · ' + (campaign.county?.weather ?? 'clear') +
+      briefing: this.chicago ? 'You wrote “Sears Tower.” County records say it no longer exists. Make the paperwork accurate.\nDemolish Hancock, Merchandise Mart and Willis Tower in any order.\n350 seconds · Earn $15,000 for a $1,500 clear bonus.\nSalvage pays less above $15,000. Maximum $45,000 before bonuses.' : special ? special.objective + '\nCounty clock ' + Math.ceil(this.timeLeft) + 's · ' + campaign.season + ' · ' + (campaign.county?.weather ?? 'clear') +
         '\nSalvage limit $' + (level.dollarTarget * 2).toLocaleString('en-US') + ' · Clock bonus up to 25% of salvage.' : campaignBriefingText(level, campaign.season, briefingCounty, this.town.climate) + signatureLine,
       victory: campaign.victory,
       complete: campaign.complete,

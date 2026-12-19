@@ -261,9 +261,9 @@ Between county runs the dozer lives in the **Home Yard** (**Return to Yard** on 
 | Spruce Moose ramp (orange) | Halt on it (< 1.5 m/s) | Unfolds the atlas to deploy a county. |
 | Trophy lot | — | Fills with crushed cruisers (one per three counties cleared), salvaged signs and caps as lifetime cash grows, and one branded signboard rack for each regional establishment demolished in a paying run (the newest eight). |
 
-**Escrow and settlement** (`settleRun` in `src/game/career.ts`). Run cash is escrow, already multiplied live by Salvage Magnetics and the combo. A run settles exactly once, however it ends:
+**Escrow and settlement** (`settleRun` in `src/game/career.ts`). Salvage Magnetics and the combo multiply gross earnings. In Chicago Standard, the first $15,000 goes to escrow in full, the next $150,000 at 10%, and further earnings at 1% up to $45,000 total salvage. The $1,500 objective bonus, clock bonus and hazard pay are separate. This does not reduce in-run spending money. A run settles exactly once, however it ends:
 
-- Time Challenge clear: escrow + $50 × seconds left, halved on a county cleared before; a first capitol (County 7) clear adds a $7,000 bounty.
+- Time Challenge clear: escrow + $50 × seconds left, halved on a county cleared before; a first capitol (County 7) clear adds a $50,000 bounty.
 - Time Challenge failure, restart, or bailout: 20% of escrow (halved on a replayed county).
 - Sandbox: 25% of escrow when the run is left.
 - Time Challenge weather adds Hazard Pay to escrow first (+10% rain, snow, fog or blowing dust; +15% extreme heat; +20% storm, blizzard, squall or haboob; +25% monsoon), on any outcome.
@@ -287,7 +287,7 @@ On departure, a Fulton balloon rises and the plane's shadow follows the directio
 
 **Overtime** (`src/game/rampage.ts`). Success immediately settles the original contract. A skippable celebration plays on the frozen town. Continuing resumes that exact scene and starts a new tally without the county clock. The rate only applies to new earnings and rises from 1.25× to 5× over five minutes. Track overload adds heat. Cash out with the button or hold C for 0.8 seconds. Leaving also banks extra cash. Clearing every eligible property adds $10,000 and closes the run. None of these outcomes can reverse the county clear or repay the contract.
 
-**Skunkworks** (opens at any track level 3; one blade slot, one aux slot): Shaped-Charge Blade (charges over 22/18/14 s, faster for each cell and vehicle wrecked; **Q** with the blade down arms a 4/5/6.5 s window of detonations every 0.40/0.35/0.28 s, radius 3.5/4.5/6 m), JATO Thrusters (2.5/2.85/3.2× cruiser speed for 1.5/2/2.5 s, five times the hit, 30% steering), Seismic Ripper (−15/10/5% speed, a trench, and pulses that pre-crack foundations to 35/50/70% within 5/7/9 m), Wrecking Harpoon (18/24/30 m cable at 400/800/1200 kN of tension that tears out the support it hits).
+**Skunkworks** (opens at any track level 3; one blade slot, one aux slot): Shaped-Charge Blade (charges over 22/18/14 s, faster for each cell and vehicle wrecked; **Q** with the blade down arms a 4/5/6.5 s window of detonations every 0.65/0.35/0.28 s, radius 2.5/4.5/6 m, up to 3/9/23 blasts), JATO Thrusters (2.5/2.85/3.2× cruiser speed for 1.5/2/2.5 s, five times the hit, 30% steering), Seismic Ripper (−15/10/5% speed, a trench, and pulses that pre-crack foundations to up to 25/50/70% within 4/7/9 m), Wrecking Harpoon (18/24/30 m cable at 400/800/1200 kN of tension that tears out the support it hits). Hydraulic Overdrive scales blast damage against steel and concrete from 40% to 100% of the tier rating. Ballast & Torque scales the ripper’s maximum crack depth over the same range.
 
 **Prestige.** Liveries (Hazard-Stripe, Black-Ops Matte, Polished Chrome, 24K Municipal Nightmare Gold) and three range tiers, the last paving the yard into a floodlit concrete depot.
 

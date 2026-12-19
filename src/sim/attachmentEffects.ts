@@ -75,7 +75,7 @@ function detonate(town: Town, dozer: Dozer, particles: ParticlePool, events: Wor
       const dx = p.x - x, dy = p.y - y, dist = Math.hypot(dx, dy);
       // A ground blast reaches the floors it can see; the cascade does the rest.
       if (dist > r || p.z > r + 1) continue;
-      cash += applyCellDamage(b, cell, blastDamage(cell, spec), dist > 0.01 ? dx / dist : 0, dist > 0.01 ? dy / dist : 0, particles, events);
+      cash += applyCellDamage(b, cell, blastDamage(cell, spec, rig.reinforcedDamage), dist > 0.01 ? dx / dist : 0, dist > 0.01 ? dy / dist : 0, particles, events);
     }
   }
   for (const v of town.vehicles) {
@@ -104,9 +104,9 @@ function detonate(town: Town, dozer: Dozer, particles: ParticlePool, events: Wor
   return cash;
 }
 
-function blastDamage(cell: Cell, spec: (typeof EXPLOSIVE_TIERS)[1]): number {
+function blastDamage(cell: Cell, spec: (typeof EXPLOSIVE_TIERS)[1], strength: number): number {
   const cladding = cell.cladding?.hp ?? 0;
-  const share = LIGHT.has(cell.material) ? 1 : cell.material === 'metal' ? spec.steel : spec.concrete;
+  const share = LIGHT.has(cell.material) ? 1 : strength * (cell.material === 'metal' ? spec.steel : spec.concrete);
   // A full share vaporizes the cell through its cladding; a partial share fractures it.
   return share >= 1 ? cell.maxHp * 4 + cladding + 1 : cell.maxHp * share + cladding;
 }
@@ -145,7 +145,7 @@ function rip(town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEve
       const dx = p.x - tx, dy = p.y - ty, dist = Math.hypot(dx, dy);
       if (dist > spec.radius) continue;
       // Pre-crack to the tier's share of health; the pulse never finishes a cell by itself.
-      const cap = cell.maxHp * (1 - spec.crack);
+      const cap = cell.maxHp * (1 - spec.crack * rig.foundationDamage);
       if (cell.hp <= cap + 0.01) continue;
       cash += applyCellDamage(b, cell, cell.hp - cap, dist > 0.01 ? dx / dist : 0, dist > 0.01 ? dy / dist : 0, particles, events);
     }

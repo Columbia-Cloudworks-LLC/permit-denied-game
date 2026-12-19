@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
-import { ChicagoMission } from './chicagoMission';
+import { ChicagoMission, chicagoSalvage } from './chicagoMission';
 
 function fixture() {
   const buildings = ['river-mart', 'willis-bundle-tower', 'hancock-taper-tower'].map(archetypeId => ({
@@ -44,4 +44,9 @@ it('credits simultaneous 90% collapses once and respects offline dispatch', () =
   expect(mission.notices[0]).toContain('spelling');
   expect(authority.waveT).toBe(8);
   expect(authority.roadblocksLeft).toBe(0);
+});
+
+it('tapers Chicago escrow at each bracket without rounding away small credits', () => {
+  expect([0, 14_999, 15_000, 15_009, 15_010, 165_000, 165_100, 1_665_000, 2_000_000]
+    .map(chicagoSalvage)).toEqual([0, 14_999, 15_000, 15_000, 15_001, 30_000, 30_001, 45_000, 45_000]);
 });

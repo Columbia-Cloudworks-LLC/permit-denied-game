@@ -8,6 +8,14 @@ const sites = [
   ['willis-bundle-tower', 'SEARS', '“Dispatch, we lost Sears.” “Got you on tape.”'],
 ] as const;
 
+// Apply the brackets to cumulative gross so splitting a collapse across ticks
+// never changes the payout. Clock and optional goal bonuses stay separate.
+export function chicagoSalvage(gross: number): number {
+  if (gross <= 15_000) return gross;
+  if (gross <= 165_000) return 15_000 + Math.floor((gross - 15_000) / 10);
+  return Math.min(45_000, 30_000 + Math.floor((gross - 165_000) / 100));
+}
+
 export class ChicagoMission {
   readonly targets;
   readonly notices: string[] = [];
