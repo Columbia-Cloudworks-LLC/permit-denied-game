@@ -92,17 +92,23 @@ function landmarkBuildings(buildings: readonly Building[], level: CampaignLevelD
 
 /** Authoritative structural completion: 90% of original members gone and collapse settled. */
 export function landmarkDemolitionStatus(buildings: readonly Building[], level: CampaignLevelDef) {
-  const targets = landmarkBuildings(buildings, level);
-  const original = targets.flatMap(building => building.cells);
-  const gone = original.filter(cell => cell.state === 'gone').length;
+  return demolitionStatus(landmarkBuildings(buildings, level));
+}
+
+export function demolitionStatus(targets: Building[]) {
+  let original = 0, gone = 0;
+  for (const building of targets) {
+    original += building.cells.length;
+    for (const cell of building.cells) if (cell.state === 'gone') gone++;
+  }
   const unsettled = targets.some(building =>
     building.cells.some(cell => cell.state === 'falling') ||
     building.roofs.some(roof => roof.state === 'falling' || roof.state === 'sagging') ||
     building.floorTiles.some(tile => tile.state === 'falling'),
   );
-  const need = Math.max(1, Math.ceil(original.length * 0.9));
+  const need = Math.max(1, Math.ceil(original * 0.9));
   const progress = Math.min(1, gone / need);
-  return { progress, ready: progress >= 1 && !unsettled && targets.length > 0, remaining: original.length - gone, targets };
+  return { progress, ready: progress >= 1 && !unsettled && targets.length > 0, remaining: original - gone, targets };
 }
 
 export function dollarsReady(run: CampaignRun, level: CampaignLevelDef = currentLevel(run)): boolean {

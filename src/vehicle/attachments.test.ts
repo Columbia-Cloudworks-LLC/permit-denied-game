@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STOCK_LOADOUT, type DozerLoadout } from '../game/career';
+import { careerLoadout, emptyProfile, STOCK_LOADOUT, type DozerLoadout } from '../game/career';
 import { EXPLOSIVE_TIERS, JATO_TIERS, blastReady, createRig, pressAuxAbility, pressBladeAbility, rigReadout, spendBlast, stepRig } from './attachments';
 import { ParticlePool } from '../fx/particles';
 import { createTown } from '../world/town';
@@ -113,4 +113,16 @@ describe('attachment world effects', () => {
     for (let i = 0; i < 120 && cellPresent(target); i++) stepAttachmentEffects(town, dozer, new ParticlePool(), [], rig, 1 / 60);
     expect(cellPresent(target)).toBe(false);
   });
+});
+
+it('scales reinforced blast damage and ripper pulses independently up to full output', () => {
+  const p = emptyProfile();
+  const rig = () => createRig(careerLoadout(p));
+  expect(rig()).toMatchObject({ reinforcedDamage: 0.4, foundationDamage: 0.4 });
+  p.coreUpgrades.hydraulics = 5;
+  expect(rig().reinforcedDamage).toBeCloseTo(0.7);
+  expect(rig().foundationDamage).toBe(0.4);
+  p.coreUpgrades.ballast = 10;
+  p.coreUpgrades.hydraulics = 10;
+  expect(rig()).toMatchObject({ reinforcedDamage: 1, foundationDamage: 1 });
 });
