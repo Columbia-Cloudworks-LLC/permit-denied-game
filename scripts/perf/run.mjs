@@ -11,7 +11,7 @@ import { restarts } from "./restarts.mjs";
 import { summary } from "./metrics.mjs";
 
 const strings = "port revision out seconds warmup fixed seed county country season weather daylight zoom camera traffic parked props variant cycles ticks repeat ambient preset";
-const flags = "dev edge plain diagnostic historical capture film natural list noPerimeterArt";
+const flags = "dev edge plain diagnostic historical capture film natural list noPerimeterArt prepareOnly";
 const { values, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries([
   ...strings.split(" ").map(k => [k, { type: "string" }]),
   ...flags.split(" ").map(k => [k, { type: "boolean" }]),
@@ -20,6 +20,7 @@ if (values.list) { console.table(scenes); process.exit(0); }
 const { dev, edge, plain, diagnostic, historical, film } = values;
 const fixed = number("fixed", 0);
 if (film && !fixed) throw Error("--film requires --fixed");
+if (values.prepareOnly && (!fixed || film || values.capture || diagnostic)) throw Error("--prepareOnly requires --fixed without capture, film or GPU diagnostics");
 if (plain && diagnostic) throw Error("Use only one instrumentation mode");
 function number(k, fallback) {
   if (values[k] == null) return fallback;
@@ -61,7 +62,7 @@ try {
         await restarts(run, options, prefix + ".json");
         continue;
       }
-      const config = { ...options, scene };
+      const config = { ...options, scene, prepareOnly: !!values.prepareOnly };
       const workload = await page.evaluate(setup, config);
       let result = await page.evaluate(sample, config);
       if (film) {

@@ -226,12 +226,9 @@ export function drawWorldPoly(
   alpha = 1,
 ): void {
   if (verts.length < 3) return;
+  if (!currentGround()) return drawSlopedQuad(g, verts, fill, fill, alpha);
   const fast = (g as FaceGraphics).overviewFaces;
-  if (fast && !currentGround()) return drawSlopedQuad(g, verts, fill, fill, alpha);
-  const pts = currentGround() ? drape(verts) : verts.flatMap((v) => {
-    const p = worldToScreen(v.x, v.y, v.z);
-    return [p.x, p.y];
-  });
+  const pts = drape(verts);
   if (pts.length < 6) return;
   if (fast) return fast.polygon(pts,fill,alpha);
   g.poly(pts);
@@ -251,17 +248,14 @@ export function drawSlopedQuad(
 ): void {
   if (verts.length < 3) return;
   const fast = (g as FaceGraphics).overviewFaces;
-  if (fast) {
-    const projected = verts.length === 4 ? projectedQuad : [];
-    let i = 0;
-    for (const v of verts) {
-      projected[i++] = (v.x-v.y)*ISO_W;
-      projected[i++] = (v.x+v.y)*ISO_H-v.z*ISO_Z;
-    }
-    return fast.polygon(projected,top,alpha);
+  // Pixi keeps the coordinates. Only the synchronous mesh path can reuse scratch.
+  const pts = fast && verts.length === 4 ? projectedQuad : new Array<number>(verts.length * 2);
+  let i = 0;
+  for (const v of verts) {
+    pts[i++] = (v.x - v.y) * ISO_W;
+    pts[i++] = (v.x + v.y) * ISO_H - v.z * ISO_Z;
   }
-  const screen = verts.map((v) => worldToScreen(v.x, v.y, v.z));
-  const pts = screen.flatMap((p) => [p.x, p.y]);
+  if (fast) return fast.polygon(pts, top, alpha);
   g.poly(pts);
   g.fill({ color: top, alpha });
 }

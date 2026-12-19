@@ -462,3 +462,17 @@ it('draws the full machine over a flat-map tower and restores the street facade 
   renderer.invalidate();
   renderer.root.destroy({ children: true });
 });
+
+it("keeps rooftop activity bounds and opacity on raised street pieces", () => {
+  const renderer = new WorldRenderer();
+  const activity = { b: createTown().buildings[0]!, z: 8 };
+  const cull = { x: 1, y: 2, w: 3, d: 4, z0: 8, z1: 9 };
+  const piece = { depth: 40, offsetY: 3, activity, cull, paintAlpha: .35, retain: true, run: () => {} };
+  const raised = renderer["raisePiece"](piece, 2);
+  expect(raised.activity).toBe(activity);
+  expect(raised.cull).toBe(cull);
+  expect(raised.paintAlpha).toBe(.35);
+  expect(raised.depth).toBe(44);
+  expect(raised.offsetY).toBe(3 - 2 * ISO_Z);
+  expect(renderer["raisePiece"](piece, 2)).toBe(raised);
+});
