@@ -123,3 +123,16 @@ it("keeps extended phrase tokens separate from adjacent digits and literals", ()
   assert.doesNotMatch(packed, /\|undefined/);
   assert.equal(expandContent(packed), source);
 });
+
+it("restores the complete eager building glob with canonical paths and content", async () => {
+  const { buildingArchive } = await import("./compact-raw-json.mjs");
+  const { unpackBuildings } = await import("./building-archive.mjs");
+  const { archive } = await buildingArchive();
+  const files = unpackBuildings(archive);
+  const expected = {};
+  for await (const path of glob("src/world/data/buildings/**/*.json")) {
+    if (!/\.(building|layout)\.json$/.test(path)) continue;
+    expected["./"+path.replaceAll("\\","/").slice("src/world/".length)] = compactJsonText(await readFile(path,"utf8"));
+  }
+  assert.deepEqual(files,expected);
+});

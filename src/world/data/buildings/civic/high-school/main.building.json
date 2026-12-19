@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "id": "high-school",
+  "label": "CENTRAL HIGH SCHOOL",
+  "w": 15,
+  "d": 12,
+  "floors": 2,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "high-school"
+    ],
+    "form": [
+      "school"
+    ],
+    "style": [
+      "civic"
+    ]
+  },
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.2,
+      "kind": "door"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.8,
+      "kind": "door"
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "township": 1,
+      "suburb": 1
+    },
+    "maxRepeats": 1,
+    "urbanBands": [
+      "suburban",
+      "village-main-street"
+    ]
+  },
+  "cellSize": 0.62,
+  "footprint": [
+    [
+      "###############",
+      "###############",
+      "###############",
+      "###############",
+      "###############",
+      "###############",
+      "###############",
+      "###############",
+      "###############",
+      "###############",
+      "###############",
+      "###############"
+    ],
+    [
+      "#########......",
+      "#########......",
+      "#########......",
+      "#########......",
+      "#########......",
+      "#########......",
+      "#########......",
+      "#########......",
+      "#########......",
+      "#########......",
+      "#########......",
+      "#########......"
+    ]
+  ],
+  "layout": "school.layout.json",
+  "wallColor": 10900546,
+  "fasciaColor": 1654119,
+  "facadeDetails": [
+    {
+      "id": "clock-face2-11",
+      "kind": "clock-face",
+      "floor": 1,
+      "gx": 2,
+      "gy": 11,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "signboard4-11",
+      "kind": "signboard",
+      "floor": 1,
+      "gx": 4,
+      "gy": 11,
+      "side": "south",
+      "width": 4,
+      "text": "CENTRAL HIGH",
+      "faceColor": 1654119,
+      "trimColor": 15908167,
+      "textColor": 16777215
+    },
+    {
+      "id": "entry-steps2-11",
+      "kind": "entry-steps",
+      "floor": 0,
+      "gx": 2,
+      "gy": 11,
+      "side": "south",
+      "width": 2
+    },
+    {
+      "id": "display-glazing5-11",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 5,
+      "gy": 11,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "signboard10-11",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 10,
+      "gy": 11,
+      "side": "south",
+      "width": 4,
+      "text": "GO HAWKS",
+      "faceColor": 1654119,
+      "trimColor": 15908167,
+      "textColor": 16777215
+    },
+    {
+      "id": "display-glazing14-3",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 14,
+      "gy": 3,
+      "side": "east",
+      "width": 4
+    }
+  ],
+  "floorVoids": [
+    {
+      "floor": 1,
+      "x": 0,
+      "y": 6,
+      "w": 3,
+      "d": 2
+    }
+  ]
+}

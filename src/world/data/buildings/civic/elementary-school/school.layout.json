@@ -1,0 +1,407 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "grade-0",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "w": 0.3333333333333333,
+      "d": 0.4,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "school-desks0.1-0.26",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.1-0.65",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.26",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.65",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "office-desk0.34-0.03",
+          "kind": "office-desk",
+          "x": 0.34,
+          "y": 0.03,
+          "w": 0.32,
+          "d": 0.15,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "grade-1",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.3333333333333333,
+      "y": 0.0,
+      "w": 0.3333333333333333,
+      "d": 0.4,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "school-desks0.1-0.26",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.1-0.65",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.26",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.65",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "office-desk0.34-0.03",
+          "kind": "office-desk",
+          "x": 0.34,
+          "y": 0.03,
+          "w": 0.32,
+          "d": 0.15,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "grade-2",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.6666666666666666,
+      "y": 0.0,
+      "w": 0.3333333333333333,
+      "d": 0.4,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "school-desks0.1-0.26",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.1-0.65",
+          "kind": "school-desks",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.26",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "school-desks0.61-0.65",
+          "kind": "school-desks",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "office-desk0.34-0.03",
+          "kind": "office-desk",
+          "x": 0.34,
+          "y": 0.03,
+          "w": 0.32,
+          "d": 0.15,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "hall",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.0,
+      "y": 0.4,
+      "w": 1.0,
+      "d": 0.2,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "cabinet0.06-0.04",
+          "kind": "cabinet",
+          "x": 0.06,
+          "y": 0.04,
+          "w": 0.2,
+          "d": 0.18,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "cabinet0.73-0.04",
+          "kind": "cabinet",
+          "x": 0.73,
+          "y": 0.04,
+          "w": 0.2,
+          "d": 0.18,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "media-center",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.0,
+      "y": 0.6,
+      "w": 0.3333333333333333,
+      "d": 0.4,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "shelf0.06-0.07",
+          "kind": "shelf",
+          "x": 0.06,
+          "y": 0.07,
+          "w": 0.13,
+          "d": 0.61,
+          "h": 1.55,
+          "rotation": 0
+        },
+        {
+          "id": "shelf0.39-0.07",
+          "kind": "shelf",
+          "x": 0.39,
+          "y": 0.07,
+          "w": 0.13,
+          "d": 0.61,
+          "h": 1.55,
+          "rotation": 0
+        },
+        {
+          "id": "shelf0.77-0.07",
+          "kind": "shelf",
+          "x": 0.77,
+          "y": 0.07,
+          "w": 0.13,
+          "d": 0.61,
+          "h": 1.55,
+          "rotation": 0
+        },
+        {
+          "id": "table0.29-0.77",
+          "kind": "table",
+          "x": 0.29,
+          "y": 0.77,
+          "w": 0.44,
+          "d": 0.19,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "reception",
+      "kind": "production",
+      "floor": 0,
+      "x": 0.3333333333333333,
+      "y": 0.6,
+      "w": 0.3333333333333333,
+      "d": 0.2,
+      "finish": "linoleum",
+      "contents": [
+        {
+          "id": "counter0.02-0.12",
+          "kind": "counter",
+          "x": 0.02,
+          "y": 0.12,
+          "w": 0.3,
+          "d": 0.54,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": "lunchroom",
+      "kind": "kitchen",
+      "floor": 0,
+      "x": 0.6666666666666666,
+      "y": 0.6,
+      "w": 0.3333333333333333,
+      "d": 0.4,
+      "finish": "tile",
+      "contents": [
+        {
+          "id": "table0.1-0.26",
+          "kind": "table",
+          "x": 0.1,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "table0.1-0.65",
+          "kind": "table",
+          "x": 0.1,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "table0.61-0.26",
+          "kind": "table",
+          "x": 0.61,
+          "y": 0.26,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "table0.61-0.65",
+          "kind": "table",
+          "x": 0.61,
+          "y": 0.65,
+          "w": 0.3,
+          "d": 0.21,
+          "h": 0.8,
+          "rotation": 0
+        },
+        {
+          "id": "counter0.04-0.03",
+          "kind": "counter",
+          "x": 0.04,
+          "y": 0.03,
+          "w": 0.58,
+          "d": 0.13,
+          "h": 1,
+          "rotation": 0
+        },
+        {
+          "id": "commercial-oven0.73-0.03",
+          "kind": "commercial-oven",
+          "x": 0.73,
+          "y": 0.03,
+          "w": 0.2,
+          "d": 0.16,
+          "h": 1,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "a": "hall",
+      "b": "grade-0",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "hall",
+      "b": "grade-1",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "hall",
+      "b": "grade-2",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "hall",
+      "b": "media-center",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "hall",
+      "b": "reception",
+      "at": 0.5,
+      "width": 0.32
+    },
+    {
+      "a": "hall",
+      "b": "lunchroom",
+      "at": 0.5,
+      "width": 0.32
+    }
+  ]
+}

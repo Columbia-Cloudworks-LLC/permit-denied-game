@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "id": "elementary-school",
+  "label": "OAK ELEMENTARY SCHOOL",
+  "w": 12,
+  "d": 10,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "elementary-school"
+    ],
+    "form": [
+      "school"
+    ],
+    "style": [
+      "civic"
+    ]
+  },
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door",
+      "cell": {
+        "x": 6,
+        "y": 7
+      }
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "township": 1,
+      "suburb": 1,
+      "village": 1
+    },
+    "maxRepeats": 1,
+    "urbanBands": [
+      "suburban",
+      "village-main-street"
+    ]
+  },
+  "cellSize": 0.7,
+  "footprint": [
+    [
+      "############",
+      "############",
+      "############",
+      "############",
+      "############",
+      "############",
+      "############",
+      "############",
+      "####....####",
+      "####....####"
+    ]
+  ],
+  "layout": "school.layout.json",
+  "wallColor": 14662529,
+  "fasciaColor": 1472361,
+  "facadeDetails": [
+    {
+      "id": "school-name",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 0,
+      "gy": 9,
+      "side": "south",
+      "width": 4,
+      "text": "OAK ELEMENTARY",
+      "faceColor": 1472361,
+      "trimColor": 15908167,
+      "textColor": 16777215
+    },
+    {
+      "id": "entry-steps5-7",
+      "kind": "entry-steps",
+      "floor": 0,
+      "gx": 5,
+      "gy": 7,
+      "side": "south",
+      "width": 2
+    },
+    {
+      "id": "front-office",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 4,
+      "gy": 7,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "display-glazing9-9",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 9,
+      "gy": 9,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "clock-face11-4",
+      "kind": "clock-face",
+      "floor": 0,
+      "gx": 11,
+      "gy": 4,
+      "side": "east",
+      "width": 1
+    }
+  ]
+}

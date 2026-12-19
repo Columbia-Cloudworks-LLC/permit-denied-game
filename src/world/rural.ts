@@ -1,3 +1,4 @@
+import { pickSchool } from "./schoolVariants";
 import { authorityProfile } from "../game/authority";
 import { campaignPaintsOpenFields, type CampaignLevelDef, type CampaignLevelId } from "../game/campaign";
 import { DRESSING } from "../game/constants";
@@ -25,6 +26,7 @@ import {
   expandStreets,
   parcelHitsRoad,
   placeBuildingInLot,
+  fitArchetypeInLot,
   runWithParcelProfile,
   type NhoodDebug,
   type NhoodReject,
@@ -263,6 +265,9 @@ function generateRuralLayoutInner(
   // families and retain their original seeded regional choices.
   const verifiedPlan = plan && ['chicago', 'new-york-city', 'los-angeles'].includes(plan.id);
   const stock = ARCHETYPES.filter(a => {
+    // Preserve the original atlas street plan and its recorded approaches.
+    if (a.traits?.form?.includes("school")) return false;
+    if (regional && a.traits?.form?.includes('hometown')) return false;
     if (a.campaign?.family === 'synagogue') return verifiedPlan && (regional?.regionBoosts?.[a.id] ?? 1) > 1;
     if (a.campaign?.family === 'mosque') return verifiedPlan && regionalWeight(regional, a.id) > 1;
     return true;
@@ -307,11 +312,17 @@ function generateRuralLayoutInner(
         if (placeCampaignLot(run, parcel, undefined, pool, (_, __, tried) => tried.size ? undefined : def)) break;
       }
     }
+    // Preserve recorded approaches through the established center and inner streets.
+    fillStreets(total - 2);
+    // Prefer vacant frontage in the same neighborhoods as the remaining lots.
+    const remaining = districts.streets.slice(next).map(entry => entry.lot);
+    placeSchools(run, campaign, pool, seed, remaining);
     fillStreets(total);
     if (run.kept.length < total) run.issues.push({
       code: "capacity", detail: `placed ${run.kept.length} of ${total} from ${pool.length} lots`,
     });
   } else placeRuralBuildings(run, pool, seed);
+  if (regional && campaign && !plan) placeHometownShops(run, campaign, seed);
   const { network, bounds } = finishRuralNetwork(run, urban, originX, originY);
   dressAridRoads(network, climate, bounds, (x, y) => surfaceAt(surface, x, y) === "wash");
   const kept = run.kept;
@@ -443,6 +454,13 @@ function placeRuralBuildings(run: RuralPlacement, pool: Lot[], seed: number): vo
   const { campaign, count, kept } = run;
   if (campaign && !run.plan) placeCampaignLandmark(run, campaign, pool);
   if (campaign && !run.plan?.commandPost) placeCommandHq(run, campaign, pool);
+  if (campaign && !run.plan && !run.regional?.growth) {
+    // Preserve the first half of the original district before reserving campus frontage.
+    if (run.regional && !campaign.composition && campaignEligible(archetypeById("elementary-school").campaign, campaign.id)) {
+      placeOrdinaryLots(run, pool, new Map(), pool, Math.floor(count / 2));
+    }
+    placeSchools(run, campaign, pool, seed);
+  }
   const { lots, assignedId } = planOrdinaryLots(run, pool);
   placeOrdinaryLots(run, lots, assignedId, pool);
   if (kept.length < count && !run.plan) placeExtraFrontage(run, seed);
@@ -658,9 +676,9 @@ function plantPlanParks(plan: CityPlan, props: Prop[], network: RoadNetwork, sur
   }
 }
 
-function placeOrdinaryLots(run: RuralPlacement, lots: readonly Lot[], assignedId: ReadonlyMap<string, string>, pool: Lot[]): void {
+function placeOrdinaryLots(run: RuralPlacement, lots: readonly Lot[], assignedId: ReadonlyMap<string, string>, pool: Lot[], limit = run.count): void {
   for (const lot of lots) {
-    if (run.kept.length >= run.count) break;
+    if (run.kept.length >= limit) break;
     if (lot.openSpaceName || run.kept.some((k) => k.id === lot.id)) continue;
     placeCampaignLot(run, lot, assignedId.get(lot.id), pool);
   }
@@ -1498,6 +1516,81 @@ function neighborSharesArchetype(buildings: readonly Building[], lot: Lot, id: s
     if (Math.hypot(bx - cx, by - cy) < 28) return true;
   }
   return false;
+}
+
+// Reserve complete grounds on the north side of a street. The driveway ends
+// at the bus loop so no road geometry crosses the island or the school.
+function placeSchools(run: RuralPlacement, campaign: CampaignLevelDef, pool: Lot[], seed: number, candidates = pool) {
+  for (const high of [true, false]) {
+    if (run.kept.length >= run.count) break;
+    const { id, westParking } = pickSchool(high, seed, run.regional?.regionId ?? "", campaign.id);
+    const def = archetypeById(id);
+    if (!campaignEligible(def.campaign, campaign.id)) continue;
+    const w = 22, d = high ? 26 : 19;
+    const roads = run.publicSegs();
+    const anchor = candidates[high ? 0 : 1];
+    const distance = (l: Lot) => anchor ? Math.hypot(l.x - anchor.x, l.y - anchor.y) : 0;
+    const sites = candidates === pool ? pool : candidates.slice().sort((a, b) => distance(a) - distance(b));
+    for (const source of sites) {
+      if (source.openSpaceName || run.kept.some(l => l.id === source.id) ||
+          !campaignEligible(def.campaign, campaign.id, { urbanBand: source.urbanBand as UrbanBand | undefined })) continue;
+      const seg = roads.find(r => r.id === source.frontage.segmentId);
+      if (!seg) continue;
+      const curb = samplePolyline(seg.points, (source.frontage.t0 + source.frontage.t1) / 2);
+      if (Math.cos(curb.heading) * source.frontage.side > -.9) continue;
+      const x = curb.x - w / 2;
+      const y = curb.y - seg.width / 2 - seg.shoulder - 1 - Math.abs(Math.tan(curb.heading)) * w / 2 - d;
+      const lot = completeLot({
+        ...source, frontage: { ...source.frontage }, x, y, w, d, heading: -Math.PI / 2,
+        boundary: undefined, buildable: undefined, setbacks: { front: .8, side: .8, rear: .8 },
+        identity: "shop", zone: "commercial", templateId: "",
+      });
+      if (run.kept.some(other => convexOverlap(lot.boundary, other.boundary)) ||
+          run.corridors.some(c => convexOverlap(lot.boundary, c)) ||
+          parcelHitsRoad(lot.boundary, roads) || intersectsWater(run.surface, lot)) continue;
+      const size = archetypeFootprint(def);
+      const left = westParking ? w - 1.5 - size.w : 1.5;
+      const building = createBuildingFromArchetype(id, def.label, x + left, y + d - 6.5 - size.d);
+      const drive = attachDriveway(run.b, lot, building, [...run.kept, ...pool], run.surface,
+        { x: curb.x, y: y + d - 1.6 });
+      if (!drive || drive.reject) continue;
+      building.lotId = lot.id;
+      run.kept.push(lot);
+      run.buildings.push(building);
+      run.corridors.push(drive.corridor);
+      run.used.set(id, 1);
+      break;
+    }
+  }
+}
+
+/** Keep the surveyed street grid and driveways intact. Only lease ordinary
+ * retail sites, using the same clearance checks as the original tenant. */
+function placeHometownShops(run: RuralPlacement, campaign: CampaignLevelDef, seed: number) {
+  const venues = ARCHETYPES.filter(a => a.traits?.form?.includes("hometown") && a.campaign?.levels[campaign.id]);
+  if (!venues.length) return;
+  const rng = new Rng(seed ^ 0x44cc17);
+  const lots = new Map(run.kept.map(l => [l.id, l]));
+  const roads = run.publicSegs();
+  for (const [i, host] of run.buildings.entries()) {
+    if (host.commandHq || host.campaignLandmark || host.cityLandmark || !host.lotId || host.floors !== 1) continue;
+    const lot = lots.get(host.lotId);
+    if (lot?.identity !== "shop" || host.theme !== "storefront" || host.canopy || !rng.chance(.65)) continue;
+    const fitting = venues.filter(a => campaignEligible(a.campaign, campaign.id, {
+      used: run.used.get(a.id), urbanBand: lot.urbanBand as UrbanBand | undefined,
+    }));
+    const others = run.buildings.filter(b => b !== host);
+    while (fitting.length) {
+      const def = rng.pick(fitting);
+      fitting.splice(fitting.indexOf(def), 1);
+      const shop = fitArchetypeInLot(lot, def, others, roads, run.corridors);
+      if (!shop) continue;
+      shop.name = `LOT ${i+1} ${def.label}`;
+      run.buildings[i] = shop;
+      run.used.set(def.id, 1);
+      break;
+    }
+  }
 }
 
 function campaignPicker(campaign: CampaignLevelDef, used: Map<string, number>, buildings: readonly Building[], stock: readonly Archetype[], regional?: RegionalPlacement) {

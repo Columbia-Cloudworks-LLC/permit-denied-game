@@ -1,0 +1,98 @@
+{
+  "partitions": true,
+  "rooms": [
+    {
+      "id": "hall",
+      "kind": "retail",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "plank",
+      "contents": [
+        {
+          "id": "hoop-0",
+          "kind": "hoop",
+          "x": 0.4,
+          "y": 0.03333,
+          "w": 0.2,
+          "d": 0.11667,
+          "h": 2.2,
+          "rotation": 0
+        },
+        {
+          "id": "hoop-1",
+          "kind": "hoop",
+          "x": 0.4,
+          "y": 0.83333,
+          "w": 0.2,
+          "d": 0.11667,
+          "h": 2.2,
+          "rotation": 0
+        },
+        {
+          "id": "display-fridge-2",
+          "kind": "display-fridge",
+          "x": 0.77,
+          "y": 0.83333,
+          "w": 0.18,
+          "d": 0.08333,
+          "h": 1.8,
+          "rotation": 0
+        },
+        {
+          "id": "bleachers-3",
+          "kind": "bleachers",
+          "x": 0.04,
+          "y": 0.16667,
+          "w": 0.18,
+          "d": 0.29167,
+          "h": 1.6,
+          "rotation": 0
+        },
+        {
+          "id": "bleachers-4",
+          "kind": "bleachers",
+          "x": 0.04,
+          "y": 0.5,
+          "w": 0.18,
+          "d": 0.29167,
+          "h": 1.6,
+          "rotation": 0
+        },
+        {
+          "id": "bleachers-5",
+          "kind": "bleachers",
+          "x": 0.78,
+          "y": 0.16667,
+          "w": 0.18,
+          "d": 0.29167,
+          "h": 1.6,
+          "rotation": 0
+        },
+        {
+          "id": "bleachers-6",
+          "kind": "bleachers",
+          "x": 0.78,
+          "y": 0.5,
+          "w": 0.18,
+          "d": 0.29167,
+          "h": 1.6,
+          "rotation": 0
+        }
+      ],
+      "floorDesigns": [
+        {
+          "id": "court",
+          "kind": "court",
+          "x": 0.23,
+          "y": 0.06,
+          "w": 0.54,
+          "d": 0.88
+        }
+      ]
+    }
+  ],
+  "connections": []
+}

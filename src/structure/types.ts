@@ -13,6 +13,8 @@ export type RoomKind = "kitchen" | "bathroom" | "living" | "retail" | "storage" 
 export type FixtureKind = "cabinet" | "counter" | "toilet" | "sofa" | "table" | "radiator" | "shelf" | "rack" | "pallet" | "fridge" | "bed" | "machine" | "partition"
   | "diner-booth" | "washer-dryer" | "commercial-oven" | "office-desk" | "filing-cabinet" | "checkout-register"
   | "theater-seats" | "repair-lift" | "display-fridge" | "school-desks" | "examination-table" | "nursery-bench"
+  | "soda-tower" | "hoop" | "bleachers" | "wash-brush" | "mall-fountain" | "arcade-game"
+  | "show-car" | "dj-deck" | "trampoline" | "putt-mill" | "kart" | "projector"
   | "bowling-pins" | "pinsetter" | "printing-press" | "dairy-vat" | "bottling-line" | "theater-screen" | "staircase" | "vehicle-ramp";
 export type SiteMarkKind = "slab" | "dirt" | "crack" | "ridge" | "remnant" | "outline";
 export type CoverKind =
@@ -552,6 +554,8 @@ export interface Lot {
 }
 
 export interface GroundPatch {
+  schoolId?: string;
+  campus?: "parking" | "loop" | "field" | "playground";
   underDrive?: boolean;
   /** Paint in the parcel frame, independent of the axis-aligned cover bounds. */
   parcel?: { heading: number; family: boolean; care?: "tidy" | "usual" | "rough" };
@@ -591,6 +595,7 @@ export type ParticleKind = "brick" | "concrete" | "wood" | "glass" | "metal" | "
 export interface Particle {
   plume?: boolean;
   paper?: boolean;
+  shape?: 'ball' | 'foam' | 'ticket' | 'strip' | 'drop';
   yardOwner?: string;
   alive: boolean;
   kind: ParticleKind;

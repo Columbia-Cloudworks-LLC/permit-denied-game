@@ -120,6 +120,10 @@ const FLAME_HEART = 0xffe27a;
 const VAPOR = { steam: { color: 0xf1f6f7, alpha: 0.5 }, soot: { color: 0x2a2521, alpha: 0.58 } } as const;
 
 function particleChip(p: Particle): { color: number; dark: number; len: number; wid: number } {
+  if (p.shape) {
+    const color=p.tint!, strip=p.shape==='strip', ticket=p.shape==='ticket';
+    return {color,dark:shade(color,.6),len:strip ? .6 : ticket ? .32 : .24,wid:strip || ticket ? .1 : .24};
+  }
   if (p.paper) return {color:0xfff6d9, dark:0xc4bda8, len:.28, wid:.21};
   if (p.kind === "crop") {
     const color = p.tint ?? 0xd4c44a;
@@ -183,12 +187,18 @@ export function drawParticle(g: Graphics, p: Particle): void {
     drawDustSpeck(g, p, fade);
     return;
   }
+  if (p.shape==='ball' || p.shape==='drop') {
+    const a=worldToScreen(p.x,p.y,p.z), r=p.shape==='ball'?3.5:1.65;
+    g.circle(a.x,a.y,r).fill({color:p.tint!, alpha:Math.min(1,fade*3)});
+    g.circle(a.x-r*.3,a.y-r*.3,r*.32).fill({color:0xffffff,alpha:fade});
+    return;
+  }
   const { color, dark, len, wid } = particleChip(p);
   if (p.kind === "crop") {
     drawOrientedIsoBox(g, p.x, p.y, p.rot, len, wid, p.z, Math.max(0.03, p.size * 0.12), color, dark, shade(color, 0.8), 0.88 * fade, false, p.paper && !p.settled ? Math.sin(p.rot*3) : 0);
     return;
   }
-  drawOrientedIsoBox(g, p.x, p.y, p.rot, len, wid, p.z, Math.max(.055, p.size * .27), color, dark, shade(color,.8), .92 * fade, false, p.settled ? 0 : Math.sin(p.rot) * .85);
+  drawOrientedIsoBox(g, p.x, p.y, p.rot, len, wid, p.z, p.shape==="foam" ? .24 : Math.max(.055, p.size * .27), color, dark, shade(color,.8), .92 * fade, false, p.settled ? 0 : Math.sin(p.rot) * .85);
 }
 
 type Tone = ReturnType<typeof cellColors>;

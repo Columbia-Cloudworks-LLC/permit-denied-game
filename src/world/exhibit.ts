@@ -8,6 +8,7 @@ import type { Building, WorldEvent } from '../structure/types';
 import type { Dozer } from '../vehicle/dozer';
 import { stepExhibit } from '../sim/exhibit';
 import { drawExhibit } from '../render/exhibit';
+import { archetypeFootprint } from './parcels';
 import { archetypeById } from './archetypes';
 import { restoreSurface } from './geography';
 import { gradeSurvey } from './grading';
@@ -99,12 +100,12 @@ function streetHosts(town: Town, tenants: Tenant[]) {
   const lots = new Map(town.lots.map(lot => [lot.id, lot]));
   const candidates = town.buildings.filter(b => !b.commandHq && !b.campaignLandmark && b.lotId && lots.get(b.lotId)?.drivewayId);
   for (const [, , , id] of tenants) {
-    const spec = id && archetypeById(id);
+    const spec = id && archetypeFootprint(archetypeById(id));
     const aim = hosts.length ? center(hosts[0]) : { x: town.spawnX, y: town.spawnY };
     const distance = (b: Building) => Math.hypot(center(b).x - aim.x, center(b).y - aim.y);
     const host = candidates.filter(b => {
       const pad = lots.get(b.lotId!)!.buildable;
-      return !hosts.includes(b) && (spec ? spec.w * b.cellSize <= pad.w && spec.d * b.cellSize <= pad.d : b.floors <= 3);
+      return !hosts.includes(b) && (spec ? spec.w <= pad.w && spec.d <= pad.d : b.floors <= 3);
     }).sort((a, b) => distance(a) - distance(b))[0];
     if (!host) return [];
     hosts.push(host);
@@ -127,7 +128,7 @@ function mallLinks(targets: Building[]): Link[] {
 function refit(town: Town, b: Building, id: string, name: string) {
   const lot = town.lots.find(l => l.id === b.lotId)!;
   const spec = archetypeById(id);
-  const w = spec.w * b.cellSize, d = spec.d * b.cellSize;
+  const { w, d } = archetypeFootprint(spec);
   if (!lot || w > lot.buildable.w || d > lot.buildable.d) return b;
   const pad = lot.buildable;
   // A trussed center spine carries the oversized attraction. A pass down

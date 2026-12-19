@@ -28,6 +28,8 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 | Civic | [Community hall demolition](civic/community-hall.mp4) | [Portico and roof collapse](civic/community-hall-gameplay.mp4) |
 | Libraries | [Two reading rooms](libraries/reading-room.mp4) | [Gothic and Romanesque collapses](libraries/reading-room-gameplay.mp4) |
 | Residential | [Duplex demolition](residential/duplex.mp4) | [Side-by-side duplex](residential/duplex-gameplay.mp4) |
+| School campuses | [After the bell](schools/campuses.mp4) | [Birch Elementary and Ridge High](schools/campuses-gameplay.mp4) |
+| Hometown Hangouts | [Suds and Regrets](hometown/suds.mp4) | [Car wash brush demolition](hometown/suds-gameplay.mp4) |
 | Main Street | [Tenpin teardown](main-street/lanes.mp4) | [Bowling alley](main-street/lanes-gameplay.mp4) |
 | Industrial realism | [Freight breach](industrial/freight.mp4) | [Depot approach](industrial/freight-gameplay.mp4) |
 | Fire station | [Bay three](fire-station/bay.mp4) | [Station approach](fire-station/bay-gameplay.mp4) |

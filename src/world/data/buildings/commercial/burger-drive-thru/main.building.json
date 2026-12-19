@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "id": "burger-drive-thru",
+  "label": "BURGER FELONY",
+  "kind": "shop",
+  "w": 8,
+  "d": 6,
+  "floors": 1,
+  "roof": "flat",
+  "theme": "storefront",
+  "windowStride": 2,
+  "features": {
+    "porch": false,
+    "awning": true,
+    "parapet": true,
+    "chimney": false,
+    "garage": false
+  },
+  "construction": "brick-mixed-use",
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "burger-drive-thru"
+    ],
+    "form": [
+      "single-volume",
+      "hometown"
+    ]
+  },
+  "partitions": true,
+  "connections": [],
+  "sections": [
+    {
+      "id": "main",
+      "role": "main",
+      "x": 0,
+      "y": 0,
+      "w": 8,
+      "d": 6,
+      "floor": 0,
+      "floors": 1,
+      "layout": "main.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "store-2",
+      "kind": "rooftop-sign",
+      "floor": 0,
+      "gx": 2,
+      "gy": 5,
+      "side": "south",
+      "width": 3,
+      "text": "FELONY"
+    },
+    {
+      "id": "display-glazing-0",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 0,
+      "gy": 5,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-5",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 5,
+      "gy": 5,
+      "side": "south",
+      "width": 3
+    },
+    {
+      "id": "display-glazing-1e",
+      "kind": "display-glazing",
+      "floor": 0,
+      "gx": 7,
+      "gy": 1,
+      "side": "east",
+      "width": 3
+    },
+    {
+      "id": "signboard-4e",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 7,
+      "gy": 4,
+      "side": "east",
+      "width": 2,
+      "text": "PICK UP"
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "village": 1,
+      "township": 1,
+      "suburb": 1
+    },
+    "maxRepeats": 1,
+    "urbanBands": [
+      "village-main-street",
+      "suburban",
+      "service-industrial"
+    ]
+  },
+  "cellSize": 1.02,
+  "fasciaColor": 12595746,
+  "wallColor": 16039524
+}
