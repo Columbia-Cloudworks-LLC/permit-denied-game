@@ -55,7 +55,7 @@ try {
     const actual = await page.evaluate(() => window.__pd.inspect().seed);
     assert.equal(actual, seed);
     assert.equal(new URL(page.url()).searchParams.get('destination'), id);
-    if (mode === 'challenge') await page.click('[data-act=begin]');
+    await page.waitForFunction(() => window.__pd.inspect().elapsed > 0);
     await page.keyboard.down('w');
     await page.waitForTimeout(800);
     await page.keyboard.up('w');
