@@ -128,7 +128,8 @@ it('uses prospective multiplier bands and checks out exactly once', () => {
 });
 
 it('never repeats a celebration back to back', () => {
-  const shows = Array.from({ length: 100 }, (_, i) => pickShow(undefined, (i + 0.5) / 100));
-  expect(new Set(shows).size).toBe(12);
-  for (const show of shows) expect(pickShow(show)).not.toBe(show);
+  const rolls = Array.from({ length: 500 }, (_, i) => (i + 0.5) / 500);
+  const shows = new Set(rolls.map(roll => pickShow(undefined, roll)));
+  expect(shows.size).toBe(22);
+  for (const show of shows) expect(rolls.some(roll => pickShow(show, roll) === show)).toBe(false);
 });
