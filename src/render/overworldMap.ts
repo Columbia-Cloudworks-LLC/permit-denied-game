@@ -59,7 +59,7 @@ function countyStatus(county: Pick<CountyDef, 'regionId' | 'index'>, progress: C
   return progress.isUnlocked(kind, county.regionId, county.index) ? 'open' : 'locked';
 }
 
-const STATUS_TEXT = { cleared: 'Cleared', locked: 'Locked', open: 'Not cleared' } as const;
+const STATUS_TEXT = { cleared: 'Condemned', locked: 'Locked', open: 'Not cleared' } as const;
 
 function n(value: number): string {
   return String(Math.round(value * 100) / 100);
@@ -242,7 +242,7 @@ export function regionFront(regionId: string, progress: CountyProgress): FrontSt
 
 export const FRONT_STATES: readonly FrontState[] = ['untouched', 'contested', 'holdout', 'cleared'];
 
-const FRONT_LABEL = { untouched: 'Open', contested: 'In progress', holdout: 'Capital unlocked', cleared: 'Completed' };
+const FRONT_LABEL = { untouched: 'Open', contested: 'In progress', holdout: 'Capital unlocked', cleared: 'CONDEMNED' };
 
 function frontChip(front: FrontState): string {
   return `<span class="front-chip front-${front}">${FRONT_LABEL[front]}</span>`;
@@ -311,7 +311,11 @@ export function atlasMacroSvg(atlas: AtlasData, regions: readonly RegionDef[], p
     const shape = atlas.regions[region.id]!;
     const [x0, y0, x1, y1] = shape.bbox;
     const size = Math.max(3.2, Math.min(11, Math.min(x1 - x0, y1 - y0) * 0.32));
-    return `<g transform="translate(${n(shape.label[0])} ${n(shape.label[1])})"><text class="ls" font-size="${n(size)}">${region.postal}</text></g>`;
+    const stamp = progress.clearedCount(region.id) === COUNTIES_PER_REGION
+      ? `<g transform="translate(0 ${n(size*.95)}) rotate(-8) scale(${n(size*.047)})" class="condemned-stamp">
+        <rect x="-39" y="-7" width="78" height="14" fill="#f6c343" stroke="#332619" stroke-width="1.5"/>
+        <text text-anchor="middle" y="4" style="font:bold 11px monospace;fill:#251c11;stroke:none;letter-spacing:.3px">CONDEMNED</text></g>` : '';
+    return `<g transform="translate(${n(shape.label[0])} ${n(shape.label[1])})"><text class="ls" font-size="${n(size)}">${region.postal}</text>${stamp}</g>`;
   }).join('');
   const capitols = regions.map(region => {
     const [x, y] = atlas.regions[region.id]!.capitol;

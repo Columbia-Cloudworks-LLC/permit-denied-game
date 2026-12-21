@@ -88,6 +88,7 @@ export interface HudState extends RampageState {
   weatherDetail?: WeatherDetail;
   /** Overworld region of the running county, so New Game reopens near it. */
   regionId?: string;
+  route?: { finished: boolean; cleared: boolean[]; next?: { name: string; index: number; src: string; fallback: string } };
   countyIndex?: number;
   destinationId?: string;
   weather?: WeatherConditionId;
@@ -152,7 +153,6 @@ export class Hud {
   onBeginLevel?: () => void;
   onNextLevel?: () => void;
   onRetryLevel?: () => void;
-  onNewCampaign?: () => void;
   onClick?: () => void;
   onUnlockSound?: () => Promise<void>;
   onTitleSound?: (kind: PermitSound, index: number) => void;
@@ -256,6 +256,8 @@ export class Hud {
       unlockSound: () => this.onUnlockSound?.() ?? Promise.resolve(),
       titleSound: (kind, index) => this.onTitleSound?.(kind, index),
       pwaUpdate: () => { void applyPwaUpdate(); },
+      abortMap: region => this.onResultMap?.(region),
+      cashOut: () => this.onCashOut?.(),
       homeYard: () => this.onHomeYard?.(),
       clearProgress: () => { void this.onClearProgress?.(); },
     });
@@ -303,7 +305,7 @@ export class Hud {
   /** R restarts from the results card. */
   private overlayShortcut(e: KeyboardEvent): void {
     if (e.repeat) return;
-    if (this.lastOverlay === 'results' && e.key.toLowerCase() === 'r' && !this.root.querySelector('.airlift')) this.onRestart?.();
+    if (this.lastOverlay === 'results' && this.panel.querySelector('[data-act=restart],[data-act=retry]') && e.key.toLowerCase() === 'r' && !this.root.querySelector('.airlift')) this.onRestart?.();
   }
 
   /** Tab wraps between the first and last enabled panel buttons. */
@@ -596,7 +598,7 @@ export class Hud {
     }
     this.renderTestControls(s);
     this.menu.show(s.overlay === 'title' || s.overlay === 'pause' ? s.overlay : null, { session: s.session, season: s.season, effects: s.weatherDetail, regionId: s.regionId, countyIndex: s.countyIndex, destinationId: s.destinationId, weather: s.weather, mapSeed: s.mapSeed, home: s.home,
-      ...s.pauseRun, place: s.pauseRun?.place ?? s.testMapName ?? s.campaign?.levelName ?? s.levelCard?.levelName,
+      ...s.pauseRun, overtime: !!s.rampage, place: s.pauseRun?.place ?? s.testMapName ?? s.campaign?.levelName ?? s.levelCard?.levelName,
       clock: elapsedClock ? s.elapsed : s.timeLeft, elapsedClock,
     });
     this.menu.syncMuted(s.muted);
@@ -728,7 +730,7 @@ export class Hud {
     this.lastOverlay = s.overlay;
     this.lastDeath = s.death;
     this.lastWon = s.won;
-    this.panel.innerHTML = overlayPanelHtml(s, this.ledger?.(s) ?? '');
+    this.panel.innerHTML = overlayPanelHtml(s, s.route?.finished || s.campaign?.victory ? '' : this.ledger?.(s) ?? '');
     this.panel.scrollTop = 0;
     const order = this.panel.querySelector<HTMLSelectElement>('#work-order');
     if (order && s.campaign?.contract) {
@@ -737,18 +739,31 @@ export class Hud {
     }
     if (choice && order) order.focus();
     else this.panel.focus();
-    if (s.overlay === "results" && this.report && s.won) {
-      const retry = document.createElement("button");
-      retry.textContent = "Retry";
-      retry.dataset.act = "retry";
-      this.panel.querySelector(".choices button")?.after(retry);
-    }
     this.panel.querySelectorAll("button").forEach((btn) => {
       btn.addEventListener("click", () => this.onPanelButton(btn));
     });
     if (s.overlay === "results" && this.report) {
       this.report(this.panel);
       this.report = undefined;
+    }
+    if (s.overlay === 'results') {
+      const primary = this.panel.querySelector<HTMLButtonElement>('.choices .primary')!;
+      const next = s.route?.next;
+      if (next && primary.dataset.act === 'next') {
+        primary.textContent = 'Continue to ' + next.name + ' (' + next.index + '/7)';
+        const photo = new Image();
+        photo.alt = next.name;
+        photo.className = 'route-photo';
+        photo.onerror = () => { photo.onerror = null; photo.src = next.fallback; };
+        photo.src = next.src;
+        const card = document.createElement('div');
+        card.className = 'route-card';
+        const caption = document.createElement('span');
+        caption.textContent = 'Next stop · ' + next.name;
+        card.append(photo,caption);
+        this.panel.querySelector('.route-track')!.before(card);
+      }
+      primary.focus({ preventScroll: true });
     }
   }
 
@@ -777,7 +792,6 @@ export class Hud {
     world: () => this.onResultMap?.(false),
     next: () => this.onNextLevel?.(),
     retry: () => this.onRetryLevel?.(),
-    "new-campaign": () => this.onNewCampaign?.(),
     home: () => this.onHomeYard?.(),
   };
 
@@ -923,14 +937,18 @@ function overlayPanelHtml(s: HudState, receipt: string): string {
         <h2 id="result-heading">${resultHeadline(s)}</h2>
         <p>${resultBody(s)}</p>
         ${receipt}
-        <div class="choices">${resultActions(s)}</div>`;
+         ${s.route?.next ? '<div class="route-track" aria-label="District progress">' + s.route.cleared.map((done,i) =>
+          '<span class="' + (done ? 'done' : s.route?.next?.index === i+1 ? 'next' : '') + '">' + (done ? '✓' : i+1) + '</span>').join('') + '</div>' : ''}
+        <div class="choices result-actions">${resultActions(s)}</div>`;
 }
 
 function resultHeadline(s: HudState): string {
-  if (s.rampage) return s.death ?? (s.rampage.outcome === 'clear' ? 'FULL CLEAR' : 'CASHED OUT');
-  if (s.campaign?.chicagoDown === 3 && s.won) return 'PERMIT APPROVED · RETROACTIVELY';
-  if (s.campaign?.victory) return "COUNTY CLOSED";
-  return s.won ? "LEVEL CLEARED" : (s.death ?? "COUNTY CLOCK");
+  if (s.rampage && !s.route?.finished && !s.campaign?.victory) return s.death ?? (s.rampage.outcome === 'clear' ? 'FULL CLEAR' : 'CASHED OUT');
+  if (s.won && (s.route?.finished || s.campaign?.victory)) {
+    if (['CA-YT','CA-NT','CA-NU'].includes(s.regionId ?? '')) return 'TERRITORY CONDEMNED';
+    return s.regionId?.startsWith('CA-') ? 'PROVINCE CONDEMNED' : 'STATE CONDEMNED';
+  }
+  return s.won ? 'CITY CONDEMNED' : (s.death ?? 'COUNTY CLOCK');
 }
 
 function resultBody(s: HudState): string {
@@ -945,17 +963,16 @@ function resultBody(s: HudState): string {
   return `${campaign.levelName} · $${Math.floor(campaign.levelEarned).toLocaleString('en-US')} / $${campaign.dollarTarget.toLocaleString('en-US')}<br>${campaign.landmarkName} ${campaign.landmarkReady ? 'DOWN' : `${Math.floor(campaign.landmarkProgress * 100)}%`}${campaign.victory ? `<br>Campaign total $${Math.floor(campaign.campaignEarned).toLocaleString('en-US')}` : ''}`;
 }
 
-/** The results card's primary action, beside the main-menu button. */
 function resultActions(s: HudState): string {
-  const campaign = s.campaign;
-  const [act, label] = campaign?.victory && s.won ? ['new-campaign', L.newCampaign]
-    : campaign && s.won ? ['next', L.nextLevel]
-      : campaign ? ['retry', L.retryLevel]
-        : ['restart', L.restart];
-  const go = s.canContinue ? '<button type="button" class="primary" data-act="rampage">Continue the Rampage ▸</button>' : '';
-  const maps = campaign ? (s.regionId ? '<button type="button" data-act="region">'+L.stateMap+'</button>' : '') +
-    '<button type="button" data-act="world">'+L.worldMap+'</button>' : '';
-  return `${go}<button class="${go ? '' : 'primary'}" type="button" data-act="${act}">${label}</button>${maps}<button type="button" data-act="home">Return to Yard</button><button type="button" data-act="title">${L.mainMenu}</button>`;
+  const button = (act: string, label: string, primary = false) =>
+    `<button type="button" class="${primary ? 'primary' : ''}" data-act="${act}">${label}</button>`;
+  if (s.won && (s.route?.finished || s.campaign?.victory)) {
+    return button('world', 'Choose Another State / Province', true) + button('home', 'Return to Home Yard');
+  }
+  if (!s.campaign) return button('restart', L.restart, true) + button('home', 'Home Yard') + button('title', L.mainMenu);
+  const primary = s.won ? button('next', L.nextLevel, true) : button('retry', 'Retry Mission', true);
+  return primary + button('world', 'World Map') + (s.regionId ? button('region', 'State Map') : '') +
+    button('home', 'Home Yard') + (s.canContinue ? button('rampage', 'Continue Rampage') : '');
 }
 
 function formatTime(used: number): string {

@@ -183,15 +183,15 @@ describe('overlays', () => {
   });
 
   it('steps a campaign forward from the briefing and results cards', () => {
-    const onBeginLevel = vi.fn(), onNextLevel = vi.fn(), onRetryLevel = vi.fn(), onNewCampaign = vi.fn();
-    Object.assign(hud, { onBeginLevel, onNextLevel, onRetryLevel, onNewCampaign });
+    const onBeginLevel = vi.fn(), onNextLevel = vi.fn(), onRetryLevel = vi.fn();
+    Object.assign(hud, { onBeginLevel, onNextLevel, onRetryLevel });
     hud.render(state({ overlay: 'briefing', campaign: campaign() }));
     expect(root.querySelector('.campaign-briefing')!.innerHTML).toBe('Clear the elevator.<br>Mind the rail spur.');
     click('#hud-panel [data-act="begin"]');
     expect(onBeginLevel).toHaveBeenCalledOnce();
 
     hud.render(state({ overlay: 'results', won: true, campaign: campaign({ landmarkReady: true }) }));
-    expect(text('#result-heading')).toBe('LEVEL CLEARED');
+    expect(text('#result-heading')).toBe('CITY CONDEMNED');
     expect(text('#hud-panel p')).toBe('Borough · $4,500 / $12,000Grain Elevator DOWN');
     click('#hud-panel [data-act="next"]');
     expect(onNextLevel).toHaveBeenCalledOnce();
@@ -202,10 +202,30 @@ describe('overlays', () => {
     expect(onRetryLevel).toHaveBeenCalledOnce();
 
     hud.render(state({ overlay: 'results', won: true, campaign: campaign({ victory: true }) }));
-    expect(text('#result-heading')).toBe('COUNTY CLOSED');
+    expect(text('#result-heading')).toBe('STATE CONDEMNED');
     expect(text('#hud-panel p')).toContain('Campaign total $20,000');
-    click('#hud-panel [data-act="new-campaign"]');
-    expect(onNewCampaign).toHaveBeenCalledOnce();
+    expect(Array.from(root.querySelectorAll('#hud-panel .choices button'), b => b.textContent))
+      .toEqual(['Choose Another State / Province', 'Return to Home Yard']);
+  });
+
+  it('shows a matching postcard and a focused Continue action, including the fallback', () => {
+    hud.render(state({ overlay:'results', won:true, campaign:campaign(), regionId:'US-IL', canContinue:true,
+      route:{finished:false, cleared:[true,false,true,false,false,false,false],
+        next:{name:'Aurora',index:2,src:'/photo.webp',fallback:'/print.webp'}} }));
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('#hud-panel .choices button')];
+    expect(buttons.map(b => b.textContent)).toEqual(['Continue to Aurora (2/7)','World Map','State Map','Home Yard','Continue Rampage']);
+    expect(document.activeElement).toBe(buttons[0]);
+    const image = root.querySelector<HTMLImageElement>('.route-photo')!;
+    image.dispatchEvent(new Event('error'));
+    expect(image.src).toMatch(/print.webp$/);
+    expect(root.querySelectorAll('.route-track .done')).toHaveLength(2);
+  });
+
+  it('never offers another campaign or overtime on a completed province revisit', () => {
+    hud.render(state({overlay:'results',won:true,campaign:campaign(),regionId:'CA-ON',canContinue:true,
+      route:{finished:true,cleared:Array(7).fill(true)}}));
+    expect(text('#result-heading')).toBe('PROVINCE CONDEMNED');
+    expect([...root.querySelectorAll<HTMLButtonElement>('#hud-panel button')].map(b=>b.dataset.act)).toEqual(['world','home']);
   });
 
   it('keeps a shown card in place until its outcome changes', () => {

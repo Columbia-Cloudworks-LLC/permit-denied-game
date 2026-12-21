@@ -32,6 +32,7 @@ export interface MenuSetup {
   mapSeed?: number;
   /** The Home Yard is running: the pause menu offers no bailout, dispatch replaces nothing. */
   home?: boolean;
+  overtime?: boolean;
   place?: string;
   clock?: number;
   elapsedClock?: boolean;
@@ -49,6 +50,8 @@ interface RunningCounty {
 }
 export interface MenuActions {
   page?(page: Page | null, host?: HTMLElement): void;
+  abortMap?(region: boolean): void;
+  cashOut?(): void;
   resume(): void;
   start(deploy: CountyDeployment): void;
   /** Weather roll for one overworld visit; defaults to a random draw. */
@@ -204,6 +207,10 @@ export class OperatorMenu {
 
   private readonly menuActs: Record<string, () => void> = {
     resume: () => this.actions.resume(),
+    'abort-world': () => this.checkOut('Abort mission and return to World Map?', 'Abort Mission', () => this.actions.abortMap?.(false)),
+    'abort-state': () => this.checkOut('Abort mission and return to State Map?', 'Abort Mission', () => this.actions.abortMap?.(true)),
+    'abort-yard': () => this.checkOut('Abort mission and return to Home Yard?', 'Abort Mission', () => this.actions.homeYard?.()),
+    'end-rampage': () => this.actions.cashOut?.(),
     restart: () => this.checkOut('Restart this site?', 'Restart', () => this.actions.restart()),
     stay: () => this.dismiss(),
     leave: () => {
@@ -784,6 +791,17 @@ export class OperatorMenu {
     }
     const setup = this.paused!;
     const clock = clockValue(setup.clock ?? 0, !!setup.elapsedClock);
+    if (!this.home) return `<header class="pause-ledger"><strong class="pause-place"></strong>
+      <div><strong>${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
+      <div><strong>${dollars(setup.escrow)}</strong>Earned</div></header>
+      <button class="primary menu-resume" data-menu-action="resume">Resume</button>
+      <div class="desk-actions mission-exits">${setup.overtime ?
+        '<button data-menu-action="end-rampage">End Rampage &amp; Cash Out</button>' :
+        `<button data-menu-action="abort-yard">Abort Mission – Return to Home Yard</button>
+         <button data-menu-action="abort-world">Abort Mission – Return to World Map</button>
+         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to State Map</button>' : ''}`}
+      </div>
+      <nav class="desk-tools"><button data-nav="settings">Options</button><button data-nav="controls">Controls</button><button data-nav="about">About</button></nav>`;
     return `<header class="pause-ledger">
       <div><strong class="pause-place"></strong>${this.home ? '' : MODE_LABELS[setup.session]}</div>
       ${this.home ? '' : `<div><strong aria-label="${clock.accessible}">${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
@@ -809,6 +827,6 @@ export class OperatorMenu {
   private syncUpdatePrompt(): void {
     if (this.page !== 'home' || !this.mode) return;
     this.body.querySelector('.pwa-update')?.remove();
-    if (this.updateAvailable) this.body.insertAdjacentHTML('beforeend', this.updatePromptHtml());
+    if (this.updateAvailable && (this.mode === 'title' || this.home)) this.body.insertAdjacentHTML('beforeend', this.updatePromptHtml());
   }
 }

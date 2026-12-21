@@ -149,13 +149,13 @@ function makeRubble(init: {
   vz?: number;
   omega?: number;
   seed?: number;
-}): Rubble {
+}, id: number): Rubble {
   const shape = init.shape ?? defaultShape(init.material, init.layer, init.w, init.d);
   const thickness = init.thickness ?? defaultThickness(init.material, shape, init.layer);
   const mass = init.mass ?? Math.max(0.08, init.w * init.d * thickness * materialDensity(init.material) * 3.4);
-  const seed = init.seed ?? ((nextDebrisId * 1103515245 + Math.floor(init.x * 97) + Math.floor(init.y * 53)) >>> 0);
+  const seed = init.seed ?? ((id * 1103515245 + Math.floor(init.x * 97) + Math.floor(init.y * 53)) >>> 0);
   return {
-    id: nextDebrisId++,
+    id,
     x: init.x,
     y: init.y,
     vx: init.vx ?? 0,
@@ -202,7 +202,7 @@ function defaultThickness(material: Material, shape: DebrisShape, layer: DebrisL
 }
 
 export function addDebrisBody(town: Town, init: Parameters<typeof makeRubble>[0]): Rubble {
-  const r = makeRubble(init);
+  const r = makeRubble(init, town.presentationDebrisId === undefined ? nextDebrisId++ : town.presentationDebrisId--);
   if (town.perimeter) keepInside(town, r, Math.hypot(r.w, r.d) / 2);
   r.yardOwner = init.yardOwner ?? town.debrisOwnerAt?.(init.x, init.y);
   const support = town.pile.heightAt(r.x, r.y);

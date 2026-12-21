@@ -42,7 +42,10 @@ export function resetSharedCountyProgress(store?: ProgressStore): CountyProgress
   return shared;
 }
 
+export interface ClearStats { structures: number; payout: number; seconds: number }
+
 export class CountyProgress {
+  private readonly firstWins = new Map<string, ClearStats>();
   private readonly completed = new Set<string>();
   private readonly cleared = new Set<string>();
 
@@ -56,7 +59,7 @@ export class CountyProgress {
 
   private load(): void {
     try {
-      const parsed = parseAtlasRecord(this.store?.getItem(STORAGE_KEY) ?? null) as { cleared?: unknown; places?: unknown } | null;
+      const parsed = parseAtlasRecord(this.store?.getItem(STORAGE_KEY) ?? null) as { cleared?: unknown; places?: unknown; firstWins?: Record<string, ClearStats> } | null;
       const represented = new Set<string>();
       if (Array.isArray(parsed?.places)) {
         for (const id of parsed.places) {
@@ -81,6 +84,11 @@ export class CountyProgress {
           if (site?.districtId === key) this.completed.add(site.id);
         }
       }
+      for (const [id, stats] of Object.entries(parsed?.firstWins ?? {})) {
+        if (this.cleared.has(id) && stats && [stats.structures,stats.payout,stats.seconds].every(v => Number.isFinite(v) && v >= 0)) {
+          this.firstWins.set(id, stats);
+        }
+      }
       this.unread = false;
     } catch {
       this.unread = true;
@@ -92,7 +100,7 @@ export class CountyProgress {
     try {
       // One atomic localStorage entry, including both sets. The previous valid
       // entry survives a quota error. A later save retries all in-memory clears.
-      this.store?.setItem(STORAGE_KEY, JSON.stringify({ cleared: [...this.cleared].sort(), places: [...this.completed].sort() }));
+      this.store?.setItem(STORAGE_KEY, JSON.stringify({ cleared: [...this.cleared].sort(), places: [...this.completed].sort(), firstWins: Object.fromEntries(this.firstWins) }));
     } catch {
       // Storage unavailable. The shared map still reflects the current session.
     }
@@ -106,19 +114,35 @@ export class CountyProgress {
 
   /** Re-read a temporarily inaccessible record before calculating the payout.
    * A completed sibling counts toward the same district's first-clear rate. */
-  markCleared(regionId: string, index: number, place?: string): 'first' | 'repeat' | undefined {
-    if (this.unread) this.load();
+  markCleared(regionId: string, index: number, place?: string, stats?: ClearStats): 'first' | 'repeat' | undefined {
+    // Another open tab may have completed a district since this page loaded.
+    this.load();
     const site = destinationFor(regionId, index, place);
     if (!site || !this.isUnlocked('challenge', regionId, index)) return;
     const repeat = this.cleared.has(site.districtId);
+    if (!repeat && stats) this.firstWins.set(site.districtId, stats);
     this.completed.add(site.id);
     this.cleared.add(site.districtId);
     this.save();
     return repeat ? 'repeat' : 'first';
   }
 
+  /** Earlier saves have no first-win totals. Never substitute personal bests or repeat payouts. */
+  regionTotals(regionId: string): ClearStats | undefined {
+    const total = { structures: 0, payout: 0, seconds: 0 };
+    for (let index = 1; index <= COUNTIES_PER_REGION; index++) {
+      const win = this.firstWins.get(countyId(regionId,index));
+      if (!win) return;
+      total.structures += win.structures;
+      total.payout += win.payout;
+      total.seconds += win.seconds;
+    }
+    return total;
+  }
+
   /** Erase every clear: the map goes back to unstamped and every capitol locks again. */
   clearAll(): void {
+    this.firstWins.clear();
     this.cleared.clear();
     this.completed.clear();
     this.unread = false;
@@ -151,7 +175,7 @@ export class CountyProgress {
    * through 1–6), then the capitol once it unlocks. Null when the capitol itself was cleared.
    */
   nextChallengeCounty(regionId: string, from: number): number | null {
-    if (from >= CAPITOL_COUNTY_INDEX) return null;
+    if (this.isCleared(regionId, CAPITOL_COUNTY_INDEX) || from >= CAPITOL_COUNTY_INDEX) return null;
     for (let step = 1; step < CAPITOL_COUNTY_INDEX; step++) {
       const index = ((from - 1 + step) % (CAPITOL_COUNTY_INDEX - 1)) + 1;
       if (!this.isCleared(regionId, index)) return index;

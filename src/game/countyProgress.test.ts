@@ -56,6 +56,10 @@ describe('county progress', () => {
     progress.markCleared('US-TX', 2);
     expect(progress.nextChallengeCounty('US-TX', 2)).toBe(7);
     expect(progress.nextChallengeCounty('US-TX', 7)).toBeNull();
+    progress.markCleared('US-TX', 7);
+    expect(progress.nextChallengeCounty('US-TX', 2)).toBeNull();
+    expect(progress.markCleared('US-TX', 2)).toBe('repeat');
+    expect(progress.clearedCount('US-TX')).toBe(7);
   });
 });
 
@@ -95,4 +99,16 @@ it('persists the next clear after malformed progress without writing on load', (
   expect(store.data[key]).toBe('{');
   progress.markCleared('US-IL', 6);
   expect(new CountyProgress(store).isCleared('US-IL', 6)).toBe(true);
+});
+
+it('keeps the first seven wins across reloads, other open tabs and voluntary replays', () => {
+  const store = memoryStore();
+  const first = new CountyProgress(store), other = new CountyProgress(store);
+  const win = { structures: 5, payout: 1000, seconds: 45 };
+  for (let i=1; i<=7; i++) (i%2 ? first : other).markCleared('CA-ON', i, undefined, win);
+  expect(other.markCleared('CA-ON', 1, undefined, {...win,payout:5000})).toBe('repeat');
+  const reloaded = new CountyProgress(store);
+  expect(reloaded.regionTotals('CA-ON')).toEqual({structures:35,payout:7000,seconds:315});
+  expect(reloaded.nextChallengeCounty('CA-ON', 3)).toBeNull();
+  expect(reloaded.isUnlocked('challenge','CA-ON',7)).toBe(true);
 });

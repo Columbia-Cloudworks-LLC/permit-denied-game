@@ -19,7 +19,6 @@ export interface HudSessionBindings {
   onBeginLevel: () => void;
   onNextLevel: () => void;
   onRetryLevel: () => void;
-  onNewCampaign: () => void;
   onTestYard: () => void;
   onResetTest: () => void;
   onResume: () => void;
@@ -50,7 +49,6 @@ export function bindHudSession(hud: Hud, bindings: HudSessionBindings): void {
   hud.onBeginLevel = bindings.onBeginLevel;
   hud.onNextLevel = bindings.onNextLevel;
   hud.onRetryLevel = bindings.onRetryLevel;
-  hud.onNewCampaign = bindings.onNewCampaign;
   hud.onTestYard = bindings.onTestYard;
   hud.onResetTest = bindings.onResetTest;
   hud.onResume = bindings.onResume;
