@@ -244,7 +244,7 @@ describe('sandbox play', () => {
     expect(internal.campaign?.season).toBe('summer');
   });
 
-  it('browses the state and world maps from pause without leaving the county run', async () => {
+  it('preserves the county on cancel and exits to the state map on confirmed abort', async () => {
     await internal.hud.onStart!({ kind: 'challenge', season: 'autumn', regionId: 'US-WI', countyIndex: 2, weather: 'fog', effects: 'on', mapSeed: 11 });
     internal.hud.onBeginLevel!();
     internal.frame(5);
@@ -255,25 +255,21 @@ describe('sandbox play', () => {
     expect(internal.mode).toBe('pause');
     const menu = document.querySelector('.operator-menu')!;
     const click = (selector: string) => menu.querySelector<HTMLElement>(selector)!.click();
-    const tap = (selector: string) => menu.querySelector(selector)!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    // No network here: the map opens on the schematic atlas.
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
-    click('[data-menu-action="state-map"]');
-    await vi.waitFor(() => expect(menu.querySelector('#operator-heading')!.textContent).toBe('Wisconsin'));
-    frames(1);
-    expect(menu.querySelector('.atlas-sheet [data-county-index="2"]')!.classList.contains('current')).toBe(true);
-    tap('.atlas-sheet [data-county-index="5"]');
+    click('[data-menu-action=abort-state]');
+    click('[data-menu-action=stay]');
     frames(10);
     expect(internal.town).toBe(town);
     expect(internal.campaign).toBe(campaign);
-    expect((game.snapshot() as { elapsed: number }).elapsed).toBe(elapsed);
+    expect(game.snapshot().elapsed).toBe(elapsed);
     expect(internal.mode).toBe('pause');
-    tap('.atlas-sheet [data-county-index="2"]');
-    click('.atlas-sheet [data-menu-action="resume"]');
+    click('[data-menu-action=abort-state]');
+    click('[data-menu-action=leave]');
+    internal.frame(5);
+    await vi.waitFor(() => expect(menu.querySelector('#operator-heading')!.textContent).toBe('Wisconsin'));
+    expect(internal.campaign).toBeNull();
+    expect(internal.mode).toBe('title');
     vi.unstubAllGlobals();
-    frames(1);
-    expect(internal.mode).toBe('play');
-    expect(internal.town).toBe(town);
   });
 
   it('applies debug binder switches to the renderer and steps a frozen world on request', () => {
@@ -446,8 +442,7 @@ describe('time challenge', () => {
     internal.campaign!.complete = true;
     internal.hud.onNextLevel!();
     expect(internal.campaign?.levelIndex).toBe(1);
-    internal.hud.onNewCampaign!();
-    expect(internal.campaign?.levelIndex).toBe(0);
+
   });
 
   it('moves an overworld run to the matching county when the debug bar jumps levels', async () => {

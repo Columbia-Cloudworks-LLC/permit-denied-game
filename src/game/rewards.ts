@@ -4,8 +4,7 @@ import type { ArcadeRun } from './arcade';
 import type { CampaignCounty } from './campaignRun';
 import { combine, records, TROPHIES, type Trophy } from './recordBook';
 import { sharedCountyProgress } from './countyProgress';
-import { journal } from './journal';
-import { DESTINATIONS, destinationById, destinationFor, type Destination } from '../world/destinations';
+import { destinationById, destinationFor } from '../world/destinations';
 import { displayReceipt } from '../render/receipt';
 
 export interface RunReport {
@@ -17,8 +16,7 @@ export interface RunReport {
   won: boolean;
   arcade?: Pick<ArcadeRun, 'job' | 'title' | 'status' | 'bestMultiplier' | 'bestStreak' | 'chains' | 'score' | 'structures'>;
   exhibit?: { kind: string; discovered: boolean };
-  open(id: string): void;
-  sound(kind?: 'approval' | 'expiry' | 'record' | 'delivery'): void;
+  sound(kind?: 'record' | 'delivery'): void;
 }
 
 export function clearRewards(): void {
@@ -53,19 +51,6 @@ export const mysteries: Record<string, string> = {
   'gn-4250542': 'Records show your application is still pending.',
 };
 
-function invite(place: Destination): Destination | undefined {
-  const { sent } = records.data;
-  const { favorites, visits } = journal();
-  const progress = sharedCountyProgress();
-  const available = (site: Destination) => site.id !== place.id && !sent.includes(site.id) && !favorites.has(site.id)
-    && !visits.has(site.id) && !progress.visited(site.id) && progress.isUnlocked('challenge', site.regionId, site.index);
-  const local = DESTINATIONS.filter(site => site.regionId === place.regionId && available(site));
-  const next = local.find(site => mysteries[site.id]) ?? local.find(site => !progress.isCleared(site.regionId, site.index))
-    ?? local[0] ?? DESTINATIONS.find(site => site.status !== place.status && available(site));
-  if (next) sent.push(next.id);
-  return next;
-}
-
 /** Extend the filed contract record without issuing another receipt or changing its time. */
 export function recordRampage(county: CampaignCounty, season: string, job: string, seconds: number, extra: number, cleared: boolean) {
   const site = destinationFor(county.regionId, county.index, county.destinationId);
@@ -96,7 +81,6 @@ export function finishRewards(report: RunReport) {
   const domino = site.id === 'gn-4887398' && arcade.job === 'chain' && won;
   let discovery: string | undefined;
   let trophy: Trophy | undefined;
-  let next: Destination | undefined;
   let stored = true;
   const before = finaleBonus(site.regionId);
   if (eligible) {
@@ -112,15 +96,12 @@ export function finishRewards(report: RunReport) {
         book.souvenirs.push(item);
       }
     }
-    if (won && !previous?.time && !finale && !discovery && Object.values(book.records).filter(b => b.time).length % 3 === 1) {
-      next = invite(site);
-    }
     stored = records.save();
     cachedBonus = undefined;
   }
   const bonus = finaleBonus(site.regionId);
   const receipt = {
-    site, record, run, finale, next, stored, discovery, trophy: trophy && TROPHIES[trophy],
+    site, record, run, stored, discovery, totals: won ? sharedCountyProgress().regionTotals(site.regionId) : undefined, trophy: trophy && TROPHIES[trophy],
     bonus: bonus > before ? bonus : 0, cleared: sharedCountyProgress().clearedCount(site.regionId),
   };
   return (panel: HTMLElement) => displayReceipt(panel, report, receipt);

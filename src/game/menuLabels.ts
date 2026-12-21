@@ -5,7 +5,7 @@ export const SITE_LABELS = Object.fromEntries(Object.entries(DISTRICT_COUNTS).fi
 export const MENU_LABELS = {
   play: 'Play', pause: 'Pause', resume: 'Resume', restart: 'Restart Site', newLayout: 'New Layout',
   newGame: 'New Game', start: 'Start Game', openMap: 'Open Map', stateMap: 'State Map', worldMap: 'World Map', mainMenu: 'Main Menu', nextLevel: 'Next Level', retryLevel: 'Retry Level',
-  beginLevel: 'Begin Level', newCampaign: 'New Campaign', controls: 'Controls', about: 'About',
+  beginLevel: 'Begin Level', controls: 'Controls', about: 'About',
   reloadBuild: 'Reload Latest Build',
   reloadBuildHelp: 'A newer county build is ready. Reload to apply it. The current run stays on this version until then.',
   debug: 'Debug', soundOn: 'Sound On', soundOff: 'Sound Off',

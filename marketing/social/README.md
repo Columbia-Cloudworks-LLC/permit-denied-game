@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| City Condemned | [Storm Front and Chain Reaction](encores/storm.mp4) | [Lightning strikes and cascading blasts](encores/storm-gameplay.mp4) |
 | Destination weather | [Forecast](operator/forecast.mp4) | [Rain, morning fog and a night blizzard](operator/forecast-gameplay.mp4) |
 | Demolition | [Brick by brick](demolition/colonial.mp4) | [Two-story Colonial breach](demolition/colonial-gameplay.mp4) |
 | Downtown | [Downtown V3](downtown/downtown-v3.mp4) | [15-second cut with impacts only](downtown/downtown-v3-gameplay.mp4) |

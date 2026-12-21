@@ -195,7 +195,7 @@ describe('demolition front', () => {
   it('keys the four front states on the atlas and names the selected region\'s', async () => {
     const { atlasMacroHtml, macroBarHtml, atlas, REGIONS, region, progress } = await load();
     const html = atlasMacroHtml(atlas, REGIONS, progress);
-    for (const label of ['Route key', 'Open', 'In progress', 'Capital unlocked', 'Completed']) expect(html).toContain(label);
+    for (const label of ['Route key', 'Open', 'In progress', 'Capital unlocked', 'CONDEMNED']) expect(html).toContain(label);
     progress.markCleared(region.id, 1);
     expect(macroBarHtml(region, progress)).toContain('front-chip front-contested');
   });

@@ -55,11 +55,12 @@ export class RampageHud {
     this.out.hidden = !playing || !run;
     if (show) {
       this.skip.hidden = !show.skippable;
+      this.stamp.classList.toggle('failure', show.failure);
       this.stamp.hidden = !show.stamp;
       this.cue.hidden = show.reduced || show.age < 1.5 || show.age > 4.5 || show.show !== 'Controlled Demolition';
       if (!this.cue.hidden) this.cue.textContent = String(Math.ceil(4.5 - show.age));
       if (show.stamp) {
-        const text = show.failure ? 'ENGINE COOKED' : show.show === 'Full Clear' ? 'FULL CLEAR' : 'PERMIT DENIED';
+        const text = show.failure ? 'ENGINE COOKED' : 'CITY CONDEMNED';
         if (this.stamp.textContent !== text) this.stamp.textContent = text;
       }
     }
@@ -108,8 +109,7 @@ export function ledger(s: RampageState) {
   if (!r)
     return s.canContinue
       ? `<div class="overtime-offer"><b>${pay === undefined ? 'Practice' : money(pay) + ' secured'}</b>
-    <span>Overtime starts at 1.25×. Cash out anytime. Engine failure costs ${50 - 3 * (s.survival?.kit.recovery ?? 0)}% of extra cash.</span>
-    <span>Face a building at least three stories tall before cashing out for a rooftop bonus.</span></div>`
+    <span>Rampage pays 1.25× to start. Engine failure costs ${50 - 3 * (s.survival?.kit.recovery ?? 0)}% of extra cash.</span></div>`
       : '';
   const loss = r.gross - r.payout;
   const headline =

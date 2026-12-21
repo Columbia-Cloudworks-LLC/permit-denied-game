@@ -64,7 +64,7 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="game-root"><canvas tabindex="0"></canvas></div><div id="host"></div>';
   parent = document.querySelector<HTMLElement>('#host')!;
   actions = {
-    page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
+    abortMap: vi.fn(), cashOut: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
     click: vi.fn(), unlockSound: vi.fn(() => Promise.resolve()), titleSound: vi.fn(), pwaUpdate: vi.fn(), homeYard: vi.fn(), clearProgress: vi.fn(),
   };
   menu = new OperatorMenu(parent, actions);
@@ -138,7 +138,7 @@ it('single-click selects a region and shows its seven county badges; Go opens th
   expect(badges[6]!.classList.contains('capitol')).toBe(true);
   expect(badges[6]!.classList.contains('locked')).toBe(true);
   expect(badges[6]!.getAttribute('aria-label')).toContain("County 7: Springfield. Locked");
-  expect(badges[1]!.getAttribute('aria-label')).toContain('Cleared');
+  expect(badges[1]!.getAttribute('aria-label')).toContain('Condemned');
   expect(go().disabled).toBe(false);
   expect(go().textContent).toBe('Go to Illinois');
   // Picking another region moves the selection.
@@ -419,34 +419,41 @@ it('renders the fetched road atlas when it is available', async () => {
   expect(menu.root.querySelectorAll('.overworld-map [data-region-id]')).toHaveLength(63);
 });
 
-it('pauses on the running setup and routes each action', () => {
-  menu.show('pause', { session: 'challenge', season: 'spring', effects: 'off', regionId: 'US-IL' });
-  expect(heading()).toBe('Paused');
-  for (const action of ['resume', 'restart', 'debug', 'title', 'mute'] as const) {
-    if (action === 'debug') {
-      expect(menu.root.querySelector('[data-menu-action=debug]')).toBeNull();
-      button('[data-nav=settings]').click();
-    }
-    button(`[data-menu-action="${action}"]`).click();
-    if (action === 'debug') menu.back();
-    if (action === 'restart' || action === 'title') {
-      expect(actions[action]).not.toHaveBeenCalled();
-      button('[data-menu-action=leave]').click();
-    }
-    expect(actions[action]).toHaveBeenCalledOnce();
+it('confirms each mission exit and offers only mission controls', () => {
+  menu.show('pause', running);
+  expect(Array.from(menu.root.querySelectorAll('.mission-exits button'), b => b.textContent)).toEqual([
+    'Abort Mission – Return to Home Yard', 'Abort Mission – Return to World Map', 'Abort Mission – Return to State Map',
+  ]);
+  for (const action of ['abort-world','abort-state']) {
+    button('[data-menu-action='+action+']').click();
+    expect(actions.abortMap).not.toHaveBeenCalled();
+    button('[data-menu-action=stay]').click();
+    button('[data-menu-action='+action+']').click();
+    button('[data-menu-action=leave]').click();
+    expect(actions.abortMap).toHaveBeenCalledWith(action==='abort-state');
+    actions.abortMap.mockClear();
   }
-  expect(menu.root.querySelector('.run-ends')).toBeNull();
+  expect(menu.root.querySelector('[data-menu-action=restart]')).toBeNull();
+  button('[data-menu-action=resume]').click();
+  expect(actions.resume).toHaveBeenCalledOnce();
 });
 
-/** Pause-menu map buttons load the chunk the same way Open Map does. */
+it('offers cash out while paused in overtime', () => {
+  menu.show('pause', {...running, overtime: true});
+  button('[data-menu-action=end-rampage]').click();
+  expect(actions.cashOut).toHaveBeenCalledOnce();
+  expect(menu.root.querySelector('[data-menu-action=abort-yard]')).toBeNull();
+});
+
+// Exercise the underlying paused atlas independently of the mission exit controls.
 const pauseMap = async (action: 'state-map' | 'world-map') => {
-  button(`[data-menu-action="${action}"]`).click();
+  menu['openRunMap'](action === 'state-map' ? 'region' : 'overworld');
   await settle();
 };
 
 it('opens the state map over a paused run without ending it, and resumes from the running county', async () => {
   menu.show('pause', running);
-  expect(button('[data-menu-action="state-map"]').textContent).toBe(L.stateMap);
+
   await pauseMap('state-map');
   expect(heading()).toBe('Michigan');
   expect(pressed('mode')).toEqual(['challenge']);
@@ -624,7 +631,7 @@ it('clears progress only from the main menu, and only after a confirmation that 
 it('offers only the world map when the paused run is not an overworld county', () => {
   menu.show('pause', { session: 'sandbox' });
   expect(menu.root.querySelector('[data-menu-action="state-map"]')).toBeNull();
-  expect(menu.root.querySelector('[data-menu-action="world-map"]')).not.toBeNull();
+  expect(menu.root.querySelector('[data-menu-action="abort-world"]')).not.toBeNull();
 });
 
 it('walks the info pages, and Escape steps back before it resumes', async () => {
@@ -642,10 +649,6 @@ it('walks the info pages, and Escape steps back before it resumes', async () => 
   await vi.waitFor(() => expect(menu.root.querySelector('pre')!.textContent!.length).toBeGreaterThan(0));
   expect(menu.root.querySelector<HTMLElement>('.nameplate')!.hidden).toBe(false);
   button('[data-nav="back"]').click();
-  button('[data-nav="equipment"]').click();
-  expect(menu.root.querySelector('.menu-permit-host')).not.toBeNull();
-  expect(actions.page).toHaveBeenLastCalledWith('equipment', expect.any(HTMLElement));
-  key(menu.root, { key: 'Escape' });
   key(menu.root, { key: 'Escape' });
   expect(actions.resume).toHaveBeenCalledOnce();
 });
@@ -664,14 +667,13 @@ it('toggles sound with M except while typing in a field', async () => {
 });
 
 it('reflects mute state and the pending build on the home page', () => {
-  menu.show('pause', { session: 'sandbox' });
+  menu.show('pause', yard);
   menu.syncMuted(true);
   expect(button('[data-menu-action="mute"]').getAttribute('aria-label')).toBe(L.soundOff);
   expect(button('[data-menu-action="mute"]').getAttribute('aria-pressed')).toBe('false');
   menu.setUpdateAvailable(true);
   button('[data-menu-action="pwa-update"]').click();
-  expect(actions.pwaUpdate).not.toHaveBeenCalled();
-  button('[data-menu-action=leave]').click();
+
   expect(actions.pwaUpdate).toHaveBeenCalledOnce();
   menu.setUpdateAvailable(false);
   expect(menu.root.querySelector('.pwa-update')).toBeNull();
@@ -720,7 +722,7 @@ it('reaches the Home Yard from the world and state maps and the title page', asy
 
 it('inks the hometown without creating a region, confirms settlement and restores the paused map', async () => {
   menu.show('pause', { ...running, bank: 987 });
-  button('[data-menu-action="world-map"]').click();
+  await pauseMap('world-map');
   await settle();
   const home = menu.root.querySelector<SVGPathElement>('[data-atlas-home]')!;
   expect(home.getAttribute('aria-label')).toContain('Villa Porvenir');
@@ -749,7 +751,7 @@ it('resumes the same yard when Mexico is picked during dispatch', async () => {
 it('quotes the current settlement and restores focus when a bailout is canceled', () => {
   menu.show('pause', { ...running, escrow: 12345, bank: 1234, clock: 222, place: 'Hamilton' });
   expect(menu.root.querySelector('.pause-ledger')!.textContent).toMatch(/Hamilton.*03:42.*12,345/s);
-  const yard = button('[data-menu-action="home-yard"]');
+  const yard = button('[data-menu-action="abort-yard"]');
   yard.focus();
   yard.click();
   expect(document.activeElement).toBe(button('[data-menu-action=stay]'));

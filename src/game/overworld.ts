@@ -1,3 +1,4 @@
+export { postcard } from '../render/postcard';
 /**
  * The North American overworld, loaded on demand (see `overworldLoader.ts`): region manifest,
  * county generator, regional flavor data, progress store, road atlas loader, and map markup. Nothing in the

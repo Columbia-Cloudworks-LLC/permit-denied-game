@@ -98,6 +98,8 @@ export interface Town {
   debrisOwnerAt?: (x: number, y: number) => string | undefined;
   buildings: Building[];
   props: Prop[];
+  /** Presentation copies allocate independently so skipping cannot alter live debris IDs. */
+  presentationDebrisId?: number;
   rubble: Rubble[];
   marks: GroundMark[];
   pile: PileField;
