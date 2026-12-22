@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "construction": "steel-hall",
+  "roof": "gable",
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "atx-yard",
+  "label": "BIDS REJECTED",
+  "w": 6,
+  "d": 4,
+  "floors": 1,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 11770480,
+  "traits": {"use": ["landmark"], "form": ["street-front"], "style": ["local"], "scale": ["low-rise"]},
+  "sections": [{"id": "tier-0", "role": "base", "x": 0, "y": 0, "w": 6, "d": 4, "floor": 0, "floors": 1, "layout": "lobby.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}],
+  "facadeDetails": [{"id": "name", "kind": "signboard", "floor": 0, "gx": 1, "gy": 3, "side": "south", "width": 4, "text": "BIDS REJECTED", "faceColor": 1521475, "textColor": 16772541}]
+}

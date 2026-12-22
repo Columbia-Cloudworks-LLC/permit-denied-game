@@ -340,6 +340,9 @@ function generateRuralLayoutInner(
 
   const roads = derivedRoadBoxes(network);
   const { spawn, roadSpawn } = ruralSpawns(network, buildings, props, campaign, surface);
+  if (plan?.id === 'austin' && spawnOpen({x:46,y:20}, buildings, props, roadSpawn, surface)) {
+    Object.assign(spawn, {x:46, y:20, heading:Math.PI/2});
+  }
   const propBudget = total ? total * 4 : campaign?.generation.dressingBudget ?? DRESSING.districtMax[id];
   if (plan) stampPlanFarms(surface, plan);
   const features = deriveTerrainFeatures({

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "features": {"porch": false, "awning": false, "parapet": true, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "atx-city-hall",
+  "label": "CITY HALL",
+  "w": 8,
+  "d": 6,
+  "floors": 4,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 11695956,
+  "traits": {"use": ["landmark"], "form": ["street-front"], "style": ["local"], "scale": ["low-rise"]},
+  "sections": [{"id": "tier-0", "role": "base", "x": 0, "y": 0, "w": 8, "d": 6, "floor": 0, "floors": 1, "layout": "lobby.layout.json"}, {"id": "tier-1", "role": "shaft", "x": 0, "y": 0, "w": 8, "d": 6, "floor": 1, "floors": 2, "layout": "office.layout.json"}, {"id": "tier-2", "role": "shaft", "x": 1, "y": 1, "w": 6, "d": 5, "floor": 3, "floors": 1, "layout": "office.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}],
+  "facadeDetails": [{"id": "name", "kind": "signboard", "floor": 0, "gx": 2, "gy": 5, "side": "south", "width": 4, "text": "CITY HALL", "faceColor": 1521475, "textColor": 16772541}]
+}

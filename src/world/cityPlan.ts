@@ -232,6 +232,8 @@ export interface CityPlanCore {
 }
 
 export interface CityPlan {
+  /** Override downtown quotas for plans that extend into residential districts. */
+  composition?: import('../game/campaign').CampaignLevelDef['composition'];
   /** End simulation at the survey. Only the renderer receives scenery beyond it. */
   perimeter?: {
     overviewFloor?: number;

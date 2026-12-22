@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Austin | [Approved Vendors Only](austin/lamar.mp4) | [South Lamar apartment breach](austin/lamar-gameplay.mp4) |
 | City index | [Illinois](city-index/illinois.mp4) | [Filter Illinois by layout and visit Galena and Aurora](city-index/illinois-gameplay.mp4) |
 | Wolf Point pickup | [Leaving town](pickup/ruins.mp4) | [Chain reaction and recovery over the rubble](pickup/ruins-gameplay.mp4) |
 | City Condemned | [Storm Front and Chain Reaction](encores/storm.mp4) | [Lightning strikes and cascading blasts](encores/storm-gameplay.mp4) |

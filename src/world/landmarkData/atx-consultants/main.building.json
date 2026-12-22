@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "features": {"porch": false, "awning": false, "parapet": true, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "atx-consultants",
+  "label": "APPROVED ONLY",
+  "w": 9,
+  "d": 7,
+  "floors": 7,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 7904166,
+  "traits": {"use": ["landmark"], "form": ["street-front"], "style": ["local"], "scale": ["low-rise"]},
+  "sections": [{"id": "tier-0", "role": "base", "x": 0, "y": 0, "w": 9, "d": 7, "floor": 0, "floors": 1, "layout": "lobby.layout.json"}, {"id": "tier-1", "role": "shaft", "x": 0, "y": 0, "w": 9, "d": 7, "floor": 1, "floors": 4, "layout": "office.layout.json"}, {"id": "tier-2", "role": "shaft", "x": 1, "y": 1, "w": 7, "d": 5, "floor": 5, "floors": 2, "layout": "office.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}],
+  "facadeDetails": [{"id": "name", "kind": "signboard", "floor": 0, "gx": 2, "gy": 6, "side": "south", "width": 4, "text": "APPROVED ONLY", "faceColor": 1521475, "textColor": 16772541}]
+}

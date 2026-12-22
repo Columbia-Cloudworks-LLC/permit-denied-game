@@ -30,6 +30,7 @@ export class ChicagoMission {
     });
   }
 
+  get standby() { return this.down === 2 ? 'OFFICIAL DOZER OF LOWER WACKER TOWING' : ''; }
   get ready() { return this.down === sites.length; }
   get progress() { return this.targets.reduce((n, t) => n + t.progress, 0) / sites.length; }
 

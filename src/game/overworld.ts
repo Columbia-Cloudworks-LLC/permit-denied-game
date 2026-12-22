@@ -1,3 +1,4 @@
+export { AustinMission } from './austinMission';
 export { postcard } from '../render/postcard';
 /**
  * The North American overworld, loaded on demand (see `overworldLoader.ts`): region manifest,

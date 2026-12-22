@@ -1,117 +1,111 @@
 import { fitAustin } from './central/terraces';
 import type { CityPlan } from '../cityPlan';
 
-/**
- * Downtown Austin in miniature, north at the top of the plan. Lady Bird Lake (the Colorado
- * River) crosses the whole map between y = 146 and y = 168, and four streets bridge it: Lamar
- * Boulevard (x = 20), South 1st Street (x = 46), Congress Avenue (x = 98) and the interstate
- * (x = 150). Congress Avenue runs north from the south edge, over the lake on the Ann W. Richards
- * bridge, the one crossing the dozer can drop, and ends at 11th Street (y = 60) at the foot of the
- * Capitol grounds. The Capitol stands on the avenue's axis in the superblock north of that, and the
- * university tower on the same axis in the superblock beyond it. Sixth Street (y = 112) and Cesar
- * Chavez Street (y = 138) carry the downtown core; the power plant is on the lake at the west end
- * of it, with the retaining wall on the shore below.
- *
- * Three outcrops on the lower banks keep their traversability as standing
- * rock: Shoal Creek's on the north bank west of Lamar, Zilker's across the lake from it, and the
- * Travis Heights bluff east of the interstate. Four moonlight towers stand in the squares and
- * parks either side of the lake.
- */
-const LAKE = { north: 146, south: 168 } as const;
-const CONGRESS = 98;
-
+// Compressed 45th–South Lamar corridor. Keep the core on a 26-unit grid,
+// reserve the western strip for MoPac and give East Austin two blocks past I-35.
+const CONGRESS = 124;
+const LAKE = {north:198, south:220};
+const width = 228, depth = 294;
 export const AUSTIN: CityPlan = {
-  id: 'austin',
-  name: 'Austin',
-  width: 176,
-  depth: 216,
-  land: [
-    [[0, 0], [176, 0], [176, 216], [0, 216]],
-  ],
+  id: 'austin', name: 'Austin', width, depth,
+  land: [[[0,0],[width,0],[width,depth],[0,depth]]],
   water: [
-    // Lady Bird Lake
-    [[0, LAKE.north], [176, LAKE.north], [176, LAKE.south], [0, LAKE.south]],
-    // Shoal Creek, behind the turbine hall, upstream of the outlet.
-    [[36,83],[38,83],[39,98],[42,109],[44,124],[44,140],[42,146],[39,146],
-      [42,139],[42,116],[40,109],[37,98]],
+    // A broad western bend narrows at the Congress piers, then turns toward Holly.
+    [[0,190],[20,192],[46,198],[82,198],[112,198],[139,198],[170,202],[200,209],[228,216],
+     [228,238],[199,232],[171,224],[140,220],[106,220],[76,223],[46,220],[19,214],[0,209]],
+    [[62,135],[64,135],[65,150],[69,161],[70,176],[70,192],[69,203],[67,203],[68,168],[63,150]],
+    [[167,139],[169,139],[167,166],[170,179],[169,203],[166,203],[167,179],[165,165]],
+    [[0,281],[10,270],[18,247],[29,235],[34,211],[38,212],[33,237],[21,250],[14,272],[2,286]],
   ],
   streets: [
-    // A quieter parallel between Sixth and the shore through the east blocks.
-    { axis: 'x', at: 125, from: 124, to: 150, roadClass: 'service' },
-    // Lamar Boulevard, over the lake
-    { axis: 'y', at: 20, from: 0, to: 216, roadClass: 'arterial' },
-    // Guadalupe Street, and South 1st Street over the lake
-    { axis: 'y', at: 46, from: 0, to: 216 },
-    // Lavaca Street, and its line again on the south bank
-    { axis: 'y', at: 72, from: 0, to: 138 },
-    { axis: 'y', at: 72, from: 176, to: 216 },
-    // Congress Avenue, from the Capitol grounds over the bat bridge to South Congress
-    { axis: 'y', at: CONGRESS, from: 60, to: 216, roadClass: 'commercial' },
-    // San Jacinto Boulevard, and its line again on the south bank
-    { axis: 'y', at: 124, from: 0, to: 138 },
-    { axis: 'y', at: 124, from: 176, to: 216 },
-    // The interstate, over the lake
-    { axis: 'y', at: 150, from: 0, to: 216, roadClass: 'arterial' },
-    // Dean Keeton Street and Martin Luther King Boulevard, either side of the campus
-    { axis: 'x', at: 8, from: 0, to: 176 },
-    { axis: 'x', at: 34, from: 0, to: 176 },
-    // 11th Street, along the foot of the Capitol grounds
-    { axis: 'x', at: 60, from: 0, to: 176 },
-    // 8th Street
-    { axis: 'x', at: 86, from: 0, to: 176 },
-    // Sixth Street
-    { axis: 'x', at: 112, from: 0, to: 176, roadClass: 'commercial' },
-    // Cesar Chavez Street, along the north shore
-    { axis: 'x', at: 138, from: 0, to: 176 },
-    // Riverside Drive, along the south shore
-    { axis: 'x', at: 176, from: 0, to: 176 },
-    // Oltorf Street
-    { axis: 'x', at: 202, from: 0, to: 176 },
+    {axis:'y',at:15,from:0,to:depth,roadClass:'arterial',offsets:[-.3,-.5,-.3]},
+    {axis:'y',at:46,from:0,to:depth,roadClass:'arterial'},
+    {axis:'y',at:72,from:0,to:depth},
+    {axis:'y',at:98,from:0,to:190},
+    {axis:'y',at:98,from:228,to:depth},
+    {axis:'y',at:CONGRESS,from:112,to:depth,roadClass:'commercial'},
+    {axis:'y',at:150,from:0,to:190},
+    {axis:'y',at:150,from:228,to:depth},
+    {axis:'y',at:176,from:0,to:depth,roadClass:'arterial'},
+    {axis:'y',at:202,from:0,to:190},
+    {axis:'y',at:202,from:254,to:depth},
+    ...[8,34,60,86,112,138,164,190,228,254,280].map(at => ({
+      axis:'x' as const, at, from:at===190 ? 46 : 0, to:at===228 ? 176 : width,
+      roadClass:at===164 || at===8 ? 'commercial' as const : undefined,
+    })),
   ],
   bridges: [
-    { name: 'Ann W. Richards Congress Avenue Bridge', axis: 'y', at: CONGRESS, from: LAKE.north, to: LAKE.south, piers: [150.4, 154.8, 159.2, 163.6], bats: true },
+    {name:'Ann W. Richards Congress Avenue Bridge',axis:'y',at:CONGRESS,from:LAKE.north,to:LAKE.south,piers:[202.4,206.8,211.2,215.6],bats:true},
   ],
   bluffs: [
-    { name: 'Shoal Creek bluff', x: 2, y: 118, w: 13, d: 16, tiers: 3 },
-    { name: 'Zilker bluff', x: 2, y: 180, w: 13, d: 18, tiers: 3 },
-    { name: 'Travis Heights bluff', x: 158, y: 180, w: 15, d: 18 },
+    { name: 'Shoal Creek bluff', x: 28, y: 170, w: 13, d: 16, tiers: 3 },
+    { name: 'Zilker bluff', x: 21, y: 257, w: 13, d: 18, tiers: 3 },
+    { name: 'Travis Heights bluff', x: 184, y: 258, w: 15, d: 18 },
   ],
   parks: [
-    { name: 'South Mall', x: 90, y: 21, w: 16, d: 9, trees: 8 },
-    { name: 'Capitol Great Walk', x: 86, y: 50.4, w: 24, d: 6.6, trees: 10 },
-    { name: 'Capitol Grounds West', x: 75.5, y: 38, w: 8.5, d: 19, trees: 8 },
-    { name: 'Capitol Grounds East', x: 112, y: 38, w: 8.5, d: 19, trees: 8 },
-    { name: 'Wooldridge Square', x: 50.5, y: 65, w: 12, d: 16, trees: 8 },
-    { name: 'Republic Square', x: 50.5, y: 116, w: 14, d: 12, trees: 7 },
-    { name: 'Auditorium Shores', x: 50, y: 168.6, w: 44, d: 4.8, trees: 6 },
-    { name: 'Zilker Park', x: 25, y: 185, w: 17, d: 12, trees: 9 },
+    { name:'Barton Springs', x:1, y:230.8, w:11, d:20, trees:0 },
+    { name:'Mini Golf', x:36, y:231, w:7, d:20, trees:0 },
+    { name: 'South Mall', x: 116, y: 73, w: 16, d: 9, trees: 8 },
+    { name: 'Capitol Great Walk', x: 112, y: 102.4, w: 24, d: 6.6, trees: 10 },
+    { name: 'Capitol Grounds West', x: 101.5, y: 90, w: 8.5, d: 19, trees: 8 },
+    { name: 'Capitol Grounds East', x: 138, y: 90, w: 8.5, d: 19, trees: 8 },
+    { name: 'Wooldridge Square', x: 76.5, y: 117, w: 12, d: 16, trees: 8 },
+    { name: 'Republic Square', x: 76.5, y: 181, w: 14, d: 5, trees: 7 },
+    { name: 'Auditorium Shores', x: 76, y: 223.6, w: 44, d: 1.3, trees: 6 },
+    { name: 'Zilker Park', x: 51, y: 236, w: 17, d: 7, trees: 9 },
   ],
   landmarks: [
-    { buildingId: 'sunset-granite-capitol', label: 'Texas State Capitol', x: 85.9, y: 39, clear: 1, view: 16 },
-    { buildingId: 'university-main-tower', label: 'UT Tower', x: 92.8, y: 14 },
-    { buildingId: 'folded-crown-tower', label: 'Frost Bank Tower', x: 103, y: 118 },
-    { buildingId: 'deco-power-plant', label: 'Seaholm Power Plant', x: 23.8, y: 120 },
-    { buildingId: 'bluff-retaining-wall', label: 'Lady Bird Lake Retaining Wall', x: 52, y: 142.6 },
-    { buildingId: 'moonlight-tower', label: 'Wooldridge Square Moonlight Tower', x: 64, y: 72 },
-    { buildingId: 'moonlight-tower', label: 'Zilker Park Moonlight Tower', x: 32, y: 180 },
-    { buildingId: 'moonlight-tower', label: 'East Side Moonlight Tower', x: 162, y: 70 },
-    { buildingId: 'moonlight-tower', label: 'South Congress Moonlight Tower', x: 104, y: 183 },
+    { buildingId:'atx-independent', label:'The Independent', x:78, y:144 },
+    { buildingId:'atx-sail', label:'Sail Tower', x:80, y:167 },
+    { buildingId:'atx-sixth', label:'Sixth and Guadalupe', x:104, y:145 },
+    { buildingId:'atx-consultants', label:'Strategic Municipal Solutions', x:103, y:169 },
+    { buildingId:'atx-city-hall', label:'Austin City Hall', x:132, y:181 },
+    { buildingId:'atx-library', label:'Austin Central Library', x:52, y:145 },
+    { buildingId:'atx-waterline', label:'Waterline', x:153.6, y:168 },
+    { buildingId:'atx-paramount', label:'Paramount Theatre', x:130, y:144 },
+    { buildingId:'atx-stadium', label:'Darrell K Royal Stadium', x:154.8, y:65 },
+    { buildingId:'atx-long-center', label:'Long Center', x:102, y:234 },
+    { buildingId:'atx-palmer', label:'Palmer Events Center', x:78, y:235 },
+    { buildingId:'atx-chilis', label:'Chili’s at 45th and Lamar', x:53, y:14, clear:2 },
+    { buildingId:'atx-yard', label:'Independent Contractor', x:30, y:17 },
+    { buildingId:'atx-704-north', label:'The 704 North', x:51, y:245 },
+    { buildingId:'atx-spoke', label:'Broken Spoke', x:53, y:259, clear:1 },
+    { buildingId:'atx-704-south', label:'The 704 South', x:51, y:269 },
+    { buildingId: 'sunset-granite-capitol', label: 'Texas State Capitol', x: 111.9, y: 91, clear: 1, view: 16 },
+    { buildingId: 'university-main-tower', label: 'UT Tower', x: 118.8, y: 66 },
+    { buildingId: 'folded-crown-tower', label: 'Frost Bank Tower', x: 133, y: 169 },
+    { buildingId: 'deco-power-plant', label: 'Seaholm Power Plant', x: 49.8, y: 172 },
+    { buildingId: 'bluff-retaining-wall', label: 'Lady Bird Lake Retaining Wall', x: 78, y: 194.6 },
+    { buildingId: 'moonlight-tower', label: '12th and Rio Grande Moonlight Tower', x: 84, y: 103 },
+    { buildingId: 'moonlight-tower', label: 'Zilker Park Moonlight Tower', x: 58, y: 232 },
+    { buildingId: 'moonlight-tower', label: '11th and Lydia Moonlight Tower', x: 188, y: 122 },
+    { buildingId: 'moonlight-tower', label: 'Canterbury and Lynn Moonlight Tower', x: 209, y: 182 },
   ],
   cores: [
     // Congress Avenue and Sixth Street
-    { x: CONGRESS, y: 104, r: 34 },
+    { x: CONGRESS, y: 156, r: 34 },
     // South Congress
-    { x: CONGRESS, y: 190, r: 10 },
+    { x: CONGRESS, y: 242, r: 10 },
   ],
-  shortBlocks: true,
+  shortBlocks: true, tightLots: true,
   fitTerrain: fitAustin,
+  // The named towers own the skyline. Reserve the low-rise frontages first.
+  composition: {
+    minDistinctVariants: 10, maxVariantShare: .19, maxFamilyShare: .4, placementAttempts: 8,
+    bands: [{ minFloors: 12, maxFloors: 64, forbid: true }],
+  },
   frontages: [
-    { x: 52, y: 40, w: 86, d: 86, limit: 8, types: ['residence-tower','needle-office','crown-apartments'] },
-    { x: 101, y: 97, w: 71, d: 29, limit: 6, types: ['corner-shop','bakery-walkup','brick-brewpub','laundry-lofts'] },
-    { x: 70, y: 178, w: 50, d: 35, limit: 5, types: ['storefront','rivertown','market-apartments'] },
+    { x: 18, y: 0, w: 70, d: 56, limit: 12, types: ['storefront','ranch','corner-shop','cottage'] },
+    { x: 88, y: 0, w: 88, d: 80, limit: 15, types: ['porch-house','boarding-house','market-apartments','cottage'] },
+    { x: 178, y: 5, w: 50, d: 187, limit: 23, types: ['porch-house','ranch','storefront','cottage','rowhouse-unit'] },
+    { x: 10, y: 225, w: 86, d: 68, limit: 17, types: ['ranch','cottage','brick-brewpub','storefront','corner-shop'] },
+    { x: 149, y: 230, w: 76, d: 62, limit: 12, types: ['ranch','cottage','porch-house','rowhouse-unit'] },
+    { x: 78, y: 92, w: 86, d: 86, limit: 8, types: ['market-apartments','walkup-block','laundry-lofts'] },
+    { x: 127, y: 149, w: 71, d: 29, limit: 6, types: ['corner-shop','bakery-walkup','brick-brewpub','laundry-lofts'] },
+    { x: 96, y: 230, w: 50, d: 35, limit: 5, types: ['storefront','rivertown','market-apartments'] },
   ],
-  fillCount: 51,
+  fillCount: 128,
   dollarTarget: 16000,
-  timeLimit: 165,
+  timeLimit: 390,
   block: { w: 26, d: 26 },
 };

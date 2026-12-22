@@ -133,6 +133,7 @@ function cityPlanLevel<T extends PlayedLevel>(level: T, plan: CityPlan): T {
   const played: T = {
     ...level,
     landmark: { buildingId: first.buildingId, label: first.label, structureIds: [first.buildingId] },
+    ...(plan.composition ? { composition: plan.composition } : {}),
     dollarTarget: plan.dollarTarget,
     timeLimit: plan.timeLimit,
     generation: {

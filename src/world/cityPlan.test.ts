@@ -111,8 +111,8 @@ describe.each(Object.keys(CITY_PLANS))('city plan %s', regionId => {
     expect(elevation(102, 188)).toBeCloseTo(0);
   });
   if (regionId === 'US-TX') it('descends from campus to Congress Bridge with a separate Shoal Creek hollow', () => {
-    expect(elevation(98, 14) - elevation(98, 138)).toBeGreaterThan(4);
-    expect(elevation(63, 74) - elevation(32, 70)).toBeGreaterThan(1);
+    expect(elevation(124, 66) - elevation(124, 190)).toBeGreaterThan(4);
+    expect(elevation(89, 126) - elevation(58, 122)).toBeGreaterThan(1);
   });
 
   it('names the Downtown county for the city and plays the plan\'s level', () => {
