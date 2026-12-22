@@ -1,3 +1,5 @@
+export { ChicagoMission, chicagoSalvage } from './chicagoMission';
+export { ChicagoSigns } from '../render/chicagoSigns';
 export { AustinMission } from './austinMission';
 export { postcard } from '../render/postcard';
 /**
