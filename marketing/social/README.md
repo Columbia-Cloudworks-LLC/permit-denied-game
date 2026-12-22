@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Wolf Point pickup | [Leaving town](pickup/ruins.mp4) | [Chain reaction and recovery over the rubble](pickup/ruins-gameplay.mp4) |
 | City Condemned | [Storm Front and Chain Reaction](encores/storm.mp4) | [Lightning strikes and cascading blasts](encores/storm-gameplay.mp4) |
 | Destination weather | [Forecast](operator/forecast.mp4) | [Rain, morning fog and a night blizzard](operator/forecast-gameplay.mp4) |
 | Demolition | [Brick by brick](demolition/colonial.mp4) | [Two-story Colonial breach](demolition/colonial-gameplay.mp4) |
