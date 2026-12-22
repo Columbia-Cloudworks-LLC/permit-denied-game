@@ -173,6 +173,7 @@ function lifted(base: number, run: (g: Graphics) => void) {
 }
 
 export class WorldRenderer {
+  divine?: import('../sim/retribution').Retribution;
   readonly root = new Container();
   response?: typeof ResponseKit;
   survival?: Survival;
@@ -491,6 +492,11 @@ export class WorldRenderer {
     this.passCityDecor(frame);
     this.shadows.groupParked = batch;
     this.passDynamics(frame);
+    if (this.divine && frame.showPlayer && !this.airlift?.active && !this.encore) {
+      this.response?.submitDivine(this.divine, frame.dozer, this.shadows,
+        cmd => this.cmds.push(cmd), (x, y, r) => this.visibleBox(x-r, y-r, r*2, r*2, -2, 26),
+        frame.view.overview, frame.view.effects);
+    }
     this.passEffects(frame);
     const heap = this.airlift?.heap;
     if (heap && this.visibleBox(heap.x - 2, heap.y - 2, 4, 4, heap.z, heap.z + 1)) {
@@ -746,6 +752,13 @@ export class WorldRenderer {
         }
       } else this.drawBuilding(frame, b);
 
+      // Move the projected pieces together. The original footprint stays reserved,
+      // and no retained command or physical building is edited by the renderer.
+      const rise = this.divine?.active && this.divine.lift(b);
+      if (rise) for (let i=firstPiece; i<this.cmds.length; i++) {
+        this.cmds[i] = this.raisePiece(this.cmds[i], rise);
+      }
+
       // Reveal the street behind a tall foreground wall. Use display alpha on
       // frame-local copies, leaving retained wall, roof and collapse art alone.
       if (firstPiece === this.cmds.length || !frame.showPlayer || frame.view.overview ||
@@ -785,7 +798,8 @@ export class WorldRenderer {
     let animating: boolean | undefined;
     if (this.shadows.visible(this, b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, shadowTop)) {
       animating = b.coreCollapse?.phase === "falling" || this.moving(b, frame);
-      this.shadows.structure(b, view, view.details && !distant, animating, frame.town);
+      // Airborne structures cast from the lifted sill in submitDivine.
+      if (!this.divine?.lift(b)) this.shadows.structure(b, view, view.details && !distant, animating, frame.town);
     }
     if (!this.visibleBox(b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, -0.4, z1)) return;
     if (buildingHidesDozer(dozer, b)) frame.occluded = true;
@@ -1638,7 +1652,7 @@ export class WorldRenderer {
     const field = frame.town.network.grade;
     frame.total++;
     frame.visible++;
-    if (!dozer.deckId) this.shadows.player(dozer);
+    if (!dozer.deckId && !this.divine?.rise) this.shadows.player(dozer);
     // At the foot of a high-rise even a second street can be hidden by
     // the facade. Reuse the real track pose in a small locator above it.
     // Submit the vehicle only once, leaving its shadow on the road.
@@ -1646,6 +1660,7 @@ export class WorldRenderer {
     const emphasis = !locator && (frame.hideDressing || this.zoom < 0.7);
     this.cmds.push({
       key: "dozer",
+      offsetY: this.divine?.rise ? -this.divine.rise * ISO_Z : undefined,
       mobile: true,
       version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, Math.floor(dozer.motorTime * 30), dozer.odo, dozer.elev, dozer.fall?.angle, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, lookKey(dozer)].join(":"),
       // Keep the entire pose above foreground foliage, elevated structures and debris.

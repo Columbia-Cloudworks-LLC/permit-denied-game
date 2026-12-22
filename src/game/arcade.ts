@@ -84,6 +84,8 @@ interface Claim {
 }
 
 export class ArcadeRun implements DamageObserver {
+  /** The same one-shot, settled demolition used by the score and the results card. */
+  onDown?: (building: Building) => void;
   readonly changed = new Set<Building>();
   readonly available: JobKind[] = ['standard'];
   readonly recommended: JobKind;
@@ -315,6 +317,7 @@ export class ArcadeRun implements DamageObserver {
     if (claim.share >= CLEAR && !settling(b)) {
       claim.down = true;
       this.structures++;
+      this.onDown?.(b);
       this.hit(b.campaignLandmark ? 600 : 350, b.name + ' down', 2);
     }
   }

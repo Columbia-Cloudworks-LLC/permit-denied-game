@@ -1,5 +1,5 @@
 import type { CityProjects } from './cityProjects';
-import { MapObjectives } from './objectives';
+import type { MapObjectives } from './objectives';
 import type { ChicagoMission } from './chicagoMission';
 import type { ChicagoSigns } from '../render/chicagoSigns';
 import { mosqueHeadroom } from "../render/mosqueRegistry";
@@ -285,6 +285,9 @@ class Game {
   private kit?: AttachmentKit;
   private readonly labParams = import.meta.env.DEV && new URLSearchParams(location.search).has('lab') ? new URLSearchParams(location.search) : undefined;
   private arcade?: ArcadeRun;
+  private divine?: import('../sim/retribution').Retribution;
+  private divineHud?: import('../render/divine').DivineHud;
+  private recordedDivine?: import('./retribution').DivineSave;
   private response?: typeof import('./responseKit');
   private survival?: Survival;
   private encore?: Encore;
@@ -868,8 +871,8 @@ class Game {
     this.projects = cities?.projectsForCity(city, this.town);
     const radio = this.projects ?? this.chicago;
     this.chicagoSigns = cities && radio ? new cities.ChicagoSigns(this.hud.root, radio) : undefined;
-    this.objectives = campaign && this.arcade
-      ? new MapObjectives(this.town, this.arcade, this.levelOf(campaign), this.placement?.cityPlan?.id, this.chicago, this.projects)
+    this.objectives = campaign && this.arcade && this.response
+      ? new this.response.MapObjectives(this.town, this.arcade, this.levelOf(campaign), this.placement?.cityPlan?.id, this.chicago, this.projects)
       : undefined;
     this.renderer.landmarkTarget = this.objectives?.next?.target;
     this.renderer.commandHq = this.town.authority?.hq ?? undefined;
@@ -918,6 +921,20 @@ class Game {
           return value;
         }) : undefined;
     this.runCountyCleared = !!county && !!this.countyProgress?.isCleared(county.regionId, county.index);
+    this.divine = this.renderer.divine = undefined;
+    if (this.response && this.arcade && (replay ? this.recordedDivine : this.runEligible)) {
+      const destination = regionId && countyIndex ? this.overworld?.destinationFor(regionId, countyIndex, destinationId) : undefined;
+      const origin = destination ? destination.name + ', ' + destination.regionId.slice(3) : '';
+      const required = this.objectives?.required.flatMap(t => t.target ? [t.target] : []) ?? [];
+      const sandbox = !campaign;
+      const save = replay ? this.recordedDivine : sandbox ? undefined : this.career.profile.retribution;
+      const run = new this.response.Retribution(save, this.town, origin, sandbox, required,
+        replay || sandbox ? undefined : state => this.career.update(profile => { profile.retribution = state; }));
+      this.divine = this.renderer.divine = run;
+      this.divineHud ??= new this.response.DivineHud(this.hudRoot);
+      this.arcade.onDown = b => run.down(b);
+    }
+    this.recordedDivine = undefined;
   }
 
   /** Put this run's career stats and attachments on the machine. */
@@ -990,15 +1007,18 @@ class Game {
 
   /** Settle escrow into the wallet once per run, whichever way the run ends. */
   private settleOpenRun(outcome: SettlementOutcome): void {
+    if (this.divine && (!this.settled || this.rampage)) this.arcade?.flushDamage();
     if (this.rampage && !this.rampage.outcome) this.settleOvertime('cash');
     if (this.settled || !this.runPays()) return;
+    if (outcome === 'bailout' && this.divine) this.divineHud?.leave(this.divine);
     this.settled = true;
     if (this.escrow <= 0 && outcome !== "win") return;
     const settlement = this.quoteSettlement(outcome);
     this.settlement = settlement;
     this.bankedUntil = performance.now() + 6000;
     const brands = this.town.buildings.filter(b => b.brandId && b.collapseBonusPaid).map(b => b.brandId!);
-    this.career.bank(settlement.payout, this.runCells, Math.min(1, this.runCells / 600), this.runCruisers, brands);
+    this.career.bank(settlement.payout, this.runCells, Math.min(1, this.runCells / 600), this.runCruisers, brands,
+      outcome === 'win' && this.divine?.run.won ? this.divine.run.snapshot() : undefined);
   }
 
   /** The yard's layout inputs: the snapshot taken on entry (and recorded with it), else the live career. */
@@ -1439,6 +1459,11 @@ class Game {
       grip: this.risk?.slip && !roadSurfaceAt(this.town.network, this.dozer.x, this.dozer.y).on ? 1 - this.risk.slip : 1,
     };
 
+    const divine = this.divine;
+    if (divine) {
+      divine.step(this.dozer, driveInput, dt, !!this.survival?.attacks.some(a => a.delay > 0), this.runCells > 0);
+      this.divineHud?.sound(divine, this.audio);
+    }
     const beforeHeat = this.dozer.heat, beforeTrack = this.dozer.track;
     const tier = this.arcade?.multiplier ?? 1;
     const discovered = this.town.exhibit?.discovered;
@@ -1452,7 +1477,9 @@ class Game {
     const events: WorldEvent[] = [], birds: BirdFlush[] = [];
     for (let i = 0; i < subSteps; i++) {
       stepDozer(this.dozer, driveInput, h);
-      const out = stepWorld(this.town, this.dozer, this.particles, h, { hitMul: burning && kit ? kit.JATO_HIT_MUL : 1 });
+      const out = stepWorld(this.town, this.dozer, this.particles, h, {
+        hitMul: burning && kit ? kit.JATO_HIT_MUL : 1, divine: divine?.active ? divine : undefined,
+      });
       cash += out.cash;
       debrisLoad = Math.max(debrisLoad, out.debrisLoad);
       for (const e of out.events) events.push(e);
@@ -1544,12 +1571,13 @@ class Game {
    * combo chain. Whole dollars only; the fraction carries to the next credit. The yard pays $0.
    */
   private earn(amount: number): number {
-    if (!(amount > 0) || this.rules.home) return 0;
+    const refund = this.divine?.refund ?? 0;
+    if ((!(amount > 0) && !refund) || this.rules.home) return 0;
     if (this.rampage?.outcome || (!this.rampage && this.campaign && (this.campaign.expired || this.campaign.complete))) return 0;
     const total = amount * this.combo.multiplier(this.loadout.salvageMul) * (this.rampage?.rate ?? 1) + this.cashCarry;
     const credited = Math.floor(total);
     this.cashCarry = total - credited;
-    if (credited <= 0) return 0;
+    if (credited <= 0 && !refund) return 0;
     if (this.rampage) {
       this.rampage.gross += credited;
       this.cash = this.rampage.gross;
@@ -1561,7 +1589,9 @@ class Game {
     const gross = (this.campaign?.levelEarned ?? 0) - (this.objectives?.bonusPaid ?? 0);
     const brackets = (this.chicago || this.projects) && this.overworld?.chicagoSalvage;
     const salvage = brackets ? brackets(gross + credited) - brackets(gross) : credited;
-    this.escrow = Math.min(ceiling + (this.objectives?.bonusPaid ?? 0), this.escrow + salvage);
+    const cut = this.divine?.salvage(salvage, amount * this.combo.bonus()) ?? salvage;
+    if (this.divine) this.divine.refund = 0;
+    this.escrow = Math.min(ceiling + (this.objectives?.bonusPaid ?? 0), this.escrow + cut + refund);
     if (this.campaign) {
       creditCampaignEarnings(this.campaign, credited);
       this.cash = this.campaign.spendable;
@@ -1625,7 +1655,12 @@ class Game {
   private stepSurvival(s: Survival, events: WorldEvent[], beforeHeat: number, dt: number) {
     const d = this.dozer, armor = s.armor;
     if (d.heat > beforeHeat) d.heat -= (d.heat - beforeHeat) * s.kit.engine * .03;
+    const engine = s.engine;
     s.step(this.town, d, events, dt);
+    if (this.divine?.armored) {
+      s.armor = Math.max(s.armor, armor);
+      s.engine = Math.max(s.engine, engine);
+    }
     if (!this.campaign) s.engine = Math.max(1, s.engine); // Sandbox stays open-ended.
     if (this.rampage && d.track >= 100) {
       // Track overload in overtime strains the engine instead of ending the run.
@@ -1680,11 +1715,13 @@ class Game {
 
   private readonly cashOutOnExit = (event: PageTransitionEvent) => {
     // A back/forward-cache entry resumes this same live run.
+    if (!event.persisted && !this.settled && this.divine && this.runPays()) this.arcade?.flushDamage();
     if (!event.persisted && this.rampage && !this.rampage.outcome) this.settleOvertime('cash');
   };
 
   private settleOvertime(outcome: Checkout) {
     const run = this.rampage;
+    if (run && !run.outcome) this.arcade?.flushDamage();
     if (!run || !run.close(outcome, this.arcade) || !this.runPays()) return;
     const brands = this.town.buildings.filter(b => b.brandId && b.collapseBonusPaid).map(b => b.brandId!);
     this.career.bank(run.payout, this.runCells - run.cells, Math.min(1, this.runCells / 600), this.runCruisers - run.wrecks, brands);
@@ -1738,12 +1775,18 @@ class Game {
       alreadyComplete: campaign.complete,
     });
     const death = applyCampaignOutcome(campaign, outcome);
+    let validWin = !campaign.county;
     if (outcome === 'win' && campaign.county && this.runPays()) {
       this.arcade?.flushDamage();
       const clear = this.countyProgress?.markCleared(campaign.county.regionId, campaign.county.index, campaign.county.destinationId, {
         structures: this.arcade?.structures ?? 0, seconds: this.elapsed, payout: this.quoteSettlement('win').payout,
       });
       if (clear === 'repeat') this.runCountyCleared = true;
+      validWin = !!clear;
+    }
+    if (outcome === 'win' && this.divine && (this.replayRun || (validWin && this.runPays()))) {
+      this.arcade?.flushDamage();
+      this.divine.win();
     }
     if (outcome !== 'continue') this.finish(death ?? '', outcome === 'win');
   }
@@ -1979,7 +2022,7 @@ class Game {
       contract: this.contract, finaleSeconds: this.finaleSeconds });
     this.reset("same");
     this.renderer.airlift?.landForRecording();
-    this.playthrough.record(setup, buildVersion);
+    this.playthrough.record({ ...setup, retribution: this.divine?.run.start }, buildVersion);
   }
 
   /** Rebuild a recording's site and drive it from the recorded steps; no live input reaches the dozer. */
@@ -2024,6 +2067,7 @@ class Game {
     // The recording carries the environment it was played in; replay that, not the county default.
     this.settleCountyEnvironment();
     this.pendingLoadout = playthrough.loadout ?? STOCK_LOADOUT;
+    this.recordedDivine = playthrough.retribution;
     // Replay does not grant visits, clears or earnings, even after stopping playback.
     this.reset("same", true);
     this.syncSessionUrl();
@@ -2175,6 +2219,7 @@ class Game {
   private draw(dt: number): void {
     // The opaque atlas owns the frame. Keep HUD state fresh for departure.
     if (this.hud.root.getElementsByClassName("map-open").length) {
+      this.divineHud?.hide();
       this.homeYard?.hideGuide();
       this.hud.render(this.hudState());
       return;
@@ -2196,7 +2241,7 @@ class Game {
     // Use the same shifted camera for projection and offscreen culling, without
     // feeding the temporary dock offset back into camera-follow interpolation.
     this.renderer.touchMarkers = !!this.touch?.enabled;
-    this.renderer.markerTop = this.hud.markerTop;
+    this.renderer.markerTop = Math.max(this.hud.markerTop, this.divineHud?.markerTop ?? 0);
     this.renderer.camX += dock / 2;
     this.renderer.layout(this.app.renderer.width, this.app.renderer.height, shake.x, shake.y);
     this.flySpotter(this.mode === "play" ? dt : 0);
@@ -2213,6 +2258,7 @@ class Game {
 
   private paintHud(): void {
     this.hud.render(this.hudState());
+    this.divineHud?.render(this.mode === 'play' && !this.renderer.airlift?.active ? this.divine : undefined, this.hud.markerTop);
     this.chicagoSigns?.render(this.hud.markerTop, this.mode === 'play' && !this.rampage);
     // Wait for the dashboard to appear. At zero opacity the compositor
     // skips the blur and brightness filters until the first real payout.
@@ -2323,6 +2369,7 @@ private authorityHud(): HudState["authority"] {
   private hudState(): HudState {
     const route = this.resultRoute();
     return {
+      divineResult: this.mode === 'results' && this.divine?.summary(),
       route,
       resubmitted: !!this.rampage || this.resubmission.used,
       survival: this.survival,
@@ -2347,6 +2394,7 @@ private authorityHud(): HudState["authority"] {
       heat: this.dozer.heat,
       track: this.dozer.track,
       pauseRun: this.mode === "pause" ? {
+        divine: this.divine?.balance(),
         escrow: this.rampage?.gross ?? this.escrow,
         bank: this.rampage ? this.rampage.gross : !this.settled && this.runPays() && this.escrow > 0 ? this.quoteSettlement("bailout").payout : 0,
         place: this.rules.regionId && this.rules.countyIndex
@@ -2444,6 +2492,7 @@ private authorityHud(): HudState["authority"] {
   }
 
   destroy(): void {
+    this.divineHud?.destroy();
     this.hud.destroy();
     this.deviceEvents.abort();
     this.syncDevice(false);

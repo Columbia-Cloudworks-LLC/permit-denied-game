@@ -15,3 +15,7 @@ export { Encore, pickShow } from '../fx/encore';
 export { submitFleet } from '../render/quadcopter';
 export { drawSurvival } from '../render/survivalDraw';
 export { playSurvivalFeedback } from '../fx/survivalFeedback';
+export { Retribution } from '../sim/retribution';
+export { MapObjectives } from './objectives';
+export { DivineHud } from '../render/divine';
+export { submitDivine } from '../render/divineDraw';

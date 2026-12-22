@@ -5,6 +5,7 @@ import type { ArcadeRun } from './arcade';
 import type { CityProjects } from './cityProjects';
 import type { ChicagoMission } from './chicagoMission';
 import { demolitionStatus } from './campaignRun';
+import { retributionFor } from './retribution';
 
 export interface Task {
   text: string;
@@ -79,7 +80,8 @@ function permitOffice(arcade: ArcadeRun, town: Town) {
   }
   return arcade.properties.find(b => b.kind === 'shop' && !b.brandId && !b.cityLandmark &&
     !b.campaignLandmark && !b.regionalSignature &&
-    !/^(church-|neighborhood-clinic|fire-station)/.test(b.archetypeId) && !town.exhibit?.targets.includes(b) && b.floors <= 3);
+    !retributionFor(b.archetypeId) && !/^(neighborhood-clinic|fire-station)/.test(b.archetypeId) &&
+    !town.exhibit?.targets.includes(b) && b.floors <= 3);
 }
 
 export class MapObjectives implements Checklist {
@@ -92,7 +94,8 @@ export class MapObjectives implements Checklist {
     const authority = town.authority;
     if (authority) authority.nextRamShock = 0;
     const add = (text: string, short: string, check: (task: Task) => boolean, target?: Building) => {
-      const task: Task = { text, short, target, done: false };
+      const speaker = target && retributionFor(target.archetypeId);
+      const task: Task = { text: speaker ? text + ' (' + speaker + ' +1)' : text, short, target, done: false };
       this.required.push(task);
       this.checks.push(() => { if (!task.done) task.done = check(task); });
     };

@@ -1,4 +1,5 @@
 import { DOZER, POLICE_CRUISE } from './constants';
+import { emptyDivine, readDivine, type DivineSave } from './retribution';
 
 /**
  * Career economy: the persistent wallet, the core dozer tracks, Skunkworks attachments and
@@ -28,6 +29,7 @@ export type AttachmentTier = 1 | 2 | 3;
 export const ATTACHMENT_IDS: readonly AttachmentId[] = ['explosive_blade', 'jato_thrusters', 'seismic_ripper', 'wrecking_harpoon'];
 
 export interface PlayerCareerProfile {
+  retribution: DivineSave;
   version: 1;
   walletBalance: number;
   lifetimeEarnedCash: number;
@@ -77,6 +79,7 @@ export const PRESTIGE_IDS = ['livery:hazard', 'livery:black-ops', 'livery:chrome
 
 export function emptyProfile(): PlayerCareerProfile {
   return {
+    retribution: emptyDivine(),
     version: 1,
     walletBalance: 0,
     lifetimeEarnedCash: 0,
@@ -101,6 +104,7 @@ export function normalizeProfile(raw: unknown): PlayerCareerProfile {
   if (!raw || typeof raw !== 'object') return profile;
   const r = raw as Partial<PlayerCareerProfile>;
   if (r.version !== 1) return profile;
+  profile.retribution = readDivine(r.retribution);
   profile.walletBalance = wholeDollars(r.walletBalance);
   profile.lifetimeEarnedCash = wholeDollars(r.lifetimeEarnedCash);
   profile.lifetimeCellsDestroyed = wholeDollars(r.lifetimeCellsDestroyed);
@@ -337,7 +341,8 @@ export class CareerStore {
     return careerLoadout(this.profile);
   }
 
-  bank(payout: number, cellsDestroyed: number, wear: number, cruisers = 0, brands: readonly string[] = []): void {
+  bank(payout: number, cellsDestroyed: number, wear: number, cruisers = 0, brands: readonly string[] = [], retribution?: DivineSave): void {
+    if (retribution) this.profile.retribution = retribution;
     const dollars = wholeDollars(payout);
     this.profile.lifetimeCruisersWrecked += wholeDollars(cruisers);
     this.profile.brandTrophies = brandIds([...this.profile.brandTrophies, ...brands]);
