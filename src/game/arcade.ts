@@ -182,6 +182,7 @@ export class ArcadeRun implements DamageObserver {
   get fill() { return this.span ? this.timer / this.span : 0; }
   get chains() { return this.recipients.size; }
   get title() {
+    if (this.destinationId === 'gn-5128581' && this.job === 'standard') return 'Special Permit Expired';
     if (this.destinationId === 'gn-4671654' && this.job === 'standard') return 'Approved Vendors Only';
     return this.chicago && this.job === 'chain' ? 'Chicago Domino Effect' : JOB_NAMES[this.job]; }
   timeLimit(seconds: number) { return mapClock(this.job, seconds); }
@@ -194,6 +195,8 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get objective() {
+    if (this.destinationId === 'gn-5128581' && this.job === 'standard')
+      return 'They wouldn’t open my bid. Strip the Flatiron sheds, drop the Garden and topple 432 Park.';
     if (this.destinationId === 'gn-4671654' && this.job === 'standard')
       return 'Three references required. Drop the Independent, the consultants and both 704 wings.';
     switch (this.job) {

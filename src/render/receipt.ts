@@ -59,6 +59,10 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
   };
   const region = regionById(site.regionId)!.name;
   line(`${site.name}, ${region} · ${chicago ? 'It’s Still Sears' : arcade.title} · ${cleared}/7`, 'strong');
+  if (site.id === 'gn-5128581' && arcade.job === 'standard' && won) {
+    line('Three jobs finished · Bid still unopened', 'b');
+    line('Your request to remove the sidewalk shed has been closed. Inspector could not locate shed.');
+  }
   if (austin && won) {
     line('3 references supplied · Approved vendor status DENIED', 'b');
     line('All available work went to existing partners. Please reapply next year.');

@@ -94,7 +94,7 @@ Each destination has one checklist. Pause to see every required task, bonus and 
 
 On ordinary maps, flatten the local permit office where one is available, demolish the landmark and meet the salvage quota. A building counts once 90% of its original structural members are down and the debris settles. Bonus cash does not pay the quota. Finishing the permit office pushes the next dispatch back 18 seconds.
 
-Chicago requires the permit office, Hancock, Merchandise Mart and Willis Tower in 350 seconds. Salvage is optional there. Featured maps have their own tasks and clocks. The fair and mall include the district landmark after the four stops.
+Chicago requires the permit office, Hancock, Merchandise Mart and Willis Tower in 350 seconds. Austin and New York City each have three required projects and eight bonuses. Salvage is optional in all three cities. In New York, clear all 18 Flatiron shed bays, Madison Square Garden and 432 Park Avenue in 240 seconds. Featured maps have their own tasks and clocks. The fair and mall include the district landmark after the four stops.
 
 A streak of six hits in the first three districts or ten in the others adds 12 seconds once. Other bonuses pay cash. Only required tasks gate a clear.
 

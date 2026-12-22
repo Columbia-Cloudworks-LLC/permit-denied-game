@@ -1,7 +1,7 @@
 // Headless stock runs. Each worker writes one JSON record per destination.
 // Run via scripts/stock-trials.mjs. The driver only issues controls, never damages or moves targets directly.
 import { DESTINATIONS } from '../src/world/destinations.ts';
-import { placementForRules, resolveCountyLink, countyAt } from '../src/game/overworld.ts';
+import { placementForRules, resolveCountyLink, countyAt, projectsForCity } from '../src/game/overworld.ts';
 import { parseSessionFromSearch } from '../src/game/session.ts';
 import { createTown } from '../src/world/town.ts';
 import { biomeById } from '../src/world/biomes.ts';
@@ -17,7 +17,6 @@ import { trafficConfigFor, createTraffic } from '../src/vehicle/traffic.ts';
 import { ParticlePool } from '../src/fx/particles.ts';
 import { MapObjectives } from '../src/game/objectives.ts';
 import { ArcadeRun, mapJob } from '../src/game/arcade.ts';
-import { AustinMission } from '../src/game/austinMission.ts';
 import { ChicagoMission } from '../src/game/chicagoMission.ts';
 import { SIM_DT as dt, CRUISER_BOUNTY } from '../src/game/constants.ts';
 import { STOCK_LOADOUT as stock, SalvageCombo } from '../src/game/career.ts';
@@ -162,14 +161,14 @@ function trial(site, r) {
   );
   const a = new ArcadeRun(t, t.exhibit ? job : 'standard', site.id);
   const chi = site.planId === 'chicago' ? new ChicagoMission(t.buildings) : undefined;
-  const austin = site.planId === 'austin' ? new AustinMission(t) : undefined;
-  const list = new MapObjectives(t, a, level, site.planId, chi, austin);
+  const projects = a.job === 'standard' ? projectsForCity(site.planId, t) : undefined;
+  const list = new MapObjectives(t, a, level, site.planId, chi, projects);
   const survival = new Survival(t.seed, d, stock.survival),
     fx = new ParticlePool(),
     combo = new SalvageCombo();
   const risk = weatherRisk(t.season, t.weather.condition, t.climate);
   if (t.weather.condition !== r.weather || t.season !== r.season) throw Error('Unexpected weather');
-  const targets = austin ? austin.projects.flatMap(job => job.parts.map(p => p.building)) : [...new Set(list.required.map((task) => task.target).filter(Boolean))];
+  const targets = projects ? projects.projects.flatMap(job => job.parts.map(p => p.building)) : [...new Set(list.required.map((task) => task.target).filter(Boolean))];
   let prev = d;
   const jobs = targets.map((b) => {
     const p = center(b),
@@ -327,7 +326,7 @@ function trial(site, r) {
     elapsed = (tick + 1) * dt;
     a.step(dt, clock + bonus - elapsed <= dt);
     chi?.step(elapsed, t.authority);
-    austin?.step(elapsed, d);
+    projects?.step(elapsed, d);
     const award = list.step(Math.floor(cash) + list.bonusPaid);
     if (award.seconds) extraTime = +elapsed.toFixed(2);
     bonus += award.seconds;

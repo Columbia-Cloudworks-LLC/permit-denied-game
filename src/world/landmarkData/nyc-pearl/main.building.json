@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "nyc-pearl",
+  "label": "375 PEARL STREET",
+  "w": 10,
+  "d": 7,
+  "floors": 20,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 11640970,
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "traits": {"use": ["landmark"], "form": ["telecom"], "style": ["brutalist"], "scale": ["skyscraper"]},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "coreCollapse": {"supports": [{"x": 3, "y": 2, "weight": 1}, {"x": 4, "y": 2, "weight": 1}, {"x": 6, "y": 2, "weight": 1}, {"x": 3, "y": 4, "weight": 1}, {"x": 5, "y": 4, "weight": 1}, {"x": 6, "y": 4, "weight": 1}], "capacityThreshold": 0.6, "warningDuration": 1.2, "duration": 4.8},
+  "sections": [
+    {"id": "base", "role": "base", "x": 0, "y": 0, "w": 10, "d": 7, "floor": 0, "floors": 20, "layout": "floor.layout.json"}
+  ],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}],
+  "facadeDetails": [{"id": "name", "kind": "signboard", "floor": 0, "gx": 3, "gy": 6, "side": "south", "width": 4, "text": "375 PEARL", "faceColor": 9646377, "textColor": 16774350}]
+}

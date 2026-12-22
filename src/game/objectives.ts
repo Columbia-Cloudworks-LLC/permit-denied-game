@@ -2,7 +2,7 @@ import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
 import type { CampaignLevelDef } from './campaign';
 import type { ArcadeRun } from './arcade';
-import type { AustinMission } from './austinMission';
+import type { CityProjects } from './cityProjects';
 import type { ChicagoMission } from './chicagoMission';
 import { demolitionStatus } from './campaignRun';
 
@@ -48,7 +48,7 @@ const agencies: Record<string, string> = {
 };
 
 const localGrievances: Record<string, string> = {
-  'new-york-city': 'I needed a permit for a toilet.',
+  'new-york-city': 'They wouldn’t even open my bid.',
   'los-angeles': 'My carport is still in review.',
   'galena-valley': 'My windows weren’t historic enough.',
   seattle: 'They red-tagged my rain barrel.',
@@ -88,7 +88,7 @@ export class MapObjectives implements Checklist {
   private checks: (() => void)[] = [];
   bonusPaid = 0;
 
-  constructor(town: Town, arcade: ArcadeRun, level: CampaignLevelDef, city?: string, chicago?: ChicagoMission, austin?: AustinMission) {
+  constructor(town: Town, arcade: ArcadeRun, level: CampaignLevelDef, city?: string, chicago?: ChicagoMission, projects?: CityProjects) {
     const authority = town.authority;
     if (authority) authority.nextRamShock = 0;
     const add = (text: string, short: string, check: (task: Task) => boolean, target?: Building) => {
@@ -112,7 +112,7 @@ export class MapObjectives implements Checklist {
     const landmarkTask = (b: Building) =>
       demolish(b, 'Demolish ' + level.landmark.label + '. Consider this my appeal.', level.landmark.label);
     if (landmarkFirst && main) landmarkTask(main);
-    const office = !austin && arcade.job !== 'finale' && permitOffice(arcade, town);
+    const office = !projects && arcade.job !== 'finale' && permitOffice(arcade, town);
     if (office) {
       const agency = agencies[city ?? ''] ?? (level.index <= 2 ? 'county permit office' : 'zoning office');
       office.name = agency;
@@ -129,8 +129,8 @@ export class MapObjectives implements Checklist {
         });
       }
     }
-    if (austin) {
-      for (const job of austin.projects) add(job.text, job.label, task => {
+    if (projects) {
+      for (const job of projects.projects) add(job.text, job.label, task => {
         task.target = job.parts.find(part => !part.done)?.building;
         task.detail = job.detail;
         return job.done;
@@ -173,7 +173,7 @@ export class MapObjectives implements Checklist {
     } else if (arcade.job !== 'standard') {
       add(arcade.objective, arcade.title, task => { task.detail = arcade.status; return arcade.ready; }, arcade.target);
     }
-    if (!austin && !chicago && (arcade.job === 'standard' || arcade.job === 'sweep')) {
+    if (!projects && !chicago && (arcade.job === 'standard' || arcade.job === 'sweep')) {
       if (main && !landmarkFirst && !arcade.targets.includes(main)) landmarkTask(main);
     }
     // Preserve the cash requirement on ordinary districts. Specialty sites use their own finish.
@@ -186,18 +186,19 @@ export class MapObjectives implements Checklist {
       return earned >= level.dollarTarget;
     };
     const cashText = 'Salvage $' + level.dollarTarget.toLocaleString('en-US') + '. That covers the filing fees.';
-    if (arcade.job === 'standard' && !austin && !chicago) add(cashText, 'Salvage $' + level.dollarTarget.toLocaleString('en-US'), cashGoal);
+    if (arcade.job === 'standard' && !projects && !chicago) add(cashText, 'Salvage $' + level.dollarTarget.toLocaleString('en-US'), cashGoal);
     const bonus = (text: string, reward: {cash: number} | {seconds: number}, check: (task: Task) => boolean) => {
       const task: Task = { text, short: text, done: false, ...reward };
       this.extras.push(task);
       this.checks.push(() => { if (!task.done) task.done = check(task); });
     };
-    if (austin) {
-      for (const extra of austin.extras) bonus(extra.text, { cash: extra.cash }, task => {
+    if (projects) {
+      for (const extra of projects.extras) bonus(extra.text, { cash: extra.cash }, task => {
+        const earned = extra.earned();
         task.detail = extra.detail();
-        return extra.earned();
+        return earned;
       });
-      bonus('Salvage $' + level.dollarTarget.toLocaleString('en-US') + '. There’s your damn proof of assets.', { cash: 1500 }, cashGoal);
+      bonus('Salvage $' + level.dollarTarget.toLocaleString('en-US') + '. ' + projects.salvageLine, { cash: 1500 }, cashGoal);
       return;
     }
     if (chicago) bonus(cashText, { cash: 1500 }, cashGoal);

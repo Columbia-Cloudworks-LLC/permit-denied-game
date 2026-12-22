@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "nyc-shed",
+  "label": "SIDEWALK SHED",
+  "w": 6,
+  "d": 1,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "timber-house",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 0,
+  "wallColor": 1137474,
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "traits": {"use": ["landmark"], "form": ["sidewalk-shed"], "style": ["local"], "scale": ["low-rise"]},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id": "base", "role": "base", "x": 0, "y": 0, "w": 6, "d": 1, "floor": 0, "floors": 1, "layout": "floor.layout.json"}
+  ],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}]
+}

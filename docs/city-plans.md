@@ -8,12 +8,20 @@ A city plan makes one region's Downtown county (County 6) a real place in miniat
 | `US-IL` | Chicago | `src/world/cityPlans/chicago.ts` | Willis Tower (objective), Hancock Tower, the Mart, Navy Pier, Field Museum, Shedd Aquarium, Adler Planetarium |
 | `US-NE` | Omaha | `src/world/cityPlans/omaha.ts` | First National Tower (objective), WoodmenLife Tower, Union Station, Joslyn Art Museum, Saint Cecilia Cathedral, the Bob Kerrey Pedestrian Bridge, a riverfront grain elevator |
 | `US-NV` | Las Vegas | `src/world/cityPlans/lasVegas.ts` | The Strat (objective), the Sphere, the Venetian, Caesars Palace, the Bellagio and its fountain lake, the Eiffel Tower, the High Roller, the Luxor pyramid and its sphinx, the Welcome sign |
-| `US-NY` | New York City | `src/world/cityPlans/newYorkCity.ts` | Empire State Tower (objective), Chrysler Spire Tower, One World Tower, Flatiron Wedge, Statue of Liberty |
-| `US-TX` | Austin | `src/world/cityPlans/austin.ts` | Texas State Capitol (objective), UT Tower, Frost Bank Tower, Seaholm Power Plant, the Lady Bird Lake retaining wall, four moonlight towers, and the Congress Avenue bridge with its bats |
+| `US-NY` | New York City | `src/world/cityPlans/newYorkCity.ts` | Flatiron sidewalk sheds, Madison Square Garden and 432 Park Avenue (objectives), Penn Station, Ray’s Candy Store, Grand Central, Chrysler, Empire State, One World, 375 Pearl, the BQE, the Heights Promenade and the Statue of Liberty |
+| `US-TX` | Austin | `src/world/cityPlans/austin.ts` | The Independent, the consultants and both 704 wings (objectives), the Broken Spoke, Texas State Capitol, UT Tower, Frost Bank Tower, Seaholm Power Plant, the Lady Bird Lake retaining wall, four moonlight towers, and the Congress Avenue bridge with its bats |
 | `US-WA` | Seattle | `src/world/cityPlans/seattle.ts` | Space Needle (objective), Smith Tower, Pike Place Market, the Seattle Great Wheel, the Pacific Science Center arches, the Garden and Glass house, Colman Dock, the aquarium on Pier 59, Pier 54 |
 | `US-WI` | Milwaukee | `src/world/cityPlans/milwaukee.ts` | Milwaukee Art Museum and its wings (objective), Saint Josaphat Basilica, Milwaukee Public Library, Brewers Stadium (an open ballpark on its own superblock, with a diamond and a fan roof), Pabst Theater |
 
 Play one with `?mode=sandbox&region=US-NY&county=6` (or `mode=challenge`). Add `&nhood=1` to see lots coloured by urban band.
+
+## New York City
+
+Open `?mode=challenge&destination=gn-5128581` to play **Special Permit Expired**. The dozer faces the Flatiron block. Clear all 18 bays across three green sidewalk sheds, drop Madison Square Garden and bring down 432 Park Avenue within 240 seconds. Work counts in any order. The pin follows the first unfinished section of the sheds.
+
+The map compresses Manhattan and the Brooklyn waterfront. Penn Station has a separate street entrance beside the arena. The two elevated BQE decks share a structure across the river, beside a separately destructible Brooklyn Heights Promenade. This lets the player spare each neighbour for a bonus. Preservation pays when the last required project falls, so take any detours before then.
+
+`src/game/newYorkMission.ts` defines the projects, bonuses and neighbourhood radio cues. It shares tracking and dispatch logic with Austin in `src/game/cityProjects.ts`. Run `node scripts/capture-nyc.mjs` against the local game for views of the map, projects and checklist.
 
 ## What a plan holds
 
@@ -27,7 +35,7 @@ Play one with `?mode=sandbox&region=US-NY&county=6` (or `mode=challenge`). Add `
 | `ground` | Dry covers for the open land (`scrub`, `dirt`, `gravel`, `sand`), mixed in drifts with the middle of the list commonest. Absent is turf. With it set, only the parks are lawn. |
 | `streets` | Straight streets. `axis: 'x'` runs east-west along `y = at`; `'y'` runs north-south along `x = at`. A node is made wherever two cross or one ends. A street that crosses water is a bridge. A street that reaches the map edge is a traffic exit; plans get no generated edge roads. |
 | `parks` | Named lawns. No lot may overlap one. `trees` scatters trees over it, of the catalog asset `tree` (default `mature-tree`). `cover` makes it a plaza of that ground instead of lawn. |
-| `landmarks` | Pinned buildings, by package id and north-west corner. The first is the county's objective; the others are tagged as signatures and pay the signature bonus. `clear` keeps ordinary lots that far from the footprint, for a drawn figure wider than its plinth. `view` keeps them that much further off on the camera side only (south and east), so fill does not stand in front of it. |
+| `landmarks` | Pinned buildings, by package id and north-west corner. The first is the default landmark objective. City checklists can define their own targets and rewards. `clear` keeps ordinary lots that far from the footprint, for a drawn figure wider than its plinth. `view` keeps them that much further off on the camera side only (south and east), so fill does not stand in front of it. |
 | `fountains` | Rows of jets on the plan's water. Drawn only. |
 | `ballfields` | A baseball diamond painted on the ground as cover patches: a square with home plate in the `home` corner. It goes in the open middle of a ballpark package. |
 | `rails` | Freight lines: a straight track along `y = at` or `x = at`, with `consists` of rail cars parked on it. See [Rail lines](#rail-lines). |
@@ -40,6 +48,7 @@ Play one with `?mode=sandbox&region=US-NY&county=6` (or `mode=challenge`). Add `
 | `canopies` | A vaulted canopy over one stretch of a street. Drawn only: nothing collides with it, and it thins out over the dozer. |
 | `cores` | Circles that are `downtown-core`. Roles fall off with distance from the nearest core, to `borough-edge` at worst. |
 | `fillCount` | Ordinary buildings between the landmarks. |
+| `spawn` | Optional starting position and heading for the dozer. The generated start is used if the spot is blocked. |
 | `dollarTarget`, `timeLimit` | Time Challenge target and clock for this county. |
 | `block` | Nominal block size, for lot sizing. |
 

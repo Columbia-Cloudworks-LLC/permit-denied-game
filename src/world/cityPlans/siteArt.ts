@@ -7,6 +7,7 @@ type ArtModule = { dress: Dress };
 // Only the drawing code travels separately. Installed games precache these JS
 // chunks. If a network fetch fails, the ordinary structural renderer still works.
 const art: Record<string, () => Promise<ArtModule>> = {
+  'gn-5128581': () => import('./newYorkArt'),
   'gn-6173331': () => import('./vancouverArt'),
   'gn-4335045': () => import('./newOrleansArt'),
   'gn-5284905': () => import('./bisbeeArt'),
