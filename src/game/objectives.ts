@@ -138,6 +138,10 @@ export class MapObjectives implements Checklist {
       for (const job of projects.projects) add(job.text, job.label, task => {
         task.target = job.parts.find(part => !part.done)?.building;
         task.detail = job.detail;
+        if (job.refund && job.done) {
+          task.cash = job.refund;
+          arcade.deposits++;
+        }
         return job.done;
       }, job.parts[0]!.building);
     } else if (chicago) {
@@ -232,6 +236,7 @@ export class MapObjectives implements Checklist {
     this.salvage = earnings - this.bonusPaid;
     for (const check of this.checks) check();
     let total = 0, seconds = 0;
+    for (const t of this.required) if (t.done) total += t.cash ?? 0;
     for (const t of this.extras) if (t.done) {
       total += t.cash ?? 0;
       seconds += t.seconds ?? 0;

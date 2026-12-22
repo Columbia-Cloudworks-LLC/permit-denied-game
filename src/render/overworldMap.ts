@@ -475,6 +475,7 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const fact = (icon: string, label: string, value: string) => `<div><dt title="${label}">${icon}${sr(label)}</dt><dd>${value}</dd></div>`;
   const job = mapJob(place.id);
   const highlights: Record<string, string> = {
+    'gn-6172763': 'The Three-Year Warranty',
     'gn-4887398': 'Hancock · Mart · Sears',
     'gn-4243951': 'Ground Gladys',
     'gn-4235980': 'Spill the grain reserve',
@@ -535,6 +536,8 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
 <p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(place.primary ? county.archetype.label : profileFor(place).label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
 <dl class="credits-list county-facts job-target">${objective}</dl>
 ${controls}
+${place.id === 'gn-6172763' && view.kind === 'challenge' && status !== 'locked'
+  ? '<button type="button" data-menu-action="deposit">Play $200 Basement Deposit · 6:00</button>' : ''}
 ${lockNote}${runNote}
 ${recordTab(place.id)}
 <details class="dossier-facts"><summary>Field notes</summary>

@@ -682,7 +682,8 @@ class Game {
     const params = this.labParams;
     if (!site) this.contract = 'standard';
     else if (!this.replayRun && !params?.has('contract')) {
-      this.contract = mapJob(site);
+      this.contract = site === 'gn-6172763' && this.rules.kind === 'challenge' && this.rules.contract === 'deposit'
+        ? 'deposit' : mapJob(site);
     }
     if (site && params && !this.replayRun && !this.arcade && Object.hasOwn(JOB_NAMES, params.get('contract') ?? '')) {
       // Validate lab links before refitting any lot. An unsupported preset must
@@ -691,7 +692,11 @@ class Game {
       const requested = params.get('contract') as JobKind;
       this.contract = preview.available.includes(requested) ? requested : 'standard';
     }
-    if (site && this.contract !== 'standard') {
+    if (site === 'gn-6172763' && this.contract === 'deposit') {
+      this.town.spawnX = 66;
+      this.town.spawnY = 26;
+      this.town.spawnHeading = -Math.PI / 2;
+    } else if (site && this.contract !== 'standard') {
       this.overworld?.installExhibit(this.town, site, this.contract);
       if (!this.town.exhibit && !params?.has('contract') && !this.replayRun) this.contract = 'standard';
     }
@@ -779,7 +784,7 @@ class Game {
     if (deploy.daylight) this.renderer.preset = deploy.daylight;
     this.rules = gameSetupRules(deploy.kind, "d10", this.rules.seed, county.level.id);
     Object.assign(this.rules, {
-      seed: county.seed, season: deploy.season, seasonSelection: deploy.season, seasonExplicit: true,
+      contract: deploy.contract, seed: county.seed, season: deploy.season, seasonSelection: deploy.season, seasonExplicit: true,
       traffic: deploy.kind === "sandbox" ? deploy.traffic : undefined,
       weatherDetail: deploy.effects, weather: deploy.weather, mapSeed: deploy.mapSeed,
       regionId: region.id, countyIndex: county.index, destinationId: county.destinationId, ...countyEnvironment(region, county.index),
@@ -865,10 +870,10 @@ class Game {
     this.chicagoSigns?.remove();
     // City campaigns and their shared radio load with the county map.
     const cities = this.overworld;
-    const city = campaign && this.rules.kind === 'challenge' && this.contract === 'standard'
+    const city = campaign && this.rules.kind === 'challenge' && (this.contract === 'standard' || this.contract === 'deposit')
       ? this.placement?.cityPlan?.id : undefined;
     this.chicago = cities && city === 'chicago' ? new cities.ChicagoMission(this.town.buildings) : undefined;
-    this.projects = cities?.projectsForCity(city, this.town);
+    this.projects = cities?.projectsForCity(city, this.town, this.contract);
     const radio = this.projects ?? this.chicago;
     this.chicagoSigns = cities && radio ? new cities.ChicagoSigns(this.hud.root, radio) : undefined;
     this.objectives = campaign && this.arcade && this.response
@@ -1222,6 +1227,7 @@ class Game {
       if (this.rules.regionId && this.rules.countyIndex) {
         params.set('region', this.rules.regionId);
         params.set('county', String(this.rules.countyIndex));
+        if (this.contract === 'deposit') params.set('contract', this.contract);
         if (this.rules.destinationId) params.set('destination', this.rules.destinationId);
       }
     }

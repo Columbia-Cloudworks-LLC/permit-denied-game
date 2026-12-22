@@ -1,3 +1,5 @@
+import { BasementDeposit } from '../game/basementDeposit';
+import { createDozer } from '../vehicle/dozer';
 import { ParticlePool } from '../fx/particles';
 import { SIM_DT } from '../game/constants';
 import { applyCellDamage, stepStructures } from '../structure/building';
@@ -86,4 +88,81 @@ it.each(['summer', 'winter'] as const)('keeps the Fredette crossing and local se
   expect(step()).toBe(2000 + (season === 'summer' ? 1500 + 1250 : 0));
   expect(list.ready).toBe(true);
   expect(step()).toBe(0);
+});
+
+it('refunds only cleared basements and keeps each load with its own house', () => {
+  const link = '?mode=challenge&destination=gn-6172763&contract=deposit';
+  const rules = parseSessionFromSearch(link);
+  resolveCountyLink(rules, link);
+  expect(rules.contract).toBe('deposit');
+  const county = countyAt('CA-SK', 1)!;
+  const town = createTown({
+    seed: rules.seed, district: rules.district, campaign: county.level, regional: placementForRules(rules),
+    season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId!), climate: climateById(rules.climateId!),
+  });
+  const arcade = new ArcadeRun(town, 'deposit', county.destinationId);
+  expect(arcade.title).toBe('$200 Basement Deposit');
+  expect(arcade.timeLimit(210)).toBe(360);
+  expect(new ArcadeRun(town, 'deposit', 'gn-5128581').job).toBe('standard');
+  const mission = projectsForCity('uranium-city', town, arcade.job);
+  if (!(mission instanceof BasementDeposit)) throw Error('Missing deposit contract');
+  const list = new MapObjectives(town, arcade, county.level, 'uranium-city', undefined, mission);
+  expect(town.buildings.some(b => b.y >= 78 && b.kind === 'house')).toBe(true);
+  expect(list.required).toHaveLength(6);
+  const d = createDozer(66, 26, 0);
+  const tick = () => {
+    mission.step(1, d);
+    return list.step(list.bonusPaid).cash;
+  };
+  for (const lot of mission.lots.slice(0,4)) {
+    d.x = lot.rack.x - 1.5;
+    d.y = lot.rack.y;
+    expect(tick()).toBe(0);
+  }
+  expect(mission.carrying).toBe(4);
+  Object.assign(d, mission.flatbed);
+  expect(tick()).toBe(1200);
+  expect(tick()).toBe(0);
+  const particles = new ParticlePool();
+  const sweep = (x:number, y:number, bladeDown=true) => {
+    d.bladeDown = bladeDown;
+    d.y = y;
+    for (let i=0; i<=50; i++) {
+      d.x = x-5+i*.1;
+      mission.step(2,d);
+    }
+  };
+  for (const [i,lot] of mission.lots.entries()) {
+    const b = lot.house;
+    for (const c of b.cells) if (!c.floor) applyCellDamage(b,c,100000,1,0,particles,[]);
+    for (let t=0;t<480;t++) stepStructures([b], SIM_DT, particles, []);
+    expect(b.fullyDown).toBe(true);
+    sweep(b.x,b.y+1.88,false);
+    expect(lot.count).toBe(0);
+    sweep(b.x,b.y+1.88);
+    expect(lot.count).toBe(6);
+    expect(arcade.deposits).toBe(i);
+    expect(tick()).toBe(0);
+    expect(list.ready).toBe(false);
+    if (i===0) {
+      expect(mission.lots[1].count).toBe(0);
+      b.retired = true;
+    }
+    if (i === 0) {
+      // One remaining load is allowed. Two are not.
+      const last = lot.loads[4];
+      for (const load of lot.loads) if (!load.buried && load !== last) {
+        lot.push([{x:load.x,y:load.y}], b.x + 1.1 - load.x);
+      }
+      expect(lot.count).toBe(9);
+    } else {
+      sweep(b.x,b.y+4.38);
+      expect(lot.count).toBe(10);
+    }
+    expect(lot.loads.every(p=>!p.buried || p.z<b.elev)).toBe(true);
+    expect(tick()).toBe(i===5 ? 2200 : 200);
+    expect(tick()).toBe(0);
+  }
+  expect(list.ready).toBe(true);
+  expect(arcade.ready).toBe(true);
 });

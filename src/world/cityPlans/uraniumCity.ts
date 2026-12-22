@@ -36,7 +36,7 @@ export const URANIUM_CITY: CityPlan = {
     { axis: 'y', at: 205, from: 0, to: 153, roadClass: 'rural', offsets: [-4,-3,2] },
   ],
   parks: [
-    { name: 'Old rink slab', x: 73, y: 33, w: 17, d: 12, cover: 'gravel' },
+    { name: 'Old rink slab', x: 9, y: 83, w: 17, d: 12, cover: 'gravel' },
     { name: 'Float base apron', x: 196, y: 154, w: 24, d: 9, cover: 'gravel' },
   ],
   frontages: [
@@ -46,6 +46,12 @@ export const URANIUM_CITY: CityPlan = {
   ],
   landmarks: [
     { buildingId: 'uc-main', label: 'CANDU High School', x: 31, y: 34 },
+    { buildingId: 'uc-split', label: 'Fission 1', x: 73, y: 10 },
+    { buildingId: 'uc-split', label: 'Fission 2', x: 73, y: 34 },
+    { buildingId: 'uc-split', label: 'Fission 3', x: 73, y: 60 },
+    { buildingId: 'uc-split', label: 'Nuclear 1', x: 105, y: 10 },
+    { buildingId: 'uc-split', label: 'Nuclear 2', x: 105, y: 34 },
+    { buildingId: 'uc-split', label: 'Nuclear 3', x: 105, y: 60 },
     { buildingId: 'uc-art', label: 'CANDU Art Studio', x: 25, y: 49 },
     { buildingId: 'uc-shop', label: 'CANDU Woodworking', x: 25, y: 61 },
     { buildingId: 'uc-west', label: 'CANDU West Gym', x: 49, y: 48 },
@@ -58,7 +64,7 @@ export const URANIUM_CITY: CityPlan = {
   ],
   spawn: { x: 40, y: 26, heading: Math.PI / 2 },
   cores: [{ x: 98, y: 98, r: 22 }],
-  shortBlocks: 'narrow', tightLots: true, fillCount: 24, block: { w: 32, d: 30 },
+  shortBlocks: 'narrow', tightLots: true, fillCount: 18, block: { w: 32, d: 30 },
   timeLimit: 210, dollarTarget: 3000,
   fitTerrain(town) {
     gradeTown(town, (x, y) => grade(x, y) + .6 * Math.sin(x / 6) * Math.cos(y / 7), grade);
@@ -67,9 +73,11 @@ export const URANIUM_CITY: CityPlan = {
     sidewalkProp(town, 'pine-sapling', 32, 43);
     sidewalkProp(town, 'pine-sapling', 46, 43);
     town.sceneryLimit = 540;
-    for (let x = 74; x < 90; x += 2.5) {
-      sidewalkProp(town, 'chain-fence', x, 33);
-      if (x < 82) sidewalkProp(town, 'chain-fence', x, 45);
+    for (const x of [70, 102]) for (const y of [18, 42, 68])
+      sidewalkProp(town, 'fire-hydrant', x, y);
+    for (let x = 10; x < 26; x += 2.5) {
+      sidewalkProp(town, 'chain-fence', x, 83);
+      if (x < 18) sidewalkProp(town, 'chain-fence', x, 95);
     }
     const rng = new Rng(town.seed);
     for (let i = 0; i < 85; i++) {

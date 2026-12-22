@@ -9,6 +9,8 @@ type Position = { x: number; y: number };
 export function project(label: string, text: string, line: () => string, ...buildings: Building[]) {
   return {
     label, text, line, fullClearance: false, done: false, detail: '0%',
+    refund: 0,
+    inspect: undefined as (() => { done: boolean; detail: string }) | undefined,
     describe: undefined as (() => string) | undefined,
     parts: buildings.map(building => ({ building, done: false, progress: 0 })),
   };
@@ -18,6 +20,10 @@ type Project = ReturnType<typeof project>;
 type Extra = { text: string; cash: number; detail(): string; earned(): boolean };
 
 function advance(job: Project) {
+  if (job.inspect) {
+    Object.assign(job, job.inspect());
+    return;
+  }
   for (const part of job.parts) {
     if (part.done) continue;
     const b = part.building;
@@ -113,7 +119,7 @@ export abstract class CityProjects {
       if (!job.done) continue;
       this.notices.push(job.line());
       this.down++;
-      if (this.down < this.projects.length) {
+      if (this.down < this.projects.length && this.response[this.down - 1]) {
         this.notices.push(this.response[this.down - 1]);
         this.dispatch(this.down === 2);
       }

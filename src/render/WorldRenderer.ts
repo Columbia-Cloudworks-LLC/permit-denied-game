@@ -1812,7 +1812,7 @@ export class WorldRenderer {
     const draw = (g: Graphics, target: Building | undefined, primary: boolean) => {
       g.clear();
       g.alpha = alpha;
-      if (!alpha || this.encore || !target || target.fullyDown) return;
+      if (!alpha || this.encore || !target || (target.fullyDown && target.archetypeId !== 'uc-split')) return;
       const base = worldToScreen(target.x + target.w * target.cellSize / 2,
         target.y + target.d * target.cellSize / 2, target.elev);
       const x = base.x * this.zoom + this.root.x, y = base.y * this.zoom + this.root.y;

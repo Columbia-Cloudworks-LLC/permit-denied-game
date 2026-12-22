@@ -202,3 +202,24 @@ The Dixie Diner is a historical nod to [The Neon Sign](https://uraniumcity-histo
 The diner, old rink footprint and store use approximate lots. Both agencies
 and their grievances are fictional. The atlas population of 73 is the
 game's gazetteer value.
+
+### The $200 Basement Deposit
+
+Choose **Play $200 Basement Deposit** on the Uranium City challenge card or
+open `?mode=challenge&destination=gn-6172763&contract=deposit`. The six-minute
+contract draws on an anecdote about refundable salvage deposits. The policy,
+house numbers and vacant lots are fictional. The standard button still
+starts The Three-Year Warranty.
+
+Three split-level houses face each avenue north of First Street. After a
+house collapses, approach from the avenue with the blade down and push east
+along the gold arrows. Each foundation accepts only its own ten loads.
+Nine buried loads turn the arrows green and return $200. All six foundations
+must qualify. The loads represent equal shares of demolition volume and stay
+in play after the engine cleans up loose debris. The pit is a recessed
+drawing with a drop zone for loads. Vehicles can drive over it.
+
+For $1,200, touch the front spruce racks with the blade while the homes are
+intact. Bring four beams to the yellow flatbed between the avenues just north
+of Second Street. Leave occupied homes south of First Street untouched for
+another $2,000. Finish deliveries before earning the last refund.

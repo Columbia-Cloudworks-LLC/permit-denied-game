@@ -96,6 +96,12 @@ const headframe: Roof = (g,deck,alpha) => {
 
 export function dress(town: Town) {
   for (const b of town.buildings) {
+    if (b.archetypeId === 'uc-split') {
+      b.placeWall = vacant;
+      b.placeRoof = b.y === 34 ? cavedRoof : poplar;
+      b.trimStoreys = true;
+      continue;
+    }
     if (b.archetypeId === 'uc-hoist') b.placeRoof = headframe;
     else if (b.archetypeId.startsWith('uc-')) {
       b.placeWall = school;
@@ -109,3 +115,54 @@ export function dress(town: Town) {
     }
   }
 }
+
+// Peeling clapboard, uncovered studs and a boarded garage on the low wing.
+const vacant: NonNullable<Building['placeWall']> = (g,b,s,alpha,detail) => {
+  const south = s.dir === 'south', size=b.cellSize;
+  const x=b.x+(s.gx0+Number(!south))*size, y=b.y+(s.gy0+Number(south))*size;
+  const first=south?s.gx0:s.gy0, count=1+(south?s.gx1:s.gy1)-first, z=s.floor*FLOOR_Z;
+  const base = [0x74928a,0xc09b63,0x8796ab,0xbb7358,0xb8b99a,0x83957a][(b.x+Math.floor(b.y/10))%6];
+  const side=(u:number,v:number,w:number,h:number,c:number)=>
+    drawFaceWindow(g,x,y,x+(south?count*size:0),y+(south?0:count*size),z,z+FLOOR_Z,
+      u/count,(u+w)/count,v,v+h,south?c:shade(c,.73),alpha);
+  side(0,0,count,1,base);
+  side(0,0,count,.11,s.floor?0x58493c:0x746e63);
+  side(0,.92,count,.08,0xe5d5ae);
+  if (detail) for (let j=1;j<10;j++) side(0,j*.09,.999*count,.014,shade(base,.7));
+  for (let i=0;i<count;i++) {
+    const bay=i+first, seed=bay+2*s.floor+b.y;
+    const garage=south && bay>=5;
+    const door=south && !s.floor && bay===2;
+    if (seed%4===0 && !door && !garage) {
+      side(i,.14,1,.64,0x473329);
+      for (let j=0;j<3;j++) side(i+.1+j*.33,.14,.065,.64,0xb89766);
+    } else {
+      const v=door || garage ? .06 : .29;
+      side(i+.06,v,.88,.81-v,frame);
+      side(i+.12,v+.035,.76,.72-v,dark);
+      if (garage || seed%3===0) {
+        for (let j=0;j<3;j++) side(i+.04,v+.08+j*.14,.92,.095,0x9b7550);
+      } else if (!door) side(i+.15,.37,.27,.32,0x516c70);
+      if (door) {
+        side(i+.08,.03,.84,.08,0x76914c);
+        for (let j=0;j<6;j++) side(i+.1+j*.13,.09,.04,.04+.045*(j%3),0x97ae54);
+      }
+    }
+  }
+};
+
+const poplar: Roof = (g,deck,alpha,snow) => {
+  if (deck.floor !== 1 || deck.gx0>2 || deck.gx1<2 || deck.gy0>2 || deck.gy1<2) return;
+  const x=(deck.x0+deck.x1)/2,y=(deck.y0+deck.y1)/2;
+  const box=(u:number,v:number,w:number,d:number,h:number,height:number,c:number)=>
+    drawIsoBox(g,x+u,y+v,w,d,deck.z+h,height,shade(c,1.12),shade(c,.72),c,alpha);
+  // Broken sheathing around the trunk, including on narrow split decks.
+  drawWorldPoly(g,[[-1,-.4],[-.38,-.75],[.15,-.52],[.86,-.74],[1,.18],[.35,.9],[-.8,.65]]
+    .map(([u,v])=>({x:x+u,y:y+v,z:deck.z+.03})),dark,alpha);
+  for (const u of [-.63,.48]) box(u,-.7,.1,1.42,.04,.12,0x9b7752);
+  box(-.16,-.15,.32,.3,0,2.3,0x88715a);
+  for (const [u,v,h,r] of [[-.85,-.57,1.1,1.1],[.04,-.75,1.4,1],[-.6,.03,1.6,1.18],[-.46,-.45,2.39,.95],[-.25,-.26,3.15,.52]]) {
+    box(u,v,r,r,h,r*.87,h>2 ? 0x879c49 : 0x536f3b);
+    if (snow) box(u,v,r,r,h+r*.87,.08,0xd9e3e7);
+  }
+};

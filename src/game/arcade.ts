@@ -4,7 +4,7 @@ import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
 
 export const JOB_NAMES = {
-  standard: 'My list', wrecking: 'Wrecking Run', chain: 'Chain Reaction',
+  deposit: '$200 Basement Deposit', standard: 'My list', wrecking: 'Wrecking Run', chain: 'Chain Reaction',
   sweep: 'Clean Sweep', overtime: 'Overtime', big: 'The Big One',
   finale: 'Illinois state offices',
 };
@@ -33,6 +33,7 @@ export function mapJob(id?: string): JobKind {
 }
 
 export function mapClock(job: JobKind, seconds: number) {
+  if (job === 'deposit') return 360;
   if (job === 'overtime') return 65;
   if (job === 'finale') return 115;
   // The fair and mall also require the district landmark after the four stops.
@@ -112,6 +113,7 @@ export class ArcadeRun implements DamageObserver {
   private readonly cow?: Town['exhibit'];
   private readonly grain?: Town['exhibit'];
   private cowRest = 0;
+  deposits = 0;
   private ticks = 0;
   job: JobKind = 'standard';
   targets: Building[] = [];
@@ -160,6 +162,10 @@ export class ArcadeRun implements DamageObserver {
       const offices = exhibit?.kind === 'office' ? listed : properties.filter(b => /^estate-[0-3]$/.test(b.lotId ?? ''));
       if (offices.length === 4) offer('finale', offices);
     }
+    if (destinationId === 'gn-6172763') {
+      const houses = properties.filter(b => b.archetypeId === 'uc-split');
+      if (houses.length === 6) offer('deposit', houses);
+    }
     this.recommended = local && this.available.includes(local) ? local :
       this.available[1 + ((town.seed >>> 0) % Math.max(1, this.available.length - 1))] ?? 'standard';
     this.select(requested);
@@ -200,6 +206,7 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get objective() {
+    if (this.job === 'deposit') return 'Drop six vacant houses. Blade down, push nine of ten loads into each basement.';
     if (this.destinationId === 'gn-6172763' && this.job === 'standard')
       return 'Clear CANDU High, both workshops and both gyms. Spare Ben McIntyre School.';
     if (this.destinationId === 'gn-5128581' && this.job === 'standard')
@@ -239,6 +246,7 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get status() {
+    if (this.job === 'deposit') return this.deposits + '/6 refunds';
     switch (this.job) {
       case 'wrecking': return `${this.streak}/${this.wreckGoal} hits · best ${this.bestStreak}`;
       case 'chain': return `${this.chains}/1 domino` + (this.chicago ? ` · ${this.score}/4000` : '');
@@ -259,6 +267,7 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get progress() {
+    if (this.job === 'deposit') return this.deposits / 6;
     switch (this.job) {
       case 'wrecking': return Math.min(1, this.bestStreak / this.wreckGoal);
       case 'chain': return this.chicago ? (Math.min(1, this.chains) + Math.min(1, this.score / 4000)) / 2 : Math.min(1, this.chains);

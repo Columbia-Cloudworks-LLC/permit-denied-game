@@ -94,6 +94,16 @@ describe('county climate parity', () => {
     expect(sheet).toContain('Sonoran Desert');
   });
 
+  it('keeps CANDU as the main job and offers the deposit on the Uranium City challenge card', async () => {
+    const { countyCardHtml, regionById, progress } = await load();
+    const card = (kind: 'challenge' | 'sandbox', index = 1) => countyCardHtml(
+      regionById('CA-SK')!, progress, view('summer', index, 'clear', kind), { current: false, replacing: false });
+    expect(card('challenge')).toContain('The Three-Year Warranty');
+    expect(card('challenge')).toContain('data-menu-action="deposit"');
+    expect(card('sandbox')).not.toContain('data-menu-action="deposit"');
+    expect(card('challenge', 2)).not.toContain('data-menu-action="deposit"');
+  });
+
   it('shows dust, monsoon and heat indicators with their hazard pay when active', async () => {
     const { countyCardHtml, splashHtml, regionById, progress } = await load();
     const arizona = regionById('US-AZ')!;
