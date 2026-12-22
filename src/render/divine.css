@@ -1,0 +1,120 @@
+.divine {
+  --voice: #ffda75;
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(515px, 54vw);
+  box-sizing: border-box;
+  padding: 9px 18px;
+  border: 1px solid #fff3cb44;
+  border-top: 3px solid var(--voice);
+  border-radius: 4px;
+  background: #111b19ef;
+  box-shadow: 0 3px 10px #0a0e0c59;
+  color: #fff8df;
+  pointer-events: none;
+  font:
+    700 17px/1.24 system-ui,
+    sans-serif;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.divine[data-voice='Yahweh'] {
+  --voice: #adf289;
+}
+.divine[data-voice='Allah'] {
+  --voice: #8debf1;
+}
+.divine-label,
+.divine-tip,
+.divine-summary {
+  color: var(--voice, #ffda75);
+  font: bold 12px/1.36 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.divine-label:not(:only-child) {
+  margin-bottom: 2px;
+}
+.divine-tip:not(:empty) {
+  margin-top: 4px;
+  color: #f7dea0;
+  font-size: 11px;
+}
+.divine-exit {
+  top: max(12%, 48px);
+  z-index: 100;
+  color: var(--voice);
+}
+.divine-summary {
+  grid-column: 1/-1;
+  white-space: pre-line;
+  padding: 5px 0;
+  text-align: center;
+}
+#hud-root:has(.divine:not([hidden])) .chi-radio {
+  visibility: hidden;
+}
+@media (max-width: 760px), (max-height: 520px) {
+  .divine {
+    font-size: 14px;
+    padding: 5px 9px;
+    max-width: min(445px, 94vw);
+  }
+  .divine-label,
+  .divine-tip:not(:empty),
+  .divine-summary {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+@media (max-height: 450px) {
+  .divine {
+    max-width: 52vw;
+    font-size: 13px;
+    padding: 3px 8px;
+  }
+  .divine:not(.divine-exit) {
+    left: 56%;
+  }
+  .divine-tip:not(:empty) {
+    margin-top: 1px;
+  }
+}
+@media (max-height: 450px) and (pointer: fine) {
+  .divine:not(.divine-exit) {
+    width: 32vw;
+    left: 24%;
+    top: 9px !important;
+    transform: none;
+  }
+}
+/* Keep the centre of a short playfield clear, including the player's blade. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .touch-ui #hud-root .divine:not(.divine-exit) {
+    top: calc(max(8px, env(safe-area-inset-top)) + var(--top-panel-height, 74px) + 3px) !important;
+    left: max(12px, env(safe-area-inset-left));
+    transform: none;
+    width: 44vw;
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  .touch-ui #hud-root[data-hud-mode='text'] .divine:not(.divine-exit) {
+    top: 75px !important;
+  }
+  .touch-ui #hud-root:has(.divine:not([hidden])) .career-strip {
+    visibility: hidden;
+  }
+}
+@media (orientation: portrait) and (max-height: 680px) {
+  .divine:not(.divine-exit) {
+    top: auto !important;
+    bottom: calc(95px + env(safe-area-inset-bottom));
+    max-width: min(94vw, 420px);
+    font-size: 13px;
+    padding: 4px 7px;
+  }
+}

@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Divine Retribution | [Divine Intervention](divine-retribution/intervention.mp4) | [Frog swarm, carpet ride and a last-second rescue](divine-retribution/intervention-gameplay.mp4) |
 | New York City | [Special Permit Expired](new-york-city/garden.mp4) | [Madison Square Garden collapse beside Penn Station](new-york-city/garden-gameplay.mp4) |
 | Austin | [Approved Vendors Only](austin/lamar.mp4) | [South Lamar apartment breach](austin/lamar-gameplay.mp4) |
 | City index | [Illinois](city-index/illinois.mp4) | [Filter Illinois by layout and visit Galena and Aurora](city-index/illinois-gameplay.mp4) |

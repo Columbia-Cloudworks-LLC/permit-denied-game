@@ -202,6 +202,7 @@ export function spawnFixtureFrags(town: Town, frags: FixtureFrag[], bodyLimit = 
 
 /** Per-step dozer contact inputs shared by the contact passes. */
 interface DozerContact {
+  divine?: WorldStepOptions['divine'];
   town: Town;
   dozer: Dozer;
   particles: ParticlePool;
@@ -218,6 +219,7 @@ interface DozerContact {
 
 /** Per-step career modifiers; absent runs the stock machine. */
 export interface WorldStepOptions {
+  divine?: Pick<import('./retribution').Retribution, 'contact'>;
   /** Collision mass multiplier (JATO burn). Scales ram, grind and shove. */
   hitMul?: number;
 }
@@ -272,6 +274,7 @@ export function stepWorld(
   const fwd = dozerForward(dozer);
   const alongBefore = dozer.vx * fwd.x + dozer.vy * fwd.y;
   const contact = prepareContact(town, dozer, particles, events, bladeMul, dt);
+  contact.divine = options.divine;
   const pts = bladePoints(dozer);
 
   if (landing) cash += landOnSolids(contact, nearby, landing);
@@ -550,7 +553,11 @@ function ramCell(c: DozerContact, ref: SolidRef): number {
       heft,
     });
   }
-  const amt = impact * DOZER.ramScale * 0.35 * c.bladeMul;
+  const cx = ref.x + ref.w / 2, cy = ref.y + ref.d / 2;
+  const rear = (cx - dozer.x) * Math.cos(dozer.heading) + (cy - dozer.y) * Math.sin(dozer.heading) < -.25;
+  const factor = c.divine?.contact(ref.building, dozer, cx, cy, rear) ?? 1;
+  if (!factor) return 0;
+  const amt = impact * DOZER.ramScale * 0.35 * c.bladeMul * factor;
   const gained = applyCellDamage(ref.building, ref.cell, amt, dozer.x - (ref.x + ref.w / 2), dozer.y - (ref.y + ref.d / 2), c.particles, c.events);
   c.damaged.add(ref.cell);
   return gained;
@@ -607,7 +614,9 @@ function grindCell(c: DozerContact, ref: SolidRef): number {
   const ang = Math.max(0.35, (fx * toCx + fy * toCy) / (len(toCx, toCy) || 1));
   const ram = speed * DOZER.ramScale * ang * c.bladeMul * dt;
   const g = c.grind * dt * ang;
-  const amt = ram + g;
+  const factor = c.divine?.contact(ref.building, dozer, ref.x + ref.w / 2, ref.y + ref.d / 2, false) ?? 1;
+  if (!factor) return 0;
+  const amt = (ram + g) * factor;
   const gained = applyCellDamage(ref.building, ref.cell, amt, fx, fy, c.particles, c.events);
   if (amt > 0.15) {
     dozer.heat += DOZER.heatGrind * dt * (dozer.bladeDown ? 1 : 0.35);

@@ -70,7 +70,8 @@ export interface HudState extends RampageState {
   heat: number;
   track: number;
   overlay: OverlayMode;
-  pauseRun?: { escrow: number; bank: number; place?: string };
+  divineResult?: string | false;
+  pauseRun?: { escrow: number; bank: number; place?: string; divine?: string };
   death: string | null;
   won: boolean;
   campaign?: CampaignHud;
@@ -769,6 +770,12 @@ export class Hud {
     this.lastDeath = s.death;
     this.lastWon = s.won;
     this.panel.innerHTML = overlayPanelHtml(s, s.route?.finished || s.campaign?.victory ? '' : this.ledger?.(s) ?? '');
+    if (s.divineResult) {
+      const note = document.createElement('div');
+      note.className = 'divine-summary';
+      note.textContent = s.divineResult;
+      this.panel.querySelector('.choices')?.before(note);
+    }
     this.panel.scrollTop = 0;
     this.panel.focus();
     this.panel.querySelectorAll("button").forEach((btn) => {

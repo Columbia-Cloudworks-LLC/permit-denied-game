@@ -43,6 +43,8 @@ export interface PlaythroughDigest {
 }
 
 export interface PlaythroughSetup {
+  /** Missing on recordings made before divine hazards existed. */
+  retribution?: import('../game/retribution').DivineSave;
   /** Absent on historical Standard recordings. */
   contract?: import('../game/arcade').JobKind;
   finaleSeconds?: number;

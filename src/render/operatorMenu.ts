@@ -21,6 +21,7 @@ type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'cities' | 
 
 /** The running game's setup, adopted when the pause menu opens. */
 export interface MenuSetup {
+  divine?: string;
   checklist?: import('../game/objectives').Checklist;
   session: SessionKind;
   season?: SeasonId;
@@ -806,6 +807,7 @@ export class OperatorMenu {
       <div><strong>${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
       <div><strong>${dollars(setup.escrow)}</strong>Earned</div></header>
       ${setup.checklist ? checklistHtml(setup.checklist) : ''}
+      ${setup.divine ? '<div class="divine-summary">' + setup.divine + '</div>' : ''}
       <button class="primary menu-resume" data-menu-action="resume">Resume</button>
       <div class="desk-actions mission-exits">${setup.overtime ?
         '<button data-menu-action="end-rampage">End Rampage &amp; Cash Out</button>' :
