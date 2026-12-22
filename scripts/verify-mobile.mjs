@@ -35,15 +35,15 @@ async function deployFirstCounty(page) {
   await page.locator('.atlas-sheet').waitFor();
   // The sheet unfolds in from the right; measure label positions only once it has settled.
   await page.waitForFunction(() => !document.querySelector('.atlas-flap') && document.querySelector('.atlas-sheet').getAnimations({ subtree: true }).every(a => a.playState === 'finished'));
-  assert.equal(await go.isDisabled(), true);
-  assert.equal(await go.innerText(), 'Select a County');
+  assert.equal(await page.locator('.atlas-sheet [data-menu-action=deploy]').count(), 0);
+  assert.equal(await page.locator('.atlas-sheet .pick-stop').innerText(), 'Select a destination');
   // Time Challenge is the default; the rest of this check plays Sandbox, switched on the sheet itself.
   assert.equal(await page.locator('.atlas-sheet [data-pick=mode][aria-pressed=true]').getAttribute('data-value'), 'challenge');
   await page.locator('.atlas-sheet [data-pick=mode][data-value=sandbox]').tap();
   assert.equal(await page.locator('.atlas-sheet [data-pick=mode][aria-pressed=true]').getAttribute('data-value'), 'sandbox');
   assert.equal(await page.locator('.atlas-sheet .atlas-flap').count(), 0, 'A mode change redraws the sheet without refolding it');
   // Tap the visible destination marker.
-  const label = await page.locator('[data-district="1"]').boundingBox();
+  const label = await page.locator('[data-district="1"]').first().boundingBox();
   await page.touchscreen.tap(label.x + label.width / 2, label.y + label.height / 2);
   assert.equal(await page.locator('.atlas-sheet [data-county-index="1"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await go.innerText(), 'Start engine');
@@ -281,7 +281,7 @@ try {
   await page.getByRole('button',{name:'Back',exact:true}).click();
   await page.getByRole('button',{name:'Resume',exact:true}).click();
   assert.equal(await page.locator('.resubmitting').count(),0);
-  for (const overlay of ['briefing','results']) {
+  for (const overlay of ['results']) {
     await page.evaluate(overlay=>{window.mobileFixture.state.overlay=overlay;window.mobileFixture.render();},overlay);
     assert.equal(await page.locator('#hud-overlay').isVisible(),true);
     assert.equal(await page.locator('.touch-stick').isVisible(),false);

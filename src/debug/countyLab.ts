@@ -110,7 +110,7 @@ export function mountLab(read: () => State, advance: (steps: number) => void) {
   }, 300);
   if (read().job !== query.get('contract') && query.has('contract')) {
     const warning = document.createElement('small');
-    warning.textContent = 'Requested order unavailable here. Check the active briefing.';
+    warning.textContent = 'Requested order unavailable here. Pause for the current checklist.';
     form.prepend(warning);
   }
   form.querySelector<HTMLButtonElement>('button[type=button]')!.onclick = () => void navigator.clipboard.writeText(JSON.stringify(sample(true)));

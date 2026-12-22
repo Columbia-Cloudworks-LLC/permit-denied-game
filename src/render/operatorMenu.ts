@@ -21,6 +21,7 @@ type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'equipment'
 
 /** The running game's setup, adopted when the pause menu opens. */
 export interface MenuSetup {
+  checklist?: import('../game/objectives').Checklist;
   session: SessionKind;
   season?: SeasonId;
   effects?: WeatherDetail;
@@ -243,7 +244,6 @@ export class OperatorMenu {
       this.atlasView?.selectCounty(this.atlasState());
       target?.focus();
     },
-    'special-contract': () => this.deploy(true),
     'shuffle-trip': () => {
       if (!this.regionId || !this.countyIndex) return;
       const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
@@ -467,10 +467,10 @@ export class OperatorMenu {
     if (focus instanceof HTMLElement || focus instanceof SVGElement) focus.focus();
   }
 
-  private deploy(chooseContract = false): void {
+  private deploy(): void {
     if (!this.regionId || !this.countyIndex || !this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) return;
     const deployment: CountyDeployment = {
-      daylight: this.light, ...(chooseContract ? { chooseContract } : {}),
+      daylight: this.light,
       kind: this.session, season: this.season, regionId: this.regionId, countyIndex: this.countyIndex, destinationId: this.destinationId,
       ...(this.session === 'sandbox' && this.traffic !== 'normal' ? { traffic: this.traffic } : {}),
       weather: this.countyWeather(this.countyIndex), effects: this.effects, mapSeed: this.mapSeed,
@@ -794,14 +794,15 @@ export class OperatorMenu {
     if (!this.home) return `<header class="pause-ledger"><strong class="pause-place"></strong>
       <div><strong>${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
       <div><strong>${dollars(setup.escrow)}</strong>Earned</div></header>
+      ${setup.checklist ? checklistHtml(setup.checklist) : ''}
       <button class="primary menu-resume" data-menu-action="resume">Resume</button>
       <div class="desk-actions mission-exits">${setup.overtime ?
         '<button data-menu-action="end-rampage">End Rampage &amp; Cash Out</button>' :
-        `<button data-menu-action="abort-yard">Abort Mission – Return to Home Yard</button>
+        `${setup.checklist ? '<button data-menu-action="restart">Restart Map</button>' : ''}<button data-menu-action="abort-yard">Abort Mission – Return to Home Yard</button>
          <button data-menu-action="abort-world">Abort Mission – Return to World Map</button>
          ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to State Map</button>' : ''}`}
       </div>
-      <nav class="desk-tools"><button data-nav="settings">Options</button><button data-nav="controls">Controls</button><button data-nav="about">About</button></nav>`;
+      <nav class="desk-tools">${setup.checklist ? '' : '<button data-nav="equipment">Equipment &amp; Objective</button>'}<button data-nav="settings">Options</button><button data-nav="controls">Controls</button><button data-nav="about">About</button></nav>`;
     return `<header class="pause-ledger">
       <div><strong class="pause-place"></strong>${this.home ? '' : MODE_LABELS[setup.session]}</div>
       ${this.home ? '' : `<div><strong aria-label="${clock.accessible}">${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
@@ -829,4 +830,21 @@ export class OperatorMenu {
     this.body.querySelector('.pwa-update')?.remove();
     if (this.updateAvailable && (this.mode === 'title' || this.home)) this.body.insertAdjacentHTML('beforeend', this.updatePromptHtml());
   }
+}
+
+function checklistHtml(list: import('../game/objectives').Checklist) {
+  const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const current = list.required.find(t => !t.done);
+  function group(title: string, rows: typeof list.required) {
+    return `<h3>${title} <span>${rows.filter(t => t.done).length}/${rows.length}</span></h3>
+      <ul>${rows.map(t => {
+        const reward = t.cash ? '+$' + t.cash.toLocaleString('en-US') : t.seconds ? '+' + t.seconds + 's' : escape(t.reward ?? '');
+        return `<li class="${t.done ? 'checked' : t === current ? 'current' : ''}">
+          <b aria-label="${t.done ? 'Completed' : 'Pending'}">${t.done ? '✓' : '□'}</b>
+          <span>${escape(t.text)}${!t.done && t.detail ? ' <em>' + escape(t.detail) + '</em>' : ''}</span>
+          <strong>${reward}</strong></li>`;
+      }).join('')}</ul>`;
+  }
+  return `<section class="my-list" aria-label="My checklist" tabindex="0">
+    ${group('My list · Required', list.required)}${group('While I’m here · Optional', list.extras)}</section>`;
 }

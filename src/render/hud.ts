@@ -1,6 +1,5 @@
 import './cockpit.css';
 import type { RampageHud, RampageState } from './rampageHud';
-import { JOB_NAMES, type JobKind } from '../game/arcade';
 import { version as buildVersion } from '../../package.json';
 import { clockValue } from './instrumentValues';
 import { CashCounter } from './cashCounter';
@@ -22,7 +21,7 @@ import { weatherBadge, type WeatherBadge } from "./weatherBadge";
 import { createDebugBinderState, type BinderTab } from '../debug/binderState';
 import { applyPwaUpdate, onPwaUpdate } from '../pwa/update';
 
-export type OverlayMode = "none" | "title" | "pause" | "results" | "briefing";
+export type OverlayMode = "none" | "title" | "pause" | "results";
 
 export interface CampaignHud {
   levelIndex: number;
@@ -31,14 +30,10 @@ export interface CampaignHud {
   dollarTarget: number;
   levelEarned: number;
   campaignEarned: number;
-  chicagoDown?: number;
-  chicagoDispatches?: readonly string[];
   landmarkProgress: number;
   landmarkReady: boolean;
   dollarsReady: boolean;
-  contract?: { site?: string; selected: JobKind; status?: string; title: string; objective?: string;
-    recommended: JobKind; options: readonly JobKind[]; bonus?: number; district: number; cleared: number };
-  briefing: string;
+  checklist?: import('../game/objectives').Checklist;
   victory: boolean;
   complete: boolean;
   levelId?: CampaignLevelId;
@@ -110,6 +105,10 @@ const DEBUG_LEGEND: readonly (readonly [string, string])[] = [
 ];
 
 export class Hud {
+  markerTop = 0;
+  private trackedList?: CampaignHud['checklist'];
+  private readonly announced = new Set<object>();
+  private noticeUntil = 0;
   report?: (panel: HTMLElement) => void;
   readonly root: HTMLElement;
   readonly assetsHost: HTMLElement;
@@ -149,8 +148,6 @@ export class Hud {
   onHomeYard?: () => void;
   /** Main menu → Clear Progress, confirmed: erase county clears and the career profile. */
   onClearProgress?: () => void | Promise<void>;
-  onContract?: (job: JobKind) => void;
-  onBeginLevel?: () => void;
   onNextLevel?: () => void;
   onRetryLevel?: () => void;
   onClick?: () => void;
@@ -222,6 +219,7 @@ export class Hud {
         ${gauge('track', 'TRACKS')}
         <div class="blade-module"><div class="blade" id="hud-blade"></div><p id="hud-advisory" role="status"></p><p id="hud-authority" hidden></p></div>
       </div>
+      <div id="task-notice" role="status" aria-live="polite" hidden></div>
       <div class="overlay" id="hud-overlay" role="dialog" aria-modal="true" aria-labelledby="result-heading"><div class="panel" id="hud-panel" tabindex="-1"></div></div>
     `;
     this.cashCounter = new CashCounter(root.querySelector("#hud-cash")!);
@@ -286,10 +284,17 @@ export class Hud {
     changes.observe(document.documentElement, { attributes:true, attributeFilter:['class'] });
     window.addEventListener('resize', dock);
     dock();
+    const mobile = root.querySelector<HTMLElement>('.mobile-hud')!;
+    const notices = mobile.querySelector<HTMLElement>('.mobile-notices')!;
     const resize = new ResizeObserver(() => {
       root.style.setProperty('--top-panel-height', top.offsetHeight + 'px');
       this.layoutInstruments();
+      // Arrival translates the rail offscreen. Measure its resting position.
+      this.markerTop = Math.max(top.offsetTop + top.offsetHeight, mobile.offsetTop +
+        Math.max(mobile.offsetHeight, notices.offsetTop + notices.offsetHeight));
     });
+    resize.observe(notices);
+    resize.observe(mobile);
     resize.observe(top);
     resize.observe(root);
     for (const id of ["#hud-cash", "#hud-time", ".cash-stat", "#hud-campaign", ".clock-stat"]) resize.observe(root.querySelector(id)!);
@@ -584,6 +589,7 @@ export class Hud {
     this.root.classList.toggle('free-drive', s.session === 'sandbox' && !s.job);
     this.renderGauge('heat', s.heat);
     this.renderGauge('track', s.track);
+    this.taskFeedback(s);
     const advisory = hudAdvisory(s);
     this.setNotice('#hud-advisory', advisory || degraded);
     this.renderAuthority('#hud-authority', s);
@@ -598,7 +604,7 @@ export class Hud {
     }
     this.renderTestControls(s);
     this.menu.show(s.overlay === 'title' || s.overlay === 'pause' ? s.overlay : null, { session: s.session, season: s.season, effects: s.weatherDetail, regionId: s.regionId, countyIndex: s.countyIndex, destinationId: s.destinationId, weather: s.weather, mapSeed: s.mapSeed, home: s.home,
-      ...s.pauseRun, overtime: !!s.rampage, place: s.pauseRun?.place ?? s.testMapName ?? s.campaign?.levelName ?? s.levelCard?.levelName,
+      ...s.pauseRun, checklist: s.campaign?.checklist, overtime: !!s.rampage, place: s.pauseRun?.place ?? s.testMapName ?? s.campaign?.levelName ?? s.levelCard?.levelName,
       clock: elapsedClock ? s.elapsed : s.timeLeft, elapsedClock,
     });
     this.menu.syncMuted(s.muted);
@@ -639,7 +645,8 @@ export class Hud {
 
   /** County, season and sky on one line: the sky's label and glyph follow the county's climate. */
   private renderCampaign(campaign: CampaignHud, season: SeasonId | undefined, weather: WeatherBadge | undefined): void {
-    this.cashTarget.textContent = campaign.chicagoDown !== undefined ? (campaign.dollarsReady ? 'CASH GOAL MET' : '$15K OPTIONAL') : campaign.contract?.objective ? "JOB CASH" : `of $${campaign.dollarTarget.toLocaleString('en-US')} ${campaign.dollarsReady ? 'DONE' : ''}`;
+    this.cashTarget.textContent = campaign.checklist ? 'Pause for list' :
+      `of $${campaign.dollarTarget.toLocaleString('en-US')} ${campaign.dollarsReady ? 'DONE' : ''}`;
     const seasonName = season ? ` · ${season[0]!.toUpperCase()}${season.slice(1)}` : '';
     const line = `${campaign.levelIndex}/7 ${campaign.levelName}${seasonName}${weather ? ` · ${weather.label}` : ''}`;
     if (line !== this.levelLine) {
@@ -649,8 +656,8 @@ export class Hud {
       label.dataset.weather = weather?.icon ?? '';
       if (weather) label.insertAdjacentHTML('beforeend', WEATHER_ICONS[weather.icon]);
     }
-    this.root.querySelector<HTMLElement>('#hud-campaign-dollars')!.hidden = !campaign.contract?.objective;
-    this.root.querySelector('#hud-campaign-dollars')!.textContent = campaign.contract?.objective ? (campaign.contract.selected === 'finale' ? 'Final approval' : JOB_NAMES[campaign.contract.selected]) : `$${Math.floor(campaign.levelEarned).toLocaleString('en-US')}`;
+    this.root.querySelector<HTMLElement>('#hud-campaign-dollars')!.hidden = true;
+    this.root.querySelector('#hud-campaign-dollars')!.textContent = `$${Math.floor(campaign.levelEarned).toLocaleString('en-US')}`;
     this.root.querySelector('#hud-landmark')!.textContent = landmarkText(campaign);
   }
 
@@ -711,6 +718,39 @@ export class Hud {
   }
 
   /** A status line that hides while it has nothing to say. */
+  private taskFeedback(s: HudState) {
+    const list = s.campaign?.checklist;
+    const el = this.root.querySelector<HTMLElement>('#task-notice')!;
+    if (this.trackedList !== list) {
+      this.trackedList = list;
+      this.announced.clear();
+      this.noticeUntil = 0;
+      el.textContent = '';
+    }
+    el.hidden = !list || s.elapsed >= this.noticeUntil || !!s.rampage || !!s.show || s.overlay !== 'none';
+    if (!list || s.rampage || s.show || s.overlay !== 'none') return;
+    // More than one objective can finish between rendered frames.
+    let done = '', count = 0, delay = '', cash = 0, seconds = 0;
+    for (const task of list.required) {
+      if (!task.done || this.announced.has(task)) continue;
+      this.announced.add(task);
+      done = task.short;
+      count++;
+      if (task.reward) delay = task.reward;
+    }
+    for (const task of list.extras) {
+      if (!task.done || this.announced.has(task)) continue;
+      this.announced.add(task);
+      cash += task.cash ?? 0;
+      seconds += task.seconds ?? 0;
+    }
+    if (!count && !cash && !seconds) return;
+    const title = count > 1 ? count + ' tasks complete' : done || 'Bonus';
+    const rewards = [delay, cash && '+$' + cash.toLocaleString('en-US') + ' escrow', seconds && '+' + seconds + 's'].filter(Boolean);
+    this.setNotice('#task-notice', ['✓ ' + title, ...rewards].join(' · '));
+    this.noticeUntil = s.elapsed + 3;
+  }
+
   private setNotice(selector: string, value: string): void {
     this.setText(selector, value);
     this.root.querySelector<HTMLElement>(selector)!.hidden = !value;
@@ -724,21 +764,13 @@ export class Hud {
     }
     this.overlay.classList.add("show");
     const unchanged = s.overlay === this.lastOverlay && s.death === this.lastDeath && s.won === this.lastWon;
-    const choice = this.panel.querySelector<HTMLSelectElement>('#work-order');
-    if (unchanged && this.panel.querySelector("button") &&
-        (!choice || choice.dataset.job === s.campaign?.contract?.selected)) return;
+    if (unchanged && this.panel.querySelector("button")) return;
     this.lastOverlay = s.overlay;
     this.lastDeath = s.death;
     this.lastWon = s.won;
     this.panel.innerHTML = overlayPanelHtml(s, s.route?.finished || s.campaign?.victory ? '' : this.ledger?.(s) ?? '');
     this.panel.scrollTop = 0;
-    const order = this.panel.querySelector<HTMLSelectElement>('#work-order');
-    if (order && s.campaign?.contract) {
-      order.value = s.campaign.contract.selected;
-      order.onchange = () => this.onContract?.(order.value as JobKind);
-    }
-    if (choice && order) order.focus();
-    else this.panel.focus();
+    this.panel.focus();
     this.panel.querySelectorAll("button").forEach((btn) => {
       btn.addEventListener("click", () => this.onPanelButton(btn));
     });
@@ -786,7 +818,6 @@ export class Hud {
     resume: () => this.onResume?.(),
     restart: () => this.onRestart?.(),
     newseed: () => this.onNewSeed?.(),
-    begin: () => this.onBeginLevel?.(),
     rampage: () => this.onRampage?.(),
     region: () => this.onResultMap?.(true),
     world: () => this.onResultMap?.(false),
@@ -848,8 +879,13 @@ function markSessionButton(el: HTMLButtonElement, session: SessionKind, levelId:
 }
 
 function landmarkText(campaign: CampaignHud): string {
-  if (campaign.chicagoDown !== undefined) return 'DEMOLISH · ' + campaign.chicagoDown + '/3 DOWN';
-  return campaign.contract?.status ?? `${campaign.landmarkName} ${Math.floor(campaign.landmarkProgress * 100)}%${campaign.landmarkReady ? ' DOWN' : ''}`;
+  if (campaign.checklist) {
+    const rows = campaign.checklist.required;
+    const next = rows.find(t => !t.done);
+    return next ? rows.filter(t => t.done).length + '/' + rows.length + ' · ' + next.short +
+      (next.detail ? ' · ' + next.detail : '') : 'List complete';
+  }
+  return `${campaign.landmarkName} ${Math.floor(campaign.landmarkProgress * 100)}%${campaign.landmarkReady ? ' DOWN' : ''}`;
 }
 
 /** The most urgent operating warning, else any field notice. */
@@ -870,8 +906,7 @@ function hudWeather(s: HudState): WeatherBadge | undefined {
 function mobileTarget(s: HudState, elapsedClock: boolean): string {
   if (s.rampage) return 'Overtime · ' + s.rampage.rate + '×';
   const campaign = s.campaign;
-  if (campaign?.chicagoDown !== undefined) return campaign.dollarsReady ? 'BONUS READY' : '$15K OPTIONAL';
-  if (campaign?.contract?.objective) return (campaign.contract.selected === 'finale' ? 'Final approval' : JOB_NAMES[campaign.contract.selected]);
+  if (campaign?.checklist) return 'Pause for list';
   if (campaign) return `${campaign.levelIndex}/7 ${campaign.dollarsReady ? 'CASH DONE' : `of $${campaign.dollarTarget.toLocaleString('en-US')}`}`;
   return elapsedClock ? 'Cash' : `of $${CASH_TARGET.toLocaleString('en-US')}`;
 }
@@ -885,8 +920,7 @@ function mobileJob(s: HudState): string {
 
 function objectiveText(s: HudState): string {
   if (s.job) return s.job.instruction + '\nRemove 90% of the structure.';
-  if (s.campaign?.chicagoDown !== undefined) return 'Demolish Hancock, Merchandise Mart and Sears (Willis) Tower. Cash is optional.';
-  if (s.campaign?.contract?.objective) return s.campaign.contract.objective;
+  if (s.campaign?.checklist) return s.campaign.checklist.required.find(t => !t.done)?.text ?? 'List complete';
   if (s.campaign) return `${s.campaign.levelName}: demolish ${s.campaign.landmarkName} and earn $${s.campaign.dollarTarget.toLocaleString('en-US')}.`;
   return s.session === 'challenge' ? `Earn $${CASH_TARGET.toLocaleString('en-US')} before the county clock expires.` : 'Sandbox · demolish freely.';
 }
@@ -895,47 +929,10 @@ function equipmentDetails(s: HudState): string {
   return objectiveText(s);
 }
 
-const ROUTE_NOTES: Record<string, string> = {
-  'gn-4235980': 'Great Grain Avalanche · Break the bin and push the spill.',
-  'gn-4243951': 'World’s Largest Fiberglass Cow · Mind the hooves.',
-  'gn-4893384': 'Galena · Find a downhill line through the storefronts.',
-  'gn-4907959': 'Rockford · Take a long run at the first corner.',
-  'gn-4905687': 'Peoria · Work the edge of the block first.',
-  'gn-4914570': 'Urbana · Cut across the block to keep a streak alive.',
-  'gn-4885164': 'Bloomington · Save a straightaway for the clock.',
-  'gn-4915703': 'County Fair · The midway has closed for good.',
-  'gn-4233813': 'Dead Mall · The food court is now a drive-through.',
-  'gn-4251841': 'Upper Alton · Follow the gold pin through the development.',
-  'gn-4243899': 'Marion · Aim low and take out the supports.',
-  'gn-4235193': 'Carbondale · A second pass can finish a sagging roof.',
-  'gn-4887398': 'Chicago Domino Effect · Choose Chain Reaction.',
-  'gn-4883817': 'Aurora · Line up the next block before the roof falls.',
-  'gn-4898015': 'Joliet · Go wide and sweep back across the lots.',
-  'gn-4250542': 'Department of Redundancy Department · Select the finale to settle your application.',
-};
-
-function workOrder(c: CampaignHud['contract']): string {
-  if (!c) return '';
-  const chicago = c.site === 'gn-4887398';
-  const note = chicago && c.selected === 'standard' ? 'Cook County · Naming dispute' : c.selected === 'finale' ? 'All offices condemned. No appointments necessary.' : ROUTE_NOTES[c.site ?? ''];
-  const options = c.options.map(job => `<option value="${job}" ${job === c.selected ? 'selected' : ''}>${chicago && job === 'standard' ? 'It’s Still Sears' : JOB_NAMES[job]}${job === c.recommended ? ' ★' : ''}</option>`).join('');
-  return `<div class="work-order"><label for="work-order">Contract · ${c.cleared}/7 cleared</label>
-    <select id="work-order" data-job="${c.selected}">${options}</select>
-    <small>${note ?? '★ Local pick · Any contract clears this district.'}
-    ${c.bonus !== undefined ? (c.district === 7 ? ' Finale time credit +' + c.bonus + 's.' : ' Specialty wins add 10s per district to Springfield (' + c.bonus + '/30s).') : ''}</small></div>`;
-}
-
 function overlayPanelHtml(s: HudState, receipt: string): string {
-  if (s.overlay === "briefing" && s.campaign) return `
-        <h2 id="result-heading">${s.campaign.chicagoDown !== undefined ? 'Chicago · It’s Still Sears' : s.campaign.levelName}</h2>
-        ${workOrder(s.campaign.contract)}
-        <p class="campaign-briefing">${s.campaign.briefing.replaceAll('\n', '<br>')}</p>
-        <div class="choices">
-          <button class="primary" type="button" data-act="begin">${L.beginLevel}</button>
-        </div>`;
   return `
         <h2 id="result-heading">${resultHeadline(s)}</h2>
-        <p>${resultBody(s)}</p>
+        <p${s.campaign?.checklist && !s.rampage ? ' class="list-summary"' : ''}>${resultBody(s)}</p>
         ${receipt}
          ${s.route?.next ? '<div class="route-track" aria-label="District progress">' + s.route.cleared.map((done,i) =>
           '<span class="' + (done ? 'done' : s.route?.next?.index === i+1 ? 'next' : '') + '">' + (done ? '✓' : i+1) + '</span>').join('') + '</div>' : ''}
@@ -954,12 +951,18 @@ function resultHeadline(s: HudState): string {
 function resultBody(s: HudState): string {
   const campaign = s.campaign;
   if (!campaign) return `CASH $${Math.floor(s.cash)} &nbsp; TIME ${formatTime(MATCH_SECONDS - s.timeLeft)}`;
-  if (campaign.chicagoDown !== undefined && !s.rampage) return s.won
-    ? (campaign.chicagoDispatches ?? []).map(line => line + '<br>').join('') +
-      (campaign.dollarsReady ? 'CASH GOAL · +$1,500<br>' : '') +
-      '3/3 DOWN · By unanimous vote, all three sites are now called the former Sears Tower.<br>“Where do I pick up my permit?”<br>“Second floor of Sears.” “Which one?”'
-    : campaign.chicagoDown + '/3 DOWN · Demolish Hancock, Merchandise Mart and Willis Tower.';
-  if (campaign.contract?.objective) return campaign.contract.title + " · " + campaign.contract.status;
+  if (campaign.checklist && !s.rampage) {
+    const { required, extras } = campaign.checklist;
+    const earned = extras.filter(t => t.done);
+    const cash = earned.reduce((n, t) => n + (t.cash ?? 0), 0);
+    const seconds = earned.reduce((n, t) => n + (t.seconds ?? 0), 0);
+    const status = !s.won ? 'Map incomplete' : earned.length === extras.length ? 'Perfect clear' : 'Map cleared';
+    const rewards = [cash && '+$' + cash.toLocaleString('en-US') + ' escrow', seconds && '+' + seconds + 's',
+      required.find(t => t.done && t.reward)?.reward].filter(Boolean);
+    return '<strong>' + status + '</strong><span>' + required.filter(t => t.done).length + '/' +
+      required.length + ' required · ' + earned.length + '/' + extras.length + ' bonuses</span>' +
+      (rewards.length ? '<small>' + rewards.join(' · ') + '</small>' : '');
+  }
   return `${campaign.levelName} · $${Math.floor(campaign.levelEarned).toLocaleString('en-US')} / $${campaign.dollarTarget.toLocaleString('en-US')}<br>${campaign.landmarkName} ${campaign.landmarkReady ? 'DOWN' : `${Math.floor(campaign.landmarkProgress * 100)}%`}${campaign.victory ? `<br>Campaign total $${Math.floor(campaign.campaignEarned).toLocaleString('en-US')}` : ''}`;
 }
 
@@ -970,7 +973,7 @@ function resultActions(s: HudState): string {
     return button('world', 'Choose Another State / Province', true) + button('home', 'Return to Home Yard');
   }
   if (!s.campaign) return button('restart', L.restart, true) + button('home', 'Home Yard') + button('title', L.mainMenu);
-  const primary = s.won ? button('next', L.nextLevel, true) : button('retry', 'Retry Mission', true);
+  const primary = s.won ? button('next', L.nextLevel, true) : button('retry', 'Retry Map', true);
   return primary + button('world', 'World Map') + (s.regionId ? button('region', 'State Map') : '') +
     button('home', 'Home Yard') + (s.canContinue ? button('rampage', 'Continue Rampage') : '');
 }

@@ -21,7 +21,7 @@ export function bootOpenedSession(host: SessionBootHost, search: string): void {
 }
 
 /**
- * A challenge link starts a campaign at its level; a level named in the link skips the briefing.
+ * A challenge link starts a campaign at its level.
  * The link's season and biome override the campaign's, and the rules then follow the campaign.
  */
 function openCampaign(rules: SessionRules, search: string): CampaignRun {
@@ -31,7 +31,6 @@ function openCampaign(rules: SessionRules, search: string): CampaignRun {
   const requested = linked && !rules.destinationId ? levelParam : rules.level;
   if (requested) {
     campaign.levelIndex = CAMPAIGN_LEVELS.findIndex((level) => level.id === requested);
-    if (linked) campaign.briefing = false;
   }
   if (rules.seasonExplicit) campaign.season = rules.season;
   if (rules.biomeId) campaign.biomeId = rules.biomeId;

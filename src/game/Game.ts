@@ -1,3 +1,4 @@
+import { MapObjectives } from './objectives';
 import { ChicagoMission, chicagoSalvage } from './chicagoMission';
 import { ChicagoSigns } from '../render/chicagoSigns';
 import { mosqueHeadroom } from "../render/mosqueRegistry";
@@ -6,7 +7,7 @@ import type { Survival } from '../sim/survival';
 import type { Encore, Show } from '../fx/encore';
 import { startsAtTitle } from './session';
 import type { Rampage, Checkout } from './rampage';
-import { ArcadeRun, JOB_NAMES, type JobKind } from './arcade';
+import { ArcadeRun, mapJob, JOB_NAMES, type JobKind } from './arcade';
 import { ensureTerms, privacyOpen, termsAccepted, setAnalyticsTestSession, RunAnalytics } from '../privacy/privacy';
 import { testMapSearch, type TestMapRequest } from '../world/testMapRequest';
 import { boxBounds, vehicleBoxes } from '../vehicle/world';
@@ -68,7 +69,6 @@ import type { FieldFeature } from "../world/terrainFeatures";
 import {
   applyCampaignOutcome,
   advanceCampaignLevel,
-  campaignBriefingText,
   creditCampaignEarnings,
   currentLevel,
   dollarsReady,
@@ -266,6 +266,7 @@ class Game {
   private groanCd = 0;
   private droppedSimSec = 0;
   private detachInput: (() => void) | null = null;
+  private objectives?: MapObjectives;
   private chicago?: ChicagoMission;
   private chicagoSigns?: ChicagoSigns;
   private fieldNotice = "";
@@ -339,11 +340,6 @@ class Game {
     // A test-map link's climate preset carries into the binder, so the next asset keeps it.
     if (this.rules.testMap && this.rules.climateId) Object.assign(this.hud.binder, { climateId: this.rules.climateId, season: this.rules.season });
     this.bindHud();
-    this.hud.onContract = job => {
-      if (this.mode !== 'briefing' || !this.arcade?.available.includes(job) || this.contract === job) return;
-      this.contract = job;
-      this.reset('same');
-    };
     void import("../render/careerStrip").then(({ CareerStrip }) => {
       this.careerStrip = new CareerStrip(hudRoot);
       this.careerStrip.onBlade = () => this.queueAbility("blade");
@@ -680,6 +676,9 @@ class Game {
     const site = this.campaign?.county?.destinationId;
     const params = this.labParams;
     if (!site) this.contract = 'standard';
+    else if (!this.replayRun && !params?.has('contract')) {
+      this.contract = mapJob(site);
+    }
     if (site && params && !this.replayRun && !this.arcade && Object.hasOwn(JOB_NAMES, params.get('contract') ?? '')) {
       // Validate lab links before refitting any lot. An unsupported preset must
       // leave Standard geometry, spawn and landmarks untouched.
@@ -687,7 +686,10 @@ class Game {
       const requested = params.get('contract') as JobKind;
       this.contract = preview.available.includes(requested) ? requested : 'standard';
     }
-    if (site && this.contract !== 'standard') this.overworld?.installExhibit(this.town, site, this.contract);
+    if (site && this.contract !== 'standard') {
+      this.overworld?.installExhibit(this.town, site, this.contract);
+      if (!this.town.exhibit && !params?.has('contract') && !this.replayRun) this.contract = 'standard';
+    }
     if (study) {
       this.studies!.fitStudy(this.town, study);
       this.followZoom = this.renderer.zoom = .88;
@@ -768,7 +770,7 @@ class Game {
     if (!county || !region || !this.countyProgress!.isUnlocked(deploy.kind, region.id, county.index)) return;
     await this.overworld!.prepareCountyArt(region.id, county.destinationId);
     this.settleOpenRun("bailout");
-    this.contract = deploy.kind === 'challenge' && county.destinationId === 'gn-4250542' ? 'finale' : 'standard';
+    this.contract = mapJob(county.destinationId);
     if (deploy.daylight) this.renderer.preset = deploy.daylight;
     this.rules = gameSetupRules(deploy.kind, "d10", this.rules.seed, county.level.id);
     Object.assign(this.rules, {
@@ -780,7 +782,6 @@ class Game {
     this.campaign = null;
     if (deploy.kind === "challenge") {
       const run = startCampaign(county.seed);
-      run.briefing = !!deploy.chooseContract;
       run.levelIndex = county.level.index - 1;
       run.season = deploy.season;
       run.biomeId = this.rules.biomeId!;
@@ -851,7 +852,8 @@ class Game {
     this.hint = 1;
     this.fieldNotice = "";
     this.fieldNoticeUntil = 0;
-    this.mode = campaign?.briefing ? "briefing" : "play";
+    if (campaign) campaign.briefing = false;
+    this.mode = "play";
     this.death = null;
     this.job = this.rules.job && ranch ? new DemolitionJob(ranch) : undefined;
     this.renderer.jobTarget = this.job?.target;
@@ -859,10 +861,10 @@ class Game {
     this.chicago = campaign && this.rules.kind === 'challenge' && this.contract === 'standard' &&
       this.placement?.cityPlan?.id === 'chicago' ? new ChicagoMission(this.town.buildings) : undefined;
     this.chicagoSigns = this.chicago ? new ChicagoSigns(this.hud.root, this.chicago) : undefined;
-    this.renderer.landmarkTarget = campaign && !this.chicago
-      ? this.town.buildings.find(building => building.campaignLandmark)
+    this.objectives = campaign && this.arcade
+      ? new MapObjectives(this.town, this.arcade, this.levelOf(campaign), this.placement?.cityPlan?.id, this.chicago)
       : undefined;
-    if (this.contract !== 'standard') this.renderer.landmarkTarget = this.arcade?.target;
+    this.renderer.landmarkTarget = this.objectives?.next?.target;
     this.renderer.commandHq = this.town.authority?.hq ?? undefined;
     this.renderer.spotter = undefined;
     this.acc = 0;
@@ -1131,7 +1133,7 @@ class Game {
 
   private careerStripState(): CareerStripState | null {
     if ((this.encore && !this.encore.done) || (this.rampage && this.mode === 'results')) return null;
-    if (this.campaign?.county && (this.mode === "results" || this.mode === "briefing")) return null;
+    if (this.campaign?.county && this.mode === "results") return null;
     if (this.mode === "title" || this.mode === "shop" || this.rules.testMap || this.rules.job || this.rules.towerTest) return null;
     const rig = this.rig && this.kit ? this.kit.rigReadout(this.rig) : {};
     const s = this.settlement;
@@ -1349,8 +1351,8 @@ class Game {
     this.releaseControls();
     if (this.mode === "shop") { this.homeYard?.closeShop(); return; }
     if (this.hud.closeDebug(true)) return;
-    if (this.mode === "play" || this.mode === "briefing") this.mode = "pause";
-    else if (this.mode === "pause") this.mode = this.campaign?.briefing ? "briefing" : "play";
+    if (this.mode === "play") this.mode = "pause";
+    else if (this.mode === "pause") this.mode = "play";
   }
 
   /** Run fixed steps for this frame's time while playing; returns the CPU time spent. */
@@ -1483,7 +1485,6 @@ class Game {
     if (arcade) {
       const earnedTime = arcade.step(dt, !this.rampage && this.timeLeft <= dt);
       if (!this.rampage) this.timeLeft += earnedTime;
-      if (!this.rampage && this.contract !== 'standard') this.renderer.landmarkTarget = arcade.target;
       if (!discovered && this.town.exhibit?.discovered) {
         this.audio.milestone(20);
         this.chimeAt = this.elapsed + .45;
@@ -1550,9 +1551,9 @@ class Game {
     // County purchasing orders cover at most two ordinary targets in salvage.
     // Excess demolition still advances score and spendable in-run cash.
     const ceiling = this.campaign && this.contract !== 'standard' ? 2 * this.levelOf(this.campaign).dollarTarget : Infinity;
-    const gross = this.campaign?.levelEarned ?? 0;
+    const gross = (this.campaign?.levelEarned ?? 0) - (this.objectives?.bonusPaid ?? 0);
     const salvage = this.chicago ? chicagoSalvage(gross + credited) - chicagoSalvage(gross) : credited;
-    this.escrow = Math.min(ceiling, this.escrow + salvage);
+    this.escrow = Math.min(ceiling + (this.objectives?.bonusPaid ?? 0), this.escrow + salvage);
     if (this.campaign) {
       creditCampaignEarnings(this.campaign, credited);
       this.cash = this.campaign.spendable;
@@ -1696,27 +1697,35 @@ class Game {
 
   private judgeCampaign(campaign: CampaignRun): void {
     const level = this.levelOf(campaign);
-    const special = this.contract !== 'standard' ? this.arcade : undefined;
     if (this.chicago) {
       const before = this.chicago.down;
       this.chicago.step(this.elapsed, this.town.authority);
       if (this.chicago.down > before) this.audio.radio('dispatch');
     }
-    const ready = this.chicago?.ready ?? special?.ready ?? landmarkDemolitionStatus(this.town.buildings, level).ready;
+    const list = this.objectives;
+    if (list && !campaign.complete && !campaign.expired) {
+      const current = list.next;
+      const award = list.step(campaign.levelEarned);
+      this.renderer.landmarkTarget = list.next?.target;
+      this.timeLeft += award.seconds;
+      if (award.cash) {
+        creditCampaignEarnings(campaign, award.cash);
+        this.escrow += award.cash;
+        this.cash = campaign.spendable;
+      }
+      if (current?.done && !list.ready) this.audio.milestone(12);
+      else if (award.seconds || award.cash) this.audio.cash();
+    }
+    const ready = list?.ready ?? landmarkDemolitionStatus(this.town.buildings, level).ready;
     const outcome = evaluateCampaignStep({
       timeLeft: this.timeLeft,
       heat: this.survival?.engine === 0 ? 100 : this.dozer.heat,
       track: this.dozer.track,
       landmarkReady: ready,
-      dollarsReady: special || this.chicago ? ready : dollarsReady(campaign, level),
+      dollarsReady: list ? ready : dollarsReady(campaign, level),
       expired: campaign.expired,
       alreadyComplete: campaign.complete,
     });
-    if (outcome === 'win' && this.chicago && dollarsReady(campaign, level) && !campaign.complete) {
-      creditCampaignEarnings(campaign, 1500);
-      this.escrow += 1500;
-      this.cash = campaign.spendable;
-    }
     const death = applyCampaignOutcome(campaign, outcome);
     if (outcome === 'win' && campaign.county && this.runPays()) {
       this.arcade?.flushDamage();
@@ -2175,6 +2184,8 @@ class Game {
     const shake = this.mode === "play" ? this.shake.step(dt) : { x: 0, y: 0 };
     // Use the same shifted camera for projection and offscreen culling, without
     // feeding the temporary dock offset back into camera-follow interpolation.
+    this.renderer.touchMarkers = !!this.touch?.enabled;
+    this.renderer.markerTop = this.hud.markerTop;
     this.renderer.camX += dock / 2;
     this.renderer.layout(this.app.renderer.width, this.app.renderer.height, shake.x, shake.y);
     this.flySpotter(this.mode === "play" ? dt : 0);
@@ -2191,7 +2202,7 @@ class Game {
 
   private paintHud(): void {
     this.hud.render(this.hudState());
-    this.chicagoSigns?.render(this.renderer, this.dozer, this.mode === 'play' && !this.rampage);
+    this.chicagoSigns?.render(this.hud.markerTop, this.mode === 'play' && !this.rampage);
     // Wait for the dashboard to appear. At zero opacity the compositor
     // skips the blur and brightness filters until the first real payout.
     if (this.lightCounterOnArrival && (this.renderer.airlift?.hudProgress ?? 1) > .25) {
@@ -2374,15 +2385,8 @@ private authorityHud(): HudState["authority"] {
 
   private campaignHud(campaign: CampaignRun): CampaignHud {
     const level = this.levelOf(campaign);
-    const landmark = this.chicago ?? (this.arcade && this.contract !== 'standard' ? this.arcade : landmarkDemolitionStatus(this.town.buildings, level));
+    const landmark = this.objectives ?? landmarkDemolitionStatus(this.town.buildings, level);
     const county = campaign.county ? this.overworld?.countyAt(campaign.county.regionId, campaign.county.index, campaign.county.destinationId) : undefined;
-    const briefingCounty = county && campaign.county ? { name: county.shortName, weather: campaign.county.weather } : undefined;
-    const arcade = this.arcade;
-    const special = arcade && arcade.job !== 'standard' ? arcade : undefined;
-    const signatures = !campaign.briefing || special ? [] : this.town.buildings.filter(building => building.regionalSignature).map(building => building.regionalSignature!);
-    const signatureLine = signatures.length
-      ? `\nRegional signatures: ${signatures.join(", ")} (+${SIGNATURE_CASH} each).`
-      : "";
     return {
       levelIndex: level.index,
       levelName: county?.shortName ?? level.name,
@@ -2391,20 +2395,10 @@ private authorityHud(): HudState["authority"] {
       dollarTarget: level.dollarTarget,
       levelEarned: campaign.levelEarned,
       campaignEarned: campaign.campaignEarned,
-      chicagoDown: this.chicago?.down,
-      chicagoDispatches: this.chicago?.ready ? this.chicago.notices : undefined,
       landmarkProgress: landmark.progress,
       landmarkReady: landmark.ready,
-      dollarsReady: dollarsReady(campaign, level),
-      contract: campaign.county && arcade ? {
-        site: campaign.county.destinationId, selected: arcade.job, status: special?.status, title: arcade.title, objective: special?.objective,
-        recommended: arcade.recommended,
-        options: campaign.briefing ? arcade.available : [],
-        bonus: campaign.county.regionId === 'US-IL' ? this.finaleSeconds : undefined,
-        district: campaign.county.index, cleared: this.countyProgress?.clearedCount(campaign.county.regionId) ?? 0,
-      } : undefined,
-      briefing: this.chicago ? 'You wrote “Sears Tower.” County records say it no longer exists. Make the paperwork accurate.\nDemolish Hancock, Merchandise Mart and Willis Tower in any order.\n350 seconds · Earn $15,000 for a $1,500 clear bonus.\nSalvage pays less above $15,000. Maximum $45,000 before bonuses.' : special ? special.objective + '\nCounty clock ' + Math.ceil(this.timeLeft) + 's · ' + campaign.season + ' · ' + (campaign.county?.weather ?? 'clear') +
-        '\nSalvage limit $' + (level.dollarTarget * 2).toLocaleString('en-US') + ' · Clock bonus up to 25% of salvage.' : campaignBriefingText(level, campaign.season, briefingCounty, this.town.climate) + signatureLine,
+      dollarsReady: this.objectives ? this.objectives.salvage >= level.dollarTarget : dollarsReady(campaign, level),
+      checklist: this.objectives,
       victory: campaign.victory,
       complete: campaign.complete,
       buildingCount: level.generation.buildingCount,
@@ -2461,7 +2455,9 @@ private authorityHud(): HudState["authority"] {
 
   private depart(action: () => void | Promise<void>) {
     const leaving = this.mode === "pause" || this.mode === "results" || this.mode === "play";
-    if (leaving && this.elapsed > 0 && this.renderer.airlift?.recover(this.dozer, action)) return;
+    const scene = this.mode === 'results' ? this.encore?.world : undefined;
+    if (leaving && this.elapsed > 0 &&
+      this.renderer.airlift?.recover(scene?.driver ?? this.dozer, action, scene?.view)) return;
     return action();
   }
 
@@ -2509,14 +2505,10 @@ private authorityHud(): HudState["authority"] {
         this.career.reset();
         (await this.ensureOverworld()).sharedCountyProgress().clearAll();
       },
-      onBeginLevel: () => {
-        if (this.campaign) this.campaign.briefing = false;
-        if (this.mode === "briefing") this.mode = "play";
-      },
       onNextLevel: () => this.depart(() => {
         if (!this.campaign || !this.campaign.complete || this.resultRoute()?.finished || this.campaign.victory) return;
         this.campaign = this.advanceCounty(this.campaign);
-        this.contract = this.campaign.county?.destinationId === 'gn-4250542' ? 'finale' : 'standard';
+        this.contract = mapJob(this.campaign.county?.destinationId);
         this.rules.seed = this.campaign.levelSeed;
         this.reset("same");
         this.syncSessionUrl();

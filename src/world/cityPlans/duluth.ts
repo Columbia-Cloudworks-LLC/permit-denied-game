@@ -62,7 +62,7 @@ export const DULUTH: CityPlan = {
   cores: [{ x: 62, y: 56, r: 30 }],
   commandPost: [42, 42],
   fillCount: 22, shortBlocks: true, block: { w: 25, d: 22 },
-  timeLimit: 195, dollarTarget: 4500,
+  timeLimit: 85, dollarTarget: 4500,
   fitTerrain(town) {
     town.pavedWalks = true;
     gradeTown(town, (x, y) => lakeAvenue(x, y) + smooth((56-y)/38) *

@@ -72,7 +72,7 @@ export const BISBEE: CityPlan = {
     { x: 0, y: 0, w: 170, d: 140, limit: 35, types: ['cottage','porch-house','walkup','ranch','colonial'] },
   ],
   shortBlocks: 'narrow', tightLots: true, fillCount: 40, block: { w: 32, d: 31 },
-  timeLimit: 210, dollarTarget: 4800,
+  timeLimit: 100, dollarTarget: 4800,
   fitTerrain(town) {
     town.pavedWalks = true;
     town.spawnX = 140;

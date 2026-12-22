@@ -20,7 +20,7 @@ function campaign(overrides: Partial<CampaignHud> = {}): CampaignHud {
   return {
     levelIndex: 2, levelName: 'Borough', landmarkName: 'Grain Elevator', dollarTarget: 12000,
     levelEarned: 4500.7, campaignEarned: 20000, landmarkProgress: 0.42, landmarkReady: false,
-    dollarsReady: false, briefing: 'Clear the elevator.\nMind the rail spur.', victory: false, complete: false,
+    dollarsReady: false, victory: false, complete: false,
     levelId: 'city-borough', buildingCount: 40, timeLimit: 420,
     ...overrides,
   };
@@ -182,14 +182,9 @@ describe('overlays', () => {
     expect(onTitle).toHaveBeenCalledOnce();
   });
 
-  it('steps a campaign forward from the briefing and results cards', () => {
-    const onBeginLevel = vi.fn(), onNextLevel = vi.fn(), onRetryLevel = vi.fn();
-    Object.assign(hud, { onBeginLevel, onNextLevel, onRetryLevel });
-    hud.render(state({ overlay: 'briefing', campaign: campaign() }));
-    expect(root.querySelector('.campaign-briefing')!.innerHTML).toBe('Clear the elevator.<br>Mind the rail spur.');
-    click('#hud-panel [data-act="begin"]');
-    expect(onBeginLevel).toHaveBeenCalledOnce();
-
+  it('steps a campaign forward from the results card', () => {
+    const onNextLevel = vi.fn(), onRetryLevel = vi.fn();
+    Object.assign(hud, { onNextLevel, onRetryLevel });
     hud.render(state({ overlay: 'results', won: true, campaign: campaign({ landmarkReady: true }) }));
     expect(text('#result-heading')).toBe('CITY CONDEMNED');
     expect(text('#hud-panel p')).toBe('Borough · $4,500 / $12,000Grain Elevator DOWN');
@@ -388,4 +383,32 @@ describe('weather instruments follow the county climate', () => {
     hud.render(state({ season: 'summer', climateId: 'sonoran-desert', weather: 'heat' }));
     expect(text('#hud-advisory')).toBe('');
   });
+});
+
+it('confirms a chain of objectives without hiding critical warnings or repeating awards', () => {
+  const permit = { text: 'Flatten the permit office', short: 'Permit office', done: false, reward: '18s dispatch delay' };
+  const bonus = { text: 'Chain hits', short: 'Streak', done: false, seconds: 12 };
+  const cash = { text: 'Drop four', short: 'Four', done: false, cash: 1000 };
+  const checklist = { required: [permit, {text:'Level City Hall', short:'City Hall', done:false}], extras: [bonus,cash] };
+  const run = state({ campaign: campaign({checklist}), heat: 80 });
+  hud.render(run);
+  expect(hidden('#task-notice')).toBe(true);
+  permit.done = cash.done = bonus.done = true;
+  hud.render(run);
+  expect(text('#task-notice')).toContain('Permit office · 18s dispatch delay · +$1,000 escrow · +12s');
+  expect(text('#hud-advisory')).toContain('HIGH HEAT');
+  expect(text('#hud-landmark')).toContain('City Hall');
+  hud.render({...run,elapsed:3.1});
+  expect(hidden('#task-notice')).toBe(true);
+  hud.render({...run,overlay:'results'});
+  expect(text('.list-summary')).toContain('Map incomplete');
+  expect(text('.list-summary')).toContain('1/2 required · 2/2 bonuses');
+});
+
+it.each([false,true])('distinguishes a clear from an optional sweep (perfect %s)', perfect => {
+  const item = {text:'Drop a tower', short:'Tower', done:true};
+  const checklist = { required:[item], extras:[{...item,cash:750,done:perfect}] };
+  hud.render(state({overlay:'results',won:true,campaign:campaign({checklist})}));
+  expect(text('.list-summary strong')).toBe(perfect ? 'Perfect clear' : 'Map cleared');
+  expect(text('.list-summary').includes('+$750 escrow')).toBe(perfect);
 });

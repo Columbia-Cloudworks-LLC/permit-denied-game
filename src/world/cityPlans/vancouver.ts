@@ -93,7 +93,7 @@ export const VANCOUVER:CityPlan={
     {x:95,y:123,w:63,d:36,limit:18,types:['rowhouse-unit','rivertown','corner-shop']},
   ],
   shortBlocks:'narrow',tightLots:true,fillCount:24,
-  block:{w:27,d:23},timeLimit:240,dollarTarget:5600,
+  block:{w:27,d:23},timeLimit: 95,dollarTarget:5600,
   fitTerrain(town) {
     town.pavedWalks=true;
     gradeTown(town,profile,profile,false,undefined,true);

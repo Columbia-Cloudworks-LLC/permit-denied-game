@@ -95,6 +95,6 @@ export const OMAHA: CityPlan = {
   ],
   fillCount: 46,
   dollarTarget: 16000,
-  timeLimit: 360,
+  timeLimit: 230,
   block: { w: 28, d: 30 },
 };

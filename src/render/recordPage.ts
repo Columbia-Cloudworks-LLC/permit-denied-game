@@ -9,7 +9,7 @@ const edition: Record<string, string> = {
   'gn-4915703': 'County Fair',
   'gn-4233813': 'Dead Mall',
   'gn-4887398': 'Chicago Domino Effect',
-  'gn-4250542': 'Department of Redundancy Department',
+  'gn-4250542': 'Illinois state offices',
 };
 
 export function recordTab(id: string) {

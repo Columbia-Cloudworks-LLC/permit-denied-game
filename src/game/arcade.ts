@@ -4,9 +4,9 @@ import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
 
 export const JOB_NAMES = {
-  standard: 'Standard Contract', wrecking: 'Wrecking Run', chain: 'Chain Reaction',
+  standard: 'My list', wrecking: 'Wrecking Run', chain: 'Chain Reaction',
   sweep: 'Clean Sweep', overtime: 'Overtime', big: 'The Big One',
-  finale: 'Department of Redundancy Department',
+  finale: 'Illinois state offices',
 };
 export type JobKind = keyof typeof JOB_NAMES;
 
@@ -26,6 +26,20 @@ const FEATURED: Partial<Record<string, JobKind>> = {
   'gn-4235980': 'big', 'gn-4243951': 'big', 'gn-4915703': 'sweep', 'gn-4233813': 'sweep',
   [CHICAGO]: 'chain', [SPRINGFIELD]: 'finale',
 };
+
+// Chicago runs its three landmarks and tracks collateral damage concurrently.
+export function mapJob(id?: string): JobKind {
+  return id && id !== CHICAGO ? FEATURED[id] ?? 'standard' : 'standard';
+}
+
+export function mapClock(job: JobKind, seconds: number) {
+  if (job === 'overtime') return 65;
+  if (job === 'finale') return 115;
+  // The fair and mall also require the district landmark after the four stops.
+  if (job === 'sweep') return 220;
+  if (job === 'big') return 110;
+  return seconds;
+}
 
 function distance(b: Building, x: number, y: number) {
   return Math.hypot(b.x + b.w * b.cellSize / 2 - x, b.y + b.d * b.cellSize / 2 - y);
@@ -106,7 +120,7 @@ export class ArcadeRun implements DamageObserver {
   structures = 0;
   lastEvent = '';
 
-  constructor(town: Town, requested: JobKind = 'standard', destinationId?: string, seconds = 7) {
+  constructor(town: Town, requested: JobKind = 'standard', readonly destinationId?: string, seconds = 7) {
     this.window = Number.isFinite(seconds) ? Math.max(1, Math.min(30, seconds)) : 7;
     this.chicago = destinationId === CHICAGO;
     damageObservers.set(town, this);
@@ -137,7 +151,7 @@ export class ArcadeRun implements DamageObserver {
     const largest = properties.reduce<Building | undefined>((a, b) => !a || b.cells.length > a.cells.length ? b : a, undefined);
     if (local === 'big' && listed.length) offer('big', [listed[0]]);
     else if (largest && largest.cells.length >= 40) offer('big', [largest]);
-    // The briefing is built against the unmodified estate. Refit when the player accepts.
+    // Recorded runs can reference the original estate before the office refit.
     if (destinationId === SPRINGFIELD) {
       const offices = exhibit?.kind === 'office' ? listed : properties.filter(b => /^estate-[0-3]$/.test(b.lotId ?? ''));
       if (offices.length === 4) offer('finale', offices);
@@ -168,7 +182,7 @@ export class ArcadeRun implements DamageObserver {
   get fill() { return this.span ? this.timer / this.span : 0; }
   get chains() { return this.recipients.size; }
   get title() { return this.chicago && this.job === 'chain' ? 'Chicago Domino Effect' : JOB_NAMES[this.job]; }
-  timeLimit(seconds: number) { return this.job === 'overtime' ? 65 : this.job === 'finale' ? 360 : seconds; }
+  timeLimit(seconds: number) { return mapClock(this.job, seconds); }
 
   get target() {
     if (this.job === 'chain' && !this.chains) {
@@ -191,6 +205,8 @@ export class ArcadeRun implements DamageObserver {
     }
   }
 
+  isDown(building: Building) { return !!this.claims.get(building)?.down; }
+
   private get cleared() {
     let n = 0;
     for (const b of this.targets) if (this.claims.get(b)?.down) n++;
@@ -202,7 +218,7 @@ export class ArcadeRun implements DamageObserver {
     return Math.min(1, (this.claims.get(this.targets[0])?.share ?? 0) / CLEAR);
   }
 
-  private get supports() {
+  get supports() {
     const b = this.targets[0];
     // A retired base has already lost all of its supports.
     return b.retired ? 3 : Math.min(3, Math.round((this.claims.get(b)?.share ?? 0) * b.cells.length));
@@ -247,7 +263,7 @@ export class ArcadeRun implements DamageObserver {
   }
 
   neighbour(source: Building) {
-    if (this.job !== 'chain') return undefined;
+    if (this.job !== 'chain' && !(this.chicago && this.job === 'standard')) return undefined;
     return this.links.get(source)?.find(b => !b.retired && !b.fullyDown && !this.claims.get(b)?.down &&
       b.cells.some(c => !c.floor && (c.state === 'intact' || c.state === 'cracked')));
   }

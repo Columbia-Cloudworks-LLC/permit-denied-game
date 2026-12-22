@@ -2,7 +2,7 @@
 
 Time Challenge is a seven-level demolition campaign on the same town generator. The overworld wraps those seven levels as the seven counties of each state, province, and territory. Each county is a seeded variant of its level, not a new map. Sandbox, the Asset Test Yard, captures, and development scenarios stay on their own paths.
 
-Play: **Play → atlas (season keys) → state or province → Go → sheet (mode switch) → place → Start engine**. The county clock starts after **Begin Level**.
+Play: **Play → atlas (season keys) → state or province → Go → sheet (mode switch) → place → Start engine**. The county clock starts when the dozer lands or you skip the arrival.
 
 ## Overworld and counties
 
@@ -90,18 +90,17 @@ These packages live in `src/world/landmarkData/`, outside the eager `src/world/d
 
 ## How a level works
 
-**Chicago · It’s Still Sears.** In the Standard Illinois Chicago challenge, demolish Hancock, Merchandise Mart and Willis Tower in any order before the 350-second clock expires. Each site independently requires 90% removal and settled debris as described below. Gold signs show distance and progress. The first two clears request dispatch waves and the second adds a roadblock while headquarters is online. Earning $15,000 adds $1,500 to salvage on a win. Specialty contracts and Sandbox retain their own rules.
+Each destination has one checklist. Pause to see every required task, bonus and reward. The HUD points to the next task. Work done early counts toward later items.
 
-Other Standard levels have two objectives. Both must be done while the county clock still has time:
+On ordinary maps, flatten the local permit office where one is available, demolish the landmark and meet the salvage quota. A building counts once 90% of its original structural members are down and the debris settles. Bonus cash does not pay the quota. Finishing the permit office pushes the next dispatch back 18 seconds.
 
-1. **Demolish the landmark.** Tear out 90% of the landmark’s original structural members and let roofs, floors, and falling cells settle. The HUD shows the landmark name and a percent; **DOWN** means the structure is finished.
-2. **Earn the level dollar target.** Cash from this level only. Landmark payout alone is never enough; you have to work the surrounding lots.
+Chicago requires the permit office, Hancock, Merchandise Mart and Willis Tower in 350 seconds. Salvage is optional there. Featured maps have their own tasks and clocks. The fair and mall include the district landmark after the four stops.
 
-Either order is fine. Completing one does not end the level.
+A streak of six hits in the first three districts or ten in the others adds 12 seconds once. Other bonuses pay cash. Only required tasks gate a clear.
 
 The run ends if the clock hits zero (**COUNTY CLOCK**), the engine overheats (**ENGINE COOKED**), or track stress maxes out (**TRACK THROWN**). After the clock expires, finishing the objectives later does not count as a win.
 
-A gold pin marks the landmark. If it is off-screen, a gold arrow on the rim points toward it.
+A gold pin marks the current checklist building. Off-screen, its arrow gives the bearing to the building at street level. Choose your own route around obstructions. The red HQ marker yields to the gold one when they overlap. Both sit above the weather veil. In Chicago the radio stays active, and each landmark gets its pin when it becomes the next task.
 
 ### Authority response
 
@@ -134,13 +133,7 @@ The atlas reads each region's clears as a front (`frontState`): **Untouched** (n
 
 ## HUD
 
-The top bar keeps cash wheels and the county clock. During a campaign it also shows:
-
-- Level index and name (`1/7 County`)
-- Dollars earned this level versus the level target (`DONE` when the dollar objective is met)
-- Landmark name, demolition percent, and **DOWN** when the landmark is settled
-
-On a phone the compact readouts show the same level/cash/landmark line. Pause still opens equipment, permit resubmission, and Debug.
+The HUD tracks the county clock and current task. Pause for the full checklist, including completed items, progress and rewards.
 
 ## Retry and advance
 
@@ -158,15 +151,33 @@ Density rises from County through City Downtown by tightening lots and setbacks,
 
 | # | Level | Landmark | Target | Clock | Buildings | Roads |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| 1 | County | County Sheriff's Office | $4,200 | 3:00 | 12 | County road |
-| 2 | Village | Village Hall | $3,600 | 3:00 | 16 | Loop |
-| 3 | Township | Township Hall | $4,500 | 3:15 | 22 | Crossroads |
-| 4 | Suburb | District Police Station | $4,800 | 3:30 | 28 | Frontage |
-| 5 | City Borough | Police Headquarters | $12,500 | 3:45 | 32 | T-junction |
-| 6 | City Downtown | City Hall | $9,500 | 4:00 | 36 | Crossroads |
-| 7 | Governor's Mansion | Governor's Mansion | $5,600 | 4:00 | 14 | Estate loop |
+| 1 | County | County Sheriff's Office | $4,200 | 2:20 | 12 | County road |
+| 2 | Village | Village Hall | $3,600 | 1:30 | 16 | Loop |
+| 3 | Township | Township Hall | $4,500 | 2:00 | 22 | Crossroads |
+| 4 | Suburb | District Police Station | $4,800 | 2:15 | 28 | Frontage |
+| 5 | City Borough | Police Headquarters | $12,500 | 2:10 | 32 | T-junction |
+| 6 | City Downtown | City Hall | $9,500 | 2:35 | 36 | Crossroads |
+| 7 | Governor's Mansion | Governor's Mansion | $5,600 | 1:45 | 14 | Estate loop |
 
 Settings live in `src/game/campaign.ts`. Sandbox and Time Challenge both play these seven levels through the same generator. A shared level and seed produce the same town. Sandbox leaves the clock, heat, and track failures off. Older `district=d10` / `d30` / `d100` links open County, Suburb, and City Downtown.
+
+### Stock playtests
+
+Run `node scripts/stock-trials.mjs --workers=4 > stock.jsonl` from the repository root. Each row records a summer, clear-weather Time Challenge at stock settings. Use `--ids=gn-4887398` for Chicago or pass several IDs separated by commas. The default driver follows the checklist. Use `--policy=careful` for finer pathfinding and less blade use, `--policy=gentle` for smoother steering, or `--policy=landmark` to try the landmark first.
+
+The headless driver issues throttle, steering and blade inputs at 10 Hz while the simulation runs at 60 Hz. It knows the map geometry. These runs check feasibility and timing. They cannot measure how easily a new player finds a target or handles the controls.
+
+In the 1,000-map balance pass, 980 initial runs cleared. After route and objective revisions, 985 maps had a direct clear, 14 used careful driving and Beatty used gentle steering. We reran maps with changed targets and checked the finish times against the final clocks. Every recorded clear fits inside the base clock even without the streak award.
+
+#### Severe weather
+
+Run `node scripts/stock-trials.mjs --weather=worst --workers=4 > weather.jsonl`. Each destination gets its strongest legal storm by grip loss and track stress. Winter wins equal ties to exercise snow and frozen crossings. Extreme heat and dust get separate runs wherever the climate allows them. Use `--weather=storm`, `--weather=heat` or `--weather=dust` to repeat a single category. The default remains clear summer weather.
+
+The weather pass covered 1,000 storms, 424 extreme heat events and 246 dust events. Of those, 1,645 cleared on the first approach. Retrying failures and close finishes with different controls produced a clear for every case with at least ten seconds of base time remaining. The tightest was El Dorado in extreme heat at 109.58 seconds on a 120-second clock. No weather-specific extension was needed. The driver sees geometry even in low visibility, so use live player sessions to judge sightlines and navigation.
+
+#### Visibility checks
+
+After building the game, run `node scripts/capture-visibility.mjs` for the desktop views or `VIS_TOUCH=1 node scripts/capture-visibility.mjs artifacts/touch dust,flood` for both phone orientations. These checks look for the gold marker in the final browser screenshot, including the HUD. The driving probes in Beatty and Chicago read the bearing from rendered pixels and send steering and blade inputs. They sample the approach to the first objective. The full stock runs above measure mechanical feasibility separately.
 
 ### Landmark roster
 
@@ -295,4 +306,4 @@ The profile is stored per browser under `permit_denied_profile_v1`; a corrupt or
 
 ## Direct links
 
-Time Challenge still starts from the Play menu. Diagnostic links (`?sandbox=1`, `?yard=1`, `?job=brick`) do not enter the campaign. `?mode=challenge` skips the title and opens County’s briefing on the current seed. `?mode=challenge&level=city-downtown&nhood=1` jumps to that level for map inspection.
+Time Challenge still starts from the Play menu. Diagnostic links (`?sandbox=1`, `?yard=1`, `?job=brick`) do not enter the campaign. `?mode=challenge` skips the title and starts County on the current seed. `?mode=challenge&level=city-downtown&nhood=1` jumps to that level for map inspection.

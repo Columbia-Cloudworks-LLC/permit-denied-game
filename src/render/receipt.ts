@@ -72,7 +72,7 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
   if (!stored) line('Records kept for this session only');
   if (trophy || record || discovery) sound(trophy || discovery ? 'delivery' : 'record');
   const details = panel.querySelector('p')!;
-  if (!won && (chicago || arcade.job === 'standard')) summary.append(details.cloneNode(true));
+  if (details.classList.contains('list-summary') || (!won && (chicago || arcade.job === 'standard'))) summary.append(details.cloneNode(true));
   details.replaceWith(summary);
   if (discovery && headlines[discovery]) panel.append(clipping(site, headlines[discovery]));
   panel.scrollTop = 0;

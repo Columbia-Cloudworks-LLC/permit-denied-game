@@ -14,7 +14,7 @@ export interface DamageObserver {
 export const damageObservers = new WeakMap<Town, DamageObserver>();
 
 /** Halfway through a tower drop, a single slab hits the nearest exposed frontage.
- * Only the chain contract adds slab strikes. Normal sites keep their original physics.
+ * Slab strikes apply to the Chicago checklist and legacy chain contracts.
  * Limit the bite to a three-wide bay, never an entire neighbouring tower. */
 export function strikeNeighbour(observer: DamageObserver, source: Building, particles: ParticlePool, events: WorldEvent[]): number {
   const other = observer.neighbour(source);

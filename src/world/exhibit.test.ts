@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest';
 import { ParticlePool } from '../fx/particles';
-import { ArcadeRun, type JobKind } from '../game/arcade';
+import { MapObjectives } from '../game/objectives';
+import { ArcadeRun, mapJob, type JobKind } from '../game/arcade';
 import { careerLoadout, emptyProfile } from '../game/career';
 import { SIM_DT } from '../game/constants';
 import { applyCellDamage } from '../structure/building';
@@ -47,6 +48,12 @@ it.each(visits)('keeps %s intact in Standard and puts %s within a powered pass',
   expect(e.targets).toHaveLength(count);
   const run = new ArcadeRun(town, job, id);
   expect(run.targets).toEqual(e.targets);
+  expect(mapJob(id)).toBe(job);
+  const list = new MapObjectives(town, run, county.level);
+  expect(list.required.length).toBeGreaterThan(1);
+  for (const target of e.targets) expect(list.required.some(row => row.target === target)).toBe(true);
+  if (job === 'sweep') expect(list.required.some(row => row.target?.campaignLandmark)).toBe(true);
+  if (kind === 'office') expect(list.required.every(row => row.text.includes('Illinois Department'))).toBe(true);
   const profile = emptyProfile();
   profile.coreUpgrades = { ...profile.coreUpgrades, drivetrain: 10, ballast: 10, hydraulics: 10, salvage: 10 };
   const load = careerLoadout(profile);

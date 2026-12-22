@@ -106,7 +106,7 @@ const HANALEI: CityPlan = {
   cores: [{ x: 70, y: 48, r: 40 }],
   fillCount: 11,
   dollarTarget: 4200,
-  timeLimit: 200,
+  timeLimit: 95,
   block: { w: 56, d: 50 },
 };
 
@@ -182,7 +182,7 @@ const KALAPANA: CityPlan = {
   cores: [{ x: 80, y: 50, r: 36 }],
   fillCount: 15,
   dollarTarget: 3800,
-  timeLimit: 190,
+  timeLimit: 85,
   block: { w: 46, d: 42 },
 };
 
@@ -264,7 +264,7 @@ const KAHULUI: CityPlan = {
   ],
   fillCount: 28,
   dollarTarget: 5200,
-  timeLimit: 210,
+  timeLimit: 115,
   block: { w: 42, d: 38 },
 };
 
@@ -339,7 +339,7 @@ const KAILUA: CityPlan = {
   cores: [{ x: 92, y: 80, r: 44 }],
   fillCount: 39,
   dollarTarget: 5200,
-  timeLimit: 220,
+  timeLimit: 135,
   block: { w: 36, d: 30 },
 };
 
@@ -423,7 +423,7 @@ const WAIKIKI: CityPlan = {
   ],
   fillCount: 40,
   dollarTarget: 12500,
-  timeLimit: 240,
+  timeLimit: 190,
   block: { w: 36, d: 26 },
 };
 
@@ -511,7 +511,7 @@ const HONOLULU: CityPlan = {
   shortBlocks: true,
   fillCount: 54,
   dollarTarget: 15000,
-  timeLimit: 340,
+  timeLimit: 155,
   block: { w: 34, d: 28 },
 };
 
@@ -577,7 +577,7 @@ const CAPITOL_DISTRICT: CityPlan = {
   cores: [{ x: 83, y: 70, r: 44 }],
   fillCount: 8,
   dollarTarget: 6000,
-  timeLimit: 260,
+  timeLimit: 165,
   block: { w: 52, d: 48 },
 };
 

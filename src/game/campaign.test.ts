@@ -69,7 +69,7 @@ describe('campaign run flow', () => {
   it('starts at County and restores retry entry state', () => {
     const run = startCampaign(19);
     expect(run.levelIndex).toBe(0);
-    expect(run.briefing).toBe(true);
+    expect(run.briefing).toBe(false);
     creditCampaignEarnings(run, 500);
     expect(spendCampaignCash(run, 80)).toBe(true);
     expect(run.levelEarned).toBe(500);
@@ -89,7 +89,7 @@ describe('campaign run flow', () => {
     expect(next.levelSeed).toBe(99);
     expect(next.levelEarned).toBe(0);
     expect(next.campaignEarned).toBe(500);
-    expect(next.briefing).toBe(true);
+    expect(next.briefing).toBe(false);
   });
 
   it('maps outcomes to copy and campaign victory on the mansion', () => {

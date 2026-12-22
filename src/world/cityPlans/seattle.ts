@@ -132,7 +132,7 @@ export const SEATTLE: CityPlan = {
     roofScreens(town, 'sound');
     for (const b of town.buildings) b.placeWall = soundWall;
   },
-  dollarTarget: 16000,
-  timeLimit: 360,
+  dollarTarget: 9000,
+  timeLimit: 140,
   block: { w: 26, d: 30 },
 };

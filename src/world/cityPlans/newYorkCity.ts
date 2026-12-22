@@ -120,6 +120,6 @@ export const NEW_YORK_CITY: CityPlan = {
     for (const x of [38.8, 48.2]) for (const y of [203, 206, 209]) sidewalkProp(town, 'mature-tree', x, y);
   },
   dollarTarget: 16000,
-  timeLimit: 360,
+  timeLimit: 145,
   block: { w: 32, d: 30 },
 };

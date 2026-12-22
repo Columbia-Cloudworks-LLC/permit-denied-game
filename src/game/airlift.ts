@@ -77,9 +77,11 @@ export class Airlift {
     const hit = findRooftop(town, dz);
     if (hit) new RoofStrike(hit).advance(town, dz, new ParticlePool(), 1);
   }
-  recover(dz: Dozer, next: () => void) {
+  recover(dz: Dozer, next: () => void, departure = this.town) {
     if (this.phase === 'return') return true;
     if (this.phase !== 'landed') return false;
+    // Keep the result scene for both the rooftop sweep and the final render.
+    this.town = departure;
     this.dz = dz;
     this.phase = 'return';
     this.time = 0;

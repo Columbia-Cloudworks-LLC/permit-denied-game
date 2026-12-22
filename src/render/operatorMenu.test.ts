@@ -419,6 +419,14 @@ it('renders the fetched road atlas when it is available', async () => {
   expect(menu.root.querySelectorAll('.overworld-map [data-region-id]')).toHaveLength(63);
 });
 
+it('requires confirmation to restart a checklist map', () => {
+  menu.show('pause', { ...running, checklist: { required: [], extras: [] } });
+  button('[data-menu-action=restart]').click();
+  expect(actions.restart).not.toHaveBeenCalled();
+  button('[data-menu-action=leave]').click();
+  expect(actions.restart).toHaveBeenCalledOnce();
+});
+
 it('confirms each mission exit and offers only mission controls', () => {
   menu.show('pause', running);
   expect(Array.from(menu.root.querySelectorAll('.mission-exits button'), b => b.textContent)).toEqual([
@@ -903,7 +911,7 @@ it('keeps three Illinois stops distinct across marker picks, mode changes, dispa
   expect(menu.root.querySelector('#deploy-replace-note')).not.toBeNull();
 });
 
-it('closes the destination card in place and makes contract selection optional', async () => {
+it('closes the destination card in place without a contract selector', async () => {
   menu.show('title');
   await openMap();
   openRegion('US-IL');
@@ -912,6 +920,7 @@ it('closes the destination card in place and makes contract selection optional',
   expect(menu.root.querySelector('.trip-controls')).toBeNull();
   expect(menu.root.querySelector('.atlas-sheet')).not.toBeNull();
   tap(county(2));
-  button('[data-menu-action=special-contract]').click();
-  expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({chooseContract:true, countyIndex:2}));
+  expect(menu.root.querySelector('[data-menu-action=special-contract]')).toBeNull();
+  go().click();
+  expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({countyIndex:2}));
 });

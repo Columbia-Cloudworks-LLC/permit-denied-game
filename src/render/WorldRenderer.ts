@@ -1,3 +1,4 @@
+import { markerPlacement } from './markerPlacement';
 import { mosqueHeadroom } from "./mosqueRegistry";
 import { RoofJobs } from './roofJobs';
 import { OverviewMesh } from './overviewMesh';
@@ -270,9 +271,9 @@ export class WorldRenderer {
   private readonly flashVeil = new Graphics();
   private flashKey = "";
   private readonly landmarkPin = new Graphics();
-  private readonly landmarkArrow = new Graphics();
+  markerTop = 0;
   private readonly hqPin = new Graphics();
-  private readonly hqArrow = new Graphics();
+  touchMarkers = false;
   private readonly fades = new VisibilityFades();
   private readonly debugOverlay = new Graphics();
   get showNhood(): boolean { return this.debug.overview; }
@@ -316,8 +317,8 @@ export class WorldRenderer {
     this.root.once('destroyed', () => this.releaseOverviewMesh());
     this.nhood.addChild(this.nhoodGfx);
     this.root.addChild(this.terrainLayer, this.ambient.water, this.ground, this.groundDetails.root, this.sites, this.marks.root, this.pileHints.root, this.padSurfaces, this.shadows.root, this.groundOverlays, this.tape, this.drawing.root, this.world, this.nhood, this.debugOverlay);
-    this.root.addChild(this.actionLayer, this.cashPopups.root, this.bowlingStrikes.root, this.landmarkPin, this.hqPin);
-    this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.landmarkArrow, this.hqArrow);
+    this.root.addChild(this.actionLayer, this.cashPopups.root, this.bowlingStrikes.root);
+    this.hudOverlay.addChild(this.hazeVeil, this.flashVeil, this.hqPin, this.landmarkPin);
     this.root.sortableChildren = false;
   }
 
@@ -1766,7 +1767,7 @@ export class WorldRenderer {
     const hidden = frame.occluded && !view.overview;
     this.dozerHidden = hidden;
     drawDebugOverlay(this.debugOverlay, town, dozer, view);
-    this.drawLandmarkMarkers(town);
+    this.drawLandmarkMarkers(town, dozer);
     this.fades.end();
     this.stats = {
       total: frame.total,
@@ -1787,40 +1788,41 @@ export class WorldRenderer {
     };
   }
 
-  private drawLandmarkMarkers(town: Town): void {
+  private drawLandmarkMarkers(town: Town, dozer: Dozer): void {
     const alpha = this.airlift?.hudProgress ?? 1;
-    this.landmarkPin.alpha = this.landmarkArrow.alpha = this.hqPin.alpha = this.hqArrow.alpha = alpha;
     const e = town.exhibit;
     const show = e && e.targets[0] === this.landmarkTarget && e.ages[0] < 0;
     const lift = show ? e.kind === 'cow' ? 193 : e.kind === 'fair' ? 231 : 0 : 0;
-    this.drawMarker(this.landmarkPin, this.landmarkArrow, alpha ? this.landmarkTarget : undefined, 0xf0c14b, lift);
-    this.drawMarker(this.hqPin, this.hqArrow, alpha ? this.commandHq : undefined, 0xe0553a);
-  }
-
-  /** A pin over a building while it stands, and an arrow on the screen edge toward it once it is out of view. */
-  private drawMarker(pin: Graphics, arrow: Graphics, target: Building | undefined, color: number, lift = 0): void {
-    pin.clear();
-    arrow.clear();
-    if (this.encore || !target || target.fullyDown) return;
-    const cx = target.x + target.w * target.cellSize * 0.5;
-    const cy = target.y + target.d * target.cellSize * 0.5;
-    const top = target.elev + target.floors * FLOOR_Z + 1.2;
-    const peak = worldToScreen(cx, cy, top);
-    peak.y -= lift;
-    pin.circle(peak.x, peak.y - 10, 7).fill({ color, alpha: 0.95 });
-    pin.circle(peak.x, peak.y - 10, 3).fill(0x1b211f);
-    pin.moveTo(peak.x, peak.y - 3).lineTo(peak.x - 5, peak.y + 6).lineTo(peak.x + 5, peak.y + 6).fill({ color, alpha: 0.95 });
-    const screenX = peak.x * this.zoom - this.camX + this.viewW / 2;
-    const screenY = peak.y * this.zoom - this.camY + this.viewH / 2;
-    const pad = 36;
-    const onScreen = screenX > pad && screenX < this.viewW - pad && screenY > pad && screenY < this.viewH - pad;
-    if (onScreen) return;
-    const x = Math.max(pad, Math.min(this.viewW - pad, screenX));
-    const y = Math.max(pad, Math.min(this.viewH - 140, screenY));
-    const angle = Math.atan2(screenY - y, screenX - x);
-    arrow.position.set(x, y);
-    arrow.rotation = angle;
-    arrow.moveTo(12, 0).lineTo(-8, -7).lineTo(-8, 7).fill({ color, alpha: 0.92 });
+    const at = worldToScreen(dozer.x, dozer.y, dozer.elev);
+    const draw = (g: Graphics, target: Building | undefined, primary: boolean) => {
+      g.clear();
+      g.alpha = alpha;
+      if (!alpha || this.encore || !target || target.fullyDown) return;
+      const base = worldToScreen(target.x + target.w * target.cellSize / 2,
+        target.y + target.d * target.cellSize / 2, target.elev);
+      const x = base.x * this.zoom + this.root.x, y = base.y * this.zoom + this.root.y;
+      const rise = (target.floors * FLOOR_Z + 1.2) * ISO_Z + (primary ? lift : 0);
+      const mark = markerPlacement(this.viewW, this.viewH, this.markerTop, this.touchMarkers,
+        at.x * this.zoom + this.root.x, at.y * this.zoom + this.root.y, x, y, y - rise * this.zoom);
+      g.position.set(mark.x, mark.y);
+      g.rotation = mark.angle ?? 0;
+      const ink = 0x151c1b, color = primary ? 0xffd052 : 0xf47357;
+      if (mark.angle === null) {
+        const r = primary ? 11 : 8;
+        g.moveTo(-r, 4).lineTo(0, r + 8).lineTo(r, 4).fill(ink);
+        g.circle(0, 0, r + 2).fill(ink);
+        g.moveTo(3 - r, 4).lineTo(0, r + 4).lineTo(r - 3, 4).fill(color);
+        g.circle(0, 0, r - 1).fill(color).circle(0, 0, r * .42).fill(ink);
+      } else {
+        g.circle(0, 0, primary ? 15 : 12).fill(ink);
+        const r = primary ? 10 : 8;
+        g.moveTo(r, 0).lineTo(-r * .7, -r * .8).lineTo(-r * .4, 0).lineTo(-r * .7, r * .8).fill(color);
+      }
+      return mark;
+    };
+    const goal = draw(this.landmarkPin, this.landmarkTarget, true);
+    const hq = draw(this.hqPin, this.commandHq, false);
+    if (goal && hq && Math.hypot(goal.x - hq.x, goal.y - hq.y) < 34) this.hqPin.clear();
   }
 }
 

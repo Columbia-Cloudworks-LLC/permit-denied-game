@@ -112,6 +112,6 @@ export const AUSTIN: CityPlan = {
   ],
   fillCount: 51,
   dollarTarget: 16000,
-  timeLimit: 360,
+  timeLimit: 165,
   block: { w: 26, d: 26 },
 };

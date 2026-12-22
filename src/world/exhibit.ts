@@ -45,10 +45,10 @@ const leases: Record<Kind, Tenant[]> = {
     ['', 'Bureau of Ribbons', 'BLUE RIBBON'],
   ],
   office: [
-    ['estate-3', 'Department of Permit Applications', 'APPLICATIONS'],
-    ['estate-1', 'Office of Application Processing', 'PROCESSING'],
-    ['estate-2', 'Bureau of Pending Decisions', 'PENDING'],
-    ['estate-0', 'Department of Redundancy Department', 'FINAL APPROVAL'],
+    ['estate-3', 'Illinois Department of Transportation', 'IDOT'],
+    ['estate-1', 'Illinois Department of Revenue', 'REVENUE'],
+    ['estate-2', 'Illinois Department of Natural Resources', 'IDNR'],
+    ['estate-0', 'Illinois Department of Commerce and Economic Opportunity', 'DCEO'],
   ],
 };
 

@@ -52,7 +52,7 @@ export function gameSetupRules(
 export type DemoAsset = "ranch" | "rivertown" | "steel-warehouse";
 export type DistrictId = "classic" | "d10" | "d30" | "d100";
 export type SessionTopology = "county" | "crossroads" | "tjunction" | "curve-farm" | "loop" | "frontage";
-export type PlayMode = "title" | "play" | "pause" | "results" | "briefing" | "shop";
+export type PlayMode = "title" | "play" | "pause" | "results" | "shop";
 
 export const DISTRICT_COUNTS: Record<DistrictId, number> = {
   classic: 7,
@@ -113,7 +113,6 @@ export interface SessionRules {
 /** What the county card hands the game: mode, the locked season, and the chosen county and sky. */
 export interface CountyDeployment {
   daylight?: import('../render/lighting').Daylight;
-  chooseContract?: boolean;
   traffic?: Density;
   kind: SessionKind;
   season: SeasonId;

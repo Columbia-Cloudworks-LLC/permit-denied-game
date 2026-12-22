@@ -28,7 +28,7 @@ function scene(inset: number) {
   } as unknown as Application;
   const layout = vi.fn();
   const world = { zoom: 0.67, cashPopups: { clear: vi.fn() }, layout, draw: vi.fn() } as unknown as WorldRenderer;
-  const audio = { noiseBurst: vi.fn(), blip: vi.fn(), impact: vi.fn() } as unknown as AudioBus;
+  const audio = { noiseBurst: vi.fn(), blip: vi.fn(), impact: vi.fn(), clatter: vi.fn() } as unknown as AudioBus;
   const dozer = createDozer(22, 17, 0);
   dozer.elev = 2;
   const flight = new Airlift({ network: {} } as Town, dozer, () => 0);
@@ -100,4 +100,19 @@ it('skips the flight and releases the whole HUD immediately', () => {
   expect(flight.hudProgress).toBe(1);
   expect(hud.querySelector('.airlift')).toBeNull();
   expect(audio.impact).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('keeps the celebration ruins and driver through pickup (skip %s)', skip => {
+  const { flight, tick, world, dozer } = scene(122);
+  tick(DROP_SECONDS, true);
+  const ruins = { buildings: [{ fullyDown: true }], rubble: [{}] } as Town;
+  const driver = { ...dozer, x: dozer.x + 3 };
+  const next = vi.fn();
+  expect(flight.recover(driver, next, ruins)).toBe(true);
+  tick(0.12, skip);
+  if (!skip) tick(4);
+  const last = vi.mocked(world.draw).mock.lastCall!;
+  expect(last[0]).toBe(ruins);
+  expect(last[1]).toBe(driver);
+  expect(next).toHaveBeenCalledOnce();
 });
