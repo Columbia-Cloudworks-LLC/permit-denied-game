@@ -181,7 +181,9 @@ export class ArcadeRun implements DamageObserver {
   get tier() { return TIERS[this.rank][2]; }
   get fill() { return this.span ? this.timer / this.span : 0; }
   get chains() { return this.recipients.size; }
-  get title() { return this.chicago && this.job === 'chain' ? 'Chicago Domino Effect' : JOB_NAMES[this.job]; }
+  get title() {
+    if (this.destinationId === 'gn-4671654' && this.job === 'standard') return 'Approved Vendors Only';
+    return this.chicago && this.job === 'chain' ? 'Chicago Domino Effect' : JOB_NAMES[this.job]; }
   timeLimit(seconds: number) { return mapClock(this.job, seconds); }
 
   get target() {
@@ -192,6 +194,8 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get objective() {
+    if (this.destinationId === 'gn-4671654' && this.job === 'standard')
+      return 'Three references required. Drop the Independent, the consultants and both 704 wings.';
     switch (this.job) {
       case 'wrecking': return `Chain ${this.wreckGoal} hits. Knock out wall sections within ${this.window}s of each other.`;
       case 'chain': return 'Drop a marked tower into its neighbour' + (this.chicago ? ' and score 4,000 points.' : '.');

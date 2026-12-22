@@ -282,3 +282,59 @@ export const civic: Wall = (...args) => {
     if (detail) panel(a, end - a, 0.7, 0.78, south ? 0x556579 : 0x8db6bf);
   }
 };
+
+// Draw with the surviving cell spans so glass, balcony edges and the cage
+// disappear with their supporting sections during a progressive collapse.
+export const austinWall: Wall = (...args) => {
+  const [, b, s, , detail] = args;
+  const { a, end, panel, paint, ledge, south } = face(args);
+  const id = b.archetypeId, f = s.floor, w = end - a;
+  if (id === 'atx-independent' && f >= 54) {
+    panel(a,w,0,1,0x364956);
+    for (let i=a;i<end;i++) {
+      panel(i,.11,0,1,0xcdd4d6);
+      if (detail) paint(0x91a5b4,[[i,0],[i+.09,0],[i+1,1],[i+.91,1]]);
+    }
+    panel(a,w,.87,1,0xd9e0e3);
+    return;
+  }
+  if (id === 'atx-spoke' || id === 'atx-yard') {
+    for(let u=a;u<end;u+=.25) panel(u,.035,0,1,id==='atx-spoke'?0x8b2418:0x786c5b);
+    ledge(a,w,.92,.42,0xead0a0);
+    return;
+  }
+  if (id === 'atx-chilis') {
+    ledge(a,w,.85,.34,0x9e2923);
+    panel(a,w,.68,.79,0x317151);
+    if (f && south && a<=3 && end>=5) {
+      paint(0xc92321,[[3,.24],[3.53,.29],[4.15,.67],[4.64,.59],[4.41,.27],[3.69,.12]]);
+      paint(0x22632c,[[4.17,.66],[4.5,.74],[4.92,.58],[4.66,.49]]);
+    }
+    return;
+  }
+  if (id === 'atx-stadium') {
+    panel(a,w,.69,1,f%2 ? 0xb45319 : 0xffe3b6);
+    for(let u=a;u<end;u++) panel(u,.17,0,1,0xf3d9af);
+    return;
+  }
+  if (id?.startsWith('atx-704')) {
+    if(f) for(let i=a;i<end;i++) {
+      if ((i+f)%4===0) panel(i,1,0,1,0xb77651);
+      else { ledge(i,1,.08,.38,0xddd1b9); panel(i,1,.38,.43,0x333c3f,.36); }
+    }
+    return;
+  }
+  if (f===0) return;
+  const jenga = id==='atx-independent', sail=id==='atx-sail';
+  const copper=id==='atx-city-hall' || id==='atx-paramount';
+  const glass = south ? (sail ? 0x22607b : 0x476477) : (sail ? 0x69afc4 : 0x86a6b4);
+  panel(a,w,0,1,copper ? 0xb47950 : glass);
+  if (detail) for(let i=a;i<end;i++) {
+    panel(i,.06,0,1,copper ? 0xf1c79c : 0xb1ccd2);
+    if ((i+f*3)%13===0) panel(i+.13,.7,.21,.82,0xe7d39f);
+  }
+  if (jenga || (id==='atx-waterline' && [6,24,25,41,42].includes(f)) || id==='atx-library')
+    ledge(a,w,.97,jenga?.31:.41,0xe2dbcb);
+  else panel(a,w,.91,1,sail ? 0x94c3cd : 0x273f49);
+  if (id==='atx-consultants' && f===3) panel(a,w,.09,.47,0x19bbaf);
+};

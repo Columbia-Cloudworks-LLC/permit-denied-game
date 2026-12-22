@@ -14,7 +14,7 @@ import { displacedRoofVerts } from '../structure/roof';
 import { roofCommandDepth } from './interiorDraw';
 
 // A small world-space lettering alphabet keeps signs crisp at the game's pixel scale.
-const LETTERS: Record<string, string> = {
+export const LETTERS: Record<string, string> = {
   A:'010101111101101', B:'110101110101110', C:'011100100100011', D:'110101101101110',
   E:'111100110100111', F:'111100110100100', G:'011100101101011', H:'101101111101101',
   I:'111010010010111', J:'001001001101010', K:'101101110101101', L:'100100100100111',

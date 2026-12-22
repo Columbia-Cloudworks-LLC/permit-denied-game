@@ -1,6 +1,7 @@
+import type { AustinMission } from './austinMission';
 import { MapObjectives } from './objectives';
-import { ChicagoMission, chicagoSalvage } from './chicagoMission';
-import { ChicagoSigns } from '../render/chicagoSigns';
+import type { ChicagoMission } from './chicagoMission';
+import type { ChicagoSigns } from '../render/chicagoSigns';
 import { mosqueHeadroom } from "../render/mosqueRegistry";
 import { churchHeadroom } from "../churches/registry";
 import type { Survival } from '../sim/survival';
@@ -267,6 +268,7 @@ class Game {
   private droppedSimSec = 0;
   private detachInput: (() => void) | null = null;
   private objectives?: MapObjectives;
+  private austin?: AustinMission;
   private chicago?: ChicagoMission;
   private chicagoSigns?: ChicagoSigns;
   private fieldNotice = "";
@@ -858,11 +860,16 @@ class Game {
     this.job = this.rules.job && ranch ? new DemolitionJob(ranch) : undefined;
     this.renderer.jobTarget = this.job?.target;
     this.chicagoSigns?.remove();
-    this.chicago = campaign && this.rules.kind === 'challenge' && this.contract === 'standard' &&
-      this.placement?.cityPlan?.id === 'chicago' ? new ChicagoMission(this.town.buildings) : undefined;
-    this.chicagoSigns = this.chicago ? new ChicagoSigns(this.hud.root, this.chicago) : undefined;
+    // Both city campaigns and their shared radio load with the county map.
+    const cities = this.overworld;
+    const city = campaign && this.rules.kind === 'challenge' && this.contract === 'standard'
+      ? this.placement?.cityPlan?.id : undefined;
+    this.chicago = cities && city === 'chicago' ? new cities.ChicagoMission(this.town.buildings) : undefined;
+    this.austin = cities && city === 'austin' ? new cities.AustinMission(this.town) : undefined;
+    const radio = this.austin ?? this.chicago;
+    this.chicagoSigns = cities && radio ? new cities.ChicagoSigns(this.hud.root, radio) : undefined;
     this.objectives = campaign && this.arcade
-      ? new MapObjectives(this.town, this.arcade, this.levelOf(campaign), this.placement?.cityPlan?.id, this.chicago)
+      ? new MapObjectives(this.town, this.arcade, this.levelOf(campaign), this.placement?.cityPlan?.id, this.chicago, this.austin)
       : undefined;
     this.renderer.landmarkTarget = this.objectives?.next?.target;
     this.renderer.commandHq = this.town.authority?.hq ?? undefined;
@@ -1552,7 +1559,8 @@ class Game {
     // Excess demolition still advances score and spendable in-run cash.
     const ceiling = this.campaign && this.contract !== 'standard' ? 2 * this.levelOf(this.campaign).dollarTarget : Infinity;
     const gross = (this.campaign?.levelEarned ?? 0) - (this.objectives?.bonusPaid ?? 0);
-    const salvage = this.chicago ? chicagoSalvage(gross + credited) - chicagoSalvage(gross) : credited;
+    const brackets = (this.chicago || this.austin) && this.overworld?.chicagoSalvage;
+    const salvage = brackets ? brackets(gross + credited) - brackets(gross) : credited;
     this.escrow = Math.min(ceiling + (this.objectives?.bonusPaid ?? 0), this.escrow + salvage);
     if (this.campaign) {
       creditCampaignEarnings(this.campaign, credited);
@@ -1697,6 +1705,9 @@ class Game {
 
   private judgeCampaign(campaign: CampaignRun): void {
     const level = this.levelOf(campaign);
+    if (this.austin && !campaign.complete && !campaign.expired) {
+      if (this.austin.step(this.elapsed, this.dozer)) this.audio.radio('dispatch');
+    }
     if (this.chicago) {
       const before = this.chicago.down;
       this.chicago.step(this.elapsed, this.town.authority);

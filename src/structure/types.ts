@@ -241,6 +241,8 @@ export interface Building {
   /** Local trim is drawn only with its surviving roof deck or wall span. */
   placeRoof?: (g: import("pixi.js").Graphics, deck: import("../render/buildingSurfaces").FlatDeck,
     alpha: number, snow: boolean) => void;
+  /** Continue site trim over bespoke shop and apartment facades. */
+  trimStoreys?: boolean;
   placeWall?: (g: import("pixi.js").Graphics, b: Building, span: import("../render/buildingSurfaces").WallSpan,
     alpha: number, detail: boolean) => void;
   gardenTrim?: { number: number; flowers: boolean; timber: boolean; winter: boolean; bloom: number };
@@ -474,6 +476,8 @@ export interface Prop {
   drawSiteProp?: (g: import('pixi.js').Graphics, p: Prop) => void;
   /** A destructible billboard or service mast with site-specific geometry. */
   ridgePanel?: string;
+  expressPrice?: number;
+  austinFixture?: 'gantry' | 'logo' | 'divider';
   worn?: boolean;
   /** Extra household dressing earns no cash, including reused catalog assets. */
   residential?: boolean;

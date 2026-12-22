@@ -48,6 +48,7 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
   const { site, run, record, trophy, discovery, cleared, stored, bonus } = receipt;
   const { arcade, won, sound, eligible } = report;
   if (!arcade) return;
+  const austin = site.id === 'gn-4671654' && arcade.job === 'standard';
   const chicago = site.id === 'gn-4887398' && arcade.job === 'standard';
   const summary = document.createElement('div');
   summary.className = 'county-receipt';
@@ -58,6 +59,10 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
   };
   const region = regionById(site.regionId)!.name;
   line(`${site.name}, ${region} · ${chicago ? 'It’s Still Sears' : arcade.title} · ${cleared}/7`, 'strong');
+  if (austin && won) {
+    line('3 references supplied · Approved vendor status DENIED', 'b');
+    line('All available work went to existing partners. Please reapply next year.');
+  }
   if (receipt.totals) {
     const {structures, payout, seconds} = receipt.totals;
     line(`First clears · ${structures} structures · $${payout.toLocaleString('en-US')} · ${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`, 'b');

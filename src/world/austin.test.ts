@@ -1,3 +1,6 @@
+import { ArcadeRun } from '../game/arcade';
+import { AustinMission } from '../game/austinMission';
+import { MapObjectives } from '../game/objectives';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
 import { BAT, batFromFlush, weaveBat } from '../fx/bats';
@@ -68,14 +71,14 @@ function undermine(b: Building, side: 'south' | 'north'): void {
 describe('Austin', () => {
   const town = austin();
 
-  it('is Texas\'s Downtown county, split by Lady Bird Lake with four streets over it', () => {
+  it('is Texas\'s Downtown county, split by Lady Bird Lake with five streets over it', () => {
     expect(countyAt('US-TX', 6)!.name).toBe('Austin');
     for (let x = 2; x < plan.width; x += 6) {
       const bridged = plan.streets.some(street => street.axis === 'y' && Math.abs(street.at - x) < 4 && street.from < lake.north && street.to > lake.south);
-      if (!bridged) expect(surfaceAt(town.surface, x, (lake.north + lake.south) / 2), `lake at ${x}`).toBe('water');
+      if (!bridged) expect(surfaceAt(town.surface, x, (lake.north + lake.south) / 2 + (x > 175 ? (x - 175) * .25 : x < 46 ? (x - 46) * .24 : 0)), `lake at ${x}`).toBe('water');
     }
     const crossings = plan.streets.filter(street => street.axis === 'y' && street.from < lake.north && street.to > lake.south);
-    expect(crossings.map(street => street.at)).toEqual([20, 46, bridge.at, 150]);
+    expect(crossings.map(street => street.at)).toEqual([15, 46, 72, bridge.at, 176]);
     for (const street of crossings) {
       for (let y = lake.north + 0.5; y < lake.south; y += 1) expect(traversalAt(town.surface, street.at, y), `deck of ${street.at} at ${y}`).toBe('open');
     }
@@ -87,7 +90,7 @@ describe('Austin', () => {
   it('runs Congress Avenue from the bridge to the Capitol, with the university tower beyond it', () => {
     const congress = plan.streets.find(street => street.axis === 'y' && street.at === bridge.at)!;
     expect(congress.roadClass).toBe('commercial');
-    const capitol = town.buildings.find(entry => entry.campaignLandmark)!;
+    const capitol = find(town, 'sunset-granite-capitol');
     expect(capitol.archetypeId).toBe('sunset-granite-capitol');
     const seat = footprint(capitol), tower = footprint(find(town, 'university-main-tower'));
     // The avenue stops at the foot of the grounds, and both buildings stand on its axis.
@@ -152,8 +155,8 @@ describe('Austin', () => {
     }
     expect(boxOnPlanBluff(plan, { x: 90, y: 90, w: 4, d: 4 })).toBe(false);
     // Two of them face each other across the lake on the west side.
-    expect(plan.bluffs!.filter(bluff => bluff.x + bluff.w < 20).map(bluff => bluff.y > lake.south)).toEqual([false, true]);
-    expect(planSurfaceAt({ ...plan, bluffs: undefined })(8, 126)).toBe('grass');
+    expect(plan.bluffs!.filter(bluff => bluff.x + bluff.w < 46).map(bluff => bluff.y > lake.south)).toEqual([false, true]);
+    expect(planSurfaceAt({ ...plan, bluffs: undefined })(34, 178)).toBe('grass');
     expect(planBluffFeatures({ ...plan, bluffs: undefined }, 'limestone')).toEqual([]);
     // No other city has bluffs or a bridge that falls.
     for (const regionId of Object.keys(CITY_PLANS).filter(id => id !== 'US-TX')) {
@@ -220,6 +223,53 @@ describe('Austin', () => {
   });
 });
 
+describe('Austin: Approved Vendors Only', () => {
+  it('tracks both wings in either order, pays on preservation at the finish and never requires the Capitol', () => {
+    const town = austin();
+    expect([town.spawnX,town.spawnY]).toEqual([46,20]);
+    const mission = new AustinMission(town);
+    const arcade = new ArcadeRun(town, 'standard','gn-4671654');
+    const list = new MapObjectives(town,arcade,countyAt('US-TX',6)!.level,'austin',undefined,mission);
+    const step = () => { mission.step(1); return list.step(list.bonusPaid); };
+    const drop = (id:string) => { for(const c of find(town,'atx-'+id).cells) c.state='gone'; };
+    expect(list.required.map(t=>t.short)).toEqual(['Jenga Tower','Consultants','The 704']);
+    expect(list.required[1].text).toContain('$1.1 MILLION for the letter A??');
+    const gates = town.props.filter(p => p.austinFixture === 'gantry');
+    const position = {x:15, y:148};
+    for (const time of [5,10,15]) mission.step(time, position);
+    expect(mission.notices[0]).toContain('late fee');
+    expect(gates.map(p => p.expressPrice)).toEqual([0,1,0]);
+    mission.step(20, position);
+    mission.step(25, position);
+    expect(mission.notices).toHaveLength(0);
+    expect(step().cash).toBe(0);
+    drop('704-north');
+    drop('consultants');
+    step();
+    expect(mission.down).toBe(1);
+    mission.step(26,position);
+    expect(gates.every(p => p.expressPrice === 2)).toBe(true);
+    gates[0].broken = true;
+    mission.step(27,position);
+    expect(gates[1].expressPrice).toBe(3);
+    expect(list.required[2].target?.archetypeId).toBe('atx-704-south');
+    drop('independent');
+    step();
+    expect(list.ready).toBe(false);
+    const signs=town.props.filter(p=>p.austinFixture==='logo' || p.austinFixture==='gantry');
+    expect(signs).toHaveLength(6);
+    for(const sign of signs) sign.broken=true;
+    expect(step().cash).toBe(1800);
+    find(town,'atx-chilis').cells[0].hp--;
+    expect(step().cash).toBe(0);
+    expect(mission.notices[0]).toContain('45th');
+    drop('704-south');
+    expect(step().cash).toBe(3600);
+    expect(list.ready).toBe(true);
+    expect(step().cash).toBe(0);
+  });
+});
+
 describe('Austin: a moonlight tower comes down', () => {
   it('goes dark, topples toward the wall it lost, pays once and flattens what it lands across', () => {
     const town = austin(), dozer = parked(town);
@@ -274,10 +324,10 @@ describe('Austin: the Congress Avenue bridge', () => {
     for (let y = state.spans[1]!.from + 0.5; y < state.spans[2]!.to; y += 1) {
       for (const across of [-state.half + 0.2, 0, state.half - 0.2]) expect(surfaceAt(town.surface, bridge.at + across, y), `deck at ${y}`).toBe('water');
     }
-    // The spans that still stand carry the street as far as the break, and the other three crossings are whole.
+    // The spans that still stand carry the street as far as the break, and the other four crossings are whole.
     expect(traversalAt(town.surface, bridge.at, state.spans[0]!.from + 1.5)).toBe('open');
     expect(traversalAt(town.surface, bridge.at, state.spans[4]!.to - 1.5)).toBe('open');
-    for (const at of [20, 46, 150]) expect(traversalAt(town.surface, at, mid)).toBe('open');
+    for (const at of [15, 46, 72, 176]) expect(traversalAt(town.surface, at, mid)).toBe('open');
     // A second pier pays for its spans but there are no more bats to scare.
     state.piers[3]![1].hp = 0;
     const second = run(town, dozer, ROAD_BRIDGE.fall + 0.3);
@@ -316,13 +366,13 @@ describe('Austin: the Congress Avenue bridge', () => {
 
   it('cuts only the pavement of the fallen stretch out of the road mesh, and stands while nobody touches it', () => {
     const town = austin(), mesh = town.network.mesh, state = town.roadBridges![0]!;
-    const cut = cutRoadMesh(mesh, bridge, state.half + 1.2, 152, 158);
+    const cut = cutRoadMesh(mesh, bridge, state.half + 1.2, 204, 210);
     const corners = (quad: typeof mesh[number]) => quad.poly ?? [];
-    const inGap = (x: number, y: number) => Math.abs(x - bridge.at) < 0.5 && y > 152.05 && y < 157.95;
+    const inGap = (x: number, y: number) => Math.abs(x - bridge.at) < 0.5 && y > 204.05 && y < 209.95;
     expect(cut.some(quad => corners(quad).some(point => inGap(point.x, point.y)))).toBe(false);
     // Pavement is left on both sides of the gap, and streets away from the bridge are untouched.
-    expect(cut.some(quad => quad.poly?.some(point => Math.abs(point.x - bridge.at) < 3 && Math.abs(point.y - 152) < 1e-6))).toBe(true);
-    expect(cut.some(quad => quad.poly?.some(point => Math.abs(point.x - bridge.at) < 3 && Math.abs(point.y - 158) < 1e-6))).toBe(true);
+    expect(cut.some(quad => quad.poly?.some(point => Math.abs(point.x - bridge.at) < 3 && Math.abs(point.y - 204) < 1e-6))).toBe(true);
+    expect(cut.some(quad => quad.poly?.some(point => Math.abs(point.x - bridge.at) < 3 && Math.abs(point.y - 210) < 1e-6))).toBe(true);
     const far = (quad: typeof mesh[number]) => Math.abs(quad.x - bridge.at) > 12;
     expect(cut.filter(far)).toEqual(mesh.filter(far));
     expect(bridgePoint(bridge, 150, 1)).toEqual({ x: bridge.at + 1, y: 150 });

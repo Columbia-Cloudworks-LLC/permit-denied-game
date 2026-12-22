@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "construction": "timber-house",
+  "roof": "gable",
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "atx-spoke",
+  "label": "BROKEN SPOKE",
+  "w": 9,
+  "d": 5,
+  "floors": 1,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 11745319,
+  "traits": {"use": ["landmark"], "form": ["street-front"], "style": ["local"], "scale": ["low-rise"]},
+  "sections": [{"id": "tier-0", "role": "base", "x": 0, "y": 0, "w": 9, "d": 5, "floor": 0, "floors": 1, "layout": "lobby.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}],
+  "facadeDetails": [{"id": "name", "kind": "signboard", "floor": 0, "gx": 2, "gy": 4, "side": "south", "width": 4, "text": "BROKEN SPOKE", "faceColor": 8134681, "textColor": 16772541}]
+}

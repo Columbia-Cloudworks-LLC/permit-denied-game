@@ -1,7 +1,8 @@
+import { austinDress } from './austinDress';
 import { viaduct } from '../viaduct';
 import { drawGroundPoly, drawOrientedGround, drawIsoBox } from '../../../render/drawIso';
 import { courts } from './courts';
-import { civic, deco, masonry } from './facades';
+import { austinWall, civic, deco, masonry } from './facades';
 import { sidewalkProp } from '../sidewalkProp';
 import { gradeTown, smooth } from '../../grading';
 import type { Town } from '../../town';
@@ -25,11 +26,12 @@ function dodge(x: number, y: number) {
 }
 
 function mall(x: number, y: number) {
+  x -= 26; y -= 52;
   const bluff = smooth((x - 15) / 20);
   if (y >= 146) return 2.85 * smooth((y - 168) / 40) * bluff * smooth((158 - x) / 24);
   const shoal = smooth((Math.abs(x - 40) - 4) / 25);
   const creek = smooth((y - 49) / 38);
-  const high = 4.48 * smooth((138 - y) / 78) + 1.28 * smooth((60 - y) / 38);
+  const high = 3.94 * smooth((138 - y) / 78) + 1.08 * smooth((60 - y) / 38);
   const campus = 0.65 * smooth((28 - Math.abs(x - 98)) / 21);
   return (
     (high + campus + 0.34) *
@@ -58,8 +60,9 @@ export function fitOmaha(t: Town) {
 }
 export function fitAustin(t: Town) {
   t.pavedWalks = true;
-  gradeTown(t, (x, y) => mall(x, y) * (1 + 0.09 * Math.cos(y / 8) * Math.sin(x / 12)), mall);
+  gradeTown(t, (x, y) => mall(x, y) * (1 + 0.04 * Math.cos(y / 8) * Math.sin(x / 12)), mall);
   capitol(t);
+  austinDress(t);
 }
 
 function pave(t: Town, x: number, y: number, w: number, d: number) {
@@ -181,47 +184,48 @@ function market(t: Town) {
 }
 
 function capitol(t: Town) {
-  for (const x of [94.6, 101.4]) {
-    for (let y = 66; y < 136; y += 5.2) sidewalkProp(t, 'mature-tree', x, y);
+  for (const x of [120.6, 127.4]) {
+    for (let y = 118; y < 188; y += 5.2) sidewalkProp(t, 'mature-tree', x, y);
   }
-  for (let x = 106; x < 172; x += 6.3) sidewalkProp(t, 'oak', x, 115.7);
-  for (let y = 93; y < 117; y += 5) sidewalkProp(t, 'oak', 37, y);
-  pave(t, 65, 60, 84, 76);
-  pave(t, 45, 87, 103, 26);
-  pave(t, 104, 97, 67, 16);
-  pave(t, 23, 118, 18, 18);
+  for (let x = 132; x < 198; x += 6.3) sidewalkProp(t, 'oak', x, 167.7);
+  for (let y = 145; y < 169; y += 5) sidewalkProp(t, 'oak', 63, y);
+  pave(t, 91, 112, 84, 76);
+  pave(t, 71, 139, 103, 26);
+  pave(t, 130, 149, 67, 16);
+  pave(t, 49, 170, 18, 18);
   courts(
     t,
     [
-      [75, 63, 20, 20],
-      [101, 63, 20, 20],
-      [101, 89, 20, 20],
-      [127, 89, 20, 20],
       [101, 115, 20, 20],
+      [127, 115, 20, 20],
+      [127, 141, 20, 20],
+      [153, 141, 20, 20],
+      [127, 167, 20, 20],
     ],
     (g) => {
       // The Capitol grounds and the university share an axis but the mall is
       // interrupted by 11th Street and MLK. Both approaches remain drivable.
-      for (const y of [20, 49.5]) {
-        drawGroundPoly(g, 96.36, y, 3.28, 9, 0xcab596);
-        for (let i = 0; i < 9; i++) drawGroundPoly(g, 96.48, y + i, 3.04, 0.925, 0xe9d9c4);
-        for (const sign of [-1, 1]) drawOrientedGround(g, 98 + sign * 4.5, y + 5, sign * 0.33, 9.1, 0.87, 0xdac7aa);
+      for (const y of [72, 101.5]) {
+        drawGroundPoly(g, 122.36, y, 3.28, 9, 0xcab596);
+        for (let i = 0; i < 9; i++) drawGroundPoly(g, 122.48, y + i, 3.04, 0.925, 0xe9d9c4);
+        for (const sign of [-1, 1]) drawOrientedGround(g, 124 + sign * 4.5, y + 5, sign * 0.33, 9.1, 0.87, 0xdac7aa);
       }
       for (const x of [26, 49, 74, 101, 127]) {
         const w = x === 49 ? 19 : x === 26 ? 13 : 20;
-        drawGroundPoly(g, x, 140.85, w, 1.1, 0xdfc597);
-        drawGroundPoly(g, x, 170.15, w, 1.1, 0xdfc597);
+        drawGroundPoly(g, x+26, 192.85, w, 1.1, 0xdfc597);
+        drawGroundPoly(g, x+26, 222.15, w, 1.1, 0xdfc597);
       }
-      for (const y of [143, 168.4]) {
-        for (const x of [95, 100.3]) drawIsoBox(g, x, y, 0.7, 2.5, -0.08, 0.63, 0xdec5a4, 0x98795b, 0xbd9d7c);
+      for (const y of [195, 220.4]) {
+        for (const x of [121, 126.3]) drawIsoBox(g, x, y, 0.7, 2.5, -0.08, 0.63, 0xdec5a4, 0x98795b, 0xbd9d7c);
       }
     },
   );
   for (const b of t.buildings) {
-    if (b.archetypeId === 'deco-power-plant') b.placeWall = deco;
-    else if (b.campaignLandmark || b.archetypeId === 'university-main-tower' || b.archetypeId === 'folded-crown-tower')
+    if (b.archetypeId.startsWith('atx-')) b.placeWall = austinWall;
+    else if (b.archetypeId === 'deco-power-plant') b.placeWall = deco;
+    else if (b.archetypeId === 'sunset-granite-capitol' || b.archetypeId === 'university-main-tower' || b.archetypeId === 'folded-crown-tower')
       b.placeWall = civic;
-    else if (!b.cityLandmark && !b.commandHq && b.floors < 9) {
+    else if (!b.cityLandmark && !b.commandHq && b.floors < 9 && b.y > 86 && b.y < 195 && b.x < 177) {
       b.placeWall = masonry;
       b.wallColor = b.id % 3 ? 0xe9c999 : 0x99513b;
     }
