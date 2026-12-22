@@ -78,7 +78,7 @@ export function finishRewards(report: RunReport) {
   const previous = book.records[key];
   const record = eligible && !!previous && run.score > previous.score;
   const finale = site.id === 'gn-4250542' && arcade.job === 'finale' && won;
-  const domino = site.id === 'gn-4887398' && arcade.job === 'chain' && won;
+  const domino = site.id === 'gn-4887398' && (arcade.job === 'chain' || (arcade.chains > 0 && arcade.score >= 4000)) && won;
   let discovery: string | undefined;
   let trophy: Trophy | undefined;
   let stored = true;

@@ -45,6 +45,8 @@ export interface AuthorityState {
   /** Share of the HQ demolished, 0 to 1. */
   hqProgress: number;
   level: ResponseLevel;
+  /** Timed checklists share one ram shock window across all pursuing vehicles. */
+  nextRamShock?: number;
   /** Bonus dispatch pressure after contract checkout. HQ damage still applies. */
   overtime?: number;
   waveT: number;

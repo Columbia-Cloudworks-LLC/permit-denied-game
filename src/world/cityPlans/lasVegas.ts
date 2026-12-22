@@ -125,6 +125,6 @@ export const LAS_VEGAS: CityPlan = {
     for (const x of [67, 71, 80, 84]) sidewalkProp(town, 'desert-palm', x, 131.8);
   },
   dollarTarget: 19000,
-  timeLimit: 370,
+  timeLimit: 145,
   block: { w: 32, d: 30 },
 };

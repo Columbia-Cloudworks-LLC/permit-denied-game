@@ -1,5 +1,13 @@
 # Test tiers and CI
 
+## Map regression checks
+
+Run `node scripts/stock-trials.mjs --ids=gn-4887398` for a stock Chicago run. Add `--weather=worst` for severe weather, or omit the IDs to cover the atlas. Each JSON line reports objective times, the outcome and vehicle condition. Check outcomes explicitly. The driver uses simulation coordinates, so a win establishes feasibility only.
+
+After `npm run build:dist`, run `node scripts/capture-visibility.mjs` to check rendered markers in severe weather. For the UI flow, restart a map from pause, check a completed task and its bonus, then leave via World Map after a destructive celebration. Pickup should retain the rubble. Continue Rampage should resume the original simulation with the original damage and separate earnings.
+
+## Automated suites
+
 `npm test` is the local presubmit: deterministic unit tests with a 30-second case budget. Heavyweight work is split so Linux and Windows no longer duplicate multi-minute generation and soak loops.
 
 | Command | Project | What it covers | Where it runs |
@@ -36,7 +44,7 @@ DOM code (HUD, menus, binder panels, privacy dialogs, and the game shell) is tes
 
 ## Recorded playthroughs
 
-The Debug binder's **Record Playthrough** closes the binder, restarts the current site (a Time Challenge level restarts like Restart Site, but skips the briefing), and captures every fixed step from the first frame. A blinking **REC** badge stays on screen; **Stop** on the badge, **Stop Recording** in the binder, or any restart, new layout or site change finishes the capture. The payload (`src/debug/playthrough.ts`, format `permit-denied-playthrough` v1) holds:
+The Debug binder's **Record Playthrough** closes the binder, restarts the current site (a Time Challenge level restarts like Restart Site), and captures every fixed step from the first frame. A blinking **REC** badge stays on screen; **Stop** on the badge, **Stop Recording** in the binder, or any restart, new layout or site change finishes the capture. The payload (`src/debug/playthrough.ts`, format `permit-denied-playthrough` v1) holds:
 
 - the setup that rebuilds the site: session rules (mode, level, seed, season, biome, effects, test map), the campaign run, and the career loadout (stats and attachments) the run used;
 - the drive control applied on each step (`[step, throttle, steer, blade]`, change entries only), so keyboard and touch record the same way;

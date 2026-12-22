@@ -99,7 +99,7 @@ export const ST_JOHNS: CityPlan = {
   fillCount: 7,
   block: { w: 27, d: 20 },
   dollarTarget: 5600,
-  timeLimit: 240,
+  timeLimit: 110,
   fitTerrain(town) {
     town.pavedWalks = true;
     town.spawnX = 31;

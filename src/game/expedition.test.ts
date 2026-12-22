@@ -23,14 +23,14 @@ import { journal } from './journal';
 import { placementForRules, prepareCountyArt, resolveCountyLink, validReplaySite } from './overworld';
 import { parseSessionFromSearch } from './session';
 
-// Published identities before authoring. District links and old district saves use the last column.
+// Published identities before authoring. District links and old district saves use the original ID.
 const wave = [
-  ['Duluth', 'gn-5024719', 'US-MN', 3, 222100760, 'gn-5024719'],
-  ["St. John's", 'gn-6324733', 'CA-NL', 7, 2915739023, 'gn-6324733'],
-  ['Pittsburgh', 'gn-5206379', 'US-PA', 4, 1264035182, 'gn-5202215'],
-  ['Bisbee', 'gn-5284905', 'US-AZ', 4, 2834560075, 'gn-5288661'],
-  ['Vancouver', 'gn-6173331', 'CA-BC', 7, 2433960896, 'gn-6174041'],
-  ['New Orleans', 'gn-4335045', 'US-LA', 1, 3421653560, 'gn-4330172'],
+  ['Duluth', 'gn-5024719', 'US-MN', 3, 222100760, 'gn-5024719', 85],
+  ["St. John's", 'gn-6324733', 'CA-NL', 7, 2915739023, 'gn-6324733', 110],
+  ['Pittsburgh', 'gn-5206379', 'US-PA', 4, 1264035182, 'gn-5202215', 115],
+  ['Bisbee', 'gn-5284905', 'US-AZ', 4, 2834560075, 'gn-5288661', 100],
+  ['Vancouver', 'gn-6173331', 'CA-BC', 7, 2433960896, 'gn-6174041', 95],
+  ['New Orleans', 'gn-4335045', 'US-LA', 1, 3421653560, 'gn-4330172', 85],
 ] as const;
 
 function link(search: string) {
@@ -65,7 +65,7 @@ function checkContact(town: Town, index: number) {
   }
 }
 
-describe.each(wave)('%s', (name, id, regionId, index, seed, original) => {
+describe.each(wave)('%s', (name, id, regionId, index, seed, original, timeLimit) => {
   it('keeps links, retries, historical recordings and district saves distinct', () => {
     const primary = id === original;
     expect(destinationById(id)).toMatchObject({ name, regionId, index, seed, primary, status: 'authored' });
@@ -146,7 +146,7 @@ describe.each(wave)('%s', (name, id, regionId, index, seed, original) => {
     await prepareCountyArt(regionId, id);
     const rules = link('?mode=challenge&destination=' + id + '&season=summer&weather=clear');
     const level = countyAt(regionId, index, id)!.level;
-    const { dollarTarget, timeLimit } = CAMPAIGN_LEVELS[index - 1];
+    const { dollarTarget } = CAMPAIGN_LEVELS[index - 1];
     expect(level).toMatchObject({ index, dollarTarget, timeLimit });
     const town = createTown({ seed, district: rules.district, campaign: level, regional: placementForRules(rules),
       season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId), climate: climateById(rules.climateId) });
@@ -163,7 +163,7 @@ describe.each(wave)('%s', (name, id, regionId, index, seed, original) => {
     for (const job of run.available) {
       run.select(job);
       expect(run.job).toBe(job);
-      expect(run.timeLimit(timeLimit)).toBe(job === 'overtime' ? 65 : timeLimit);
+      expect(run.timeLimit(timeLimit)).toBe(job === 'overtime' ? 65 : job === 'sweep' ? 220 : job === 'big' ? 110 : timeLimit);
       if (job !== 'standard') expect(run.target).toBeDefined();
     }
     checkContact(town, index);

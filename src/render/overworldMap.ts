@@ -1,3 +1,5 @@
+import { mapClock, mapJob } from '../game/arcade';
+import { finaleBonus } from '../game/rewards';
 import { TRIP_LIGHT, type TripLight } from './tripLight';
 import { porvenirStage } from '../game/porvenirProgress';
 import { recordTab } from './recordPage';
@@ -471,12 +473,20 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   // The chains this state or province actually stamps onto its storefronts, diners and canopies.
   const brands = brandsForRegion(region).slice(0, 5).map(spec => `<li>${escapeHtml(spec.label)}</li>`).join('');
   const fact = (icon: string, label: string, value: string) => `<div><dt title="${label}">${icon}${sr(label)}</dt><dd>${value}</dd></div>`;
-  const objective = view.kind === 'challenge' && place.id === 'gn-4887398'
-    ? fact(ICO.target, 'Demolish', 'Hancock · Mart · Sears') + fact(ICO.clock, 'County clock', clock(level.timeLimit))
-    : view.kind === 'challenge'
-    ? fact(ICO.target, 'Objective', `${sr('Demolish ')}${escapeHtml(level.landmark.label)}`)
-      + fact(ICO.cash, 'Earn', `$${level.dollarTarget.toLocaleString('en-US')}`)
-      + fact(ICO.clock, 'County clock', clock(level.timeLimit))
+  const job = mapJob(place.id);
+  const highlights: Record<string, string> = {
+    'gn-4887398': 'Hancock · Mart · Sears',
+    'gn-4243951': 'Ground Gladys',
+    'gn-4235980': 'Spill the grain reserve',
+    'gn-4915703': 'County fair + landmark',
+    'gn-4233813': 'Dead mall + landmark',
+    'gn-4250542': 'Four Illinois state offices',
+  };
+  const seconds = mapClock(job, level.timeLimit) + (job === 'finale' ? finaleBonus(region.id) : 0);
+  const objective = view.kind === 'challenge'
+    ? fact(ICO.target, 'Objective', highlights[place.id] ?? (sr('Demolish ') + escapeHtml(level.landmark.label)))
+      + (highlights[place.id] ? '' : fact(ICO.cash, 'Earn', '$' + level.dollarTarget.toLocaleString('en-US')))
+      + fact(ICO.clock, 'County clock', clock(seconds))
     : fact(ICO.target, 'Landmark', escapeHtml(level.landmark.label));
   const response = authorityProfile(county.index, { metro: !!place.planId && county.index === CITY_PLAN_COUNTY_INDEX, challenge: view.kind === 'challenge' });
   // The capitol is the region's last stand once the six counties around it are down.
@@ -513,7 +523,6 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
     ${stakes ? `<div class="trip-risk" role="status">${stakes}</div>` : ''}
     ${run.current ? '<div class="trip-risk">Changes apply when you restart.</div>' : ''}
     ${traffic}
-    ${view.kind === 'challenge' ? '<button type="button" class="special-job" data-menu-action="special-contract">Choose specialty contract ›</button>' : ''}
     </div>`;
   const photo = postcard(place);
   const favorite = journal().favorites.has(place.id);

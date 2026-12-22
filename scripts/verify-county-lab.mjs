@@ -21,13 +21,15 @@ try {
   const open = async search => {
     await page.goto(url + '/?lab=1&mode=challenge&season=summer&weather=clear&' + search);
     await page.waitForFunction(() => !!window.countyLab);
+    await page.evaluate(() => document.querySelector('.airlift.arrival button')?.click());
+    await page.locator('.airlift.arrival').waitFor({ state: 'hidden' });
   };
   await open('destination=gn-4243951&profile=max&contract=chain');
-  assert.equal(await page.inputValue('#work-order'), 'standard');
+  assert.equal(await page.locator('#work-order').count(), 0);
+  assert.equal(await page.evaluate(() => window.countyLab.sample().job), 'standard');
   assert.equal(await page.evaluate(() => window.countyLab.sample().exhibit), undefined);
-  await page.selectOption('#work-order', 'big');
+  await open('destination=gn-4243951&profile=max');
   await page.waitForFunction(() => window.countyLab.sample().exhibit === 'cow');
-  await page.tap('[data-act=begin]');
   const drive = page.locator('.touch-stick');
   await drive.waitFor({ state: 'visible' });
   const box = await drive.boundingBox();
@@ -39,7 +41,6 @@ try {
   await page.tap('#mobile-pause');
   await page.waitForFunction(() => window.countyLab.sample().mode === 'pause');
   await open('destination=gn-4235980&contract=overtime&profile=mid');
-  await page.tap('[data-act=begin]');
   await page.waitForFunction(() => window.countyLab.sample().mode === 'play');
   await page.evaluate(() => {
     for (let n = 0; n < 4; n++) window.countyLab.step(1200);
@@ -47,8 +48,8 @@ try {
   await page.waitForSelector('.county-receipt');
   assert.equal(await page.evaluate(() => window.countyLab.sample().death), 'COUNTY CLOCK');
   await page.tap('[data-act=retry]');
-  await page.waitForSelector('#work-order');
-  assert.equal(await page.inputValue('#work-order'), 'overtime');
+  await page.waitForFunction(() => window.countyLab.sample().mode === 'play');
+  assert.equal(await page.evaluate(() => window.countyLab.sample().job), 'overtime');
   await page.goto(url + '/privacy/');
   assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), saved);
   assert.deepEqual(errors, []);

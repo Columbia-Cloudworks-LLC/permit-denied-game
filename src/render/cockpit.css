@@ -86,3 +86,19 @@
   #hud-root.cockpit .top .clock-stat .instrument-label { display:none }
   #hud-root.cockpit .top { gap:10px }
 }
+
+/* Keep task confirmations separate from damage and temperature warnings. */
+#task-notice {
+  position: absolute; bottom: calc(var(--deck-height) + 32px); left: 50%; transform: translateX(-50%);
+  max-width: min(82vw, 540px); width: max-content; padding: 8px 14px; border-radius: 5px;
+  background: #13231ff2; color: #ffda78; border: 1px solid #d5a952; box-shadow: 0 2px 8px #0007;
+  font: bold 14px/1.35 var(--mono); text-align: center; pointer-events: none;
+}
+.touch-ui #task-notice { bottom: 110px; font-size: 12px; max-width: min(58vw, 100vw - 280px); }
+.touch-portrait #task-notice { bottom: calc(180px + max(16px, env(safe-area-inset-bottom))); max-width: 88vw; }
+#hud-panel .list-summary {
+  display: grid; gap: 4px; margin: 8px 0; padding: 10px 12px; background: #121c19;
+  border-left: 3px solid #f7c656; text-align: left; color: #f4f0dc; font: bold 14px/1.3 var(--mono);
+}
+#hud-panel .list-summary strong { color: #ffcf5a; font: bold 16px/1.2 Arial,sans-serif; text-transform: uppercase; }
+#hud-panel .list-summary small { color: #b5e6c3; font-size: 13px; }

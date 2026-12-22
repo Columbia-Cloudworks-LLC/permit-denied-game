@@ -58,7 +58,7 @@ export const NEW_ORLEANS: CityPlan = {
   ],
   cores: [{ x: 54, y: 47, r: 29 }],
   fillCount: 16, shortBlocks: 'narrow', tightLots: true,
-  block: { w: 24, d: 24 }, dollarTarget: 4200, timeLimit: 180,
+  block: { w: 24, d: 24 }, dollarTarget: 4200, timeLimit: 85,
   fitTerrain(town) {
     town.pavedWalks = true;
     town.spawnX = 88;

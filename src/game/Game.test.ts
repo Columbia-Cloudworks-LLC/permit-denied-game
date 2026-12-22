@@ -246,7 +246,6 @@ describe('sandbox play', () => {
 
   it('preserves the county on cancel and exits to the state map on confirmed abort', async () => {
     await internal.hud.onStart!({ kind: 'challenge', season: 'autumn', regionId: 'US-WI', countyIndex: 2, weather: 'fog', effects: 'on', mapSeed: 11 });
-    internal.hud.onBeginLevel!();
     internal.frame(5);
     frames(5);
     const town = internal.town, campaign = internal.campaign, elapsed = (game.snapshot() as { elapsed: number }).elapsed;
@@ -314,20 +313,16 @@ describe('time challenge', () => {
     game.setSession('challenge');
   });
 
-  it('opens a campaign level on its briefing, then plays it', () => {
-    expect(internal.mode).toBe('briefing');
+  it('starts a campaign immediately with the list on pause', () => {
+    expect(internal.mode).toBe('play');
     expect(internal.campaign?.levelIndex).toBe(0);
     frames(1);
-    expect(hud('#hud-panel .campaign-briefing')).not.toBeNull();
-    hud('#hud-panel [data-act="begin"]').click();
-    frames(1);
-    expect(internal.mode).toBe('play');
+    expect(hud('#work-order')).toBeNull();
     expect(internal.timeLeft).toBeLessThanOrEqual(CAMPAIGN_LEVELS[0]!.timeLimit);
     expect(internal.timeLeft).toBeGreaterThan(CAMPAIGN_LEVELS[0]!.timeLimit - 1);
   });
 
   it('holds the clock and dozer during the drop and runs one pickup before leaving', () => {
-    internal.hud.onBeginLevel!();
     const { timeLeft, dozer } = internal;
     const position = [dozer.x, dozer.y];
     key('w');
@@ -352,8 +347,28 @@ describe('time challenge', () => {
     expect(hud('.airlift')).toBeNull();
   });
 
+  it('keeps the celebration scene on the first pickup frame', () => {
+    internal.frame(5);
+    internal.campaign!.complete = true;
+    internal.step(SIM_DT);
+    internal.frame(2);
+    internal.hud.onSkip!();
+    frames(1);
+    const scene = internal.encore!.world!;
+    expect(scene.view).not.toBe(internal.town);
+    const draw = vi.spyOn(internal.renderer as import('../render/WorldRenderer').WorldRenderer, 'draw');
+    try {
+      internal.hud.onTitle!();
+      frames(1);
+      expect(hud('.airlift')).not.toBeNull();
+      expect(draw.mock.lastCall?.[0]).toBe(scene.view);
+      expect(draw.mock.lastCall?.[1]).toBe(scene.driver);
+    } finally {
+      draw.mockRestore();
+    }
+  });
+
   it('ends the level when the engine cooks', () => {
-    hud('#hud-panel [data-act="begin"]')?.click();
     internal.mode = 'play';
     internal.dozer.heat = 120;
     internal.step(SIM_DT);
@@ -365,11 +380,10 @@ describe('time challenge', () => {
     internal.frame(5);
     expect(hud('#result-heading').textContent).toBe(COPY.engineCooked);
     hud('#hud-panel [data-act="retry"]').click();
-    expect(internal.mode).toBe('briefing');
+    expect(internal.mode).toBe('play');
   });
 
   it.each(['cash','cooked','leave','roof'] as const)('holds the town, then pays the separate overtime ledger once (%s)', outcome => {
-    internal.hud.onBeginLevel!();
     internal.frame(5);
     const wallet = () => internal.career.profile.walletBalance;
     const initial = wallet();
@@ -715,7 +729,7 @@ describe('playthrough record and replay', () => {
 
   it('records a Time Challenge level from active play and replays it on that level', () => {
     game.setSession('challenge');
-    expect(internal.mode).toBe('briefing');
+    expect(internal.mode).toBe('play');
     pd().startRecording();
     expect(internal.mode).toBe('play');
     key('w'); frames(30); key('w', 'keyup');
@@ -923,33 +937,23 @@ describe('career: escrow settlement and the Home Yard', () => {
   });
 });
 
-describe('county contract desk', () => {
-  // Initial selection, exhibit refit, retry and Standard each build a full 200+ building town.
-  it('refits on selection, keeps the order on retry and restores the original town on Standard', { timeout: 120_000 }, async () => {
-    await internal.hud.onStart!({ chooseContract: true, kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 1,
+describe('county checklist', () => {
+  it('starts the local attraction directly and restores it on retry', { timeout: 120_000 }, async () => {
+    await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 1,
       destinationId: 'gn-4243951', weather: 'clear', effects: 'on', mapSeed: 17 });
     frames(1);
-    const choose = (job: string) => {
-      const select = hud('#work-order') as HTMLSelectElement;
-      select.value = job;
-      select.dispatchEvent(new Event('change'));
-      frames(1);
-      expect((hud('#work-order') as HTMLSelectElement).value).toBe(job);
-    };
-    expect(internal.town).not.toHaveProperty('exhibit.kind');
-    const seed = internal.town.seed;
-    choose('big');
-    expect(internal.town).toHaveProperty('exhibit.kind', 'cow');
-    expect(hud('.campaign-briefing').textContent).toContain('Salvage limit');
-    hud('[data-act="begin"]').click();
-    frames(2);
     expect(internal.mode).toBe('play');
+    expect(internal.town).toHaveProperty('exhibit.kind', 'cow');
+    const seed = internal.town.seed;
+    internal.frame(5);
+    internal.hud.onMenu!();
+    frames(1);
+    expect(hud('.my-list').textContent).toContain('Gladys');
+    expect(hud('.my-list').textContent).toContain('Optional');
     internal.hud.onRestart!();
     frames(1);
-    expect((hud('#work-order') as HTMLSelectElement).value).toBe('big');
-    choose('standard');
-    expect(internal.town).not.toHaveProperty('exhibit.kind');
+    expect(internal.town).toHaveProperty('exhibit.kind', 'cow');
     expect(internal.town.seed).toBe(seed);
-    expect(hud('.campaign-briefing').textContent).toContain('Landmark');
+    expect(internal.mode).toBe('play');
   });
 });

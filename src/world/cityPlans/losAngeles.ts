@@ -33,6 +33,7 @@ function slipRoad(dx: number, dy: number): PlanPoint[] {
  * intersection can split the offset spline north of the Beachwood entrance. */
 export const LOS_ANGELES: CityPlan = {
   ...lee.plan,
+  timeLimit: 90,
   id: 'los-angeles',
   width: 228,
   depth: 226,

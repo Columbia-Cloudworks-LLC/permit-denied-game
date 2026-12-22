@@ -132,7 +132,7 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDef[] = [
     name: 'County',
     landmark: { buildingId: 'county-sheriff-office', label: "County Sheriff's Office", structureIds: ['county-sheriff-office'] },
     dollarTarget: 4200,
-    timeLimit: 180,
+    timeLimit: 140,
     generation: {
       buildingCount: 12,
       topology: 'county',
@@ -147,7 +147,7 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDef[] = [
     name: 'Village',
     landmark: { buildingId: 'village-hall', label: 'Village Hall', structureIds: ['village-hall'] },
     dollarTarget: 3600,
-    timeLimit: 180,
+    timeLimit: 90,
     generation: {
       buildingCount: 16,
       topology: 'loop',
@@ -162,7 +162,7 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDef[] = [
     name: 'Township',
     landmark: { buildingId: 'township-hall', label: 'Township Hall', structureIds: ['township-hall'] },
     dollarTarget: 4500,
-    timeLimit: 195,
+    timeLimit: 120,
     generation: {
       buildingCount: 22,
       topology: 'crossroads',
@@ -177,7 +177,7 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDef[] = [
     name: 'Suburb',
     landmark: { buildingId: 'district-police-station', label: 'District Police Station', structureIds: ['district-police-station'] },
     dollarTarget: 4800,
-    timeLimit: 210,
+    timeLimit: 135,
     generation: {
       buildingCount: 28,
       topology: 'frontage',
@@ -192,7 +192,7 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDef[] = [
     name: 'City Borough',
     landmark: { buildingId: 'police-headquarters', label: 'Police Headquarters', structureIds: ['police-headquarters'] },
     dollarTarget: 12500,
-    timeLimit: 225,
+    timeLimit: 130,
     generation: {
       buildingCount: 32,
       topology: 'tjunction',
@@ -219,7 +219,7 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDef[] = [
     name: 'City Downtown',
     landmark: { buildingId: 'city-hall', label: 'City Hall', structureIds: ['city-hall'] },
     dollarTarget: 9500,
-    timeLimit: 240,
+    timeLimit: 155,
     generation: {
       buildingCount: 36,
       topology: 'crossroads',
@@ -245,7 +245,7 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDef[] = [
     name: "Governor's Mansion",
     landmark: { buildingId: 'governors-mansion', label: "Governor's Mansion", structureIds: ['governors-mansion'] },
     dollarTarget: 5600,
-    timeLimit: 240,
+    timeLimit: 105,
     generation: {
       buildingCount: 14,
       topology: 'estate',

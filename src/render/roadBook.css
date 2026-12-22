@@ -270,7 +270,6 @@
 #hud-root .trip-controls .trip-sky label { display:flex; align-items:center; gap:5px; min-width:0 }
 #hud-root .trip-controls svg { width:21px; height:21px; flex:none }
 #hud-root .trip-controls select { appearance:auto; padding-inline:5px; display:block; color-scheme:light }
-#hud-root .trip-controls .special-job { border:0; background:transparent; text-decoration:underline; min-height:26px }
 #hud-root .trip-controls .traffic-choice { margin:0; display:grid; grid-template-columns:auto 1fr; gap:6px; align-items:center }
 .trip-controls .traffic-choice .fine-print { grid-column:1/-1; margin:0 }
 .trip-risk { color:#823522; text-align:center }

@@ -12,6 +12,8 @@ import { applyProfile } from '../world/placeProfiles';
 import { regionalPlacement } from '../world/regionalCatalog';
 import { regionById } from '../world/regions';
 import { createTown } from '../world/town';
+import { MapObjectives } from './objectives';
+import { ChicagoMission } from './chicagoMission';
 import { ArcadeRun } from './arcade';
 import { SIM_DT } from './constants';
 
@@ -112,14 +114,17 @@ it('offers the finale only on the Springfield estate, even before refitting', ()
   const run = new ArcadeRun(town, 'finale', 'gn-4250542');
   expect(run.job).toBe('finale');
   expect(run.targets).toHaveLength(4);
-  expect(run.timeLimit(240)).toBe(360);
+  expect(run.timeLimit(180)).toBe(115);
 }, 30000);
 
-it('Chicago core collapse damages a distinct neighbour before paying the domino objective', () => {
-  const town = build(6);
-  const run = new ArcadeRun(town, 'chain', 'gn-4887398');
-  expect(run.job).toBe('chain');
-  const b = run.target!;
+it.each(['standard', 'chain'] as const)('Chicago %s pays for a real domino once', job => {
+  const id = 'gn-4887398';
+  const town = build(6, id);
+  const run = new ArcadeRun(town, job, id);
+  expect(run.job).toBe(job);
+  const list = new MapObjectives(town, run, countyAt('US-IL', 6, id)!.level, 'chicago',
+    job === 'standard' ? new ChicagoMission(town.buildings) : undefined);
+  const b = run.properties.find(site => run.neighbour(site))!;
   const recipient = run.neighbour(b)!;
   const particles = new ParticlePool();
   const dozer = createDozer(town.spawnX, town.spawnY, town.spawnHeading);
@@ -134,7 +139,11 @@ it('Chicago core collapse damages a distinct neighbour before paying the domino 
   expect(run.chains).toBe(1);
   run.secondary(b, recipient);
   expect(run.chains).toBe(1);
-  expect(run.ready).toBe(true);
+  expect(list.step(0).cash).toBeGreaterThanOrEqual(1000);
+  expect(list.extras.find(task => task.cash === 1000)?.done).toBe(true);
+  expect(list.step(list.bonusPaid).cash).toBe(0);
+  if (job === 'chain') expect(run.ready).toBe(true);
+  else expect(list.ready).toBe(false);
 }, 30000);
 
 it('requires three broken supports and a settled cow, never a hunt for the remaining columns', () => {

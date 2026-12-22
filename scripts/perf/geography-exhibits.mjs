@@ -35,8 +35,12 @@ try {
       // Use the powered pass from exhibit.test.ts to knock the cow off its canopy.
       if (kind === 'cow') Object.assign(game.career.profile.coreUpgrades,
         { drivetrain: 10, ballast: 10, hydraulics: 10, salvage: 10 });
-      game.hud.onContract(job);
-      game.hud.onBeginLevel();
+      if (game.arcade?.job !== job) throw Error('Expected map job ' + job);
+      if (kind === 'cow') {
+        game.loadout = game.career.loadout();
+        game.applyLoadout();
+      }
+      game.renderer.airlift?.landForRecording();
       const { town, renderer, app, dozer } = game;
       const e = town.exhibit;
       if (e?.kind !== kind) throw Error('Missing contract ' + kind);

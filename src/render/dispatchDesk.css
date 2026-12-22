@@ -132,7 +132,7 @@
   font: bold 12px/1.4 var(--mono);
 }
 .pause-ledger strong { display: block; font: bold 19px/1.2 Arial,sans-serif; color: #22261e; }
-.pause-ledger > div:first-child { flex: auto; overflow-wrap: anywhere; }
+.pause-ledger > :first-child { flex: auto; overflow-wrap: anywhere; }
 .desk-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 12px; }
 #hud-root .operator-menu .desk-actions .menu-tile { flex: 1 0 30%; min-height: 70px; padding: 7px; letter-spacing: 0; font: bold 14px Arial,sans-serif; }
 .desk-actions .menu-icon { width: 22px; height: 22px; color: #dfd5bb; }
@@ -177,6 +177,9 @@
   #hud-root .operator-menu :is(.desk-tools,.desk-extras) button { font-size: 13px; }
   .pause-ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 8px; }
   .pause-ledger > div:first-child { grid-column: 1/-1; }
+  .pause-ledger:has(> .pause-place) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .pause-ledger > .pause-place { min-width: 0; }
+  .pause-ledger > div { overflow-wrap: anywhere; }
   .pause-ledger strong { font-size: 17px; }
   #hud-root .operator-menu .desk-actions .menu-tile { font-size: 13px; padding: 6px 3px; }
   .desk-manual .control-list dd { max-width: 52%; margin: 0; }
@@ -284,4 +287,31 @@
     background: linear-gradient(#9d4e0910 185px, #251f17 466px),
       url('/atlas/home-yard.webp') 97% -136px / auto 605px no-repeat, #251f17;
   }
+}
+
+.pause-open .my-list {
+  grid-column: 1/-1;
+  margin: 8px 0 12px;
+  padding: 10px 14px 12px;
+  background: linear-gradient(90deg,transparent 26px,#c05d4e66 26px 27px,transparent 27px), #fff1bd;
+  color: #233349;
+  box-shadow: 0 2px 5px #24180633;
+  font: 16px/1.28 'Segoe UI',sans-serif;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.my-list h3 { margin: 4px 0 2px 21px; color: #773c25; font: bold 14px/1.4 var(--mono); }
+.my-list h3 span { float: right; }
+.my-list ul { padding: 0; margin: 0 0 6px; list-style: none; }
+.my-list li { display: grid; grid-template-columns: 19px 1fr auto; gap: 5px; padding: 5px 0; border-bottom: 1px solid #72889e55; }
+.my-list li b { font: 700 18px/1.1 Arial,sans-serif; }
+.my-list .current { font-weight: 700; }
+.my-list .checked span { color: #535744; text-decoration: line-through; }
+.my-list em { font: bold 14px var(--mono); white-space: nowrap; }
+.my-list li strong { max-width: 9ch; text-align: right; }
+.my-list li strong, .my-list .checked b { color: #24573d; }
+@media (orientation: landscape) and (max-height: 550px) {
+  .pause-open .menu-body:has(.my-list) { display: block; }
+  .pause-open .my-list { font-size: 14px; }
 }

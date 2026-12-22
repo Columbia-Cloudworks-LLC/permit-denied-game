@@ -87,7 +87,7 @@ export const PITTSBURGH: CityPlan = {
   ],
   cores:[{x:112,y:80,r:32}],
   shortBlocks:true,tightLots:true,fillCount:37,block:{w:30,d:22},
-  dollarTarget:4800,timeLimit:210,
+  dollarTarget:4800,timeLimit: 115,
   fitTerrain(town) {
     town.pavedWalks=true;
     gradeTown(town,(x,y)=>Math.max(0,grade(x,y)+smooth((y-144)/12)*

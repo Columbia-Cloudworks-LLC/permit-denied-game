@@ -138,7 +138,7 @@ export const GALENA: CityPlan = {
     { x: 55, y: 150, w: 129, d: 130, limit: 58, types: homes },
   ],
   shortBlocks: true, tightLots: true, fillCount: 181, block: { w: 32, d: 34 },
-  timeLimit: 180, dollarTarget: 3600,
+  timeLimit: 85, dollarTarget: 3600,
   fitTerrain(town) {
     // Galena has a separate allowance for street planting and the north ridge.
     town.sceneryLimit = 920;

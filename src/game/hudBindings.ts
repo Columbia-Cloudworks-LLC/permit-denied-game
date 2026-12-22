@@ -16,7 +16,6 @@ export interface HudSessionBindings {
   onStart: (deploy: CountyDeployment) => void | Promise<void>;
   onHomeYard: () => void;
   onClearProgress: () => void | Promise<void>;
-  onBeginLevel: () => void;
   onNextLevel: () => void;
   onRetryLevel: () => void;
   onTestYard: () => void;
@@ -46,7 +45,6 @@ export function bindHudSession(hud: Hud, bindings: HudSessionBindings): void {
   hud.onStart = bindings.onStart;
   hud.onHomeYard = bindings.onHomeYard;
   hud.onClearProgress = bindings.onClearProgress;
-  hud.onBeginLevel = bindings.onBeginLevel;
   hud.onNextLevel = bindings.onNextLevel;
   hud.onRetryLevel = bindings.onRetryLevel;
   hud.onTestYard = bindings.onTestYard;

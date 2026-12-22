@@ -36,7 +36,7 @@ try {
   await search.press('Enter');
   assert.match(await page.locator('.road-print figcaption').textContent(), /Generated/);
   await page.tap('.atlas-sheet .atlas-go');
-  await page.waitForSelector('[data-act=begin]');
+  await page.waitForSelector('#hud-menu:visible, #mobile-pause:visible');
   await page.goto(origin);
   await page.tap('[data-menu-action=revisit]');
   assert.equal(await page.locator('#county-card-title').innerText(), 'Hamilton');

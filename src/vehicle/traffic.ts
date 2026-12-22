@@ -1728,9 +1728,16 @@ export function settleTraffic(town: Town, dozer: Dozer, events: WorldEvent[], dt
     countVehicleHit(v);
     events.push({ kind: 'impact', x: v.x, y: v.y, z: 0.6, mag: Math.min(1, force / 8), material: 'metal' as WorldEvent['material'] });
     if (rammed) {
-      // Heat and track wear cool off quickly, so one cruiser stings and two at once hurt.
-      dozer.heat = Math.min(100, dozer.heat + (RAM_HEAT + force * 1.1) * unit.ram);
-      dozer.track = Math.min(100, dozer.track + (RAM_TRACK + force * 0.8) * unit.ram);
+      // A convoy can land several contacts before a driver can reverse. Preserve
+      // each shove, but charge heat and wear once per recovery window in challenges.
+      const state = town.authority;
+      if (!state || state.nextRamShock === undefined || state.time >= state.nextRamShock) {
+        const timed = state?.nextRamShock !== undefined;
+        if (timed) state.nextRamShock = state.time + 3.5;
+        const heat = (RAM_HEAT + force * 1.1) * unit.ram;
+        dozer.heat = Math.min(100, dozer.heat + (timed ? Math.min(16, heat) : heat));
+        dozer.track = Math.min(100, dozer.track + (RAM_TRACK + force * 0.8) * unit.ram);
+      }
       // A jolt, not a shove: the heavier the dozer is set to push, the less it moves.
       const dx = dozer.x - v.x, dy = dozer.y - v.y, l = Math.hypot(dx, dy) || 1;
       const kick = force * vehicleDefinition(v.definitionId).mass / (vehicleDefinition(v.definitionId).mass + 24);

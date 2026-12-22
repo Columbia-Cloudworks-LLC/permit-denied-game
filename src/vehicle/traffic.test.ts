@@ -5,7 +5,7 @@ import { ParticlePool } from '../fx/particles';
 import { stepWorld } from '../sim/worldSim';
 import { createTown } from '../world/town';
 import { createDozer, type Dozer } from './dozer';
-import { bullyRam, createTraffic, requestPolice, rubbleBetween, seesDozer, sightBlocked, stepTraffic, trafficConfigFor, type TrafficConfig } from './traffic';
+import { settleTraffic, bullyRam, createTraffic, requestPolice, rubbleBetween, seesDozer, sightBlocked, stepTraffic, trafficConfigFor, type TrafficConfig } from './traffic';
 import { createVehicle } from './runtime';
 import type { VehicleState } from './types';
 
@@ -230,6 +230,32 @@ describe('traffic', () => {
     expect(t.dozer.heat + t.dozer.track).toBeGreaterThan(startHeat);
     const wrecks = t.town.vehicles.filter(v => v.traffic?.role === 'police' && v.status === 'wreck');
     for (const w of wrecks) expect(w.hits).toBe(3);
+  });
+
+  it('keeps convoy contacts physical but charges one thermal shock per recovery window', () => {
+    const { town, dozer } = trafficTown('county', { civilians: 0 });
+    requestPolice(town.traffic!, 3);
+    for (let tick = 0; tick < 360; tick++) stepTraffic(town, dozer, SIM_DT);
+    const cars = town.vehicles.filter(v => v.traffic?.role === 'police');
+    expect(cars.length).toBe(3);
+    town.authority = { time: 1, nextRamShock: 0 } as NonNullable<typeof town.authority>;
+    function ram(i: number, at: number) {
+      town.authority!.time = at;
+      cars[i].traffic!.ramContact = 12;
+      cars[i].x = dozer.x - 1;
+      const vx = dozer.vx;
+      settleTraffic(town, dozer, []);
+      expect(dozer.vx).toBeGreaterThan(vx);
+    }
+    ram(0, 1);
+    const track = dozer.track;
+    expect(dozer.heat).toBe(16);
+    ram(1, 1.1);
+    expect(dozer.heat).toBe(16);
+    expect(dozer.track).toBe(track);
+    ram(2, 4.5);
+    expect(dozer.heat).toBe(32);
+    expect(dozer.track).toBeGreaterThan(track);
   });
 
   it('sends nobody until dispatch queues a wave, then brings in every unit of it', () => {

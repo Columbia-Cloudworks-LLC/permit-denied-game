@@ -75,7 +75,7 @@ export const MILWAUKEE: CityPlan = {
     { x: 68, y: 95, w: 43, d: 52, limit: 6, types: ['bakery-walkup','laundry-lofts','warehouse'] },
   ],
   fillCount: 47,
-  dollarTarget: 15000,
-  timeLimit: 350,
+  dollarTarget: 12000,
+  timeLimit: 185,
   block: { w: 32, d: 30 },
 };
