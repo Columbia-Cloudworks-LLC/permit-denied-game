@@ -29,6 +29,7 @@ const agencies: Record<string, string> = {
   vancouver: 'Vancouver Development, Buildings, and Licensing office',
   pittsburgh: 'Pittsburgh Department of Permits, Licenses, and Inspections',
   duluth: 'Duluth Construction Services & Inspections office',
+  'uranium-city': 'Ice Road Parking Authority',
   bisbee: 'Bisbee Community Development office',
   hanalei: 'Kauaʻi County Planning Department',
   kalapana: 'Hawaiʻi County Department of Public Works',
@@ -57,6 +58,7 @@ const localGrievances: Record<string, string> = {
   vancouver: 'My laneway house was in the way.',
   milwaukee: 'My garage needed a parking space.',
   'las-vegas': 'My sign was too bright.',
+  'uranium-city': 'They ticketed my truck in July. The road was a lake.',
   austin: 'They rezoned my taco truck.',
 };
 
@@ -113,7 +115,9 @@ export class MapObjectives implements Checklist {
     const main = town.buildings.find(b => b.campaignLandmark);
     const landmarkFirst = city === 'honolulu-capitol' && arcade.job === 'standard';
     const landmarkTask = (b: Building) =>
-      demolish(b, 'Demolish ' + level.landmark.label + '. Consider this my appeal.', level.landmark.label);
+      demolish(b, city === 'uranium-city'
+        ? 'Remove the Permanent Temporary Office. They just approved their own 44th extension.'
+        : 'Demolish ' + level.landmark.label + '. Consider this my appeal.', level.landmark.label);
     if (landmarkFirst && main) landmarkTask(main);
     const office = !projects && arcade.job !== 'finale' && permitOffice(arcade, town);
     if (office) {
@@ -203,6 +207,12 @@ export class MapObjectives implements Checklist {
       });
       bonus('Salvage $' + level.dollarTarget.toLocaleString('en-US') + '. ' + projects.salvageLine, { cash: 1500 }, cashGoal);
       return;
+    }
+    if (city === 'uranium-city' && arcade.job === 'standard') {
+      const neighbours = town.buildings.filter(b => b.cityLandmark &&
+        (b.archetypeId === 'small-grocery' || b.archetypeId === 'school-classroom-wing'));
+      bonus('Keep Parkes and Ben McIntyre standing. We still need lunch and a library.', { cash: 1500 },
+        () => this.ready && neighbours.length === 2 && neighbours.every(b => !b.retired && !b.fullyDown && !arcade.isDown(b)));
     }
     if (chicago) bonus(cashText, { cash: 1500 }, cashGoal);
     if (town.authority?.hq) bonus('Take down the red dispatch HQ. They can leave a message.', { cash: 750 }, () => town.authority?.level === 'offline');

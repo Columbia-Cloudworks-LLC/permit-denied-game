@@ -164,3 +164,25 @@ Names are descriptive rather than trademarks where the real one is a brand (`wil
 5. Play it. A map that reads half empty needs a higher `fillCount` or less land; a generation error naming the composition needs a lower one or more street frontage. Downtown fill runs to twenty floors and more, so a landmark hotel shorter than that disappears among it, and a drawn figure with fill on its south-east side is hidden from the camera: give it `clear`, and `view` if the fill is across a street.
 
 One city per region in `CITY_PLANS`, on County 6. A region that authors more than its Downtown lists a plan per county index in `COUNTY_PLANS` (see [County plans](#county-plans)); every other region's Counties 1 to 5 and capitol are unchanged.
+
+## Uranium City, Saskatchewan
+
+Open `?mode=challenge&destination=gn-6172763`. The Ice Road Parking Authority
+issued a ticket in July. Clear its office and the Permanent Temporary Office
+and salvage $3,000 in 110 seconds. Keep Parkes General Store and Ben
+McIntyre School standing for $1,500 when the work is complete.
+
+The north-up plan follows the [townsite on OpenStreetMap](https://www.openstreetmap.org/#map=15/59.569/-108.612)
+(© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright)).
+From west to east, Fission Avenue, Nuclear Avenue and Fredette Road span the
+numbered streets north of Uranium Road. The Fredette River bends southeast
+below the bridge toward the water aerodrome. The school sits southwest of
+the shops. The downtown blocks are widened and squared up for play. The
+school approach, southern loop and road to the float base are shortened.
+Grades and shorelines are illustrative. The regional mines, land airport
+and winter road are outside the playable area.
+
+The Dixie Diner is a historical nod to [The Neon Sign](https://uraniumcity-history.com/writing/the-neon-sign/).
+The diner, old rink footprint and store use approximate lots. Both agencies
+and their grievances are fictional. The atlas population of 73 is the
+game's gazetteer value.

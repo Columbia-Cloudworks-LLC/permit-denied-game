@@ -136,6 +136,8 @@ export class ArcadeRun implements DamageObserver {
     const exhibit = town.exhibit;
     if (exhibit?.kind === 'grain') this.grain = exhibit;
     if (exhibit?.kind === 'cow') this.cow = exhibit;
+    // Keep the school and grocer out of automatic sweep and big-job selections.
+    const candidates = destinationId === 'gn-6172763' ? properties.filter(b => !b.cityLandmark) : properties;
     const listed = exhibit?.targets.filter(b => !b.retired && b.cells.length) ?? [];
     const local = FEATURED[destinationId ?? ''];
     const offer = (job: JobKind, sites: Building[]) => {
@@ -144,13 +146,13 @@ export class ArcadeRun implements DamageObserver {
     };
     if (properties.length >= 4) offer('wrecking', properties);
     if (this.links.size >= 2) offer('chain', [...this.links.keys()]);
-    if (properties.length >= 3) {
-      const anchor = properties[0];
-      const block = [...properties].sort((a, b) => gap(anchor, a) - gap(anchor, b)).slice(0, 3);
+    if (candidates.length >= 3) {
+      const anchor = candidates[0];
+      const block = [...candidates].sort((a, b) => gap(anchor, a) - gap(anchor, b)).slice(0, 3);
       offer('sweep', local === 'sweep' && listed.length >= 2 ? listed.slice(0, 4) : block);
     }
     if (properties.length >= this.overtimeGoal + 1) offer('overtime', properties);
-    const largest = properties.reduce<Building | undefined>((a, b) => !a || b.cells.length > a.cells.length ? b : a, undefined);
+    const largest = candidates.reduce<Building | undefined>((a, b) => !a || b.cells.length > a.cells.length ? b : a, undefined);
     if (local === 'big' && listed.length) offer('big', [listed[0]]);
     else if (largest && largest.cells.length >= 40) offer('big', [largest]);
     // Recorded runs can reference the original estate before the office refit.

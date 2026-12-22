@@ -87,7 +87,7 @@ const REGION_GEOGRAPHY: Readonly<Record<string, RegionGeography>> = {
   'CA-ON': row([43.8, 200, 0.28, 0.25, 'limestone'], { 1: [48.4, 300, 0.3, 0.1, 'granite'] }),
   'CA-PE': row([46.3, 30, 0.25, 0.55, 'sandstone']),
   'CA-QC': row([46.6, 150, 0.25, 0.2, 'granite'], { 1: [48.5, 300, 0.3, 0.1, 'granite'] }),
-  'CA-SK': row([51, 550, 0.5, 0, 'limestone']),
+  'CA-SK': row([51, 550, 0.5, 0, 'limestone'], { 1: [59.57, 230, 0.35, 0, 'granite'] }),
   'CA-NT': row([62.4, 200, 0.4, 0.05, 'granite']),
   'CA-NU': row([63.7, 50, 0.45, 0.3, 'granite']),
   'CA-YT': row([60.7, 650, 0.4, 0.1, 'granite']),

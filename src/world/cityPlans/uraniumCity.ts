@@ -1,0 +1,75 @@
+import { Rng } from '../../game/rng';
+import { sidewalkProp } from './sidewalkProp';
+import type { CityPlan } from '../cityPlan';
+import { gradeTown, smooth } from '../grading';
+
+function grade(x: number, y: number) {
+  return 1 + 5 * smooth((66 - x) / 55) + 4 * smooth((46 - y) / 42)
+    + 3 * smooth((x - 193) / 38) * smooth((100 - y) / 62);
+}
+
+// North up. Expand the numbered blocks between Fission, Nuclear and Fredette.
+export const URANIUM_CITY: CityPlan = {
+  id: 'uranium-city', name: 'Uranium City', width: 236, depth: 196,
+  land: [[[0,0],[236,0],[236,196],[0,196]]],
+  water: [[[155,0],[151,22],[154,51],[151,68],[156,94],[159,111],[177,128],
+    [183,141],[181,156],[186,171],[173,180],[169,196],[236,196],[236,166],
+    [218,170],[205,166],[193,172],[189,156],[191,139],[184,123],[166,107],
+    [164,94],[158,68],[161,52],[158,24],[164,0]]],
+  ground: ['scrub','grass','gravel','scrub','dirt'],
+  streets: [
+    { axis: 'x', at: 26, from: 0, to: 130, roadClass: 'rural', offsets: [-3,2] },
+    { axis: 'x', at: 52, from: 66, to: 130 },
+    { axis: 'x', at: 78, from: 66, to: 130 },
+    { axis: 'x', at: 104, from: 32, to: 130, roadClass: 'commercial' },
+    { axis: 'y', at: 66, from: 26, to: 104 },
+    { axis: 'y', at: 98, from: 26, to: 166 },
+    { axis: 'y', at: 130, from: 26, to: 166, offsets: [1,1] },
+    // Uranium Road bends toward the school. Saskatchewan closes the loop.
+    { axis: 'y', at: 32, from: 104, to: 196, roadClass: 'rural', offsets: [4,3,-2] },
+    { axis: 'x', at: 135, from: 98, to: 130 },
+    { axis: 'x', at: 166, from: 32, to: 130, offsets: [2,3] },
+    { axis: 'x', at: 104, from: 130, to: 205, roadClass: 'rural', offsets: [2,0,-5,-6] },
+    { axis: 'x', at: 104, from: 205, to: 236, roadClass: 'rural', offsets: [1,4] },
+    { axis: 'y', at: 205, from: 0, to: 153, roadClass: 'rural', offsets: [-4,-3,2] },
+  ],
+  parks: [
+    { name: 'Old rink slab', x: 73, y: 33, w: 17, d: 12, cover: 'gravel' },
+    { name: 'Float base apron', x: 196, y: 154, w: 24, d: 9, cover: 'gravel' },
+  ],
+  frontages: [
+    { x: 42, y: 76, w: 98, d: 44, limit: 6, types: ['storefront','corner-shop','telephone-exchange'] },
+    { x: 42, y: 10, w: 98, d: 66, limit: 9, types: ['ranch','cottage','manufactured-home','detached-garage'] },
+    { x: 26, y: 120, w: 112, d: 64, limit: 7, types: ['cottage','porch-house','detached-garage'] },
+  ],
+  landmarks: [
+    { buildingId: 'public-works-office', label: 'Permanent Temporary Office', x: 74, y: 112 },
+    { buildingId: 'small-grocery', label: 'Parkes General Store', x: 105, y: 85 },
+    { buildingId: 'school-classroom-wing', label: 'Ben McIntyre School', x: 5, y: 137 },
+    { buildingId: 'roadside-diner', label: 'Dixie Diner', x: 49, y: 111 },
+  ],
+  spawn: { x: 142, y: 105, heading: Math.PI },
+  cores: [{ x: 98, y: 98, r: 22 }],
+  shortBlocks: 'narrow', tightLots: true, fillCount: 24, block: { w: 32, d: 30 },
+  timeLimit: 110, dollarTarget: 3000,
+  fitTerrain(town) {
+    gradeTown(town, (x, y) => grade(x, y) + .6 * Math.sin(x / 6) * Math.cos(y / 7), grade);
+    // Pine clusters leave gaps along the banks and the two open slabs.
+    town.sceneryLimit = 540;
+    for (let x = 74; x < 90; x += 2.5) {
+      sidewalkProp(town, 'chain-fence', x, 33);
+      if (x < 82) sidewalkProp(town, 'chain-fence', x, 45);
+    }
+    const rng = new Rng(town.seed);
+    for (let i = 0; i < 85; i++) {
+      const cx = rng.range(5, 231), cy = rng.range(5, 191);
+      if (cx > 46 && cx < 140 && cy > 21 && cy < 120 && i % 2) continue;
+      for (let j = 0; j < 7; j++) {
+        const x = cx + rng.range(-4, 4), y = cy + rng.range(-4, 4);
+        if (town.props.length >= town.sceneryLimit) return;
+        if (URANIUM_CITY.parks.some(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.d)) continue;
+        sidewalkProp(town, rng.next() < .8 ? 'pine' : 'pine-sapling', x, y);
+      }
+    }
+  },
+};
