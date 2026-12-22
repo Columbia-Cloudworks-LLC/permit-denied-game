@@ -186,6 +186,7 @@ export class ArcadeRun implements DamageObserver {
   get fill() { return this.span ? this.timer / this.span : 0; }
   get chains() { return this.recipients.size; }
   get title() {
+    if (this.destinationId === 'gn-6172763' && this.job === 'standard') return 'The Three-Year Warranty';
     if (this.destinationId === 'gn-5128581' && this.job === 'standard') return 'Special Permit Expired';
     if (this.destinationId === 'gn-4671654' && this.job === 'standard') return 'Approved Vendors Only';
     return this.chicago && this.job === 'chain' ? 'Chicago Domino Effect' : JOB_NAMES[this.job]; }
@@ -199,6 +200,8 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get objective() {
+    if (this.destinationId === 'gn-6172763' && this.job === 'standard')
+      return 'Clear CANDU High, both workshops and both gyms. Spare Ben McIntyre School.';
     if (this.destinationId === 'gn-5128581' && this.job === 'standard')
       return 'They wouldn’t open my bid. Strip the Flatiron sheds, drop the Garden and topple 432 Park.';
     if (this.destinationId === 'gn-4671654' && this.job === 'standard')

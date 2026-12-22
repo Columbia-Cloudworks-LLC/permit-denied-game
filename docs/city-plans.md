@@ -167,16 +167,32 @@ One city per region in `CITY_PLANS`, on County 6. A region that authors more tha
 
 ## Uranium City, Saskatchewan
 
-Open `?mode=challenge&destination=gn-6172763`. The Ice Road Parking Authority
-issued a ticket in July. Clear its office and the Permanent Temporary Office
-and salvage $3,000 in 110 seconds. Keep Parkes General Store and Ben
-McIntyre School standing for $1,500 when the work is complete.
+Open `?mode=challenge&destination=gn-6172763` for **The Three-Year Warranty**.
+The dozer starts north of the abandoned CANDU campus. Completely bring down
+the classroom block, art studio, wood shop and both gyms within 210 seconds.
+Any order works. The pin moves to the next outstanding wing. Salvage
+the CANDU HIGH sign by breaking its mounts before half the classroom wall
+cells are gone. Spare Ben McIntyre School and Parkes General Store.
+Finish any detours before the last collapse. The $3,000 salvage goal
+and the Permanent Temporary Office are optional.
+
+Cross the Fredette to the east bank and drive past the model headframe to
+hear the mining history. Visit and leave the exhibit undamaged for $1,250.
+The exhibit is fictional. Dates follow the [Canadian Nuclear Safety Commission
+history of Beaverlodge, Gunnar and Lorado](https://www.cnsc-ccsn.gc.ca/eng/resources/maps-of-nuclear-facilities/iemp/beaverlodge/).
+
+The campus layout and northwest lot are interpretations for play.
+[MBC Radio](https://www.mbcradio.com/photoessay-uranium-citys-40-years-later)
+reports the $11 million cost and two graduating classes.
+[Steve Schwarz](https://www.steveschwarz.com/index.php/nggallery/slideshow?p=6588)
+dates the reopening to 1979 and closure to 1983. The warranty is a joke.
+The gym radio cue recalls [Ryan Meili's account of the warped floor](https://www.ominocity.com/2013/09/04/ghost-town-saskatchewan-uranium-city-photo-essay/).
 
 The north-up plan follows the [townsite on OpenStreetMap](https://www.openstreetmap.org/#map=15/59.569/-108.612)
 (© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright)).
 From west to east, Fission Avenue, Nuclear Avenue and Fredette Road span the
 numbered streets north of Uranium Road. The Fredette River bends southeast
-below the bridge toward the water aerodrome. The school sits southwest of
+below the bridge toward the water aerodrome. Ben McIntyre sits southwest of
 the shops. The downtown blocks are widened and squared up for play. The
 school approach, southern loop and road to the float base are shortened.
 Grades and shorelines are illustrative. The regional mines, land airport

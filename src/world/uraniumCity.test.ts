@@ -1,8 +1,11 @@
+import { ParticlePool } from '../fx/particles';
+import { SIM_DT } from '../game/constants';
+import { applyCellDamage, stepStructures } from '../structure/building';
 import { expect, it } from 'vitest';
 import { ArcadeRun } from '../game/arcade';
 import { MapObjectives } from '../game/objectives';
 import { availableTownValue } from '../game/campaignValue';
-import { countyAt, placementForRules, resolveCountyLink } from '../game/overworld';
+import { countyAt, placementForRules, projectsForCity, resolveCountyLink } from '../game/overworld';
 import { parseSessionFromSearch } from '../game/session';
 import { biomeById } from './biomes';
 import { climateById } from './climate';
@@ -32,16 +35,55 @@ it.each(['summer', 'winter'] as const)('keeps the Fredette crossing and local se
     expect(arcade.targets.some(b => b.cityLandmark)).toBe(false);
   }
   arcade.select('standard');
-  const list = new MapObjectives(town, arcade, county.level, 'uranium-city');
-  expect(list.required.map(t => t.short)).toEqual(['Permit office', 'Permanent Temporary Office', 'Salvage $3,000']);
-  expect(list.required.some(t => t.target?.cityLandmark)).toBe(false);
-  const bonus = list.extras.find(t => t.text.includes('Parkes'))!;
-  list.step(3000);
-  expect(bonus.done).toBe(false);
-  for (const task of list.required) if (task.target) task.target.retired = true;
-  const store = town.buildings.find(b => b.regionalSignature === 'Parkes General Store')!;
-  if (season === 'winter') store.retired = true;
-  list.step(3000);
+  const mission = projectsForCity('uranium-city', town)!;
+  const list = new MapObjectives(town, arcade, county.level, 'uranium-city', undefined, mission);
+  expect(arcade.title).toBe('The Three-Year Warranty');
+  expect(list.required.map(t => t.short)).toEqual(['CANDU High', 'Art & wood shop', 'Both gyms']);
+  const step = () => {
+    mission.step(1);
+    return list.step(list.bonusPaid).cash;
+  };
+  const parts = mission.projects.flatMap(job => job.parts.map(p => p.building));
+  const [main, art, shop, gym1, gym2] = parts;
+  expect(parts).toHaveLength(5);
+  const particles = new ParticlePool();
+  const knockDown = (b: typeof main) => {
+    for (const c of b.cells) if (!c.floor) applyCellDamage(b, c, 100000, 1, 0, particles, []);
+    for (let i = 0; i < 480; i++) stepStructures([b], SIM_DT, particles, []);
+    expect(b.fullyDown, b.name).toBe(true);
+  };
+  expect(step()).toBe(0);
+  const sign = main.facadeDetails[0];
+  if (season === 'summer') {
+    mission.step(2, {x: 180, y: 100});
+    mission.step(3, {x: 180, y: 100});
+    expect(mission.notices.filter(n => n.startsWith('LORADO'))).toHaveLength(1);
+    const support = main.grid[sign.floor][sign.gx][sign.gy]!;
+    applyCellDamage(main, support, 100000, 1, 0, particles, []);
+    for (let i=0; i<90; i++) stepStructures([main], SIM_DT, particles, []);
+    expect(step()).toBe(1000);
+  }
+  knockDown(gym2);
+  knockDown(art);
+  expect(step()).toBe(0);
+  expect(list.next?.target).toBe(main);
+  knockDown(main);
+  expect(step()).toBe(0);
+  expect(list.next?.target).toBe(shop);
+  knockDown(shop);
+  step();
+  expect(list.next?.target).toBe(gym1);
+  expect(list.ready).toBe(false);
+  if (season === 'winter') {
+    town.buildings.find(b => b.regionalSignature === 'Parkes General Store')!.cells[0].hp--;
+  }
+  // The usual 90% demolition threshold must not finish a warranty job.
+  for (const c of gym1.cells.slice(1)) c.state = 'gone';
+  step();
+  expect(list.ready).toBe(false);
+  for (const c of gym1.cells.slice(1)) c.state = 'intact';
+  knockDown(gym1);
+  expect(step()).toBe(2000 + (season === 'summer' ? 1500 + 1250 : 0));
   expect(list.ready).toBe(true);
-  expect(bonus.done).toBe(season === 'summer');
+  expect(step()).toBe(0);
 });

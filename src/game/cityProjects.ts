@@ -8,7 +8,7 @@ type Position = { x: number; y: number };
 
 export function project(label: string, text: string, line: () => string, ...buildings: Building[]) {
   return {
-    label, text, line, done: false, detail: '0%',
+    label, text, line, fullClearance: false, done: false, detail: '0%',
     describe: undefined as (() => string) | undefined,
     parts: buildings.map(building => ({ building, done: false, progress: 0 })),
   };
@@ -21,7 +21,17 @@ function advance(job: Project) {
   for (const part of job.parts) {
     if (part.done) continue;
     const b = part.building;
-    const state = b.retired ? { ready: true, progress: 1 } : demolitionStatus([b]);
+    if (b.retired) {
+      part.done = true;
+      part.progress = 1;
+      continue;
+    }
+    const state = demolitionStatus([b]);
+    if (job.fullClearance) {
+      part.progress = 1 - state.remaining / b.cells.length;
+      part.done = !!b.fullyDown;
+      continue;
+    }
     part.progress = state.progress;
     part.done = state.ready && b.coreCollapse?.phase !== 'falling' && b.coreCollapse?.phase !== 'warning';
   }

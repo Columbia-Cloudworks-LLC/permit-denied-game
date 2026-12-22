@@ -1,3 +1,4 @@
+import { dressSite } from './siteArt';
 import { Rng } from '../../game/rng';
 import { sidewalkProp } from './sidewalkProp';
 import type { CityPlan } from '../cityPlan';
@@ -18,6 +19,7 @@ export const URANIUM_CITY: CityPlan = {
     [164,94],[158,68],[161,52],[158,24],[164,0]]],
   ground: ['scrub','grass','gravel','scrub','dirt'],
   streets: [
+    { axis: 'y', at: 18, from: 26, to: 76, roadClass: 'service' },
     { axis: 'x', at: 26, from: 0, to: 130, roadClass: 'rural', offsets: [-3,2] },
     { axis: 'x', at: 52, from: 66, to: 130 },
     { axis: 'x', at: 78, from: 66, to: 130 },
@@ -43,18 +45,27 @@ export const URANIUM_CITY: CityPlan = {
     { x: 26, y: 120, w: 112, d: 64, limit: 7, types: ['cottage','porch-house','detached-garage'] },
   ],
   landmarks: [
+    { buildingId: 'uc-main', label: 'CANDU High School', x: 31, y: 34 },
+    { buildingId: 'uc-art', label: 'CANDU Art Studio', x: 25, y: 49 },
+    { buildingId: 'uc-shop', label: 'CANDU Woodworking', x: 25, y: 61 },
+    { buildingId: 'uc-west', label: 'CANDU West Gym', x: 49, y: 48 },
+    { buildingId: 'uc-east', label: 'CANDU East Gym', x: 49, y: 63 },
+    { buildingId: 'uc-hoist', label: 'Beaverlodge Mining Exhibit', x: 174, y: 86 },
     { buildingId: 'public-works-office', label: 'Permanent Temporary Office', x: 74, y: 112 },
     { buildingId: 'small-grocery', label: 'Parkes General Store', x: 105, y: 85 },
     { buildingId: 'school-classroom-wing', label: 'Ben McIntyre School', x: 5, y: 137 },
     { buildingId: 'roadside-diner', label: 'Dixie Diner', x: 49, y: 111 },
   ],
-  spawn: { x: 142, y: 105, heading: Math.PI },
+  spawn: { x: 40, y: 26, heading: Math.PI / 2 },
   cores: [{ x: 98, y: 98, r: 22 }],
   shortBlocks: 'narrow', tightLots: true, fillCount: 24, block: { w: 32, d: 30 },
-  timeLimit: 110, dollarTarget: 3000,
+  timeLimit: 210, dollarTarget: 3000,
   fitTerrain(town) {
     gradeTown(town, (x, y) => grade(x, y) + .6 * Math.sin(x / 6) * Math.cos(y / 7), grade);
     // Pine clusters leave gaps along the banks and the two open slabs.
+    dressSite('gn-6172763', town);
+    sidewalkProp(town, 'pine-sapling', 32, 43);
+    sidewalkProp(town, 'pine-sapling', 46, 43);
     town.sceneryLimit = 540;
     for (let x = 74; x < 90; x += 2.5) {
       sidewalkProp(town, 'chain-fence', x, 33);

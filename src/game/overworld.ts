@@ -1,10 +1,12 @@
 export { ChicagoMission, chicagoSalvage } from './chicagoMission';
 export { ChicagoSigns } from '../render/chicagoSigns';
+import { UraniumCityMission } from './uraniumCityMission';
 import { AustinMission } from './austinMission';
 import { NewYorkMission } from './newYorkMission';
 import type { Town } from '../world/town';
 
 export function projectsForCity(id: string | undefined, town: Town) {
+  if (id === 'uranium-city') return new UraniumCityMission(town);
   if (id === 'austin') return new AustinMission(town);
   if (id === 'new-york-city') return new NewYorkMission(town);
 }
