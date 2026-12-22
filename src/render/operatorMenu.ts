@@ -17,7 +17,7 @@ import type { AtlasState, AtlasView } from './atlasView';
 import { MENU_LABELS as L, MODE_LABELS } from '../game/menuLabels';
 import { labeledMenuButton, MENU_ICONS, soundButtonContent } from './menuIcons';
 
-type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'equipment' | 'settings' | 'reset';
+type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'cities' | 'equipment' | 'settings' | 'reset';
 
 /** The running game's setup, adopted when the pause menu opens. */
 export interface MenuSetup {
@@ -627,7 +627,7 @@ export class OperatorMenu {
   back(): void {
     if (this.leaving) return;
     if (this.confirm) { this.dismiss(); return; }
-    const parent: Partial<Record<Page, Page>> = { region: 'overworld', reset: 'settings' };
+    const parent: Partial<Record<Page, Page>> = { region: 'overworld', reset: 'settings', cities: 'about' };
     if (this.page !== 'home') this.navigate(parent[this.page] ?? 'home');
     else if (this.mode === 'pause') this.actions.resume();
   }
@@ -709,7 +709,7 @@ export class OperatorMenu {
     // Any other page replaces the body: let go of the detached map and its pan/zoom listeners.
     if (!mapPage) this.atlasView?.reset();
     if (mapPage) this.progress = this.world.sharedCountyProgress();
-    const titles = { home: this.mode === 'title' ? TITLE : 'Paused', overworld: 'North America', region: page === 'region' ? this.world.regionById(this.regionId)!.name : '', controls: L.controls, about: L.about, equipment: 'Equipment & Objective', settings: 'Settings', reset: 'Clear Progress' };
+    const titles = { home: this.mode === 'title' ? TITLE : 'Paused', overworld: 'North America', region: page === 'region' ? this.world.regionById(this.regionId)!.name : '', controls: L.controls, about: L.about, cities: L.cities, equipment: 'Equipment & Objective', settings: 'Settings', reset: 'Clear Progress' };
     this.heading.textContent = titles[page];
     this.root.querySelector<HTMLElement>('.nameplate')!.hidden = !titlePage && page !== 'about';
     this.pages[page]();
@@ -757,6 +757,17 @@ export class OperatorMenu {
     overworld: () => this.showAtlas(false),
     region: () => this.showAtlas(true),
     controls: () => this.infoPage('controls', pages => pages.CONTROLS_HTML),
+    cities: () => {
+      const host = document.createElement('div');
+      host.className = 'city-index';
+      host.textContent = 'Loading city index…';
+      this.body.replaceChildren(host);
+      void import('./cityIndex').then(({ showCityIndex }) => {
+        if (this.mode && host.parentNode === this.body) showCityIndex(host);
+      }, () => {
+        host.innerHTML = '<p role="alert">Could not load the city index.</p><button data-nav="cities">Try again</button>';
+      });
+    },
     about: () => this.infoPage('about', pages => pages.aboutHtml(publisher) + facebookLink, () => {
       this.body.querySelector<HTMLAnchorElement>('[data-facebook-link]')?.setAttribute('href', facebookUrl);
       // The notices are 16 kB of licence text behind a collapsed disclosure; they load with the page, not at startup.

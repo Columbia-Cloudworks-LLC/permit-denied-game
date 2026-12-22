@@ -1,6 +1,12 @@
 # Road atlas field guide
 
-The Living Atlas covers 1,000 real sites in all 441 campaign districts across 50 states and 13 Canadian provinces and territories. The United States has 795 sites and Canada has 205. The catalog contains 22 authored destinations, 890 procedural towns and 88 fixed estate sites. The gazetteer anchors the place on the atlas. Streets, climate, traffic, vegetation, landmarks and weather in play are game interpretations. Campaign districts have no administrative standing.
+The Living Atlas covers all 441 campaign districts across 50 states and 13 Canadian provinces and territories. The gazetteer anchors the place on the atlas. Streets, climate, traffic, vegetation, landmarks and weather in play are game interpretations. Campaign districts have no administrative standing.
+
+## City index
+
+Open **About → City index** to see every atlas destination, largest population first. Click a column heading to sort or reverse it. Use the layout totals to filter, or search by name, alias or region. A dash marks an unavailable GeoNames estimate. These entries stay last when sorting by population.
+
+The [index](../src/render/cityIndex.ts) reads [the game catalog](../src/world/destinations.ts) when the page opens. A registered city plan counts as **Authored** in any district. Of the remaining destinations, the capitol district uses **Fixed estate** and the others use **Procedural**. Adding a destination or registering a plan updates the list and totals with the next game build.
 
 ## Town scale
 
