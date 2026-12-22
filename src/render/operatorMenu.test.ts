@@ -661,6 +661,22 @@ it('walks the info pages, and Escape steps back before it resumes', async () => 
   expect(actions.resume).toHaveBeenCalledOnce();
 });
 
+it.each(['title', 'pause'] as const)('keeps the city index inside About from %s', async mode => {
+  menu.show(mode, { session: 'sandbox' });
+  expect(button('[data-nav="cities"]')).toBeNull();
+  button('[data-nav="about"]').click();
+  await vi.waitFor(() => expect(button('[data-nav="cities"]')).not.toBeNull());
+  button('[data-nav="cities"]').click();
+  expect(heading()).toBe(L.cities);
+  await vi.waitFor(() => expect(menu.root.querySelector('.city-index tbody tr')).not.toBeNull(), { timeout: 5000 });
+  if (mode === 'title') button('[data-nav="back"]').click();
+  else key(menu.root, { key: 'Escape' });
+  expect(heading()).toBe(L.about);
+  await vi.waitFor(() => expect(button('[data-nav="cities"]')).not.toBeNull());
+  expect(menu.root.querySelector('.city-index')).toBeNull();
+  expect(actions.resume).not.toHaveBeenCalled();
+});
+
 it('toggles sound with M except while typing in a field', async () => {
   menu.show('title', { session: 'sandbox' });
   key(menu.root, { key: 'm' });

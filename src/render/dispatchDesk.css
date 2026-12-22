@@ -161,6 +161,19 @@
 .desk-manual h2 { margin: 15px 0 8px; color: var(--brass); font: bold 13px/1.25 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
 .desk-manual .control-list { margin: 0; }
 .desk-manual .control-list div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; }
+.credits-list > div:has([data-nav="cities"]) { align-items: center; padding-block: 4px; }
+#hud-root .credits-list [data-nav="cities"] {
+  padding: 0 4px 0 0;
+  border: none;
+  box-shadow: none;
+  color: #f1ca76;
+  background: transparent;
+  font: 13px/1.5 Arial, sans-serif;
+  letter-spacing: normal;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#hud-root .credits-list [data-nav="cities"]:hover { color: var(--paper); }
 .desk-manual .control-list dd { text-align: right; font: 14px/1.4 Arial,sans-serif; }
 .desk-manual kbd { display: inline-block; background: #efe7d3; color: #2d2a21; border-radius: 3px; box-shadow: 0 2px #b0a587; padding: 4px 7px; font: bold 13px/1.1 var(--mono); }
 @media (max-height: 780px) {
