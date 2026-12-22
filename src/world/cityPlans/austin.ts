@@ -8,6 +8,7 @@ const LAKE = {north:198, south:220};
 const width = 228, depth = 294;
 export const AUSTIN: CityPlan = {
   id: 'austin', name: 'Austin', width, depth,
+  spawn: { x: 46, y: 20, heading: Math.PI / 2 },
   land: [[[0,0],[width,0],[width,depth],[0,depth]]],
   water: [
     // A broad western bend narrows at the Congress piers, then turns toward Holly.

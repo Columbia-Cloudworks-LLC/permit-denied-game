@@ -26,14 +26,16 @@ describe('regional landmark pack', () => {
       'vancouver-lookout', 'vancouver-sails', 'vancouver-station',
       'cabildo-arcade', 'creole-court', 'pontalba-house', 'presbytere-hall', 'st-louis-cathedral',
     ]);
-    let existing = 0, added = 0, austin = 0;
+    let existing = 0, added = 0, austin = 0, nyc = 0;
     for (const [file, text] of files) {
       if (file.split('/')[2].startsWith('atx-')) austin += text.length;
+      else if (file.split('/')[2].startsWith('nyc-')) nyc += text.length;
       else if (expedition.has(file.split('/')[2])) added += text.length;
       else existing += text.length;
     }
     // Keep Austin's sixteen sites separate from the original and expedition budgets.
     expect(austin).toBeLessThan(38_000);
+    expect(nyc).toBeLessThan(14_000);
     expect(existing).toBeLessThan(180_000);
     expect(added).toBeLessThan(26_000);
   });

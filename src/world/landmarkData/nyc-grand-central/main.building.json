@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "nyc-grand-central",
+  "label": "GRAND CENTRAL TERMINAL",
+  "w": 10,
+  "d": 8,
+  "floors": 4,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 14140571,
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "traits": {"use": ["landmark"], "form": ["terminal"], "style": ["beaux-arts"], "scale": ["low-rise"]},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {"id": "hall", "role": "hall", "x": 0, "y": 0, "w": 10, "d": 8, "floor": 0, "floors": 3, "layout": "floor.layout.json"},
+    {"id": "clerestory", "role": "clerestory", "x": 1, "y": 1, "w": 8, "d": 6, "floor": 3, "floors": 1, "layout": "floor.layout.json"}
+  ],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}]
+}

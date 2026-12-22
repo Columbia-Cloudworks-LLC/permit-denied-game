@@ -34,7 +34,7 @@ describe('authored street continuations', () => {
   it('keeps Liberty Island and Navy Pier as local destinations', () => {
     const ny = trafficGateways(grid(CITY_PLANS['US-NY']!));
     expect(ny).toHaveLength(6);
-    expect(ny.every(e => e.y === 0 || e.x === 0 || e.x === 156)).toBe(true);
+    expect(ny.every(e => e.y === 0 || e.x === 0 || e.x === CITY_PLANS['US-NY']!.width)).toBe(true);
     expect(trafficGateways(grid(CITY_PLANS['US-IL']!))).toHaveLength(11);
   });
 
