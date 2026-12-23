@@ -67,6 +67,7 @@ export abstract class CityProjects {
   private reported = false;
   private readonly heard = new Set<string>();
   private until = 5;
+  failure?: string;
   down = 0;
   noticeTarget?: Pick<import('../structure/types').Prop, 'x' | 'y' | 'w' | 'd' | 'elev' | 'broken'>;
 

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "sea-court",
+  "label": "COURTHOUSE",
+  "w": 8,
+  "d": 6,
+  "floors": 8,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 13748660,
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "traits": {"use": ["landmark"], "form": ["slab"], "style": ["international"], "scale": ["mid-rise"]},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "coreCollapse": {"supports": [{"x": 4, "y": 4, "weight": 1}, {"x": 4, "y": 1, "weight": 1}, {"x": 1, "y": 1, "weight": 1}, {"x": 6, "y": 4, "weight": 1}, {"x": 6, "y": 3, "weight": 1}, {"x": 1, "y": 3, "weight": 1}], "capacityThreshold": 0.88, "warningDuration": 1.7, "duration": 2.3},
+  "sections": [{"id": "base", "role": "base", "x": 0, "y": 0, "w": 8, "d": 6, "floor": 0, "floors": 8, "layout": "floor.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}]
+}
