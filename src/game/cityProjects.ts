@@ -10,6 +10,7 @@ export function project(label: string, text: string, line: () => string, ...buil
   return {
     label, text, line, fullClearance: false, done: false, detail: '0%',
     refund: 0,
+    checklist: undefined as (() => { done: boolean; detail: string }) | undefined,
     inspect: undefined as (() => { done: boolean; detail: string }) | undefined,
     describe: undefined as (() => string) | undefined,
     parts: buildings.map(building => ({ building, done: false, progress: 0 })),
@@ -43,8 +44,10 @@ function advance(job: Project) {
   }
   // Switch the live map pin even when the player tackles parts out of order.
   const next = job.parts.find(p => !p.done);
-  job.done = !next;
-  if (!next) job.detail = 'Down';
+  const checklist = job.checklist?.();
+  job.done = !next && (!checklist || checklist.done);
+  if (checklist && !checklist.done) job.detail = checklist.detail;
+  else if (!next) job.detail = 'Down';
   else job.detail = job.describe?.() ?? (next.progress === 1 ? 'Settling' : Math.floor(next.progress * 100) + '%');
 }
 

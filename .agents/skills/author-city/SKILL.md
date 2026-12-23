@@ -26,7 +26,7 @@ Unless implementation was also requested, end with the pitch. Once authorized, f
 ## Build and check
 
 - Use a dedicated worktree from current main for new work. Follow CLAUDE.md and docs/city-plans.md. Preserve existing atlas IDs, shared district defaults, progress and sandbox behavior. Use the existing generator. Record sources, projection and deliberate deviations.
-- Drive each contract from its actual spawn to a settled win with stock controls and the clock running. A nearby blade test can miss a protected landmark on the approach or a heat failure between targets.
+- Drive each contract from its actual spawn to a settled win with stock controls and the clock running. A nearby blade test can miss a protected landmark on the approach or a heat failure between targets. Check preservation payouts at settlement, since leaving a site can also damage a protected neighbor.
 - Keep plan data, contract copy and site art lazy. Run the landmark pack and bundle budget checks early. Build with the public repository value of `FACEBOOK_PAGE_URL` so the initial bundle includes the same page link as CI. Account for city-specific assets separately following existing tests and keep existing limits intact.
 - When adding props in `fitTerrain`, count existing dressing against the campaign level’s budget. Check `validateTown(town).issues` on the finished layout in summer and winter.
 - Test real stock-blade access, collapse, protection, optional payouts, alternate objective order, traversal and retries. Inspect game captures at play and overview zoom. Check east-facing lettering, objective wrapping and all pause controls. Refresh the atlas photo after the last visual edit. Finish captures before regenerating the photo index to avoid live reload interrupting the run.

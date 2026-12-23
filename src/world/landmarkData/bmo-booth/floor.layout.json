@@ -1,0 +1,6 @@
+{
+  "partitions": false,
+  "rooms": [
+    {"id": "floor", "kind": "retail", "floor": 0, "x": 0, "y": 0, "w": 1, "d": 1, "finish": "tile", "contents": [{"id": "counter", "kind": "counter", "x": 0.08, "y": 0.15, "w": 0.22, "d": 0.6, "h": 1, "rotation": 0}, {"id": "till", "kind": "counter", "x": 0.7, "y": 0.12, "w": 0.21, "d": 0.27, "h": 1, "rotation": 0}]}
+  ]
+}
