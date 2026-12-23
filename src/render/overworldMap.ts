@@ -1,3 +1,4 @@
+import { cityContract } from '../game/cityContracts';
 import { JOB_NAMES, mapClock, mapJob } from '../game/arcade';
 import { finaleBonus } from '../game/rewards';
 import { TRIP_LIGHT, type TripLight } from './tripLight';
@@ -461,16 +462,22 @@ export interface CountyCardRun {
 
 
 
-function uraniumContracts(seconds: number, choice: CountyViewState['contract']) {
-  const rows = [
+function cityContracts(seconds: number, choice: CountyViewState['contract'], seattle: boolean) {
+  const rows = seattle ? [
+    ['standard', 'Drop Safeco Plaza. Spare the Needle.'],
+    ['ship', 'Sink the garage. Spare Smith Tower.'],
+    ['process', 'Drop County Admin. Spare the court.'],
+    ['mercer', 'Clear six signals and three barriers.'],
+    ['climate', 'Shatter the three Spheres.'],
+  ] as const : [
     ['standard', 'Clear all five CANDU school buildings.'],
     ['deposit', 'Bury rubble at six vacant houses.'],
     ['water', 'Retire the annex and 15 boil notices.'],
     ['shutdown', 'Drop the TV mast and recruitment booth.'],
   ] as const;
-  return `<fieldset class="uc-jobs"><legend>Choose a contract · 4 jobs</legend>${rows.map(([id, tip]) =>
+  return `<fieldset class="uc-jobs"><legend>Choose a contract · ${rows.length} jobs</legend>${rows.map(([id, tip]) =>
     `<label><input type="radio" name="uc-job" value="${id}" ${(choice ?? 'standard') === id ? 'checked' : ''}>
-      <span>${id === 'standard' ? 'The Three-Year Warranty' : JOB_NAMES[id]}</span>
+      <span>${id === 'standard' ? (seattle ? 'Return to Sender' : 'The Three-Year Warranty') : JOB_NAMES[id]}</span>
       <time>${clock(mapClock(id, seconds))}</time><small>${tip}</small></label>`).join('')}</fieldset>`;
 }
 
@@ -483,9 +490,10 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const status = progress.visited(place.id) ? 'cleared' : progress.isUnlocked(view.kind, region.id, county.index) ? 'open' : 'locked';
   const level = county.level;
   const flavor = REGIONAL_FLAVORS[region.flavor];
+  const seattle = place.planId === 'seattle';
   const uranium = place.planId === 'uranium-city';
   const list = (items: string[]) => items.map(label => `<li>${escapeHtml(label)}</li>`).join('');
-  const signatures = list(place.planId === 'houston' ? ['Astrodome', 'Beer Can House', 'Waugh Drive bat bridge']
+  const signatures = list(seattle ? ['Sinking Ship', 'Space Needle', 'The Spheres'] : place.planId === 'houston' ? ['Astrodome', 'Beer Can House', 'Waugh Drive bat bridge']
     : uranium ? ['CANDU High School', 'Fredette bridge', 'Fay headframe']
     : [...flavor.signatures, ...county.archetype.signatures].slice(0, 3).map(spec => spec.label));
   // The chains this state or province actually stamps onto its storefronts, diners and canopies.
@@ -494,6 +502,7 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const fact = (icon: string, label: string, value: string) => `<div><dt title="${label}">${icon}${sr(label)}</dt><dd>${value}</dd></div>`;
   const job = mapJob(place.id);
   const highlights: Record<string, string> = {
+    'gn-5809844': 'Drop Safeco Plaza. Spare the Needle.',
     'gn-4699066': 'Clear the generator yard, 801 St. Joseph and the Astrodome.',
     'gn-4887398': 'Hancock · Mart · Sears',
     'gn-4243951': 'Ground Gladys',
@@ -553,8 +562,8 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   return `<section data-place="${place.id}" class="county-card dossier ${status}${holdout ? ' holdout' : ''}" aria-labelledby="county-card-title">
 <button type="button" class="clear-stop" data-menu-action="clear-stop" aria-label="Close destination">×</button>${print}<h3 id="county-card-title">${escapeHtml(county.shortName)}</h3>
 <p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(uranium ? 'Northern mining town' : place.primary ? county.archetype.label : profileFor(place).label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
-${uranium && view.kind === 'challenge' && status !== 'locked'
-  ? uraniumContracts(seconds, view.contract)
+${(uranium || seattle) && view.kind === 'challenge' && status !== 'locked'
+  ? cityContracts(seconds, cityContract(view.contract, place.id) ? view.contract : undefined, seattle)
   : `<dl class="credits-list county-facts job-target">${objective}</dl>`}
 ${controls}
 ${lockNote}${runNote}

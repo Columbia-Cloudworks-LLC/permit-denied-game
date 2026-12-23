@@ -1,3 +1,5 @@
+import { initializeCore } from '../../structure/coreCollapse';
+import { dressSite } from './siteArt';
 import { roofScreens } from '../../render/cityRoofs';
 import { sidewalkProp } from './sidewalkProp';
 import { gradeTown, smooth } from '../grading';
@@ -33,6 +35,7 @@ const berth = (street: number, name: string) => ({ name, axis: 'x' as const, x: 
 export const SEATTLE: CityPlan = {
   id: 'seattle',
   name: 'Seattle',
+  spawn: { x: 19, y: 134, heading: 0 },
   width: 176,
   depth: 216,
   land: [
@@ -66,7 +69,7 @@ export const SEATTLE: CityPlan = {
     { axis: 'x', at: 14, from: 32, to: 176 },
     { axis: 'x', at: 44, from: 32, to: 176, roadClass: 'commercial' },
     // Bell Street
-    { axis: 'x', at: 74, from: 32, to: 176 },
+    { axis: 'x', at: 74, from: 32, to: 176, offsets: [-1.3, -.7] },
     // Out onto Pier 59
     { axis: 'x', at: 104, from: 8, to: 176 },
     // Pike Street, out onto Pier 57
@@ -85,6 +88,10 @@ export const SEATTLE: CityPlan = {
   ],
   ferries: [berth(104, 'Pier 59 ferry'), berth(134, 'Pier 57 ferry'), berth(164, 'Pier 54 ferry')],
   parks: [
+    // Keep a low foreground southeast of the domes and the Mercer signals.
+    { name: 'Seventh Avenue plaza', x: 114, y: 108, w: 18, d: 21, trees: 6, tree: 'pine' },
+    { name: 'Denny greenway', x: 140, y: 108, w: 17, d: 22, trees: 7, tree: 'pine' },
+    { name: 'Mercer verge', x: 140, y: 24, w: 18, d: 15, trees: 5, tree: 'pine' },
     { name: 'Seattle Center', x: 113.5, y: 29.5, w: 20.5, d: 11.5, trees: 10 },
     { name: 'Center House Lawn', x: 86.5, y: 16.5, w: 9, d: 14, trees: 6 },
     { name: 'Victor Steinbrueck Park', x: 36, y: 110, w: 16, d: 11, trees: 7 },
@@ -102,6 +109,23 @@ export const SEATTLE: CityPlan = {
     { buildingId: 'colman-ferry-terminal', label: 'Colman Dock', x: 8.5, y: 184.4 },
     { buildingId: 'aquarium-pier-shed', label: 'Seattle Aquarium', x: 8, y: 94.4 },
     { buildingId: 'curiosity-pier-shed', label: 'Pier 54', x: 9, y: 154.4 },
+    // Second and Yesler. Three independently supported decks widen uphill.
+    { buildingId: 'sea-bow', label: 'Sinking Ship bow', x: 64, y: 186 },
+    { buildingId: 'sea-mid', label: 'Sinking Ship midships', x: 68, y: 183.7 },
+    { buildingId: 'sea-stern', label: 'Sinking Ship stern', x: 72, y: 181.4 },
+    { buildingId: 'sea-store', label: 'First Avenue shops', x: 64, y: 170 },
+    { buildingId: 'sea-court', label: 'King County Courthouse', x: 89, y: 170 },
+    { buildingId: 'sea-county', label: 'County Administration', x: 92, y: 181 },
+    { buildingId: 'sea-box', label: 'Safeco Plaza', x: 91, y: 144, clear: 2, view: 15 },
+    { buildingId: 'sea-tee', label: 'Rainier Tower', x: 118, y: 141 },
+    // Stagger the three glasshouses to give each its own blade approach.
+    { buildingId: 'sea-office', label: 'Day One', x: 117, y: 84, clear: 2, view: 13 },
+    { buildingId: 'sea-sphere', label: 'West Sphere', x: 115, y: 95 },
+    { buildingId: 'sea-sphere', label: 'Center Sphere', x: 120.5, y: 94 },
+    { buildingId: 'sea-sphere', label: 'East Sphere', x: 126, y: 95 },
+    // Two runs of three signal islands with the work zone between them.
+    ...[114, 120, 126, 141, 147, 153].map(x => ({ buildingId: 'sea-signal', label: 'Mercer signal', x, y: 7 })),
+    ...[141, 147, 153].map(x => ({ buildingId: 'sea-barrier', label: 'Mercer detour', x, y: 18 })),
   ],
   cores: [
     // The retail and financial core, from Pike Street to Madison
@@ -118,7 +142,7 @@ export const SEATTLE: CityPlan = {
     { x: 60, y: 175, w: 58, d: 41, limit: 6, types: ['rivertown', 'bakery-walkup', 'market-apartments'] },
   ],
   shortBlocks: true,
-  fillCount: 66,
+  fillCount: 57,
   fitTerrain(town) {
     town.pavedWalks = true;
     gradeTown(town, (x, y) => Math.max(0, street(x, y) + smooth((x - 36) / 28) * (
@@ -130,7 +154,19 @@ export const SEATTLE: CityPlan = {
       for (let y=52; y<214; y+=7.5) sidewalkProp(town, 'mature-tree', x, y);
     }
     roofScreens(town, 'sound');
-    for (const b of town.buildings) b.placeWall = soundWall;
+    for (const b of town.buildings) {
+      b.placeWall = soundWall;
+      // Linked glazing ribs, deck edges and cabinet anchor rails come down
+      // as units. Bear on the actual perimeter cells, including the street side.
+      if (!['sea-sphere','sea-signal','sea-barrier','sea-bow','sea-mid','sea-stern'].includes(b.archetypeId)) continue;
+      // The glass curtain wall supports a steel compression ring. Flat metal
+      // decks receive the dome renderer, while glass panels render individually.
+      if (b.archetypeId === "sea-sphere") for (const panel of b.roofs) panel.material = "metal";
+      const supports = b.cells.filter(c => !c.floor && (!c.gx || !c.gy || c.gx === b.w-1 || c.gy === b.d-1))
+        .map(c => ({ x: c.gx, y: c.gy, weight: 1 }));
+      initializeCore(b, { supports, capacityThreshold: .84, warningDuration: .55, duration: b.floors === 1 ? .85 : 2.3 });
+    }
+    dressSite('gn-5809844', town);
   },
   dollarTarget: 9000,
   timeLimit: 140,

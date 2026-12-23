@@ -1,3 +1,4 @@
+import { cityContract } from './cityContracts';
 import type { CityProjects } from './cityProjects';
 import type { MapObjectives } from './objectives';
 import type { ChicagoMission } from './chicagoMission';
@@ -682,7 +683,7 @@ class Game {
     const params = this.labParams;
     if (!site) this.contract = 'standard';
     else if (!this.replayRun && !params?.has('contract')) {
-      this.contract = site === 'gn-6172763' && this.rules.kind === 'challenge' && this.rules.contract
+      this.contract = this.rules.kind === 'challenge' && cityContract(this.rules.contract, site)
         ? this.rules.contract : mapJob(site);
     }
     if (site && params && !this.replayRun && !this.arcade && Object.hasOwn(JOB_NAMES, params.get('contract') ?? '')) {
@@ -704,7 +705,7 @@ class Game {
       this.town.spawnX = 66;
       this.town.spawnY = 26;
       this.town.spawnHeading = -Math.PI / 2;
-    } else if (site && this.contract !== 'standard') {
+    } else if (site && this.contract !== 'standard' && !cityContract(this.contract, site)) {
       this.overworld?.installExhibit(this.town, site, this.contract);
       if (!this.town.exhibit && !params?.has('contract') && !this.replayRun) this.contract = 'standard';
     }
@@ -878,7 +879,7 @@ class Game {
     this.chicagoSigns?.remove();
     // City campaigns and their shared radio load with the county map.
     const cities = this.overworld;
-    const city = campaign && this.rules.kind === 'challenge' && (this.contract === 'standard' || this.contract === 'shutdown' || this.contract === 'deposit' || this.contract === 'water')
+    const city = campaign && this.rules.kind === 'challenge' && (this.contract === 'standard' || cityContract(this.contract))
       ? this.placement?.cityPlan?.id : undefined;
     this.chicago = cities && city === 'chicago' ? new cities.ChicagoMission(this.town.buildings) : undefined;
     this.projects = cities?.projectsForCity(city, this.town, this.contract);
@@ -1236,7 +1237,7 @@ class Game {
       if (this.rules.regionId && this.rules.countyIndex) {
         params.set('region', this.rules.regionId);
         params.set('county', String(this.rules.countyIndex));
-        if (this.contract === 'shutdown' || this.contract === 'deposit' || this.contract === 'water') params.set('contract', this.contract);
+        if (cityContract(this.contract)) params.set('contract', this.contract);
         if (this.rules.destinationId) params.set('destination', this.rules.destinationId);
       }
     }
@@ -1759,6 +1760,10 @@ class Game {
     const level = this.levelOf(campaign);
     if (this.projects && !campaign.complete && !campaign.expired) {
       if (this.projects.step(this.elapsed, this.dozer)) this.audio.radio('dispatch');
+      if (this.projects.failure) {
+        this.finish(this.projects.failure, false);
+        return;
+      }
     }
     if (this.chicago) {
       const before = this.chicago.down;

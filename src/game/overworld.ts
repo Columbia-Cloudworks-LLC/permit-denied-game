@@ -4,6 +4,7 @@ import { ShutdownTower } from './shutdownTower';
 import { BoilNotice } from './boilNotice';
 import { BasementDeposit } from './basementDeposit';
 import { UraniumCityMission } from './uraniumCityMission';
+import { SeattleMission } from './seattleMission';
 import { HoustonMission } from './houstonMission';
 import { LosAngelesMission } from './losAngelesMission';
 import { AustinMission } from './austinMission';
@@ -15,6 +16,7 @@ export function projectsForCity(id: string | undefined, town: Town, contract = '
   if (id === 'uranium-city' && contract === 'water') return new BoilNotice(town);
   if (id === 'uranium-city' && contract === 'deposit') return new BasementDeposit(town);
   if (id === 'uranium-city') return new UraniumCityMission(town);
+  if (id === 'seattle') return new SeattleMission(town, contract);
   if (id === 'houston') return new HoustonMission(town);
   if (id === 'los-angeles') return new LosAngelesMission(town);
   if (id === 'austin') return new AustinMission(town);

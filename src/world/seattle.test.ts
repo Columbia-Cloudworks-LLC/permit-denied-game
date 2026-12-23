@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { ArcadeRun } from '../game/arcade';
+import { projectsForCity } from '../game/overworld';
+import { MapObjectives } from '../game/objectives';
+import { applyCellDamage, stepStructures } from '../structure/building';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
 import { SIM_DT } from '../game/constants';
 import { aabbOverlap } from '../game/math';
@@ -23,6 +27,9 @@ import { createTown, type Town } from './town';
 
 const plan = CITY_PLANS['US-WA']!;
 const line = plan.monorails![0]!;
+
+// Let the worker deliver results between CPU-bound town simulations.
+afterEach(() => new Promise<void>(resolve => setTimeout(resolve, 0)));
 
 function seattle(): Town {
   const region = regionById('US-WA')!, county = countyAt('US-WA', 6)!, environment = countyEnvironment(region, 6);
@@ -61,6 +68,10 @@ const footprint = (town: Town, id: string) => {
 
 describe('Seattle', () => {
   const town = seattle();
+
+  it('starts at the wheel facing Pike Street', () => {
+    expect([town.spawnX, town.spawnY, town.spawnHeading]).toEqual([19,134,0]);
+  });
 
   it('stands the Needle over Seattle Center as the objective, with the bay to the west', () => {
     const needle = town.buildings.find(entry => entry.campaignLandmark)!;
@@ -227,5 +238,50 @@ describe('Seattle ferries', () => {
     // The Great Wheel's plinth took the blow, and the wheel came down with it.
     expect(standing()).toBeLessThan(whole / 2);
     expect(wheel.monument!.phase).not.toBe('standing');
+  });
+});
+
+describe('Seattle contracts', () => {
+  const county = countyAt('US-WA', 6)!;
+  it.each([
+    ['standard', 1, 1500], ['ship', 3, 1500], ['process', 1, 2000],
+    ['climate', 3, 1750], ['mercer', 9, 0],
+  ] as const)('settles %s once in reverse target order', (key, count, bonus) => {
+    const town = seattle();
+    const arcade = new ArcadeRun(town, key, county.destinationId);
+    expect(arcade.job).toBe(key);
+    const mission = projectsForCity('seattle', town, key)!;
+    const list = new MapObjectives(town, arcade, county.level, 'seattle', undefined, mission);
+    const targets = mission.projects.flatMap(job => job.parts.map(part => part.building)).reverse();
+    expect(targets).toHaveLength(count);
+    const particles = new ParticlePool();
+    for (const b of targets) {
+      expect(list.ready).toBe(false);
+      for (const c of b.cells) if (!c.floor) applyCellDamage(b,c,100000,1,0,particles,[]);
+      for (let i=0; i<540 && !b.fullyDown; i++) stepStructures([b], SIM_DT, particles, []);
+      mission.step(60);
+      expect(mission.failure).toBeUndefined();
+      expect(list.step(0).cash).toBe(b === targets.at(-1) ? bonus : 0);
+    }
+    expect(list.ready).toBe(true);
+    expect(list.step(bonus).cash).toBe(0);
+  });
+
+  it('fails on protected damage and clears the failure on a fresh run', () => {
+    const town = seattle();
+    for (const [job,id] of [['standard','saucer-needle-tower'],['ship','smith-pyramid-tower'],['process','sea-court']]) {
+      const mission = projectsForCity('seattle',town,job)!;
+      town.buildings.find(b => b.archetypeId === id)!.cells[0].hp--;
+      mission.step(1);
+      expect(mission.failure).toMatch(/DAMAGED/);
+    }
+    const mercer = projectsForCity('seattle',town,'mercer')!;
+    town.monorails![0].pylons[0].broken = true;
+    mercer.step(1);
+    expect(mercer.failure).toBe('MONORAIL DAMAGED');
+    const retry = projectsForCity('seattle',seattle(),'mercer')!;
+    retry.step(1);
+    expect(retry.failure).toBeUndefined();
+    expect(retry.down).toBe(0);
   });
 });

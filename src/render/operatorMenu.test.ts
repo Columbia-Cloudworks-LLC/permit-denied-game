@@ -956,3 +956,19 @@ it.each(['standard','water','deposit','shutdown'])('keeps the %s contract throug
     contract: job === 'standard' ? undefined : job,
   }));
 });
+
+it.each(['standard','ship','process','mercer','climate'])('deploys Seattle %s after changing season', async job => {
+  menu.show('title');
+  await openMap();
+  openRegion('US-WA');
+  tap(county(6));
+  const choice = () => menu.root.querySelector<HTMLInputElement>('input[name=uc-job][value=' + job + ']')!;
+  choice().click();
+  season('autumn');
+  expect(choice().checked).toBe(true);
+  go().click();
+  expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({
+    kind: 'challenge', season: 'autumn', destinationId: 'gn-5809844',
+    contract: job === 'standard' ? undefined : job,
+  }));
+});

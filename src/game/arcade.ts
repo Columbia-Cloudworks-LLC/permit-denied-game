@@ -1,9 +1,11 @@
+import { seattleJobs } from './cityContracts';
 import { damageObservers, type DamageObserver } from '../sim/demolition';
 import { SpatialHash } from '../sim/spatial';
 import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
 
 export const JOB_NAMES = {
+  ...seattleJobs,
   shutdown: 'The Shutdown Tower', water: 'Boil Notice Expired', deposit: '$200 Basement Deposit', standard: 'My list', wrecking: 'Wrecking Run', chain: 'Chain Reaction',
   sweep: 'Clean Sweep', overtime: 'Overtime', big: 'The Big One',
   finale: 'Illinois state offices',
@@ -33,6 +35,7 @@ export function mapJob(id?: string): JobKind {
 }
 
 export function mapClock(job: JobKind, seconds: number) {
+  if (job === 'mercer') return 220;
   if (job === 'shutdown') return 240;
   if (job === 'water') return 300;
   if (job === 'deposit') return 360;
@@ -165,6 +168,9 @@ export class ArcadeRun implements DamageObserver {
       const offices = exhibit?.kind === 'office' ? listed : properties.filter(b => /^estate-[0-3]$/.test(b.lotId ?? ''));
       if (offices.length === 4) offer('finale', offices);
     }
+    if (destinationId === 'gn-5809844') {
+      for (const key of Object.keys(seattleJobs) as (keyof typeof seattleJobs)[]) offer(key, []);
+    }
     if (destinationId === 'gn-6172763') {
       const tower = properties.find(b => b.archetypeId === 'uc-tower');
       const booth = properties.find(b => b.archetypeId === 'uc-careers');
@@ -204,6 +210,7 @@ export class ArcadeRun implements DamageObserver {
   get fill() { return this.span ? this.timer / this.span : 0; }
   get chains() { return this.recipients.size; }
   get title() {
+    if (this.destinationId === 'gn-5809844' && this.job === 'standard') return 'Return to Sender';
     if (this.destinationId === 'gn-6172763' && this.job === 'standard') return 'The Three-Year Warranty';
     if (this.destinationId === 'gn-4699066' && this.job === 'standard') return 'Pending Further Study';
     if (this.destinationId === 'gn-5128581' && this.job === 'standard') return 'Special Permit Expired';
