@@ -30,3 +30,4 @@ Unless implementation was also requested, end with the pitch. Once authorized, f
 - Test real stock-blade access, collapse, protection, optional payouts, alternate objective order, traversal and retries. Inspect game captures at play and overview zoom. Check east-facing lettering, objective wrapping and all pause controls. Refresh the atlas photo after the last visual edit. Finish captures before regenerating the photo index to avoid live reload interrupting the run.
 - Run timing-sensitive browser and simulation checks away from heavy video encoding or other full suites. If a check times out, rerun it in isolation and confirm the normal CI run. Keep repository time limits intact.
 - Before a production PR, follow the recurring-problem review in AGENTS.md and the repository release workflow.
+- When planning a release, check the production milestones in AGENTS.md and update the city's history in src/world/cityHistory.ts with the final version.

@@ -292,3 +292,9 @@ preceded the [1982 end of operations at Beaverlodge](https://www.nuclearsafety.g
 The eastward drive is compressed. The reunion exhibit reconstructs the mill
 and hoist, and pairs a parody recruitment booth with a much later TV closure.
 The TV mast did not transmit the original radio announcement.
+
+## City Index release history
+
+About → City Index shows the first playable version, the first authored layout (beside Authored), and the latest city-specific change. Sort Added or Updated numerically. Shared engine and catalog-wide changes leave those dates alone. An unchanged city shows its introduction version in both columns.
+
+The history in `src/world/cityHistory.ts` uses GeoNames IDs. For the initial backfill, the 441 primary sites appeared in 1.0.59 (6c63580) and 559 more in 1.0.60 (d2fd764). Earlier named maps use their original builds. The expedition wave (bdcb3ae), Galena (d62d0ed), plan timer revisions (5896846), Chicago and Austin (4d6feff), New York (7f20adf), Uranium City (5178a4d) and Los Angeles (3441ee7) use each commit's actual package version. Several historical commits shared a version. Starting with Houston in 1.1.0, follow the production milestones in AGENTS.md and update the history in the release PR.

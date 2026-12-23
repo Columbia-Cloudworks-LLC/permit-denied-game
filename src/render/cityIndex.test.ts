@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { compareVersions } from '../world/cityHistory';
+import { version } from '../../package.json';
 import { expect, it } from 'vitest';
 import { countyAt } from '../world/counties';
 import { DESTINATIONS, destinationById } from '../world/destinations';
@@ -69,5 +71,31 @@ it('sorts the text columns and combines atlas search with the layout filters', (
   for (const label of ['Authored', 'Procedural', 'Fixed estate']) {
     click(`[data-filter="${label}"]`);
     expect(new Set(rows().map(row => row.children[4].textContent))).toEqual(new Set([label]));
+  }
+});
+
+it('tracks first play, authored promotion and last city changes separately', () => {
+  const { rows, click } = openIndex();
+  const all = rows();
+  const byId = new Map(all.map(row => [row.dataset.cityId, row]));
+  expect(byId.size).toBe(1000); // Review introduction versions when adding atlas sites.
+  for (const site of DESTINATIONS) {
+    const cells = byId.get(site.id)!.cells;
+    const [introduced,updated] = [cells[5].textContent!,cells[6].textContent!];
+    const plan = cells[4].dataset.version;
+    expect(!!plan,site.name).toBe(!!site.planId);
+    for (const v of [introduced,updated]) expect(v).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(compareVersions(introduced,plan ?? updated)).toBeLessThanOrEqual(0);
+    expect(compareVersions(plan ?? introduced,updated)).toBeLessThanOrEqual(0);
+    expect(compareVersions(updated,version)).toBeLessThanOrEqual(0);
+  }
+  const versions = (id: string) => Array.from(byId.get(id)!.cells).slice(5).map(c=>c.textContent);
+  expect(versions('gn-4699066')).toEqual(['1.0.60','1.1.0']);
+  expect(versions('gn-5368361')).toEqual(['1.0.59','1.0.93']);
+  expect(compareVersions('1.1.10','1.1.9')).toBeGreaterThan(0);
+  for (const key of ['introduced','updated']) {
+    click('[data-sort="'+key+'"]');
+    const values = rows().map(row => row.cells[key === 'updated' ? 6 : 5].textContent!);
+    expect(values).toEqual([...values].sort(compareVersions).reverse());
   }
 });

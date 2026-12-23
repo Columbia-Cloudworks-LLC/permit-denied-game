@@ -93,7 +93,7 @@ Fill the numbers after the pull requests exist. Include purpose, issues, the par
 
 ## Version bump
 
-`/release` still owns `1.0.N`. A release stack does not bump the version on every layer, and it does not title every layer `Release 1.0.N`.
+`/release` still owns `X.Y.Z`. A release stack does not bump the version on every layer, and it does not title every layer `Release X.Y.Z`.
 
 Put the bump on the one layer that should ship, usually the top of the stack or a `/release` pull request opened after the chain is reviewed. Merging an earlier layer to `main` deploys the previous version number until that bump lands. Say that in the earlier pull request if it will merge first.
 
