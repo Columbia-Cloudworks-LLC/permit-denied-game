@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "la-west",
+  "label": "GRAFFITI TOWERS WEST",
+  "w": 7,
+  "d": 7,
+  "floors": 16,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 11576217,
+  "traits": {"use": ["landmark"], "form": ["tower"], "style": ["local"], "scale": ["skyscraper"]},
+  "sections": [{"id": "main", "role": "base", "x": 0, "y": 0, "w": 7, "d": 7, "floor": 0, "floors": 16, "layout": "floor.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}],
+  "coreCollapse": {"supports": [{"x": 2, "y": 2, "weight": 1}, {"x": 2, "y": 3, "weight": 1}, {"x": 3, "y": 2, "weight": 1}, {"x": 3, "y": 3, "weight": 1}], "capacityThreshold": 0.76, "warningDuration": 1.2, "duration": 6}
+}

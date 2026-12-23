@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "id": "la-broadcast",
+  "label": "ENLIGHTENMENT BROADCASTING",
+  "w": 11,
+  "d": 9,
+  "floors": 6,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 15525330,
+  "traits": {"use": ["landmark"], "form": ["street-front"], "style": ["local"], "scale": ["low-rise"]},
+  "sections": [{"id": "main", "role": "base", "x": 0, "y": 0, "w": 11, "d": 9, "floor": 0, "floors": 6, "layout": "floor.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}],
+  "coreCollapse": {"supports": [{"x": 4, "y": 3, "weight": 1}, {"x": 4, "y": 4, "weight": 1}, {"x": 5, "y": 3, "weight": 1}, {"x": 5, "y": 4, "weight": 1}], "capacityThreshold": 0.76, "warningDuration": 1.2, "duration": 3.8}
+}

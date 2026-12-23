@@ -1,3 +1,4 @@
+import { dressProject } from './losAngelesProjects';
 import { FLOOR_Z } from '../game/constants';
 import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
@@ -233,6 +234,10 @@ function landmarkRoof(b: Building): Crown {
 export function losAngelesArchitecture(town: Town) {
   roofScreens(town, 'basin');
   for (const b of town.buildings) {
+    if (b.archetypeId.startsWith('la-')) {
+      dressProject(b);
+      continue;
+    }
     b.placeWall = wall;
     if (['grand-concert-hall', 'spring-city-hall', 'bunker-hill-tower', 'wilshire-sail'].includes(b.archetypeId)) {
       // The uppermost deck is reserved for the crown. Keep lower service plant.

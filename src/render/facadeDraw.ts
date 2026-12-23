@@ -31,9 +31,9 @@ const STORY_H = FLOOR_Z;
  * One merged wall run. `detail` adds the fine layer the overview LOD strips: regional surface
  * patterns and the procedural trim of `facadeTrimPlan`.
  */
-export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false, roofs = true): void {
+export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false, roofs = true, display?: number): void {
   if (storeys(b)?.wall(g, b, span, alpha, detail)) {
-    if (b.trimStoreys && span.visual === 'intact') b.placeWall?.(g, b, span, alpha, detail);
+    if (b.trimStoreys && span.visual === 'intact') b.placeWall?.(g, b, span, alpha, detail, display);
     return;
   }
   if (utilities?.wall(g, b, span, alpha, detail)) return;
@@ -51,7 +51,7 @@ export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: nu
     if (detail && !south && !span.floor && span.gx0===b.w-1 && dockColor(b))
       dockPiers(g,b,span.gy0,span.gy1,alpha);
   }
-  if (span.visual === "intact") b.placeWall?.(g, b, span, alpha, detail);
+  if (span.visual === "intact") b.placeWall?.(g, b, span, alpha, detail, display);
 }
 
 function paintWall(g: Graphics, b: Building, span: WallSpan, alpha: number, detail: boolean, roofs: boolean) {

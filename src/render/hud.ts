@@ -966,7 +966,8 @@ function resultBody(s: HudState): string {
     const status = !s.won ? 'Map incomplete' : earned.length === extras.length ? 'Perfect clear' : 'Map cleared';
     const rewards = [cash && '+$' + cash.toLocaleString('en-US') + ' escrow', seconds && '+' + seconds + 's',
       required.find(t => t.done && t.reward)?.reward].filter(Boolean);
-    return '<strong>' + status + '</strong><span>' + required.filter(t => t.done).length + '/' +
+    const line = s.won && campaign.checklist.victoryLine;
+    return '<strong>' + status + '</strong>' + (line ? '<span>' + line + '</span>' : '') + '<span>' + required.filter(t => t.done).length + '/' +
       required.length + ' required · ' + earned.length + '/' + extras.length + ' bonuses</span>' +
       (rewards.length ? '<small>' + rewards.join(' · ') + '</small>' : '');
   }
