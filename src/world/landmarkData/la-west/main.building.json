@@ -5,8 +5,6 @@
   "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
   "zones": {"residential": 0, "commercial": 0, "industrial": 0},
   "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
-  "partitions": false,
-  "connections": [],
   "id": "la-west",
   "label": "GRAFFITI TOWERS WEST",
   "w": 7,
