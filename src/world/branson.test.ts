@@ -16,8 +16,8 @@ import { createTown } from './town';
 import { BRANSON } from './cityPlans/branson';
 
 const id = 'gn-4378219';
-function branson(mode = 'challenge') {
-  const link = '?mode=' + mode + '&weather=clear&season=summer&destination=' + id;
+function branson(mode = 'challenge', season = 'summer') {
+  const link = '?mode=' + mode + '&weather=clear&season=' + season + '&destination=' + id;
   const rules = parseSessionFromSearch(link);
   resolveCountyLink(rules, link);
   const county = countyAt('US-MO', 5, id)!;
@@ -30,8 +30,9 @@ function branson(mode = 'challenge') {
   return { town, county };
 }
 
-it('connects the Strip to the Landing', () => {
-  const {town} = branson('sandbox');
+it.each(['summer', 'winter'])('connects the Strip to the Landing in %s', season => {
+  const {town} = branson('sandbox', season);
+  expect(town.season).toBe(season);
   expect(countyAt('US-MO',5)?.shortName).toBe('Republic');
   expect(planSurfaceAt(BRANSON)(250,88)).toBe('water');
   expect(traversalAt(town.surface,100,76)).toBe('open');
