@@ -4,7 +4,7 @@ A city plan makes one region's Downtown county (County 6) a real place in miniat
 
 | Region | City | Plan | Landmarks |
 | --- | --- | --- | --- |
-| `US-CA` | Los Angeles | `src/world/cityPlans/losAngeles.ts` | Canyon House (objective), Mount Lee, Vine Street Studios, the movie palace, Wilshire Grand, U.S. Bank Tower, City Hall and Walt Disney Concert Hall |
+| `US-CA` | Los Angeles | `src/world/cityPlans/losAngeles.ts` | Enlightenment Broadcasting, the Shade Bureau, Sunburn Media, three Graffiti Towers and Palazzo di Freeway (projects), Mount Lee, Vine Street Studios, the movie palace, Wilshire Grand, U.S. Bank Tower, City Hall and Walt Disney Concert Hall |
 | `US-IL` | Chicago | `src/world/cityPlans/chicago.ts` | Willis Tower (objective), Hancock Tower, the Mart, Navy Pier, Field Museum, Shedd Aquarium, Adler Planetarium |
 | `US-NE` | Omaha | `src/world/cityPlans/omaha.ts` | First National Tower (objective), WoodmenLife Tower, Union Station, Joslyn Art Museum, Saint Cecilia Cathedral, the Bob Kerrey Pedestrian Bridge, a riverfront grain elevator |
 | `US-NV` | Las Vegas | `src/world/cityPlans/lasVegas.ts` | The Strat (objective), the Sphere, the Venetian, Caesars Palace, the Bellagio and its fountain lake, the Eiffel Tower, the High Roller, the Luxor pyramid and its sphinx, the Welcome sign |

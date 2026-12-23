@@ -1,3 +1,6 @@
+import { ArcadeRun } from '../game/arcade';
+import { LosAngelesMission } from '../game/losAngelesMission';
+import { MapObjectives } from '../game/objectives';
 import { addDebrisBody } from '../sim/debris';
 import { heightAt } from './elevation';
 import { createVehicle } from '../vehicle/runtime';
@@ -533,4 +536,77 @@ it('lands on the first surviving deck and leaves the street underneath untouched
   expect(d.elev).toBeCloseTo(low.elev, 1);
   expect(onRoad.status).toBe('wreck');
   expect(under.status).toBe('operational');
+}, 30000);
+
+function carport() {
+  const town = losAngeles();
+  const mission = new LosAngelesMission(town);
+  const arcade = new ArcadeRun(town, 'standard', 'gn-5368361');
+  const list = new MapObjectives(town, arcade, countyAt('US-CA', 6)!.level, 'los-angeles', undefined, mission);
+  const site = (id: string) => town.buildings.find(b => b.archetypeId === 'la-' + id)!;
+  function drop(...ids: string[]) {
+    for (const id of ids) for (const c of site(id).cells) c.state = 'gone';
+  }
+  function step() {
+    mission.step(1, { x: 77, y: 97 });
+    return list.step(list.bonusPaid).cash;
+  }
+  return { town, list, mission, site, step, drop };
+}
+
+it('moves the LA pin between unfinished towers and pays each bonus once, after settlement for preservation', () => {
+  const { town, list, mission, site, step, drop } = carport();
+  expect(list.required.map(t => t.short)).toEqual([
+    'That’s Show Business', 'A Little Shady', 'Light Pollution', 'Under Construction', 'Made in Tuscany',
+  ]);
+  expect(list.extras).toHaveLength(8); // Seven local extras plus the standard city salvage bonus.
+  expect(site('palazzo').floorTiles.some(t => t.gx === 6 && t.gy === 6)).toBe(false);
+  expect(site('glare').wallFrame!(0)).not.toBe(site('glare').wallFrame!(3));
+  const scenes = town.placeDecor!(town, { x: 23, y: 140 }, 1).map(p => (p.cmd as { key?: string }).key);
+  expect(scenes).toContain("basin:queue");
+  expect(scenes).toContain("basin:snow");
+  expect(step()).toBe(0);
+  for (const [i, kind] of ['lawyer', 'parking', 'shade'].entries()) {
+    const props = town.props.filter(p => p.laFixture === kind);
+    expect(props).toHaveLength([6, 5, 4][i]);
+    const paint = props[1].drawSiteProp;
+    props[0].broken = true;
+    expect(step()).toBe(0);
+    if (!i) {
+      expect(mission.notices.join(' ')).toContain('BULLDOZER');
+      expect(props[1].drawSiteProp).not.toBe(paint);
+    }
+    for (const p of props) p.broken = true;
+    expect(step()).toBe([1200, 900, 900][i]);
+    expect(step()).toBe(0);
+  }
+  drop('broadcast', 'glare', 'bureau', 'central', 'market');
+  expect(step()).toBe(1500);
+  expect(list.next?.target).toBe(site('west'));
+  expect(list.next?.detail).toContain('1/3');
+  drop('west', 'east');
+  site('east').coreCollapse!.phase = 'falling';
+  expect(step()).toBe(0);
+  expect(list.next?.target).toBe(site('east'));
+  site('east').coreCollapse!.phase = 'settled';
+  expect(step()).toBe(0);
+  expect(list.next?.target).toBe(site('palazzo'));
+  drop('palazzo');
+  expect(step()).toBe(4500);
+  expect(list.ready).toBe(true);
+  expect(list.victoryLine).toContain('carport');
+  expect(step()).toBe(0);
+}, 30000);
+
+it('withholds damaged LA landmarks without failing the five required projects', () => {
+  const { town, list, mission, site, step, drop } = carport();
+  site('tiki').cells[0].hp--;
+  site('griddle').cells[0].hp--;
+  town.props.find(p => p.ridgePanel === 'Y')!.broken = true;
+  expect(step()).toBe(0);
+  expect(mission.notices[0]).toContain('Tiki');
+  drop('broadcast', 'glare', 'bureau', 'palazzo', 'west', 'central', 'east');
+  expect(step()).toBe(0);
+  expect(list.ready).toBe(true);
+  expect(list.extras.filter(t => t.detail === 'Lost')).toHaveLength(3);
 }, 30000);

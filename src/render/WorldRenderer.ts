@@ -847,7 +847,7 @@ export class WorldRenderer {
   private drawStandingBuilding(frame: RenderFrame, b: Building, bw: number, bd: number, commandStart: number, animating: boolean, distant: boolean): void {
     const { town, dozer } = frame;
     const plan = this.planStandingBuilding(frame, b, bw, bd, animating, distant);
-    const lightKey = this.skyline?.forBuilding(b)?.key ?? "";
+    const lightKey = (this.skyline?.forBuilding(b)?.key ?? "") + (b.wallFrame ? ":ad" + b.wallFrame(this.decorClock) : "");
     const visBefore = frame.visible;
     const paint = `${b.visualRevision}:${frame.viewSig}:${town.look}:${town.groundCondition}:${this.sunKey}${lightKey}`;
     const buildKey = `${paint}:${plan.lod}:${+plan.needsInterior}:${+plan.needsDetails}`;
@@ -1124,6 +1124,7 @@ export class WorldRenderer {
   private pushWallSpan({ frame, b, live, fades, needsDetails }: BuildingVisit, span: WallSpan): void {
     const { dozer, view } = frame;
     if (span.floor > view.maxFloor) return;
+    const display = b.wallFrame?.(this.decorClock);
     const wallZ = span.floor * FLOOR_Z;
     const wallTop = (span.floor + 1) * FLOOR_Z;
     if (live && !this.cullBoxVisible(wallSpanBox(b, span, wallZ, wallTop))) return;
@@ -1150,7 +1151,7 @@ export class WorldRenderer {
         paintAlpha: alpha, depth: faceDepth ?? run.span.depth,
         cull: box,
         run: (g) => {
-          drawWallSpan(g, b, run.span, alpha, needsDetails, view.roofs);
+          drawWallSpan(g, b, run.span, alpha, needsDetails, view.roofs, display);
           if (!moving) shadeFacade(g, b, run.span, alpha, receiver);
         },
       });

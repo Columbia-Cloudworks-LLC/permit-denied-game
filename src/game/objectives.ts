@@ -19,6 +19,7 @@ export interface Task {
 }
 
 export interface Checklist {
+  victoryLine?: string;
   required: Task[];
   extras: Task[];
 }
@@ -89,12 +90,14 @@ function permitOffice(arcade: ArcadeRun, town: Town) {
 }
 
 export class MapObjectives implements Checklist {
+  readonly victoryLine?: string;
   required: Task[] = [];
   extras: Task[] = [];
   private checks: (() => void)[] = [];
   bonusPaid = 0;
 
   constructor(town: Town, arcade: ArcadeRun, level: CampaignLevelDef, city?: string, chicago?: ChicagoMission, projects?: CityProjects) {
+    this.victoryLine = projects?.victoryLine;
     const authority = town.authority;
     if (authority) authority.nextRamShock = 0;
     const add = (text: string, short: string, check: (task: Task) => boolean, target?: Building) => {
