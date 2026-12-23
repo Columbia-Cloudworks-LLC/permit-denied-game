@@ -8,6 +8,7 @@ type ArtModule = { dress: Dress };
 // chunks. If a network fetch fails, the ordinary structural renderer still works.
 const art: Record<string, () => Promise<ArtModule>> = {
   'gn-4699066': () => import('./houstonArt'),
+  'gn-4378219': () => import('./bransonArt'),
   'gn-6172763': () => import('./uraniumCityArt'),
   'gn-5128581': () => import('./newYorkArt'),
   'gn-6173331': () => import('./vancouverArt'),

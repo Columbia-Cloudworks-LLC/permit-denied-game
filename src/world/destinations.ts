@@ -1,4 +1,5 @@
 import { HOUSTON } from './cityPlans/houston';
+import { BRANSON } from './cityPlans/branson';
 import { URANIUM_CITY } from './cityPlans/uraniumCity';
 import { hashSeed } from '../game/rng';
 import type { CityPlan } from './cityPlan';
@@ -41,6 +42,7 @@ export type PlaceRow = [
 // Promotion to an authored plan never changes a published destination or its district.
 const sitePlans: Readonly<Partial<Record<`gn-${number}`, CityPlan>>> = {
   'gn-4699066': HOUSTON,
+  'gn-4378219': BRANSON,
   'gn-6172763': URANIUM_CITY,
   'gn-6173331': VANCOUVER,
   'gn-4335045': NEW_ORLEANS,

@@ -206,6 +206,7 @@ export class ArcadeRun implements DamageObserver {
   get title() {
     if (this.destinationId === 'gn-6172763' && this.job === 'standard') return 'The Three-Year Warranty';
     if (this.destinationId === 'gn-4699066' && this.job === 'standard') return 'Pending Further Study';
+    if (this.destinationId === 'gn-4378219' && this.job === 'standard') return 'The Show Must Go On';
     if (this.destinationId === 'gn-5128581' && this.job === 'standard') return 'Special Permit Expired';
     if (this.destinationId === 'gn-4671654' && this.job === 'standard') return 'Approved Vendors Only';
     return this.chicago && this.job === 'chain' ? 'Chicago Domino Effect' : JOB_NAMES[this.job]; }
@@ -226,6 +227,8 @@ export class ArcadeRun implements DamageObserver {
       return 'Clear CANDU High, both workshops and both gyms. Spare Ben McIntyre School.';
     if (this.destinationId === 'gn-4699066' && this.job === 'standard')
       return 'Clear the generator yard, the vacant hotel at 801 St. Joseph and the Astrodome. Spare NRG Stadium.';
+    if (this.destinationId === 'gn-4378219' && this.job === 'standard')
+      return 'Driveway denied. Clear 76 to the Landing. Drop the Velvet Palace and spare the restrooms.';
     if (this.destinationId === 'gn-5128581' && this.job === 'standard')
       return 'They wouldn’t open my bid. Strip the Flatiron sheds, drop the Garden and topple 432 Park.';
     if (this.destinationId === 'gn-4671654' && this.job === 'standard')

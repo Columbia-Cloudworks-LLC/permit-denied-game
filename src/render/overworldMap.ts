@@ -495,6 +495,7 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const job = mapJob(place.id);
   const highlights: Record<string, string> = {
     'gn-4699066': 'Clear the generator yard, 801 St. Joseph and the Astrodome.',
+    'gn-4378219': 'Clear the Strip and the Landing. Save the Palace restrooms.',
     'gn-4887398': 'Hancock · Mart · Sears',
     'gn-4243951': 'Ground Gladys',
     'gn-4235980': 'Spill the grain reserve',

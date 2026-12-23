@@ -15,6 +15,36 @@ A city plan makes one region's Downtown county (County 6) a real place in miniat
 
 Play one with `?mode=sandbox&region=US-NY&county=6` (or `mode=challenge`). Add `&nhood=1` to see lots coloured by urban band.
 
+## Branson, Missouri
+
+Branson (`gn-4378219`) shares Missouri Main Street progress with Republic and Springfield.
+The plan uses a north-up local grid. The [municipal street map](https://www.bransonmo.gov/DocumentCenter/View/178/City-Street-Map-Large-PDF)
+and [alternate routes](https://www.branson.com/map/) guide the layout. West 76 bends
+east toward Main across US 65. The Red, Blue and Yellow alternatives are compressed
+into parallel roads with colored shoulder marks. The plan shortens the drive to
+Lake Taneycomo, straightens the railroad and enlarges downtown, the Landing
+and the level crossing for the stock blade. The ridge descends east to the shore.
+
+The fictional driveway refusal starts a five-part checklist. The [76 project](https://www.bransonmo.gov/1013/76-Entertainment-District-Project)
+inspired the roadworks. [Travel club offers](https://traveloffice.org/branson/beyond-the-lens/)
+inspired the ticket booths. The Velvet Palace combines fictional architecture with
+a cutaway billiard room inspired by [Shoji Tabuchi's theater](https://shoji.com/bathroom.html).
+The restroom wing stands separately so the auditorium can fall without taking
+the preservation bonus. The attractions are original roadside caricatures.
+The converted [police headquarters](https://www.bransonmo.gov/m/NewsFlash/Home/Detail/1959)
+and [Landing fountain](https://www.explorebranson.com/listing/branson-landing-fountain-show/5350/)
+anchor the north and east. The sales pitches, business names and demolition targets are fictional.
+
+Run `npm test -- branson` and, with Vite on port 5293, `node scripts/capture-branson.mjs`.
+The latter drives the opening straight from spawn and repositions the stock dozer for
+independent approaches to the remaining targets.
+
+For the continuous challenge, run `node scripts/drive-branson.mjs` against the same
+server. It records from spawn, uses only driving controls and exits unsuccessfully
+if any job remains, the clock runs out or the restroom bonus is lost. Leave the
+Palace through the north lot to avoid clipping the wing on the way to the liner.
+The replay and run log go to `artifacts/branson-run/`.
+
 ## Houston
 
 Open `?mode=challenge&destination=gn-4699066` for **Pending Further Study** or change the mode to `sandbox`. The atlas keeps Houston’s GeoNames ID, coordinates, seed and Texas district 6 credit. The default district link still selects Austin.
