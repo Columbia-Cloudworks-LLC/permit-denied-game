@@ -37,7 +37,7 @@ describe('regional landmark pack', () => {
     }
     // Keep Austin's sixteen sites separate from the original and expedition budgets.
     expect(housing).toBeLessThan(2_000);
-    expect(uranium).toBeLessThan(10_000);
+    expect(uranium).toBeLessThan(12_000);
     expect(austin).toBeLessThan(38_000);
     expect(nyc).toBeLessThan(14_000);
     expect(existing).toBeLessThan(180_000);

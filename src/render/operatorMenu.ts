@@ -256,6 +256,7 @@ export class OperatorMenu {
     'cycle-weather': () => this.cycleWeather(),
     deploy: () => this.deploy(),
     deposit: () => this.deploy('deposit'),
+    water: () => this.deploy('water'),
     'home-yard': () => this.home ? this.actions.resume() : this.checkOut('Return to Home Yard?', 'Leave', () => this.actions.homeYard?.()),
     'clear-progress': () => {
       this.actions.clearProgress?.();
@@ -469,7 +470,7 @@ export class OperatorMenu {
     if (focus instanceof HTMLElement || focus instanceof SVGElement) focus.focus();
   }
 
-  private deploy(contract?: 'deposit'): void {
+  private deploy(contract?: CountyDeployment['contract']): void {
     if (!this.regionId || !this.countyIndex || !this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) return;
     const deployment: CountyDeployment = {
       contract,

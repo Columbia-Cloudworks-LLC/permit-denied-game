@@ -143,7 +143,7 @@ export class MapObjectives implements Checklist {
           arcade.deposits++;
         }
         return job.done;
-      }, job.parts[0]!.building);
+      }, job.parts[0]?.building);
     } else if (chicago) {
       const lines = [
         'Drop the John Hancock Center. My roof was too high.',

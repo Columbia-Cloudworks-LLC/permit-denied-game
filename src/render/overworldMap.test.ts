@@ -100,6 +100,8 @@ describe('county climate parity', () => {
       regionById('CA-SK')!, progress, view('summer', index, 'clear', kind), { current: false, replacing: false });
     expect(card('challenge')).toContain('The Three-Year Warranty');
     expect(card('challenge')).toContain('data-menu-action="deposit"');
+    expect(card('challenge')).toContain('Boil Notice Expired');
+    expect(card('sandbox')).not.toContain('Boil Notice Expired');
     expect(card('sandbox')).not.toContain('data-menu-action="deposit"');
     expect(card('challenge', 2)).not.toContain('data-menu-action="deposit"');
   });

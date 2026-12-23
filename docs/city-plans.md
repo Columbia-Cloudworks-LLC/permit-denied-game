@@ -223,3 +223,22 @@ For $1,200, touch the front spruce racks with the blade while the homes are
 intact. Bring four beams to the yellow flatbed between the avenues just north
 of Second Street. Leave occupied homes south of First Street untouched for
 another $2,000. Finish deliveries before earning the last refund.
+
+### Boil Notice Expired
+
+Choose **Boil Notice Expired** on the Uranium City challenge card or open
+`?mode=challenge&destination=gn-6172763&contract=water`. The five-minute
+clock starts on Fredette Road facing the retired annex. Bring the annex
+completely down and knock over all 15 yellow notices. Early sign hits
+count. Once the annex falls, the pin follows the remaining notices.
+
+Drive east into the empty rust-coloured tank to tip it onto the inspection
+binders for $1,500. Keep the settlement shop jug filler untouched for $2,000
+and the blue 1,000-litre reserve intact for $1,250. Finish the binder shot
+before the last required demolition. Salvaging $3,000 is optional.
+
+The [Water Security Agency rescission notice](https://www.planningforgrowthnorthsk.com/uploads/7/9/7/4/7974185/20251230_ww_uraniumcity_pdwa_rescind.pdf)
+describes a reverse-osmosis jug fill in the settlement shop and the
+reclassification of the existing waterworks as non-potable. The playable
+riverbank layout, retired annex, equipment, signs and inspection paperwork
+are fictional. The contract targets only obsolete equipment and notices.

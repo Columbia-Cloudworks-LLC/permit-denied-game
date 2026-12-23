@@ -56,6 +56,8 @@ export const URANIUM_CITY: CityPlan = {
     { buildingId: 'uc-shop', label: 'CANDU Woodworking', x: 25, y: 61 },
     { buildingId: 'uc-west', label: 'CANDU West Gym', x: 49, y: 48 },
     { buildingId: 'uc-east', label: 'CANDU East Gym', x: 49, y: 63 },
+    { buildingId: 'uc-annex', label: 'Retired Water Annex', x: 137, y: 57 },
+    { buildingId: 'uc-fill', label: 'Settlement Shop Jug Fill', x: 138, y: 83 },
     { buildingId: 'uc-hoist', label: 'Beaverlodge Mining Exhibit', x: 174, y: 86 },
     { buildingId: 'public-works-office', label: 'Permanent Temporary Office', x: 74, y: 112 },
     { buildingId: 'small-grocery', label: 'Parkes General Store', x: 105, y: 85 },
@@ -64,11 +66,30 @@ export const URANIUM_CITY: CityPlan = {
   ],
   spawn: { x: 40, y: 26, heading: Math.PI / 2 },
   cores: [{ x: 98, y: 98, r: 22 }],
-  shortBlocks: 'narrow', tightLots: true, fillCount: 18, block: { w: 32, d: 30 },
+  shortBlocks: 'narrow', tightLots: true, fillCount: 16, block: { w: 32, d: 30 },
   timeLimit: 210, dollarTarget: 3000,
   fitTerrain(town) {
     gradeTown(town, (x, y) => grade(x, y) + .6 * Math.sin(x / 6) * Math.cos(y / 7), grade);
-    // Pine clusters leave gaps along the banks and the two open slabs.
+    // Keep each notice on a clear verge, outside road and driveway collision.
+    const notices = [
+      [135, 52], [126, 38], [111, 30], [90, 22], [69, 43],
+      [63, 70], [83, 74], [102, 65], [117, 82], [137, 99],
+      [184, 94], [201, 123], [124, 109], [95, 117], [55, 100],
+    ];
+    for (const [x, y] of notices) {
+      for (let i = 0; i < 49; i++) {
+        const radius = Math.sqrt(i)*.85;
+        const p = sidewalkProp(town, 'stop-sign', x + radius*Math.cos(i*2.4), y + radius*Math.sin(i*2.4));
+        if (p) {
+          p.waterFixture = 'notice';
+          break;
+        }
+      }
+    }
+    for (const [kind,x,y] of [['chlorine',140,71],['reserve',148,85]] as const) {
+      const tank = sidewalkProp(town, 'molasses-tank', x, y);
+      if (tank) tank.waterFixture = kind;
+    }
     dressSite('gn-6172763', town);
     sidewalkProp(town, 'pine-sapling', 32, 43);
     sidewalkProp(town, 'pine-sapling', 46, 43);
@@ -86,6 +107,8 @@ export const URANIUM_CITY: CityPlan = {
       for (let j = 0; j < 7; j++) {
         const x = cx + rng.range(-4, 4), y = cy + rng.range(-4, 4);
         if (town.props.length >= town.sceneryLimit) return;
+        // Leave space to line up the old tank and collect jugs at the counter.
+        if (x>134 && x<150 && y>54 && y<93) continue;
         if (URANIUM_CITY.parks.some(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.d)) continue;
         sidewalkProp(town, rng.next() < .8 ? 'pine' : 'pine-sapling', x, y);
       }

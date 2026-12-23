@@ -1,3 +1,4 @@
+import { destroyProp } from '../sim/assets';
 import { BasementDeposit } from '../game/basementDeposit';
 import { createDozer } from '../vehicle/dozer';
 import { ParticlePool } from '../fx/particles';
@@ -26,6 +27,9 @@ it.each(['summer', 'winter'] as const)('keeps the Fredette crossing and local se
     season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId!), climate: climateById(rules.climateId!),
   });
   expect(town.seed).toBe(county.seed);
+  expect(town.props.filter(p => p.waterFixture === 'notice')).toHaveLength(15);
+  expect(town.props.filter(p => p.waterFixture === 'reserve')).toHaveLength(1);
+  expect(town.props.filter(p => p.waterFixture === 'chlorine')).toHaveLength(1);
   expect(validateTown(town).issues).toEqual([]);
   expect(availableTownValue(town)).toBeGreaterThanOrEqual(county.level.dollarTarget);
   expect(town.buildings.find(b => b.campaignLandmark)?.archetypeId).toBe(county.level.landmark.buildingId);
@@ -165,4 +169,64 @@ it('refunds only cleared basements and keeps each load with its own house', () =
   }
   expect(list.ready).toBe(true);
   expect(arcade.ready).toBe(true);
+});
+
+it.each(['spring','summer','autumn','winter'] as const)('tracks the old water annex and 15 notices independently in %s', season => {
+  const link = '?mode=challenge&contract=water&destination=gn-6172763&season=' + season;
+  const rules = parseSessionFromSearch(link);
+  resolveCountyLink(rules, link);
+  expect(rules.contract).toBe('water');
+  const county = countyAt('CA-SK', 1)!;
+  const town = createTown({
+    seed: rules.seed, district: rules.district, campaign: county.level, regional: placementForRules(rules),
+    season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId!), climate: climateById(rules.climateId!),
+  });
+  expect(validateTown(town).issues).toEqual([]);
+  const arcade = new ArcadeRun(town, 'water', county.destinationId);
+  expect(arcade.title).toBe('Boil Notice Expired');
+  expect(arcade.timeLimit(210)).toBe(300);
+  const mission = projectsForCity('uranium-city', town, arcade.job)!;
+  const list = new MapObjectives(town, arcade, county.level, 'uranium-city', undefined, mission);
+  const particles = new ParticlePool();
+  const signs = town.props.filter(p => p.waterFixture === 'notice');
+  const tank = town.props.find(p => p.waterFixture === 'chlorine')!;
+  const reserve = town.props.find(p => p.waterFixture === 'reserve')!;
+  const fill = town.buildings.find(b => b.archetypeId === 'uc-fill')!;
+  const annex = town.buildings.find(b => b.archetypeId === 'uc-annex')!;
+  let time = 0;
+  const tick = () => {
+    mission.step(++time);
+    return list.step(list.bonusPaid).cash;
+  };
+  const hit = (p: typeof tank, east = true) =>
+    destroyProp(town, p, particles, [], p.x + p.w/2 + (east ? -3 : 3), p.y+p.d/2);
+  expect(list.next?.target).toBe(annex);
+  hit(signs[3]);
+  hit(tank, season !== 'winter');
+  expect(tick()).toBe(season === 'winter' ? 0 : 1500);
+  expect(list.required[1].detail).toBe('1/15');
+  expect(mission.noticeTarget).toBeUndefined();
+  if (season === 'spring') hit(reserve);
+  if (season === 'autumn') fill.cells[0].hp--;
+  if (season === 'summer') for (const p of signs) hit(p);
+  expect(tick()).toBe(0);
+  expect(tank.tipProgress).toBe(1);
+  expect(list.ready).toBe(false);
+  for (const c of annex.cells) if (!c.floor) applyCellDamage(annex,c,100000,1,0,particles,[]);
+  for (let i=0;i<480;i++) stepStructures([annex],SIM_DT,particles,[]);
+  expect(annex.fullyDown).toBe(true);
+  if (season !== 'summer') {
+    expect(tick()).toBe(0);
+    expect(mission.noticeTarget).toBe(signs[0]);
+    for (const p of signs.slice(0,-1)) hit(p);
+    expect(tick()).toBe(0);
+    expect(list.ready).toBe(false);
+    expect(mission.noticeTarget).toBe(signs[14]);
+    hit(signs[14]);
+  }
+  expect(tick()).toBe((season === 'spring' ? 0 : 1250) + (season === 'autumn' ? 0 : 2000));
+  expect(mission.noticeTarget).toBeUndefined();
+  expect(list.ready).toBe(true);
+  expect(arcade.ready).toBe(true);
+  expect(tick()).toBe(0);
 });

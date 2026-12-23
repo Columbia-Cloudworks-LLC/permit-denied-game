@@ -477,6 +477,9 @@ export interface Prop {
   /** A destructible billboard or service mast with site-specific geometry. */
   ridgePanel?: string;
   expressPrice?: number;
+  waterFixture?: 'notice' | 'reserve' | 'chlorine';
+  tipDirection?: { x: number; y: number };
+  tipProgress?: number;
   austinFixture?: 'gantry' | 'logo' | 'divider';
   worn?: boolean;
   /** Extra household dressing earns no cash, including reused catalog assets. */

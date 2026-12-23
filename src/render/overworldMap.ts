@@ -537,7 +537,7 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
 <dl class="credits-list county-facts job-target">${objective}</dl>
 ${controls}
 ${place.id === 'gn-6172763' && view.kind === 'challenge' && status !== 'locked'
-  ? '<button type="button" data-menu-action="deposit">Play $200 Basement Deposit · 6:00</button>' : ''}
+  ? '<button type="button" data-menu-action="deposit">Play $200 Basement Deposit · 6:00</button><button type="button" data-menu-action="water">Boil Notice Expired · 5:00</button>' : ''}
 ${lockNote}${runNote}
 ${recordTab(place.id)}
 <details class="dossier-facts"><summary>Field notes</summary>

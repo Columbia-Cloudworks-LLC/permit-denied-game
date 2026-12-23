@@ -4,7 +4,7 @@ import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
 
 export const JOB_NAMES = {
-  deposit: '$200 Basement Deposit', standard: 'My list', wrecking: 'Wrecking Run', chain: 'Chain Reaction',
+  water: 'Boil Notice Expired', deposit: '$200 Basement Deposit', standard: 'My list', wrecking: 'Wrecking Run', chain: 'Chain Reaction',
   sweep: 'Clean Sweep', overtime: 'Overtime', big: 'The Big One',
   finale: 'Illinois state offices',
 };
@@ -33,6 +33,7 @@ export function mapJob(id?: string): JobKind {
 }
 
 export function mapClock(job: JobKind, seconds: number) {
+  if (job === 'water') return 300;
   if (job === 'deposit') return 360;
   if (job === 'overtime') return 65;
   if (job === 'finale') return 115;
@@ -114,6 +115,7 @@ export class ArcadeRun implements DamageObserver {
   private readonly grain?: Town['exhibit'];
   private cowRest = 0;
   deposits = 0;
+  private readonly notices?: Town['props'];
   private ticks = 0;
   job: JobKind = 'standard';
   targets: Building[] = [];
@@ -163,6 +165,10 @@ export class ArcadeRun implements DamageObserver {
       if (offices.length === 4) offer('finale', offices);
     }
     if (destinationId === 'gn-6172763') {
+      const annex = properties.find(b => b.archetypeId === 'uc-annex');
+      this.notices = town.props.filter(p => p.waterFixture === 'notice');
+      if (annex && this.notices.length === 15 && town.props.some(p => p.waterFixture === 'chlorine')
+        && town.props.some(p => p.waterFixture === 'reserve')) offer('water', [annex]);
       const houses = properties.filter(b => b.archetypeId === 'uc-split');
       if (houses.length === 6) offer('deposit', houses);
     }
@@ -206,6 +212,7 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get objective() {
+    if (this.job === 'water') return 'Flatten the retired annex and take down 15 old notices. Spare the jug fill and reserve.';
     if (this.job === 'deposit') return 'Drop six vacant houses. Blade down, push nine of ten loads into each basement.';
     if (this.destinationId === 'gn-6172763' && this.job === 'standard')
       return 'Clear CANDU High, both workshops and both gyms. Spare Ben McIntyre School.';
@@ -246,6 +253,7 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get status() {
+    if (this.job === 'water') return this.notices!.filter(p => p.broken).length + '/15 notices';
     if (this.job === 'deposit') return this.deposits + '/6 refunds';
     switch (this.job) {
       case 'wrecking': return `${this.streak}/${this.wreckGoal} hits · best ${this.bestStreak}`;
@@ -267,6 +275,7 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get progress() {
+    if (this.job === 'water') return (Number(!!this.targets[0].fullyDown) + this.notices!.filter(p => p.broken).length) / 16;
     if (this.job === 'deposit') return this.deposits / 6;
     switch (this.job) {
       case 'wrecking': return Math.min(1, this.bestStreak / this.wreckGoal);

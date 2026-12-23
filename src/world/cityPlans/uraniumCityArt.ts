@@ -1,3 +1,4 @@
+import { dressWaterworks } from '../../render/waterworks';
 import { FLOOR_Z } from '../../game/constants';
 import { drawFaceWindow, drawIsoBox, drawWorldPoly } from '../../render/drawIso';
 import { shade } from '../../render/palette';
@@ -95,7 +96,9 @@ const headframe: Roof = (g,deck,alpha) => {
 };
 
 export function dress(town: Town) {
+  dressWaterworks(town);
   for (const b of town.buildings) {
+    if (b.archetypeId === 'uc-annex' || b.archetypeId === 'uc-fill') continue;
     if (b.archetypeId === 'uc-split') {
       b.placeWall = vacant;
       b.placeRoof = b.y === 34 ? cavedRoof : poplar;

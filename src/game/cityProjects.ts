@@ -64,6 +64,7 @@ export abstract class CityProjects {
   private readonly heard = new Set<string>();
   private until = 5;
   down = 0;
+  noticeTarget?: import('../structure/types').Prop;
 
   constructor(protected readonly town: Town) {}
 
