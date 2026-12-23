@@ -204,6 +204,7 @@ export class ArcadeRun implements DamageObserver {
   get fill() { return this.span ? this.timer / this.span : 0; }
   get chains() { return this.recipients.size; }
   get title() {
+    if (this.destinationId === 'gn-5734089' && this.job === 'standard') return 'Turn Left at the Blinking Light';
     if (this.destinationId === 'gn-6172763' && this.job === 'standard') return 'The Three-Year Warranty';
     if (this.destinationId === 'gn-4699066' && this.job === 'standard') return 'Pending Further Study';
     if (this.destinationId === 'gn-5128581' && this.job === 'standard') return 'Special Permit Expired';
@@ -219,6 +220,8 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get objective() {
+    if (this.destinationId === 'gn-5734089' && this.job === 'standard')
+      return 'My sign spoils the view? Drop Onion Reload, Scenic and Traffic. Leave the light blinking.';
     if (this.job === 'shutdown') return 'Drop the retired TV tower and Lifetime Careers pavilion. Spare the mill and Fay hoist.';
     if (this.job === 'water') return 'Flatten the retired annex and take down 15 old notices. Spare the jug fill and reserve.';
     if (this.job === 'deposit') return 'Drop six vacant houses. Blade down, push nine of ten loads into each basement.';

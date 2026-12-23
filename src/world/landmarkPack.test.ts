@@ -26,7 +26,7 @@ describe('regional landmark pack', () => {
       'vancouver-lookout', 'vancouver-sails', 'vancouver-station',
       'cabildo-arcade', 'creole-court', 'pontalba-house', 'presbytere-hall', 'st-louis-cathedral',
     ]);
-    let eldorado = 0, housing = 0, uranium = 0, existing = 0, added = 0, austin = 0, nyc = 0, la = 0, houston = 0;
+    let jordan = 0, eldorado = 0, housing = 0, uranium = 0, existing = 0, added = 0, austin = 0, nyc = 0, la = 0, houston = 0;
     for (const [file, text] of files) {
       if (['uc-tower', 'uc-mill', 'uc-careers'].includes(file.split('/')[2])) eldorado += text.length;
       else if (file.split('/')[2] === 'uc-split') housing += text.length;
@@ -35,10 +35,12 @@ describe('regional landmark pack', () => {
       else if (file.split('/')[2].startsWith('nyc-')) nyc += text.length;
       else if (file.split('/')[2].startsWith('la-')) la += text.length;
       else if (expedition.has(file.split('/')[2])) added += text.length;
+      else if (file.split('/')[2].startsWith('jv-')) jordan += text.length;
       else if (file.split('/')[2].startsWith('htx-')) houston += text.length;
       else existing += text.length;
     }
     // Keep each regional addition separate from the original and expedition budgets.
+    expect(jordan).toBeLessThan(12_000);
     expect(eldorado).toBeLessThan(3_600);
     expect(housing).toBeLessThan(2_000);
     expect(uranium).toBeLessThan(12_000);

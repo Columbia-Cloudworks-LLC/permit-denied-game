@@ -212,7 +212,7 @@ export class MapObjectives implements Checklist {
         task.detail = extra.detail();
         return earned;
       });
-      bonus('Salvage $' + level.dollarTarget.toLocaleString('en-US') + '. ' + projects.salvageLine, { cash: 1500 }, cashGoal);
+      if (projects.salvageLine) bonus('Salvage $' + level.dollarTarget.toLocaleString('en-US') + '. ' + projects.salvageLine, { cash: 1500 }, cashGoal);
       return;
     }
     if (chicago) bonus(cashText, { cash: 1500 }, cashGoal);
