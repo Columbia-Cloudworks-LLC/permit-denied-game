@@ -1,5 +1,6 @@
 export { ChicagoMission, chicagoSalvage } from './chicagoMission';
 export { ChicagoSigns } from '../render/chicagoSigns';
+import { ShutdownTower } from './shutdownTower';
 import { BoilNotice } from './boilNotice';
 import { BasementDeposit } from './basementDeposit';
 import { UraniumCityMission } from './uraniumCityMission';
@@ -8,6 +9,7 @@ import { NewYorkMission } from './newYorkMission';
 import type { Town } from '../world/town';
 
 export function projectsForCity(id: string | undefined, town: Town, contract = 'standard') {
+  if (id === 'uranium-city' && contract === 'shutdown') return new ShutdownTower(town);
   if (id === 'uranium-city' && contract === 'water') return new BoilNotice(town);
   if (id === 'uranium-city' && contract === 'deposit') return new BasementDeposit(town);
   if (id === 'uranium-city') return new UraniumCityMission(town);

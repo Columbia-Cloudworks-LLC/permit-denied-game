@@ -239,6 +239,7 @@ export interface Building {
   /** Authored hardware supplies its own per-cell paint through Town.placeDecor or yardDisplays. */
   ownShell?: boolean;
   /** Local trim is drawn only with its surviving roof deck or wall span. */
+  placeRoofHeight?: number;
   placeRoof?: (g: import("pixi.js").Graphics, deck: import("../render/buildingSurfaces").FlatDeck,
     alpha: number, snow: boolean) => void;
   /** Continue site trim over bespoke shop and apartment facades. */
@@ -477,6 +478,7 @@ export interface Prop {
   /** A destructible billboard or service mast with site-specific geometry. */
   ridgePanel?: string;
   expressPrice?: number;
+  mineFixture?: 'brochures' | 'relay';
   waterFixture?: 'notice' | 'reserve' | 'chlorine';
   tipDirection?: { x: number; y: number };
   tipProgress?: number;

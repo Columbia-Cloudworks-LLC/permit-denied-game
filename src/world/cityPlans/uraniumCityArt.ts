@@ -1,3 +1,5 @@
+import { lettering } from '../../render/uraniumSigns';
+import { mineProp, mineRoof, mineWall } from '../../render/eldorado';
 import { dressWaterworks } from '../../render/waterworks';
 import { FLOOR_Z } from '../../game/constants';
 import { drawFaceWindow, drawIsoBox, drawWorldPoly } from '../../render/drawIso';
@@ -80,6 +82,8 @@ const headframe: Roof = (g,deck,alpha) => {
   }
   box(1.7,.8,2.8,2.6,3,.22,dark);
   box(1.9,1,2.4,2.2,3.22,.22,0xe4ad42);
+  box(1.91,3.24,2.4,.09,2.28,.88,green);
+  lettering(g,x0+2.05,y0+3.34,z+2.44,'FAY 82',.088,frame,alpha);
   // A pair of winding wheels above the cage.
   for (const y of [1.18,3.02]) {
     for (const [r,c] of [[.74,dark],[.61,rust],[.17,frame]]) {
@@ -97,8 +101,16 @@ const headframe: Roof = (g,deck,alpha) => {
 
 export function dress(town: Town) {
   dressWaterworks(town);
+  for (const p of town.props) if (p.mineFixture) p.drawSiteProp = mineProp;
   for (const b of town.buildings) {
     if (b.archetypeId === 'uc-annex' || b.archetypeId === 'uc-fill') continue;
+    if (['uc-tower', 'uc-careers', 'uc-mill'].includes(b.archetypeId)) {
+      b.placeWall = mineWall;
+      b.placeRoof = mineRoof(b);
+      b.placeRoofHeight = b.archetypeId === 'uc-tower' ? 10.2 : 5.5;
+      b.trimStoreys = true;
+      continue;
+    }
     if (b.archetypeId === 'uc-split') {
       b.placeWall = vacant;
       b.placeRoof = b.y === 34 ? cavedRoof : poplar;

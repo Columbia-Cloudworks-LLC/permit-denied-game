@@ -242,3 +242,20 @@ describes a reverse-osmosis jug fill in the settlement shop and the
 reclassification of the existing waterworks as non-potable. The playable
 riverbank layout, retired annex, equipment, signs and inspection paperwork
 are fictional. The contract targets only obsolete equipment and notices.
+
+### The Shutdown Tower
+
+Choose **The Shutdown Tower** on the Uranium City challenge card or open
+`?mode=challenge&destination=gn-6172763&contract=shutdown`. The four-minute
+run starts across the Fredette. Level the striped TV repeater and the
+Lifetime Careers pavilion in either order. Both must come completely down.
+
+Crush the pink 1981 mortgage flyers west of the pavilion before finishing
+for $1,982. Preserve the Fay hoist and mill for $2,000 and leave the blue
+emergency relay beside the town office untouched for $1,250.
+
+The [December 1981 announcement](https://www.upi.com/Archives/1981/12/03/This-isolated-northern-Saskatchewan-community-was-reeling-today-with/6589376203600/)
+preceded the [1982 end of operations at Beaverlodge](https://www.nuclearsafety.gc.ca/eng/waste/uranium-mines-and-millswaste/index.cfm).
+The eastward drive is compressed. The reunion exhibit reconstructs the mill
+and hoist, and pairs a parody recruitment booth with a much later TV closure.
+The TV mast did not transmit the original radio announcement.

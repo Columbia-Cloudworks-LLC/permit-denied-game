@@ -104,7 +104,7 @@ export interface SessionRules {
   /** County 1–7 within the region. */
   countyIndex?: number;
   destinationId?: string;
-  contract?: 'deposit' | 'water';
+  contract?: 'deposit' | 'water' | 'shutdown';
   /** The overworld weather roll the county was deployed from; the paused map reuses it. */
   mapSeed?: number;
   /** County weather condition; absent keeps the legacy seasonal roll from the seed. */
@@ -201,7 +201,7 @@ function applyCountyLink(rules: SessionRules, params: URLSearchParams): void {
   if (weather && isWeatherCondition(weather)) rules.weather = weather;
   if (rules.testMap || rules.towerTest || rules.demo || params.get("job") || params.get("home") === "1") return;
   const contract = params.get('contract');
-  if (rules.kind === 'challenge' && (contract === 'deposit' || contract === 'water')) rules.contract = contract;
+  if (rules.kind === 'challenge' && (contract === 'shutdown' || contract === 'deposit' || contract === 'water')) rules.contract = contract;
   if (params.has("destination")) rules.destinationId = params.get("destination")!;
   const region = params.get("region") ?? "";
   const county = Number(params.get("county"));

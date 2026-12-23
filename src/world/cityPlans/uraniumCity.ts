@@ -36,6 +36,7 @@ export const URANIUM_CITY: CityPlan = {
     { axis: 'y', at: 205, from: 0, to: 153, roadClass: 'rural', offsets: [-4,-3,2] },
   ],
   parks: [
+    { name: 'Waterworks yard', x: 134, y: 67, w: 15, d: 8, cover: 'gravel' },
     { name: 'Old rink slab', x: 9, y: 83, w: 17, d: 12, cover: 'gravel' },
     { name: 'Float base apron', x: 196, y: 154, w: 24, d: 9, cover: 'gravel' },
   ],
@@ -58,6 +59,9 @@ export const URANIUM_CITY: CityPlan = {
     { buildingId: 'uc-east', label: 'CANDU East Gym', x: 49, y: 63 },
     { buildingId: 'uc-annex', label: 'Retired Water Annex', x: 137, y: 57 },
     { buildingId: 'uc-fill', label: 'Settlement Shop Jug Fill', x: 138, y: 83 },
+    { buildingId: 'uc-mill', label: 'Beaverlodge Mill', x: 212, y: 82 },
+    { buildingId: 'uc-tower', label: 'Retired TV Repeater', x: 190, y: 86 },
+    { buildingId: 'uc-careers', label: 'Eldorado Recruitment', x: 213, y: 114 },
     { buildingId: 'uc-hoist', label: 'Beaverlodge Mining Exhibit', x: 174, y: 86 },
     { buildingId: 'public-works-office', label: 'Permanent Temporary Office', x: 74, y: 112 },
     { buildingId: 'small-grocery', label: 'Parkes General Store', x: 105, y: 85 },
@@ -90,6 +94,10 @@ export const URANIUM_CITY: CityPlan = {
       const tank = sidewalkProp(town, 'molasses-tank', x, y);
       if (tank) tank.waterFixture = kind;
     }
+    const brochures = sidewalkProp(town, 'boxes', 211, 119);
+    if (brochures) brochures.mineFixture = 'brochures';
+    const relay = sidewalkProp(town, 'mailbox', 72, 110);
+    if (relay) relay.mineFixture = 'relay';
     dressSite('gn-6172763', town);
     sidewalkProp(town, 'pine-sapling', 32, 43);
     sidewalkProp(town, 'pine-sapling', 46, 43);
@@ -108,6 +116,7 @@ export const URANIUM_CITY: CityPlan = {
         const x = cx + rng.range(-4, 4), y = cy + rng.range(-4, 4);
         if (town.props.length >= town.sceneryLimit) return;
         // Leave space to line up the old tank and collect jugs at the counter.
+        if (x > 170 && y > 78 && y < 123) continue;
         if (x>134 && x<150 && y>54 && y<93) continue;
         if (URANIUM_CITY.parks.some(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.d)) continue;
         sidewalkProp(town, rng.next() < .8 ? 'pine' : 'pine-sapling', x, y);

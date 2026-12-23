@@ -230,3 +230,49 @@ it.each(['spring','summer','autumn','winter'] as const)('tracks the old water an
   expect(arcade.ready).toBe(true);
   expect(tick()).toBe(0);
 });
+
+it.each(['spring','summer','autumn','winter'] as const)('closes the Eldorado exhibit in either order in %s', season => {
+  const link = '?mode=challenge&contract=shutdown&destination=gn-6172763&season=' + season;
+  const rules = parseSessionFromSearch(link);
+  resolveCountyLink(rules, link);
+  expect(rules.contract).toBe('shutdown');
+  const county = countyAt('CA-SK', 1)!;
+  const town = createTown({
+    seed: rules.seed, district: rules.district, campaign: county.level, regional: placementForRules(rules),
+    season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId!), climate: climateById(rules.climateId!),
+  });
+  expect(validateTown(town).issues).toEqual([]);
+  const arcade = new ArcadeRun(town, 'shutdown', county.destinationId);
+  expect(arcade.title).toBe('The Shutdown Tower');
+  expect(arcade.timeLimit(210)).toBe(240);
+  const mission = projectsForCity('uranium-city', town, arcade.job)!;
+  const list = new MapObjectives(town, arcade, county.level, 'uranium-city', undefined, mission);
+  const particles = new ParticlePool();
+  const tick = () => {
+    mission.step(1);
+    return list.step(list.bonusPaid).cash;
+  };
+  const crush = (kind: 'brochures' | 'relay') => {
+    const p = town.props.find(p => p.mineFixture === kind)!;
+    destroyProp(town, p, particles, [], p.x-2, p.y);
+  };
+  if (season === 'spring') crush('relay');
+  if (season === 'winter') town.buildings.find(b => b.archetypeId === 'uc-mill')!.cells[0].hp--;
+  if (season !== 'autumn') crush('brochures');
+  expect(tick()).toBe(season === 'autumn' ? 0 : 1982);
+  const [first, last] = season === 'summer' ? [...arcade.targets].reverse() : arcade.targets;
+  const drop = (b: typeof first) => {
+    for (const c of b.cells) if (!c.floor) applyCellDamage(b,c,100000,1,0,particles,[]);
+    for (let i=0;i<480;i++) stepStructures([b],SIM_DT,particles,[]);
+    expect(b.fullyDown).toBe(true);
+  };
+  drop(first);
+  expect(tick()).toBe(0);
+  expect(arcade.progress).toBe(.5);
+  expect(list.ready).toBe(false);
+  expect(list.next?.target).toBe(last);
+  drop(last);
+  expect(tick()).toBe((season === 'winter' ? 0 : 2000) + (season === 'spring' ? 0 : 1250));
+  expect(arcade.ready && list.ready).toBe(true);
+  expect(tick()).toBe(0);
+});

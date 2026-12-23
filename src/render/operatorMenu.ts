@@ -256,6 +256,7 @@ export class OperatorMenu {
     'cycle-weather': () => this.cycleWeather(),
     deploy: () => this.deploy(),
     deposit: () => this.deploy('deposit'),
+    shutdown: () => this.deploy('shutdown'),
     water: () => this.deploy('water'),
     'home-yard': () => this.home ? this.actions.resume() : this.checkOut('Return to Home Yard?', 'Leave', () => this.actions.homeYard?.()),
     'clear-progress': () => {

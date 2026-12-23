@@ -26,9 +26,10 @@ describe('regional landmark pack', () => {
       'vancouver-lookout', 'vancouver-sails', 'vancouver-station',
       'cabildo-arcade', 'creole-court', 'pontalba-house', 'presbytere-hall', 'st-louis-cathedral',
     ]);
-    let housing = 0, uranium = 0, existing = 0, added = 0, austin = 0, nyc = 0;
+    let eldorado = 0, housing = 0, uranium = 0, existing = 0, added = 0, austin = 0, nyc = 0;
     for (const [file, text] of files) {
-      if (file.split('/')[2] === 'uc-split') housing += text.length;
+      if (['uc-tower', 'uc-mill', 'uc-careers'].includes(file.split('/')[2])) eldorado += text.length;
+      else if (file.split('/')[2] === 'uc-split') housing += text.length;
       else if (file.split('/')[2].startsWith('uc-')) uranium += text.length;
       else if (file.split('/')[2].startsWith('atx-')) austin += text.length;
       else if (file.split('/')[2].startsWith('nyc-')) nyc += text.length;
@@ -36,6 +37,7 @@ describe('regional landmark pack', () => {
       else existing += text.length;
     }
     // Keep Austin's sixteen sites separate from the original and expedition budgets.
+    expect(eldorado).toBeLessThan(3_600);
     expect(housing).toBeLessThan(2_000);
     expect(uranium).toBeLessThan(12_000);
     expect(austin).toBeLessThan(38_000);
