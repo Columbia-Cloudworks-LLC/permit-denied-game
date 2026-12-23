@@ -11,6 +11,7 @@ const { values, positionals } = parseArgs({
     port: { type: 'string', default: '5237' },
     daylight: { type: 'string', default: 'midday' },
     edge: { type: 'boolean' },
+    preview: { type: 'boolean' },
   },
 });
 const cameras = {
@@ -33,7 +34,7 @@ const query = new URLSearchParams({
 await mkdir(values.out, { recursive: true });
 const browser = await launch(values.edge);
 try {
-  const { page, errors, meta } = await openGame(browser, { origin, dev: true, revision: 'local-preview' }, query.toString());
+  const { page, errors, meta } = await openGame(browser, { origin, dev: !values.preview, revision: 'local-preview' }, query.toString());
   const shot = id => page.screenshot({ path: join(values.out, id + '.png') });
   const info = await page.evaluate(() => {
     const g = window.game, t = g.town;
@@ -84,7 +85,24 @@ try {
   });
   if (!drive.damaged) throw Error('Stock blade missed the yard ' + JSON.stringify(drive));
   console.log(drive);
-  await writeFile(join(values.out, 'captures.json'), JSON.stringify({ meta, info, drive, ids, errors }, null, 2));
+  // Structural damage tests can pass even when the blade stalls on a
+  // single entrance panel. Drive through each core with the stock loadout.
+  const breaches = await page.evaluate(() => {
+    const g = window.game;
+    return [['hotel',174.8,151], ['astrodome',114.8,263]].map(([name,x,y]) => {
+      g.lookAtWorld(x,y,-Math.PI/2);
+      g.applyLoadout();
+      const b = g.town.buildings.find(b => b.archetypeId === 'htx-'+name);
+      g.input.setTouch({ throttle: 1, steer: 0, blade: true });
+      for (let i=0; i<1200 && !b.fullyDown && !b.retired; i++) g.step(1/60);
+      g.input.reset();
+      return { name, down: !!(b.fullyDown || b.retired), y: g.dozer.y, mode: g.mode };
+    });
+  });
+  console.log(breaches);
+  if (breaches.some(b => !b.down)) throw Error('Stock blade failed to clear a project');
+
+  await writeFile(join(values.out, 'captures.json'), JSON.stringify({ meta, info, drive, breaches, ids, errors }, null, 2));
   if (errors.length) throw Error(errors.join('\n'));
 } finally {
   await browser.close();
