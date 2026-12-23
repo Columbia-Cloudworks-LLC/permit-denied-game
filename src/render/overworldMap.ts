@@ -1,4 +1,4 @@
-import { mapClock, mapJob } from '../game/arcade';
+import { JOB_NAMES, mapClock, mapJob } from '../game/arcade';
 import { finaleBonus } from '../game/rewards';
 import { TRIP_LIGHT, type TripLight } from './tripLight';
 import { porvenirStage } from '../game/porvenirProgress';
@@ -42,6 +42,7 @@ export function escapeHtml(text: string): string {
 }
 
 export interface CountyViewState {
+  contract?: import('../game/session').CountyDeployment['contract'];
   light?: TripLight;
   traffic?: Density;
   kind: SessionKind;
@@ -460,6 +461,19 @@ export interface CountyCardRun {
 
 
 
+function uraniumContracts(seconds: number, choice: CountyViewState['contract']) {
+  const rows = [
+    ['standard', 'Clear all five CANDU school buildings.'],
+    ['deposit', 'Bury rubble at six vacant houses.'],
+    ['water', 'Retire the annex and 15 boil notices.'],
+    ['shutdown', 'Drop the TV mast and recruitment booth.'],
+  ] as const;
+  return `<fieldset class="uc-jobs"><legend>Choose a contract · 4 jobs</legend>${rows.map(([id, tip]) =>
+    `<label><input type="radio" name="uc-job" value="${id}" ${(choice ?? 'standard') === id ? 'checked' : ''}>
+      <span>${id === 'standard' ? 'The Three-Year Warranty' : JOB_NAMES[id]}</span>
+      <time>${clock(mapClock(id, seconds))}</time><small>${tip}</small></label>`).join('')}</fieldset>`;
+}
+
 /** The county dossier pinned over the sheet: status, objective, regional flavor, and run warnings. */
 export function countyCardHtml(region: RegionDef, progress: CountyProgress, view: CountyViewState, run: CountyCardRun = { current: false, replacing: false }): string {
   // Nothing picked: no card. Conditions appear with the destination.
@@ -469,9 +483,13 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const status = progress.visited(place.id) ? 'cleared' : progress.isUnlocked(view.kind, region.id, county.index) ? 'open' : 'locked';
   const level = county.level;
   const flavor = REGIONAL_FLAVORS[region.flavor];
-  const signatures = [...flavor.signatures, ...county.archetype.signatures].slice(0, 3).map(spec => `<li>${escapeHtml(spec.label)}</li>`).join('');
+  const uranium = place.planId === 'uranium-city';
+  const list = (items: string[]) => items.map(label => `<li>${escapeHtml(label)}</li>`).join('');
+  const signatures = list(uranium ? ['CANDU High School', 'Fredette bridge', 'Fay headframe']
+    : [...flavor.signatures, ...county.archetype.signatures].slice(0, 3).map(spec => spec.label));
   // The chains this state or province actually stamps onto its storefronts, diners and canopies.
-  const brands = brandsForRegion(region).slice(0, 5).map(spec => `<li>${escapeHtml(spec.label)}</li>`).join('');
+  const brands = list(uranium ? ['Parkes General Store', 'Dixie Diner', 'Settlement Shop']
+    : brandsForRegion(region).slice(0, 5).map(spec => spec.label));
   const fact = (icon: string, label: string, value: string) => `<div><dt title="${label}">${icon}${sr(label)}</dt><dd>${value}</dd></div>`;
   const job = mapJob(place.id);
   const highlights: Record<string, string> = {
@@ -532,8 +550,10 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
     <button type="button" class="keep-place" data-favorite="${place.id}" aria-label="Favorite ${escapeHtml(place.name)}" aria-pressed="${favorite}">${favorite ? '★' : '☆'}</button></figure>`;
   return `<section data-place="${place.id}" class="county-card dossier ${status}${holdout ? ' holdout' : ''}" aria-labelledby="county-card-title">
 <button type="button" class="clear-stop" data-menu-action="clear-stop" aria-label="Close destination">×</button>${print}<h3 id="county-card-title">${escapeHtml(county.shortName)}</h3>
-<p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(place.primary ? county.archetype.label : profileFor(place).label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
-<dl class="credits-list county-facts job-target">${objective}</dl>
+<p class="dossier-status"><span class="county-no">${county.index}${sr('/7')}</span>${sr(' · ')}${escapeHtml(uranium ? 'Northern mining town' : place.primary ? county.archetype.label : profileFor(place).label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
+${uranium && view.kind === 'challenge' && status !== 'locked'
+  ? uraniumContracts(seconds, view.contract)
+  : `<dl class="credits-list county-facts job-target">${objective}</dl>`}
 ${controls}
 ${lockNote}${runNote}
 ${recordTab(place.id)}

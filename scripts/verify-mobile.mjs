@@ -207,10 +207,23 @@ try {
 
   const desktop = await browser.newPage({viewport:{width:1440,height:900}});
   desktop.on('pageerror',error=>errors.push(error.message));
+  await privacyTestSetup(desktop);
   await desktop.goto(`${base}/?sandbox=1`);
-  await desktop.locator('.top').waitFor({state:'visible'});
+  await desktop.locator('#hud-root.free-drive .top').waitFor({state:'visible'});
+  assert.equal(await desktop.locator('#hud-cash').isVisible(),true);
+  assert.equal(await desktop.locator('#hud-time').isVisible(),false,'Free drive hides the county clock');
+  await desktop.screenshot({path:`${output}/desktop-sandbox.png`});
+
+  // The same cockpit must show a countdown when a timed contract starts.
+  await desktop.goto(`${base}/?mode=challenge&destination=gn-6172763&contract=shutdown`);
+  await desktop.locator('html.game-playing #hud-time[aria-label]').waitFor({state:'visible'});
+  await desktop.evaluate(() => document.querySelector('.airlift.arrival button')?.click());
+  const initial = await desktop.locator('#hud-time').getAttribute('aria-label');
+  await desktop.waitForFunction(time => document.querySelector('#hud-time')?.getAttribute('aria-label') !== time, initial);
+  await desktop.locator('.airlift.arrival').waitFor({state:'hidden'});
   assert.equal(await desktop.locator('#hud-cash').isVisible(),true);
   assert.equal(await desktop.locator('#hud-time').isVisible(),true);
+  assert.equal(await desktop.locator('#hud-clock-label').textContent(),'County Clock');
   await desktop.screenshot({path:`${output}/desktop.png`});
   await desktop.close();
 

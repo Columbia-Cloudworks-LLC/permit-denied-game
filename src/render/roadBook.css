@@ -301,3 +301,41 @@
   #hud-root .atlas-sheet .road-print { max-height:92px }
   #hud-root .county-card .clear-stop { top:4px; right:4px }
 }
+
+/* Uranium City's four work orders share the sheet's weather and Start engine button. */
+#hud-root .county-card .uc-jobs {
+  clear:both; display:grid; min-width:0; margin:9px 0 10px; padding:0; border:0;
+  gap:4px; color:#263a34; font:700 15px/1.15 Arial,sans-serif;
+}
+.uc-jobs legend { padding:5px 0; font:bold 12px/1.2 monospace; text-transform:uppercase; letter-spacing:.08em }
+.uc-jobs label {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  gap:2px 7px; min-height:48px; padding:6px 8px; cursor:pointer;
+  background:#fff8e4; border:1px solid #a89974; border-radius:5px;
+}
+.uc-jobs label:hover { background:#ffecb5 }
+.uc-jobs label:has(:checked) { color:#fff6db; background:#253e36; border-color:#14241f; box-shadow:inset 4px 0 #f5bb42 }
+.uc-jobs label:has(:focus-visible) { outline:3px solid #ac4521; outline-offset:1px }
+#hud-root .uc-jobs input { grid-row:1/3; margin:0; width:16px; height:16px; accent-color:#f8bc4d }
+.uc-jobs time { font:bold 14px monospace }
+.uc-jobs label:has(:checked) time { color:#ffda78 }
+.uc-jobs small { grid-column:2/4; font:13px/1.2 Arial,sans-serif }
+@media(max-width:430px),(max-height:550px) {
+  #hud-root .county-card .uc-jobs { font-size:14px }
+  .uc-jobs label { padding:5px 6px }
+}
+
+#hud-root .uc-jobs input { color-scheme:light }
+@media(max-width:900px),(max-height:550px) {
+  #hud-root .county-card:has(.uc-jobs) .dossier-status { display:block; clear:none; font:11px/1.25 monospace }
+  #hud-root .county-card:has(.uc-jobs) .dossier-status strong { display:block; width:max-content; margin-top:4px }
+}
+@media(max-height:550px) and (orientation:landscape) {
+  #hud-root .atlas-sheet .county-card:has(.uc-jobs) .road-print { width:28%; max-height:55px }
+  #hud-root .atlas-sheet .county-card:has(.uc-jobs) h3 { padding-right:28px }
+}
+@media(max-height:360px) and (orientation:landscape) {
+  #hud-root .county-card .uc-jobs { margin-top:0 }
+  .uc-jobs legend { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%) }
+  .uc-jobs label { padding-block:3px }
+}

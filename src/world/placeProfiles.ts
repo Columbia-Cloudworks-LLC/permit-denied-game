@@ -57,6 +57,8 @@ export function profileFor(site: Destination) {
  * object, so update that same object and keep the shared tables immutable. */
 export function applyProfile(placement: RegionalPlacement, site: Destination): RegionalPlacement {
   placement.cityPlan = destinationPlan(site);
+  // The two named businesses on the Fredette have their own signage.
+  if (site.planId === 'uranium-city') placement.brands = [];
   // The seventh district uses the fixed governor's estate. Authored plans own their counts.
   const population = site.population ?? 10000;
   placement.growth = placement.cityPlan || site.index === 7 ? undefined

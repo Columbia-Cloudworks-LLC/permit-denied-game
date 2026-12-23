@@ -4,7 +4,7 @@ import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
 
 export const JOB_NAMES = {
-  standard: 'My list', wrecking: 'Wrecking Run', chain: 'Chain Reaction',
+  shutdown: 'The Shutdown Tower', water: 'Boil Notice Expired', deposit: '$200 Basement Deposit', standard: 'My list', wrecking: 'Wrecking Run', chain: 'Chain Reaction',
   sweep: 'Clean Sweep', overtime: 'Overtime', big: 'The Big One',
   finale: 'Illinois state offices',
 };
@@ -33,6 +33,9 @@ export function mapJob(id?: string): JobKind {
 }
 
 export function mapClock(job: JobKind, seconds: number) {
+  if (job === 'shutdown') return 240;
+  if (job === 'water') return 300;
+  if (job === 'deposit') return 360;
   if (job === 'overtime') return 65;
   if (job === 'finale') return 115;
   // The fair and mall also require the district landmark after the four stops.
@@ -112,6 +115,8 @@ export class ArcadeRun implements DamageObserver {
   private readonly cow?: Town['exhibit'];
   private readonly grain?: Town['exhibit'];
   private cowRest = 0;
+  deposits = 0;
+  private readonly notices?: Town['props'];
   private ticks = 0;
   job: JobKind = 'standard';
   targets: Building[] = [];
@@ -136,6 +141,8 @@ export class ArcadeRun implements DamageObserver {
     const exhibit = town.exhibit;
     if (exhibit?.kind === 'grain') this.grain = exhibit;
     if (exhibit?.kind === 'cow') this.cow = exhibit;
+    // Keep the school and grocer out of automatic sweep and big-job selections.
+    const candidates = destinationId === 'gn-6172763' ? properties.filter(b => !b.cityLandmark) : properties;
     const listed = exhibit?.targets.filter(b => !b.retired && b.cells.length) ?? [];
     const local = FEATURED[destinationId ?? ''];
     const offer = (job: JobKind, sites: Building[]) => {
@@ -144,19 +151,32 @@ export class ArcadeRun implements DamageObserver {
     };
     if (properties.length >= 4) offer('wrecking', properties);
     if (this.links.size >= 2) offer('chain', [...this.links.keys()]);
-    if (properties.length >= 3) {
-      const anchor = properties[0];
-      const block = [...properties].sort((a, b) => gap(anchor, a) - gap(anchor, b)).slice(0, 3);
+    if (candidates.length >= 3) {
+      const anchor = candidates[0];
+      const block = [...candidates].sort((a, b) => gap(anchor, a) - gap(anchor, b)).slice(0, 3);
       offer('sweep', local === 'sweep' && listed.length >= 2 ? listed.slice(0, 4) : block);
     }
     if (properties.length >= this.overtimeGoal + 1) offer('overtime', properties);
-    const largest = properties.reduce<Building | undefined>((a, b) => !a || b.cells.length > a.cells.length ? b : a, undefined);
+    const largest = candidates.reduce<Building | undefined>((a, b) => !a || b.cells.length > a.cells.length ? b : a, undefined);
     if (local === 'big' && listed.length) offer('big', [listed[0]]);
     else if (largest && largest.cells.length >= 40) offer('big', [largest]);
     // Recorded runs can reference the original estate before the office refit.
     if (destinationId === SPRINGFIELD) {
       const offices = exhibit?.kind === 'office' ? listed : properties.filter(b => /^estate-[0-3]$/.test(b.lotId ?? ''));
       if (offices.length === 4) offer('finale', offices);
+    }
+    if (destinationId === 'gn-6172763') {
+      const tower = properties.find(b => b.archetypeId === 'uc-tower');
+      const booth = properties.find(b => b.archetypeId === 'uc-careers');
+      if (tower && booth && properties.some(b => b.archetypeId === 'uc-mill')
+        && town.props.some(p => p.mineFixture === 'brochures') && town.props.some(p => p.mineFixture === 'relay'))
+        offer('shutdown', [tower, booth]);
+      const annex = properties.find(b => b.archetypeId === 'uc-annex');
+      this.notices = town.props.filter(p => p.waterFixture === 'notice');
+      if (annex && this.notices.length === 15 && town.props.some(p => p.waterFixture === 'chlorine')
+        && town.props.some(p => p.waterFixture === 'reserve')) offer('water', [annex]);
+      const houses = properties.filter(b => b.archetypeId === 'uc-split');
+      if (houses.length === 6) offer('deposit', houses);
     }
     this.recommended = local && this.available.includes(local) ? local :
       this.available[1 + ((town.seed >>> 0) % Math.max(1, this.available.length - 1))] ?? 'standard';
@@ -184,6 +204,7 @@ export class ArcadeRun implements DamageObserver {
   get fill() { return this.span ? this.timer / this.span : 0; }
   get chains() { return this.recipients.size; }
   get title() {
+    if (this.destinationId === 'gn-6172763' && this.job === 'standard') return 'The Three-Year Warranty';
     if (this.destinationId === 'gn-5128581' && this.job === 'standard') return 'Special Permit Expired';
     if (this.destinationId === 'gn-4671654' && this.job === 'standard') return 'Approved Vendors Only';
     return this.chicago && this.job === 'chain' ? 'Chicago Domino Effect' : JOB_NAMES[this.job]; }
@@ -197,6 +218,11 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get objective() {
+    if (this.job === 'shutdown') return 'Drop the retired TV tower and Lifetime Careers pavilion. Spare the mill and Fay hoist.';
+    if (this.job === 'water') return 'Flatten the retired annex and take down 15 old notices. Spare the jug fill and reserve.';
+    if (this.job === 'deposit') return 'Drop six vacant houses. Blade down, push nine of ten loads into each basement.';
+    if (this.destinationId === 'gn-6172763' && this.job === 'standard')
+      return 'Clear CANDU High, both workshops and both gyms. Spare Ben McIntyre School.';
     if (this.destinationId === 'gn-5128581' && this.job === 'standard')
       return 'They wouldn’t open my bid. Strip the Flatiron sheds, drop the Garden and topple 432 Park.';
     if (this.destinationId === 'gn-4671654' && this.job === 'standard')
@@ -233,7 +259,14 @@ export class ArcadeRun implements DamageObserver {
     return b.retired ? 3 : Math.min(3, Math.round((this.claims.get(b)?.share ?? 0) * b.cells.length));
   }
 
+  private get shutdownCount() {
+    return this.targets.filter(b => b.fullyDown || b.retired).length;
+  }
+
   get status() {
+    if (this.job === 'shutdown') return this.shutdownCount + '/2 down';
+    if (this.job === 'water') return this.notices!.filter(p => p.broken).length + '/15 notices';
+    if (this.job === 'deposit') return this.deposits + '/6 refunds';
     switch (this.job) {
       case 'wrecking': return `${this.streak}/${this.wreckGoal} hits · best ${this.bestStreak}`;
       case 'chain': return `${this.chains}/1 domino` + (this.chicago ? ` · ${this.score}/4000` : '');
@@ -254,6 +287,9 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get progress() {
+    if (this.job === 'shutdown') return this.shutdownCount / 2;
+    if (this.job === 'water') return (Number(!!this.targets[0].fullyDown) + this.notices!.filter(p => p.broken).length) / 16;
+    if (this.job === 'deposit') return this.deposits / 6;
     switch (this.job) {
       case 'wrecking': return Math.min(1, this.bestStreak / this.wreckGoal);
       case 'chain': return this.chicago ? (Math.min(1, this.chains) + Math.min(1, this.score / 4000)) / 2 : Math.min(1, this.chains);

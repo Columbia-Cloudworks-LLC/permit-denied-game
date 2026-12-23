@@ -164,3 +164,104 @@ Names are descriptive rather than trademarks where the real one is a brand (`wil
 5. Play it. A map that reads half empty needs a higher `fillCount` or less land; a generation error naming the composition needs a lower one or more street frontage. Downtown fill runs to twenty floors and more, so a landmark hotel shorter than that disappears among it, and a drawn figure with fill on its south-east side is hidden from the camera: give it `clear`, and `view` if the fill is across a street.
 
 One city per region in `CITY_PLANS`, on County 6. A region that authors more than its Downtown lists a plan per county index in `COUNTY_PLANS` (see [County plans](#county-plans)); every other region's Counties 1 to 5 and capitol are unchanged.
+
+## Uranium City, Saskatchewan
+
+Search for **Uranium City** in Saskatchewan, choose a contract on the
+Time Challenge card, then press **Start engine**. Season, time of day and
+weather apply to the selected job. All four share one district stamp.
+Sandbox opens the town without the checklist.
+
+### The Three-Year Warranty
+
+Open `?mode=challenge&destination=gn-6172763` for the default job.
+The dozer starts north of the abandoned CANDU campus. Completely bring down
+the classroom block, art studio, wood shop and both gyms in four and a half minutes.
+Any order works. The pin moves to the next outstanding wing. Salvage
+the CANDU HIGH sign by breaking its mounts before half the classroom wall
+cells are gone. Spare Ben McIntyre School and Parkes General Store.
+Finish any detours before the last collapse. The $3,000 salvage goal
+and the Permanent Temporary Office are optional.
+
+Cross the Fredette to the east bank and drive past the model headframe to
+hear the mining history. Visit and leave the exhibit undamaged for $1,250.
+The exhibit is fictional. Dates follow the [Canadian Nuclear Safety Commission
+history of Beaverlodge, Gunnar and Lorado](https://www.cnsc-ccsn.gc.ca/eng/resources/maps-of-nuclear-facilities/iemp/beaverlodge/).
+
+The campus layout and northwest lot are interpretations for play.
+[MBC Radio](https://www.mbcradio.com/photoessay-uranium-citys-40-years-later)
+reports the $11 million cost and two graduating classes.
+[Steve Schwarz](https://www.steveschwarz.com/index.php/nggallery/slideshow?p=6588)
+dates the reopening to 1979 and closure to 1983. The warranty is a joke.
+The gym radio cue recalls [Ryan Meili's account of the warped floor](https://www.ominocity.com/2013/09/04/ghost-town-saskatchewan-uranium-city-photo-essay/).
+
+The north-up plan follows the [townsite on OpenStreetMap](https://www.openstreetmap.org/#map=15/59.569/-108.612)
+(© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright)).
+From west to east, Fission Avenue, Nuclear Avenue and Fredette Road span the
+numbered streets north of Uranium Road. The Fredette River bends southeast
+below the bridge toward the water aerodrome. Ben McIntyre sits southwest of
+the shops. The downtown blocks are widened and squared up for play. The
+school approach, southern loop and road to the float base are shortened.
+Grades and shorelines are illustrative. The mine exhibits sit east of the river. The full regional mine sites, land airport
+and winter road are outside the playable area.
+
+The Dixie Diner is a historical nod to [The Neon Sign](https://uraniumcity-history.com/writing/the-neon-sign/).
+The diner, old rink footprint and store use approximate lots. Both agencies
+and their grievances are fictional. The atlas population of 73 is the
+game's gazetteer value.
+
+### The $200 Basement Deposit
+
+Choose **$200 Basement Deposit** on the Uranium City challenge card or
+open `?mode=challenge&destination=gn-6172763&contract=deposit`. The six-minute
+contract draws on an anecdote about refundable salvage deposits. The policy,
+house numbers and vacant lots are fictional. Stacked firewood marks occupied homes south of First Street.
+
+Three split-level houses face each avenue north of First Street. After a
+house collapses, approach from the avenue with the blade down and push east
+along the gold arrows. Each foundation accepts only its own ten loads.
+Nine buried loads turn the arrows green and return $200. All six foundations
+must qualify. The loads represent equal shares of demolition volume and stay
+in play after the engine cleans up loose debris. The pit is a recessed
+drawing with a drop zone for loads. Vehicles can drive over it.
+
+For $1,200, touch the front spruce racks with the blade while the homes are
+intact. Bring four beams to the yellow flatbed between the avenues just north
+of Second Street. Leave occupied homes south of First Street untouched for
+another $2,000. Finish deliveries before earning the last refund.
+
+### Boil Notice Expired
+
+Choose **Boil Notice Expired** on the Uranium City challenge card or open
+`?mode=challenge&destination=gn-6172763&contract=water`. The five-minute
+clock starts on Fredette Road facing the retired annex. Bring the annex
+completely down and knock over all 15 yellow notices. Early sign hits
+count. Once the annex falls, the pin follows the remaining notices and marks the approaches to the Fredette bridge when you need to cross.
+
+Drive east into the empty rust-coloured tank to tip it onto the inspection
+binders for $1,500. Keep the settlement shop jug filler untouched for $2,000
+and the blue 1,000-litre reserve intact for $1,250. Finish the binder shot
+before the last required demolition. Salvaging $3,000 is optional.
+
+The [Water Security Agency rescission notice](https://www.planningforgrowthnorthsk.com/uploads/7/9/7/4/7974185/20251230_ww_uraniumcity_pdwa_rescind.pdf)
+describes a reverse-osmosis jug fill in the settlement shop and the
+reclassification of the existing waterworks as non-potable. The playable
+riverbank layout, retired annex, equipment, signs and inspection paperwork
+are fictional. The contract targets only obsolete equipment and notices.
+
+### The Shutdown Tower
+
+Choose **The Shutdown Tower** on the Uranium City challenge card or open
+`?mode=challenge&destination=gn-6172763&contract=shutdown`. The four-minute
+run starts across the Fredette. Level the striped TV repeater and the
+Lifetime Careers pavilion in either order. Both must come completely down.
+
+Crush the pink 1981 mortgage flyers west of the pavilion before finishing
+for $1,982. Preserve the Fay hoist and mill for $2,000 and leave the blue
+emergency relay beside the town office untouched for $1,250.
+
+The [December 1981 announcement](https://www.upi.com/Archives/1981/12/03/This-isolated-northern-Saskatchewan-community-was-reeling-today-with/6589376203600/)
+preceded the [1982 end of operations at Beaverlodge](https://www.nuclearsafety.gc.ca/eng/waste/uranium-mines-and-millswaste/index.cfm).
+The eastward drive is compressed. The reunion exhibit reconstructs the mill
+and hoist, and pairs a parody recruitment booth with a much later TV closure.
+The TV mast did not transmit the original radio announcement.

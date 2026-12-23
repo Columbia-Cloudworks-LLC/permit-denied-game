@@ -105,6 +105,7 @@ export class OperatorMenu {
   private mode: 'title' | 'pause' | null = null;
   private page: Page = 'home';
   private session: SessionKind = 'sandbox';
+  private contract?: CountyDeployment['contract'];
   private light = tripLight(new URLSearchParams(location.search).get('daylight') ?? preference('daylight'));
   private season: SeasonId = 'summer';
   private traffic = preferredTraffic();
@@ -181,6 +182,10 @@ export class OperatorMenu {
     this.root.addEventListener('click', e => this.onClick(e));
     this.body.addEventListener('change', e => {
       const input = e.target as HTMLSelectElement;
+      if (input.name === 'uc-job') {
+        const id = input.value;
+        this.contract = id === 'deposit' || id === 'water' || id === 'shutdown' ? id : undefined;
+      }
       this.setupFields[input.id]?.(input.value);
     });
     for (const type of ['pointerover', 'focusin'] as const) this.root.addEventListener(type, e => {
@@ -437,7 +442,7 @@ export class OperatorMenu {
 
   private countyView(): CountyViewState {
     const current = this.runCountyHere();
-    return { light: this.light, kind: this.session, traffic: this.traffic, season: this.season, selected: this.countyIndex, destinationId: this.destinationId, current, weather: index => this.countyWeather(index) };
+    return { light: this.light, contract: this.contract, kind: this.session, traffic: this.traffic, season: this.season, selected: this.countyIndex, destinationId: this.destinationId, current, weather: index => this.countyWeather(index) };
   }
 
   /** Keep the paused atlas mounted so cancel restores the same view, selection and focus. */
@@ -471,6 +476,7 @@ export class OperatorMenu {
   private deploy(): void {
     if (!this.regionId || !this.countyIndex || !this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) return;
     const deployment: CountyDeployment = {
+      contract: this.session === 'challenge' && this.destinationId === 'gn-6172763' ? this.contract : undefined,
       daylight: this.light,
       kind: this.session, season: this.season, regionId: this.regionId, countyIndex: this.countyIndex, destinationId: this.destinationId,
       ...(this.session === 'sandbox' && this.traffic !== 'normal' ? { traffic: this.traffic } : {}),

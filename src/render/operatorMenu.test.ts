@@ -940,3 +940,19 @@ it('closes the destination card in place without a contract selector', async () 
   go().click();
   expect(actions.start).toHaveBeenCalledWith(expect.objectContaining({countyIndex:2}));
 });
+
+it.each(['standard','water','deposit','shutdown'])('keeps the %s contract through changes to the trip', async job => {
+  menu.show('title');
+  await openMap();
+  openRegion('CA-SK');
+  tap(county(1));
+  const choice = () => menu.root.querySelector<HTMLInputElement>('input[name=uc-job][value=' + job + ']')!;
+  choice().click();
+  season('autumn');
+  expect(choice().checked).toBe(true);
+  go().click();
+  expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({
+    kind: 'challenge', season: 'autumn', destinationId: 'gn-6172763',
+    contract: job === 'standard' ? undefined : job,
+  }));
+});

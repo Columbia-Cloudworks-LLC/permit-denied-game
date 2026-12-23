@@ -36,6 +36,7 @@ export function destroyProp(
   const cx = prop.x + prop.w * 0.5;
   const cy = prop.y + prop.d * 0.5;
   const [nx, ny] = norm(cx - impactX, cy - impactY);
+  if (prop.waterFixture === 'chlorine') prop.tipDirection = { x: nx, y: ny };
   // A tree cracks at the foot and goes over whole; its litter comes when it lands.
   if (treeOf(def)) particles.burst("wood", cx, cy, 0.3, 0.5);
   else particles.burst(debrisKind(def.material), cx, cy, 0.8 + def.footprint.h * 0.15, 0.7 + def.debris.particles * 0.08);

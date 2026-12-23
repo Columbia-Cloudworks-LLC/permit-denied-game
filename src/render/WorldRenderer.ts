@@ -261,6 +261,7 @@ export class WorldRenderer {
   readonly debug = defaultDebugView();
   jobTarget?: Building;
   landmarkTarget?: Building;
+  noticeTarget?: import('../game/cityProjects').CityProjects['noticeTarget'];
   /** The county's authority Command HQ: pinned and pointed at in red while it stands. */
   commandHq?: Building;
   /** The spotter helicopter, flown by the session; presentation only. */
@@ -789,7 +790,7 @@ export class WorldRenderer {
     const bw = b.w * b.cellSize;
     const bd = b.d * b.cellSize;
     // Rooftop plant stands above the parapet: keep it inside the building's cull box.
-    const z1 = churchArt.has(b.archetypeId) ? 40 : b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : raisedSanctuary(b) ? 4.5 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : storeys(b) ? (b.floors > 12 ? 9 : 4.4) : farms?.farm(b) ? 8 : b.placeRoof || estate?.style(b) ? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b), mosqueHeadroom(b.archetypeId)));
+    const z1 = churchArt.has(b.archetypeId) ? 40 : b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : raisedSanctuary(b) ? 4.5 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : storeys(b) ? (b.floors > 12 ? 9 : 4.4) : farms?.farm(b) ? 8 : b.placeRoof || estate?.style(b) ? b.placeRoofHeight ?? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b), mosqueHeadroom(b.archetypeId)));
     // A toppling statue lies its whole height beyond the plinth; a rolling one travels its reach.
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
@@ -1222,7 +1223,7 @@ export class WorldRenderer {
   private pushDeck({ frame, b, live, needsDetails, fadeBox }: BuildingVisit, deck: FlatDeck): void {
     const snow = frame.town.groundCondition === "snow";
     const w = deck.x1 - deck.x0, d = deck.y1 - deck.y0;
-    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? 3.7 : civic(b)?.panel ? 4 : stationRoof(b,deck.floor) ? 2 : civic(b) ? .8 : .4);
+    const top = deck.z + ((b.placeRoof || b.archetypeId === "fire-station") && deck.floor === b.floors - 1 ? b.placeRoofHeight ?? 3.7 : civic(b)?.panel ? 4 : stationRoof(b,deck.floor) ? 2 : civic(b) ? .8 : .4);
     frame.total++;
     const cull = raisedSanctuary(b) && deck.floor === b.floors - 1
       ? sanctuaryBounds(b, deck.z)
@@ -1809,14 +1810,15 @@ export class WorldRenderer {
     const show = e && e.targets[0] === this.landmarkTarget && e.ages[0] < 0;
     const lift = show ? e.kind === 'cow' ? 193 : e.kind === 'fair' ? 231 : 0 : 0;
     const at = worldToScreen(dozer.x, dozer.y, dozer.elev);
-    const draw = (g: Graphics, target: Building | undefined, primary: boolean) => {
+    const draw = (g: Graphics, target: Building | WorldRenderer['noticeTarget'], primary: boolean) => {
       g.clear();
       g.alpha = alpha;
-      if (!alpha || this.encore || !target || target.fullyDown) return;
-      const base = worldToScreen(target.x + target.w * target.cellSize / 2,
-        target.y + target.d * target.cellSize / 2, target.elev);
+      if (!alpha || this.encore || !target) return;
+      if ('broken' in target ? target.broken : target.fullyDown && target.archetypeId !== 'uc-split') return;
+      const size = 'cellSize' in target ? target.cellSize : 1;
+      const base = worldToScreen(target.x + target.w * size / 2, target.y + target.d * size / 2, target.elev);
       const x = base.x * this.zoom + this.root.x, y = base.y * this.zoom + this.root.y;
-      const rise = (target.floors * FLOOR_Z + 1.2) * ISO_Z + (primary ? lift : 0);
+      const rise = (('floors' in target ? target.floors * FLOOR_Z : 2.5) + 1.2) * ISO_Z + (primary ? lift : 0);
       const mark = markerPlacement(this.viewW, this.viewH, this.markerTop, this.touchMarkers,
         at.x * this.zoom + this.root.x, at.y * this.zoom + this.root.y, x, y, y - rise * this.zoom);
       g.position.set(mark.x, mark.y);
@@ -1835,7 +1837,7 @@ export class WorldRenderer {
       }
       return mark;
     };
-    const goal = draw(this.landmarkPin, this.landmarkTarget, true);
+    const goal = draw(this.landmarkPin, this.noticeTarget ?? this.landmarkTarget, true);
     const hq = draw(this.hqPin, this.commandHq, false);
     if (goal && hq && Math.hypot(goal.x - hq.x, goal.y - hq.y) < 34) this.hqPin.clear();
   }

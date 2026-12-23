@@ -94,6 +94,23 @@ describe('county climate parity', () => {
     expect(sheet).toContain('Sonoran Desert');
   });
 
+  it('keeps CANDU as the main job and offers the deposit on the Uranium City challenge card', async () => {
+    const { countyCardHtml, regionById, progress } = await load();
+    const card = (kind: 'challenge' | 'sandbox', index = 1) => countyCardHtml(
+      regionById('CA-SK')!, progress, view('summer', index, 'clear', kind), { current: false, replacing: false });
+    expect(card('challenge')).toContain('The Three-Year Warranty');
+    expect(card('challenge')).toContain('value="standard" checked');
+    expect(card('challenge').match(/name="uc-job"/g)).toHaveLength(4);
+    expect(card('challenge')).toContain('4:30');
+    expect(card('challenge')).toContain('value="deposit"');
+    expect(card('challenge')).toContain('The Shutdown Tower');
+    expect(card('sandbox')).not.toContain('The Shutdown Tower');
+    expect(card('challenge')).toContain('Boil Notice Expired');
+    expect(card('sandbox')).not.toContain('Boil Notice Expired');
+    expect(card('sandbox')).not.toContain('value="deposit"');
+    expect(card('challenge', 2)).not.toContain('value="deposit"');
+  });
+
   it('shows dust, monsoon and heat indicators with their hazard pay when active', async () => {
     const { countyCardHtml, splashHtml, regionById, progress } = await load();
     const arizona = regionById('US-AZ')!;

@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "id": "uc-main",
+  "label": "CANDU HIGH SCHOOL",
+  "w": 15,
+  "d": 6,
+  "floors": 2,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 10836281,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "landmark"
+    ],
+    "form": [
+      "campus"
+    ],
+    "style": [
+      "northern"
+    ],
+    "scale": [
+      "low-rise"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "suburb": 1
+    },
+    "landmarkOnly": true,
+    "urbanBands": [
+      "suburban"
+    ]
+  },
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {
+      "id": "main",
+      "role": "base",
+      "x": 0,
+      "y": 0,
+      "w": 15,
+      "d": 6,
+      "floor": 0,
+      "floors": 2,
+      "layout": "shell.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "name",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 5,
+      "gy": 5,
+      "side": "south",
+      "width": 4,
+      "text": "CANDU HIGH",
+      "faceColor": 2639681,
+      "textColor": 16768140
+    }
+  ]
+}

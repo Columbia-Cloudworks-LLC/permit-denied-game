@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "id": "uc-split",
+  "label": "VACANT SPLIT LEVEL",
+  "w": 7,
+  "d": 5,
+  "floors": 2,
+  "kind": "house",
+  "construction": "timber-house",
+  "roof": "flat",
+  "theme": "ranch",
+  "windowStride": 2,
+  "wallColor": 8556668,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "landmark"
+    ],
+    "form": [
+      "split-level"
+    ],
+    "style": [
+      "northern"
+    ],
+    "scale": [
+      "low-rise"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "suburb": 1
+    },
+    "landmarkOnly": true,
+    "urbanBands": [
+      "suburban"
+    ]
+  },
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {
+      "id": "house",
+      "role": "base",
+      "x": 0,
+      "y": 0,
+      "w": 5,
+      "d": 5,
+      "floor": 0,
+      "floors": 2,
+      "layout": "shell.layout.json"
+    },
+    {
+      "id": "garage",
+      "role": "base",
+      "x": 5,
+      "y": 0,
+      "w": 2,
+      "d": 5,
+      "floor": 0,
+      "floors": 1,
+      "layout": "shell.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "name",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 1,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "VACANT",
+      "faceColor": 9779233,
+      "textColor": 16768140
+    }
+  ]
+}
