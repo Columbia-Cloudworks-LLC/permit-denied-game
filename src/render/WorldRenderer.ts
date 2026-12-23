@@ -261,7 +261,7 @@ export class WorldRenderer {
   readonly debug = defaultDebugView();
   jobTarget?: Building;
   landmarkTarget?: Building;
-  noticeTarget?: Town['props'][number];
+  noticeTarget?: import('../game/cityProjects').CityProjects['noticeTarget'];
   /** The county's authority Command HQ: pinned and pointed at in red while it stands. */
   commandHq?: Building;
   /** The spotter helicopter, flown by the session; presentation only. */
@@ -1810,7 +1810,7 @@ export class WorldRenderer {
     const show = e && e.targets[0] === this.landmarkTarget && e.ages[0] < 0;
     const lift = show ? e.kind === 'cow' ? 193 : e.kind === 'fair' ? 231 : 0 : 0;
     const at = worldToScreen(dozer.x, dozer.y, dozer.elev);
-    const draw = (g: Graphics, target: Building | Town['props'][number] | undefined, primary: boolean) => {
+    const draw = (g: Graphics, target: Building | WorldRenderer['noticeTarget'], primary: boolean) => {
       g.clear();
       g.alpha = alpha;
       if (!alpha || this.encore || !target) return;

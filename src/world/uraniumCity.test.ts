@@ -27,6 +27,12 @@ it.each(['summer', 'winter'] as const)('keeps the Fredette crossing and local se
     season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId!), climate: climateById(rules.climateId!),
   });
   expect(town.seed).toBe(county.seed);
+  for (const label of ['PARKES', 'DIXIE DINER'])
+    expect(town.buildings.some(b => b.facadeDetails.some(d => d.text === label))).toBe(true);
+  expect(town.props.some(p => p.townFixture === 'hours')).toBe(true);
+  expect(town.props.some(p => p.townFixture === 'wood')).toBe(true);
+  expect(town.props.some(p => p.townFixture === 'washer')).toBe(true);
+  expect(town.buildings.filter(b => b.kind === 'house' && b.y >= 78).length).toBeGreaterThanOrEqual(2);
   expect(town.props.filter(p => p.waterFixture === 'notice')).toHaveLength(15);
   expect(town.props.filter(p => p.waterFixture === 'reserve')).toHaveLength(1);
   expect(town.props.filter(p => p.waterFixture === 'chlorine')).toHaveLength(1);
@@ -44,6 +50,7 @@ it.each(['summer', 'winter'] as const)('keeps the Fredette crossing and local se
   const mission = projectsForCity('uranium-city', town)!;
   const list = new MapObjectives(town, arcade, county.level, 'uranium-city', undefined, mission);
   expect(arcade.title).toBe('The Three-Year Warranty');
+  expect(arcade.timeLimit(county.level.timeLimit)).toBe(270);
   expect(list.required.map(t => t.short)).toEqual(['CANDU High', 'Art & wood shop', 'Both gyms']);
   const step = () => {
     mission.step(1);
@@ -218,7 +225,20 @@ it.each(['spring','summer','autumn','winter'] as const)('tracks the old water an
   if (season !== 'summer') {
     expect(tick()).toBe(0);
     expect(mission.noticeTarget).toBe(signs[0]);
-    for (const p of signs.slice(0,-1)) hit(p);
+    for (const p of signs.slice(0,10)) hit(p);
+    mission.step(++time, { x: 134, y: 90 });
+    expect(mission.noticeTarget?.x).toBe(149);
+    mission.step(++time, { x: 149, y: 105 });
+    expect(mission.noticeTarget?.x).toBe(175);
+    mission.step(++time, { x: 175, y: 103 });
+    expect(mission.noticeTarget).toBe(signs[10]);
+    hit(signs[10]);
+    hit(signs[11]);
+    mission.step(++time, { x: 190, y: 115 });
+    expect(mission.noticeTarget?.x).toBe(175);
+    mission.step(++time, { x: 175, y: 103 });
+    expect(mission.noticeTarget?.x).toBe(149);
+    for (const p of signs.slice(12,-1)) hit(p);
     expect(tick()).toBe(0);
     expect(list.ready).toBe(false);
     expect(mission.noticeTarget).toBe(signs[14]);

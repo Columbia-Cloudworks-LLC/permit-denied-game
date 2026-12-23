@@ -167,9 +167,16 @@ One city per region in `CITY_PLANS`, on County 6. A region that authors more tha
 
 ## Uranium City, Saskatchewan
 
-Open `?mode=challenge&destination=gn-6172763` for **The Three-Year Warranty**.
+Search for **Uranium City** in Saskatchewan, choose a contract on the
+Time Challenge card, then press **Start engine**. Season, time of day and
+weather apply to the selected job. All four share one district stamp.
+Sandbox opens the town without the checklist.
+
+### The Three-Year Warranty
+
+Open `?mode=challenge&destination=gn-6172763` for the default job.
 The dozer starts north of the abandoned CANDU campus. Completely bring down
-the classroom block, art studio, wood shop and both gyms within 210 seconds.
+the classroom block, art studio, wood shop and both gyms in four and a half minutes.
 Any order works. The pin moves to the next outstanding wing. Salvage
 the CANDU HIGH sign by breaking its mounts before half the classroom wall
 cells are gone. Spare Ben McIntyre School and Parkes General Store.
@@ -195,7 +202,7 @@ numbered streets north of Uranium Road. The Fredette River bends southeast
 below the bridge toward the water aerodrome. Ben McIntyre sits southwest of
 the shops. The downtown blocks are widened and squared up for play. The
 school approach, southern loop and road to the float base are shortened.
-Grades and shorelines are illustrative. The regional mines, land airport
+Grades and shorelines are illustrative. The mine exhibits sit east of the river. The full regional mine sites, land airport
 and winter road are outside the playable area.
 
 The Dixie Diner is a historical nod to [The Neon Sign](https://uraniumcity-history.com/writing/the-neon-sign/).
@@ -205,11 +212,10 @@ game's gazetteer value.
 
 ### The $200 Basement Deposit
 
-Choose **Play $200 Basement Deposit** on the Uranium City challenge card or
+Choose **$200 Basement Deposit** on the Uranium City challenge card or
 open `?mode=challenge&destination=gn-6172763&contract=deposit`. The six-minute
 contract draws on an anecdote about refundable salvage deposits. The policy,
-house numbers and vacant lots are fictional. The standard button still
-starts The Three-Year Warranty.
+house numbers and vacant lots are fictional. Stacked firewood marks occupied homes south of First Street.
 
 Three split-level houses face each avenue north of First Street. After a
 house collapses, approach from the avenue with the blade down and push east
@@ -230,7 +236,7 @@ Choose **Boil Notice Expired** on the Uranium City challenge card or open
 `?mode=challenge&destination=gn-6172763&contract=water`. The five-minute
 clock starts on Fredette Road facing the retired annex. Bring the annex
 completely down and knock over all 15 yellow notices. Early sign hits
-count. Once the annex falls, the pin follows the remaining notices.
+count. Once the annex falls, the pin follows the remaining notices and marks the approaches to the Fredette bridge when you need to cross.
 
 Drive east into the empty rust-coloured tank to tip it onto the inspection
 binders for $1,500. Keep the settlement shop jug filler untouched for $2,000

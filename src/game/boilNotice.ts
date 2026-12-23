@@ -1,4 +1,5 @@
 import { CityProjects, project, untouched, type DistrictLine } from './cityProjects';
+import { heightAt } from '../world/elevation';
 import type { Town } from '../world/town';
 import type { Prop } from '../structure/types';
 
@@ -34,9 +35,17 @@ export class BoilNotice extends CityProjects {
   private readonly reserve: Prop;
   private readonly tank: Prop;
   private tipStart?: number;
+  private readonly west;
+  private readonly east;
+  standby?: string;
 
   constructor(town: Town) {
     super(town);
+    const crossing = (x: number, y: number) => ({
+      x, y, w: 0, d: 0, elev: heightAt(town.terrain, x, y), broken: false,
+    });
+    this.west = crossing(149, 105);
+    this.east = crossing(175, 103);
     const annex = this.site('uc-annex');
     const fill = this.fill = this.site('uc-fill');
     this.signs = town.props.filter(p => p.waterFixture === 'notice');
@@ -46,7 +55,7 @@ export class BoilNotice extends CityProjects {
     const shed = project('Retired annex', 'Flatten the rusted annex beside the Fredette. Leave the blue shop alone.',
       () => 'Annex retired. The file is staying on for another fiscal year.', annex);
     shed.fullClearance = true;
-    const route = project('Old notices', 'Knock down all 15 yellow BOIL signs. Follow the pin after the annex falls.',
+    const route = project('Old notices', 'Knock down all 15 yellow BOIL signs. Follow the pin via the bridge after the annex falls.',
       () => 'All notices collected. We can finally take down the notice about the notices.');
     route.inspect = () => {
       const remaining = this.signs.filter(p => !p.broken);
@@ -78,7 +87,23 @@ export class BoilNotice extends CityProjects {
       tank.tipProgress = Math.min(1,(elapsed-this.tipStart)/.65);
     }
     const changed = super.step(elapsed, position);
-    this.noticeTarget = this.projects[0].done ? this.signs.find(p => !p.broken) : undefined;
+    const next = this.projects[0].done ? this.signs.find(p => !p.broken) : undefined;
+    this.noticeTarget = next;
+    this.standby = undefined;
+    if (next && position) {
+      // Approach the near end before aiming across the Fredette. Otherwise the
+      // arrow points through the bank, particularly on the way back to town.
+      const eastbound = next.x > this.east.x;
+      const near = eastbound ? this.west : this.east;
+      const far = eastbound ? this.east : this.west;
+      const direction = eastbound ? 1 : -1;
+      if ((far.x - position.x) * direction > 2) {
+        const before = (near.x - position.x) * direction;
+        this.noticeTarget = before > 3 || (before > -8 && Math.abs(position.y - near.y) > 4)
+          ? near : far;
+        this.standby = eastbound ? 'Cross the Fredette bridge to the mine.' : 'Take the bridge back to town.';
+      }
+    }
     return changed;
   }
 }

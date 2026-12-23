@@ -16,6 +16,7 @@ export class UraniumCityMission extends CityProjects {
     [38, 43, 'Grade Ten wrote the town history in 1982. Good thing they didn’t wait for Grade Twelve.'],
     [39, 62, 'The gym floor came up in waves. Only place in town you could surf.'],
     [97, 66, 'Nuclear and Fission. Somebody really committed to the theme.'],
+    [107, 89, 'Parkes closes at half past five. The next store is a flight away.'],
     [110, 96, 'Ghost town? Try getting to Parkes five minutes before closing.'],
     [76, 108, 'The temporary office just approved its own 44th extension.'],
     [144, 105, 'Ice Road Parking Authority ticketed my truck in July. The road was a lake.'],

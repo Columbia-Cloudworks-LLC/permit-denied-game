@@ -20,6 +20,7 @@ const revision = 'summer-street-2';
 // once. Only the resulting camera participates in the plate recipe.
 const view = (x, y, z, zoom) => ({ x: (x-y)*22, y: (x+y)*11 - 14*z, zoom });
 const overrides = {
+  'gn-6172763': view(39, 44, 6, .42), // CANDU main block and studios
   'gn-4893384': view(181, 171, 7, .30),
   'gn-6173331': view(61, 67, 9, .225),
   'gn-4335045': view(55, 48, 5, .32),

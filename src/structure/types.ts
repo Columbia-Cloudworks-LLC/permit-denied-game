@@ -478,6 +478,7 @@ export interface Prop {
   /** A destructible billboard or service mast with site-specific geometry. */
   ridgePanel?: string;
   expressPrice?: number;
+  townFixture?: 'washer' | 'skip' | 'reel' | 'wood' | 'groceries' | 'hours' | 'end';
   mineFixture?: 'brochures' | 'relay';
   waterFixture?: 'notice' | 'reserve' | 'chlorine';
   tipDirection?: { x: number; y: number };

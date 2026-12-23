@@ -99,13 +99,16 @@ describe('county climate parity', () => {
     const card = (kind: 'challenge' | 'sandbox', index = 1) => countyCardHtml(
       regionById('CA-SK')!, progress, view('summer', index, 'clear', kind), { current: false, replacing: false });
     expect(card('challenge')).toContain('The Three-Year Warranty');
-    expect(card('challenge')).toContain('data-menu-action="deposit"');
+    expect(card('challenge')).toContain('value="standard" checked');
+    expect(card('challenge').match(/name="uc-job"/g)).toHaveLength(4);
+    expect(card('challenge')).toContain('4:30');
+    expect(card('challenge')).toContain('value="deposit"');
     expect(card('challenge')).toContain('The Shutdown Tower');
     expect(card('sandbox')).not.toContain('The Shutdown Tower');
     expect(card('challenge')).toContain('Boil Notice Expired');
     expect(card('sandbox')).not.toContain('Boil Notice Expired');
-    expect(card('sandbox')).not.toContain('data-menu-action="deposit"');
-    expect(card('challenge', 2)).not.toContain('data-menu-action="deposit"');
+    expect(card('sandbox')).not.toContain('value="deposit"');
+    expect(card('challenge', 2)).not.toContain('value="deposit"');
   });
 
   it('shows dust, monsoon and heat indicators with their hazard pay when active', async () => {

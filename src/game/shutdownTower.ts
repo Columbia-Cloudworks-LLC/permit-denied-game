@@ -13,6 +13,7 @@ export class ShutdownTower extends CityProjects {
     'Dispatch · End of transmission.',
   ];
   protected readonly districts: DistrictLine[] = [
+    [187,94,'Laundry bailout, 1962. Eldorado took in the wash. Twenty years later they hung us out to dry.'],
     [192,91,'The TV repeater went off air in 2012. Different shutdown. Same paperwork.'],
     [179,92,'Fay shaft · Last ore up June 25, 1982. Keep the winding wheels for the reunion.'],
     [218,92,'Beaverlodge mill · First ore through in 1953. Last shift in June of \u201982.'],

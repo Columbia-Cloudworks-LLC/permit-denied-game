@@ -36,6 +36,8 @@ export const URANIUM_CITY: CityPlan = {
     { axis: 'y', at: 205, from: 0, to: 153, roadClass: 'rural', offsets: [-4,-3,2] },
   ],
   parks: [
+    { name: 'Fay salvage yard', x: 172, y: 78, w: 26, d: 7, cover: 'gravel' },
+    { name: 'Mill loading apron', x: 211, y: 91, w: 18, d: 8, cover: 'gravel' },
     { name: 'Waterworks yard', x: 134, y: 67, w: 15, d: 8, cover: 'gravel' },
     { name: 'Old rink slab', x: 9, y: 83, w: 17, d: 12, cover: 'gravel' },
     { name: 'Float base apron', x: 196, y: 154, w: 24, d: 9, cover: 'gravel' },
@@ -66,12 +68,14 @@ export const URANIUM_CITY: CityPlan = {
     { buildingId: 'public-works-office', label: 'Permanent Temporary Office', x: 74, y: 112 },
     { buildingId: 'small-grocery', label: 'Parkes General Store', x: 105, y: 85 },
     { buildingId: 'school-classroom-wing', label: 'Ben McIntyre School', x: 5, y: 137 },
+    { buildingId: 'cottage', label: 'First Street Cottage', x: 105, y: 113 },
+    { buildingId: 'porch-house', label: 'First Street House', x: 114, y: 113 },
     { buildingId: 'roadside-diner', label: 'Dixie Diner', x: 49, y: 111 },
   ],
   spawn: { x: 40, y: 26, heading: Math.PI / 2 },
   cores: [{ x: 98, y: 98, r: 22 }],
-  shortBlocks: 'narrow', tightLots: true, fillCount: 16, block: { w: 32, d: 30 },
-  timeLimit: 210, dollarTarget: 3000,
+  shortBlocks: 'narrow', tightLots: true, fillCount: 14, block: { w: 32, d: 30 },
+  timeLimit: 270, dollarTarget: 3000,
   fitTerrain(town) {
     gradeTown(town, (x, y) => grade(x, y) + .6 * Math.sin(x / 6) * Math.cos(y / 7), grade);
     // Keep each notice on a clear verge, outside road and driveway collision.
@@ -98,6 +102,40 @@ export const URANIUM_CITY: CityPlan = {
     if (brochures) brochures.mineFixture = 'brochures';
     const relay = sidewalkProp(town, 'mailbox', 72, 110);
     if (relay) relay.mineFixture = 'relay';
+    // Salvage siding and occupied front steps. Reserve the route to the pink
+    // flyers, the piling strips and the water crew's tank before adding clutter.
+    for (const [kind, asset, x, y] of [
+      ['washer','boxes',188,94], ['end','yard-sign',199,94],
+      ['reel','boxes',181,82], ['reel','boxes',183,82],
+      ['skip','garden-bench',189,82], ['skip','garden-bench',192,82],
+      ['skip','garden-bench',222,94], ['skip','garden-bench',225,94],
+      ['reel','boxes',215,94], ['reel','boxes',217,94],
+      ['hours','boxes',108,96],
+      ['groceries','boxes',110,96],
+    ] as const) {
+      const p = sidewalkProp(town, asset, x, y);
+      if (p) p.townFixture = kind;
+    }
+    for (const b of town.buildings) {
+      const sign = b.regionalSignature === 'Dixie Diner' ? 'DIXIE DINER'
+        : b.regionalSignature === 'Parkes General Store' ? 'PARKES' : undefined;
+      if (sign) {
+        b.facadeDetails = b.facadeDetails.map(d => d.kind === 'signboard' ? { ...d, text: sign } : d);
+      }
+      if (b.kind !== 'house' || b.y < 78) continue;
+      const logs = sidewalkProp(town, 'garden-bench', b.x+1.5, b.y+b.d*b.cellSize+1.1)
+        ?? sidewalkProp(town, 'garden-bench', b.x-1.3, b.y+1);
+      if (logs) logs.townFixture = 'wood';
+    }
+    for (const x of [73,105]) for (const y of [10,34,60]) {
+      sidewalkProp(town, 'pine-sapling', x+8.8, y+1);
+      sidewalkProp(town, 'pine-sapling', x+9.6, y+3.4);
+      sidewalkProp(town, 'pine', x+10.8, y+1.6);
+    }
+    for (const x of [173,176,180,186,194,196,212,216,219,222,224,227])
+      sidewalkProp(town, x%3 ? 'pine-sapling' : 'pine', x, 76 + x%4);
+    for (const x of [171,174,177,180,183,186,189,192])
+      sidewalkProp(town, 'chain-fence', x, 79);
     dressSite('gn-6172763', town);
     sidewalkProp(town, 'pine-sapling', 32, 43);
     sidewalkProp(town, 'pine-sapling', 46, 43);

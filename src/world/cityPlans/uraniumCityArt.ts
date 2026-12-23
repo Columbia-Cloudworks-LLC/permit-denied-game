@@ -1,4 +1,5 @@
 import { lettering } from '../../render/uraniumSigns';
+import { drawTownProp } from '../../render/uraniumProps';
 import { mineProp, mineRoof, mineWall } from '../../render/eldorado';
 import { dressWaterworks } from '../../render/waterworks';
 import { FLOOR_Z } from '../../game/constants';
@@ -101,7 +102,10 @@ const headframe: Roof = (g,deck,alpha) => {
 
 export function dress(town: Town) {
   dressWaterworks(town);
-  for (const p of town.props) if (p.mineFixture) p.drawSiteProp = mineProp;
+  for (const p of town.props) {
+    if (p.mineFixture) p.drawSiteProp = mineProp;
+    if (p.townFixture) p.drawSiteProp = drawTownProp;
+  }
   for (const b of town.buildings) {
     if (b.archetypeId === 'uc-annex' || b.archetypeId === 'uc-fill') continue;
     if (['uc-tower', 'uc-careers', 'uc-mill'].includes(b.archetypeId)) {
