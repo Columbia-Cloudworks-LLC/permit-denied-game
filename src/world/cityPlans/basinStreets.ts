@@ -1,3 +1,5 @@
+import { campaignLevelById } from '../../game/campaign';
+import { losAngelesSigns } from './losAngelesSigns';
 import type { Graphics } from 'pixi.js';
 import { Rng } from '../../game/rng';
 import { aabbOverlap } from '../../game/math';
@@ -89,17 +91,6 @@ function riverRails(g: Graphics) {
     }
 }
 
-function billboard(g: Graphics, p: Prop) {
-  const x = p.x + p.pose.leanX * 0.27,
-    y = p.y + p.d / 2 + p.pose.leanY * 0.27;
-  const pen = new DetailPen(g, (u, v, out = 0) => ({ x: x + u, y: y + out, z: p.elev + v }), 1, p.w);
-  for (const u of [0.24, p.w - 0.36]) pen.box(u, 0, 0, 0.12, 0.13, 2.05, 0x879298);
-  const green = p.y > 170;
-  pen.rect(0, 1.63, p.w, 1.04, 0xf4e5bd);
-  pen.rect(0.05, 1.68, p.w - 0.1, 0.94, green ? 0x116553 : 0x8c2641, 0.065);
-  pen.label(green ? (x < 44 ? 'WEST' : 'EAST') : 'SHOW', 1.84, 0.68, 0xffffda, 0.09);
-}
-
 function banner(g: Graphics, p: Prop) {
   const x = p.x + p.w / 2 + p.pose.leanX * 0.24,
     y = p.y + p.d / 2 + p.pose.leanY * 0.24;
@@ -183,19 +174,6 @@ function boulevardProps(town: Town) {
   ];
   for (const [i, [x, y]] of groves.entries()) {
     plant(x, y, i % 3 ? 'mature-tree' : 'sabal-palm');
-  }
-  for (const [x, y] of [
-    [21, 192],
-    [65, 185],
-    [95, 193],
-    [19, 110],
-    [60, 110],
-    [101, 120],
-    [128, 110],
-    [176.5, 135.6],
-  ]) {
-    const sign = plant(x, y, 'billboard');
-    if (sign) sign.drawSiteProp = billboard;
   }
   for (const y of [68, 81, 94, 108, 133, 147, 162, 175, 189, 205])
     for (let x = 175; x < 184; x += 2.48) plant(x, y, 'chain-link-gate');
@@ -311,6 +289,7 @@ export function basinStreets(town: Town) {
     riverRails(g);
   };
   town.deckShadows = harborShadows;
+  losAngelesSigns(town);
   boulevardProps(town);
   for (const x of [188, 211]) for (let y = 3; y < 56; y += 7.7) sidewalkProp(town, 'mature-tree', x, y);
   const drawBeds = gardens(town, rows);
@@ -327,5 +306,16 @@ export function basinStreets(town: Town) {
       p.crown.height *= 1.36;
       p.drawSiteProp = undefined;
     }
+  }
+  // Mission signs take precedence over incidental hillside scrub. Rerolled
+  // lots can leave different numbers of curb slots available to the palms.
+  if (town.campaignLevel) {
+    const budget = town.sceneryLimit ?? campaignLevelById(town.campaignLevel).generation.dressingBudget;
+    let excess = town.props.length - budget;
+    if (excess > 0) town.props = town.props.filter(p => {
+      if (excess <= 0 || p.y >= 70 || !['oak-shrub', 'palmetto-scrub', 'yucca-scrub'].includes(p.assetId)) return true;
+      excess--;
+      return false;
+    });
   }
 }

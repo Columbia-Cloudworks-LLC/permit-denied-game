@@ -1,0 +1,4 @@
+{
+  "partitions": false,
+  "rooms": [{"id": "floor", "kind": "retail", "floor": 0, "x": 0, "y": 0, "w": 1, "d": 1, "finish": "tile", "contents": [{"id": "counter", "kind": "counter", "x": 0.12, "y": 0.25, "w": 0.72, "d": 0.16, "h": 1, "rotation": 0}, {"id": "row-0", "kind": "diner-booth", "x": 0.16, "y": 0.55, "w": 0.12, "d": 0.12, "h": 0.85, "rotation": 0}, {"id": "row-1", "kind": "diner-booth", "x": 0.42, "y": 0.55, "w": 0.12, "d": 0.12, "h": 0.85, "rotation": 0}, {"id": "row-2", "kind": "diner-booth", "x": 0.68, "y": 0.55, "w": 0.12, "d": 0.12, "h": 0.85, "rotation": 0}]}]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "id": "la-palazzo",
+  "label": "PALAZZO DI FREEWAY",
+  "w": 14,
+  "d": 12,
+  "floors": 5,
+  "kind": "shop",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 15845003,
+  "traits": {"use": ["landmark"], "form": ["street-front"], "style": ["local"], "scale": ["low-rise"]},
+  "sections": [{"id": "north", "role": "base", "x": 0, "y": 0, "w": 14, "d": 3, "floor": 0, "floors": 5, "layout": "floor.layout.json"}, {"id": "west", "role": "base", "x": 0, "y": 3, "w": 3, "d": 6, "floor": 0, "floors": 5, "layout": "floor.layout.json"}, {"id": "east", "role": "base", "x": 11, "y": 3, "w": 3, "d": 6, "floor": 0, "floors": 5, "layout": "floor.layout.json"}, {"id": "south", "role": "base", "x": 0, "y": 9, "w": 14, "d": 3, "floor": 0, "floors": 5, "layout": "floor.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}],
+  "coreCollapse": {"supports": [{"x": 1, "y": 5, "weight": 1}, {"x": 1, "y": 6, "weight": 1}, {"x": 12, "y": 5, "weight": 1}, {"x": 12, "y": 6, "weight": 1}, {"x": 6, "y": 1, "weight": 1}, {"x": 6, "y": 10, "weight": 1}, {"x": 7, "y": 1, "weight": 1}, {"x": 7, "y": 10, "weight": 1}], "capacityThreshold": 0.78, "warningDuration": 1.2, "duration": 3.8}
+}

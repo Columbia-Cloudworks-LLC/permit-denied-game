@@ -1,3 +1,4 @@
+import { losAngelesLife } from '../../render/losAngelesLife';
 import type { CityPlan, PlanPoint } from '../cityPlan';
 import { fitStudy, studies } from '../terrainStudies';
 import { losAngelesArchitecture } from '../../render/losAngelesArchitecture';
@@ -33,7 +34,7 @@ function slipRoad(dx: number, dy: number): PlanPoint[] {
  * intersection can split the offset spline north of the Beachwood entrance. */
 export const LOS_ANGELES: CityPlan = {
   ...lee.plan,
-  timeLimit: 90,
+  timeLimit: 240,
   id: 'los-angeles',
   width: 228,
   depth: 226,
@@ -80,7 +81,17 @@ export const LOS_ANGELES: CityPlan = {
   ],
   ramps: [slipRoad(-1, -1), slipRoad(-1, 1), slipRoad(1, -1), slipRoad(1, 1)],
   landmarks: [
+    { buildingId: 'la-broadcast', label: 'Enlightenment Broadcasting', x: 49, y: 95, clear: 1, view: 11 },
     ...lee.plan.landmarks,
+    { buildingId: 'la-west', label: 'Graffiti Towers West', x: 82, y: 176, clear: 1 },
+    { buildingId: 'la-central', label: 'Graffiti Towers Central', x: 94, y: 175, clear: 1 },
+    { buildingId: 'la-east', label: 'Graffiti Towers East', x: 111, y: 176, clear: 1 },
+    { buildingId: 'la-griddle', label: 'The Original Griddle', x: 123, y: 174, clear: 1, view: 6 },
+    { buildingId: 'la-palazzo', label: 'Palazzo di Freeway', x: 111, y: 205, clear: 1 },
+    { buildingId: 'la-bureau', label: 'Bureau of Bus Shelter Approvals', x: 52, y: 122, clear: 1, view: 10 },
+    { buildingId: 'la-glare', label: 'Sunburn Media', x: 51, y: 147, clear: 1 },
+    { buildingId: 'la-tiki', label: 'The Tipsy Tiki', x: 65, y: 103, clear: 1, view: 13 },
+    { buildingId: 'la-market', label: 'Somewhere Organics', x: 25, y: 122, clear: 1 },
     { buildingId: 'vine-record-studios', label: 'Vine Street Studios', x: 81, y: 92, clear: 1 },
     { buildingId: 'hollywood-movie-palace', label: 'Hollywood Theatre', x: 88, y: 102, clear: 1 },
     { buildingId: 'wilshire-sail', label: 'Wilshire Grand', x: 82, y: 149, clear: 1 },
@@ -106,7 +117,7 @@ export const LOS_ANGELES: CityPlan = {
     { x: 172, y: 40, w: 56, d: 176, limit: 4, types: ['warehouse', 'auto-repair-shop', 'steel-warehouse'] },
     { x: 0, y: 53, w: 144, d: 46, limit: 4, types: ['ranch', 'colonial', 'cottage'] },
   ],
-  fillCount: 54,
+  fillCount: 44,
   fitTerrain(town) {
     fitStudy(town, lee, basin, slopes);
     town.pavedWalks = true;
@@ -114,5 +125,6 @@ export const LOS_ANGELES: CityPlan = {
     harborInterchange(town);
     basinStreets(town);
     losAngelesArchitecture(town);
+    losAngelesLife(town);
   },
 };

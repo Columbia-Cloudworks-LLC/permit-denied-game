@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Los Angeles | [Carport Denied](los-angeles/palazzo.mp4) | [Palazzo di Freeway courtyard collapse](los-angeles/palazzo-gameplay.mp4) |
 | Uranium City | [Four contracts on the Fredette](uranium-city/fredette.mp4) | [Fay exhibit, Fission Avenue, waterworks, Lifetime Careers and CANDU High](uranium-city/fredette-gameplay.mp4) |
 | Divine Retribution | [Divine Intervention](divine-retribution/intervention.mp4) | [Frog swarm, carpet ride and a last-second rescue](divine-retribution/intervention-gameplay.mp4) |
 | New York City | [Special Permit Expired](new-york-city/garden.mp4) | [Madison Square Garden collapse beside Penn Station](new-york-city/garden-gameplay.mp4) |

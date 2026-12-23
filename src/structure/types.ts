@@ -244,8 +244,10 @@ export interface Building {
     alpha: number, snow: boolean) => void;
   /** Continue site trim over bespoke shop and apartment facades. */
   trimStoreys?: boolean;
+  /** Quantized display frames invalidate only the host building's cached paint. */
+  wallFrame?: (clock: number) => number;
   placeWall?: (g: import("pixi.js").Graphics, b: Building, span: import("../render/buildingSurfaces").WallSpan,
-    alpha: number, detail: boolean) => void;
+    alpha: number, detail: boolean, frame?: number) => void;
   gardenTrim?: { number: number; flowers: boolean; timber: boolean; winter: boolean; bloom: number };
   /** The grid is down here: windows draw unlit. Setting it must bump `visualRevision`. */
   powerOut?: boolean;
@@ -483,6 +485,7 @@ export interface Prop {
   waterFixture?: 'notice' | 'reserve' | 'chlorine';
   tipDirection?: { x: number; y: number };
   tipProgress?: number;
+  laFixture?: 'lawyer' | 'parking' | 'shade';
   austinFixture?: 'gantry' | 'logo' | 'divider';
   worn?: boolean;
   /** Extra household dressing earns no cash, including reused catalog assets. */
