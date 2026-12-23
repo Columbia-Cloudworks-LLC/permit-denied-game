@@ -63,6 +63,10 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
     line('Three jobs finished · Bid still unopened', 'b');
     line('Your request to remove the sidewalk shed has been closed. Inspector could not locate shed.');
   }
+  if (site.id === 'gn-4699066' && arcade.job === 'standard' && won) {
+    line('Feasibility study complete · Three sites cleared', 'b');
+    line('Your driveway permit is still under review.');
+  }
   if (austin && won) {
     line('3 references supplied · Approved vendor status DENIED', 'b');
     line('All available work went to existing partners. Please reapply next year.');

@@ -1,3 +1,4 @@
+import { cityHistory, compareVersions } from '../world/cityHistory';
 import { searchPlaces } from '../game/placeIndex';
 import { CAPITOL_COUNTY_INDEX } from '../world/counties';
 import { DESTINATIONS, type Destination } from '../world/destinations';
@@ -7,6 +8,7 @@ import './cityIndex.css';
 const columns = [
   ['city', 'City', 'City'], ['region', 'State / Province', 'Region'], ['country', 'Country', 'Country'],
   ['population', 'Population', 'Pop.'], ['layout', 'Layout', 'Layout'],
+  ['introduced', 'Introduced', 'Added'], ['updated', 'Updated', 'Updated'],
 ] as const;
 type Column = typeof columns[number][0];
 const numbers = new Intl.NumberFormat('en-US');
@@ -29,8 +31,16 @@ function cityRow(site: Destination) {
     population.title = 'Population unavailable';
     population.setAttribute('aria-label', population.title);
   }
-  row.insertCell().textContent = layout;
-  return { site, city: site.name, region, country, population: site.population, layout, row } as const;
+  const { introduced, firstPlan, updated } = cityHistory(site);
+  const kind = row.insertCell();
+  kind.textContent = layout;
+  if (firstPlan) {
+    kind.dataset.version = firstPlan;
+    kind.setAttribute('aria-label', 'Authored in ' + firstPlan);
+  }
+  row.insertCell().textContent = introduced;
+  row.insertCell().textContent = updated;
+  return { site, introduced, updated, city: site.name, region, country, population: site.population, layout, row } as const;
 }
 
 type CityRow = ReturnType<typeof cityRow>;
@@ -40,7 +50,9 @@ function compare(a: CityRow, b: CityRow, key: Column, descending: boolean): numb
   // An unknown population always belongs after the known estimates.
   if (left === null && right !== null) return 1;
   if (right === null && left !== null) return -1;
-  const order = typeof left === 'number' && typeof right === 'number'
+  const order = key === 'introduced' || key === 'updated'
+    ? compareVersions(a[key], b[key])
+    : typeof left === 'number' && typeof right === 'number'
     ? left - right : byName.compare(String(left), String(right));
   return (descending ? -order : order) || byName.compare(a.city, b.city) || byName.compare(a.region, b.region);
 }
@@ -76,7 +88,7 @@ export function showCityIndex(host: HTMLElement): void {
     </div>
     <div class="city-notes">
       <output aria-live="polite"></output>
-      <span>Population estimates from <a href="/atlas/credits.txt" target="_blank" rel="noopener">GeoNames</a></span>
+      <span>First playable release · Latest city-specific change · Population from <a href="/atlas/credits.txt" target="_blank" rel="noopener">GeoNames</a></span>
     </div>`;
 
   const filters = [...host.querySelectorAll<HTMLButtonElement>('[data-filter]')];
@@ -114,7 +126,7 @@ export function showCityIndex(host: HTMLElement): void {
   headers.forEach((button, i) => {
     button.onclick = () => {
       const key = columns[i][0];
-      descending = key === sort ? !descending : key === 'population';
+      descending = key === sort ? !descending : key === 'population' || key === 'updated' || key === 'introduced';
       sort = key;
       order();
     };

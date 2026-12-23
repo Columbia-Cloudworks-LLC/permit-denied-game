@@ -34,6 +34,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Require a unique production version
+        if: github.base_ref == 'main' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node scripts/check-version.mjs "$BASE_SHA"
       - run: npm ci
       - run: npm run check
       # check already typechecked; build:dist bundles and enforces the JS budget.

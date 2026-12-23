@@ -4,6 +4,7 @@ import { ShutdownTower } from './shutdownTower';
 import { BoilNotice } from './boilNotice';
 import { BasementDeposit } from './basementDeposit';
 import { UraniumCityMission } from './uraniumCityMission';
+import { HoustonMission } from './houstonMission';
 import { LosAngelesMission } from './losAngelesMission';
 import { AustinMission } from './austinMission';
 import { NewYorkMission } from './newYorkMission';
@@ -14,6 +15,7 @@ export function projectsForCity(id: string | undefined, town: Town, contract = '
   if (id === 'uranium-city' && contract === 'water') return new BoilNotice(town);
   if (id === 'uranium-city' && contract === 'deposit') return new BasementDeposit(town);
   if (id === 'uranium-city') return new UraniumCityMission(town);
+  if (id === 'houston') return new HoustonMission(town);
   if (id === 'los-angeles') return new LosAngelesMission(town);
   if (id === 'austin') return new AustinMission(town);
   if (id === 'new-york-city') return new NewYorkMission(town);
@@ -68,7 +70,7 @@ export function resolveCountyLink(rules: SessionRules, search: string): void {
   const region = regionById(site.regionId)!;
   if (exact || !params.has('level') || rules.kind === 'challenge') rules.level = county.level.id;
   if (!params.has('seed') || rules.kind === 'challenge') rules.seed = county.seed;
-  const environment = countyEnvironment(region, county.index);
+  const environment = countyEnvironment(region, county.index, site.id);
   if (!params.has('biome')) rules.biomeId = environment.biomeId;
   if (!params.has('climate')) rules.climateId = environment.climateId;
 }

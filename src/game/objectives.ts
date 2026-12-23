@@ -46,6 +46,7 @@ const agencies: Record<string, string> = {
   honolulu: 'Honolulu Department of Planning and Permitting',
   'honolulu-capitol': 'Honolulu Department of Planning and Permitting',
   milwaukee: 'Milwaukee Department of Neighborhood Services',
+  houston: 'Houston Permitting Center',
   austin: 'Austin Development Services',
   'las-vegas': 'Las Vegas Department of Community Development',
 };
@@ -60,6 +61,7 @@ const localGrievances: Record<string, string> = {
   milwaukee: 'My garage needed a parking space.',
   'las-vegas': 'My sign was too bright.',
   'uranium-city': 'They ticketed my truck in July. The road was a lake.',
+  houston: 'They’re still studying my driveway.',
   austin: 'They rezoned my taco truck.',
 };
 

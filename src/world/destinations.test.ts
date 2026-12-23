@@ -48,6 +48,7 @@ it('keeps the original authored plans on their GeoNames features and gives every
     ['gn-5506956', 'las-vegas'],
     ['gn-5128581', 'new-york-city'],
     ['gn-4671654', 'austin'],
+    ['gn-4699066', 'houston'],
     ['gn-5809844', 'seattle'],
     ['gn-5263045', 'milwaukee'],
   ]));

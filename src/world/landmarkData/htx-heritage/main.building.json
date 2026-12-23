@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "htx-heritage",
+  "label": "HERITAGE PLAZA",
+  "w": 8,
+  "d": 7,
+  "floors": 26,
+  "kind": "shop",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 4154222,
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "traits": {"use": ["landmark"], "form": ["office"], "style": ["international"], "scale": ["skyscraper"]},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "coreCollapse": {"supports": [{"x": 1, "y": 3, "weight": 1}, {"x": 4, "y": 1, "weight": 1}, {"x": 6, "y": 3, "weight": 1}, {"x": 4, "y": 5, "weight": 1}], "capacityThreshold": 0.8, "warningDuration": 1.7, "duration": 5.2},
+  "sections": [{"id": "base", "role": "base", "x": 0, "y": 0, "w": 8, "d": 7, "floor": 0, "floors": 26, "layout": "floor.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}]
+}

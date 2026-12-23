@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "htx-astrodome",
+  "label": "ASTRODOME",
+  "w": 13,
+  "d": 13,
+  "floors": 5,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 12166529,
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "traits": {"use": ["landmark"], "form": ["arena"], "style": ["modernist"], "scale": ["mid-rise"]},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "coreCollapse": {"supports": [{"x": 1, "y": 5, "weight": 1}, {"x": 1, "y": 6, "weight": 1}, {"x": 11, "y": 5, "weight": 1}, {"x": 11, "y": 6, "weight": 1}, {"x": 6, "y": 1, "weight": 1}, {"x": 6, "y": 11, "weight": 1}, {"x": 7, "y": 1, "weight": 1}, {"x": 7, "y": 11, "weight": 1}], "capacityThreshold": 0.8, "warningDuration": 1.1, "duration": 3.2},
+  "sections": [{"id": "north", "role": "north", "x": 4, "y": 0, "w": 5, "d": 1, "floor": 0, "floors": 5, "layout": "floor.layout.json"}, {"id": "upper", "role": "upper", "x": 2, "y": 1, "w": 9, "d": 1, "floor": 0, "floors": 5, "layout": "floor.layout.json"}, {"id": "stands-n", "role": "stands-n", "x": 1, "y": 2, "w": 11, "d": 2, "floor": 0, "floors": 5, "layout": "floor.layout.json"}, {"id": "floor", "role": "floor", "x": 0, "y": 4, "w": 13, "d": 5, "floor": 0, "floors": 5, "layout": "floor.layout.json"}, {"id": "stands-s", "role": "stands-s", "x": 1, "y": 9, "w": 11, "d": 2, "floor": 0, "floors": 5, "layout": "floor.layout.json"}, {"id": "lower", "role": "lower", "x": 2, "y": 11, "w": 9, "d": 1, "floor": 0, "floors": 5, "layout": "floor.layout.json"}, {"id": "south", "role": "south", "x": 4, "y": 12, "w": 5, "d": 1, "floor": 0, "floors": 5, "layout": "floor.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}]
+}

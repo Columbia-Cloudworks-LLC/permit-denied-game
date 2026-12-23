@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "htx-yard",
+  "label": "STANDBY GENERATORS",
+  "w": 10,
+  "d": 6,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 1,
+  "wallColor": 8426645,
+  "features": {"porch": false, "awning": false, "parapet": false, "chimney": false, "garage": false},
+  "zones": {"residential": 0, "commercial": 0, "industrial": 0},
+  "traits": {"use": ["landmark"], "form": ["equipment"], "style": ["local"], "scale": ["low-rise"]},
+  "campaign": {"levels": {"city-downtown": 1}, "landmarkOnly": true, "urbanBands": ["downtown-core"]},
+  "partitions": false,
+  "connections": [],
+  "sections": [{"id": "base", "role": "base", "x": 0, "y": 0, "w": 10, "d": 6, "floor": 0, "floors": 1, "layout": "floor.layout.json"}],
+  "openings": [{"floor": 0, "side": "south", "at": 0.5, "kind": "door"}],
+  "facadeDetails": [{"id": "name", "kind": "signboard", "floor": 0, "gx": 3, "gy": 5, "side": "south", "width": 4, "text": "ON STANDBY", "faceColor": 1524569, "textColor": 16770991}]
+}
