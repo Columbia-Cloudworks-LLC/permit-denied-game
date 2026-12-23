@@ -10,3 +10,29 @@ Contemporary central waterfront, with the older ferry clock retained as a histor
 * [Pioneer Square design review](https://www.seattle.gov/documents/Departments/Neighborhoods/HistoricPreservation/HistoricDistricts/PioneerSquare/2026/PSB010726600AlaskanSR.pdf#page=5) informed the brick pier spacing, cornices and smaller business fronts. Keep warehouse doors visible from the freight side. A short northern service street through the gap below First gives the waterfront blocks a second address.
 
 Drive east from (19,134) toward the market, turn north at (84,134), descend west at (84,104) to the aquarium, then follow Alaskan Way south and turn right onto the starting pier. Try the long climb east on y104 for an unobstructed speed test. At Fifth, follow the line of pylons north toward the Needle.
+
+## Five carport appeals
+
+Keep the primary Washington Downtown ID and the Pacific Maritime profile. Start at (19,134) on Pier 57 facing east. Sandbox and the original campaign marker still use the Needle. The challenge checklist owns the active pin and the dispatch line. Return to Sender is the default. The four other choices travel with the trip, restart and replay.
+
+Use the [Seattle Streets network](https://data.seattle.gov/dataset/Seattle-Streets/w3hh-bqt5) for orientation. Retain the local north-up coordinate system above, with the waterfront straightened, avenues spaced 26 units apart and most cross streets 30 apart. These are hand placements. Bell bends between crossings and the three widths of the garage suggest the Pioneer Square grid change. The financial district and Denny Triangle are only a few blocks apart. Keep the two green spaces on the camera side of Seventh low enough to see the glasshouses.
+
+* Return to Sender plays on the [Seafirst nickname](https://www.historylink.org/File/1197). Approach Safeco Plaza from Pike. Damage to the Needle ends the run. Intact monorail pylons pay an extra $1,500.
+* Abandon Ship compresses the [Sinking Ship](https://www.seattle.gov/Documents/Departments/Neighborhoods/HistoricPreservation/HistoricDistricts/PioneerSquare/PioneerSquare-National-Register-Nomination.pdf#page=192) into three adjoining sections with individual foundations. Follow First south and turn east into the bow before Yesler. A wide turn at Yesler can clip Smith Tower. Save the coffee storefront for $1,500.
+* The Seattle Process pairs the honeycomb administration building at 500 Fourth with the courthouse across the compressed civic block. Clear the office in 60 seconds for $2,000. The design review, denial and demolition are fiction. No claim about current occupancy is intended.
+* Clear the Mercer Mess gives the [historic bottleneck](https://www.seattle.gov/transportation/projects-and-programs/current-projects/mercer-corridor-project) two rows of fictional signal and detour cabinets at the I-5 end of Mercer. Keep the monorail intact. Allow 220 seconds for the nine stops.
+* Climate Controlled puts [three conservatories](https://www.aboutamazon.com/news/workplace/amazon-spheres-seattle-inside-tour) on separate foundations under overlapping glass canopies. Approach from the south. Leave Day One untouched for $1,750.
+
+Only the indicated preservation conditions are mandatory. Optional preservation and the 60-second bonus settle on the last required collapse. The ordinary salvage bonus is independent. The project order within a contract is free.
+
+### Replaying the stock routes
+
+Start Vite with `npm run dev -- --port 5286 --strictPort`. Run `node scripts/play-seattle.mjs` for clear summer weather or `node scripts/play-seattle.mjs --rain` for spring rain. Append one or more contract keys to narrow the run. Each launch starts a fresh profile at Pier 57. The driver steers with touch inputs, backs up when stuck and lets the engine cool. Traffic, pursuit, damage, the countdown and the final verdict run through the game. This checks feasibility for a driver who knows the route. It does not measure how long a new player needs to find a site.
+
+| Key | From the pier |
+| --- | --- |
+| standard | Climb Pike, cross Third and turn south toward the dark slab. |
+| ship | Turn south on First, then east into the garage before Yesler. |
+| process | Turn south on Third and attack the administration building from the west. |
+| climate | Take Third north, turn east at the aquarium crossing and continue under the monorail. |
+| mercer | Follow Third north to Denny, head east to Seventh and turn north to Mercer. |

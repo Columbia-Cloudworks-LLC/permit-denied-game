@@ -1,3 +1,4 @@
+import { cityContract } from '../game/cityContracts';
 import { TRIP_LIGHT, tripLight } from './tripLight';
 import { lastStop } from '../game/lastStop';
 import './dispatchDesk.css';
@@ -184,7 +185,7 @@ export class OperatorMenu {
       const input = e.target as HTMLSelectElement;
       if (input.name === 'uc-job') {
         const id = input.value;
-        this.contract = id === 'deposit' || id === 'water' || id === 'shutdown' ? id : undefined;
+        this.contract = cityContract(id, this.destinationId) ? id : undefined;
       }
       this.setupFields[input.id]?.(input.value);
     });
@@ -476,7 +477,7 @@ export class OperatorMenu {
   private deploy(): void {
     if (!this.regionId || !this.countyIndex || !this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) return;
     const deployment: CountyDeployment = {
-      contract: this.session === 'challenge' && this.destinationId === 'gn-6172763' ? this.contract : undefined,
+      contract: this.session === 'challenge' && cityContract(this.contract, this.destinationId) ? this.contract : undefined,
       daylight: this.light,
       kind: this.session, season: this.season, regionId: this.regionId, countyIndex: this.countyIndex, destinationId: this.destinationId,
       ...(this.session === 'sandbox' && this.traffic !== 'normal' ? { traffic: this.traffic } : {}),

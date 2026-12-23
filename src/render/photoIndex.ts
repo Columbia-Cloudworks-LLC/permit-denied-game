@@ -14,7 +14,7 @@ export const AUTHORED_VERSIONS: Record<string, string> = {
   "gn-5368361": "d8309ebf08bf",
   "gn-5506956": "beb2c71d304b",
   "gn-5734089": "2c3e29fdddad",
-  "gn-5809844": "283e7db9226b",
+  "gn-5809844": "b59ddd161416",
   "gn-5847411": "9434fc6e567a",
   "gn-5847486": "0e8eae27e5ba",
   "gn-5847768": "b398965af8b8",
