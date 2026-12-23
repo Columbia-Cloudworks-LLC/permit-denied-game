@@ -70,3 +70,7 @@ Linux CI runs unit, integration, soak, script tests, build, PWA, and privacy. Wi
 - Hosting: Vercel project `permit-denied` (Columbia Cloudworks LLC). GitHub Actions deploys prebuilt output after Linux/Windows checks: `main` to production, internal PRs to previews. Vercel Git builds are disabled in `vercel.json`. `.vercel/` stays gitignored.
 - Repository variables: `FACEBOOK_APP_ID`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`; secret `VERCEL_TOKEN`. Never pass `FACEBOOK_APP_SECRET` to a browser build.
 - DNS: IONOS is registrar only; nameservers are Cloudflare.
+
+## Production PRs
+
+Follow the recurring-problem review in [AGENTS.md](AGENTS.md) before opening any PR against main.

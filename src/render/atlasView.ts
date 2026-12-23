@@ -442,7 +442,7 @@ export class AtlasView {
   private syncSelects(s: AtlasState): void {
     const image = this.body.querySelector<HTMLImageElement>('.county-card .see-print img');
     if (image && s.regionId && s.view.selected) exposePrint(image, {
-      climate: countyClimate(s.regionId, s.view.selected), season: s.season,
+      climate: countyClimate(s.regionId, s.view.selected, s.view.destinationId), season: s.season,
       condition: s.view.weather(s.view.selected), light: s.view.light ?? 'midday', detail: s.effects,
     });
     const weather = this.body.querySelector<HTMLSelectElement>('#county-weather');

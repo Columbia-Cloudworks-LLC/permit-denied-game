@@ -15,6 +15,33 @@ A city plan makes one region's Downtown county (County 6) a real place in miniat
 
 Play one with `?mode=sandbox&region=US-NY&county=6` (or `mode=challenge`). Add `&nhood=1` to see lots coloured by urban band.
 
+## Houston
+
+Open `?mode=challenge&destination=gn-4699066` for **Pending Further Study** or change the mode to `sandbox`. The atlas keeps Houston’s GeoNames ID, coordinates, seed and Texas district 6 credit. The default district link still selects Austin.
+
+The dozer starts on the Katy Freeway facing a fictional generator rental yard. Clear the yard, the vacant hotel at 801 St. Joseph Parkway and the Astrodome in any order within 330 seconds. Cut through a ground floor to start a structural collapse. Optional jobs pay for both Houston Avenue supports and the West Loop flyover. Preservation pays when the last required target falls. The orange burger shop, Beer Can House, Magic Island and NRG Stadium must each remain undamaged to earn their respective bonuses.
+
+### Map sources and scale
+
+The 324 by 286 plan covers the Inner Loop and short approaches, roughly 95.480–95.248° W and 29.666–29.830° N. North is up in plan space. The camera projects that plane isometrically. Downtown, freeway junctions and the two stadium footprints take extra space. The grade falls gently toward the southeast. Houston uses the Gulf climate with inland oak and pine cover to keep the engine’s beach effect off the coastal plain.
+
+- The [US Census Bureau’s 2025 TIGER/Line files](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.2025.html) for Harris County (48201) supply the channel traces, McGovern Lake and road references. The water script joins and simplifies the named reaches and widens them for the terrain grid. White Oak meets Buffalo at [Allen’s Landing](https://buffalobayou.org/location/buffalo-bayou-downtown/). Brays joins the Ship Channel downstream of the Turning Basin.
+- The [city’s neighborhood map](https://mycity.houstontx.gov/MYCITYDOCS/documents/map-SNB2023_pj25939_MAP.pdf) and [bikeway and bayou map](https://houstontx.gov/planning/houston_bike_plan/docs-pdfs/North-Main-Street-4-22-21.Final.pdf#page=2) guide the placement of parks and districts. The street graph follows the projected I-610, I-10, I-45, I-69, SH 288 and Main Street corridors. It combines paired freeway lanes, snaps local streets to playable blocks and uses at-grade junctions. The overhead Houston Avenue span is scenery supported by two destructible abutments. Traffic uses the road below. Waugh Drive carries a working bridge over Buffalo Bayou.
+- [RodeoHouston’s NRG Park guide](https://www.rodeohouston.com/wp-content/uploads/2026/02/2026_Visitors-Guide_outlined.pdf#page=25) puts the stadium between Kirby and the Dome. The permit dispute, utility yard, diner and job dialogue are fictional. The generator supplies ordinary buildings and their lots.
+
+### Rebuilding the water layer
+
+Run from the repository root with Python 3, NumPy, pyshp 3.2 and Shapely 2.2. The script selects feature parts by order within the filtered 2025 release. Check joins against the new source before changing vintage. The game ships only the resulting polygons. The ROADS file is a reference for editing the street graph manually.
+
+```sh
+for layer in LINEARWATER AREAWATER ROADS; do
+  curl -fL "https://www2.census.gov/geo/tiger/TIGER2025/$layer/tl_2025_48201_${layer,,}.zip" -o "/tmp/$layer.zip"
+done
+python3 scripts/houston-water.py /tmp/LINEARWATER.zip /tmp/AREAWATER.zip
+```
+
+Run `npm run dev -- --port 5237` and then `node scripts/capture-houston.mjs` for the map, local views and a stock blade check. Refresh the atlas postcard with `PHOTO_IDS=gn-4699066 node scripts/atlas-prints.mjs`.
+
 ## New York City
 
 Open `?mode=challenge&destination=gn-5128581` to play **Special Permit Expired**. The dozer faces the Flatiron block. Clear all 18 bays across three green sidewalk sheds, drop Madison Square Garden and bring down 432 Park Avenue within 240 seconds. Work counts in any order. The pin follows the first unfinished section of the sheds.

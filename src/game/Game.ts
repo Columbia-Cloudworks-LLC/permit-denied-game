@@ -618,7 +618,7 @@ class Game {
     const region = regionId && countyIndex ? this.overworld?.regionById(regionId) : undefined;
     if (!region || !countyIndex) return;
     if (this.environmentSettled()) return;
-    Object.assign(this.rules, this.overworld!.countyEnvironment(region, countyIndex));
+    Object.assign(this.rules, this.overworld!.countyEnvironment(region, countyIndex, this.rules.destinationId));
     if (this.campaign) this.campaign.biomeId = this.rules.biomeId!;
     this.settleCountyEnvironment();
   }
@@ -626,12 +626,12 @@ class Game {
   /** Record that these rules already carry their county's environment (defaults or overrides). */
   private settleCountyEnvironment(): void {
     const { regionId, countyIndex } = this.rules;
-    this.countyEnvironmentFor = { rules: this.rules, county: `${regionId}#${countyIndex}` };
+    this.countyEnvironmentFor = { rules: this.rules, county: `${regionId}#${countyIndex}#${this.rules.destinationId}` };
   }
 
   private environmentSettled(): boolean {
     const settled = this.countyEnvironmentFor;
-    return !!settled && settled.rules === this.rules && settled.county === `${this.rules.regionId}#${this.rules.countyIndex}`;
+    return !!settled && settled.rules === this.rules && settled.county === `${this.rules.regionId}#${this.rules.countyIndex}#${this.rules.destinationId}`;
   }
 
   /** Generate the town for the current rules and place the dozer; returns the focused ranch, if any. */
@@ -773,7 +773,7 @@ class Game {
     const county = overworld.countyAt(regionId, index, index === this.rules.countyIndex ? this.rules.destinationId : undefined);
     if (!county) return;
     const mapSeed = this.campaign?.county?.mapSeed ?? this.rules.mapSeed ?? this.rules.seed;
-    const weather = overworld.countyWeather(mapSeed, this.rules.season, regionId, index);
+    const weather = overworld.countyWeather(mapSeed, this.rules.season, regionId, index, county.destinationId);
     Object.assign(this.rules, { countyIndex: index, destinationId: county.destinationId, seed: county.seed, weather, mapSeed });
     if (!this.campaign) return;
     this.campaign.levelSeed = county.seed;
@@ -795,7 +795,7 @@ class Game {
       contract: deploy.contract, seed: county.seed, season: deploy.season, seasonSelection: deploy.season, seasonExplicit: true,
       traffic: deploy.kind === "sandbox" ? deploy.traffic : undefined,
       weatherDetail: deploy.effects, weather: deploy.weather, mapSeed: deploy.mapSeed,
-      regionId: region.id, countyIndex: county.index, destinationId: county.destinationId, ...countyEnvironment(region, county.index),
+      regionId: region.id, countyIndex: county.index, destinationId: county.destinationId, ...countyEnvironment(region, county.index, county.destinationId),
     });
     this.campaign = null;
     if (deploy.kind === "challenge") {

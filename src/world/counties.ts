@@ -102,14 +102,14 @@ export function allCounties(): CountyDef[] {
 }
 
 /** Map-load weather roll: the map seed changes each time the overworld opens; the season never does. */
-export function countyWeather(mapSeed: number, season: SeasonId, regionId: string, index: number): WeatherConditionId {
-  return rollWeatherCondition(season, (mapSeed ^ countySeed(regionId, index)) >>> 0, countyClimate(regionId, index));
+export function countyWeather(mapSeed: number, season: SeasonId, regionId: string, index: number, destinationId?: string): WeatherConditionId {
+  return rollWeatherCondition(season, (mapSeed ^ countySeed(regionId, index)) >>> 0, countyClimate(regionId, index, destinationId));
 }
 
 /** The county's biome and climate zone: what its ground, sky and buildings are generated for. */
-export function countyEnvironment(region: RegionDef, index: number) {
+export function countyEnvironment(region: RegionDef, index: number, destinationId?: string) {
   return {
-    biomeId: climateCountyBiome(region.id, index, REGIONAL_FLAVORS[region.flavor].biome),
-    climateId: countyClimate(region.id, index).id,
+    biomeId: climateCountyBiome(region.id, index, REGIONAL_FLAVORS[region.flavor].biome, destinationId),
+    climateId: countyClimate(region.id, index, destinationId).id,
   };
 }

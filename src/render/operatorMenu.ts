@@ -424,7 +424,7 @@ export class OperatorMenu {
 
   /** Skies the county's climate can roll in the map's season: a desert winter offers no snow, a northern one no haboob. */
   private legalWeather(index: number): WeatherConditionId[] {
-    return legalConditions(this.world.countyClimate(this.regionId ?? '', index), this.season);
+    return legalConditions(this.world.countyClimate(this.regionId ?? '', index, this.destinationId), this.season);
   }
 
   /**
@@ -437,7 +437,7 @@ export class OperatorMenu {
     if (picked && ((this.isRunningCounty(index) && this.runningSetup?.season === this.season) || this.legalWeather(index).includes(picked))) return picked;
     const prior = preference('sky.' + regionId + '.' + index);
     if (!picked && prior && isWeatherCondition(prior) && this.legalWeather(index).includes(prior)) return prior;
-    return this.world.countyWeather(this.mapSeed, this.season, regionId, index);
+    return this.world.countyWeather(this.mapSeed, this.season, regionId, index, this.destinationId);
   }
 
   private countyView(): CountyViewState {

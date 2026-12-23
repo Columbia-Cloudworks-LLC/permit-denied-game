@@ -95,15 +95,23 @@ const REGION_GEOGRAPHY: Readonly<Record<string, RegionGeography>> = {
 
 const TEMPERATE_HEARTLAND: Geo = [41, 200, 0.3, 0.25, 'limestone'];
 
+function isHouston(regionId: string, countyIndex: number, destinationId?: string) {
+  return regionId === 'US-TX' && countyIndex === 6 && destinationId === 'gn-4699066';
+}
+
 /** The geography of one county; an unknown region reads as the temperate heartland. */
-export function countyGeography(regionId: string, countyIndex: number): ClimateGeography {
+export function countyGeography(regionId: string, countyIndex: number, destinationId?: string): ClimateGeography {
+  // Houston and Austin share a district but sit on different coastal and inland terrain.
+  if (isHouston(regionId, countyIndex, destinationId)) {
+    return { latitude: 29.76, elevation: 15, aridity: .15, maritime: .7, bedrock: 'alluvium' };
+  }
   const region = REGION_GEOGRAPHY[regionId];
   const [latitude, elevation, aridity, maritime, bedrock] = region?.counties?.[countyIndex] ?? region?.base ?? TEMPERATE_HEARTLAND;
   return { latitude, elevation, aridity, maritime, bedrock };
 }
 
-export function countyClimate(regionId: string, countyIndex: number): ClimateEnvelope {
-  return CLIMATES[classifyClimate(countyGeography(regionId, countyIndex))];
+export function countyClimate(regionId: string, countyIndex: number, destinationId?: string): ClimateEnvelope {
+  return CLIMATES[classifyClimate(countyGeography(regionId, countyIndex, destinationId))];
 }
 
 /** The climate most of a region's counties share, for the region-level map. */
@@ -115,8 +123,10 @@ export function regionClimate(regionId: string): ClimateEnvelope {
  * The biome a county plays. A region's flavor biome stands where it suits the climate; a county
  * whose climate says desert, coast, prairie or mountain takes that zone's biome instead.
  */
-export function countyBiome(regionId: string, countyIndex: number, flavorBiome: BiomeId): BiomeId {
-  const climate = countyClimate(regionId, countyIndex);
+export function countyBiome(regionId: string, countyIndex: number, flavorBiome: BiomeId, destinationId?: string): BiomeId {
+  // Inland oak and pine cover. The coastal biome paints beaches below 1.14 units.
+  if (isHouston(regionId, countyIndex, destinationId)) return 'mixed-woodland';
+  const climate = countyClimate(regionId, countyIndex, destinationId);
   switch (climate.landscape) {
     case 'desert':
     case 'canyonlands':

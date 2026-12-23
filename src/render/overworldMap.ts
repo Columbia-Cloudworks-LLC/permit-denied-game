@@ -407,7 +407,7 @@ export function coverHtml(region?: RegionDef): string {
 /** The card shown while a county loads, after the maps have been swept off the desk. */
 export function splashHtml(region: RegionDef, index: number, kind: SessionKind, season: SeasonId, weather: WeatherConditionId, destinationId?: string): string {
   const county = countyAt(region.id, index, destinationId)!;
-  const climate = countyClimate(region.id, index);
+  const climate = countyClimate(region.id, index, destinationId);
   const sky = weatherBadge(season, weather, climate);
   return `<div class="atlas-splash" role="status" aria-live="polite"><div class="splash-card"><p class="splash-kicker">Dispatching to</p><h2>${escapeHtml(county.shortName)}</h2><p class="splash-sub">${escapeHtml(region.name)} · County ${county.index} of ${COUNTIES_PER_REGION}</p><p class="map-chips"><span>${ICO[kind]}${MODE_NAMES[kind]}</span><span>${seasonIco(season, climate.allowsSnow)}${seasonLabel(season)}</span><span data-weather="${sky.icon}">${skyIco(sky)}${sky.label}</span></p><div class="splash-bar" aria-hidden="true"><i></i></div><p class="splash-note">Loading the county…</p></div></div>`;
 }
@@ -433,7 +433,7 @@ function sheetSvg(atlas: AtlasData, region: RegionDef, regions: readonly RegionD
   const counties = regionCounties(region);
   const cells = counties.map(county => {
     const status = countyStatus(county, progress, view.kind);
-    const label = `County ${county.index}: ${county.shortName}. ${STATUS_TEXT[status]}. ${weatherBadge(view.season, view.weather(county.index), countyClimate(region.id, county.index)).label}.`;
+    const label = `County ${county.index}: ${county.shortName}. ${STATUS_TEXT[status]}. ${weatherBadge(view.season, view.weather(county.index), countyClimate(region.id, county.index, county.destinationId)).label}.`;
     const classes = `atlas-county ${status} tint-${(county.index - 1) % 4}${county.index === view.selected ? ' selected' : ''}${county.index === view.current ? ' current' : ''}`;
     return `<path class="${classes}" data-county-index="${county.index}" data-county-completed="${status === 'cleared'}" role="button" tabindex="-1" aria-pressed="${county.index === view.selected}" aria-label="${escapeHtml(label)}" d="${shape.counties[county.index - 1]!.d}"><title>${escapeHtml(label)}</title></path>`;
   }).join('');
@@ -485,7 +485,8 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const flavor = REGIONAL_FLAVORS[region.flavor];
   const uranium = place.planId === 'uranium-city';
   const list = (items: string[]) => items.map(label => `<li>${escapeHtml(label)}</li>`).join('');
-  const signatures = list(uranium ? ['CANDU High School', 'Fredette bridge', 'Fay headframe']
+  const signatures = list(place.planId === 'houston' ? ['Astrodome', 'Beer Can House', 'Waugh Drive bat bridge']
+    : uranium ? ['CANDU High School', 'Fredette bridge', 'Fay headframe']
     : [...flavor.signatures, ...county.archetype.signatures].slice(0, 3).map(spec => spec.label));
   // The chains this state or province actually stamps onto its storefronts, diners and canopies.
   const brands = list(uranium ? ['Parkes General Store', 'Dixie Diner', 'Settlement Shop']
@@ -493,6 +494,7 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const fact = (icon: string, label: string, value: string) => `<div><dt title="${label}">${icon}${sr(label)}</dt><dd>${value}</dd></div>`;
   const job = mapJob(place.id);
   const highlights: Record<string, string> = {
+    'gn-4699066': 'Clear the generator yard, 801 St. Joseph and the Astrodome.',
     'gn-4887398': 'Hancock · Mart · Sears',
     'gn-4243951': 'Ground Gladys',
     'gn-4235980': 'Spill the grain reserve',
@@ -524,10 +526,10 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const light = view.light ?? 'midday';
   const times = Object.entries(TRIP_LIGHT).map(([id, name]) =>
     `<button type="button" data-pick="trip-light" data-value="${id}" aria-pressed="${light === id}">${name}</button>`).join('');
-  const climate = countyClimate(region.id, county.index);
+  const climate = countyClimate(region.id, county.index, county.destinationId);
   const weather = view.weather(county.index);
   const sky = weatherBadge(view.season, weather, climate);
-  const options = countyConditions(region.id, county.index, view.season, weather)
+  const options = countyConditions(region.id, county.index, view.season, weather, county.destinationId)
     .map(id => `<option value="${id}"${id === weather ? ' selected' : ''}>${weatherBadge(view.season, id, climate).label}</option>`).join('');
   const risk = view.kind === 'challenge' ? weatherRisk(view.season, weather, climate) : undefined;
   const pay = risk && hazardPayLabel(risk);
@@ -564,7 +566,7 @@ ${fact(ICO.mast, 'Command HQ', escapeHtml(response.hq.label))}
 ${fact(ICO.pin, 'Region', escapeHtml(flavor.label))}
 ${fact(ICO.pin, 'Layout', escapeHtml(place.planId ? 'Authored' : profileFor(place).label))}
 ${fact(ICO.shield, 'District', 'District ' + county.index + (progress.isCleared(region.id, county.index) ? ' · Cleared' : ''))}
-${fact(ICO.weather, 'Climate', escapeHtml(countyClimate(region.id, county.index).label))}
+${fact(ICO.weather, 'Climate', escapeHtml(climate.label))}
 ${fact(ICO.eye, 'Watch for', `<ul class="watch-list">${signatures}</ul>`)}
 ${brands ? fact(ICO.shop, 'Establishments', `<ul class="watch-list brand-list">${brands}</ul>`) : ''}
 </dl></details>
@@ -575,8 +577,8 @@ ${brands ? fact(ICO.shop, 'Establishments', `<ul class="watch-list brand-list">$
  * The skies a county offers this season, in table order: what its climate can roll, plus the
  * one in force when a running county or a link forced something else.
  */
-export function countyConditions(regionId: string, index: number, season: SeasonId, current?: WeatherConditionId): WeatherConditionId[] {
-  const legal = legalConditions(countyClimate(regionId, index), season);
+export function countyConditions(regionId: string, index: number, season: SeasonId, current?: WeatherConditionId, destinationId?: string): WeatherConditionId[] {
+  const legal = legalConditions(countyClimate(regionId, index, destinationId), season);
   return current && !legal.includes(current) ? [...legal, current] : legal;
 }
 

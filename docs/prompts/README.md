@@ -23,3 +23,7 @@ Attach the report to a repository agent or give it the file path. This request w
 > Read the town report and check its strongest claims against the linked sources. Find the matching atlas destination and inspect its map, buildings, and available contracts. Recommend five hometown objectives. For each, explain the local joke, name the target and anything to spare, write the contract copy, and give a measurable win condition. Identify what the current game supports and what would require a new asset or mechanic. Flag weak evidence and keep the sources with each recommendation.
 
 Keep the master template in `docs/prompts/` in the game repository. When you revise it, refresh any copies you use for pasting.
+
+## Start a city brainstorm
+
+Use `/author-city Houston, Texas` in Claude Code or select `$author-city` in Codex from this checkout. Attach your report or provide its path. Without a report the skill opens the [current template](town-research.md) for copying. With both inputs it pitches a map and local objectives for review. Ask it to build once you like the direction.
