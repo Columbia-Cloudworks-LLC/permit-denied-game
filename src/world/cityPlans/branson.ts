@@ -12,6 +12,10 @@ export const barriers = Array.from({ length: 12 }, (_, i) => ({ assetId: 'barric
 const ridge = (x: number, y: number) => .3 + Math.max(0, 222-x)*.021 + Math.max(0, 58-y)*.035;
 
 export const BRANSON: CityPlan = {
+  standardJob: {
+    destinationId: 'gn-4378219', title: 'The Show Must Go On',
+    objective: 'Driveway denied. Clear 76 to the Landing. Drop the Velvet Palace and spare the restrooms.',
+  },
   id: 'branson', name: 'Branson', width: 260, depth: 154,
   land: [[[0,0],[224,0],[237,40],[241,78],[240,112],[228,154],[0,154]]],
   spawn: { x: 6, y: 76, heading: 0 },

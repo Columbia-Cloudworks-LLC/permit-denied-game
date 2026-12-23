@@ -20,6 +20,7 @@ const revision = 'summer-street-2';
 // once. Only the resulting camera participates in the plate recipe.
 const view = (x, y, z, zoom) => ({ x: (x-y)*22, y: (x+y)*11 - 14*z, zoom });
 const overrides = {
+  'gn-5734089': view(71, 106, 4, .54), // US 95 at the Yturri beacon
   'gn-4699066': view(106, 249, 7, .39), // NRG Park and the Astrodome
   'gn-4378219': view(105, 65, 5, .45), // Velvet Palace
   'gn-6172763': view(39, 44, 6, .42), // CANDU main block and studios

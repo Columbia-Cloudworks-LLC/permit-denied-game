@@ -46,6 +46,7 @@ it('settles all five jobs in reverse order only after the last barricade', () =>
   const {town,county} = branson();
   const mission = projectsForCity('branson',town)!;
   const arcade = new ArcadeRun(town,'standard',id);
+  expect(arcade.title).toBe('The Show Must Go On');
   expect(arcade.objective).toContain('Velvet Palace');
   const list = new MapObjectives(town,arcade,county.level,'branson',undefined,mission);
   expect(list.required).toHaveLength(5);

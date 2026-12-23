@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "id": "jv-fronton",
+  "label": "JORDAN VALLEY KO FRONTOIA",
+  "w": 10,
+  "d": 9,
+  "floors": 2,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 13610365,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "landmark"
+    ],
+    "form": [
+      "utility"
+    ],
+    "style": [
+      "western"
+    ],
+    "scale": [
+      "low-rise"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "county": 1
+    },
+    "landmarkOnly": true
+  },
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {
+      "id": "fronton",
+      "role": "base",
+      "x": 0,
+      "y": 0,
+      "w": 10,
+      "d": 2,
+      "floor": 0,
+      "floors": 2,
+      "layout": "shell.layout.json"
+    },
+    {
+      "id": "return",
+      "role": "base",
+      "x": 0,
+      "y": 2,
+      "w": 2,
+      "d": 7,
+      "floor": 0,
+      "floors": 2,
+      "layout": "shell.layout.json"
+    }
+  ],
+  "openings": [{"floor": 0, "side": "south", "at": 0.1, "kind": "door"}],
+  "cellSize": 1
+}

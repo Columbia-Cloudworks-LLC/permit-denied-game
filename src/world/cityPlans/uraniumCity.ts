@@ -11,6 +11,10 @@ function grade(x: number, y: number) {
 
 // North up. Expand the numbered blocks between Fission, Nuclear and Fredette.
 export const URANIUM_CITY: CityPlan = {
+  standardJob: {
+    destinationId: 'gn-6172763', title: 'The Three-Year Warranty',
+    objective: 'Clear CANDU High, both workshops and both gyms. Spare Ben McIntyre School.',
+  },
   id: 'uranium-city', name: 'Uranium City', width: 236, depth: 196,
   land: [[[0,0],[236,0],[236,196],[0,196]]],
   water: [[[155,0],[151,22],[154,51],[151,68],[156,94],[159,111],[177,128],

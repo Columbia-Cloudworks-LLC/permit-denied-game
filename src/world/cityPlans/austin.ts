@@ -7,6 +7,10 @@ const CONGRESS = 124;
 const LAKE = {north:198, south:220};
 const width = 228, depth = 294;
 export const AUSTIN: CityPlan = {
+  standardJob: {
+    destinationId: 'gn-4671654', title: 'Approved Vendors Only',
+    objective: 'Three references required. Drop the Independent, the consultants and both 704 wings.',
+  },
   id: 'austin', name: 'Austin', width, depth,
   spawn: { x: 46, y: 20, heading: Math.PI / 2 },
   land: [[[0,0],[width,0],[width,depth],[0,depth]]],

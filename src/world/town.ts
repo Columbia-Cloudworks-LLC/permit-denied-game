@@ -76,8 +76,11 @@ export interface HomeYardLayout {
 }
 
 export interface Town {
+  standardJob?: import('./cityPlan').CityPlan['standardJob'];
   /** Visual identity of a regional estate, independent of its climate. */
   estateRegion?: string;
+  /** Optional victory camera for a contract with a quiet closing shot. */
+  victoryFocus?: { x: number; y: number; z: number };
   /** Local depth-sorted scenery. The fitted surface and structural cells own all collisions. */
   placeDecor?: (town: Town, dozer: { x: number; y: number }, clock: number) => import('../render/cityDecor').DecorPiece[];
   /** Lazy plan's fixed, ground-conforming built landscape. No destructible parts here. */
@@ -261,6 +264,7 @@ function createTownLayout(options: TownOptions = {}): Town {
     rubble: [],
     marks: [],
     perimeter,
+    standardJob: regional?.cityPlan?.standardJob,
     batchOverview: !!perimeter?.batchOverview || !!regional?.growth,
     pile: new PileField(layout.minX - pad, layout.minY - pad, pileW, pileD),
     vehicles: [...placeRailCars(layout.cityDecor?.rails ?? []), ...placeFerries(layout.cityDecor?.ferries ?? [])],
