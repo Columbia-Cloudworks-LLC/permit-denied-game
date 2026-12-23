@@ -32,7 +32,7 @@ const shows = [
   'Budget Cuts',
   'Permit Denied',
 ] as const;
-export type Show = (typeof shows)[number] | 'Engine Cooked' | 'Full Clear';
+export type Show = (typeof shows)[number] | 'Engine Cooked' | 'Full Clear' | 'Mile Zero';
 type Camera = { camX: number; camY: number; zoom: number };
 export type Burst = {
   x: number;
@@ -47,6 +47,7 @@ const smooth = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
 const weights = [15, 15, 10, 9, 8, 8, 7, 5, 8, 8, 5, 2, 4, 3, 5, 4, 4, 4, 3, 3, 4, 1];
 
 export function pickShow(last?: Show, random = Math.random(), town?: Town): Show {
+  if (town?.victoryFocus) return 'Mile Zero';
   const standing = town?.buildings.filter((b) => !b.retired && !b.ownShell && !b.fullyDown);
   const tall = standing?.some((b) => b.floors >= 4);
   const odds = weights.map((weight, i) => {
@@ -96,6 +97,12 @@ export class Encore {
     fx.items.forEach((p, i) => {
       if (p.alive) Object.assign(this.particles.items[i], p);
     });
+    if (show === 'Mile Zero' && town.victoryFocus) {
+      const { x, y, z } = town.victoryFocus;
+      this.origin = worldToScreen(x, y, z);
+      this.duration = reduced ? 3 : 5.5;
+      return;
+    }
     const rng = new Rng(town.seed ^ 0xfaba77);
     const sites = town.buildings
       .filter((b) => !b.retired && !b.ownShell && b.cells.some(cellPresent))
@@ -287,10 +294,10 @@ export class Encore {
       played = true;
     }
     if (this.stamp && !this.stamped) {
-      if (!this.reduced && !this.failure) {
+      if (this.world && !this.reduced && !this.failure) {
         this.shake = 1.1;
         audio.noiseBurst(0.28, 0.18, 90);
-        this.particles.radialDust(this.world!.driver.x, this.world!.driver.y, 5, 24);
+        this.particles.radialDust(this.world.driver.x, this.world.driver.y, 5, 24);
       }
       audio.permitStamp();
       this.stamped = true;
@@ -302,6 +309,14 @@ export class Encore {
     if (this.reduced) return;
     const t = this.age,
       s = this.start;
+    if (this.show === 'Mile Zero') {
+      const pan = smooth(t / 1.65);
+      const zoom = Math.min(1.6, width / 690, height / 440);
+      camera.zoom = s.zoom + (zoom - s.zoom) * pan;
+      camera.camX = (s.camX / s.zoom * (1 - pan) + this.origin.x * pan) * camera.zoom;
+      camera.camY = (s.camY / s.zoom * (1 - pan) + this.origin.y * pan) * camera.zoom;
+      return;
+    }
     const pull = smooth((t - 0.65) / (this.failure ? 2.5 : 3.6));
     const wide = this.failure ? 0.95 : Math.max(0.38, Math.min(0.76, width / 1600, height / 920));
     const arc = this.show === 'Victory Lap' ? 1.9 : 1;

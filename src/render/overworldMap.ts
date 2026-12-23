@@ -486,14 +486,17 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   const uranium = place.planId === 'uranium-city';
   const list = (items: string[]) => items.map(label => `<li>${escapeHtml(label)}</li>`).join('');
   const signatures = list(place.planId === 'houston' ? ['Astrodome', 'Beer Can House', 'Waugh Drive bat bridge']
+    : place.planId === 'jordan-valley' ? ['Big Loop Rodeo', 'Basque fronton', 'Pharmacy Hill']
     : uranium ? ['CANDU High School', 'Fredette bridge', 'Fay headframe']
     : [...flavor.signatures, ...county.archetype.signatures].slice(0, 3).map(spec => spec.label));
   // The chains this state or province actually stamps onto its storefronts, diners and canopies.
   const brands = list(uranium ? ['Parkes General Store', 'Dixie Diner', 'Settlement Shop']
+    : place.planId === 'jordan-valley' ? ['Main Street Pizza', 'Owyhee Motel']
     : brandsForRegion(region).slice(0, 5).map(spec => spec.label));
   const fact = (icon: string, label: string, value: string) => `<div><dt title="${label}">${icon}${sr(label)}</dt><dd>${value}</dd></div>`;
   const job = mapJob(place.id);
   const highlights: Record<string, string> = {
+    'gn-5734089': 'Onion Reload · Scenic Office · Traffic Center',
     'gn-4699066': 'Clear the generator yard, 801 St. Joseph and the Astrodome.',
     'gn-4887398': 'Hancock · Mart · Sears',
     'gn-4243951': 'Ground Gladys',

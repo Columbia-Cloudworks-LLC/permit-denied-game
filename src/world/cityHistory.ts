@@ -29,6 +29,7 @@ const authored: Record<string, [Version, Version]> = {
   'gn-4893384': ['1.0.82', '1.0.90'], // Galena
   'gn-6172763': ['1.0.92', '1.0.92'], // Uranium City
   'gn-4699066': ['1.1.0', '1.1.0'], // Houston
+  'gn-5734089': ['1.1.1', '1.1.1'], // Jordan Valley
 };
 
 const versions = new Intl.Collator('en', { numeric: true });
