@@ -56,6 +56,9 @@ it.each(['summer', 'winter'] as const)('keeps Main, the creek crossing and Yturr
   expect(placementForRules({ regionId: 'US-OR', countyIndex: 1, kind: 'sandbox' })?.cityPlan?.id).toBe('jordan-valley');
   expect(county.seed).toBe(town.seed);
   expect(arcade.timeLimit(county.level.timeLimit)).toBe(140);
+  expect(arcade.title).toBe('Turn Left at the Blinking Light');
+  expect(arcade.objective).toContain('Leave the light blinking.');
+  expect(new ArcadeRun(town, 'standard', 'gn-0000000').title).toBe('My list');
   expect(publicStreetsReachable(town.network, town.spawnX, town.spawnY)).toBe(true);
   expect(list.required.map(t => t.short)).toEqual(['Onion Reload', 'Scenic Office', 'Traffic Center']);
   expect(list.extras).toHaveLength(2);

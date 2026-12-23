@@ -232,6 +232,8 @@ export interface CityPlanCore {
 }
 
 export interface CityPlan {
+  /** Standard contract copy loads with its city, never on the title screen. */
+  standardJob?: { destinationId: string; title: string; objective: string };
   /** Preferred approach to the opening project. Use a generated spawn if blocked. */
   spawn?: { x: number; y: number; heading: number };
   /** Override downtown quotas for plans that extend into residential districts. */

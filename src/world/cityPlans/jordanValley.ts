@@ -15,6 +15,10 @@ const ground = (x: number, y: number) => road(x, y)
 // North up. Stretch the Main Street blocks for a stock blade. Keep the turn
 // onto Yturri at mile zero, then bend US 95 southwest across Jordan Creek.
 export const JORDAN_VALLEY: CityPlan = {
+  standardJob: {
+    destinationId: 'gn-5734089', title: 'Turn Left at the Blinking Light',
+    objective: 'My sign spoils the view? Drop Onion Reload, Scenic and Traffic. Leave the light blinking.',
+  },
   id: 'jordan-valley', name: 'Jordan Valley', width: 164, depth: 156,
   land: [[[0,0],[164,0],[164,156],[0,156]]],
   water: [[[0,119],[21,116],[38,122],[55,126],[76,130],[95,128],[112,134],[131,132],[150,136],[164,134],

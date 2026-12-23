@@ -13,6 +13,10 @@ const plain = (x: number, y: number) => .23 + .48 * (1 - x / width) + .18 * (1 -
 // North up. The TIGER projection enlarges downtown. Snap shorter cross
 // streets to buildable blocks and carry the long diagonals through junctions.
 export const HOUSTON: CityPlan = {
+  standardJob: {
+    destinationId: 'gn-4699066', title: 'Pending Further Study',
+    objective: 'Clear the generator yard, the vacant hotel at 801 St. Joseph and the Astrodome. Spare NRG Stadium.',
+  },
   id: 'houston', name: 'Houston', width, depth,
   land: [[[0,0],[width,0],[width,depth],[0,depth]]],
   water: HOUSTON_WATER,

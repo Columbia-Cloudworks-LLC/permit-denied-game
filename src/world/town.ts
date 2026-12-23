@@ -76,6 +76,7 @@ export interface HomeYardLayout {
 }
 
 export interface Town {
+  standardJob?: import('./cityPlan').CityPlan['standardJob'];
   /** Visual identity of a regional estate, independent of its climate. */
   estateRegion?: string;
   /** Optional victory camera for a contract with a quiet closing shot. */
@@ -263,6 +264,7 @@ function createTownLayout(options: TownOptions = {}): Town {
     rubble: [],
     marks: [],
     perimeter,
+    standardJob: regional?.cityPlan?.standardJob,
     batchOverview: !!perimeter?.batchOverview || !!regional?.growth,
     pile: new PileField(layout.minX - pad, layout.minY - pad, pileW, pileD),
     vehicles: [...placeRailCars(layout.cityDecor?.rails ?? []), ...placeFerries(layout.cityDecor?.ferries ?? [])],

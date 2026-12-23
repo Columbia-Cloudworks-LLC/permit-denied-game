@@ -29,6 +29,10 @@ function parkland(x: number, y: number) {
  * runs south to the Brooklyn Bridge and the Heights.
  */
 export const NEW_YORK_CITY: CityPlan = {
+  standardJob: {
+    destinationId: 'gn-5128581', title: 'Special Permit Expired',
+    objective: 'They wouldn’t open my bid. Strip the Flatiron sheds, drop the Garden and topple 432 Park.',
+  },
   id: 'new-york-city',
   name: 'New York City',
   width: 226,
