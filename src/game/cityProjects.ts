@@ -55,7 +55,7 @@ export abstract class CityProjects {
   abstract readonly projects: Project[];
   abstract readonly extras: Extra[];
   readonly victoryLine?: string;
-  abstract readonly salvageLine: string;
+  readonly salvageLine?: string;
   protected abstract readonly districts: DistrictLine[];
   protected abstract readonly response: [string, string];
   protected abstract alert(): string | undefined;

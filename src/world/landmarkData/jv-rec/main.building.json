@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "id": "jv-rec",
+  "label": "RECREATION PLANNING",
+  "w": 5,
+  "d": 3,
+  "floors": 1,
+  "kind": "shop",
+  "construction": "brick-mixed-use",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 9877676,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "landmark"
+    ],
+    "form": [
+      "utility"
+    ],
+    "style": [
+      "western"
+    ],
+    "scale": [
+      "low-rise"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "county": 1
+    },
+    "landmarkOnly": true
+  },
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {
+      "id": "rec",
+      "role": "base",
+      "x": 0,
+      "y": 0,
+      "w": 5,
+      "d": 3,
+      "floor": 0,
+      "floors": 1,
+      "layout": "shell.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "name",
+      "kind": "signboard",
+      "floor": 0,
+      "gx": 0,
+      "gy": 2,
+      "side": "south",
+      "width": 4,
+      "text": "REC PLANS",
+      "faceColor": 1394771,
+      "textColor": 16768140
+    }
+  ],
+  "cellSize": 1
+}

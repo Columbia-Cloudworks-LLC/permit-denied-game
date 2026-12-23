@@ -192,6 +192,43 @@ Names are descriptive rather than trademarks where the real one is a brand (`wil
 
 One city per region in `CITY_PLANS`, on County 6. A region that authors more than its Downtown lists a plan per county index in `COUNTY_PLANS` (see [County plans](#county-plans)); every other region's Counties 1 to 5 and capitol are unchanged.
 
+## Jordan Valley, Oregon
+
+Open `?mode=challenge&destination=gn-5734089` for **Turn Left at the Blinking Light**.
+The site keeps the US-OR#1 seed, rural campaign level and 140-second clock.
+Sandbox uses the same streets and beacon without the checklist.
+
+Start southbound on Main. Drop Onion Reload east of the highway, Scenic
+Enforcement under Pharmacy Hill and Traffic Management at Yturri in any order.
+The controller can go first. The independently suspended amber signal keeps
+its one-second period. The closing shot returns to the intersection without
+triggering more destruction. Reduced motion keeps the player's camera.
+
+Take both detours before the last required demolition. Rope Check east of the
+Big Loop arena pays $1,250 with the grandstand intact. Rec Plans just west of
+the fronton pays $2,000 with both walls untouched. These settle independently
+on the last required tick. The pizza shop is a local favorite, with no payout
+attached. There is no cash threshold or third salvage bonus.
+
+### Map and local references
+
+The [ODOT city map](https://www.oregon.gov/ODOT/Data/Documents/City_Jordan_Valley.pdf)
+and [BLM byway guide](https://www.blm.gov/sites/blm.gov/files/documents/files/OwyBywayGuide_2016_web.pdf#page=22)
+inform a north-up local grid, east positive x and south positive y.
+Main is x=76. The mile-zero junction is (76,112). The Yturri road leaves
+east and US 95 turns southwest over a shortened reach of Jordan Creek.
+The three-way junction, approach and crossing take priority over scale.
+Residential blocks are condensed to the east and the pasture and rock face
+are enlarged. This is a schematic projection into game units.
+
+The [fronton](https://www.oregonencyclopedia.org/articles/pelota_fronton/),
+[rodeo](https://www.jordanvalleyor.com/events/) and
+[Pharmacy Hill story](https://dirtyfreehub.org/routes/oregon/jordan-valley-tour/)
+inspired the stone return wall, dirt ring and painted lettering. The sign
+denial, four offices, local demonstration depot and storefront names are
+fictional. The [county shipping project](https://www.opb.org/article/2022/06/14/construction-on-malheur-county-shipping-depot-pauses/)
+is a regional reference. Its actual warehouse is not a Jordan Valley landmark.
+
 ## Uranium City, Saskatchewan
 
 Search for **Uranium City** in Saskatchewan, choose a contract on the

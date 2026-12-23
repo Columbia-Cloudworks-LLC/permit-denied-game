@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "id": "jv-traffic",
+  "label": "TRAFFIC MANAGEMENT CENTER",
+  "w": 8,
+  "d": 5,
+  "floors": 2,
+  "kind": "shop",
+  "construction": "steel-hall",
+  "roof": "flat",
+  "theme": "civic",
+  "windowStride": 2,
+  "wallColor": 10399409,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "traits": {
+    "use": [
+      "landmark"
+    ],
+    "form": [
+      "utility"
+    ],
+    "style": [
+      "western"
+    ],
+    "scale": [
+      "low-rise"
+    ]
+  },
+  "campaign": {
+    "levels": {
+      "county": 1
+    },
+    "landmarkOnly": true
+  },
+  "partitions": false,
+  "connections": [],
+  "sections": [
+    {
+      "id": "traffic",
+      "role": "base",
+      "x": 0,
+      "y": 0,
+      "w": 8,
+      "d": 5,
+      "floor": 0,
+      "floors": 2,
+      "layout": "shell.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.5,
+      "kind": "door"
+    }
+  ],
+  "facadeDetails": [
+    {
+      "id": "name",
+      "kind": "signboard",
+      "floor": 1,
+      "gx": 2,
+      "gy": 4,
+      "side": "south",
+      "width": 4,
+      "text": "TRAFFIC",
+      "faceColor": 1594439,
+      "textColor": 16768140
+    }
+  ],
+  "cellSize": 1
+}

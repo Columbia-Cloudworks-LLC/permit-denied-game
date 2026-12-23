@@ -33,6 +33,10 @@ const pier = (street: number) => [[PIER.west, street - PIER.north], [PIER.east, 
 const berth = (street: number, name: string) => ({ name, axis: 'x' as const, x: 15.5, y: street + PIER.south + 1.2 });
 
 export const SEATTLE: CityPlan = {
+  standardJob: {
+    destinationId: 'gn-5809844', title: 'Return to Sender',
+    objective: 'Drop Safeco Plaza. Spare the Space Needle.',
+  },
   id: 'seattle',
   name: 'Seattle',
   spawn: { x: 19, y: 134, heading: 0 },

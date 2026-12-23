@@ -250,6 +250,10 @@ describe('Seattle contracts', () => {
     const town = seattle();
     const arcade = new ArcadeRun(town, key, county.destinationId);
     expect(arcade.job).toBe(key);
+    if (key === 'standard') {
+      expect(arcade.title).toBe('Return to Sender');
+      expect(arcade.objective).toBe('Drop Safeco Plaza. Spare the Space Needle.');
+    }
     const mission = projectsForCity('seattle', town, key)!;
     const list = new MapObjectives(town, arcade, county.level, 'seattle', undefined, mission);
     const targets = mission.projects.flatMap(job => job.parts.map(part => part.building)).reverse();

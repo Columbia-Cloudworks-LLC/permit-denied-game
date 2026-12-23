@@ -109,6 +109,7 @@ export class ArcadeRun implements DamageObserver {
   private readonly wreckGoal: number;
   private readonly overtimeGoal: number;
   private readonly chicago: boolean;
+  private readonly standardJob?: Town['standardJob'];
   private readonly window: number;
   private timer = 0;
   private span = 0;
@@ -133,6 +134,7 @@ export class ArcadeRun implements DamageObserver {
   constructor(town: Town, requested: JobKind = 'standard', readonly destinationId?: string, seconds = 7) {
     this.window = Number.isFinite(seconds) ? Math.max(1, Math.min(30, seconds)) : 7;
     this.chicago = destinationId === CHICAGO;
+    if (town.standardJob?.destinationId === destinationId) this.standardJob = town.standardJob;
     damageObservers.set(town, this);
     const properties = town.buildings.filter(b => !b.commandHq && !b.retired && !b.fullyDown && b.cells.length >= 8 &&
       b.cells.some(c => c.floor === 0 && c.state === 'intact'))
@@ -210,12 +212,9 @@ export class ArcadeRun implements DamageObserver {
   get fill() { return this.span ? this.timer / this.span : 0; }
   get chains() { return this.recipients.size; }
   get title() {
-    if (this.destinationId === 'gn-5809844' && this.job === 'standard') return 'Return to Sender';
-    if (this.destinationId === 'gn-6172763' && this.job === 'standard') return 'The Three-Year Warranty';
-    if (this.destinationId === 'gn-4699066' && this.job === 'standard') return 'Pending Further Study';
-    if (this.destinationId === 'gn-5128581' && this.job === 'standard') return 'Special Permit Expired';
-    if (this.destinationId === 'gn-4671654' && this.job === 'standard') return 'Approved Vendors Only';
-    return this.chicago && this.job === 'chain' ? 'Chicago Domino Effect' : JOB_NAMES[this.job]; }
+    if (this.job === 'standard' && this.standardJob) return this.standardJob.title;
+    return this.chicago && this.job === 'chain' ? 'Chicago Domino Effect' : JOB_NAMES[this.job];
+  }
   timeLimit(seconds: number) { return mapClock(this.job, seconds); }
 
   get target() {
@@ -226,17 +225,10 @@ export class ArcadeRun implements DamageObserver {
   }
 
   get objective() {
+    if (this.job === 'standard' && this.standardJob) return this.standardJob.objective;
     if (this.job === 'shutdown') return 'Drop the retired TV tower and Lifetime Careers pavilion. Spare the mill and Fay hoist.';
     if (this.job === 'water') return 'Flatten the retired annex and take down 15 old notices. Spare the jug fill and reserve.';
     if (this.job === 'deposit') return 'Drop six vacant houses. Blade down, push nine of ten loads into each basement.';
-    if (this.destinationId === 'gn-6172763' && this.job === 'standard')
-      return 'Clear CANDU High, both workshops and both gyms. Spare Ben McIntyre School.';
-    if (this.destinationId === 'gn-4699066' && this.job === 'standard')
-      return 'Clear the generator yard, the vacant hotel at 801 St. Joseph and the Astrodome. Spare NRG Stadium.';
-    if (this.destinationId === 'gn-5128581' && this.job === 'standard')
-      return 'They wouldn’t open my bid. Strip the Flatiron sheds, drop the Garden and topple 432 Park.';
-    if (this.destinationId === 'gn-4671654' && this.job === 'standard')
-      return 'Three references required. Drop the Independent, the consultants and both 704 wings.';
     switch (this.job) {
       case 'wrecking': return `Chain ${this.wreckGoal} hits. Knock out wall sections within ${this.window}s of each other.`;
       case 'chain': return 'Drop a marked tower into its neighbour' + (this.chicago ? ' and score 4,000 points.' : '.');
