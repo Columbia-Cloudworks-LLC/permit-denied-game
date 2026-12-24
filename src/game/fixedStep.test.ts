@@ -4,6 +4,42 @@ import { advanceSimulation, sweepSubsteps } from "./fixedStep";
 describe("fixed step", () => {
   const dt = 1 / 60;
 
+  it("presents every pose at 60 Hz with fractional timestamp jitter and keeps the signed remainder", () => {
+    let acc = 0, last = 0;
+    for (let i = 1; i <= 600; i++) {
+      const stamp = i * dt + Math.sin(13 * i) * .00065;
+      let steps = 0;
+      const frame = advanceSimulation(acc + stamp - last, dt, 5, () => true, () => { steps++; });
+      expect(steps).toBe(1);
+      expect(frame.dropped).toBe(0);
+      expect(frame.acc).toBeCloseTo(stamp - i * dt, 10);
+      last = stamp;
+      acc = frame.acc;
+    }
+  });
+
+  it.each([30, 59.94, 75, 90, 120, 144, 165])("keeps real elapsed time at %s Hz", (hz) => {
+    let acc = 0, ticks = 0;
+    const n = Math.round(hz * 20);
+    for (let i = 0; i < n; i++) {
+      const frame = advanceSimulation(acc + 1 / hz, dt, 5, () => true, () => { ticks++; });
+      expect(frame.dropped).toBe(0);
+      acc = frame.acc;
+    }
+    expect(ticks * dt + acc).toBeCloseTo(n / hz, 9);
+    expect(acc).toBeGreaterThanOrEqual(-.001000001);
+    expect(acc).toBeLessThan(dt);
+  });
+
+  it("never reports an early tick as a negative drop and clears debt on pause", () => {
+    const early = advanceSimulation(dt - .0006, dt, 1, () => true, () => {});
+    expect(early.acc).toBeCloseTo(-.0006, 9);
+    expect(early.dropped).toBe(0);
+    expect(advanceSimulation(early.acc, dt, 5, () => false, () => {}).acc).toBe(0);
+    const short = advanceSimulation(dt - .002, dt, 5, () => true, () => { throw Error('early'); });
+    expect(short.acc).toBeCloseTo(dt - .002, 9);
+  });
+
   it("runs the steps a frame owes and keeps the remainder", () => {
     let steps = 0;
     const out = advanceSimulation(dt * 2.5, dt, 5, () => true, () => { steps++; });

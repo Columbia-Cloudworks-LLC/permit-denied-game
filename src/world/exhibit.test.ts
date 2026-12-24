@@ -69,7 +69,10 @@ it.each(visits)('keeps %s intact in Standard and puts %s within a powered pass',
   }
   expect(run.score).toBeGreaterThan(0);
   expect(e.discovered).toBe(true);
-  if (kind === 'grain') expect(e.heaps.length).toBe(96);
+  if (kind === 'grain') {
+    expect(town.loose!.cells.size).toBeGreaterThan(30);
+    expect(e.targets[0].silos!.some(s => s.tear !== undefined)).toBe(true);
+  }
   if (kind === 'cow' || kind === 'fair') {
     expect(Math.abs(e.statue.spin)).toBeGreaterThan(.5);
     // Controlled fixture after the driving check: verify that exactly three

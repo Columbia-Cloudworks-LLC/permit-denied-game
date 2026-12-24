@@ -74,7 +74,6 @@ export interface Exhibit {
   ages: number[];
   revisions: number[];
   links: Link[];
-  heaps: Heap[];
   statue: Heap & { spin: number; contact: number };
   step(dozer: Dozer, dt: number, events: WorldEvent[], particles: ParticlePool): number;
   draw(emit: Emit, shadows?: Pick<ShadowLayer,'batch'>): void;
@@ -197,7 +196,7 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
   town.exhibit = {
     kind, job: kind === 'office' ? 'finale' : kind === 'grain' || kind === 'cow' ? 'big' : 'sweep', targets, discovered: false, signs: tenants.map(t => t[2]), time: 0, trussStrain: 0,
     ages: targets.map(() => -1), revisions: targets.map(() => -1), links,
-    heaps: [], statue: { ...c, vx: 0, vy: 0, vz: 0, z: 0, size: 2, spin: 0, contact: 0 },
+    statue: { ...c, vx: 0, vy: 0, vz: 0, z: 0, size: 2, spin: 0, contact: 0 },
     step(dozer, dt, events, particles) { return stepExhibit(town, this, dozer, dt, events, particles); },
     draw(emit, shadows) { drawExhibit(this, emit, town.network.grade, shadows); },
   };

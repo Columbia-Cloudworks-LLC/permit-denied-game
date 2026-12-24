@@ -1,4 +1,4 @@
-import type { Graphics } from 'pixi.js';
+import { Graphics } from 'pixi.js';
 import { expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
 import { VEHICLES } from '../vehicle/definitions';
@@ -120,6 +120,33 @@ it('retains a climbing vehicle across height changes and keeps pitched corners w
         expect(vehiclePaint(v, zoom, v).model).toBe(v);
         expect(vehiclePaint(v, 1.36).model).toBe(v);
     }
+});
+
+it('reuses a painted rigid body vertically only while the entire assembly clears the ground', () => {
+    const v = moving('car');
+    v.grade = { pitch: 0, roll: 0 };
+    v.elev = .5;
+    const initial = vehiclePaint(v, 1).model;
+    const g = new Graphics();
+    drawVehicleAssembly(g, initial, [undefined], true);
+    v.elev += .11;
+    const uphill = vehiclePaint(v, 1);
+    expect(uphill.model).toBe(initial);
+    const delta = worldToScreen(v.x, v.y, v.elev - initial.elev);
+    expect([uphill.offsetX, uphill.offsetY]).toEqual([delta.x, delta.y]);
+    v.elev = -.4;
+    const clipped = vehiclePaint(v, 1).model;
+    expect(clipped).not.toBe(initial);
+    drawVehicleAssembly(g, clipped, [undefined], true);
+    v.elev = .6;
+    expect(vehiclePaint(v, 1).model).not.toBe(clipped);
+    v.elev = .7;
+    const before = vehiclePaint(v, 1).model;
+    drawVehicleAssembly(g, before, [undefined], true);
+    v.elev += .02;
+    v.pitch = .08;
+    expect(vehiclePaint(v, 1).model).not.toBe(before);
+    g.destroy();
 });
 
 it('tracks paint, elevation and steering, switching to full detail for impacts, diagnostics and close zoom', () => {

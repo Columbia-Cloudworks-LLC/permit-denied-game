@@ -1,3 +1,4 @@
+import { cityArt } from './cityArt';
 import type { FaceGraphics } from './solidFace';
 import { beamFaces } from './beamFaces';
 import { storeys } from "./storeys";
@@ -425,8 +426,8 @@ export function interiorCmds(
     maxFloor: options.maxFloor ?? Infinity,
     // Specialized interiors can ride moving supports or supply their own
     // animated decorations. Keep those on the per-frame paint path.
-    trackPaint: !!options.trackPaint && !b.openDecks && !b.silos && !b.elevatedTank &&
-      !storeys(b) && !utilities?.has(b) && !farms?.farm(b) && !estate?.style(b) && !dockColor(b),
+    trackPaint: !b.openDecks && !b.elevatedTank && !storeys(b) && !utilities?.has(b) && !estate?.style(b) && !dockColor(b) &&
+      (b.silos ? !!farms?.farm(b) : !!options.trackPaint && !farms?.farm(b)),
     coverage: interiorFloorCoverage(b, options.reveal),
   };
   if (b.loft && pass.maxFloor > 0) farms?.loft(b, pass.cmds, pass.localFade, !!pass.reveal);
@@ -446,6 +447,7 @@ function pushFallingTile({ b, cmds, fade, maxFloor }: InteriorPass, tile: Buildi
   const mat = b.construction.floor, art = storeys(b);
   cmds.push({ floor:tile.floor, kind: "floor", depth: depthKey(x + cs / 2, y + cs / 2, z), run: g =>
     art ? art.fallingFloor(g,b,tile.gx,tile.gy,z,fade) :
+    cityArt ? cityArt.fallingSlab(g,x,y,z,cs,tile.fallT,mat,fade) :
     drawIsoBox(g, x, y, cs, cs, z, FLOOR_H, topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), fade) });
 }
 
@@ -471,7 +473,9 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
   const alpha = localFade(`stub:${cell.floor}:${cell.gx}:${cell.gy}`, x, y, w, d,
     cell.floor * FLOOR_Z, (cell.floor + 1) * FLOOR_Z);
   const mat = cell.material;
-  cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g => {
+  const stable = b.silos ? cityArt?.siloLiningPaint(b, cell) : undefined;
+  cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", stationaryId: stable?.stationaryId, interiorPaint: stable?.interiorPaint,
+    depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g => {
     drawIsoBox(g, x, y, w, d, cell.floor * FLOOR_Z, FLOOR_Z - cell.sag * .38,
       topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), mat === 'glass' ? alpha * .28 : alpha);
     const art = storeys(b);
@@ -528,7 +532,14 @@ function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage, trackPaint }: I
     interiorPaint: trackPaint ? slabPaint(b, span, coverage) : undefined,
     stationaryId: trackPaint ? `slab:${span.floor}:${span.gx0}:${span.gy0}:${span.gx1}:${span.gy1}:${span.finish}` : undefined,
     depth: interiorFloorPainterDepth(b, span) - (b.openDecks ? 100 : 0),
-    run: (g) => { drawInteriorFloorSpan(g, b, span, alpha, coverage.hasFloor); drawFloorDesigns(g, b, span, alpha); },
+    run: (g) => {
+      drawInteriorFloorSpan(g,b,span,alpha,coverage.hasFloor);
+      drawFloorDesigns(g,b,span,alpha);
+      if (!span.floor && cityArt && b.visualRevision>0) {
+        for(let y=span.gy0;y<=span.gy1;y++) for(let x=span.gx0;x<=span.gx1;x++)
+          cityArt.floorScars(g,b,x,y,alpha);
+      }
+    },
   });
 }
 

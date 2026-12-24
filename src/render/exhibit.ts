@@ -84,6 +84,16 @@ export function drawExhibit(e: Exhibit, emit: Emit, field?: Relief, shadows?: Pi
     const b = e.targets[i], age = e.ages[i];
     const x = b.x+b.w*b.cellSize/2, y = b.y+b.d*b.cellSize/2;
     const front = depthKey(b.x+b.w*b.cellSize,b.y+b.d*b.cellSize,b.elev+20);
+    if (kind==='grain' && age>=0 && age<1.1) {
+      // The reserve header shears loose from its two brackets.
+      const y=b.y+b.d*b.cellSize+age*.83, z=b.elev+6.9-5.5*age*age;
+      emit(x,y,10,front+1300,g=>{
+        const pen=new DetailPen(g,(u,v,o=0)=>({x:b.x+u,y:y+o,z:z+v+age*(u*.08-.59)}),1,b.w*b.cellSize);
+        pen.box(0,0,.07,b.w*b.cellSize,.21,1.45,navy);
+        pen.rect(.06,.14,b.w*b.cellSize-.12,1.28,red,.25);
+        pen.label(e.signs[i],.45,.89,cream,.28,1);
+      });
+    }
     if (age < 0 && !b.fullyDown) {
       const color = kind==='office' ? navy : kind==='mall' ? teal : red;
       emit(x,y,10,front+1300,g => sign(g,b,e.signs[i],color,kind==='fair',kind==='mall' && i===1),
@@ -121,37 +131,5 @@ export function drawExhibit(e: Exhibit, emit: Emit, field?: Relief, shadows?: Pi
       else drawRim(g,screen.x,screen.y,angle);
     }, standing && kind==='cow' ? 'exhibit:cow:figure' : undefined);
     if (kind==='fair') drawCabins(emit,p.x,p.y,depth,screen.x,screen.y,angle,standing);
-  }
-  // A few angular faces and loose kernels read as a granular slope even
-  // when the heaps overlap. Shape variation stays attached to each heap.
-  for (let i = 0; i < e.heaps.length; i++) {
-    const h = e.heaps[i];
-    const groundZ = ground(h.x,h.y), z = groundZ + h.z;
-    emit(h.x,h.y,2,depthKey(h.x,h.y,z),g => {
-      const {x,y} = worldToScreen(h.x,h.y,z);
-      const shadowY = h.z ? worldToScreen(h.x,h.y,groundZ).y : y;
-      const r = h.size * 32, peak = x + (i % 5 - 2) * 2;
-      const top = y - r * (.45 + (i % 4) * .08);
-      const left = x - r, right = x + r, base = y + r * .35;
-      g.ellipse(x + 2, shadowY + 2, r, r * .36).fill({color:0x684019,alpha:.35});
-      g.moveTo(left,y).lineTo(peak,top).lineTo(right,y + 2)
-        .lineTo(x + r*.56,base - 2).lineTo(x + r*.12,base + 2)
-        .lineTo(x - r*.51,base - 1).closePath().fill(0xc78a32);
-      g.moveTo(left,y).lineTo(peak,top).lineTo(x + r*.12,base + 2)
-        .lineTo(x - r*.51,base - 1).closePath().fill(0xe7b24a);
-      g.moveTo(left,y).lineTo(peak,top).lineTo(x - r*.31,base - 1)
-        .lineTo(x - r*.65,base - 4).closePath().fill(0xf7cf70);
-      for (let j=0; j<12; j++) {
-        const u = ((j*7 + i*3) % 13 - 6) / 6;
-        const v = ((j*13 + i*5) % 17) / 17;
-        g.rect(x + r*u, y + (1-Math.abs(u))*(v-.56)*r*.8, 2.3, 1.5);
-      }
-      g.fill({color:0x80501b,alpha:.58});
-      for (let j=0; j<8; j++) {
-        const u = ((j*5 + i*2) % 9 - 4) / 4;
-        g.rect(x + r*u*1.12, y + r*(.45-u*u*.26) + j%3, 2.5, 1.6);
-      }
-      g.fill(0xeec569);
-    });
   }
 }

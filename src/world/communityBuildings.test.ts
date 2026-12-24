@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 import { communityBuildings, mosques, synagogues } from './communityBuildings';
 import { DESTINATIONS } from './destinations';
+import { applyProfile } from './placeProfiles';
+import { regionalPlacement } from './regionalCatalog';
+import { regionById } from './regions';
 
 const towns = DESTINATIONS.filter(site => !site.planId && site.index !== 7);
 
@@ -33,4 +36,15 @@ it('requires independent city evidence even across namesakes and regional neighb
   expect(families('Aurora', 'US-IL')).toEqual(['mosque']);
   expect(families('Savannah', 'US-GA')).toEqual(['synagogue']);
   expect(families('Marion', 'US-IL')).toEqual([]);
+});
+
+it('reserves room for both kinds of potato storage in generated Idaho towns', () => {
+  const sites = towns.filter(site => site.regionId === 'US-ID');
+  expect(sites.length).toBeGreaterThan(0);
+  for (const site of sites) {
+    const placement = applyProfile(regionalPlacement(regionById(site.regionId)!, site.index), site);
+    const ids = placement.growth!.community.map(def => def.id);
+    expect(ids).toContain('grain-elevator');
+    expect(ids).toContain('orchard-packing-shed');
+  }
 });

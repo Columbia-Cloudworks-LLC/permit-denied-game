@@ -106,12 +106,13 @@ Fine fittings (vents, hatches, split condensers, skylight curbs) draw only at st
 
 ## Debris layers
 
-Four different leftovers, on purpose:
+The town keeps five layers of destruction.
 
 | Layer | Owner | Role |
 | --- | --- | --- |
 | `Rubble[]` | Town | Pushable rigid bodies. Soft-capped. |
 | `PileField` | Town | Compacted loose mass and the real heap height. |
+| `LooseField` | Town | Pushable crops, feed, powders, pellets and aggregate, allocated on first use. |
 | `GroundMark[]` | Town | Temporary chips, scrapes, dust. Cosmetic. |
 | `CollapsedSite` | Town | Permanent foundation scar for one demolished building. |
 
@@ -133,9 +134,31 @@ Body contacts exchange an equal and opposite impulse with friction; the normal p
 
 When the blade cuts a pile, about half the lifted mass is pushed ahead as a berm and the rest becomes live debris moving with the blade. Once the berm stands above `SPILL_HEIGHT`, a growing share rolls off the blade ends into windrows and the berm adds to the push load.
 
+## Loose materials and silo inventories
+
+[`LooseField`](../src/sim/loose.ts) holds ground height and track compression at half-metre intervals. Each straight-sided silo gets an independent [inventory](../src/sim/stores.ts) on first damage, determined by map seed, bin coordinates, season and region. The Clay City objective keeps its corn reserve. A break in the headhouse can open the apron side even if the bin is still standing.
+
+A chute failure, cracked sheet or missing support can open a seam. The available volume at an opening is the remaining stock minus the capacity below its lip. All outlets debit the same balance at departure. In-flight material arrives even after a second rupture or collapse. The interior uses a horizontal fill line so the stop height is predictable. [Real side discharges](https://agri-systems.com/lets-talk-side-discharges/) leave a sloping surface inside.
+
+A newly failed support can split a loaded shell. The seeded chance is proportional to remaining fill above a 38% threshold. Compact three-cell bins also split when their support ring fails with over 26% of capacity left. A split drains the balance into the centre and eight outward flows. Twelve corrugated sections drop onto the evolving surface. Compact bins group them into six pairs. The loose ground wakes sleeping sheets, accelerates them downhill and cushions landings. An ordinary tip drains the heel in the direction of fall. The dust flash is reserved for ordinary dry-grain collapses.
+
+[Bulk sites](../src/world/bulkSites.ts) register nine building packages in the regional loader. The generator requests a site through the normal community parcel fitter. Fixed plans and estates retain their own layouts. In generated Saskatchewan towns south of 54° N, Prairie Pool puts wheat, green peas, barley, red lentils, canola and yellow peas in six numbered bins. Each definition may pin a material with `contents`. An unassigned farm bin uses the region, season and map seed. A feed store, rice mill, sugar mill, brewery or brewpub can also spill through its first failed exterior wall.
+
+A pure sample stores one material and its height. Where loads overlap, `mix` records the individual heights, each worth its height times 0.25 m² in volume. Blade, track and rear contacts move a proportional slice and combine the resistance of the constituents by volume. Gravity tests each constituent's slope, roll and moisture separately. Peas spread beyond the edge of damp forage. Small contributions stay in the mixture even when they disappear from the surface drawing. A separate credit follows the objective's share of corn through the mixture.
+
+Outside the bin, terrain elevation and the material's resting slope govern flow. Steep faces relax at 30 Hz. Standing walls interrupt transfers, and a later breach wakes nearby samples. The lowered blade carries material forward and spills it around the corners. Only moving reserve stock with that blade satisfies the push objective. Both tracks press material sideways. In reverse, the guard and idlers push a ridge backward and divert excess around the shoulders. The six track samples also determine ride height, pitch and roll. Decks and falls bypass the bed. Gravel and sand contribute a shallow layer on the first blade pass over each sample.
+
+[`looseDraw.ts`](../src/render/looseDraw.ts) paints the stream separately from the bank. Four-metre patches share edge heights. Changes to a border sample invalidate both sides. The [bulk table](../src/sim/stores.ts) sets the colours, slope and resistance of each material. The bed blends nearby colours and draws individual fragments from the local proportions. A moving crest at the blade and lips at the tracks use the same composition. A pool of up to 96 rolling samples uses gravity, restitution and track contact. Fines drift with the prevailing wind and can coat nearby wreckage. The 42 dust puffs and the rollers are visual samples whose volume already belongs to the field. [Mixture tests](../src/sim/bulk.test.ts) exercise all material profiles, including tall mixed banks, wet clumps, blade slices, separate reserves and one-time releases. [Tests](../src/sim/loose.test.ts) cover volume in flight, successive holes, simultaneous flows, reverse contact, burst panels, packing sheds and sleeping banks.
+
+### Harvest calendar
+
+The [USDA quarterly grain stocks series](https://esmis.nal.usda.gov/sites/default/release-files/xg94hp534/1v53mw90b/r494xm22x/grst0925.pdf#page=4) informs the earlier wheat refill and the fall corn and soybean refill. Some bins change crops at harvest. [December](https://www.nass.usda.gov/Statistics_by_State/Idaho/Publications/Census_Press_Releases/2024/PTSTK12.pdf#page=1) and [June](https://www.nass.usda.gov/Statistics_by_State/Oregon/Publications/Field_Crop_Report/potatoes/2024/PTSTK06.pdf#page=1) potato stocks inform the Idaho drawdown. The fill curves and failure odds are gameplay settings. They do not estimate any particular farm.
+
+[Idaho Potato Commission storage guidance](https://idahopotato.com/uploads/media/23-0823%20FS%20Toolkit%20Update-f_r4.pdf#page=21) describes ventilated buildings. Generated Idaho towns reserve space for a packing shed and an elevator. Putting russets in the first cylindrical bin is a fictional regional detail. A shed releases its load through the first ground-floor wall failure.
+
 ## Debris appearance
 
-`drawDebris` in `src/render/effectsDraw.ts` draws a body as the material it broke from: bonded brick courses on a mortar bed, concrete with a paler broken face and rebar, steel beams bent at a kink and ribbed sheets (some rusted), timber planks with pale splintered ends, flat glass shards. Shape and tone come from the body's seed, so a piece keeps its look while it moves. Pile hint cells and tower mounds take the mass-weighted colour of the materials in the cell (`pileTint`), and dust takes the colour of what broke. All of it is render-only.
+[`drawDebris`](../src/render/debrisDraw.ts) uses each body's seed to keep the same fractures, paint and wear as it moves. Masonry carries mortar and rebar. Timber exposes pale split ends. Steel sheets fold and glass shows a bright edge. [Falling panels](../src/render/fractureDraw.ts) keep their openings and trim through the fall. The pile surface and tower mounds take the mass-weighted colour of the materials in each cell (`pileTint`). Dust takes the colour of what broke.
 
 ## Climate
 
@@ -259,6 +282,58 @@ Civilian traffic must stay on road or driveway. The V-key test car follows lane 
 Regional content reaches town generation only through `RegionalPlacement` (`src/world/regionalPlacement.ts`, startup): boosts, signatures, an optional landmark override, the county's brand list, and a `finish` callback that runs once on the finished layout. The data and the code behind them (`regionalCatalog.ts`, `regionalBrands.ts`, `landmarkPack.ts` and the packages in `src/world/landmarkData/`) sit in a lazy chunk shared by the overworld and the Home Yard. `landmarkPack.ts` registers its archetypes with `registerArchetypes`, so `archetypeById` finds them while `ARCHETYPES` stays the eager roster. County towns are only built after the overworld has loaded. Nothing in the startup graph may import those modules.
 
 Brand stamping is post-creation visual state: it replaces `building.facadeDetails`, sets `fasciaColor` and bumps `visualRevision`; rendering stays read-only. Weather stakes (`src/game/weatherRisk.ts`) enter the fixed step as a grip input to `stepDozer` and as scaling of that step's heat and track gain, so they are recorded-replay safe.
+
+## IGNITION
+
+### Blast and fire rendering
+
+`src/render/ignition.ts` builds projected sources from the live hazard state. `fireMesh.ts` draws the rising flames and rolling smoke in one WebGL instance pass. Each fuel pool has a stable layout of smaller flames with separate heights, phases and start delays. Carried fire uses the moving body's ID to keep its appearance steady as the position changes. The shape follows simulation time, so a pause freezes it and slow motion slows it. There is a Graphics fallback for other renderers. The visible source limit is 112 in full detail and 36 in reduced detail. Separate budgets cap the moving chips and embers. Ground stains sit under solids, and in close gameplay the existing dozer painter can sit between the fire and sparks.
+
+`src/render/blast.ts` builds the explosion separately from a standing fire. It projects debris trails, lifting pockets of gas and low sheets of dust from the source age and vent direction. Grain dust burns out faster than liquid fuel. Engine failures vent upwards and omit the ground sheet. Gameplay and the closing sequences use the same trajectories, including the non-WebGL fallback. The four newest blasts can use up to 32 patches each. Older and reduced-detail blasts use at most nine. `src/render/blast.test.ts` checks these limits and the differences in shape and timing.
+
+`src/render/structureFire.ts` projects heat onto the actual openings of a burning wall. Flames clear the sill and then turn up. Eaves shed rolls of smoke with independent ages. The barn shares its window layout, roof pitch, and cupola positions with `src/render/farms/barn.ts`. The upper vents take heat from the nearest burning bays. The edge flames move with the roof hinges and the exposed galleries burn down to the floor as panels fall. Both renderers use the same source positions.
+
+### Heat and materials
+
+`src/sim/fuse.ts` owns the burn state. The regular hazard step handles pressure, direct damage and timber spread. `src/sim/ignition.ts` also samples hot contacts, drifts liquid fuel downhill, follows moving wreckage, and records scorch marks. Dry suspended crop dust can flash once near a pool. Whole grain at rest retains its volume. Damp forage gives off steam and hot resin stiffens. Timber can carry a fire to a new contact. Metal and concrete need prolonged contact before they start to buckle or spall. Dousing removes affected heat and produces steam. The renderer reads these effects without paying damage or advancing the random stream.
+
+An intact hayloft above adjacent burning walls increases spread and damage in dry weather. A lost bearing stops that contribution. The regular structural solver releases the roof and loft sections. The original fire lifetime limits new heat. Each failed wall can leave a short record of its last emission for up to 3.2 seconds. The heat sampler checks for nearby released hay and joists during the first 1.45 seconds, then follows their debris IDs. Dousing clears the records in range. The outro takes an independent copy of the same data.
+
+### Closing sequences
+
+`Encore` schedules the action, sound and camera. `EncoreWorld` simulates the local cast on a private copy. Loose banks copy their active cells, rollers and streams. Multiple active holes in one silo rebind to one cloned stock. Gameplay and encore use the same rupture and panel spawning code. Reduced motion skips the destructive copy. `survivalDraw.ts` handles the individual gags and lead-ins, and the shared fire renderer handles the thermal effects.
+
+### Local capture
+
+Run `node scripts/capture-ignition.mjs` to save selected frames of the Swift Current farm in `artifacts/ignition/keyframes`. Use `node scripts/capture-ignition.mjs --film` for a 30 fps film with game audio in `artifacts/ignition/sunset`. This mode needs FFmpeg. The harness arranges the six-bin elevator, barn, farmhouse and crops in a temporary sandbox town, triggers fuel and wood fires, and drives via the normal controls. The game determines when the bins rupture and where the grain goes. It uses 60 Hz simulation with three half-speed passages. The capture fails if the initial fire is missing or the six bins have not fallen by the last frame. No saved town or map layout changes.
+
+Run `node scripts/capture-ignition.mjs --barn` for matched stages of the barn fire in `artifacts/ignition/barn-keys`. Add `--film` for the real-time take with audio in `artifacts/ignition/hayloft/hayloft.mp4`. One 15-second ground fire begins at the front corner after 36 ticks. The capture checks for spread, roof loss, complete collapse, and WebGL errors.
+
+### DELUGE
+
+A water tower spills its load where the tilted shell lands. The footprint at impact can immediately quench a fire. Beyond the lip, water must travel to the fire. Uncovered pools, tubs and broken hydrants use the same system. A hydrant loses pressure over nine seconds. A winter pool cover keeps its contents sealed.
+
+`src/sim/deluge.ts` runs at 30 Hz inside the fixed world step. Each active sample stores depth, horizontal velocity, foam and a drying trace. An outlet integrates its discharge curve over each tick. Transport moves depth and momentum together, tests both faces on a diagonal and leaves blocked water on its original side. The local bed includes relief, debris piles and loose goods. Standing ground-floor walls block the flow, with openings for doors and loading bays. Mobile vehicles leave space underneath. Tracks displace water in either direction, and a lowered blade pushes a wider front. Light fragments drift with that current.
+
+A ground fire goes out when a sample over 0.032 units deep reaches its seat or an exposed wall face. A passing wash can also cut a burning fuel trail. Airborne smoke keeps rising after the last flames die. Scorched pallets and soot on loading doors persist. The gameplay solver has a limit of 16 simultaneous outlets and 4,800 active or drying samples. Once dry it releases the field. The outro takes a private copy of the water, outlets and simulation clock.
+
+`src/render/deluge.ts` and `src/render/waterSurface.ts` render a shallow sheet under vehicles, a separate spray layer, and depth-sorted droplets. Foam follows incoming water and moving tracks. Fire and police lights reflect in the wet surface. The Graphics fallback uses the same samples and source timing.
+
+Run `node scripts/capture-ignition.mjs --deluge` for the Swift Current freight yard. The capture stages the buildings, stock, ground fires and driver inputs. It checks the remaining supports, the advancing front, fire counts and WebGL errors. Add `--film` for a 30 fps recording with game audio in `artifacts/ignition/Deluge/Deluge.mp4`. The camera plays the impact at half speed by showing each 60 Hz tick.
+
+### CASCADE
+
+A county, a sandbox run and an outro use the same interactions. The fixed-step world loads with the county response module. No map flag enables the effects. A level needs a functional source and something within reach of the event. A static water texture does not discharge a reservoir.
+
+**Washout and saturation.** After each 30 Hz flux update, `LooseField.wash` samples the actual water depth and horizontal velocity over each bank. It lifts a bounded fraction of each constituent separately. Up to 2,048 parcels can be in flight. A full queue leaves the rest on the bed. Each parcel stores height on the original half-metre grain grid, so the total spilled volume is 0.25 times the sum of cell heights and parcel heights. Include undischarged stock and unfinished jets separately when auditing a whole silo. A flood transfers contract provenance without advancing the blade objective.
+
+Light chips and husks ride the current, tubers roll and fine meal clumps. Stone and fused stock resist scour. The moving water loses momentum to the load, follows the changing bed and deposits stock at obstacles or as the flow subsides. Wet surfaces darken, take deeper tracks, suppress dust and resist the dozer in either direction. Exposed banks dry gradually. The water grid retains a damp barrier for 10 seconds after the last substantial flow.
+
+**Propagation and firebrands.** `src/sim/spread.ts` samples contact four times a second, independently of visual quality. A hot remnant needs one second of contact with wood. Two connected burning sections can heat exposed timber across a clear gap up to 1.5 m for three seconds. A burning section at least three seconds old with two burning neighbours can cast an ember up to 6 m within 25 degrees of the prevailing wind onto an exposed fuel source. The landing is rechecked. Breaking contact resets heating. Direct fuel pools, explosions and connected timber retain their own ignition rules.
+
+A grass fire advances through adjacent dry metre samples, leaving a spent strip. A field's rotated mask, growth stage and existing blade cuts determine fuel. Bare ground, pavement and water interrupt this path. Harvested fields and autumn litter can burn, and summer heat and dust speed ignition. Rain doubles exposure times and stops new grass fires. Snow cover, flurries and downpours stop new firebrands and ground fronts. Each transfer inherits a deadline, so a chain cannot renew itself forever. The lowered blade cuts firebreaks on a forward pass. Firebrands can land on exposed bales, wood stores or dry vegetation.
+
+**Reproduction.** Run `node scripts/capture-cascade.mjs` for keyframes or add `--film` for the silent 24 fps capture, including slow motion at impact. The staged Swift Current farm breaches three bins, lights one barn wall and drives the dozer through the supports. It checks the spreading wall fire, bale ignition, flood arrival, quenching, inventory by crop, final deposition and WebGL state. Output goes to `artifacts/cascade/`.
 
 ## Wreckage lifecycle and performance
 

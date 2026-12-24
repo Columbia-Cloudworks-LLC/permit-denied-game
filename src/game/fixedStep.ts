@@ -18,13 +18,18 @@ export function advanceSimulation(
   let steps = 0;
   let spent = false;
   const start = budgetMs < Infinity ? now() : 0;
-  while (playing() && acc >= dt && steps < limit && !spent) {
+  // Display timestamps straddle the fixed boundary (16.6 / 16.7 ms).
+  // Accept an early boundary by at most 1 ms and carry the signed debt.
+  // Never round the incoming delta or the accumulator. This avoids a
+  // duplicate pose followed by a double tick, without speeding up time.
+  const due = dt - Math.min(.001, dt * .06);
+  while (playing() && acc >= due && steps < limit && !spent) {
     step();
     acc -= dt;
     steps++;
     spent = budgetMs < Infinity && now() - start >= budgetMs;
   }
-  const capped = steps === limit || (spent && acc >= dt);
+  const capped = (steps === limit && acc >= 0) || (spent && acc >= dt);
   const dropped = playing() && capped ? acc : 0;
   return { acc: !playing() || capped ? 0 : acc, dropped };
 }

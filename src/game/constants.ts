@@ -146,8 +146,7 @@ export type FireballKind = keyof typeof FIREBALL.kinds;
 /** A blown transformer darkens streetlights and buildings this far out: two blocks for a street unit, one for a service pad. */
 export const BLACKOUT = { radius: 26, padRadius: 13 } as const;
 
-/** A water tower coming down floods this far round where the tank lands, putting out what burns there. */
-export const DOUSE_RADIUS = 7;
+
 
 /** Fire is local and short: a blaze lasts 8 to 15 seconds from ignition, spread included. */
 export const FIRE = {

@@ -1,4 +1,5 @@
 import type { ParticlePool } from "../fx/particles";
+import { spill } from './deluge';
 import { DEBRIS } from "../game/constants";
 import type { DebrisSkin, Material, Prop } from "../structure/types";
 import type { AssetDef } from "../world/catalog";
@@ -82,7 +83,7 @@ export function breakYardAsset(town: Town, prop: Prop, def: AssetDef, nx: number
       if (uncovered) {
         footprint(radius, big ? 5 : 3.2);
         town.yardBreaks!.at(-1)!.heading += .34 * handed;
-        particles.cloud(x, y, h, big ? 10 : 4, 2.7, 0xbdeff7);
+        spill(town,'pool',x,y,radius,nx,ny,big ? .86 : tub ? .54 : .29);
       }
       for (const sign of [-1, 1]) {
         toss(big ? (uncovered ? .41 : .46) : .5, radius, h * .62, h * .45, tub ? 0xb4764c : big ? 0x76aac4 : 0xffb931,

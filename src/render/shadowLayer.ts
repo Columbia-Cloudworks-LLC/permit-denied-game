@@ -1,8 +1,10 @@
+import { shellRevision } from '../structure/silos';
 import { OverviewBatches } from './overviewBatches';
-import { OverviewMesh } from './overviewMesh';
+import { cityArt } from './cityArt';
+import type { OverviewMesh } from './overviewMesh';
 import { AlphaFilter, Bounds, Container, type Graphics, type Renderer, type WebGLRenderer } from "pixi.js";
 import type { DebugView } from "../debug/view";
-import { ISO_H, ISO_W } from "../game/constants";
+import { ISO_H, ISO_W, ISO_Z } from "../game/constants";
 import type { Building, Prop } from "../structure/types";
 import type { Dozer } from "../vehicle/dozer";
 import type { VehicleState } from "../vehicle/types";
@@ -32,6 +34,7 @@ export class ShadowLayer {
   private readonly silhouettes: CachedDraw[] = [];
   private readonly contacts: CachedDraw[] = [];
   private bases = new WeakMap<Building, number>();
+  private binColumns = new WeakMap<Building, { version: CachedDraw['version']; runs: ReturnType<typeof shadowColumns> }>();
   private readonly filter?: AlphaFilter;
 
   constructor() {
@@ -62,12 +65,13 @@ export class ShadowLayer {
   // Preserve the existing union filter, its world-space sampling bounds
   // and the separate full-resolution contacts. Only replace the casters.
   private drawMeshes(renderer: WebGLRenderer) {
+    if (!cityArt) return false;
     if (!this.meshes) {
       this.direct.clear();
       this.ao.clear();
       this.directGroups.clear();
       this.contactGroups.clear();
-      this.meshes = { direct: new OverviewMesh(true), contact: new OverviewMesh(true), bounds: new Bounds() };
+      this.meshes = { direct: new cityArt.OverviewMesh(true), contact: new cityArt.OverviewMesh(true), bounds: new Bounds() };
       this.direct.root.addChild(this.meshes.direct.mesh);
       this.ao.root.addChild(this.meshes.contact.mesh);
     }
@@ -99,14 +103,13 @@ export class ShadowLayer {
       this.filter.resolution = zoom < .95 ? .375 : .5;
     }
     else this.direct.root.alpha = daylight().opacity;
-    if (batch && device && "gl" in device && device.context.webGLVersion === 2 &&
+    if (device && "gl" in device && device.context.webGLVersion === 2 &&
         !this.fallback && this.drawMeshes(device)) {
       this.silhouettes.length = this.contacts.length = 0;
       return;
     }
     this.releaseMeshes();
     if (!batch) {
-      this.fallback = false;
       this.directGroups.clear();
       this.contactGroups.clear();
     }
@@ -120,18 +123,22 @@ export class ShadowLayer {
   visible(cam: Camera, x: number, y: number, w: number, d: number, height: number): boolean {
     // Include the widened sides and the extended tip even at high zoom.
     const field = this.field;
-    const base = field ? heightAt(field, x + w / 2, y + d / 2) : 0;
     const range = w + d + 1.5 * height;
-    const low = field ? Math.max(field.low, base - range) : 0;
-    const high = field ? Math.min(field.high, base + range) : 0;
     if (field) height *= 2.5;
     const spread = penumbra(height);
-    const b = worldBoundsToScreen(x - spread, y - spread, w + spread * 2, d + spread * 2, low, high);
+    const b = worldBoundsToScreen(x-spread,y-spread,w+spread*2,d+spread*2,field?.low ?? 0,field?.high ?? 0);
     height += spread;
     const { dx, dy } = daylight();
     const sx = (dx - dy) * height * ISO_W, sy = (dx + dy) * height * ISO_H;
     b.minX += Math.min(0, sx); b.maxX += Math.max(0, sx);
     b.minY += Math.min(0, sy); b.maxY += Math.max(0, sy);
+    // Cull against the entire relief first. Distant lots, moving props and
+    // forests can miss all receivers without sampling the height field.
+    const inView = screenAabbVisible(b, cam.viewW, cam.viewH, cam.camX, cam.camY, cam.zoom);
+    if (!inView || !field || field.high - field.low <= range) return inView;
+    const base = heightAt(field, x + w / 2, y + d / 2);
+    b.minY += (field.high - Math.min(field.high, base + range))*ISO_Z;
+    b.maxY -= (Math.max(field.low, base - range) - field.low)*ISO_Z;
     return screenAabbVisible(b, cam.viewW, cam.viewH, cam.camX, cam.camY, cam.zoom);
   }
 
@@ -160,11 +167,22 @@ export class ShadowLayer {
     const moving = animating || b.coreCollapse?.phase === "falling";
     const version = moving ? undefined : [b.visualRevision, +view.walls, +view.roofs, +view.gear, +detail, view.maxFloor].join(":");
     let runs: ReturnType<typeof shadowColumns> | undefined;
-    const columns = () => runs ??= view.walls ? mergeColumns(shadowColumns(b, view.maxFloor)) : [];
+    // Bin poses move independently of wall columns. Recast their full
+    // silhouettes each pose, retaining only the unaffected foundation.
+    const baseVersion = b.silos && !moving ? shellRevision(b) + ':' + view.maxFloor : version;
+    const columns = () => {
+      if (runs) return runs;
+      if (!view.walls) return [];
+      const saved = b.silos && !moving && this.binColumns.get(b);
+      if (saved && saved.version === baseVersion) return runs = saved.runs;
+      runs = mergeColumns(shadowColumns(b, view.maxFloor));
+      if (b.silos && !moving) this.binColumns.set(b, {version:baseVersion, runs});
+      return runs;
+    };
     // An empty Graphics contributes the origin to Pixi's filter bounds.
     // Keep collapsed casters separate so grouping cannot shift shadow sampling.
     this.silhouettes.push({ key, version, retain: !moving && !b.fullyDown, run: g => drawStructureShade(g, b, view, detail, columns()) });
-    if (view.walls) this.contacts.push({ key, version, retain: !moving, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
+    if (view.walls) this.contacts.push({ key, version:baseVersion, retain: !moving, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
   }
 
   prop(p: Prop, season: SeasonId, version: string | number): void {
@@ -202,8 +220,11 @@ export class ShadowLayer {
   vehicle(v: VehicleState, version: string, offsetX = 0, offsetY = 0): void {
     const retain = this.groupParked && !!v.residential && v.status === "operational";
     const key = "v" + v.id;
-    this.silhouettes.push({ key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, false) });
-    this.contacts.push({ key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, true) });
+    // Both shadow passes use the same exact physics pose. Keep the scratch
+    // array local to this submission so it cannot outlive a simulation step.
+    let poses: Parameters<typeof vehicleShade>[3];
+    this.silhouettes.push({ vehicle: v, key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, false, poses = []) });
+    this.contacts.push({ vehicle: v, key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, true, poses) });
   }
 
   player(d: Dozer): void {

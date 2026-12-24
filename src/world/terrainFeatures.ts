@@ -233,6 +233,16 @@ function pointInField(feature: FieldFeature, x: number, y: number): boolean {
   return Math.abs(along) <= feature.w * 0.5 && Math.abs(across) <= feature.d * 0.5;
 }
 
+/** Sample the same rotated, masked crop grid used by the blade. */
+export function fieldSample(f: FieldFeature, x: number, y: number) {
+  if (!pointInField(f, x, y)) return -1;
+  const { fx, fy, cx, cy } = fieldFrame(f);
+  const ix = Math.floor(((x - cx) * fx + (y - cy) * fy + f.w * 0.5) / f.cell);
+  const iy = Math.floor((-(x - cx) * fy + (y - cy) * fx + f.d * 0.5) / f.cell);
+  const k = iy * f.cols + ix;
+  return ix >= 0 && iy >= 0 && ix < f.cols && iy < f.rows && (!f.mask || f.mask[k]) ? k : -1;
+}
+
 export function churnFieldAt(feature: FieldFeature, x: number, y: number, radius: number, mark = 1): number {
   const box = fieldWorldBox(feature);
   if (!pointInField(feature, x, y) && !pointInAabb(x, y, box.x - radius, box.y - radius, box.w + radius * 2, box.d + radius * 2)) {

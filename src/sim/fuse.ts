@@ -1,3 +1,4 @@
+import { burstAt, ignition, type BurnState } from './ignition';
 import { FIRE, FIREBALL, type FireballKind } from '../game/constants';
 import { Rng } from '../game/rng';
 import type { Building, Cell } from '../structure/types';
@@ -20,6 +21,7 @@ export interface Fuse {
 
 /** One burning cell. `t` is what is left of the blaze that lit it; fire it spreads inherits that. */
 export interface CellFire {
+  age?: number;
   building: Building;
   cell: Cell;
   t: number;
@@ -28,6 +30,9 @@ export interface CellFire {
 
 /** Burning fuel on the ground. */
 export interface PoolFire {
+  age?: number;
+  kind?: FireballKind;
+  path?: { x: number; y: number }[];
   x: number;
   y: number;
   r: number;
@@ -40,6 +45,7 @@ export interface PoolFire {
  * recorded run replays the same chain reaction.
  */
 export interface HazardState {
+  burn: BurnState;
   rng: Rng;
   fuses: Fuse[];
   fires: CellFire[];
@@ -57,13 +63,30 @@ export interface HazardState {
 }
 
 export function hazardsOf(town: Town): HazardState {
-  return town.hazards ??= {
-    rng: new Rng((town.seed ^ 0xf1ae5) >>> 0), fuses: [], fires: [], pools: [], tanks: new Set(), flash: 0, flashTint: 'fire', blackouts: [], cursor: 0,
-  };
+  return (town.hazards ??= {
+    burn: ignition(),
+    rng: new Rng((town.seed ^ 0xf1ae5) >>> 0),
+    fuses: [],
+    fires: [],
+    pools: [],
+    tanks: new Set(),
+    flash: 0,
+    flashTint: 'fire',
+    blackouts: [],
+    cursor: 0,
+  });
 }
 
 /** Light a fuse. A chained one (cooked off by another fireball) burns down much sooner. */
-export function armFuse(town: Town, x: number, y: number, kind: FireballKind, dirX: number, dirY: number, chained: boolean): Fuse {
+export function armFuse(
+  town: Town,
+  x: number,
+  y: number,
+  kind: FireballKind,
+  dirX: number,
+  dirY: number,
+  chained: boolean,
+): Fuse {
   const hazards = hazardsOf(town);
   const t = chained ? FIREBALL.chainFuse + hazards.rng.range(0, FIREBALL.chainJitter) : FIREBALL.fuse;
   const fuse: Fuse = { x, y, t, kind, dirX, dirY, sparkT: 0 };
@@ -72,7 +95,13 @@ export function armFuse(town: Town, x: number, y: number, kind: FireballKind, di
 }
 
 /** Burning fuel left on the ground at a point: a spilled torch, an ember fall. It lights timber it reaches and burns out like any short blaze. */
-export function lightGroundFire(town: Town, x: number, y: number, radius: number, seconds: number = FIRE.minSeconds): void {
+export function lightGroundFire(
+  town: Town,
+  x: number,
+  y: number,
+  radius: number,
+  seconds: number = FIRE.minSeconds,
+): void {
   hazardsOf(town).pools.push({ x, y, r: radius, t: seconds, igniteT: 0 });
 }
 
@@ -82,17 +111,19 @@ export function lightGroundFire(town: Town, x: number, y: number, radius: number
  */
 export function blackout(town: Town, x: number, y: number, radius: number): number {
   const hazards = hazardsOf(town);
+  burstAt(hazards, 'arc', x, y, 1, 1.45);
   hazards.blackouts.push({ x, y, r: radius });
   hazards.flash = 0.9;
   hazards.flashTint = 'arc';
   let dark = 0;
   for (const prop of town.props) {
-    if (prop.dark || prop.assetId !== 'light' || Math.hypot(prop.x + prop.w / 2 - x, prop.y + prop.d / 2 - y) > radius) continue;
+    if (prop.dark || prop.assetId !== 'light' || Math.hypot(prop.x + prop.w / 2 - x, prop.y + prop.d / 2 - y) > radius)
+      continue;
     prop.dark = true;
     dark++;
   }
   for (const b of town.buildings) {
-    if (b.powerOut || Math.hypot(b.x + b.w * b.cellSize / 2 - x, b.y + b.d * b.cellSize / 2 - y) > radius) continue;
+    if (b.powerOut || Math.hypot(b.x + (b.w * b.cellSize) / 2 - x, b.y + (b.d * b.cellSize) / 2 - y) > radius) continue;
     b.powerOut = true;
     b.visualRevision++;
     dark++;

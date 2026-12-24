@@ -1,6 +1,8 @@
 import { Graphics } from 'pixi.js';
 import { expect, it, vi } from 'vitest';
 import { distToSegment } from '../game/math';
+import { LooseField, rupture } from '../sim/loose';
+import { submitLoose } from './looseDraw';
 import { AXLE } from './fairWheel';
 import { FLOOR_Z } from '../game/constants';
 import { biomeById } from '../world/biomes';
@@ -101,25 +103,6 @@ it.each([
   check(ground + p.z, false);
   p.z = 0;
   check(ground, false);
-}, 30000);
-
-it('projects settled and airborne grain at their own locations with shadows on the mesh', () => {
-  const { town, e } = visit('gn-4235980', 'big');
-  e.ages[0] = 1;
-  e.heaps.push({ ...e.statue, size: 1 }, { ...e.statue, x: town.spawnX, y: town.spawnY, size: 1, z: 2 });
-  const commands = render(e);
-  expect(commands).toHaveLength(2);
-  for (const [i, h] of e.heaps.entries()) {
-    const g = new Graphics(), edge = vi.spyOn(g, 'moveTo'), shadow = vi.spyOn(g, 'ellipse');
-    const ground = heightAt(town.network.grade!, h.x, h.y);
-    const at = worldToScreen(h.x, h.y, ground + h.z), q = worldToScreen(h.x, h.y, ground);
-    commands[i].paint(g);
-    expect(edge).toHaveBeenCalledWith(at.x - 32, at.y);
-    expect(shadow).toHaveBeenCalledWith(q.x + 2, q.y + 2, 32, 32 * .36);
-    expect(commands[i].depth).toBeCloseTo(depthKey(h.x, h.y, ground + h.z), 7);
-    g.destroy();
-  }
-  expect(e.heaps.map(h => h.z)).toEqual([0, 2]);
 }, 30000);
 
 // Read actual projected face corners, including the far end of each sloping panel.
@@ -225,3 +208,30 @@ it('gives Clearance two distinct bridge doors and removes the crossing with the 
     l.fall = 0;
   }
 }, 30000);
+
+it('paints the Clay City spill as a moving stream and cached terrain with no oval heap stamps', () => {
+  const { town, e } = visit('gn-4235980', 'big');
+  const b = e.targets[0];
+  town.loose = new LooseField();
+  rupture(town, b, b.silos![0], 0, 1, true);
+  const field = town.loose;
+  const stream = field.sources[0];
+  stream.age = 1;
+  expect(field.add(town, town.spawnX, town.spawnY, .6, 'grain')).toBe(true);
+  const paints: { bank: boolean; y: number }[] = [];
+  for (const far of [false, true]) {
+    submitLoose(field, town.network.grade, far, () => true, cmd => {
+      const g = new Graphics();
+      const ellipse = vi.spyOn(g, 'ellipse');
+      cmd.run(g);
+      expect(ellipse).not.toHaveBeenCalled();
+      expect(g.context.bounds.width).toBeGreaterThan(0);
+      paints.push({ bank: cmd.key !== undefined, y: g.context.bounds.minY });
+      g.destroy();
+    });
+  }
+  expect(paints.map(p => p.bank)).toEqual([true, false, true, false]);
+  const opening = worldToScreen(stream.x, stream.y, stream.z);
+  expect(paints[1].y).toBeLessThan(opening.y + 12);
+  expect(paints[3].y).toBeCloseTo(paints[1].y);
+});

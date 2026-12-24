@@ -61,14 +61,15 @@ function dropTankFrame(b: Building) {
 function landTank(b: Building, result: StructureStepResult, particles: ParticlePool, events: WorldEvent[]) {
   const s=b.elevatedTank!, def=s.definition;
   const p=tankPose(b);s.phase='gone';
-  particles.radialDust(p.x,p.y,def.radius,22);
-  events.push({kind:'snap',x:p.x,y:p.y,z:0,mag:2,material:'metal'});
+  particles.radialDust(p.x,p.y,def.radius,4);
+  events.push({kind:'snap',x:p.x,y:p.y,z:0,mag:2,material:'metal',yardCue:'splash'});
   // What it held floods the ground where it lands.
-  result.ruptures.push({kind:'water',x:p.x,y:p.y,dirX:s.dx,dirY:s.dy,radius:def.radius});
+  result.ruptures.push({kind:'water',building:b,x:p.x,y:p.y,dirX:s.dx,dirY:s.dy,radius:def.radius});
   for(let i=0;i<12;i++) {
-    const angle=i/12*Math.PI*2;
-    result.rubbleSpawns.push({x:p.x+Math.cos(angle)*def.radius*.65,y:p.y+Math.sin(angle)*def.radius*.65,
+    const angle=i/12*Math.PI*2 + .15*Math.sin(p.x+i*13.41);
+    const span=.6+.19*Math.cos(i*73.2+p.y);
+    result.rubbleSpawns.push({x:p.x+Math.cos(angle)*def.radius*span,y:p.y+Math.sin(angle)*def.radius*span,
       dx:Math.cos(angle),dy:Math.sin(angle),material:'metal',floor:0,cellSize:b.cellSize,source:'roof',
-      panelW:def.radius*.8,panelD:def.height*.7});
+      panelW:def.radius*(.8+.17*Math.sin(i*2.7)),panelD:def.height*(.7+.14*Math.cos(i*5.7)),elev:.24+.33*(1+Math.sin(i*8.1))});
   }
 }

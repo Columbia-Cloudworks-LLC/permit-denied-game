@@ -3,7 +3,7 @@ import { Graphics } from "pixi.js";
 import { ParticlePool } from "../fx/particles";
 import { availableTownValue } from "../game/campaignValue";
 import { DEBRIS, SIM_DT } from "../game/constants";
-import { drawDebris } from "../render/effectsDraw";
+import { drawDebris } from "../render/debrisDraw";
 import { drawYardFootprint, drawYardSplash } from "../render/yardBreakDraw";
 import type { WorldEvent } from "../structure/types";
 import { createDozer, stepDozer } from "../vehicle/dozer";
@@ -103,6 +103,7 @@ describe("household demolition", () => {
     expect(yard.yardBreaks).toHaveLength(1);
     restoreBay(yard, bay, particles);
     expect(yard.yardBreaks).toHaveLength(0);
+    expect(yard.water).toBeUndefined();
     expect(yard.rubble).toHaveLength(0);
     expect(bay.prop!.broken).toBe(false);
   });

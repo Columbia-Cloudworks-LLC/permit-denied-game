@@ -220,16 +220,22 @@ function markIndependentFloorTiles(
     return;
   }
   floodFromOpenEnvelope(building, floor, tiles, marks);
+  // Build coverage only if the component flood left an enclosed tile.
+  // Each panel and each of its supports is tested once for this floor.
+  let covered: Uint8Array | undefined;
   for (const tile of tiles) {
-    if (marks[tile.gy * w + tile.gx] || index.columns[tile.gx * building.d + tile.gy]!.some(t => t.floor > floor && t.state !== 'gone') || roofCoversCell(building, tile.gx, tile.gy, floor)) continue;
-    marks[tile.gy * w + tile.gx] = interiorFloorFinish(building, tile.gx, tile.gy, floor);
+    const k = tile.gy * w + tile.gx;
+    if (marks[k] || index.columns[tile.gx * building.d + tile.gy]!.some(t => t.floor > floor && t.state !== 'gone')) continue;
+    covered ??= supportedRoofMask(building, floor);
+    if (!covered[k]) marks[k] = interiorFloorFinish(building, tile.gx, tile.gy, floor);
   }
 }
 
 /** Mark every intact tile reachable from a tile whose envelope wall is open. */
 function floodFromOpenEnvelope(building: Building, floor: number, tiles: readonly { gx: number; gy: number }[], marks: (FloorFinish | null)[]): void {
   const w = building.w;
-  const have = new Set(tiles.map((t) => `${t.gx},${t.gy}`));
+  const have = new Uint8Array(w * building.d);
+  for (const t of tiles) have[t.gy * w + t.gx] = 1;
   const stack: { gx: number; gy: number }[] = [];
   for (const tile of tiles) {
     if (!envelopeOpen(building, tile.gx, tile.gy, floor)) continue;
@@ -241,7 +247,8 @@ function floodFromOpenEnvelope(building: Building, floor: number, tiles: readonl
     for (const [dx, dy] of FLOOR_DIRS) {
       const gx = cur.gx + dx;
       const gy = cur.gy + dy;
-      if (!have.has(`${gx},${gy}`) || marks[gy * w + gx]) continue;
+      if (gx < 0 || gx >= w || gy < 0 || gy >= building.d) continue;
+      if (!have[gy * w + gx] || marks[gy * w + gx]) continue;
       marks[gy * w + gx] = interiorFloorFinish(building, gx, gy, floor);
       stack.push({ gx, gy });
     }
@@ -386,17 +393,29 @@ export function fixtureSupported(building: Building, fixture: InteriorFixture): 
   return fixture.support.some(s => index.at(fixture.floor, s.gx, s.gy)?.state === 'intact');
 }
 
+function bearsCover(building: Building, roof: Building['roofs'][number], floor: number): boolean {
+  if (roof.floor < floor || roof.state === 'gone' || roof.state === 'falling') return false;
+  for (const p of roof.support) {
+    const cell = building.grid[roof.floor]?.[p.gx]?.[p.gy];
+    if (!cell || !cellPresent(cell)) return false;
+  }
+  return true;
+}
+
+function supportedRoofMask(building: Building, floor: number): Uint8Array {
+  const mask = new Uint8Array(building.w * building.d);
+  for (const roof of building.roofs) {
+    if (!bearsCover(building, roof, floor)) continue;
+    for (const p of roofCoverage(roof)) {
+      if (p.gx >= 0 && p.gx < building.w && p.gy >= 0 && p.gy < building.d) mask[p.gy * building.w + p.gx] = 1;
+    }
+  }
+  return mask;
+}
+
 export function roofCoversCell(building: Building, gx: number, gy: number, floor: number): boolean {
-  return building.roofs.some(
-    (roof) =>
-      roof.floor >= floor && roof.state !== "gone" &&
-      roof.state !== "falling" &&
-      roofCoverage(roof).some((s) => s.gx === gx && s.gy === gy) &&
-      roof.support.every((s) => {
-        const cell = building.grid[roof.floor]?.[s.gx]?.[s.gy];
-        return cell && cellPresent(cell);
-      }),
-  );
+  return building.roofs.some(roof => bearsCover(building, roof, floor) &&
+    roofCoverage(roof).some(p => p.gx === gx && p.gy === gy));
 }
 
 export function fixtureExposed(building: Building, fixture: InteriorFixture): boolean {

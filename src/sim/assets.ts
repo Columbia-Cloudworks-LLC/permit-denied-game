@@ -1,3 +1,7 @@
+import { supplies } from '../world/waterAssets';
+import { spill } from './deluge';
+import { LooseField } from "./loose";
+import { heightAt } from "../world/elevation";
 import { hitVehicle } from '../vehicle/runtime';
 import { hitObject, objectFragments } from './objectBehavior';
 import { EXPLODE } from "../game/constants";
@@ -6,9 +10,11 @@ import { ParticlePool, debrisKind } from "../fx/particles";
 import type { Prop, WorldEvent } from "../structure/types";
 import { getAsset, treeOf, type AssetDef } from "../world/catalog";
 import type { Town } from "../world/town";
+import { stockFor } from './stores';
 import { addDebrisBody } from "./debris";
 import { machineBreak } from "../structure/rooftop";
-import { armFuse, blackout, lightGroundFire } from "./fuse";
+import { burstAt } from './ignition';
+import { armFuse, blackout, hazardsOf, lightGroundFire } from "./fuse";
 import { breakYardAsset } from "./yardBreaks";
 import { fellTree } from "./trees";
 
@@ -36,6 +42,21 @@ export function destroyProp(
   const cx = prop.x + prop.w * 0.5;
   const cy = prop.y + prop.d * 0.5;
   const [nx, ny] = norm(cx - impactX, cy - impactY);
+  if (def.id === 'fire-hydrant') spill(town,'hydrant',cx,cy,.59,nx,ny);
+  const supply = supplies.get(def.id);
+  if (supply) {
+    const r = supply.radius;
+    const raised = def.id === 'farm-standpipe';
+    const kind = raised ? 'tower' : def.id === 'process-reservoir' ? 'reservoir' : supply.volume > 1 ? 'tank' : 'pool';
+    spill(town, kind, cx, cy, r, nx, ny,
+      supply.volume / (Math.PI * r * r), raised ? 3.43 : 0, raised ? prop.variant : undefined);
+  }
+  if (def.id === "grain-bin") {
+    const loose = town.loose ??= new LooseField();
+    const stock=stockFor(town,cx,cy,21);
+    loose.sources.push({kind:stock.kind,x:cx,y:cy,z:(town.network.grade ? heightAt(town.network.grade,cx,cy) : prop.elev)+1.9,
+      dx:nx,dy:ny,age:0,duration:1.65,volume:stock.initial,reach:2.4,delivered:0,contract:false});
+  }
   if (prop.waterFixture === 'chlorine') prop.tipDirection = { x: nx, y: ny };
   // A tree cracks at the foot and goes over whole; its litter comes when it lands.
   if (treeOf(def)) particles.burst("wood", cx, cy, 0.3, 0.5);
@@ -61,10 +82,11 @@ export function destroyProp(
     armFuse(town, cx, cy, def.fireball, nx, ny, generation > 0);
     if (generation === 0) events.push({ kind: "fuse", x: cx, y: cy, z: 0.6, mag: 1 });
   } else if (def.destruction === "explosive") {
+    burstAt(hazardsOf(town),'impact',cx,cy,.56,1.4,nx,ny);
     events.push({ kind: "blast", x: cx, y: cy, z: 0.9, mag: 1.4, cash, material: def.material, salvage: def.salvage });
   } else {
     events.push({ kind: "snap", x: cx, y: cy, z: 0.8, mag: 0.5, cash, salvage: def.salvage,
-      yardCue: yardCue ?? (prop.residential ? def.material : undefined) });
+      yardCue: supply || def.id === 'fire-hydrant' ? 'splash' : yardCue ?? (prop.residential ? def.material : undefined) });
   }
   if (!yardCue) spawnFromRecipe(town, prop, def, nx, ny);
   if (def.destruction === "explosive" && !def.fireball && generation <= EXPLODE.maxGeneration) {

@@ -1,5 +1,5 @@
 import type { ParticlePool } from '../fx/particles';
-import { DOZER } from '../game/constants';
+import { rupture } from './loose';
 import { applyCellDamage } from '../structure/building';
 import { cellPresent, type Building, type WorldEvent } from '../structure/types';
 import type { Dozer } from '../vehicle/dozer';
@@ -31,43 +31,16 @@ function slide(town: Town, p: Heap, dt: number, friction: number) {
   }
 }
 
-/** Independent heaps instead of adding a sixth material to every world's rubble grid.
- * Dormant heaps wake on blade contact. Newly landed heaps entrain nearby light debris. */
-function spill(town: Town, e: Exhibit, d: Dozer, dt: number) {
-  const fx = Math.cos(d.heading), fy = Math.sin(d.heading);
-  const reach = DOZER.bladeReach + .55, half = DOZER.bladeHalf * (d.bladeWidthMul ?? 1);
-  const speed = d.vx*fx + d.vy*fy;
-  const age = e.ages[0], b = e.targets[0];
-  while (e.heaps.length < Math.min(96, 1 + Math.floor(age * 36))) {
-    const i = e.heaps.length, theta = i*2.39996;
-    const bin = b.silos?.[i%2]?.definition;
-    const x = b.x + (bin ? bin.gx + bin.diameter/2 : b.w/2)*b.cellSize;
-    const y = b.y + (bin ? bin.gy + bin.diameter/2 : b.d/2)*b.cellSize;
-    const force = 3 + (i*17 % 11);
-    e.heaps.push({x,y,vx:force*Math.cos(theta),vy:force*Math.sin(theta),z:6-age*1.8,vz:1,size:.72 + (i%6)*.095});
-  }
-  let load = 0;
-  for (const p of e.heaps) {
-    const dx = p.x-d.x, dy = p.y-d.y;
-    if (!p.z && dx*dx+dy*dy < 16) {
-      const along = dx*fx + dy*fy, across = dy*fx - dx*fy;
-      if (Math.abs(across) < half+.4 && Math.abs(along-reach) < 1 && d.bladeDown && speed > .1) {
-        e.pushed = true;
-        p.vx = fx*(speed+1.5) - fy*across; p.vy = fy*(speed+1.5) + fx*across;
-      }
-      if (dx*dx+dy*dy < 2) load++;
-    }
-    if (!(p.vx || p.vy || p.z)) continue;
-    const falling = p.z > 0;
-    slide(town,p,dt,2.7);
-    if (falling && !p.z) for (const r of town.rubble) {
-      if (r.mass < 1 && (r.x-p.x)**2 + (r.y-p.y)**2 < 3) {
-        r.vx += .4*p.vx; r.vy += .4*p.vy;
-      }
-    }
-  }
-  const drag = Math.max(.975,1-load*.3*dt);
-  d.vx *= drag; d.vy *= drag;
+// A hit to the headhouse splits the nearest connected bin at the apron.
+function openReserve(town: Town, b: Building, d: Dozer) {
+  const bins = b.silos ?? [];
+  if (bins.some(s=>s.tear!==undefined)) return;
+  const distance = (s: typeof bins[number]) =>
+    Math.abs(b.x + (s.definition.gx+s.definition.diameter/2)*b.cellSize - d.x);
+  const bin = bins.reduce((a,s) => distance(a)+.01<distance(s) ? a : s, bins[0]);
+  if (!bin) return;
+  const side = bin.definition.gx < b.w/2 ? 1 : -1;
+  rupture(town,b,bin,side*.51,.86,true);
 }
 
 function strike(b: Building, x: number, y: number, radius: number, fx: number, fy: number,
@@ -165,6 +138,7 @@ export function stepExhibit(town: Town, e: Exhibit, d: Dozer, dt: number, events
       : e.kind === 'mall' ? broken >= 2 : broken >= Math.ceil(b.cells.length*.23);
     if (!trigger) continue;
     e.ages[i] = 0;
+    if (e.kind==='grain') openReserve(town,b,d);
     if (!e.discovered && (!i || e.kind === 'mall' || e.kind === 'office')) {
       e.discovered = true;
       damageObservers.get(town)?.exhibit?.(b.name);
@@ -172,7 +146,13 @@ export function stepExhibit(town: Town, e: Exhibit, d: Dozer, dt: number, events
     events.push({kind:'snap',x:b.x,y:b.y,z:2,mag:1.6,material:e.kind === 'mall' ? 'glass' : 'metal'});
   }
   if (e.ages[0] >= 0) {
-    if (e.kind === 'grain') spill(town,e,d,dt);
+    if (e.kind==='grain' && e.ages[0]>=1.1 && e.ages[0]-dt<1.1) {
+      const b=e.targets[0];
+      for(let i=0;i<6;i++) addDebrisBody(town,{x:b.x+(i+.5)*b.w*b.cellSize/6,y:b.y+b.d*b.cellSize+.91,
+        w:b.w*b.cellSize/6,d:.58,elev:.32,mass:.27,material:'metal',shape:'panel',layer:'remnant',
+        tint:i%2?0xb8422c:0x89372b,heading:0,vy:.54,omega:Math.sin(i*43)*2});
+    }
+
     if (e.kind === 'cow' || e.kind === 'fair') {
       return roll(town,e,d,dt,particles,events) + buckle(e,dt,particles,events);
     }

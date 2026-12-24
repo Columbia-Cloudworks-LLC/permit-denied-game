@@ -336,13 +336,18 @@ function markColor(mark: GroundMark, season: SeasonId = "summer"): number {
 
 /** A burn: a ragged soot stain, `w` across, with a blacker heart. The ragged edge comes from the mark's seed. */
 function drawStain(g: Graphics, mark: GroundMark, color: number): void {
-  for (const [scale, alpha] of [[1, 0.5], [0.58, 0.75]] as const) {
+  const burnt=mark.kind==='scorch';
+  const count=burnt?43:12;
+  const layers=burnt?[[1.42,.11],[1.21,.19],[.92,.34],[.64,.46],[.37,.32]] as const:[[1,.5],[.58,.75]] as const;
+  for (const [scale,alpha] of layers) {
     const pts: number[] = [];
-    for (let i = 0; i < 12; i++) {
-      const a = mark.heading + (i / 12) * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+      const a = mark.heading + (i / count) * Math.PI * 2;
       const jag = 0.78 + (((mark.seed * (i + 3) * 2654435761) >>> 0) % 1000) / 1000 * 0.38;
-      const r = mark.w * 0.5 * scale * jag;
-      const s = worldToScreen(mark.x + Math.cos(a) * r, mark.y + Math.sin(a) * r, 0);
+      const r = .5 * scale * jag * (burnt ? 1+.16*Math.sin(5*a)+.09*Math.sin(13*a+scale*5)+.13*Math.cos(i*17+mark.seed*22) : 1);
+      const along = Math.cos(a-mark.heading)*r*mark.w, across = Math.sin(a-mark.heading)*r*mark.d;
+      const fx=Math.cos(mark.heading),fy=Math.sin(mark.heading);
+      const s = worldToScreen(mark.x+fx*along-fy*across, mark.y+fy*along+fx*across, 0);
       pts.push(s.x, s.y);
     }
     g.poly(pts);
@@ -352,11 +357,17 @@ function drawStain(g: Graphics, mark: GroundMark, color: number): void {
 
 export function drawGroundMark(g: Graphics, mark: GroundMark, season: SeasonId = "summer"): void {
   const color = markColor(mark, season);
-  if (mark.kind === "scorch" || mark.kind === "dust") {
+  if (mark.kind === "scorch" || mark.kind === "dust" || mark.kind === "oil") {
     drawStain(g, mark, mark.kind === "dust" ? DUST_TINT[mark.material] ?? color : color);
     return;
   }
-  g.poly(groundQuad(mark.x, mark.y, mark.heading, mark.w, mark.d));
+  const quad=groundQuad(mark.x, mark.y, mark.heading, mark.w, mark.d);
+  if (mark.kind==="glass" || mark.kind==="splinter" || mark.kind==="chip") {
+    quad[0]=(quad[0]+quad[2])*.5;
+    quad[1]=(quad[1]+quad[3])*.5;
+    if (mark.kind!=="chip" || mark.seed%2) quad.splice(2,2);
+  }
+  g.poly(quad);
   g.fill({ color, alpha: mark.alpha });
   if (mark.kind === "tire" || mark.kind === "season-track") drawTreadGrooves(g, mark, color);
 }

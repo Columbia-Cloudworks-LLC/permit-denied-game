@@ -7,6 +7,19 @@ import "../render/farms/install";
 import "../render/installMosques";
 import "../churches/install";
 import '../render/estate/install';
+// The fixed-step world (including water, materials and fire spread) is
+// needed for playable sessions only. Load alongside their presentation.
+export { planConfluence } from '../world/confluence';
+import { prepareRoadArt } from '../render/roadAhead';
+import { prepareWorld as prepareContacts } from '../sim/worldSim';
+
+export function prepareWorld(...args: Parameters<typeof prepareRoadArt>) {
+  prepareContacts(args[0]);
+  prepareRoadArt(...args);
+}
+export { prepareImpacts } from './galenaImpact';
+export { prepareEffects } from '../render/warmEffects';
+export { stepWorld } from '../sim/worldSim';
 export { Airlift } from './airlift';
 export { Rampage } from './rampage';
 export { RampageHud, ledger } from '../render/rampageHud';

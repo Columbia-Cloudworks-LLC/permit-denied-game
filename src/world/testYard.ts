@@ -3,6 +3,7 @@ import { runVehicle, parkVehicle, hitVehicle, partPose } from '../vehicle/runtim
 import type { VehicleState } from '../vehicle/types';
 import { rubbleAabb } from '../sim/debris';
 import { invalidateWorldCollision } from '../sim/worldSim';
+import { clearCascade } from '../sim/saturation';
 import type { ParticlePool } from '../fx/particles';
 import { emptyTerrain } from './roads';
 import { bayBuildings, bayProps, bayVehicles, yardAssetIssue, yardGridSlots, instantiateBay, overlap, type YardAsset, type YardBay, type YardBox } from './yardCatalog';
@@ -92,6 +93,7 @@ export function spawnBatch(town: Town, plan: YardBay[], dozer?: { x: number; y: 
 function inside(area: YardBox, p: { x: number; y: number }): boolean { return p.x >= area.x && p.x <= area.x + area.w && p.y >= area.y && p.y <= area.y + area.d; }
 export function clearTestArea(town: Town, bay: YardBay, particles?: ParticlePool): void {
   if (town.yardBreaks) town.yardBreaks = town.yardBreaks.filter(e => !inside(bay, e));
+  clearCascade(town, bay);
   town.rubble = town.rubble.filter(r => !inside(bay, r));
   town.marks = town.marks.filter(m => !inside(bay, m));
   town.pile.clearArea(bay.x, bay.y, bay.w, bay.d);
@@ -100,6 +102,7 @@ export function clearTestArea(town: Town, bay: YardBay, particles?: ParticlePool
 }
 export function clearBayDebris(town: Town, bay: YardBay, particles?: ParticlePool): void {
   if (town.yardBreaks) town.yardBreaks = town.yardBreaks.filter(e => !inside(bay, e));
+  clearCascade(town, bay);
   town.rubble = town.rubble.filter(r => r.yardOwner !== bay.key && !(r.yardOwner === undefined && inside(bay, r)));
   town.marks = town.marks.filter(r => r.yardOwner !== bay.key && !(r.yardOwner === undefined && inside(bay, r)));
   town.pile.removeOwner(bay.key);

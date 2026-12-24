@@ -7,7 +7,7 @@ import { vehicleDefinition } from '../vehicle/definitions';
 import { partPose, detachedRoot } from '../vehicle/runtime';
 import type { VehicleState } from '../vehicle/types';
 import { depthKey, worldBoundsToScreen, worldToScreen, type ScreenAabb } from '../world/iso';
-import { cross, faceVisible, orderVehicleFaces, type VehicleFace, type Vertex } from './vehiclePainter';
+import { cross, facingPlane, orderVehicleFaces, type VehicleFace, type Vertex } from './vehiclePainter';
 function vehicleAssemblies(v: VehicleState): (number | undefined)[] {
     const roots: (number | undefined)[] = [undefined];
     for (let i = 0; i < v.parts.length; i++) if (v.parts[i]!.detached) roots.push(i);
@@ -63,10 +63,18 @@ const roadPoses = new WeakMap<VehicleState, VehiclePaint>();
 // Only temporary origin-relative road models are eligible. A new pose gets
 // a new model, so the previous projected panels can be garbage collected.
 interface RoadPanels {
+    /** Minimum height before culling, including the far tyre surfaces. */
+    clearance: number;
     sun?: string;
     panels: { points: number[]; color: number }[];
 }
 const projectedRoad = new WeakMap<VehicleState, RoadPanels>();
+// Only after the mesh verifies owner, pose, offset and light. The next
+// translation can reuse the projected doubles instead of rebuilding a BSP.
+export function adoptRoadPanels(v: VehicleState, model: VehicleState) {
+    const pose = roadPoses.get(v), panels = projectedRoad.get(model);
+    if (pose && panels) projectedRoad.set(pose.model, panels);
+}
 const ROAD_ZOOM = 1.35;
 const PROJECT = Math.SQRT2 * ISO_W * ROAD_ZOOM;
 
@@ -96,21 +104,31 @@ export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number
     // Translate along z independently of the slope. Keep a positive reference
     // elevation for undercarriage vertices, which clamp at the world floor.
     // Share only the ordinary distant road pose. Never round a damaged part.
+    let pose = roadPoses.get(v);
     let pitch = 0, roll = 0, base = v.elev;
     if (v.grade) {
         const steps = Math.ceil((d.length + d.width) * v.scale * ROAD_ZOOM * ISO_Z / (4 * .18));
         pitch = Math.round(v.pitch * steps) / steps;
         roll = Math.round(v.roll * steps) / steps;
         if (base > 1.6) base = 2;
+        else if (pose && pose.model.elev !== base) {
+            // Translating a rigid assembly along Z does not change its
+            // BSP. Both poses must clear the world-floor clamp. Reject
+            // even an invisible tyre that would change the silhouette.
+            const old = pose.model, art = projectedRoad.get(old);
+            if (art?.sun && art.clearance > 0 && art.clearance + (base - old.elev) > 1e-6 &&
+                old.grade && old.definitionId === v.definitionId && old.scale === v.scale &&
+                old.heading === bin * (Math.PI / 2) / divisions && old.steer === wheel / (v.scale * 60) &&
+                old.pitch === pitch && old.roll === roll) base = old.elev;
+        }
     }
     const at = worldToScreen(v.x, v.y, v.elev - base);
     const version = v.grade
         ? ['slope', v.definitionId, paint, bin, wheel, base, v.scale, pitch, roll].join(':')
         : ['lane', v.definitionId, paint, bin, wheel, base, v.scale].join(':');
-    let pose = roadPoses.get(v);
     if (pose?.version !== version) {
         const model = { ...v, x: 0, y: 0, elev: base, pitch, roll, heading: bin * (Math.PI / 2) / divisions, steer: wheel / (v.scale * 60) };
-        projectedRoad.set(model, { panels: [] });
+        projectedRoad.set(model, { panels: [], clearance: Infinity });
         roadPoses.set(v, pose = { model, version, offsetX: 0, offsetY: 0 });
     }
     pose.offsetX = at.x;
@@ -131,9 +149,13 @@ export class PartSkin {
     readonly snow: boolean;
     private readonly cos: number;
     private readonly sin: number;
+    private readonly road?: RoadPanels;
     constructor(readonly d: VehicleDef, readonly p: PartDef, readonly s: VehicleState['parts'][number], readonly q: ReturnType<typeof partPose>, v: VehicleState) {
         this.cos = Math.cos(q.heading);
         this.sin = Math.sin(q.heading);
+        this.road = projectedRoad.get(v);
+        // Parent-mounted surfaces can clamp before their corners do.
+        if (this.road && q.z < this.road.clearance) this.road.clearance = q.z;
         const car = v.residential;
         // A mismatched primer hood or roof marks a project car. A hard knock sheds the snow.
         const primer = car?.project && (p.id === 'hood' || p.id === 'roof');
@@ -143,16 +165,28 @@ export class PartSkin {
     transform({ x: a, y: b, z }: Vertex): Vertex {
         // Decoration follows the same deformed surface as its panel.
         const q = this.q, t = z / q.height, x = a + q.shearX * t, y = b + q.shearY * t;
+        if (this.s.detached && this.p.shape === 'wheel') {
+            // As the tire runs out of speed it wobbles and falls onto its side.
+            const speed = Math.hypot(this.s.vx,this.s.vy,this.s.vz);
+            const fall = 1 - Math.min(1,speed / 2.35);
+            const tilt = fall * Math.PI/2 + .17*Math.sin(6*this.s.heading)*(1-fall);
+            const c = Math.cos(tilt), s = Math.sin(tilt), r = q.height*.5;
+            const across = c*b - s*(z-r);
+            return { x:q.x+this.cos*x-this.sin*across,
+                y:q.y+this.sin*x+this.cos*across,
+                z:q.z+Math.abs(c)*r+Math.abs(s)*q.width*.5+s*b+c*(z-r) };
+        }
+        const height = Math.max(0, q.z + z + q.pitch * x + q.roll * y);
+        if (this.road && height < this.road.clearance) this.road.clearance = height;
         return { x: q.x + this.cos * x - this.sin * y,
-            y: q.y + this.sin * x + this.cos * y,
-            z: Math.max(0, q.z + z + q.pitch * x + q.roll * y) };
+            y: q.y + this.sin * x + this.cos * y, z: height };
     }
     poly(points: Vertex[], tint: number): void {
         this.worldPoly(points.map(point => this.transform(point)), tint);
     }
     worldPoly(world: Vertex[], tint: number): void {
-        if (faceVisible(world))
-            this.faces.push({ points: world, color: tint, part: this.p.id });
+        const plane = facingPlane(world);
+        if (plane) this.faces.push({ points: world, color: tint, part: this.p.id, plane });
     }
     /** A sloped part's top falls 40% from back to front. */
     private topHeight(a: number): number {
@@ -216,7 +250,7 @@ function drawRunningGear(part: PartSkin, odo?: number): void {
     const left = ring(-q.width / 2), right = ring(q.width / 2);
     for (let k = 0; k < 16; k++) {
         const next = (k + 1) % 16;
-        part.worldPoly([left[k]!, right[k]!, right[next]!, left[next]!], shade(color, k % 2 ? .8 : 1));
+        part.worldPoly([left[k]!, right[k]!, right[next]!, left[next]!], part.s.detached && !track ? (k%2 ? 0x373a37 : 0x252927) : shade(color, k % 2 ? .8 : 1));
     }
     part.worldPoly(left, shade(color, .85));
     part.worldPoly(right.reverse(), shade(color, .7));
@@ -239,7 +273,11 @@ function drawHubs(part: PartSkin, side: number, track: boolean, radius: number, 
         part.poly(side < 0 ? points : points.reverse(), tint);
     };
     for (const a of track ? [-q.length * .3, 0, q.length * .3] : [0]) {
-        disc(a, radius, radius * (track ? .37 : .43), 0x747d70);
+        if (part.s.detached && !track) {
+            disc(a, radius, radius*.67, 0x54554c);
+            disc(a, radius, radius*.54, 0xc6bfa6);
+            disc(a, radius, radius*.29, 0x424742);
+        } else disc(a, radius, radius * (track ? .37 : .43), 0x747d70);
         // County-scale traffic has a plain hubcap. Close-ups use the rotating spoke.
         if (odo === undefined) continue;
         const angle = odo / Math.max(.1, radius);
@@ -254,7 +292,13 @@ function drawPartBox(part: PartSkin): void {
     const bottom = corners.map(([a, b]) => part.skin(a! * q.length / 2, b! * q.width / 2, 0));
     const top = corners.map(([a, b]) => part.skin(a! * q.length / 2, b! * q.width / 2, 1));
     const mounted = p.role === 'glass' && p.surface && !s.detached;
-    if (!mounted)
+    if (p.id==='hood' && s.damage>.25) {
+        // A lifted hood catches a bright crease even after the cab has flattened.
+        const crease=part.skin(q.length*.17,-q.width*.08,1);
+        crease.z+=Math.min(.31,s.damage*.29);
+        for(let k=0;k<4;k++) part.poly([top[k],top[(k+1)%4],crease],
+          illuminate(shade(color,[1.08,.81,1.29,.91][k]),.54));
+    } else if (!mounted)
         part.poly(top, illuminate(part.snow ? 0xdce9ef : shade(color, 1.12), .65));
     for (let k = 0; k < 4; k++) {
         if (mounted && k !== GLASS_SURFACE_SIDE[p.surface!])

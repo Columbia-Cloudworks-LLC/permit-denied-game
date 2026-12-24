@@ -53,12 +53,17 @@ try {
         renderer.camX = (cx - cy) * 22 * zoom;
         renderer.camY = ((cx + cy) * 11 - cz * 14) * zoom;
         renderer.layout(1600, 900, 0, 0);
+        // These views jump several seconds without rendering. Let the bin
+        // cutaway catch up at this fixed pose before taking the still.
+        if (kind === 'grain') {
+          for (let i = 0; i < 6; i++) renderer.draw(town, dozer, game.particles, game.birds, .1);
+        }
         renderer.draw(town, dozer, game.particles, game.birds, 1 / 60);
         app.render();
         frames.push({
           name, tick, view: [cx, cy, cz, zoom], pads: e.targets.map(t => t.elev),
           statue: [p.x, p.y, p.z, p.spin], dozer: [dozer.x, dozer.y, dozer.elev],
-          fall: link?.fall, heaps: e.heaps.length, settled: e.heaps.filter(h => !h.z).length,
+          fall: link?.fall, outlets: town.loose?.sources.length, samples: town.loose?.cells.size,
           image: app.canvas.toDataURL().split(',')[1],
         });
       }
@@ -76,10 +81,11 @@ try {
         advance(() => e.ages[0] >= 2 && !p.z);
         capture(kind + '-landed', p.x, p.y, z + 3, 1.85);
       } else if (kind === 'grain') {
-        advance(() => e.heaps.length >= 23);
+        advance(() => e.ages[0] >= .8);
         capture('spill', x, y, z + 3, 1.95);
         advance(() => tick >= 540);
         capture('grain', x, y, z + 2, 1.53);
+        if (!town.loose?.cells.size) throw Error('No grain reached the apron');
       } else if (kind === 'mall') {
         const span = name => capture(name, link.x + link.dx / 2, link.y + link.dy / 2, z + 4, 1.43);
         span('mall');
@@ -96,7 +102,7 @@ try {
     assert.deepEqual(errors, []);
     for (const { image, ...shot } of shots) {
       await writeFile(out + '/' + shot.name + '.png', Buffer.from(image, 'base64'));
-      console.log(shot.name, meta.seed, shot.tick, shot.pads[0], shot.statue[2], shot.fall, shot.settled);
+      console.log(shot.name, meta.seed, shot.tick, shot.pads[0], shot.statue[2], shot.fall, shot.outlets, shot.samples);
       rows.push({ kind, job, query, meta, ...shot });
     }
     await page.close();

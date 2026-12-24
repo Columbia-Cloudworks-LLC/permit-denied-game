@@ -21,14 +21,12 @@ import { defaultDebugView } from "../debug/view";
 import {
   createDebugBridge,
   exposeDebugBridge,
-  serializeTownFeature,
   shouldInstallDebugBridge,
   carryDebugQuery,
   type DebugHost,
   type GameSnapshot,
 } from "../debug/bridge";
-import { heightAt, pickTerrain, terrainNormal } from "../world/elevation";
-import { screenToWorld } from "../world/iso";
+import { heightAt } from "../world/elevation";
 import { cameraFocus } from "./camera";
 import type { TouchControls } from '../render/touchControls';
 import { DemolitionJob } from "./job";
@@ -42,7 +40,6 @@ import { Hud, type CampaignHud, type HudState } from "../render/hud";
 import { WorldRenderer } from "../render/WorldRenderer";
 import { cashAnchor } from "../render/cashPopups";
 import { lastDebrisStats, obstructionAt } from "../sim/debris";
-import { stepWorld } from "../sim/worldSim";
 import type { Bird, BirdFlush, WorldEvent } from "../structure/types";
 import { batFromFlush, weaveBat } from "../fx/bats";
 import { createDozer, dozerForward, dozerSpeed, stepDozer } from "../vehicle/dozer";
@@ -66,7 +63,6 @@ import {
   fieldDamagedCount,
   fieldNoticeText,
 } from "../world/fields";
-import { surfaceAt } from "../world/terrain";
 import type { FieldFeature } from "../world/terrainFeatures";
 import {
   applyCampaignOutcome,
@@ -413,7 +409,7 @@ class Game {
       openDebug: () => this.hud.openDebug(),
       reset: (kind) => this.reset(kind),
     }, window.location.search);
-    this.attachDebugBridge();
+    await this.attachDebugBridge();
     if (params.get("debug") === "1" && params.has("geo")) {
       const { mountGeography } = await import("../debug/geography");
       this.refreshGeography = mountGeography(() => this.town, params.get("geo")!, () => ({
@@ -578,6 +574,9 @@ class Game {
     this.birds = [];
     this.resetRun(ranch, replay);
     this.refreshGeography?.();
+    // Build the same contact indices used by the first drive before the
+    // player gains control. No inputs, time or random numbers are consumed.
+    this.response?.prepareWorld(this.town, this.dozer, this.renderer.preset, this.app.renderer);
     this.perf.reset();
     const spawn = cameraFocus(this.dozer.x, this.dozer.y, (this.dozer.elev ?? this.ground(this.dozer.x, this.dozer.y)) + .4, this.renderer.zoom);
     this.renderer.camX = spawn.x;
@@ -652,12 +651,10 @@ class Game {
       : this.liveHomeOptions();
     this.placement = level && !this.rules.home ? (study ? this.studies!.terrainPlacement(study) : this.regionalPlacement()) : undefined;
     // This touches shared simulation counters. Always reset them with createTown immediately afterwards.
-    if (!this.impactsPrepared && this.overworld && (this.placement?.cityPlan?.perimeter?.batchOverview || this.placement?.growth)) {
+    if (!this.impactsPrepared && this.response) {
       this.impactsPrepared = true;
       try {
-        const start = performance.now();
-        this.overworld.prepareGalenaImpacts(this.app.renderer);
-        performance.measure("Town impact preparation", { start });
+        this.response.prepareImpacts(this.app.renderer, !!this.overworld);
         this.lightCounterOnArrival = true;
       } catch (error) {
         console.warn("Starting town without impact preparation", error);
@@ -677,6 +674,7 @@ class Game {
       weatherDetail: this.rules.weatherDetail,
       weather: this.rules.weather,
       regional: this.placement,
+      deferConfluence: true,
       study: this.rules.kind === "sandbox" ? propertyStudy(window.location.search) : undefined,
     });
     const site = this.campaign?.county?.destinationId;
@@ -713,6 +711,9 @@ class Game {
       this.studies!.fitStudy(this.town, study);
       this.followZoom = this.renderer.zoom = .88;
     }
+    if (!this.rules.demo && !this.rules.towerTest && !this.rules.testMap && !study) {
+      this.response?.planConfluence(this.town);
+    }
     const ranch = this.rules.demo || this.rules.ranchFocus
       ? this.town.buildings.find((b) => b.archetypeId === (this.rules.demo ?? "ranch"))
       : undefined;
@@ -724,6 +725,8 @@ class Game {
         )
       : createDozer(this.town.spawnX, this.town.spawnY, this.town.spawnHeading);
     if (this.town.network.grade) this.dozer.elev = this.ground(this.dozer.x, this.dozer.y);
+    this.finishEffects?.();
+    this.finishEffects = undefined;
     this.app.renderer.background.color = backdropColor(this.town);
     this.particles.reseed(this.rules.seed ^ 0x51f00d);
     this.particles.ownerAt = this.town.debrisOwnerAt;
@@ -966,8 +969,10 @@ class Game {
 
   /** A plain title visit has no playable county. Load before dispatch or a direct link,
    * so the response always starts on the first fixed tick, including in replays. */
+  private finishEffects?: () => void;
   private async ensureResponse() {
     this.response ??= await import('./responseKit');
+    this.finishEffects ??= this.response.prepareEffects(this.app.renderer);
     this.renderer.response = this.response;
     this.hud.installResponse(this.response);
   }
@@ -1453,7 +1458,7 @@ class Game {
   private lastMetrics = { buildingsStepped: 0, buildingsSkipped: 0, collisionRebuilds: 0 };
 
   private step(dt: number): void {
-    if (this.mode === "results" || !termsAccepted() || privacyOpen()) return;
+    if (!this.response || this.mode === "results" || !termsAccepted() || privacyOpen()) return;
     setAnalyticsTestSession(!!this.labParams || this.diagnostics || !!this.rules.testMap || !!this.rules.towerTest || this.perf.enabled || this.renderer.debug.freeze || this.playthrough.replaying);
     if (!this.rampage) this.analytics.step(dt, this.rules.job ? 'brick-job' : this.rules.kind, this.rules.district);
     this.applyReplayActions();
@@ -1493,7 +1498,7 @@ class Game {
     const events: WorldEvent[] = [], birds: BirdFlush[] = [];
     for (let i = 0; i < subSteps; i++) {
       stepDozer(this.dozer, driveInput, h);
-      const out = stepWorld(this.town, this.dozer, this.particles, h, {
+      const out = this.response.stepWorld(this.town, this.dozer, this.particles, h, {
         hitMul: burning && kit ? kit.JATO_HIT_MUL : 1, divine: divine?.active ? divine : undefined,
       });
       cash += out.cash;
@@ -1656,6 +1661,7 @@ class Game {
     this.audio.engineLevel(dozerSpeed(this.dozer), this.dozer.heat, Math.min(1, debrisLoad * .45));
     this.audio.grindLevel(this.dozer.bladeDown ? 0.08 + this.grindAud : 0);
     this.audio.syncAmbient(this.town.weather.kind, this.town.weatherDetail);
+    if(this.town.hazards||this.town.loose||this.town.water)this.audio.debrisBed(this.town,this.dozer);
   }
 
   /** The brick job pays once its building is down, and that clears the job. True when it did. */
@@ -2676,183 +2682,43 @@ private authorityHud(): HudState["authority"] {
     }
   }
 
-  private attachDebugBridge(): void {
+  private async attachDebugBridge(): Promise<void> {
     if (!shouldInstallDebugBridge(window.location.search, import.meta.env.DEV)) return;
-    exposeDebugBridge(createDebugBridge(this.debugHost()));
+    const { sceneInspection } = await import("../debug/sceneInspection");
+    const inspection = sceneInspection(() => this.town, this.renderer, () => this.dozer, () => this.followRoadCamera, () => ({
+      mode: this.mode, seed: this.rules.seed, request: this.rules.testMap, destinationId: this.rules.destinationId,
+      binder: structuredClone(this.hud.binder), elapsed: this.elapsed, job: !!this.job,
+    }), {
+      app: this.app, particles: this.particles, playthrough: this.playthrough,
+      control: command => this.playthroughControl(command),
+      pause: () => { this.mode = 'pause'; }, edited: () => { this.unranked = true; },
+    });
+    exposeDebugBridge(createDebugBridge(this.debugHost(inspection)));
   }
 
-  private debugHost(): DebugHost {
+  private debugHost(inspection: import("../debug/sceneInspection").SceneInspection): DebugHost {
     return {
       ready: () => !!this.town,
       snapshot: () => this.snapshot(),
-      inspect: () => this.inspectSnapshot(),
-      townSnapshot: () => this.townDebugSnapshot(),
-      dozerSnapshot: () => ({
-        x: this.dozer.x,
-        y: this.dozer.y,
-        heading: this.dozer.heading,
-        bladeDown: this.dozer.bladeDown,
-        vx: this.dozer.vx,
-        motionStartX: this.dozer.motionStartX,
-        motionStartY: this.dozer.motionStartY,
-      }),
-      cameraSnapshot: () => ({ x: this.renderer.camX, y: this.renderer.camY, zoom: this.renderer.zoom }),
-      yardInspect: () => this.yardInspectSnapshot(),
+      ...inspection,
       urbanSnapshot: () => this.urbanSnapshot(),
       obstructionAt: (x, y, radius) => this.obstructionAt(x, y, radius),
-      terrainAtScreen: (x, y) => {
-        const p = this.renderer.root.toLocal({ x, y });
-        const f = this.town.network.grade;
-        const deck = this.town.network.interchange?.pick(p.x, p.y);
-        if (deck) return { ...deck, surface: this.town.surface && surfaceAt(this.town.surface, deck.x, deck.y) };
-        const hit = f ? pickTerrain(f, p.x, p.y) : { ...screenToWorld(p.x, p.y), z: 0 };
-        if (!hit) return;
-        const road = roadSurfaceAt(this.town.network, hit.x, hit.y, 0);
-        const surface = this.town.surface;
-        return { ...hit, surface: surface && surfaceAt(surface, hit.x, hit.y), road: road.segmentId,
-          normal: f ? terrainNormal(f, hit.x, hit.y) : { x: 0, y: 0, z: 1, slope: 0 } };
-      },
       lookAtWorld: (x, y, heading, zoom) => this.lookAtWorld(x, y, heading, zoom),
       frameDozer: (zoom) => this.frameDozer(zoom),
       lookAtTown: (mode) => this.lookAtTown(mode),
       step: (dt) => { this.unranked = true; this.step(dt); },
       reset: (kind) => this.reset(kind),
-      setDozerPose: (pose) => {
-        this.unranked = true;
-        if (pose.x !== undefined) this.dozer.x = pose.x;
-        if (pose.y !== undefined) this.dozer.y = pose.y;
-        if (pose.heading !== undefined) this.dozer.heading = pose.heading;
-        if (pose.bladeDown !== undefined) this.dozer.bladeDown = pose.bladeDown;
-        if (pose.vx !== undefined) this.dozer.vx = pose.vx;
-        if (pose.motionStartX !== undefined) this.dozer.motionStartX = pose.motionStartX;
-        if (pose.motionStartY !== undefined) this.dozer.motionStartY = pose.motionStartY;
-      },
       spawnRoadVehicle: () => this.spawnRoadVehicle(),
       spawnPolice: () => this.spawnPolice(),
-authoritySnapshot: () => {
-        const a = this.town.authority;
-        return a ? {
-          tier: a.profile.tier, hq: a.hq ? { id: a.hq.archetypeId, x: a.hq.x, y: a.hq.y } : null, hqProgress: a.hqProgress, level: a.level,
-          waves: a.waves, waveT: a.waveT, roadblocksLeft: a.roadblocksLeft, spotterUp: a.spotterUp, relief: a.relief, reliefT: a.reliefT,
-          lines: a.lines.map(line => ({ target: line.target.archetypeId, bearing: line.bearing, slots: line.slots.length, held: line.slots.filter(slot => slot.unit).length })),
-        } : null;
-      },
-      trafficSnapshot: () => ({
-        exits: this.town.traffic?.exits.map(e => ({ x: e.x, y: e.y })) ?? [],
-        vehicles: this.town.vehicles.filter(v => v.traffic).map(v => ({
-          id: v.id, definitionId: v.definitionId, role: v.traffic!.role, mode: v.traffic!.mode, status: v.status,
-          x: v.x, y: v.y, heading: v.heading, speed: Math.hypot(v.vx, v.vy), hits: v.hits ?? 0,
-        })),
-      }),
       jumpCampaignLevel: (id) => this.jumpCampaignLevel(id),
       analyticsStep: (seconds, mode, district) => this.analytics.step(seconds, mode, district),
       finish: (death, won) => { this.unranked = true; this.finish(death, won); },
       inputAxis: () => this.input.axis(),
       startRecording: () => this.startRecording(),
       stopRecording: () => this.stopPlaythrough(),
-      lastPlaythrough: () => this.playthrough.last,
-      replayPlaythrough: (input) => {
-        if (input !== undefined) this.playthrough.load(input);
-        else if (!this.playthrough.last) throw new Error("No playthrough recorded or loaded yet.");
-        this.playthroughControl("replay");
-      },
-      playthroughStatus: () => this.playthrough.status(),
-      playthroughControl: (command) => this.playthroughControl(command),
-      runVehiclePerfHarness: () => this.runVehiclePerfHarness(),
     };
   }
 
-  private inspectSnapshot() {
-    const bay = this.town.yard?.bays[0];
-    return {
-      mode: this.mode,
-      seed: this.rules.seed,
-      request: this.rules.testMap,
-      destinationId: this.rules.destinationId,
-      binder: structuredClone(this.hud.binder),
-      debug: { ...this.renderer.debug },
-      dozer: { x: this.dozer.x, y: this.dozer.y },
-      spawn: { x: this.town.spawnX, y: this.town.spawnY },
-      elapsed: this.elapsed,
-      bays: this.town.yard?.bays.length ?? 0,
-      vehicles: this.town.vehicles.length,
-      following: !!this.town.roadCar && this.town.vehicles.includes(this.town.roadCar),
-      status: bay?.vehicle?.status,
-      damage: bay?.vehicle?.parts.reduce((sum, part) => sum + part.damage, 0) ?? 0,
-      rubble: this.town.rubble.length,
-      job: !!this.job,
-      yardIssues: this.town.yard?.issues.length ?? 0,
-    };
-  }
-
-  private townDebugSnapshot() {
-    return {
-      groundCondition: this.town.groundCondition,
-      biomeId: this.town.biome.id,
-      climateId: this.town.climate.id,
-      season: this.town.season,
-      look: this.town.look,
-      frozen: this.town.frozen,
-      weather: this.town.weather.kind,
-      hazard: this.town.weather.hazard,
-      spawn: { x: this.town.spawnX, y: this.town.spawnY },
-      home: this.town.home,
-      lots: this.town.lots.map((lot) => ({
-        id: lot.id,
-        identity: lot.identity,
-        x: lot.x,
-        y: lot.y,
-        w: lot.w,
-        d: lot.d,
-      })),
-      features: this.town.features.map(serializeTownFeature),
-      ground: this.town.ground.map((patch) => ({
-        cover: patch.cover,
-        x: patch.x,
-        y: patch.y,
-        w: patch.w,
-        d: patch.d,
-      })),
-      props: this.town.props.map((prop) => ({
-        assetId: prop.assetId,
-        x: prop.x,
-        y: prop.y,
-        w: prop.w,
-        d: prop.d,
-        broken: !!prop.broken,
-      })),
-      rubble: this.town.rubble.length,
-      yardIssues: this.town.yard?.issues.length ?? 0,
-      bays: this.town.yard?.bays.length ?? 0,
-      vehicles: this.town.vehicles.map((vehicle) => ({
-        autonomous: vehicle.autonomous,
-        status: vehicle.status,
-        damage: vehicle.parts.reduce((sum, part) => sum + part.damage, 0),
-      })),
-      following: !!this.town.roadCar && this.town.vehicles.includes(this.town.roadCar),
-    };
-  }
-
-  private yardInspectSnapshot() {
-    const bays = this.town.yard?.bays ?? [];
-    return {
-      followRoadCamera: this.followRoadCamera,
-      loads: this.town.yard?.loads?.length ?? 0,
-      autonomousCount: bays.filter((bay) => bay.vehicle?.autonomous).length,
-      vehicles: bays.flatMap((bay) => bay.vehicle ? [{
-        definitionId: bay.vehicle.definitionId,
-        autonomous: bay.vehicle.autonomous,
-        status: bay.vehicle.status,
-        damaged: bay.vehicle.parts.some((part) => part.damage > 0),
-      }] : []),
-    };
-  }
-
-  private async runVehiclePerfHarness() {
-    const { runVehiclePerfHarness } = await import("../debug/vehiclePerfHarness");
-    this.mode = "pause";
-    return runVehiclePerfHarness(this.town, this.dozer, this.particles, this.renderer, this.app);
-  }
 }
 
 export async function boot(): Promise<Game> {

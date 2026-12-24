@@ -1,3 +1,5 @@
+import { supply } from "./supply";
+import { tankSizes } from "../../world/waterAssets";
 import type { Graphics } from "pixi.js";
 import type { Prop, Rubble } from "../../structure/types";
 import type { SeasonId } from "../../world/season";
@@ -15,6 +17,8 @@ const tau = Math.PI * 2,
   red = 0xb54229,
   rubber = 0x292c2b;
 const ids = new Set([
+  ...tankSizes.map(([id]) => id),
+  "propane-tank",
   "stock-tank",
   "water-trough",
   "grain-bin",
@@ -27,7 +31,7 @@ const ids = new Set([
 
 // Body and silhouette use the same local frame, including height-dependent
 // lean. Local x follows the machine, y is across it, z is height above soil.
-class Shop {
+export class Shop {
   readonly c: number;
   readonly s: number;
   readonly front: number;
@@ -43,6 +47,7 @@ class Shop {
     private leanX = 0,
     private leanY = 0,
     private height = 1,
+    private buckle?: (pt: V) => V,
   ) {
     this.c = Math.cos(heading);
     this.s = Math.sin(heading);
@@ -50,7 +55,7 @@ class Shop {
     this.side = this.c - this.s;
   }
   face(col: number, ...pts: V[]) {
-    const world = pts.map(([x, y, z]) => ({
+    const world = (this.buckle ? pts.map(this.buckle) : pts).map(([x, y, z]) => ({
       x: this.origin[0] + x * this.c - y * this.s + z * this.leanX,
       y: this.origin[1] + x * this.s + y * this.c + z * this.leanY,
       z: this.origin[2] + z * this.height,
@@ -196,6 +201,28 @@ function bale(m: Shop, round: boolean) {
     m.box(0, v, h, 0.844, 0.025, 0.013, 0x76542b);
     m.box(0.26, v, h + 0.012, 0.051, 0.055, 0.024, ivory);
   }
+}
+
+// Small LPG bottles need a different silhouette from a water supply or a
+// pallet. Roll a rounded shoulder into a brass valve with a red handle.
+function bottle(m: Shop) {
+  const point = (a: number, r: number, z: number): V => [r * Math.cos(a), r * Math.sin(a), z];
+  function band(z: number, lo: number, top: number, hi: number, color: number) {
+    for (let i = 0; i < 12; i++) {
+      const a = (i * tau) / 12, b = ((i + 1) * tau) / 12, mid = (a + b) / 2;
+      if (lo === hi && !m.shadow && Math.cos(mid) * m.front + Math.sin(mid) * m.side < 0) continue;
+      const c = shade(color, 0.82 + 0.21 * Math.cos(mid + 0.8));
+      m.face(c, point(a, lo, z), point(b, lo, z), point(b, hi, top), point(a, hi, top));
+    }
+  }
+  band(0, 0.2, 0.08, 0.2, iron);
+  band(0.08, 0.2, 0.15, 0.27, zinc);
+  band(0.15, 0.27, 0.59, 0.27, ivory);
+  if (!m.shadow) band(0.36, 0.273, 0.44, 0.273, red);
+  band(0.59, 0.27, 0.68, 0.19, 0xfff4dd);
+  band(0.68, 0.19, 0.72, 0.075, 0xfffbeb);
+  m.box(0, 0, 0.71, 0.105, 0.105, 0.11, sun);
+  m.box(0, 0, 0.81, 0.24, 0.09, 0.05, red);
 }
 
 function tank(m: Shop, bin: boolean, trough: boolean) {
@@ -400,6 +427,23 @@ function solar(m: Shop) {
   m.rod([-1.12, 0.62, z(0.62)], [1.12, 0.62, z(0.62)], 0.028, ivory);
 }
 
+// A sheared trestle folds at the braces. The drum stays rigid, rotating
+// about the edge of its plinth as it falls through the former support.
+export function dropStandpipe(g: Graphics, s: import("../../sim/deluge").Outlet, winter: boolean) {
+  const height = s.fall!;
+  const time = Math.max(0, Math.sqrt(2 * height / 9.81) + s.age);
+  const f = Math.min(1, 4.905 * time * time / height);
+  const c = Math.cos(.62*f), a = Math.sin(.62*f);
+  const buckle = ([x,y,z]: V): V => {
+    const part = Math.min(1, z / height);
+    const along = x*s.dx + y*s.dy;
+    const off = (c-1)*along*part + a*Math.max(0,z-height) + f*part*.66;
+    return [x+s.dx*off,y+s.dy*off,Math.max(0,z - part*f*(height-.53) -
+      part*along*a + (c-1)*Math.max(0,z-height))];
+  };
+  supply(new Shop(g,[s.x,s.y,0],0,false,f*.58,winter,s.standpipe,0,0,1,buckle),"farm-standpipe");
+}
+
 export function equipment(g: Graphics, p: Prop, season: SeasonId, shadow = false) {
   if (!ids.has(p.assetId)) return false;
   if (p.broken) return true;
@@ -418,6 +462,9 @@ export function equipment(g: Graphics, p: Prop, season: SeasonId, shadow = false
     1 - p.pose.crush * 0.67 - tilt * tilt * 0.5,
   );
   switch (p.assetId) {
+    case "propane-tank":
+      bottle(m);
+      break;
     case "windpump":
       windpump(m);
       break;
@@ -432,7 +479,8 @@ export function equipment(g: Graphics, p: Prop, season: SeasonId, shadow = false
       bale(m, p.assetId === "hay-bale-round");
       break;
     default:
-      tank(m, p.assetId === "grain-bin", p.assetId === "water-trough");
+      if (tankSizes.some(([id]) => id === p.assetId)) supply(m, p.assetId);
+      else tank(m, p.assetId === "grain-bin", p.assetId === "water-trough");
   }
   return true;
 }
@@ -472,11 +520,22 @@ export function wreck(g: Graphics, r: Rubble) {
           H,
           shade(hay ? sun : 0x956442, 0.84 + i * 0.052),
         );
-      for (const i of [-1, 1]) m.box(i * w * 0.31, 0, H, 0.047, d, 0.032, hay ? rust : 0x634329);
+      for (const i of [-1, 1]) {
+        m.box(i*w*.31, 0, H, .047, d*(hay?.64:1), .032, hay ? rust : 0x634329);
+        if (hay) for (let j=0;j<6;j++) m.rod([w*.41*i,d*(j-3)*.15,H*.5],[w*(.56+.09*Math.sin(j))*i,d*(j-3)*.21,.06],.024, sun);
+      }
       break;
     }
+    case "basin":
+      for (let i=0;i<14;i++) {
+        const rim=(k:number,s:number): V => [w*.5*s*Math.cos(k*Math.PI/7),d*.5*s*Math.sin(k*Math.PI/7),s*(h+.08*Math.sin(k*3))];
+        m.face(i%2 ? steel : zinc,rim(i,.1),rim(i,.89),rim(i+1,.89),rim(i+1,.1));
+        m.face(0xd6d9cd,rim(i,.89),rim(i,1),rim(i+1,1),rim(i+1,.89));
+      }
+      break;
     case "vanes":
       for (let i = 0; i < 14; i++) {
+        if (i===2 || i===9 || i===10) continue;
         const p = (a: number, s: number): V => [
           w * Math.cos(a) * s,
           d * Math.sin(a) * s,

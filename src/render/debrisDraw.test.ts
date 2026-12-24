@@ -1,10 +1,13 @@
+import './installCityArt';
+import { ParticlePool } from '../fx/particles';
+import { drawParticle, drawParticleSpeck } from './effectsDraw';
 import { illuminate } from "./lighting";
 import { describe, expect, it } from 'vitest';
 import { Graphics } from 'pixi.js';
 import { PileField } from '../sim/pile';
 import type { DebrisLayer, DebrisShape, Material, Rubble } from '../structure/types';
 import { pileLead, pileTint } from './corePileDraw';
-import { drawDebris } from './effectsDraw';
+import { drawDebris } from './debrisDraw';
 import { PAL } from './palette';
 
 /** Seeds are spread the way spawned bodies' are; neighbouring integers would start the stream almost alike. */
@@ -68,7 +71,7 @@ describe('debris reads as its material', () => {
 
   it('draws glass as flat pale shards with no shadow', () => {
     const shards = fills(body('glass', 'fragment', 'chunk'));
-    expect(shards).toEqual([0xffffff, 0xc4e4ec, 0xc4e4ec]);
+    expect(shards).toEqual([0x579da4, 0xffffff, 0xc4e4ec, 0xc4e4ec]);
     expect(shards).not.toContain(PAL.shadow);
   });
 
@@ -108,4 +111,25 @@ describe('heap colour follows what fell', () => {
     expect(mixed >> 16).toBeLessThan(brick >> 16);
     expect(mixed >> 16).toBeGreaterThan(0x64);
   });
+});
+
+it('paints torn ribs at both zoom levels and clears the sheet when its particle slot is reused',()=>{
+  const particles = new ParticlePool();
+  particles.sheets(1,2,4,1,10);
+  const sheet=particles.items[0];
+  expect(sheet.shape).toBe('sheet');
+  for (const draw of [drawParticle,drawParticleSpeck]) {
+    const g=new Graphics();
+    draw(g,sheet);
+    expect(g.context.instructions.length).toBeGreaterThan(8);
+    g.destroy();
+  }
+  particles.clear();
+  particles.spawn('metal',1,2,4,1,2);
+  expect(sheet.shape).toBeUndefined();
+  particles.clear();
+  particles.sheets(1,2,4,1,10);
+  particles.clear();
+  particles.radialDust(1,2,1,1);
+  expect(sheet.shape).toBeUndefined();
 });

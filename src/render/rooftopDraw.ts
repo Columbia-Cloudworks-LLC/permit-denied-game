@@ -124,6 +124,7 @@ export function hasFans(kind: RooftopKind): boolean {
 }
 
 export function eachFan(f: RooftopFixture, visit: (u: number, v: number, ru: number, rv: number, z: number) => void): void {
+  if (f.cistern) return;
   const [centres, along, across, z] = FANS[f.kind]!;
   for (const a of centres) {
     if (alongX(f) || f.kind === "rtu") visit(a, .5, along, across, z);
@@ -281,6 +282,15 @@ export function drawRooftopFixture(g: Graphics, b: Building, fixture: RooftopFix
   const pose = gearPose(b, fixture);
   if (!pose) return;
   const pen = new GearPen(g, pose, alpha, detail, snow);
+  if (fixture.cistern) {
+    pen.box(0, 0, 1, 1, 0, .12, CURB);
+    pen.box(.05, .05, .9, .9, .12, .81, SPUN);
+    pen.box(.04, .04, .92, .92, .31, .24, {top:0x75bed3, left:0x286682, right:0x3b93ac});
+    pen.box(.025, .025, .95, .95, .91, .07, GALV);
+    pen.box(.38, .33, .24, .34, .98, .08, DARK);
+    pen.box(.78, .94, .05, .06, .04, .81, DARK);
+    return;
+  }
   PAINTERS[fixture.kind](pen, b, fixture, pose);
   if (civicCrown(b, fixture)) drawCrown(g, b, pose, alpha, snow);
   if (hasFans(fixture.kind)) eachFan(fixture, (u, v, ru, rv, z) => pen.fan(u, v, ru, rv, z));

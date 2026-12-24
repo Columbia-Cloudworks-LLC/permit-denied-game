@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
 import { ARCHETYPES } from '../world/archetypes';
-import { createBuildingFromArchetype, applyCellDamage } from './building';
-import { fixtureCatalog, fixtureSolid, fixtureSupported, generateInteriors, interiorFloorCoverage, interiorRoomAt, stepInteriors } from './interior';
+import { createBuildingFromArchetype, applyCellDamage, stepStructures } from './building';
+import { roofCoversCell, fixtureCatalog, fixtureSolid, fixtureSupported, generateInteriors, interiorFloorCoverage, interiorRoomAt, stepInteriors } from './interior';
 
 const make = (id = 'ranch') => createBuildingFromArchetype(id, 'INTERIOR', 4, 5);
 const open = (b: ReturnType<typeof make>, floor = 0) => {
@@ -10,6 +10,29 @@ const open = (b: ReturnType<typeof make>, floor = 0) => {
 };
 
 describe('building interiors', () => {
+  it('agrees with individual roof tests as panels fall over a closed room', () => {
+    const b = make();
+    expect(b.roofs.length).toBeGreaterThan(1);
+    for (let i=0; i<b.roofs.length; i+=2) b.roofs[i]!.state = 'falling';
+    b.visualRevision++;
+    const mask = interiorFloorCoverage(b);
+    for (const {gx,gy,floor} of b.floorTiles) {
+      expect(mask.hasFloor(gx,gy,floor)).toBe(!roofCoversCell(b,gx,gy,floor));
+    }
+  });
+  it('wakes an idle structure and exposes a previously cached room on impact', () => {
+    const b = make(), fx = new ParticlePool();
+    const stats = { stepped:0, skipped:0 };
+    const tick = () => stepStructures([b], 1/60, fx, [], stats);
+    tick();
+    tick();
+    expect(stats.skipped).toBe(1);
+    expect(interiorFloorCoverage(b).spans).toHaveLength(0);
+    open(b);
+    tick();
+    expect(stats.stepped).toBe(1);
+    expect(interiorFloorCoverage(b).spans.length).toBeGreaterThan(0);
+  });
   it.each(ARCHETYPES.map(a => a.id))('gives %s interiors appropriate to its structure', id => {
     const b = make(id);
     if (b.elevatedTank) {

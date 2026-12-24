@@ -406,11 +406,11 @@ function fragmentBody(burst: CollapseBurst, mass: number): Parameters<typeof mak
   const { spawn, rng, dx, dy } = burst;
   const [w0, w1, d0, d1] = FRAGMENT_SIZE[spawn.material];
   const ang = rng.range(0, Math.PI * 2);
-  const rad = rng.range(0.12, 0.55) * spawn.cellSize;
+  const rad = rng.range(0.12, 0.55) * spawn.cellSize * (spawn.material==="glass"?1.36:1);
   const fling = throwScale(spawn.material) * (1 + spawn.floor * 0.18);
   return {
-    x: spawn.x + Math.cos(ang) * rad + dx * 0.12,
-    y: spawn.y + Math.sin(ang) * rad + dy * 0.12,
+    x: spawn.x + Math.cos(ang) * rad + dx * 0.25,
+    y: spawn.y + Math.sin(ang) * rad + dy * 0.25,
     w: rng.range(w0, w1),
     d: rng.range(d0, d1),
     material: spawn.material,
@@ -441,7 +441,7 @@ function spawnCollapseMarks(burst: CollapseBurst): void {
       spawn.y + rng.range(-0.45, 0.45) + dy * 0.2,
       kind,
       spawn.material,
-      rng.range(0, Math.PI * 2),
+      Math.atan2(dy,dx)+rng.range(-.59,.59),
     );
   }
 }
@@ -879,9 +879,9 @@ function applyImpulse(
  * obstacle unless `a` strikes it hard enough to wake it. Resting overlap alone never wakes a
  * sleeper, so a settled heap stays out of the solver.
  */
-function resolveBodies(a: Rubble, b: Rubble): number {
-  // Boxes whose bounding circles are apart cannot touch; most hash neighbours stop here.
-  const dx = b.x - a.x, dy = b.y - a.y, reach = (Math.hypot(a.w, a.d) + Math.hypot(b.w, b.d)) * 0.5;
+function resolveBodies(a: Rubble, b: Rubble, reach: number): number {
+  // Positions change in the solver. The bounding radii stay fixed.
+  const dx = b.x - a.x, dy = b.y - a.y;
   if (dx * dx + dy * dy > reach * reach) return 0;
   if (!obbOverlap(a.x, a.y, a.heading, a.w * 0.5, a.d * 0.5, b.x, b.y, b.heading, b.w * 0.5, b.d * 0.5)) return 0;
   const { nx, ny, depth, px, py } = overlap;
@@ -1056,7 +1056,8 @@ function integrateBody(town: Town, r: Rubble, particles: ParticlePool, events: W
   const airborne = r.elev > support + 0.015 || r.vz > 0;
   const impact = settleVertically(r, support, dt, !!town.network.hasDecks);
   if (airborne && !impact) {
-    const spin = (r.seed % 2 ? 1 : -1) * Math.min(13, 6 / Math.sqrt(.15 + r.mass));
+    const spin = r.binSheet ? .95 + .13 * (r.seed % 7)
+      : (r.seed % 2 ? 1 : -1) * Math.min(13, 6 / Math.sqrt(.15 + r.mass));
     r.pitch = (r.pitch ?? 0) + spin * dt;
   } else if (r.pitch) {
     // Rock back onto the nearest broad face after contact.
@@ -1064,6 +1065,11 @@ function integrateBody(town: Town, r: Rubble, particles: ParticlePool, events: W
     if (Math.abs(r.pitch) < .01) r.pitch = 0;
   }
   if (impact > 0) land(town, r, impact, particles);
+  if (r.binSheet && impact > 4) {
+    r.damage = Math.min(.94, r.damage + impact * .068);
+    // Grain cushions a wall. An exposed toe can tear through a weakened fold.
+    if (impact > 7 && support < .42 && r.seed % 3 === 1) shattered.push(r);
+  }
   if (impact > 3 && r.layer === "remnant" && !r.deckId && r.elev < .75) {
     const mag = Math.min(3, impact * r.mass / 6);
     if (mag > .48) events.push({kind:"rubble-hit", x:r.x, y:r.y, z:r.elev, mag, material:r.material});
@@ -1080,7 +1086,7 @@ function integrateBody(town: Town, r: Rubble, particles: ParticlePool, events: W
 
 /** A sleeper wakes once lifted off its support; otherwise it stays frozen. */
 function staysAsleep(r: Rubble, support: number, dt: number): boolean {
-  if (r.elev > support + 0.035) {
+  if (r.elev > support + 0.035 || (r.binSheet && r.elev < support - .035)) {
     wake(r);
     return false;
   }
@@ -1095,7 +1101,7 @@ function staysAsleep(r: Rubble, support: number, dt: number): boolean {
 /** Fall under gravity onto the support, or ride it within a small clearance. Returns the landing speed on touchdown. */
 function settleVertically(r: Rubble, support: number, dt: number, decks: boolean): number {
   const maxRide = r.layer === "fragment" ? 0.4 : 0.12;
-  if (!decks && r.elev > MAX_AIR) {
+  if (!decks && !r.binSheet && r.elev > MAX_AIR) {
     r.elev = MAX_AIR;
     if (r.elev > support + 0.04) wake(r);
   }
@@ -1107,6 +1113,7 @@ function settleVertically(r: Rubble, support: number, dt: number, decks: boolean
     r.elev = support;
     const heavy = r.layer === "remnant" && (r.material === "brick" || r.material === "concrete");
     r.vz *= -BOUNCE[r.material] / (heavy ? Math.sqrt(1 + r.mass) : 1);
+    if (r.skin==="cushion" || r.skin==="mattress") r.vz=impact*.32;
     if (Math.abs(r.vz) < 0.6) r.vz = 0;
     return impact;
   }
@@ -1125,10 +1132,11 @@ const shattered: Rubble[] = [];
 
 /** Touchdown: the ground grips the piece by its friction and scrubs its spin; a hard hit throws dust. */
 function land(town: Town, r: Rubble, impact: number, particles: ParticlePool): void {
-  const grip = Math.min(0.85, r.friction * clamp(impact / 4, 0.3, 1));
+  const grip = Math.min(0.85, r.friction * clamp(impact / 4, 0.3, 1))*(r.skin==="reel" || r.skin==="fruit" ? .28 : 1);
   r.vx *= 1 - grip;
   r.vy *= 1 - grip;
   r.omega *= r.layer === "remnant" ? .5 / (1 + r.mass * .4) : .5;
+  if (impact>2.75 && r.skin==="reel") particles.scatter(r.x,r.y,r.elev+.2,"strip",10,2.3,2,[0xd99b37,0xe6bd57]);
   if (impact < 2.4 || r.layer !== "remnant" || landingPuffs >= 3) return;
   landingPuffs++;
   const force = clamp(impact * Math.sqrt(r.mass) / 9, .3, 1.6);
@@ -1168,6 +1176,18 @@ function slideBody(town: Town, r: Rubble, airborne: boolean, dt: number): void {
       if (sx * sx + sy * sy > 0.05) {
         r.vx -= sx * 2.4 * dt;
         r.vy -= sy * 2.4 * dt;
+      }
+    }
+    if (r.binSheet && !r.deckId && town.loose) {
+      const bed=town.loose;
+      const terrain=town.network.grade && gradient(town.network.grade,r.x,r.y);
+      const dx=bed.surface(r.x+.5,r.y)-bed.surface(r.x-.5,r.y)+(terrain?.dx??0);
+      const dy=bed.surface(r.x,r.y+.5)-bed.surface(r.x,r.y-.5)+(terrain?.dy??0);
+      const slope=Math.hypot(dx,dy);
+      if(slope>.15) {
+        const slide=Math.min(5.8,(slope-.15)*11)*dt/slope;
+        r.vx-=dx*slide;
+        r.vy-=dy*slide;
       }
     }
     const grip = 0.55 + r.friction;
@@ -1223,6 +1243,7 @@ function supportHeight(town: Town, r: Rubble): number {
     r.deckId = deck && deck.elev > base ? deck.segmentId : undefined;
     if (r.deckId && deck) return deck.elev - base;
   }
+  if(r.binSheet && town.loose) return Math.max(town.loose.surface(r.x,r.y), Math.min(.7,town.pile.heightAt(r.x,r.y)));
   const old = supportCache.get(r);
   const tile = town.pile.tileRevisionAt(r.x, r.y);
   if (r.sleeping && old && old.pile === town.pile && old.tile === tile && old.remnants === remnantRevision && old.x === r.x && old.y === r.y && old.elev === r.elev) return old.height;
@@ -1526,6 +1547,7 @@ export function stepDebris(
 const activeIds = new Set<number>();
 /** This step's candidate pairs, flattened as [a0, b0, a1, b1, ...]; `a` is always awake at collection. */
 const pairBodies: Rubble[] = [];
+const pairReach: number[] = [];
 const contactBodies: Rubble[] = [];
 /** Bodies shift a few centimetres per solver pass; pairs within this gap are kept for the later passes. */
 const PAIR_MARGIN = 0.3;
@@ -1543,7 +1565,7 @@ function solveBodyContacts(town: Town): number {
   for (let iter = 0; iter < DEBRIS.solverIters; iter++) {
     let touching = false;
     for (let i = 0; i < pairBodies.length; i += 2) {
-      if (resolveBodies(pairBodies[i]!, pairBodies[i + 1]!) > 0) touching = true;
+      if (resolveBodies(pairBodies[i]!, pairBodies[i + 1]!, pairReach[i >> 1]!) > 0) touching = true;
     }
     if (!touching) break;
   }
@@ -1554,19 +1576,22 @@ function solveBodyContacts(town: Town): number {
 
 /** Queue each neighbour close enough to touch `r` this step; a pair of awake bodies is queued once, by the lower id. */
 function collectPairs(town: Town, r: Rubble): void {
-  const ext = rubbleExtent(r) + PAIR_MARGIN * 0.5;
+  const diameter = Math.hypot(r.w, r.d);
+  const ext = .5 * diameter + .06 + PAIR_MARGIN * 0.5;
   bodyHash.query(r.x - ext, r.y - ext, ext * 2, ext * 2, contactBodies);
-  const radius = Math.hypot(r.w, r.d) * 0.5 + PAIR_MARGIN;
+  const radius = diameter * 0.5 + PAIR_MARGIN;
   for (let i = 0; i < contactBodies.length; i++) {
     const other = contactBodies[i]!;
     if (other.id === r.id || (other.id < r.id && activeIds.has(other.id))) continue;
-    const dx = other.x - r.x, dy = other.y - r.y, reach = radius + Math.hypot(other.w, other.d) * 0.5;
+    const otherDiameter = Math.hypot(other.w, other.d);
+    const dx = other.x - r.x, dy = other.y - r.y, reach = radius + otherDiameter * 0.5;
     if (dx * dx + dy * dy > reach * reach) continue;
     if (town.network.hasDecks) {
       const a = terrainHeightAt(town.terrain, r.x, r.y) + r.elev;
       const b = terrainHeightAt(town.terrain, other.x, other.y) + other.elev;
       if (a > b + other.thickness || b > a + r.thickness) continue;
     }
+    pairReach[pairBodies.length >> 1] = (diameter + otherDiameter) * .5;
     pairBodies.push(r, other);
   }
 }
