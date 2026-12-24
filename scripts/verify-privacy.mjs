@@ -153,12 +153,12 @@ try {
   const reports = await page.evaluate(() => window.vaq.filter(([kind, e]) => kind === 'event' && e.name.startsWith('performance_')).map(([, e]) => e));
   assert.equal(reports[0].name, 'performance_startup');
   const initial = reports.find(e => e.name === 'performance_initial').data;
+  const workload = reports.find(e => e.name === 'performance_workload' && e.data.phase === 'initial').data;
   assert.equal(initial.group, 'normal');
   assert.equal(initial.device, 'desktop');
   assert.equal(workload.device, 'desktop');
   assert.ok('cores' in workload && 'ramGb' in workload && 'heapMb' in workload);
   assert.ok(!JSON.stringify(reports).includes('Windows NT'));
-  const workload = reports.find(e => e.name === 'performance_workload' && e.data.phase === 'initial').data;
   for (const { data, name } of reports) assert.ok(Object.keys(data).length <= 32, name);
   assert.equal(workload.group, initial.group);
   assert.equal(workload.p95, initial.p95);
