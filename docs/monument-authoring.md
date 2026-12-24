@@ -18,6 +18,7 @@ The Statue of Liberty package (`src/world/landmarkData/liberty-statue/`) is the 
 | `arches` | `science-center-arches` | topple |
 | `moonlight-tower` | `moonlight-tower` | topple, with `crush`; lights the ground while it stands |
 | `smokestack` | `mill-smokestack` | topple, with `crush` |
+| `wind-turbine` | `wind-workhorse`, `wind-prairie`, `wind-highland` | topple with `crush` |
 | `clock-tower` | `aloha-tower` | topple, with `crush` |
 | `sphinx` | `luxor-sphinx` | crumble |
 | `fan-roof` | `fan-roof-ballpark` | crumble |
@@ -43,6 +44,8 @@ Figures are drawn in `src/render/monument.ts` in the figure's own frame (side, f
 Heights are drawn taller than widths: one unit of height covers as much screen as about 0.45 units across it. A flat shape that should look as wide as it is tall (the wheel, a disc) multiplies its side offsets by `FACE`. A ball is authored and spun as a true sphere of diameter `height`, then narrowed on the ground by `MONUMENT_BALL_GIRTH` (about 0.52), which is also the radius its roll sweeps.
 
 The `fan-roof` figure spans its host instead of standing on it: it is drawn `1.24 × height` either side of the centre, so its package's footprint and `height` must keep that ratio (28 cells of 1.15 and a height of 13).
+
+The wind turbine uses hub height for the strike length. County 1 in Texas uses the 26-unit workhorse, Kansas, Nebraska and the Dakotas use the 29-unit prairie model, and Alberta uses the 35-unit highland model. Rotor spans follow the 77/80, 100/80 and 136/105 diameter-to-height ratios. The rotor and beacon animate independently of the foundation cache. Only the four foundation cells take direct hits. Losing two starts the warning. The blades are visual and do not extend the landing strike.
 
 ## Bridge spans
 

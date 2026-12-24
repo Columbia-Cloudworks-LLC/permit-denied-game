@@ -100,6 +100,8 @@ export const REGIONAL_FLAVORS: Readonly<Record<RegionFlavorId, RegionalFlavor>> 
     signatures: [{ buildingId: 'grain-elevator', label: 'Grain Elevator' }, { buildingId: 'feed-store', label: 'Co-op Feed Store' }],
     brands: ['kaseys-general', 'mennards', 'tractor-depot', 'culvers-custard', 'timmys-coffee', 'canuck-tire'],
     landmarks: [
+      landmark(1, 'wind-prairie', 'Prairie Wind Turbine', ['US-KS', 'US-NE', 'US-ND', 'US-SD']),
+      landmark(1, 'wind-highland', 'Highland Wind Turbine', ['CA-AB']),
       landmark(1, 'terminal-grain-coop', 'Terminal Grain Co-op'),
       landmark(3, 'terminal-grain-coop', 'Terminal Elevator Works', ['US-KS', 'US-NE', 'US-ND', 'US-SD', 'CA-SK', 'CA-MB']),
       landmark(5, 'brewery-brickworks', 'Riverboat Brewery Brickworks', ['US-MO', 'US-IA', 'US-IL', 'US-MN']),
@@ -138,7 +140,10 @@ export const REGIONAL_FLAVORS: Readonly<Record<RegionFlavorId, RegionalFlavor>> 
     boosts: { 'service-station-canopy': 6, 'roadside-diner': 3, 'motel-room-block': 3, 'strip-retail-block': 2, 'self-storage-row': 2, 'manufactured-home': 2 },
     signatures: [{ buildingId: 'service-station-canopy', label: 'Mega Travel Plaza' }, { buildingId: 'motel-room-block', label: 'Motor Court' }],
     brands: ['buccees-plaza', 'whatabeef', 'in-n-outpost', 'dino-fuel'],
-    landmarks: [landmark(2, 'mega-beaver-travel-plaza', 'Mega Beaver Travel Plaza')],
+    landmarks: [
+      landmark(1, 'wind-workhorse', 'Workhorse Wind Turbine', ['US-TX']),
+      landmark(2, 'mega-beaver-travel-plaza', 'Mega Beaver Travel Plaza'),
+    ],
   },
   'mountain-west': {
     id: 'mountain-west', label: 'Mountain West', biome: 'northern-conifer',

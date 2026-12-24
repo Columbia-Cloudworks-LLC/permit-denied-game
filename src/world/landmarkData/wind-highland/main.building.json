@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "wind-highland",
+  "label": "HIGHLAND WIND TURBINE",
+  "w": 2,
+  "d": 2,
+  "floors": 1,
+  "kind": "industrial",
+  "construction": "concrete-bearing",
+  "roof": "flat",
+  "theme": "warehouse",
+  "windowStride": 0,
+  "wallColor": 11974839,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "traits": {"use":["wind-turbine","monument","landmark"],"form":["tubular-tower"],"construction":["masonry"],"style":["industrial"],"scale":["monument"]},
+  "campaign": {"levels":{"county":1},"landmarkOnly":true,"urbanBands":["village-main-street","suburban","rural","service-industrial"]},
+  "partitions": false,
+  "connections": [],
+  "monument": {"figure":"wind-turbine","fall":"topple","height":35,"minimumSupport":0.6,"warningDuration":1.1,"fallDuration":2.6,"bonus":1200,"color":15462641,"girth":0.055,"crush":260},
+  "sections": [
+    {"id":"footing","role":"footing","x":0,"y":0,"w":2,"d":2,"floor":0,"floors":1,"layout":"shell.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.5,"kind":"door"}
+  ]
+}

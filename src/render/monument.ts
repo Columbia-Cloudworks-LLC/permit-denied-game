@@ -729,8 +729,57 @@ function clockTowerFigure(add: Add, height: number, cream: number): void {
   mast([{ side: 0, front: 0, up: at(0.995) }, { side: height * 0.05, front: 0, up: at(0.988) }, { side: height * 0.05, front: 0, up: at(0.966) }, { side: 0, front: 0, up: at(0.973) }], FLAG);
 }
 
+/** The three tower classes share a rig. Work in hub-height fractions and
+ * compensate for the different horizontal and vertical projection scales. */
+function windFigure(add: Add, height: number, white: number, scene?: FigureScene): void {
+  const time = scene?.time ?? 0;
+  const [radius, rpm] = height < 28 ? [38.5 / 80, 16] : height < 32 ? [50 / 80, 13] : [68 / 105, 10];
+  const ring = (z: number, lip = 1): Ring => ({ up: z * height, r: height * FACE * (.032 - .014 * z) * lip });
+  tube(add, ring(0), ring(1), white);
+  for (const z of [0, .32, .65, .96]) {
+    tube(layer(add, 1), ring(z, 1.05), ring(z + .005, 1.05), 0x99aab1);
+  }
+  tube(layer(add, 2), ring(0, 1.32), ring(.024, 1.32), 0xb3bfc2);
+  cap(layer(add, 2), ring(.024, 1.32), white);
+
+  // Offset the gearbox behind the pitched rotor. A dark cooling grille
+  // and obstruction light keep the tail legible at street zoom.
+  const p = (x: number, z: number, f = 0): Local => ({
+    side: x * height * FACE, up: (1 + z) * height, front: f * height * FACE,
+  });
+  const tail = layer(add, 3);
+  tail([p(-.04, .03), p(.105, .03), p(.095, -.024), p(-.04, -.038)], 0xadc0c9);
+  tail([p(-.04, .03), p(-.01, .065), p(.124, .061), p(.105, .03)], 0xffffff);
+  tail([p(.105, .03), p(.124, .061), p(.114, .004), p(.095, -.024)], 0x708696);
+  for (let x = .052; x < .09; x += .009) {
+    ribbon(layer(add, 4), p(x, .019), p(x - .003, -.006), .0035 * height * FACE, 0x506677);
+  }
+  disc(layer(add, 5), .087 * height * FACE, 1.068 * height, 0, .009 * height, time % 2 < .25 ? 0xff432a : 0x984032);
+
+  // Each airfoil widens beyond the bearing and twists to a swept tip.
+  for (let i = 0; i < 3; i++) {
+    const angle = .25 + (time * rpm / 60 + i / 3) * Math.PI * 2;
+    const sin = Math.sin(angle), cos = Math.cos(angle);
+    const blade = (span: number, chord: number) => {
+      const x = span * radius * sin + chord * cos;
+      return p(-.046 + .94 * x, span * radius * cos - chord * sin, .046 + .24 * x);
+    };
+    const root = blade(.04, 0), tip = blade(1, -.022);
+    const shoulder = blade(.24, .024), heel = blade(.24, -.032);
+    ribbon(layer(add, 5), root, blade(.19, 0), .032 * height * FACE, 0x8da1ae);
+    add([blade(.11, .014), shoulder, blade(.93, -.009), tip, heel, blade(.11, -.015)], 0xfafbf5, 6);
+    add([blade(.11, -.015), heel, tip, blade(.28, -.009)], 0xc1d2da, 7);
+  }
+  const boss = (order: number, x: number, z: number, r: number, color: number) =>
+    disc(layer(add, order), x * height * FACE, z * height, .046 * height * FACE, r * height, color);
+  boss(8, -.046, 1, .042, 0x738898);
+  boss(9, -.051, 1.005, .037, white);
+  boss(10, -.061, 1.015, .023, 0xffffff);
+}
+
 const FIGURES: Readonly<Record<MonumentFigure, (add: Add, height: number, color: number, scene?: FigureScene) => void>> = {
   smokestack: smokestackFigure,
+  'wind-turbine': windFigure,
   'clock-tower': clockTowerFigure,
   'sunshade-wings': sunshadeWingsFigure,
   'fan-roof': fanRoofFigure,

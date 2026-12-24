@@ -162,6 +162,9 @@ describe('regional landmarks', () => {
   it('breaks up the seven civic landmarks by flavor and by named region', () => {
     const label = (regionId: string, index: number) => countyAt(regionId, index)!.level.landmark.label;
     expect(label('US-IL', 1)).toBe('Terminal Grain Co-op');
+    expect(label('US-TX', 1)).toBe('Workhorse Wind Turbine');
+    expect(label('CA-AB', 1)).toBe('Highland Wind Turbine');
+    for (const id of ['US-KS', 'US-NE', 'US-ND', 'US-SD']) expect(label(id, 1)).toBe('Prairie Wind Turbine');
     expect(label('US-KS', 3)).toBe('Terminal Elevator Works');
     expect(label('US-IL', 3)).toBe('Township Hall');
     expect(label('US-MO', 5)).toBe('Riverboat Brewery Brickworks');
@@ -178,7 +181,7 @@ describe('regional landmarks', () => {
   });
 
   it('builds each overridden county with exactly its regional landmark as the objective', () => {
-    const cases = [['US-IL', 1], ['US-KS', 3], ['US-MO', 5], ['US-MI', 3], ['US-OH', 4], ['US-GA', 2], ['US-TX', 2], ['US-CO', 2], ['US-MA', 7], ['CA-QC', 7], ['US-CA', 7]] as const;
+    const cases = [['US-TX', 1], ['CA-AB', 1], ['US-KS', 1], ['US-IL', 1], ['US-KS', 3], ['US-MO', 5], ['US-MI', 3], ['US-OH', 4], ['US-GA', 2], ['US-TX', 2], ['US-CO', 2], ['US-MA', 7], ['CA-QC', 7], ['US-CA', 7]] as const;
     for (const [regionId, index] of cases) {
       const town = county(regionId, index), want = countyAt(regionId, index)!.level.landmark;
       const marked = town.buildings.filter((b: Building) => b.campaignLandmark);

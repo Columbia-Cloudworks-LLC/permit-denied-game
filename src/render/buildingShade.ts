@@ -161,7 +161,8 @@ function drawLandmarkShade(g: Graphics, b: Building, maxFloor: number): void {
   if (b.monument && b.monument.phase !== "gone") {
     const p = monumentPose(b);
     const h = p.height * (1 - .88 * p.squash), reach = Math.sin(p.theta) * h;
-    const width = b.monument.definition.figure === "sphere" ? h * .65 : Math.max(.28, h * .16);
+    const figure = b.monument.definition.figure;
+    const width = figure === "sphere" ? h * .65 : figure === "wind-turbine" ? h * .021 : Math.max(.28, h * .16);
     cast(g, sweep(p.x, p.y, width, width, 0, p.z, p.z + h * Math.cos(p.theta), p.dx * reach, p.dy * reach));
   }
 }
