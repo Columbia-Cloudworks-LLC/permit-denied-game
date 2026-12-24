@@ -121,7 +121,8 @@ describe('ground marks', () => {
     expect(draw((g) => drawGroundMark(g, mark('season-track'), 'winter'))).toEqual([packed, shade(packed, 0.62)]);
     expect(draw((g) => drawGroundMark(g, mark('season-track'), 'summer'))[0]).toBe(SOILS['dark-loam'].track);
     expect(draw(g => drawGroundMark(g, mark('dust', 'brick')))).toEqual([0xb88f7c, 0xb88f7c]);
-    for (const kind of ['scrape', 'oil', 'crack', 'glass'] as const) {
+    expect(draw(g=>drawGroundMark(g,mark('oil')))).toEqual([0x1a1814,0x1a1814]);
+    for (const kind of ['scrape', 'crack', 'glass'] as const) {
       expect(draw((g) => drawGroundMark(g, mark(kind)))).toHaveLength(1);
     }
   });

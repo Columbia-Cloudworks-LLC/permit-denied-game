@@ -10,6 +10,8 @@ import { createDozer } from '../vehicle/dozer';
 import { populateHomeYard } from '../world/homeYard';
 import { createTown } from '../world/town';
 import { WorldRenderer } from './WorldRenderer';
+// Boot normally installs the lazy gameplay art through responseKit.
+import './installCityArt';
 import type { DrawCache } from './drawCache';
 import { CLIMATES } from '../world/climate';
 import { townSeasonState } from '../world/groundCondition';

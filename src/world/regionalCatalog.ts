@@ -1,3 +1,4 @@
+import { planConfluence } from './confluence';
 import { dressCounty } from './dressCounty';
 import type { CampaignLevelId } from '../game/campaign';
 import type { BiomeId } from './biomes';
@@ -173,6 +174,7 @@ export const REGIONAL_FLAVORS: Readonly<Record<RegionFlavorId, RegionalFlavor>> 
  * Like flavor boosts, they only reweight buildings the level already lists.
  */
 export const REGION_BOOSTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  'US-ID': { 'grain-elevator': 9, 'orchard-packing-shed': 8 },
   'CA-AB': { 'mosque-prairie': 3 },
   'CA-MB': { 'mosque-prairie': 3 },
   'CA-ON': { 'synagogue-rowhouse': 2, 'synagogue-byzantine': 2, 'synagogue-storefront': 2, 'mosque-ottoman': 3, 'mosque-mughal': 3, 'mosque-storefront': 3 },
@@ -297,6 +299,7 @@ export function regionalPlacement(region: RegionRef | RegionFlavorId, countyInde
     brands: brandsForRegion(region),
   };
   placement.dressTown = dressCounty;
+  placement.confluence = planConfluence;
   placement.finish = (layout, seed) => finishRegionalLayout(placement, layout, seed);
   return placement;
 }

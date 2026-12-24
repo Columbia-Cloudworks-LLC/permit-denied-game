@@ -1,3 +1,5 @@
+import { MOONLIGHT, moonlightLit, monumentSeat } from '../structure/monument';
+import type { RenderFrame } from './renderFrame';
 import type { Graphics } from 'pixi.js';
 import { ISO_W, ISO_Z } from '../game/constants';
 import { MONORAIL, monorailPoint, monorailSpanEnds, type MonorailState } from '../sim/monorail';
@@ -403,4 +405,75 @@ export function canopyBayCommand(canopy: CityPlanCanopy, bay: { from: number; to
       }
     },
   };
+}
+
+type Visible = (x: number, y: number, w: number, d: number, z0: number, z1: number) => boolean;
+type Submit = (commands: Cmd[]) => void;
+
+/** The pool of light under each moonlight tower that still stands; it gutters while the tower leans and is gone when it falls. */
+export function submitMoonlight(frame: RenderFrame, time: number, visible: Visible, show: Submit): void {
+  const { town } = frame;
+  if (frame.hideDressing) return;
+  const strength = moonlightStrength(town.weather.condition);
+  for (const b of town.buildings) {
+    if (b.retired || !moonlightLit(b)) continue;
+    frame.total++;
+    const seat = monumentSeat(b), r = MOONLIGHT.radius;
+    if (!visible(seat.x - r, seat.y - r, r * 2, r * 2, 0, 0.1)) continue;
+    const s = b.monument!, flicker = s.phase === 'warning' ? Math.min(1, s.elapsed / s.definition.warningDuration) : 0;
+    show([moonlightCommand(seat.x, seat.y, r, strength, flicker, time)]);
+  }
+}
+
+export function submitDecor(frame: RenderFrame, time: number, visible: Visible, show: Submit): void {
+  const { town, dozer, view } = frame;
+  const decor = town.cityDecor;
+  if (!decor) return;
+  for (const state of town.planGimmicks ?? []) {
+    const flood = state.def.flood, cmd = floodCommand(state, time);
+    if (!flood || !cmd) continue;
+    frame.total++;
+    if (visible(flood.x, flood.y, flood.w, flood.d, 0, 0.1)) show([cmd]);
+  }
+  for (const state of town.roadBridges ?? []) {
+    for (const piece of bridgePieces(state)) {
+      frame.total++;
+      if (!visible(piece.x, piece.y, piece.w, piece.d, 0, piece.h)) continue;
+      show([piece.cmd]);
+    }
+  }
+  if (!town.frozen && !frame.hideDressing) for (const fountain of decor.fountains) {
+    frame.total += fountain.jets;
+    const x = Math.min(fountain.x0, fountain.x1) - 1, y = Math.min(fountain.y0, fountain.y1) - 1;
+    if (!visible(x, y, Math.abs(fountain.x1 - fountain.x0) + 2, Math.abs(fountain.y1 - fountain.y0) + 2, 0, fountain.height)) continue;
+    show(fountainCommands(fountain, time));
+  }
+  for (const rail of decor.rails) {
+    for (const chunk of railChunks(rail)) {
+      frame.total++;
+      if (!visible(chunk.x, chunk.y, chunk.w, chunk.d, 0, 0.2)) continue;
+      show([railChunkCommand(rail, chunk)]);
+    }
+  }
+  for (const state of town.monorails ?? []) {
+    for (const piece of monorailPieces(state, (x, y) => Math.abs(dozer.x - x) < 2.4 && Math.abs(dozer.y - y) < 2.4)) {
+      frame.total++;
+      if (!visible(piece.x, piece.y, piece.w, piece.d, 0, piece.h)) continue;
+      show([piece.cmd]);
+    }
+  }
+  if (decor.ferries.length && view.vehicles) for (const hull of town.vehicles) {
+    if (!hull.afloat || !visible(hull.x - 9, hull.y - 9, 18, 18, 0, 5)) continue;
+    const water = ferryWaterCommands(hull);
+    frame.total += water.length;
+    show(water);
+  }
+  for (const canopy of decor.canopies) {
+    canopyBays(canopy).forEach((bay, index) => {
+      frame.total++;
+      if (!visible(bay.x, bay.y, bay.w, bay.d, 0, canopy.height)) return;
+      const under = dozer.x > bay.x - 3 && dozer.x < bay.x + bay.w + 3 && dozer.y > bay.y - 3 && dozer.y < bay.y + bay.d + 3;
+      show([canopyBayCommand(canopy, bay, index, under ? 0.22 : 0.6)]);
+    });
+  }
 }

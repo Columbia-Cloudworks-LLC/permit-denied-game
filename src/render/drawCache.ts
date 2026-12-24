@@ -1,6 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 
 export interface CachedDraw {
+  vehicle?: import('../vehicle/types').VehicleState;
   key?: string;
   version?: string | number;
   /** Screen-space shift applied without repainting, for geometry that only translates. */

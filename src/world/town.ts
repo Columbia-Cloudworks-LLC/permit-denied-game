@@ -76,6 +76,7 @@ export interface HomeYardLayout {
 }
 
 export interface Town {
+  confluence?: import('./confluence').ConfluenceSite[];
   standardJob?: import('./cityPlan').CityPlan['standardJob'];
   /** Visual identity of a regional estate, independent of its climate. */
   estateRegion?: string;
@@ -106,12 +107,16 @@ export interface Town {
   rubble: Rubble[];
   marks: GroundMark[];
   pile: PileField;
+  water?: import('../sim/deluge').Deluge;
+  loose?: import("../sim/loose").LooseField;
   vehicles: VehicleState[];
   /** Through traffic and police; set by the session, absent in tests, yards and captures. */
   traffic?: TrafficState | null;
   /** The county's authority response; set by the session with the traffic. */
   authority?: import('../sim/authority').AuthorityState | null;
   /** Lit fuses and fires; created by the first fuel prop that goes up. */
+  /** Metre samples stripped of surface fuel by a forward blade pass. */
+  firebreaks?: Set<number>;
   hazards?: import('../sim/fuse').HazardState;
   /** Camera/road-demo reference only; simulation membership is vehicles. */
   roadCar: VehicleState | null;
@@ -129,6 +134,7 @@ export interface Town {
   terrain: TerrainField;
   district: DistrictId;
   campaignLevel?: CampaignLevelId;
+  regionId?: string;
   seed: number;
   roadSpawnX: number;
   roadSpawnY: number;
@@ -169,6 +175,8 @@ export interface Town {
 }
 
 export interface TownOptions {
+  /** Game sessions finish after the chosen contract has refitted its lots. */
+  deferConfluence?: boolean;
   study?: import("./household").PropertyStudy;
   testMap?: TestMapRequest;
   towerTest?: boolean;
@@ -216,6 +224,7 @@ export function createTown(options: TownOptions = {}): Town {
     if (b && lot.buildable) lot.buildable = drySetback(town.surface, lot.buildable,
       { x: b.x, y: b.y, w: b.w * b.cellSize, d: b.d * b.cellSize }, SURFACE_ID.water);
   }
+  if (town.campaignLevel && !options.deferConfluence) options.regional?.confluence?.(town);
   return town;
 }
 function createTownLayout(options: TownOptions = {}): Town {
@@ -260,6 +269,7 @@ function createTownLayout(options: TownOptions = {}): Town {
   const pileD = layout.maxY - layout.minY + 2 * pad;
   return {
     ...layout,
+    ...(regional?.regionId ? {regionId: regional.regionId} : {}),
     ...(options.campaign?.generation.topology === 'estate' && regional?.regionId ? {estateRegion: regional.regionId} : {}),
     rubble: [],
     marks: [],

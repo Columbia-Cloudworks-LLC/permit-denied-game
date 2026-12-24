@@ -504,11 +504,20 @@ function markBuildingChanged(building: Building, collision = true): void {
   if (collision) building.collisionDirty = true;
 }
 
+// An idle structure does not need a second scan of thousands of roof and
+// cell timers until damage, a support change or replacement wakes it.
+// Special structures are still evaluated first in stepBuildingStructure.
+const resting = new WeakMap<Building, number>();
+export function prepareStructureSleep(buildings: Building[]): void {
+  for (const b of buildings) if (!b.coreCollapse) buildingNeedsStructureStep(b);
+}
 function buildingNeedsStructureStep(building: Building): boolean {
+  if (!building.structureDirty && !building.roofDirty && resting.get(building) === building.visualRevision) return false;
   if (building.fullyDown && !roofsNeedStep(building) && !rooftopNeedsStep(building)) return false;
-  if (building.structureDirty || building.roofDirty) return true;
-  if (roofsNeedStep(building) || rooftopNeedsStep(building)) return true;
-  return anyCellUnsettled(building);
+  if (building.structureDirty || building.roofDirty || roofsNeedStep(building) ||
+      rooftopNeedsStep(building) || anyCellUnsettled(building)) return true;
+  resting.set(building, building.visualRevision);
+  return false;
 }
 
 /** Some standing cell is breached, falling, sagging, or losing support. */
@@ -724,7 +733,7 @@ export interface StructureStepResult {
   /** Statues that came down this step. */
   monumentImpacts: MonumentImpact[];
   /** Contents let go this step: a grain bin's dust, a water tank's flood (`sim/hazards.ts`). */
-  ruptures: { kind: "silo" | "water"; x: number; y: number; dirX: number; dirY: number; radius: number }[];
+  ruptures: { z?: number; side?:boolean; bin?: import("./silos").SiloState; building?: Building; kind: "silo" | "water" | "cistern" | "leak"; x: number; y: number; dirX: number; dirY: number; radius: number }[];
   cash: number;
   rubbleSpawns: {
     x: number;
@@ -735,9 +744,11 @@ export interface StructureStepResult {
     floor: number;
     cellSize: number;
     aggregate?: boolean;
+    wall?: Building;
     source?: "wall" | "roof";
     heading?: number;
     elev?: number;
+    binSheet?: boolean;
     panelW?: number;
     panelD?: number;
     preservePanelPose?: boolean;
@@ -894,6 +905,7 @@ function stepFallingCell(building: Building, cell: Cell, dt: number, result: Str
     y: c.y + cell.fallDy * disp,
     dx: cell.fallDx,
     dy: cell.fallDy,
+    wall: cell.role!=="column" && Object.values(cell.exterior).some(Boolean) ? building : undefined,
     material: cell.material,
     floor: cell.floor,
     cellSize: building.cellSize,

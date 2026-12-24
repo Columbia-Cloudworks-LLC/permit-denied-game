@@ -49,6 +49,27 @@ const fireballs = (rig: Rig) => rig.events.filter(e => e.kind === 'fireball');
 const timber = (b: Building) => b.cells.filter(cell => cell.material === 'wood' && cellPresent(cell));
 
 describe('fuel fireballs', () => {
+  it('uses the current wall, direction and cladding even when a fuse prepared an earlier footprint', () => {
+    const detonate = (cold: boolean) => {
+      const r = lot(), b = building(r, 'warehouse', 12, 8);
+      const fuse = armFuse(r.town, 11, 11, 'pump', -1, 0, false);
+      run(r, .2);
+      expect(fireballs(r)).toHaveLength(0);
+      expect(r.cash).toBe(0);
+      b.x -= 1;
+      fuse.dirX = 1;
+      const skin = b.cells.find(c => c.cladding)?.cladding;
+      if (skin) skin.hp *= .5;
+      // A copied fuse has no prepared state. Make its very next tick impact.
+      fuse.t = SIM_DT * .5;
+      if (cold) r.town.hazards!.fuses[0] = { ...fuse };
+      run(r, SIM_DT);
+      expect(fireballs(r)).toHaveLength(1);
+      return [r.cash, b.cells.map(c => [c.hp, c.state, c.burning, c.cladding?.hp]), r.events.map(e => e.kind)];
+    };
+    expect(detonate(false)).toEqual(detonate(true));
+  });
+
   it('hisses on a fuse before it goes up', () => {
     const rig = lot(), p = pump(rig, 10, 10);
     destroyProp(rig.town, p, rig.particles, rig.events, 9, 10.2);
@@ -141,9 +162,9 @@ describe('fire', () => {
     expect(a!.maxHp - a!.hp).toBeCloseTo((b!.maxHp - b!.hp) * FIRE.weakness);
   });
 
-  it('spreads inside its building, stays out of the one next door, and is out in fifteen seconds', () => {
+  it('spreads inside its building, stops beyond radiant range, and is out in fifteen seconds', () => {
     const rig = lot(), house = building(rig, 'cottage', 10, 10);
-    const next = building(rig, 'cottage', 10 + house.w * house.cellSize + 0.4, 10);
+    const next = building(rig, 'cottage', 10 + house.w * house.cellSize + 1.6, 10);
     const seconds = blazeSeconds(rig.town, hazardsOf(rig.town));
     expect(seconds).toBeGreaterThanOrEqual(FIRE.minSeconds);
     expect(seconds).toBeLessThanOrEqual(FIRE.maxSeconds);

@@ -141,6 +141,7 @@ export class ParticlePool {
     p.yardOwner = owner ?? this.ownerAt?.(x, y);
     p.alive = true;
     p.kind = kind;
+    p.shape = undefined;
     p.x = x + this.rng.range(-0.15, 0.15);
     p.y = y + this.rng.range(-0.15, 0.15);
     p.z = Math.max(0.05, z + this.rng.range(-0.2, 0.4));
@@ -166,7 +167,7 @@ export class ParticlePool {
       if (n >= count) break;
       if (p.alive && !p.settled) continue;
       const a = this.rng.range(0, Math.PI * 2), speed = this.rng.range(3, 7);
-      Object.assign(p, { alive: true, settled: false, kind: 'dust', yardOwner: owner ?? this.ownerAt?.(x, y),
+      Object.assign(p, { alive: true, settled: false, kind: 'dust', shape: undefined, yardOwner: owner ?? this.ownerAt?.(x, y),
         x: x + Math.cos(a) * radius, y: y + Math.sin(a) * radius, z: this.rng.range(.3, 1.5),
         vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: 2.2,
         life: 1.1, maxLife: 1.1, size: this.rng.range(.5, 1.1), rot: a, spin: .3, tint: undefined });
@@ -215,6 +216,7 @@ export class ParticlePool {
       if (n >= count) return;
       if (p.alive && !p.settled) continue;
       this.launch(p, "metal", x, y, z, 3.2, up);
+      p.shape = 'sheet';
       p.size = this.rng.range(2, 3.4);
       p.maxLife = p.life = this.rng.range(2.6, 3.4);
       n++;

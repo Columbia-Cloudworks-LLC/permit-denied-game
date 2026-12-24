@@ -152,18 +152,18 @@ Northwest Territories 1, seed 2974009361, yielded 13 buildings in summer and fro
 
 ### Exhibit elevation and visual checks
 
-An attached figure uses the refitted building elevation plus one floor. Once loose, its simulation height is the clearance above the graded contact mesh at its current position. Rendering adds that height once to the local ground sample for both projection and depth ordering. Shadows stay at the contact surface. Each grain heap takes its own sample. A walkway connects its two wall elevations with a continuous slope. The feet use the ground beneath each support. As the link falls, the deck panels share the same height at each joint and approach the local surface. These are drawing changes only.
+An attached figure uses the refitted building elevation plus one floor. Once loose, its simulation height is the clearance above the graded contact mesh at its current position. Rendering adds that height once to the local ground sample for both projection and depth ordering. Shadows stay at the contact surface. The grain surface samples the local grade at every vertex. The stream starts at the bin opening and ends at the rising bank. A walkway connects its two wall elevations with a continuous slope. The feet use the ground beneath each support. As the link falls, the deck panels share the same height at each joint and approach the local surface.
 
-The [rendering tests](../src/render/exhibit.test.ts) exercise the actual exhibit callbacks and Pixi geometry. The [capture script](../scripts/perf/geography-exhibits.mjs) drives the five specialty jobs on the local production build. It uses an upgraded dozer at Marshall and a disposable profile with the Illinois capital unlocked for Springfield. It records 13 views and the associated simulation ticks, camera settings and heights. Use separate output directories for comparisons.
+The [rendering tests](../src/render/exhibit.test.ts) exercise the exhibit callbacks, the grain surface and the moving stream at both detail levels. The [capture script](../scripts/perf/geography-exhibits.mjs) drives the five specialty jobs on the local production build. It uses an upgraded dozer at Marshall and a disposable profile with the Illinois capital unlocked for Springfield. It records 13 views and the associated simulation ticks, camera settings and heights. Use separate output directories for comparisons.
 
 | Contract | Matched observation against `bdf8b8e` |
 | --- | --- |
 | Marshall and Watseka | The cow and wheel mount 2.318 and 1.344 units higher. The unzoomed vertical corrections are 32.45 and 18.82 pixels. Both are shown attached, in flight and after landing. |
-| Clay City | At tick 540, 90 of 96 heaps have settled. The other six still have positive clearance. |
+| Clay City | The earlier elevation comparison counted 90 of 96 heaps settled at tick 540. AFTERMATH replaces these individual heaps with a continuous bank. The capture now reports active outlets and occupied samples. |
 | Belleville | The first walkway runs between pads at 0.593 and 2.708. Its deck joins the walls at 3.093 and 5.208. The sequence includes the high mount, partial drop and removal. |
 | Springfield | The original and revised flat office images match byte for byte. |
 
-The recorded positions, flight heights, collapse progress and heap counts match across the two builds. The twelve views on raised sites changed. The gameplay [clip](../marketing/social/geography/exhibits-gameplay.mp4) shows both figures detaching. The new render checks complement the placement and gameplay tests. They make no claim about universal route clearance.
+The recorded positions, flight heights, collapse progress and heap counts matched in the original elevation comparison. The twelve views on raised sites changed. The gameplay [clip](../marketing/social/geography/exhibits-gameplay.mp4) shows both figures detaching. The new render checks complement the placement and gameplay tests. They make no claim about universal route clearance.
 
 ### Revised performance measurements
 

@@ -1,3 +1,4 @@
+import { tankSizes } from "./waterAssets";
 import { CONTENT_ASSETS } from "./contents";
 import { SERVICE_YARD_ASSETS } from "./serviceYardAssets";
 import { RESIDENTIAL_ASSETS } from "./residentialAssets";
@@ -765,6 +766,16 @@ export const ASSET_CATALOG: readonly AssetDef[] = [
   ...schoolEquipmentCatalog,
   ...SERVICE_YARD_ASSETS,
   ...RESIDENTIAL_ASSETS,
+  ...tankSizes.map(([id, w, d, h, volume]) => asset({
+    id, family: "agricultural", tags: ["agricultural", "utility"],
+    footprint: { w, d, h }, collision: { w, d }, material: "metal",
+    hp: volume > 8 ? 28 : 17, mass: 1.1 + volume * .19, resistance: .64, bladeMul: 1, trackHazard: 0,
+    cash: Math.round(14 + volume), destruction: "crush", debris: debris(2, 2, 6, .72, .4, "panel"),
+    variants: 3, boxes: [box(0, 0, 0, w, d, h, MET.t, MET.l, 0x4a6a88)],
+    zones: id === "process-reservoir" ? ["utility", "yard"] : ["agricultural", "yard"],
+    roadsideOk: false, minClear: .35, sparks: false, birdGag: false, explodeRadius: 0, explodeImpulse: 0,
+    explodeDamage: 0, yawResist: .3,
+  })),
   asset({
     id: 'loading-dock-bumpers', family: 'commercial', tags: ['commercial', 'utility'],
     footprint: { w: 1.8, d: .28, h: .62 }, collision: { w: 1.8, d: .28 },

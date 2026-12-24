@@ -1,6 +1,6 @@
 import { windHeading } from "../fx/seasonWeather";
 import { damageObservers, strikeNeighbour } from './demolition';
-import { stepVehicleWorld, migrateVehicles, boxContact, crushUnderTracks } from '../vehicle/world';
+import { prepareVehicleContacts, stepVehicleWorld, migrateVehicles, boxContact, crushUnderTracks } from '../vehicle/world';
 import { applyCoreImpact } from './coreImpact';
 import { applyMonumentCrush, applyMonumentImpact, applyMonumentRoll } from './monumentImpact';
 import { applyRailHits } from './railImpact';
@@ -19,7 +19,7 @@ import {
   applyCellDamage,
   buildingBonus,
   footprintSolid,
-  stepStructures,
+  stepStructures, prepareStructureSleep,
   type StructureStepResult,
   type StructureStepStats,
 } from "../structure/building";
@@ -33,7 +33,8 @@ import { settleTraffic, stepTraffic } from "../vehicle/traffic";
 import { stepAuthority } from './authority';
 import { douse, stepHazards } from './hazards';
 import { armFuse } from './fuse';
-import { DOUSE_RADIUS, FIREBALL } from '../game/constants';
+import { spill } from './deluge';
+import { FIREBALL } from '../game/constants';
 import type { Town } from "../world/town";
 import { applyAssetHit, destroyProp, trackFromAsset } from "./assets";
 import { addDebrisBody, depositSettledParticles, spawnCollapseDebris, stepDebris } from "./debris";
@@ -51,6 +52,8 @@ import {
   cropFragmentColor,
   payFieldDamage,
 } from "../world/fields";
+import { regionalWallPaint } from "../render/wallPaint";
+import { openStore, rupture } from "./loose";
 import { emitDozerCues } from "./dozerCues";
 import { churnFieldAt, movementBlocked, resolveTraversal, terrainTraversalAt, type FieldFeature } from "../world/terrainFeatures";
 import { standingCrop } from "../world/season";
@@ -279,7 +282,17 @@ export function stepWorld(
 
   if (landing) cash += landOnSolids(contact, nearby, landing);
   else if (!dozer.fall) {
-    for (const ref of nearby) cash += bodyContact(contact, ref);
+    for (const ref of nearby) {
+      cash += bodyContact(contact, ref);
+      // A 32 cm tower leg can pass between blade samples and sit in
+      // the gap in front of the hull. Grind it once across the blade span.
+      if (!ref.building?.elevatedTank || !dozer.bladeDown || !ref.cell || !cellPresent(ref.cell)) continue;
+      const dx = ref.x + ref.w / 2 - dozer.x, dy = ref.y + ref.d / 2 - dozer.y;
+      const reach = dx * fwd.x + dy * fwd.y;
+      if (reach > .75 && reach <= DOZER.bladeReach + .36 &&
+          Math.abs(dx * fwd.y - dy * fwd.x) <= DOZER.bladeHalf * (dozer.bladeWidthMul ?? 1) + .14)
+        cash += bladeContact(contact, ref);
+    }
     for (const pt of pts) cash = bladePointContacts(world, contact, pt, cash);
   }
   // The blade opens a pressure front across the wall, even if the structure stays up.
@@ -326,7 +339,7 @@ export function stepWorld(
   }
   if (!dozer.fall && !dozer.deckId) applyGroundDrag(town, dozer, dt);
   stepTrees(town, dt, particles, events);
-  if (town.yardBreaks?.length) stepYardBreaks(town, particles, dt);
+  if (town.yardBreaks?.length) stepYardBreaks(town, dt);
   settleTraffic(town, dozer, events, dt);
   shrugOffDrag(dozer, fwd.x, fwd.y, alongBefore, contact.solid || !!town.traffic?.stalled);
 
@@ -342,6 +355,8 @@ export function stepWorld(
     }
   }
   if (!dozer.fall && !landing && !dozer.deckId) emitDozerCues(town, dozer, particles, events, dt);
+  town.loose?.step(town, dozer, dt);
+  town.water?.step(town,dozer,particles,dt);
   particles.step(dt);
   depositSettledParticles(town, particles);
 
@@ -358,12 +373,11 @@ export function stepWorld(
   };
 }
 
-/** One shallow wash puts out nearby fires. The fading stain never blocks traversal. */
-function stepYardBreaks(town: Town, particles: ParticlePool, dt: number): void {
+/** The tear and the liner have their own lifetime, independent of the moving water. */
+function stepYardBreaks(town: Town, dt: number): void {
   const list = town.yardBreaks!;
   for (let i = list.length - 1; i >= 0; i--) {
     const e = list[i]!;
-    if (e.age === 0 && e.radius && town.hazards) douse(town, e.x, e.y, e.radius * 1.8, particles);
     e.age += dt;
     if (e.age >= e.life) list.splice(i, 1);
   }
@@ -380,7 +394,7 @@ export function bladeTouches(ref: SolidRef, pt: { x: number; y: number }) {
 function bladePointContacts({ hash, nearby }: WorldCollision, c: DozerContact, pt: { x: number; y: number }, cash: number): number {
   hash.query(pt.x - 0.2, pt.y - 0.2, 0.4, 0.4, nearby);
   for (const ref of nearby) {
-    if (!bladeTouches(ref, pt)) continue;
+    if ((ref.building?.elevatedTank && c.dozer.bladeDown) || !bladeTouches(ref, pt)) continue;
     cash += bladeContact(c, ref);
   }
   return cash;
@@ -420,14 +434,10 @@ function settleStructures(world: WorldCollision, town: Town, dozer: Dozer, parti
   }
   const bodyLimit = struct.rubbleSpawns.length + struct.fixtureFrags.length > 32 ? DEBRIS.activeCap : Infinity;
   for (const spawn of struct.rubbleSpawns) {
-    if (spawn.sinks && !town.frozen && town.surface && terrainTraversalAt(town.features, spawn.x, spawn.y, town.surface) === 'water') continue;
-    spawnCollapseDebris(town, spawn, spawn.aggregate ? DEBRIS.activeCap : bodyLimit);
+    spawnStructurePiece(town, spawn, bodyLimit);
   }
   spawnFixtureFrags(town, struct.fixtureFrags, bodyLimit);
-  for (const r of struct.ruptures) {
-    if (r.kind === 'water') douse(town, r.x, r.y, DOUSE_RADIUS, particles);
-    else Object.assign(armFuse(town, r.x, r.y, 'silo', r.dirX, r.dirY, true), { t: FIREBALL.siloDelay, rim: r.radius });
-  }
+  processRuptures(town, struct, particles);
 
   if (!struct.leans.length) return payCollapseBonuses(town, events, cash);
   if (!world.buildingHash) {
@@ -704,6 +714,17 @@ export function terrainPins(dozer: Pick<Dozer, "x" | "y" | "heading">) {
   ];
 }
 
+/** Populate world-space lookups at load time, after placement and dispatch.
+ * Both normal sync paths still run each tick, including the very first one. */
+export function prepareWorld(town: Town): void {
+  syncCollision(town);
+  // Dispatch has already placed its props. The index above includes them.
+  // A later roadblock sets the flag again and still wakes the normal step.
+  if (town.authority) town.authority.propsAdded = false;
+  prepareVehicleContacts(town);
+  prepareStructureSleep(town.buildings);
+}
+
 /** Borrow the current contact index for a synchronous read-only scan. */
 export function contactIndex(town: Town) {
   const { hash, byBuilding, props } = syncCollision(town).world;
@@ -811,5 +832,46 @@ function cropFeedback(feature: FieldFeature, wasCleared: boolean, dozer: Dozer, 
   }
   if (!wasCleared && feature.cleared && standingCrop(feature.state)) {
     events.push({ kind: "cash", x: dozer.x, y: dozer.y, z: 0.4, mag: 1.2, cash: Math.max(1, Math.floor((feature.value ?? 0) * 0.2)) });
+  }
+}
+
+// Also used on the private copy of the town during the closing shots.
+export function spawnStructurePiece(town:Town, spawn:StructureStepResult['rubbleSpawns'][number],bodyLimit:number) {
+    if (spawn.sinks && !town.frozen && town.surface && terrainTraversalAt(town.features, spawn.x, spawn.y, town.surface) === 'water') return;
+    if(spawn.wall && spawn.floor===0)openStore(town,spawn.wall,spawn.x,spawn.y);
+    if(spawn.binSheet) {
+      const {x,y,dx,dy,elev}=spawn;
+      const sheet=addDebrisBody(town,{x,y,w:spawn.panelW!,d:spawn.panelD!,elev,material:'metal',
+        skin:'roofing',layer:'remnant',tint:0x9caeac,heading:Math.atan2(dy,dx),
+        vx:dx*2.65,vy:dy*2.65,vz:-1.28,omega:dx*.85,thickness:.11});
+      sheet.binSheet=true;
+      sheet.pitch=-.63;
+      return;
+    }
+    const pieces=spawnCollapseDebris(town, spawn, spawn.aggregate ? DEBRIS.activeCap : bodyLimit);
+    if (spawn.wall && pieces.length) {
+      const tone=(spawn.material!=="glass"?spawn.wall.wallColor:undefined) ?? regionalWallPaint(spawn.wall,spawn.material)?.tone;
+      if (tone!==undefined) for (const piece of pieces) {
+        if (piece.layer==="remnant" && piece.seed%4!==1) piece.tint=tone;
+      }
+    }
+}
+
+export function processRuptures(town:Town, struct:StructureStepResult, particles:ParticlePool) {
+  for (const r of struct.ruptures) {
+    if (r.bin && r.building) rupture(town, r.building, r.bin, r.dirX, r.dirY, town.exhibit?.kind === "grain" && town.exhibit.targets[0] === r.building, r.z, r.side || r.kind==='silo');
+    if (r.bin?.burst || r.bin?.definition.contents || r.bin?.stock?.kind==='potato' || r.building?.archetypeId==='blast-furnace-works') continue;
+    if (r.kind === 'leak') continue;
+    if (r.kind === 'cistern') {
+      spill(town,'pool',r.x,r.y,r.radius,r.dirX,r.dirY,.76,r.z);
+      continue;
+    }
+    if (r.kind === 'water') {
+      spill(town,'tower',r.x,r.y,r.radius,r.dirX,r.dirY,r.building?.elevatedTank?.definition.height ?? 2);
+      // Immediate splash is limited to the shattered shell and its lip.
+      // The flood must actually reach any more distant flames.
+      if (town.hazards) douse(town,r.x,r.y,r.radius*1.35,particles);
+    }
+    else Object.assign(armFuse(town, r.x, r.y, 'silo', r.dirX, r.dirY, true), { t: FIREBALL.siloDelay, rim: r.radius });
   }
 }

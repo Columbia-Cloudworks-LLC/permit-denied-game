@@ -1,3 +1,4 @@
+import { shellRevision } from '../structure/silos';
 import { storeys } from "./storeys";
 import { utilities } from "./utilities/registry";
 import { FLOOR_Z } from "../game/constants";
@@ -224,7 +225,7 @@ export function extractBuildingSurfaces(b: Building): BuildingSurfaces {
 }
 
 export function buildingSurfaceSignature(b: Building): string {
-  return String(b.visualRevision);
+  return String(shellRevision(b));
 }
 
 export function releaseBuildingSurfaces(b: Building): void { cache.delete(b); deckCache.delete(b); }

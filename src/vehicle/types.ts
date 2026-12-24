@@ -82,6 +82,7 @@ export interface Compaction {
     top: number;
 }
 export interface VehicleState extends RoadVehicle {
+    scorched?: boolean;
     /** Downward speed after losing an independent road. Absent on ground vehicles. */
     dropSpeed?: number;
     deckId?: string;

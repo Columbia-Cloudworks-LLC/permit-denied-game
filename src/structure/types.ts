@@ -100,6 +100,8 @@ export interface RoofForm {
  * along `axis` when `span` is 2) and rides their roof sections until they let go.
  */
 export interface RooftopFixture {
+  /** A finite header tank using the existing heavy unit's supports and fall path. */
+  cistern?: boolean;
   id: number;
   kind: RooftopKind;
   /** Bearing floor of the roof it stands on. */
@@ -155,6 +157,7 @@ export interface Cell {
   doorS: boolean;
   loadingS: boolean;
   /** On fire (`sim/hazards.ts`): damage to the cell is multiplied while this is set. */
+  exposure?: number;
   burning?: boolean;
 }
 
@@ -297,6 +300,7 @@ export interface Building {
   id: number;
   kind: BuildingKind;
   name: string;
+  storeOpened?: boolean;
   archetypeId: string;
   theme: FacadeTheme;
   x: number;
@@ -370,6 +374,9 @@ export type DebrisSkin = "porcelain" | "cushion" | "icebox" | "drawer" | "mattre
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
+  charred?: boolean;
+  powder?: number;
+  binSheet?: boolean;
   pitch?: number;
   /** Independent support, if any. Elevation is still relative to local ground. */
   deckId?: string;
@@ -475,6 +482,7 @@ export interface TreeMotion {
 }
 
 export interface Prop {
+  scorched?: boolean;
   /** Site-specific paint. The catalog still owns collision, damage, motion and salvage. */
   drawSiteProp?: (g: import('pixi.js').Graphics, p: Prop) => void;
   /** A destructible billboard or service mast with site-specific geometry. */
@@ -608,7 +616,7 @@ export type ParticleKind = "brick" | "concrete" | "wood" | "glass" | "metal" | "
 export interface Particle {
   plume?: boolean;
   paper?: boolean;
-  shape?: 'ball' | 'foam' | 'ticket' | 'strip' | 'drop';
+  shape?: 'ball' | 'foam' | 'ticket' | 'strip' | 'drop' | 'sheet';
   yardOwner?: string;
   alive: boolean;
   kind: ParticleKind;

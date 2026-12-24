@@ -1,4 +1,5 @@
 import type { Graphics } from "pixi.js";
+import { barnCupola, barnPitch } from "./barn";
 import { FLOOR_Z } from "../../game/constants";
 import { displacedRoofVerts, roofCoverage } from "../../structure/roof";
 import type { Building, RoofSection, RooftopFixture } from "../../structure/types";
@@ -39,7 +40,7 @@ function profile(id: string, u: number, span: number, run: number, station: numb
   const edge = Math.min(u, span - u);
   switch (id) {
     case barn:
-      return 0.48 + Math.min(edge, 1.5) * 1.87 + Math.max(0, edge - 1.5) * 0.52;
+      return barnPitch(edge);
     case shed:
       return 0.55 + edge * 0.61;
     case dairy:
@@ -383,7 +384,7 @@ export function vent(b: Building, r: RoofSection, alpha: number, detail: boolean
   const gx = Math.round((Math.min(...r.verts.map((p) => p.x)) - b.x) / cs);
   const gy = Math.round((Math.min(...r.verts.map((p) => p.y)) - b.y) / cs);
   const v = across ? gx : gy;
-  if ((across ? gy : gx) !== u || !(id === barn ? v === 2 || v === 7 : id === stable ? v === 5 : v === 2))
+  if ((across ? gy : gx) !== u || !(id === barn ? barnCupola(v) : id === stable ? v === 5 : v === 2))
     return;
   return (g: Graphics) => {
     const at: MapPoint = (x, y, h) => {

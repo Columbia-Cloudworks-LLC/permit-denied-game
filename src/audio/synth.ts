@@ -51,6 +51,9 @@ export class CueGate {
 export type ShopCue = 'wrench' | 'spray' | 'latch' | 'construction';
 
 export class AudioBus {
+  private nextWash = 0;
+  private nextCrackle = 0;
+  private nextSlide = 0;
   private readonly machineGate = new CueGate();
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -357,6 +360,43 @@ export class AudioBus {
     osc.stop(now + dur + 0.02);
     this.noiseBurst(0.7 + mag * 0.15, Math.min(0.34, 0.16 + mag * 0.05), 520);
     this.noiseBurst(0.06, 0.2, 5200);
+  }
+
+  /** Short overlapping sounds keep dying away when the scene is skipped, paused or muted.
+   * Use the audio clock, never consume the simulation's random stream. */
+  debrisBed(town: import('../world/town').Town, ear:{x:number;y:number}): void {
+    if (!this.ctx || this.muted) return;
+    const now=this.ctx.currentTime;
+    const near=(p:{x:number;y:number})=>Math.max(0,1-Math.hypot(p.x-ear.x,p.y-ear.y)/24);
+    const h=town.hazards;
+    if (now>=this.nextCrackle && h) {
+      const heat=h.pools.reduce((n,p)=>n+near(p)*p.r,0) +
+        h.burn.hot.reduce((n,p)=>n+(p.fuel==='wet'?0:near(p)*p.r),0) +
+        h.fires.reduce((n,f)=>n+near(f.building)*.45,0);
+      const flicker=.5+.5*Math.sin(now*40+Math.sin(now*74));
+      this.nextCrackle=now+.085+.146*flicker;
+      if(heat>.04){
+        const gain=Math.min(.12,.027*heat);
+        this.noiseBurst(.49,gain,240+flicker*221);
+        this.noiseBurst(.024+flicker*.039,gain*.39,1600+flicker*4300);
+      }
+    }
+    const water=town.water;
+    if(water && now>=this.nextWash) {
+      this.nextWash=now+.128;
+      const wash=water.surge*water.sources.reduce((v,s)=>Math.max(v,near(s)),0);
+      const gain=.132*wash+.046*water.wake;
+      if(gain>.004){
+        this.noiseBurst(.67,gain,460+260*wash);
+        this.noiseBurst(.39,gain*.78,2300+850*Math.sin(now*18));
+      }
+      if(h?.burn.fronts.some(p=>p.kind==='steam'&&p.age<.55&&near(p)>.12))this.noiseBurst(.48,.07,6300);
+    }
+    if(now>=this.nextSlide && town.loose) {
+      this.nextSlide=now+.126;
+      const flow=town.loose.sources.reduce((n,p)=>n+near(p),0);
+      if(flow>.1)this.noiseBurst(.46,Math.min(.074,flow*.023),1150+270*Math.sin(now*11));
+    }
   }
 
   crunch(mag: number): void {

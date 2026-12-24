@@ -1,3 +1,4 @@
+import { cityArt } from './cityArt';
 import { mosqueArt } from "./mosqueRegistry";
 import { storeys } from "./storeys";
 import { utilities } from "./utilities/registry";
@@ -408,6 +409,7 @@ function drawFramedBay(
 export function drawFallingCell(g: Graphics, b: Building, cell: Cell, alpha: number): void {
   const art = storeys(b);
   if (art) return art.fallingWall(g,b,cell,alpha);
+  if (cityArt && !cell.silo && cell.role!=="column") return cityArt.hingedWall(g,b,cell,alpha);
   {
     const box = cellWorldBox(b, cell);
     const t = cell.fallT;

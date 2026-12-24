@@ -9,7 +9,9 @@ import { pointOnRoad } from "../world/roads";
 import { SOILS } from "../world/climate";
 import { groundState, trackColor } from "../world/groundCondition";
 import { fadeTreadMarks } from "../world/seasonTracks";
+import { LooseField, looseKey } from "./loose";
 import { addSurfaceMark } from "./debris";
+import { surfaceKey } from "./saturation";
 
 const SOFT = new Set<CoverKind>(SOFT_LOT_COVERS);
 const HARD = new Set<CoverKind>(HARD_LOT_COVERS);
@@ -81,7 +83,8 @@ export function emitDozerCues(
   const pivoting = Math.abs(dozer.yaw) > DOZER.steer * 0.45;
   if (!moving && !impact && !pivoting) return;
 
-  const cover = coverAtPoint(town, dozer.x, dozer.y);
+  const flooded = !dozer.deckId && (town.water?.at(dozer.x, dozer.y)?.h ?? 0) > .008;
+  const cover = flooded ? 'water' : coverAtPoint(town, dozer.x, dozer.y);
   if (moving) movingCues(town, dozer, particles, events, cover, f, speed, load, dt);
   if (pivoting) pivotCue(town, dozer, particles, events, cover, f, speed, dt);
   if (impact) impactCue(town, dozer, particles, events, cover, f);
@@ -94,7 +97,7 @@ const CURB = 0.12;
 
 /** Ground height under one track: settled pile, plus a curb step on a road. */
 function trackGround(town: Town, x: number, y: number): number {
-  return town.pile.sample(x, y).height + (pointOnRoad(town.network, x, y) ? CURB : 0);
+  return town.pile.sample(x, y).height + (town.loose?.surface(x,y) ?? 0) + (pointOnRoad(town.network, x, y) ? CURB : 0);
 }
 
 /**
@@ -129,16 +132,64 @@ const TRACK_SIDES = [-1, 1] as const;
 
 /** Exhaust under load or heat, blade sparks on pavement, tread marks and dust on soft off-road ground, scrapes on hard covers at speed. */
 function movingCues(town: Town, dozer: Dozer, particles: ParticlePool, events: WorldEvent[], cover: CoverKind | undefined, f: { x: number; y: number }, speed: number, load: boolean, dt: number): void {
-  if ((dozer.heat > 0.22 || load) && odoTick(dozer, speed, dt, 1.6)) {
+  const heat = Math.min(1,dozer.heat / 100);
+  if ((heat > 0.22 || load) && odoTick(dozer, speed, dt, 1.6)) {
     const stackX = dozer.x - f.x * 0.72 - f.y * .28;
     const stackY = dozer.y - f.y * 0.72 + f.x * .28;
-    const n = dozer.heat > 0.7 ? 2 : 1;
-    particles.spawn("dust", stackX, stackY, 1.15 + dozer.heat * 0.35, n, 0.18 + speed * 0.04, 0.55);
+    const n = heat > 0.7 ? 2 : 1;
+    particles.spawn("dust", stackX, stackY, 1.15 + heat * 0.35, n, 0.18 + speed * 0.04, 0.55);
+  }
+  if (cover === 'water') return;
+  if (!dozer.deckId && !dozer.fall && dozer.bladeDown && dozer.vx * f.x + dozer.vy * f.y > 0 &&
+      odoTick(dozer, speed, dt, 2.4)) {
+    const x = dozer.x + DOZER.bladeReach * f.x, y = dozer.y + DOZER.bladeReach * f.y;
+    const tip = coverAtPoint(town, x, y);
+    if (tip === "grass" || tip === "scrub" || tip === "planted" || tip === "forest-floor" || tip?.startsWith("field-")) {
+      // Cut the full swath between the tracks. Bound history on long sandbox runs.
+      const cut = town.firebreaks ??= new Set<number>();
+      for (let i = -3; i <= 3; i++) {
+        const side = DOZER.bladeHalf * (dozer.bladeWidthMul ?? 1) * i / 3;
+        const sx = Math.round(x - side * f.y), sy = Math.round(y + side * f.x);
+        const k = surfaceKey(sx, sy);
+        if (cut.has(k)) continue;
+        if (cut.size >= 8192) cut.delete(cut.values().next().value!);
+        cut.add(k);
+        if (i % 2 === 0) {
+          addSurfaceMark(town, sx, sy, "scrape", "wood", dozer.heading);
+          town.marks[town.marks.length - 1]!.tint = 0x594129;
+        }
+      }
+    }
+  }
+  const mud = (town.water?.at(dozer.x, dozer.y)?.wet ?? 0) > .04 ||
+    (town.loose?.cells.get(looseKey(dozer.x, dozer.y))?.soak ?? 0) > .18;
+  if (mud) {
+    if (odoTick(dozer, speed, dt, 1.65)) {
+      fadeTreadMarks(town, "tire");
+      for (const side of TRACK_SIDES) {
+        addSurfaceMark(town, dozer.x - f.y * .62 * side, dozer.y + f.x * .62 * side, "tire", "concrete", dozer.heading);
+        town.marks[town.marks.length - 1]!.tint = 0x392a1e;
+      }
+      particles.spawn("crop", dozer.x, dozer.y, .11, 2, .37, .65, undefined, 0x654427);
+    }
+    return;
   }
   if (dozer.bladeDown && speed > 0.9 && odoTick(dozer, speed, dt, 2.4)) bladeSparkCue(town, dozer, particles, events, f, speed);
   if (odoTick(dozer,speed,dt,1.8) && town.pile.heightAt(dozer.x,dozer.y) > .035) {
     const bed = town.pile.sample(dozer.x,dozer.y);
     particles.plume(bed.material,dozer.x-f.x*.7,dozer.y-f.y*.7,.15,-f.x,-f.y,.33,2);
+  }
+  if (dozer.bladeDown && dozer.vx*f.x+dozer.vy*f.y>0 && odoTick(dozer,speed,dt,2) &&
+      town.groundCondition!=="snow" && (cover==="gravel" || (cover==="dirt" && town.surface && surfaceAt(town.surface,dozer.x,dozer.y)==="sand")) &&
+      !pointOnRoad(town.network,dozer.x,dozer.y)) {
+    const field = town.loose ??= new LooseField();
+    // A single shallow cut per sample. Never mine the same strip repeatedly.
+    for (let i=-2; i<=2; i++) {
+      const x=dozer.x+f.x*DOZER.bladeReach-f.y*i*.5, y=dozer.y+f.y*DOZER.bladeReach+f.x*i*.5;
+      const key=looseKey(x,y);
+      if ((town.water?.at(x,y)?.h ?? 0) > .005 || field.skimmed.size>=4096 || field.skimmed.has(key)) continue;
+      if (field.add(town,x,y,.092,cover==="gravel" ? "gravel" : "sand")) field.skimmed.add(key);
+    }
   }
   if (!cover) return;
   if (SOFT.has(cover) && odoTick(dozer, speed, dt, 1.15) && !pointOnRoad(town.network, dozer.x, dozer.y)) treadCue(town, dozer, particles, cover, f, speed, load);
@@ -220,7 +271,9 @@ function bladeSparkCue(town: Town, dozer: Dozer, particles: ParticlePool, events
   for (const sign of [-1, 1]) {
     const rx = -f.y * sign, ry = f.x * sign;
     const vx = dozer.vx + (rx + f.x * 0.45) * spray, vy = dozer.vy + (ry + f.y * 0.45) * spray;
-    particles.sparks(x + rx * DOZER.bladeHalf, y + ry * DOZER.bladeHalf, vx, vy, 3, 1.2);
+    const corner = DOZER.bladeHalf*(dozer.bladeWidthMul ?? 1);
+    const grit = Math.sin(dozer.odo*18.37+sign*2.6);
+    if (grit>-.7) particles.sparks(x+rx*corner,y+ry*corner,vx,vy,grit>.4?3:1,.78+grit*.27);
   }
   events.push({ kind: "scrape", x, y, z: 0.06, mag: Math.min(0.9, 0.3 + speed * 0.06), material: "concrete" });
 }

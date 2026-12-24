@@ -2,8 +2,21 @@ import { expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
 import { archetypeById, validateBuildingDefinition } from '../world/archetypes';
 import { applyCellDamage, createBuildingFromArchetype, stepStructures } from './building';
-import { siloCells, siloPose } from './silos';
+import { shellRevision, siloCells, siloPose } from './silos';
 import { cellWorldBox } from './types';
+
+it('keeps tower paint stable through a bin flight while preserving real damage', () => {
+  const b = createBuildingFromArchetype('grain-elevator', 'GRAIN', 0, 0);
+  const bin = b.silos![0]!, particles = new ParticlePool();
+  bin.phase = 'falling';
+  stepStructures([b], 1/60, particles, []);
+  const wall = shellRevision(b), first = b.visualRevision;
+  stepStructures([b], 1/60, particles, []);
+  expect(b.visualRevision).toBeGreaterThan(first);
+  expect(shellRevision(b)).toBe(wall);
+  b.visualRevision++;
+  expect(shellRevision(b)).toBe(wall + 1);
+});
 
 it('keeps two cylindrical bins stable and collapses only the bin losing four supports',()=>{
   const b=createBuildingFromArchetype('grain-elevator','GRAIN',0,0), particles=new ParticlePool();

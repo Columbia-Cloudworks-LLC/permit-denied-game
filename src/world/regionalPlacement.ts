@@ -44,6 +44,7 @@ export interface RegionalLayout {
  * never needs the 63-region manifest on ordinary links.
  */
 export interface RegionalPlacement {
+  confluence?: (town: import('./town').Town) => void;
   dressTown?: (town: import('./town').Town) => void;
   regionId?: string;
   trafficScale?: number;

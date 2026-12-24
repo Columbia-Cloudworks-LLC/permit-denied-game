@@ -39,7 +39,7 @@ export interface TrafficConfig {
 type RouteFailure = 'returnOnly' | 'deadEnd' | 'disconnected' | 'bridge' | 'blocked' | 'invalid' | 'unexpected';
 interface FailedSearch { time: number; lane: string; reason: RouteFailure; recoveryId?: number; cut: string[] }
 
-function trafficStats() {
+export function trafficStats() {
   return {
     seeded: 0, entries: 0, exits: 0, reroutes: 0, failedRoutes: 0, recoveries: 0,
     failures: { returnOnly: 0, deadEnd: 0, disconnected: 0, bridge: 0, blocked: 0, invalid: 0, unexpected: 0 },
@@ -168,6 +168,9 @@ export function createTraffic(town: Town, config: TrafficConfig): TrafficState |
   }
   refreshBlocked(town, state);
   seedTraffic(town, state);
+  // Crossing distances depend on route geometry. Resolve them with the
+  // seeded route, before the first control tick examines the intersection.
+  for (const v of town.vehicles) if (v.traffic?.role === 'civilian') routeCrossings(town, v, v.traffic);
   state.stats.seeded = civilians(town);
   return state;
 }
@@ -737,7 +740,7 @@ interface Obstacles {
   near: Obstacle[];
 }
 
-function obstacles(town: Town, dozer: Dozer, state: TrafficState): Obstacles {
+export function obstacles(town: Town, dozer: Dozer, state: TrafficState): Obstacles {
   const live = new Set<number>();
   const out: Obstacle[] = town.vehicles.map(v => {
     if (v.status === 'operational') live.add(v.id);
@@ -1218,7 +1221,7 @@ function handleBlocker(town: Town, state: TrafficState, v: VehicleState, a: Traf
   return false;
 }
 
-function stepCivilian(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: Obstacles, dt: number): boolean {
+export function stepCivilian(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgent, obs: Obstacles, dt: number): boolean {
   const d = vehicleDefinition(v.definitionId), f = Math.cos(v.heading), g = Math.sin(v.heading);
   const half = d.length * v.scale * 0.5, hw = d.width * v.scale * 0.5, self = `v${v.id}`;
   a.modeT += dt;
@@ -1541,6 +1544,12 @@ export function startleTraffic(town: Town, x: number, y: number, radius: number)
   return startled;
 }
 
+// The sampling grid belongs to one traffic plan. Cache a prop's exact
+// footprint against that grid, including empty hits. Replaying the lane
+// list in prop order preserves Set ordering for equal-cost route choices.
+type PropLanes = { obstacle: Obstacle; lanes: string[]; relevant: boolean };
+const propLanes = new WeakMap<TrafficState, WeakMap<NonNullable<Obstacle['prop']>, PropLanes>>();
+
 /** Reprice only lanes alongside stationary obstructions. Expensive pile reads belong to
  * changed tiles, and no driver searches for a route just because a prop has changed. */
 function refreshBlocked(town: Town, state: TrafficState, dozer?: Dozer): void {
@@ -1550,7 +1559,7 @@ function refreshBlocked(town: Town, state: TrafficState, dozer?: Dozer): void {
   state.roadsRevision = town.featureRevision;
   state.deckClosures = town.network.interchange?.drive.closures;
   const near: RoadSample[] = [];
-  function mark(o: Obstacle, permanent = false): boolean {
+  function mark(o: Obstacle, permanent = false, lanes?: string[]): boolean {
     let relevant = false;
     const r = o.hl + o.hw + 1;
     for (const p of state.sampleGrid.query(o.x - r, o.y - r, r * 2, r * 2, near)) {
@@ -1559,6 +1568,7 @@ function refreshBlocked(town: Town, state: TrafficState, dozer?: Dozer): void {
       relevant = true;
       if (distance > 0.92) continue;
       state.laneBlocked.add(p.lane);
+      lanes?.push(p.lane);
       if (permanent) state.closed.add(p.lane);
     }
     return relevant;
@@ -1578,11 +1588,24 @@ function refreshBlocked(town: Town, state: TrafficState, dozer?: Dozer): void {
   const barrier = (key: string, x: number, y: number, hl: number, hw: number, heading = 0): Obstacle =>
     ({ key, x, y, hl, hw, heading, vx: 0, vy: 0, speed: 0 });
 
+  let index = propLanes.get(state);
+  if (!index) propLanes.set(state, index = new WeakMap());
   for (const p of town.props) {
     if (p.broken) continue;
-    const o = barrier(`p${p.id}`, p.x + p.w / 2, p.y + p.d / 2, p.w / 2, p.d / 2, p.parcelAligned ? 0 : p.heading);
-    o.prop = p;
-    if (mark(o)) state.barriers.push(o);
+    const x = p.x + p.w / 2, y = p.y + p.d / 2, heading = p.parcelAligned ? 0 : p.heading;
+    const known = index.get(p), old = known?.obstacle;
+    if (known && old && old.x === x && old.y === y && old.hl === p.w / 2 && old.hw === p.d / 2 &&
+        old.heading === heading && old.key === `p${p.id}`) {
+      for (const lane of known.lanes) state.laneBlocked.add(lane);
+      if (known.relevant) state.barriers.push(old);
+      continue;
+    }
+    const obstacle = barrier(`p${p.id}`, x, y, p.w / 2, p.d / 2, heading);
+    obstacle.prop = p;
+    const lanes: string[] = [];
+    const relevant = mark(obstacle, false, lanes);
+    index.set(p, {obstacle, lanes, relevant});
+    if (relevant) state.barriers.push(obstacle);
   }
   if (dozer && dozerSpeed(dozer) < 1)
     mark(barrier('dozer', dozer.x, dozer.y, DOZER.length / 2, DOZER.bladeHalf * (dozer.bladeWidthMul ?? 1), dozer.heading));

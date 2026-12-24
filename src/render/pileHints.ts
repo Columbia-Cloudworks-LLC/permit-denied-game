@@ -130,24 +130,52 @@ function drawLooseCell(g: Graphics, pile: PileField, areas: readonly PileArea[],
   const y = pile.oy + (iy + 0.12) * pile.cell;
   if (areas.some((a) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.d)) return false;
   const tint = pileTint(pile, i);
-  const hash = (ix * 73 + iy * 151) % 16;
-  const s = pile.cell, cx = x + s*.38, cy = y + s*.38;
-  const top = Math.min(.65,h*.62);
-  const lit = shade(tint, .92 + hash*.012);
-  const peak = {x:cx + s*.15*Math.sin(hash), y:cy + s*.13*Math.cos(hash), z:top};
-  const rim = Array.from({length:7}, (_,k) => {
-    const a = k*Math.PI*2/7 + hash;
-    const radius = s*(.61 + .09*Math.sin(hash+k*5));
-    return {x:cx+radius*Math.cos(a), y:cy+radius*Math.sin(a), z:0};
-  });
-  drawWorldPoly(g,rim,shade(tint,.66),Math.min(.48,.14+h*.8));
-  if (h <= .14) return true;
-  for (let k=0; k<rim.length; k++) {
-    const a = rim[k]!, b = rim[(k+1)%rim.length]!;
-    const light = .84 + .25*(a.y-cy)/s - .34*(a.x-cx)/s;
-    drawWorldPoly(g,[a,b,peak],shade(lit,light),.87);
+  const seed = Math.imul(ix*73+iy*151,0x45d9f3b) >>> 0;
+  const s = pile.cell, cx=x+s*.38, cy=y+s*.38;
+  const top = Math.min(.85,h*.76);
+  const lit = shade(tint, .93+(seed%17)*.009);
+  const peak = {x:cx + s*.13*Math.sin(seed), y:cy + s*.12*Math.cos(seed), z:top};
+  // A dusting should dissolve into grit rather than mark out the grid.
+  if (h<.18) {
+    const reach=s*(.37+.19*Math.cos(seed));
+    const flakes=Array.from({length:9},(_,k)=>{
+      const a=k*Math.PI*2/9+seed, l=s*(.4+.17*Math.sin(3*k+seed));
+      return {x:cx+l*Math.cos(a),y:cy+l*Math.sin(a),z:.01};
+    });
+    drawWorldPoly(g,flakes,tint,h*1.85);
+    for(let j=0;j<4;j++) {
+      const a=seed*.31+j*17, px=cx+reach*Math.sin(a), py=cy+reach*Math.cos(a);
+      drawWorldPoly(g,[{x:px-.065,y:py,z:.01},{x:px+.09,y:py+.027,z:.01},
+        {x:px+.08*Math.cos(a),y:py+.087,z:top*.75}],shade(tint,.78+.12*j),.82);
+    }
+    return true;
   }
-  drawHeapAccent(g,pileLead(pile,i),peak.x,peak.y,top*.78,hash,lit);
+  // One shared, slightly displaced corner for each group of four deposits.
+  // Along the boundary of a heap taper to the ground instead of a square ledge.
+  const corner=(u:number,v:number)=>{
+    const a=u*19+v*37;
+    let height=0, count=0;
+    for(let dy=-1;dy<=0;dy++) for(let dx=-1;dx<=0;dx++) {
+      if (u+dx<0 || u+dx>=pile.cols) continue;
+      const sample=pile.height[(v+dy)*pile.cols+u+dx] ?? 0;
+      if(sample>=.18) { count++; height+=Math.min(.85,sample*.76); }
+    }
+    return {x:pile.ox+s*(u+.17*Math.cos(a)),y:pile.oy+s*(v+.17*Math.sin(a*3)),z:count===4 ? height/4 : 0};
+  };
+  const rim=[corner(ix,iy),corner(ix+1,iy),corner(ix+1,iy+1),corner(ix,iy+1)];
+  for(let k=0;k<4;k++) {
+    const a=rim[k], b=rim[(k+1)%4];
+    const relief=Math.min(1,(top-(a.z+b.z)*.5)/s);
+    drawWorldPoly(g,[a,b,peak],shade(lit,.93+[.04,-.38,.19,.09][k]*relief),Math.min(.97,.32+3*h));
+  }
+  {
+    const lead=pileLead(pile,i);
+    drawHeapAccent(g,lead,peak.x,peak.y,top*.81,seed,lit);
+    if (seed%4===1 || h>.42) {
+      const length=lead===0 || lead===3 ? .84 : .26;
+      drawOrientedIsoBox(g,cx+.1,cy-.08,seed*.31,length,.084,top*.68,.06,shade(tint,1.11),shade(tint,.55),lit);
+    }
+  }
   return true;
 }
 

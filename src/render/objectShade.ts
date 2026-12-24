@@ -6,6 +6,7 @@ import { treeTilt } from "../sim/trees";
 import type { Prop } from "../structure/types";
 import { groundZ } from "./groundProjection";
 import type { Dozer } from "../vehicle/dozer";
+import { vehicleDefinition } from "../vehicle/definitions";
 import { partPose } from "../vehicle/runtime";
 import type { VehicleState } from "../vehicle/types";
 import { getAsset } from "../world/catalog";
@@ -144,11 +145,18 @@ export function dozerContact(g: Graphics, d: Dozer): void {
   contact(g, p.x, p.y, .21, DOZER.bladeHalf * 2, h, d.bladeDown ? 1.1 : .44);
 }
 
-export function vehicleShade(g: Graphics, v: VehicleState, ao: boolean): void {
+export function vehicleShade(g: Graphics, v: VehicleState, ao: boolean,
+    poses?: ReturnType<typeof partPose>[]): void {
   for (let i = 0; i < v.parts.length; i++) {
-    const q = partPose(v, i);
+    const q = poses ? (poses[i] ??= partPose(v, i)) : partPose(v, i);
     const z = Math.max(0, q.z - groundZ(q.x, q.y));
-    if (ao) {
+    if (v.parts[i]!.detached && vehicleDefinition(v.definitionId).parts[i]!.shape==="wheel") {
+      const center = ao ? q : project(q.x,q.y,z+q.width*.75);
+      if (!ao || z<.25) cast(g,Array.from({length:10},(_,j)=>({
+        x:center.x+q.length*.52*Math.cos(j*Math.PI/5),
+        y:center.y+q.length*.52*Math.sin(j*Math.PI/5),
+      })),ao?.26:.76);
+    } else if (ao) {
       if (z < .25) contact(g, q.x, q.y, q.length, q.width, q.heading, .88);
     } else if (q.width * q.length > .045) {
       cast(g, sweep(q.x, q.y, q.length, q.width, q.heading, z, z + q.height));

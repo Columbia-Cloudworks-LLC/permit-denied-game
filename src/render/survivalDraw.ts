@@ -62,13 +62,12 @@ export function drawSurvival(g: Graphics, town: Town, dz: Dozer, state?: Surviva
   }
   if (!show || show.reduced) return;
   const { x, y } = show.origin;
-  const shade = show.show === 'Grid Down' ? 0.55 : show.show === 'Storm Front' ? 0.44 : 0.21;
-  g.rect(x - 3600, y - 2300, 7200, 4600).fill({ color: 0x071128, alpha: shade * Math.min(1, show.age / 2) });
-  for (const b of show.bursts) {
+  for (const [i, b] of show.bursts.entries()) {
     const age = show.age - b.at;
-    if (age > -1 && age < 2) {
-      if (b.target) setPiece(g, show, b, age);
-      burst(g, b, age);
+    if (age > -1 && age < 2 && !show.failure) {
+      const last = show.bursts[i - 1];
+      if (b.target) setPiece(g, show, b, age, last);
+      burst(g, b, age, show, last);
     }
   }
   if (show.show === 'Wrong Address') {
@@ -97,143 +96,343 @@ export function drawSurvival(g: Graphics, town: Town, dz: Dozer, state?: Surviva
   }
 }
 
-function setPiece(g: Graphics, show: Encore, b: Burst, t: number) {
-  const { x, y } = b;
-  const alpha = Math.min(1, 1 + t, 2 - t);
-  if (show.show === 'Meteor Shower' && t < 0) {
-    const u = x + 260 * t,
-      v = y + 580 * t;
-    for (let i = 8; i >= 0; i--)
-      g.circle(u - i * 9, v - i * 20, 21 - i * 2).fill({ color: i > 2 ? 0xf8581a : 0xffcf51, alpha: 1 - i / 9 });
-    g.circle(u, v, 12).fill(0xfff5cf);
-  }
-  if (show.show === 'Act of God' && t >= 0 && t < 0.34) {
-    for (let i = 0; i < 40; i++) {
-      const r = 16 + i * 3.3,
-        a = i * 0.62 + show.age * 8;
-      const u = x + Math.sin(i * 0.09 + show.age * 3) * i,
-        v = y - i * 9;
-      g.ellipse(u, v, r, r * 0.27).fill({ color: 0x746f65, alpha: 0.3 });
-      g.ellipse(u + Math.cos(a) * r, v + Math.sin(a) * r * 0.27, r * 0.35, 4).fill({ color: 0xd7cfb8, alpha: 0.64 });
-      g.rect(u + Math.cos(a) * r * 1.27, v + Math.sin(a) * r * 0.4, 9, 5).fill(0x513727);
-    }
-  }
-  if ((show.show === 'Final Notice' || show.show === 'Permit Denied') && b.size > 2 && t < 0.55) {
-    const v = y - 850 * t * t;
-    g.roundRect(x - 48, v - 165, 96, 120, 38)
-      .fill(0x884632)
-      .stroke({ color: dark, width: 6 });
-    g.roundRect(x - 126, v - 66, 252, 54, 9)
-      .fill(0xd19147)
-      .stroke({ color: dark, width: 6 });
-    g.rect(x - 120, v - 14, 240, 18).fill(dark);
-  }
-  if (show.show === 'Hostile Takeover' && show.world && t < 0.75) {
-    const target = b.target!,
-      heading = b.at * 2.3;
-    drawDozer(
-      g,
-      {
-        ...show.world.driver,
-        heading,
-        x: target.x + (target.w * target.cellSize) / 2 + Math.cos(heading) * t * 16,
-        y: target.y + (target.d * target.cellSize) / 2 + Math.sin(heading) * t * 16,
-        elev: target.elev,
-        odo: (t + 1) * 16,
-      },
-      true,
-    );
-  }
-  if (show.show === 'Sinkhole') {
-    const r = 92 * Math.min(1, 1 + t);
-    g.ellipse(x, y, r, r * 0.48)
-      .fill({ color: 0x170f0b, alpha })
-      .stroke({ color: 0x72472d, width: 8, alpha });
-  }
-  if (show.show === 'The Big One' || show.show === 'Gas Leak') {
-    g.moveTo(x, y);
-    for (let i = 1; i < 11; i++) g.lineTo(x + i * 13, y + i * 6 + Math.sin(i * 75) * 12);
-    g.stroke({ color: show.show === 'Gas Leak' ? 0xffae42 : 0x171312, width: 5, alpha });
+type At = { x: number; y: number };
+const sat = (t: number) => Math.min(1, Math.max(0, t));
+const { sin, cos } = Math;
+function shard(g: Graphics, x: number, y: number, r: number, a: number, color: number, alpha: number) {
+  const u = r * cos(a),
+    v = r * sin(a);
+  g.poly([x - u, y - v, x + v * 0.42, y - u * 0.42, x + u, y + v, x - v * 0.3, y + u * 0.3]).fill({ color, alpha });
+}
+function form(g: Graphics, x: number, y: number, phase: number, bill: boolean, alpha: number) {
+  const r = bill ? 14.5 : 12.8,
+    tilt = 3 * sin(phase * 1.6),
+    fold = (bill ? 9 : 14) * cos(phase),
+    edge = 2.1 * sin(phase);
+  const face = fold > 0;
+  const color = bill ? (face ? 0x9ae293 : 0x436049) : face ? 0xffecd2 : 0xc5b49a;
+  g.poly([x - r, y - tilt, x, y - edge, x, y + fold - edge, x - r, y + fold - tilt]).fill({ color, alpha });
+  g.poly([x, y - edge, x + r, y + tilt, x + r, y + fold + tilt, x, y + fold - edge]).fill({
+    color: bill ? (face ? 0x69b174 : 0x345d46) : face ? 0xfffcdf : 0xae9985,
+    alpha,
+  });
+  if (Math.abs(fold) > 3) {
+    g.moveTo(x - r * 0.76, y - tilt * 0.76 + fold * 0.31)
+      .lineTo(x - 1, y - edge + fold * 0.31)
+      .stroke({ color: bill ? 0x204335 : 0x684939, width: 1.15, alpha });
+    shard(g, x + r * 0.44, y + tilt * 0.44 + fold * 0.65, 2.9, phase * 0.38, bill ? 0x2a5834 : 0xc12721, alpha);
   }
 }
 
-function burst(g: Graphics, b: Burst, t: number) {
+function fault(g: Graphics, p: At, q: At, seed: number, alpha: number, width: number) {
+  const n = 16,
+    dx = q.x - p.x,
+    dy = q.y - p.y,
+    len = Math.hypot(dx, dy) || 1;
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const f = i / n,
+      r = sin(f * Math.PI) * sin(seed + i * 721) * Math.min(24, len * 0.093);
+    const x = p.x + dx * f - (r * dy) / len,
+      y = p.y + dy * f + (r * dx) / len;
+    pts.push(x, y);
+    if (i === 5 || i === 9 || i === 12) {
+      const dir = sin(seed * 2 + i);
+      g.moveTo(x, y)
+        .lineTo(x + dir * 37, y + 5)
+        .lineTo(x + dir * 28, y + 22)
+        .lineTo(x + dir * 76, y + 49)
+        .stroke({ color: 0x9be5ff, width: 1.35, alpha });
+    }
+  }
+  for (const [color, k, a] of [
+    [0x285bff, 6, 0.14],
+    [0x5cfaff, 2.65, 0.52],
+    [0xf4ffff, 1, 1],
+  ] as const) {
+    g.moveTo(pts[0]!, pts[1]!);
+    for (let j = 2; j < pts.length; j += 2) g.lineTo(pts[j]!, pts[j + 1]!);
+    g.stroke({ color, width: width * k, alpha: alpha * a });
+  }
+}
+
+// Each beat uses the previous physical hit, never a random screen coordinate.
+function setPiece(g: Graphics, show: Encore, b: Burst, t: number, previous?: Burst) {
+  const { x, y } = b,
+    name = show.show;
+  const alpha = sat(Math.min(1 + t, 2 - t));
+  if (name === 'Controlled Demolition' && t < 0.28 && b.target) {
+    const w = b.target;
+    for (let i = 0; i < 6; i++) {
+      const p = worldToScreen(w.x + w.cellSize * (0.4 + (i * (w.w - 0.8)) / 5), w.y + w.cellSize * w.d, w.elev);
+      const u = t + 0.69 - i * 0.119;
+      if (u < 0 || u > 0.51) continue;
+      for (let j = 0; j < 8; j++) {
+        const dx = sin(j * 7.71 + i) * u * 87,
+          dy = (j * 19 - 72) * u;
+        shard(
+          g,
+          p.x + dx,
+          p.y + dy,
+          3 + u * 31,
+          j * 0.7 + u * 6,
+          u < 0.085 ? 0xffe6b2 : 0xb8a38d,
+          0.86 * (1 - u / 0.51),
+        );
+      }
+    }
+  }
+  if (name === 'Meteor Shower' && t < 0) {
+    const u = x + 260 * t,
+      v = y + 580 * t;
+    shard(g, u, y + 40 * t, 41 + 28 * t, 0.36, 0x261529, 0.34 * alpha);
+    for (let i = 0; i < 16; i++) {
+      const dx = sin(i * 713 + show.age * 15) * 17,
+        q = 10 + i * 6;
+      g.moveTo(u + dx, v)
+        .lineTo(u - 0.44 * q + dx * 0.43, v - q)
+        .stroke({
+          color: i < 5 ? 0xfffaad : i < 9 ? 0xffad32 : 0xff5214,
+          width: 17 - i * 0.79,
+          alpha: 0.86 - i * 0.035,
+        });
+    }
+    shard(g, u, v, 26, 1.15, 0xffe09a, 1);
+    shard(g, u + 2, v, 19, 0.95, 0x6a332c, 1);
+  }
+  if (name === 'Gas Leak') {
+    for (let i = 0; i < 38; i++) {
+      const a = i < 16 ? i : 16 - (i - 16) * 0.28,
+        dy = i < 16 ? i * 0.5 : 8 + (i - 16) * 0.54;
+      const u = x + a * 13,
+        v = y + dy * 12 + sin(i * 3.5 + show.age * 12) * 2.1;
+      const f = t + i / 52;
+      if (f < 0) shard(g, u, v, 10 + sin(3.1 * i) * 2, i * 0.02, 0xeee7ab, 0.31 * alpha);
+      else if (f < 0.27) {
+        shard(g, u, v - 14 * f, 14, 1.7 + sin(i * 77) * 0.25, 0xff5616, 1 - f / 0.27);
+        shard(g, u, v, 9, 1.4, 0xfff7a2, 1 - f / 0.27);
+      }
+    }
+  }
+  if ((name === 'Chain Reaction' || name === 'Domino Effect') && previous && t < 0) {
+    const u = 1 + t / (b.at - previous.at);
+    if (u < 0) return;
+    const source = previous.landing ?? previous;
+    const f = (a: number) => ({
+      x: source.x + (x - source.x) * a,
+      y: source.y + (y - source.y) * a - (name === 'Chain Reaction' ? 418 : 175) * a * (1 - a),
+    });
+    for (let i = 0; i < 16; i++) {
+      const a = u - i * 0.013;
+      if (a < 0) break;
+      const pt = f(a);
+      if (name === 'Chain Reaction') {
+        shard(
+          g,
+          pt.x + sin(i) * i * 0.38,
+          pt.y + i * sin(i * 33.8) * 0.6,
+          8 - i * 0.42,
+          show.age * 7 + i,
+          i < 4 ? 0xffef95 : 0xff6812,
+          1 - i / 16,
+        );
+      } else if (i % 4 === 0) shard(g, pt.x, pt.y, 32 - i * 1.7, 0.41 + a * 1.27, 0x584139, 1 - i / 16);
+    }
+  }
+  if (name === 'Act of God' && t > -0.44 && t < 0.59) {
+    const f = sat(Math.min((0.59 - t) * 3.6, (0.44 + t) * 4));
+    for (let i = 0; i < 76; i++) {
+      const r = 15 + i * 1.92,
+        a = i * 0.734 + show.age * 7.4;
+      const u = x + sin(i * 0.039 + show.age * 1.8) * i * 0.78,
+        v = y - i * 4.8;
+      const dx = cos(a) * r,
+        dy = sin(a) * r * 0.29;
+      g.moveTo(u + dx, v + dy)
+        .quadraticCurveTo(u - dy * 3, v + dx * 0.31, u - dx, v - dy - 7)
+        .stroke({ color: i % 3 ? 0x493b3a : 0xdabb98, width: 9 + r * 0.09, alpha: f * 0.29 });
+      if (i % 3 === 2) form(g, u + dx, v + dy, a, false, f);
+      if (i % 5 === 0) shard(g, u - dx, v - dy, 8, a, 0x372728, f);
+      if (i === 24) {
+        g.moveTo(u + dx - 9, v + dy + 29)
+          .lineTo(u + dx + 8, v + dy - 23)
+          .stroke({ color: 0x87857a, width: 3.5, alpha: f });
+        g.poly([u + dx - 14, v + dy - 31, u + dx + 21, v + dy - 19, u + dx + 17, v + dy - 9, u + dx - 18, v + dy - 21])
+          .fill({ color: 0x1b7551, alpha: f })
+          .stroke({ color: 0xffffff, width: 1, alpha: f });
+      }
+    }
+  }
+  if (name === 'Sinkhole') {
+    const r = 132 * sat(0.78 + t * 0.91);
+    const pts = [];
+    for (let i = 0; i < 19; i++) {
+      const a = (tau * i) / 19,
+        u = cos(a) * r * (1 + 0.16 * cos(i * 63)),
+        v = sin(a) * r * 0.43 * (1 + 0.21 * sin(i * 85));
+      pts.push(x + u, y + v);
+      g.moveTo(x + u * 0.82, y + v * 0.86)
+        .lineTo(x + u * 1.22 + v * 0.38, y + v * 1.11)
+        .lineTo(x + u * 1.45, y + v * 1.56)
+        .stroke({ color: 0x201418, width: 2.64, alpha });
+    }
+    g.poly(pts)
+      .fill({ color: 0x251a17, alpha: alpha * 0.89 })
+      .stroke({ color: 0x77462b, width: 6, alpha });
+    for (let i = 0; i < 19; i++) {
+      const j = i * 2,
+        k = (j + 2) % pts.length;
+      const u = pts[j]!,
+        v = pts[j + 1]!,
+        a = pts[k]!,
+        c = pts[k + 1]!;
+      g.poly([u, v, a, c, x + (a - x) * 0.88, y + 0.84 * (c - y) + 12, x + (u - x) * 0.8, y + 0.8 * (v - y) + 9]).fill({
+        color: i % 2 ? 0x61402c : 0x49322b,
+        alpha,
+      });
+      shard(g, u, v, 17, sin(i + show.age * 0.5), i % 2 ? 0x887058 : 0x656262, alpha);
+    }
+  }
+  if (name === 'The Big One') {
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < 15 * sat(t + 1); i++) {
+        const u = x + sign * i * 17,
+          v = y + sign * i * 6 + sin(i * 97) * 13;
+        g.moveTo(u, v)
+          .lineTo(u + sign * 17, y + sign * (i + 1) * 6 + sin((i + 1) * 97) * 13)
+          .stroke({ color: 0x271d1d, width: 6 - i * 0.28, alpha });
+        shard(g, u + 2, v - 5 - 12 * sat(1 - Math.abs(t) * 2), 11, sin(i * 73.5), 0x886953, alpha);
+      }
+    }
+  }
+  if (name === 'Budget Cuts' && t > 0) {
+    const u = x + sin(7 * t) * 23,
+      v = y + 25;
+    g.moveTo(x, y - 19)
+      .lineTo(u, v)
+      .stroke({ color: dark, width: 2, alpha });
+    g.poly([u - 8, v + 5, u - 4, v - 4, u + 4, v - 4, u + 8, v + 5]).fill({ color: 0x61523b, alpha });
+    shard(g, u, v + 6, 8, 0.04, 0xffc45b, alpha * (0.6 + 0.4 * cos(t * 37)));
+  }
+  if (name === 'Wrong Address' && t < 0) {
+    const f = sat((1 + t) * 1.55);
+    shard(g, x + 52 + 27 * f, y - 115 + 105 * f * f, 10, f * 4.1, 0x986248, alpha);
+  }
+  if ((name === 'Final Notice' || name === 'Permit Denied') && b.size > 2) {
+    if (t < 0) {
+      const r = 123 * (1 + t * 0.76);
+      g.poly([x - r, y - 12, x, y - 12 - r * 0.34, x + r, y - 7, x, y + r * 0.32]).fill({
+        color: 0x231930,
+        alpha: 0.7 * alpha,
+      });
+    }
+    if (t < 0.54) {
+      const v = y - (t < 0 ? 910 * t * t : 1550 * t * t);
+      g.roundRect(x - 48, v - 161, 96, 120, 38)
+        .fill(0x884632)
+        .stroke({ color: dark, width: 6 });
+      g.roundRect(x - 126, v - 66, 252, 54, 9)
+        .fill(0xd19147)
+        .stroke({ color: dark, width: 6 });
+      g.rect(x - 120, v - 14, 240, 18).fill(dark);
+      g.rect(x - 36, v - 146, 11, 59).fill(0xbd7153);
+    }
+    if (t > 0) {
+      for (let i = 0; i < 42; i++) {
+        const a = i * 2.4;
+        form(g, x + cos(a) * t * 177, y - (92 + i * 4) * t + 132 * t * t, a + 10 * t, false, alpha);
+      }
+      g.poly([x - 98, y - 7, x - 64, y - 28, x + 102, y + 9, x + 67, y + 29]).stroke({
+        color: 0xac2025,
+        alpha,
+        width: 7,
+      });
+    }
+  }
+  if (name === 'Hostile Takeover' && show.world && t < 0.78 && b.target) {
+    const target = b.target,
+      heading = b.at * 2.3;
+    const at = (u: number) => ({
+      x: target.x + (target.w * target.cellSize) / 2 + cos(heading) * u * 14,
+      y: target.y + (target.d * target.cellSize) / 2 + sin(heading) * u * 14,
+    });
+    for (let i = 0; i < 18; i++) {
+      const q = at(t - i * 0.039),
+        p = worldToScreen(q.x, q.y, target.elev);
+      shard(g, p.x, p.y - i * 0.42, 16 + i * 0.89, i * 6.7 + show.age, 0xbc9473, (1 - i / 18) * 0.52);
+      if (i < 5) shard(g, p.x + 8 * sin(i), p.y + i, 6, i * 1.65, 0xffdd5e, 0.85);
+      if (i % 3 === 0)
+        for (const j of [-0.72, 0.72]) {
+          const a = worldToScreen(q.x + j * sin(heading), q.y - j * cos(heading), target.elev);
+          const q2 = at(t - i * 0.039 + 0.109),
+            c = worldToScreen(q2.x + j * sin(heading), q2.y - j * cos(heading), target.elev);
+          g.moveTo(a.x, a.y)
+            .lineTo(c.x, c.y)
+            .stroke({ color: 0x352823, width: 6, alpha: alpha * 0.64 });
+        }
+    }
+    drawDozer(g, { ...show.world.driver, heading, ...at(t), elev: target.elev, odo: (t + 1) * 14 }, true);
+  }
+}
+function burst(g: Graphics, b: Burst, t: number, show: Encore, previous?: Burst) {
   const { x, y, kind, size: s, hue } = b;
   if (kind === 'star') {
-    const h = 125 * s;
+    const h = 162 * s;
     if (t < 0) {
-      const v = y - h * (1 - t * t);
-      g.moveTo(x, v)
-        .lineTo(x, Math.min(y, v + 42))
-        .stroke({ color: hue, alpha: 0.72, width: 3 });
-      g.circle(x, v, 4).fill(0xffffd6);
+      const u = x + sin(t * 3) * 19,
+        v = y - h * (1 - t * t);
+      g.moveTo(u, v)
+        .quadraticCurveTo(u - 4, v + 16, u - 8, Math.min(y, v + 42))
+        .stroke({ color: hue, width: 2.6, alpha: 0.79 });
+      shard(g, u, v, 6, 1.5, 0xfff9d0, 1);
       return;
     }
-    if (t > 1.65) return;
-    const alpha = 1 - t / 1.65;
-    for (let i = 0; i < 44; i++) {
-      const a = (tau * i) / 44,
-        r = (1 - Math.exp(-3 * t)) * s * (i % 2 ? 114 : 72);
-      const dx = Math.cos(a) * r,
-        dy = Math.sin(a) * r;
-      const v = y - h + t * t * 36;
-      g.moveTo(x + dx * 0.82, v + dy * 0.82 - 9 * t)
-        .lineTo(x + dx, v + dy)
-        .stroke({ color: i % 2 ? hue : 0xfff7ce, width: 3.2 * s, alpha });
-      if (i % 3) g.circle(x + dx, v + dy, 2.8 * s).fill({ color: 0xffffff, alpha });
+    if (t > 1.86) return;
+    const mode = Math.floor(b.at * 26) % 3;
+    const alpha = sat(1 - t / 1.86);
+    for (let i = 0; i < 66; i++) {
+      const angle = (tau * i) / 66 + sin(i * 82.1) * 0.065;
+      const speed = (1 - Math.exp(-2.9 * t)) * s * (mode === 0 ? (i % 3 === 2 ? 161 : 115) : 130 + sin(i * 233.5) * 36);
+      const dx = cos(angle) * speed,
+        dy = sin(angle) * speed * (mode === 1 ? 0.72 : 1);
+      const v = y - h + t * t * (mode === 2 ? 67 : 39) + t * sin(i * 120) * 16;
+      const u = x + dx + t * 13;
+      const k = (0.36 - 0.11 * t) * sat(1 - t * 0.38);
+      const core = i % 5 === 0 ? 0xfffdeb : hue;
+      const fade = Math.sqrt(alpha) * (0.87 + 0.13 * sin(i * 61 + t * 17));
+      g.moveTo(u - k * dx, v + dy * (1 - k) - t * 12)
+        .lineTo(u, v + dy)
+        .stroke({ color: core, width: 4.1 * s, alpha: fade });
+      if (i % 3 !== 1) shard(g, u, v + dy, 5.1 * s, angle, 0xfffbd3, fade);
+      if (mode === 2 && i % 4 === 0) shard(g, u - dx * 0.14, v + dy - 9, 2.8, angle, 0xffbb49, fade);
     }
-    g.circle(x, y - h, 52 * s).fill({ color: hue, alpha: alpha ** 5 * 0.55 });
     return;
   }
   if (t < 0) return;
   const alpha = 1 - t * 0.5;
   if (kind === 'arc') {
-    if (t > 0.48) return;
-    for (let i = 0; i < 2; i++) {
-      g.moveTo(x, y);
-      for (let k = 1; k < 21; k++) g.lineTo(x + Math.sin(k * 76 + b.x + Math.floor(t * 12)) * 24 + k * 4, y - k * 22);
-      g.stroke({ color: i ? 0xffffff : 0x4caeff, width: i ? 3 : 12, alpha: (i ? 1 : 0.5) * (1 - t * 2) });
-    }
-    for (const k of [4, 8, 13]) {
-      const u = x + Math.sin(k * 76 + x + Math.floor(t * 12)) * 24 + k * 4,
-        v = y - k * 22;
-      for (const side of [-1, 1]) {
-        g.moveTo(u, v)
-          .lineTo(u + side * 31, v + 14)
-          .lineTo(u + side * 25, v + 27)
-          .lineTo(u + side * 72, v + 46)
-          .lineTo(u + side * 95, v + 92)
-          .stroke({ color: 0xadeaff, width: 2, alpha: 1 - t * 2 });
-      }
-    }
-    g.circle(x, y, 88).fill({ color: 0x519aff, alpha: (0.5 - t) * 0.45 });
-    g.circle(x, y, 42).fill({ color: cyan, alpha: 0.5 - t });
+    if (t > 0.43) return;
+    const seed = x + Math.floor(t * 15);
+    if (show.show === 'Grid Down') {
+      const p = previous ?? show.origin;
+      const via = { x: (p.x + x) * 0.5, y: (p.y + y) * 0.5 - 64 };
+      fault(g, p, via, seed, 1 - t * 2, 2.4);
+      fault(g, via, b, seed + 23, 1 - t * 2, 2.4);
+      for (let i = 0; i < 5; i++) shard(g, x + i * 8, y - i * 2, 8, i * 0.7, 0xaaffff, 1 - t * 2);
+    } else fault(g, { x: x + 81, y: y - 660 }, b, seed, 1 - t * 2, 3.2);
     return;
   }
   if (kind === 'money' || kind === 'claim') {
-    for (let i = 0; i < 16; i++) {
-      const u = x + Math.cos(i * 8.2) * 145 * t,
-        v = y - (165 + i * 9) * t + 119 * t * t;
-      g.roundRect(u, v, 20, 4 + 7 * Math.abs(Math.sin(i + t * 8)), 1)
-        .fill({ color: kind === 'claim' ? 0xffefc3 : 0x70e197, alpha })
-        .stroke({ color: dark, width: 1.4, alpha });
-      g.circle(u + 10, v + 4, 3).fill({ color: kind === 'claim' ? 0xa83834 : 0x2c6444, alpha });
+    const bill = kind === 'money';
+    for (let i = 0; i < 22; i++) {
+      const u = x + cos(i * 8.2) * 185 * t + sin(i + t * 6) * t * 14;
+      const v = y - (215 + i * 7) * t + 128 * t * t;
+      form(g, u, Math.min(y + 26 + sin(i * 6.6) * 23, v), i + t * 8, bill, alpha);
     }
-    return;
-  }
-  const r = (1 - Math.exp(-3.4 * t)) * s;
-  g.ellipse(x, y, 110 * r, 55 * r).stroke({ color: 0xffe9ab, width: 5 * s, alpha: alpha ** 4 });
-  for (let i = 0; i < 16; i++) {
-    const a = i * 2.4;
-    const u = x + Math.cos(a) * 53 * r,
-      v = y + Math.sin(a) * 31 * r - t * (37 + i * 2) * s;
-    g.circle(u, v, (19 + (i % 5) * 6) * r).fill({ color: kind === 'dust' ? 0xd2be9e : 0x302d32, alpha: alpha * 0.66 });
-    if (kind === 'blast' && t < 0.95) {
-      g.circle(u, v, (32 + (i % 4) * 6) * r * (1 - t)).fill({ color: i % 2 ? 0xff5a1a : 0xffad20, alpha });
-      g.circle(u, v, 22 * r * (1 - t)).fill({ color: 0xfff6af, alpha });
-      g.moveTo(u, v)
-        .lineTo(x + Math.cos(a) * 105 * r, v - 68 * r)
-        .stroke({ color: gold, width: 2, alpha: alpha ** 3 });
+    if (bill && t > 1 && show.world) {
+      const d = show.world.driver;
+      const p = worldToScreen(d.x + cos(d.heading) * 1.53, d.y + sin(d.heading) * 1.53, (d.elev ?? 0) + 0.7);
+      form(g, p.x, p.y, 1.7 * b.at, true, sat((t - 1) * 4) * alpha * 2);
     }
   }
 }

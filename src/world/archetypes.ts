@@ -1,3 +1,4 @@
+import { bulk } from '../sim/stores';
 import { schools, schoolVariant } from "./schoolVariants";
 import { buildingPackages } from './data/buildings/packages';
 import { parseCampaignPlacement } from './campaignPlacement';
@@ -80,7 +81,7 @@ const buildingShape: Shape = { version: 'number', id: 'string', kind: 'string', 
   'elevatedTank?': { radius: 'number', height: 'number', minimumLegs: 'number', warningDuration: 'number', fallDuration: 'number' },
   'monument?': { figure: 'string', 'fall?': 'string', 'reach?': 'number', 'girth?': 'number', 'crush?': 'number', height: 'number', minimumSupport: 'number', warningDuration: 'number', fallDuration: 'number', bonus: 'number', color: 'number', 'span?': { reach: 'number', piers: ['number'], 'mast?': 'number', interval: 'number' } },
   'canopy?': { columns: [{ x: 'number', y: 'number' }] },
-  'silos?': [{ id:'string',gx:'number',gy:'number',diameter:'number',height:'number',minimumSupports:'number',feed:{gx:'number',gy:'number',floor:'number'} }],
+  'silos?': [{ id:'string','contents?':'string',gx:'number',gy:'number',diameter:'number',height:'number',minimumSupports:'number',feed:{gx:'number',gy:'number',floor:'number'} }],
   'openDecks?': { columns: [{ x: 'number', y: 'number' }] },
   'floorVoids?': [{ floor:'number', x:'number', y:'number', w:'number', d:'number' }],
   'cellSize?': 'number', 'generationOrder?': 'number', 'fasciaColor?': 'number', 'wallColor?': 'number',
@@ -294,9 +295,10 @@ function openDeckIssues(a: Archetype, issues: string[]): void {
 function siloIssues(a: Archetype, issues: string[]): void {
   const silos = a.silos;
   if (!silos) return;
-  if (!within(silos.length, 1, 4) || a.canopy || a.openDecks || a.elevatedTank || a.coreCollapse) issues.push('Silos require an ordinary headhouse and 1-4 bins');
+  if (!within(silos.length, 1, 6) || a.canopy || a.openDecks || a.elevatedTank || a.coreCollapse) issues.push('Silos require an ordinary headhouse and 1-6 bins');
   const ids = new Set<string>();
   for (const s of silos) {
+    if (s.contents !== undefined && !Object.hasOwn(bulk, s.contents)) issues.push('Unknown silo contents ' + s.contents);
     if (ids.has(s.id) || !siloBinValid(a, s) || !siloSupportValid(a, s)) issues.push('Invalid silo dimensions, support threshold or feed mount');
     ids.add(s.id);
     siloBaseIssues(a, s, issues);
@@ -309,7 +311,7 @@ function siloBaseIssues(a: Archetype, s: SiloDef, issues: string[]): void {
 }
 function siloBinValid(a: Archetype, s: SiloDef): boolean {
   return !!s.id && [s.gx, s.gy, s.diameter, s.minimumSupports, s.feed.gx, s.feed.gy, s.feed.floor].every(Number.isInteger) &&
-    oddWithin(s.diameter, 5, 9) && s.gx >= 0 && s.gy >= 0 && s.gx + s.diameter <= a.w && s.gy + s.diameter <= a.d;
+    oddWithin(s.diameter, 3, 9) && s.gx >= 0 && s.gy >= 0 && s.gx + s.diameter <= a.w && s.gy + s.diameter <= a.d;
 }
 function siloSupportValid(a: Archetype, s: SiloDef): boolean {
   return Number.isFinite(s.height) && within(s.height, 3, a.floors * 2.35) && within(s.minimumSupports, 3, 7) && occupied(a, s.feed.floor, s.feed.gx, s.feed.gy);

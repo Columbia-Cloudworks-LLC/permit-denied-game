@@ -574,6 +574,17 @@ function breakDeadLoad(building: Building, fixture: RooftopFixture, floor: numbe
   const def = ROOFTOP_KINDS[fixture.kind], c = fixtureCenter(building, fixture), z = floor * FLOOR_Z + 0.3;
   fixture.state = "gone";
   building.visualRevision++;
+  if (fixture.cistern) {
+    // The ruptured header drains over the closest parapet. Discharge on
+    // the outside of its bearing wall, even if the storey below survived.
+    const left = c.x - building.x, north = c.y - building.y;
+    const right = building.w * building.cellSize - left, south = building.d * building.cellSize - north;
+    const run = Math.min(left, north, right, south);
+    const dirX = run === left ? -1 : run === right ? 1 : 0;
+    const dirY = dirX ? 0 : run === north ? -1 : 1;
+    result.ruptures.push({ kind: "cistern", dirX, dirY, radius: .66, z,
+      x: c.x + (run + .75) * dirX, y: c.y + (run + .75) * dirY });
+  }
   const rng = new Rng(mixSeed(fixture.seed));
   const pieces = fixture.mass > 6 ? 3 : 2;
   for (let i = 0; i < pieces; i++) {
@@ -584,7 +595,7 @@ function breakDeadLoad(building: Building, fixture: RooftopFixture, floor: numbe
     });
   }
   particles.burst("metal", c.x, c.y, z, 0.8 + fixture.mass * 0.1);
-  if (def.fx) machineBreak(particles, events, def.fx, c.x, c.y, z + 0.3, 1);
+  if (def.fx && !fixture.cistern) machineBreak(particles, events, def.fx, c.x, c.y, z + 0.3, 1);
   result.cash += fixture.value;
   events.push({ kind: "crush", x: c.x, y: c.y, z, mag: Math.min(1.8, 0.7 + fixture.mass * 0.1), material: "metal", cash: fixture.value, salvage: fixture.salvage });
 }

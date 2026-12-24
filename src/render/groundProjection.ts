@@ -16,13 +16,22 @@ export const currentGround = () => receiver;
 let tangent: ((x: number, y: number) => number) | undefined;
 
 /** A single contact plane keeps the track assembly rigid when cresting a bank. */
-export function onTracks(field: Relief, d: { x: number; y: number; heading: number; elev?: number; deckId?: string; gradePitch?: number }, paint: () => void) {
-  const { pitch, roll } = d.deckId ? { pitch: d.gradePitch ?? 0, roll: 0 } : contactPlane(field, d.x, d.y, d.heading);
-  const c = Math.cos(d.heading), s = Math.sin(d.heading), z = d.deckId ? d.elev! : heightAt(field, d.x, d.y);
+export function onTracks(
+  field: Relief | undefined,
+  d: { x: number; y: number; heading: number; elev?: number; deckId?: string; gradePitch?: number },
+  paint: () => void,
+  bed?: { z: number; pitch: number; roll: number },
+) {
+  const plane = d.deckId || !field ? { pitch: d.gradePitch ?? 0, roll: 0 } : contactPlane(field, d.x, d.y, d.heading);
+  const pitch = plane.pitch + (bed?.pitch ?? 0), roll = plane.roll + (bed?.roll ?? 0);
+  const c = Math.cos(d.heading), s = Math.sin(d.heading);
+  const z = (d.deckId ? d.elev! : field ? heightAt(field, d.x, d.y) : 0) + (bed?.z ?? 0);
   const previous = tangent;
   tangent = (x, y) => z + (x - d.x) * (c * pitch - s * roll) + (y - d.y) * (s * pitch + c * roll);
-  try { onGround(field, paint); }
-  finally { tangent = previous; }
+  try {
+    if (field) onGround(field, paint);
+    else paint();
+  } finally { tangent = previous; }
 }
 
 export const groundZ = (x: number, y: number) => tangent ? tangent(x, y) : receiver ? heightAt(receiver, x, y) : 0;

@@ -77,7 +77,10 @@ export class CashCounter {
   light(): void {
     if (this.reduced.matches || document.hidden) return;
     this.root.animate?.(
-      [{ filter: 'brightness(1.7) drop-shadow(0 0 6px #ffcf5c)', transform: 'scale(1.06)' }, { filter: 'none', transform: 'none' }],
+      // Fade the halo itself. Sweeping its blur through several kernel
+      // sizes can stall the compositor on the first payout of a run.
+      [{ filter: 'brightness(1.7) drop-shadow(0 0 6px #ffcf5c)', transform: 'scale(1.06)' },
+        { filter: 'brightness(1) drop-shadow(0 0 6px #ffcf5c00)', transform: 'none' }],
       { duration: 420, easing: 'ease-out' },
     );
   }

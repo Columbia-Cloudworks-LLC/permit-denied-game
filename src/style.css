@@ -399,6 +399,11 @@ dt { color: #d9b96f; font: bold 11px/1.5 var(--mono); } dd { margin: 0; color: #
 .cash-wheel { position: relative; display: block; overflow: hidden; width: .72em; height: 1.3em; border-left: 1px solid #555849; border-right: 1px solid #090f09; background: #252b22; }
 .cash-wheel:after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#0009, transparent 35% 65%, #0009); box-shadow: inset 0 1px 2px #000; }
 .cash-reel { display: block; }
+/* Keep the small, clipped wheels on the compositor when the dial lights. */
+@media (prefers-reduced-motion: no-preference) {
+  .cash-counter { will-change: transform, filter; }
+  .cash-reel { will-change: transform; }
+}
 .cash-reel > span { display: block; height: 1.3em; line-height: 1.3em; text-align: center; }
 .cash-symbol, .cash-comma { color: #c6c0a8; }
 .cash-symbol { margin-right: 3px; }

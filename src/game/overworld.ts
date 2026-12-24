@@ -34,7 +34,6 @@ export { postcard } from '../render/postcard';
  * startup graph may import this module statically, or the chunk folds back into the initial JS.
  */
 import { destinationById, destinationFor } from '../world/destinations';
-export { prepareGalenaImpacts } from './galenaImpact';
 import { prepareSiteArt } from '../world/cityPlans/siteArt';
 import { applyProfile } from '../world/placeProfiles';
 import { countyAt, countyEnvironment, COUNTIES_PER_REGION } from '../world/counties';

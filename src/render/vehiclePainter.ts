@@ -8,10 +8,13 @@ export interface VehicleFace {
     points: Vertex[];
     color: number;
     part: string;
+    /** Only valid on original, unsplit panels while assembling the BSP. */
+    plane?: Plane;
 }
 interface Plane {
     normal: Vertex;
     offset: number;
+    first: number;
 }
 interface Node {
     plane: Plane;
@@ -35,26 +38,31 @@ function planeOf(points: Vertex[]): Plane | undefined {
         normal.x /= length;
         normal.y /= length;
         normal.z /= length;
-        return { normal, offset: dot(normal, a) };
+        return { normal, offset: dot(normal, a), first: i === 1 ? length : 0 };
     }
     return undefined;
 }
-export function faceVisible(points: Vertex[]): boolean {
+export function facingPlane(points: Vertex[]) {
     const plane = planeOf(points);
-    return !!plane && dot(plane.normal, VIEW) > EPSILON;
+    return plane && dot(plane.normal, VIEW) > EPSILON ? plane : undefined;
+}
+export function faceVisible(points: Vertex[]): boolean {
+    return !!facingPlane(points);
 }
 /** Insert a face into a BSP node: coplanar faces join it, a face spanning its plane is split in two. */
 function insert(node: Node | undefined, face: VehicleFace): Node | undefined {
     if (!node) {
-        const plane = planeOf(face.points);
+        const plane = face.plane ?? planeOf(face.points);
         return plane ? { plane, faces: [face] } : undefined;
     }
     // Most faces lie wholly on one side. Do not allocate a distances array
     // and three callbacks for every level of the tree they pass through.
     let front = false, back = false;
     const plane = node.plane;
-    for (const point of face.points) {
-        const distance = dot(plane.normal, point) - plane.offset;
+    const { x, y, z } = plane.normal;
+    for (let i = 0; i < face.points.length; i++) {
+        const point = face.points[i]!;
+        const distance = x * point.x + y * point.y + z * point.z - plane.offset;
         if (distance > EPSILON) front = true;
         else if (distance < -EPSILON) back = true;
         if (front && back) break;
@@ -67,8 +75,10 @@ function insert(node: Node | undefined, face: VehicleFace): Node | undefined {
         node.back = insert(node.back, face);
     else {
         const halves = splitFace(face.points, plane);
-        node.front = insert(node.front, { ...face, points: halves.front });
-        node.back = insert(node.back, { ...face, points: halves.back });
+        // Clipping can change the first valid triangle. Recompute its
+        // exact plane for both fragments, including non-planar tyres.
+        node.front = insert(node.front, { points: halves.front, color: face.color, part: face.part });
+        node.back = insert(node.back, { points: halves.back, color: face.color, part: face.part });
     }
     return node;
 }
@@ -100,9 +110,9 @@ export function orderVehicleFaces(faces: VehicleFace[]): VehicleFace[] {
     // Large body planes partition first. Starting with tire facets would slice the
     // entire cab into tiny fragments along every tread and create raster seams.
     const area = (face: VehicleFace) => {
-        let sum = 0;
+        let sum = face.plane?.first ?? 0;
         const a = face.points[0]!;
-        for (let i = 1; i < face.points.length - 1; i++) {
+        for (let i = sum ? 2 : 1; i < face.points.length - 1; i++) {
             const n = cross(sub(face.points[i]!, a), sub(face.points[i + 1]!, a));
             sum += Math.hypot(n.x, n.y, n.z);
         }

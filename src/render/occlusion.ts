@@ -130,11 +130,16 @@ export class VisibilityFades {
   begin(): void { this.touched.clear(); }
   /** Eases toward `target` and lands on it exactly once within a thousandth, so callers can tell a settled fade. */
   sample(key: string, target: number, dt: number): number {
-    this.touched.add(key);
-    const old = this.values.get(key) ?? 1;
+    const previous = this.values.get(key);
+    if (previous === undefined && target === 1) return 1;
+    const old = previous ?? 1;
     const eased = old + (target - old) * (1 - Math.exp(-12 * Math.min(.1, dt)));
     const value = Math.abs(target - eased) < SETTLED_FADE ? target : eased;
-    this.values.set(key, value);
+    if (value === 1) this.values.delete(key);
+    else {
+      this.touched.add(key);
+      this.values.set(key, value);
+    }
     return value;
   }
   /** Holds fades a cached draw reused this frame without sampling them. */
@@ -216,6 +221,31 @@ function sliceWallSpan(span: WallSpan, a: number, b: number, depth: number): Wal
   return { ...span, gy0: a, gy1: b, depth };
 }
 
+function wallWithinReach(b: Building, span: WallSpan, dozer: OccludeDozer): boolean {
+  const south = span.dir === "south";
+  const along0 = south ? span.gx0 : span.gy0;
+  const along1 = south ? span.gx1 : span.gy1;
+  // The plane is shared by the entire run. Reject it before projecting
+  // each cell, preserving the live midpoint depth even for a whole wall.
+  const dist = south ? b.y + (span.gy0 + 1) * b.cellSize - dozer.y
+    : b.x + (span.gx0 + 1) * b.cellSize - dozer.x;
+  const pos = south ? dozer.x : dozer.y, origin = south ? b.x : b.y;
+  return dist >= PLANE_IN_FRONT && dist <= WALL_OCCLUDE_NEAR &&
+    pos >= origin + along0 * b.cellSize - WALL_OCCLUDE_ALONG_PAD &&
+    pos <= origin + along1 * b.cellSize + b.cellSize + WALL_OCCLUDE_ALONG_PAD;
+}
+
+/** Same eligibility as the normal split, without allocating runs. */
+export function wallCanFade(b: Building, span: WallSpan, d: OccludeDozer): boolean {
+  if (!wallWithinReach(b, span, d)) return false;
+  const south = span.dir === "south";
+  const end = south ? span.gx1 : span.gy1;
+  for (let i=south ? span.gx0 : span.gy0; i<=end; i++) {
+    if (wallCellOcclusionFade(b, span.dir, south ? i : span.gx0, south ? span.gy0 : i, span.floor, d) !== 1) return true;
+  }
+  return false;
+}
+
 /** Consecutive same-fade cells so a merged facade only ghosts the blocking run. */
 export function wallSpanFadeRuns(
   b: Building,
@@ -225,6 +255,8 @@ export function wallSpanFadeRuns(
   const south = span.dir === "south";
   const along0 = south ? span.gx0 : span.gy0;
   const along1 = south ? span.gx1 : span.gy1;
+  if (!wallWithinReach(b, span, dozer))
+    return [{ span: wallRun(b, span, along0, along1), fade: 1 }];
   const fadeAt = (i: number) => i > along1 ? Number.NaN
     : wallCellOcclusionFade(b, span.dir, south ? i : span.gx0, south ? span.gy0 : i, span.floor, dozer);
   const runs: { span: WallSpan; fade: number }[] = [];

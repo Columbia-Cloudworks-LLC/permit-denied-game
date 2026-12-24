@@ -3,7 +3,7 @@ import type { Dozer } from '../vehicle/dozer';
 import { ISO_Z } from '../game/constants';
 import { clamp } from '../game/math';
 import { worldToScreen } from '../world/iso';
-import { drawDozer } from './vehicles';
+import { cityArt } from './cityArt';
 import { project } from './shadowGeometry';
 
 const TAU = Math.PI * 2;
@@ -29,7 +29,7 @@ export function airborneDozer(g: Graphics, d: Dozer, p: Pose, angle: number, hea
   const shadow = project(p.x, p.y, Math.max(0, p.z - ground));
   const q = worldToScreen(shadow.x, shadow.y, ground);
   g.ellipse(q.x, q.y, 37, 15).fill({ color: 0x1c1920, alpha: 0.36 / (1 + Math.max(0, p.z - ground) * 0.12) });
-  drawDozer(g, {
+  cityArt?.drawDozer(g, {
     ...d,
     x: p.x,
     y: p.y,

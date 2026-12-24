@@ -3,6 +3,7 @@ import { SIM_DT } from '../game/constants';
 import { campaignLevelById } from '../game/campaign';
 import { ParticlePool } from '../fx/particles';
 import { stepWorld } from '../sim/worldSim';
+import { spawnAsset } from '../world/catalog';
 import { createTown } from '../world/town';
 import { createDozer, type Dozer } from './dozer';
 import { settleTraffic, bullyRam, createTraffic, requestPolice, rubbleBetween, seesDozer, sightBlocked, stepTraffic, trafficConfigFor, type TrafficConfig } from './traffic';
@@ -75,6 +76,32 @@ describe('pursuit ram', () => {
 });
 
 describe('traffic', () => {
+  it('reuses only unchanged prop footprints when repricing lanes', () => {
+    const { town, dozer } = trafficTown('suburb', { civilians: 0 });
+    const t = town.traffic!, point = t.samples[0]!;
+    const p = spawnAsset('mailbox', point.x, point.y);
+    p.x = point.x - p.w / 2;
+    p.y = point.y - p.d / 2;
+    town.props = [p];
+    const refresh = () => {
+      t.blockT = 0;
+      stepTraffic(town, dozer, SIM_DT);
+      return t.barriers.find(b => b.prop === p);
+    };
+    const first = refresh();
+    expect(first).toBeDefined();
+    expect(t.laneBlocked.has(point.lane)).toBe(true);
+    expect(refresh()).toBe(first);
+    p.x += 10000;
+    expect(refresh()).toBeUndefined();
+    p.x = point.x - p.w / 2;
+    p.parcelAligned = false;
+    p.heading = 1.2;
+    expect(refresh()?.heading).toBe(1.2);
+    p.broken = true;
+    expect(refresh()).toBeUndefined();
+  });
+
   it('keeps the first blocker across a cell boundary when a large parked population enables the index', () => {
     const { town, dozer } = trafficTown('suburb');
     const v = agents(town.vehicles, 'civilian')[0]!;

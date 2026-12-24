@@ -1,4 +1,7 @@
-import { DEBRIS, FIRE, FIREBALL, type FireballSpec } from '../game/constants';
+import { advanceFire } from './spread';
+import { wetWall } from './saturation';
+import { burstAt, charAt, fireContact, kindle, quench, stepHeat } from './ignition';
+import { DEBRIS, FIRE, FIREBALL, FLOOR_Z, type FireballSpec } from '../game/constants';
 import type { ParticlePool } from '../fx/particles';
 import { applyCellDamage } from '../structure/building';
 import { cellCenter, cellPresent, type Building, type Cell, type WorldEvent } from '../structure/types';
@@ -13,8 +16,8 @@ import { armFuse, hazardsOf, type CellFire, type Fuse, type HazardState } from '
 /**
  * Explosions and fire. A broken fuel prop hisses on a fuse (`fuse.ts`), then vents a fireball
  * biased along the way it was pushed: it breaks walls, cooks off other fuel, scorches the ground,
- * leaves burning fuel behind and sets timber alight. Fire stays inside the building it started in
- * and lasts 8 to 15 seconds from ignition; rain and snow cut that short. Everything it destroys
+ * leaves burning fuel behind and sets timber alight. Timber spreads fire through connected cells. Ground fuel and hot debris
+ * can ignite new surfaces. Rain and snow shorten the burn. Everything it destroys
  * pays as if the blade had done it. The dozer takes engine heat, never damage.
  */
 
@@ -36,7 +39,7 @@ const flammable = (cell: Cell) => cell.material === 'wood';
 /** Set a cell alight for `seconds`. Masonry, steel and glass never catch. Returns whether it lit. */
 export function igniteCell(town: Town, building: Building, cell: Cell, seconds: number): boolean {
   const hazards = hazardsOf(town);
-  if (cell.burning || !cellPresent(cell) || !flammable(cell) || seconds <= 0 || hazards.fires.length >= FIRE.maxCells) return false;
+  if (cell.burning || !cellPresent(cell) || !flammable(cell) || wetWall(town, building, cell) || seconds <= 0 || hazards.fires.length >= FIRE.maxCells) return false;
   cell.burning = true;
   hazards.fires.push({ building, cell, t: seconds, spreadT: FIRE.spreadSeconds * hazards.rng.range(0.5, 1.2) });
   return true;
@@ -47,19 +50,21 @@ export function stepHazards(town: Town, dozer: Dozer, particles: ParticlePool, e
   const hazards = town.hazards;
   if (!hazards) return 0;
   hazards.flash = Math.max(0, hazards.flash - dt * 2.4);
-  if (!hazards.fuses.length && !hazards.fires.length && !hazards.pools.length) return 0;
-  let cash = 0;
+  const wet=wetness(town.weather);
+  let cash = stepHeat(town,hazards,dt,particles,events,wet);
+  advanceFire(town,hazards,dt,(b,c,t)=>igniteCell(town,b,c,t));
+  if (!hazards.fuses.length && !hazards.fires.length && !hazards.pools.length && !hazards.burn.hot.length) return cash;
   // A fireball may light new fuses; they join the list and burn down on later steps.
   for (const fuse of [...hazards.fuses]) {
     fuse.t -= dt;
     if (fuse.t > 0) {
       hiss(fuse, hazards, particles, dt);
+      prepareBlast(town, fuse);
       continue;
     }
     hazards.fuses.splice(hazards.fuses.indexOf(fuse), 1);
     cash += fireball(town, dozer, hazards, fuse, particles, events);
   }
-  const wet = wetness(town.weather);
   cash += burnCells(town, hazards, particles, events, wet, dt);
   burnPools(town, hazards, particles, wet, dt);
   emitFlames(hazards, particles, wet);
@@ -90,23 +95,61 @@ function buildingsNear(town: Town, x: number, y: number, radius: number): Buildi
     && y + radius >= b.y && y - radius <= b.y + b.d * b.cellSize);
 }
 
+// Only geometric coefficients can be prepared during the warning. Health,
+// cladding, visibility, ignition, impulses, events and RNG all belong to impact.
+// One nearby footprint per tick. A short fuse or an edited map just calculates
+// the remaining positions synchronously in the normal iteration order.
+function blastVector(fuse: Fuse, spec: FireballSpec, b: Building, cell: Cell) {
+  const p = cellCenter(b, cell);
+  const dx = p.x - fuse.x, dy = p.y - fuse.y;
+  const s = strengthAt(fuse, spec.radius, dx, dy) * Math.max(0, 1 - (p.z - 1.1) / (spec.radius * 1.1)) * spec.power;
+  const dist = s > 0 ? Math.hypot(dx, dy) || 1 : 1;
+  return { gx: cell.gx, gy: cell.gy, floor: cell.floor, s, nx: dx / dist, ny: dy / dist };
+}
+
+interface BlastPlan {
+  origin: Fuse;
+  queue: Building[];
+  prepared: Map<Building, { x: number; y: number; size: number; cells: ReturnType<typeof blastVector>[] }>;
+}
+const blastPlans = new WeakMap<Fuse, BlastPlan>();
+function prepareBlast(town: Town, fuse: Fuse) {
+  let plan = blastPlans.get(fuse);
+  const spec = FIREBALL.kinds[fuse.kind];
+  if (!plan) {
+    const queue = buildingsNear(town, fuse.x, fuse.y, spec.radius * (1 + FIREBALL.bias));
+    blastPlans.set(fuse, plan = { origin: { ...fuse }, queue, prepared: new Map() });
+  }
+  const b = plan.queue.pop();
+  if (!b) return;
+  const { origin } = plan;
+  plan.prepared.set(b, { x: b.x, y: b.y, size: b.cellSize,
+    cells: b.cells.map(c => blastVector(origin, FIREBALL.kinds[origin.kind], b, c)) });
+}
+
 function fireball(town: Town, dozer: Dozer, hazards: HazardState, fuse: Fuse, particles: ParticlePool, events: WorldEvent[]): number {
   const spec: FireballSpec = FIREBALL.kinds[fuse.kind];
+  burstAt(hazards,fuse.kind,fuse.x,fuse.y,.35,spec.radius,fuse.dirX,fuse.dirY);
   const { x, y } = fuse, reach = spec.radius * (1 + FIREBALL.bias);
   const seconds = blazeSeconds(town, hazards);
   let cash = 0;
 
+  const plan = blastPlans.get(fuse), src = plan?.origin;
+  const prepared = src && x === src.x && y === src.y && fuse.kind === src.kind &&
+    src.dirX === fuse.dirX && src.dirY === fuse.dirY ? plan.prepared : undefined;
+  blastPlans.delete(fuse);
   for (const b of buildingsNear(town, x, y, reach)) {
-    for (const cell of b.cells) {
+    const entry = prepared?.get(b);
+    const vectors = entry && entry.x === b.x && entry.y === b.y && entry.size === b.cellSize ? entry.cells : undefined;
+    for (let i = 0; i < b.cells.length; i++) {
+      const cell = b.cells[i]!;
       if (!cellPresent(cell)) continue;
-      const p = cellCenter(b, cell);
-      const dx = p.x - x, dy = p.y - y;
-      // The fireball is a ground burst: it thins out with height.
-      const s = strengthAt(fuse, spec.radius, dx, dy) * Math.max(0, 1 - (p.z - 1.1) / (spec.radius * 1.1)) * spec.power;
+      const v = vectors?.[i];
+      const { s, nx, ny } = v && v.gx === cell.gx && v.gy === cell.gy && v.floor === cell.floor
+        ? v : blastVector(fuse, spec, b, cell);
       if (s <= 0) continue;
-      const dist = Math.hypot(dx, dy) || 1;
       const skin = (cell.cladding?.hp ?? 0) * Math.min(1, s * 2);
-      cash += applyCellDamage(b, cell, cell.maxHp * FIREBALL.share[cell.material] * s + skin, dx / dist, dy / dist, particles, events);
+      cash += applyCellDamage(b, cell, cell.maxHp * FIREBALL.share[cell.material] * s + skin, nx, ny, particles, events);
       if (s > 0.12) igniteCell(town, b, cell, seconds);
     }
   }
@@ -117,6 +160,8 @@ function fireball(town: Town, dozer: Dozer, hazards: HazardState, fuse: Fuse, pa
     const s = strengthAt(fuse, spec.radius, dx, dy) * spec.power;
     if (s <= 0) continue;
     const dist = Math.hypot(dx, dy) || 1;
+    if(prop.assetId.startsWith('hay-bale'))kindle(hazards,'hay',prop.x+prop.w/2,prop.y+prop.d/2,.38,1.17,seconds*.79);
+    if(prop.assetId==='car')kindle(hazards,'rubber',prop.x+prop.w/2,prop.y+prop.d/2,.5,1.07,seconds);
     prop.hp -= FIREBALL.propDamage * s;
     prop.vx += (dx / dist) * FIREBALL.impulse * s;
     prop.vy += (dy / dist) * FIREBALL.impulse * s;
@@ -150,7 +195,7 @@ function fireball(town: Town, dozer: Dozer, hazards: HazardState, fuse: Fuse, pa
   if (fuse.kind === 'pump') tapTank(town, hazards, x, y);
   if (spec.pool > 0) {
     const burn = spec.sustained ? FIRE.maxSeconds * (1 - wetness(town.weather) * 0.7) : seconds;
-    hazards.pools.push({ x: x + fuse.dirX * 0.4, y: y + fuse.dirY * 0.4, r: spec.pool, t: burn, igniteT: 0 });
+    hazards.pools.push({ kind:fuse.kind,x: x + fuse.dirX * 0.4, y: y + fuse.dirY * 0.4, r: spec.pool, t: burn, igniteT: 0 });
   }
   scorch(town, hazards, fuse, spec.radius, spec.dust ? 0.5 : 1);
   hazards.flash = Math.min(1, 0.5 + spec.power * 0.3) * (spec.dust ? 0.6 : 1);
@@ -196,14 +241,17 @@ function dustCloud(town: Town, hazards: HazardState, fuse: Fuse, spec: FireballS
 }
 
 /** Water over the ground: every fire and pool of burning fuel within `radius` goes out in steam. */
-export function douse(town: Town, x: number, y: number, radius: number, particles: ParticlePool): number {
+export function douse(town: Town, x: number, y: number, radius: number, particles: ParticlePool, groundOnly=false): number {
   const hazards = town.hazards;
   particles.spawn('steam', x, y, 0.4, 6, 2.4, 1.8);
   if (!hazards) return 0;
+  quench(hazards,x,y,radius,groundOnly);
   let out = 0;
   for (let i = hazards.fires.length - 1; i >= 0; i--) {
     const fire = hazards.fires[i]!, c = cellCenter(fire.building, fire.cell);
-    if (Math.hypot(c.x - x, c.y - y) > radius) continue;
+    if ((groundOnly && fire.cell.floor>0)||Math.hypot(c.x - x, c.y - y) > radius) continue;
+    const side=fire.cell.exterior.south?1:fire.cell.exterior.east?2:0;
+    if(side && (fire.age??0)>.6)charAt(hazards,c.x+(side===2?fire.building.cellSize*.5:0),c.y+(side===1?fire.building.cellSize*.5:0),c.z,.69,side,fire.building.id,fire.cell);
     fire.cell.burning = false;
     hazards.fires.splice(i, 1);
     particles.spawn('steam', c.x, c.y, c.z, 2, 1, 2.4);
@@ -211,7 +259,13 @@ export function douse(town: Town, x: number, y: number, radius: number, particle
   }
   for (let i = hazards.pools.length - 1; i >= 0; i--) {
     const pool = hazards.pools[i]!;
-    if (Math.hypot(pool.x - x, pool.y - y) > radius) continue;
+    if (Math.hypot(pool.x - x, pool.y - y) > radius) {
+      const cut=pool.path?.findIndex(p=>Math.hypot(p.x-x,p.y-y)<=radius)??-1;
+      if(cut>=0)pool.path!.splice(cut);
+      continue;
+    }
+    charAt(hazards,pool.x,pool.y,0,pool.r*.8);
+    hazards.burn.scars.at(-1)!.age=62;
     hazards.pools.splice(i, 1);
     particles.spawn('steam', pool.x, pool.y, 0.4, 8, 1.6, 2.6);
     out++;
@@ -255,26 +309,103 @@ function scorch(town: Town, hazards: HazardState, fuse: Fuse, radius: number, de
 /** Same-floor neighbours, then the cell above and the one below. */
 const SPREAD: readonly (readonly [number, number, number])[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
-function burnCells(town: Town, hazards: HazardState, particles: ParticlePool, events: WorldEvent[], wet: number, dt: number): number {
+function burnCells(
+  town: Town,
+  hazards: HazardState,
+  particles: ParticlePool,
+  events: WorldEvent[],
+  wet: number,
+  dt: number,
+): number {
   let cash = 0;
   const fires = hazards.fires;
   for (let i = fires.length - 1; i >= 0; i--) {
     const fire = fires[i]!;
     fire.t -= dt;
-    if (fire.t <= 0 || !cellPresent(fire.cell)) {
+    fire.age = (fire.age ?? 0) + dt;
+    const standing = cellPresent(fire.cell);
+    if (fire.t <= 0 || !standing) {
+      const center = cellCenter(fire.building, fire.cell);
+      const edge = fire.cell.exterior.south ? 1 : fire.cell.exterior.east ? 2 : 0;
+      const offset = fire.building.cellSize * 0.51;
+      if (edge && standing)
+        charAt(
+          hazards,
+          center.x + (edge === 2 ? offset : 0),
+          center.y + (edge === 1 ? offset : 0),
+          center.z,
+          0.85,
+          edge,
+          fire.building.id,
+          fire.cell,
+        );
+      if (!standing && fire.age > 0.3 && fire.t > 0) {
+        const { gx, gy, floor } = fire.cell;
+        const wakes = hazards.burn.wakes;
+        if (wakes.length >= FIRE.maxCells) wakes.shift();
+        wakes.push({
+          gx,
+          gy,
+          floor,
+          wall: fire.building.id,
+          x: center.x,
+          y: center.y,
+          age: 0,
+          burned: fire.age,
+          life: fire.t,
+        });
+        // Char the deck beneath a failed gallery, a bay in from the wall.
+        const house = fire.building;
+        if (house.loft?.length && fire.age > 1) {
+          const k = gx * 4.7 + gy * 1.36;
+          const drift = 0.49 + 0.31 * Math.sin(k * 2.1);
+          const x = center.x + (house.w / 2 - gx - 0.5) * drift * house.cellSize;
+          const y = center.y + (house.d / 2 - gy - 0.5) * drift * house.cellSize;
+          charAt(hazards, x, y, 0.04, 1.56 + 0.6 * Math.cos(k), undefined, house.id, fire.cell);
+        }
+      }
+      if (!standing && fire.t > 1 && (center.z > FLOOR_Z || (fire.building.loft?.length && fire.age > 1 && wet < 0.45)))
+        kindle(
+          hazards,
+          'wood',
+          center.x,
+          center.y,
+          0.12,
+          0.54 + 0.18 * (fire.age % 1),
+          Math.min(fire.t, 3.5 + (fire.age % 1) * 1.8),
+        );
       fire.cell.burning = false;
       fires.splice(i, 1);
       // Rain and snow put it out early, into a cloud of steam.
-      if (wet > 0 && cellPresent(fire.cell)) { const c = cellCenter(fire.building, fire.cell); particles.spawn('steam', c.x, c.y, c.z, 3, 1, 2.4); }
+      if (wet > 0 && standing) particles.spawn('steam', center.x, center.y, center.z, 3, 1, 2.4);
       continue;
     }
-    cash += applyCellDamage(fire.building, fire.cell, FIRE.dps * dt, 0, 0, particles, events);
-    if ((fire.spreadT -= dt) <= 0) {
-      fire.spreadT = FIRE.spreadSeconds * hazards.rng.range(0.7, 1.4) * (1 + wet * 1.5);
+    const loft = loftHeat(fire, wet);
+    cash += applyCellDamage(fire.building, fire.cell, FIRE.dps * dt * (1 + loft * 0.65), 0, 0, particles, events);
+    if ((fire.spreadT -= dt * (1 + 3 * loft)) <= 0) {
+      fire.spreadT = FIRE.spreadSeconds * hazards.rng.range(0.7, 1.4) * (wet === 0.55 ? 2 : 1 + wet * 1.5);
       spread(town, hazards, fire);
     }
   }
   return cash;
+}
+
+// Dry hay along the galleries feeds a connected fire. Losing either the
+// neighboring fire or the loft stops the boost. Spread still spends the
+// original fuel lifetime, and support loss goes through normal wall damage.
+function loftHeat({ building: b, cell: c, age }: CellFire, wet: number): number {
+  if (!b.loft?.length || c.floor || wet >= 0.45) return 0;
+  const g = b.grid[0],
+    x = c.gx,
+    y = c.gy;
+  if (!(g[x - 1]?.[y]?.burning || g[x + 1]?.[y]?.burning || g[x]?.[y - 1]?.burning || g[x]?.[y + 1]?.burning)) return 0;
+  const fed = b.loft.some(
+    (tile) =>
+      tile.state === 'intact' &&
+      tile.gy === y &&
+      (c.exterior.north || c.exterior.south || tile.gx < b.w / 2 === x < b.w / 2),
+  );
+  return fed ? Math.min(1, (age ?? 0) * 1.55) * (1 - 1.9 * wet) : 0;
 }
 
 /** Fire takes one more cell of the same building, and never leaves it. */
@@ -292,13 +423,23 @@ function burnPools(town: Town, hazards: HazardState, particles: ParticlePool, we
   for (let i = pools.length - 1; i >= 0; i--) {
     const pool = pools[i]!;
     pool.t -= dt;
+    pool.age=(pool.age??0)+dt;
     if (pool.t <= 0) {
+      charAt(hazards,pool.x,pool.y,0,pool.r);
+      for(const pt of pool.path??[])charAt(hazards,pt.x,pt.y,0,.52);
       pools.splice(i, 1);
       if (wet > 0) particles.spawn('steam', pool.x, pool.y, 0.4, 8, 1.6, 2.6);
       continue;
     }
     if ((pool.igniteT -= dt) > 0) continue;
     pool.igniteT = 0.5;
+    fireContact(town,hazards,pool,wet);
+    for(const a of pool.path??[])for(const b of buildingsNear(town,a.x,a.y,.7)){
+      for(const c of b.cells)if(!c.floor&&!c.burning&&flammable(c)){
+        const q=cellCenter(b,c);
+        if(Math.hypot(q.x-a.x,q.y-a.y)<.86)igniteCell(town,b,c,pool.t);
+      }
+    }
     // Burning fuel lights whatever timber stands in it.
     for (const b of buildingsNear(town, pool.x, pool.y, pool.r)) {
       for (const cell of b.cells) {
@@ -331,7 +472,8 @@ function emitFlames(hazards: HazardState, particles: ParticlePool, wet: number):
 
 /** The dozer is standing in burning fuel or hard against a burning wall. */
 function inFire(hazards: HazardState, dozer: Dozer): boolean {
-  for (const pool of hazards.pools) if (Math.hypot(dozer.x - pool.x, dozer.y - pool.y) < pool.r + 0.5) return true;
+  for(const p of hazards.burn.hot) if(p.z<2 && p.fuel!=='wet' && Math.hypot(p.x-dozer.x,p.y-dozer.y)<p.r+.36)return true;
+  for (const pool of hazards.pools) if (Math.hypot(dozer.x - pool.x, dozer.y - pool.y) < pool.r + 0.5 || pool.path?.some(q=>Math.hypot(q.x-dozer.x,q.y-dozer.y)<.89)) return true;
   for (const fire of hazards.fires) {
     if (fire.cell.floor > 1) continue;
     const c = cellCenter(fire.building, fire.cell);

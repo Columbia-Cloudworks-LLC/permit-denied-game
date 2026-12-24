@@ -9,6 +9,7 @@ import { brandById, type BrandSpec } from './regionalCatalog';
 import type { Building } from '../structure/types';
 import { PileField } from '../sim/pile';
 import { invalidateWorldCollision } from '../sim/worldSim';
+import { clearCascade } from '../sim/saturation';
 import { createVehicle } from '../vehicle/runtime';
 import { installMoose } from '../render/spruceMoose';
 import type { VehicleState } from '../vehicle/types';
@@ -238,5 +239,6 @@ function clearLane(town: Town, zone: HomeZone, key: string, particles?: Particle
   town.marks = town.marks.filter(m => !owned(m));
   town.pile.removeOwner(key);
   town.pile.clearArea(zone.x, zone.y, zone.w, zone.d);
+  clearCascade(town, zone);
   if (particles) for (const p of particles.items) if (p.yardOwner === key || inside(zone, p.x, p.y)) p.alive = false;
 }

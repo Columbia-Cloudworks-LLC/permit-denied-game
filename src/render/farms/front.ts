@@ -1,4 +1,5 @@
 import type { Graphics } from "pixi.js";
+import { barnOpening, barnSash } from "./barn";
 import { FLOOR_Z } from "../../game/constants";
 import type { Building } from "../../structure/types";
 import type { WallSpan } from "../buildingSurfaces";
@@ -29,7 +30,7 @@ import {
 
 function sash(p: DetailPen, sill: number, h: number, trim: number, detail: boolean, light: boolean) {
   p.box(0.105, 0.015, sill - 0.07, 0.79, 0.09, h + 0.14, trim);
-  p.rect(0.16, sill, 0.68, h, light ? 0x608792 : 0x253947, 0.11);
+  p.rect(0.16, sill, barnSash.width, h, light ? 0x608792 : 0x253947, 0.11);
   if (detail) {
     p.poly(
       [
@@ -176,13 +177,14 @@ function bay(
     p.box(x - 0.012, 0.03, 0, 0.125, 0.15, 0.42, iron);
   };
   if (id === barn) {
+    const opening = barnOpening(front, i);
     if (front && i >= 2 && i <= 5) {
-      if (i === 3 || i === 4) door(p, 0xb93220, ivory, detail);
+      if (opening === "door") door(p, 0xb93220, ivory, detail);
       else {
         p.box(0, 0, 2.02, 1, 0.18, 0.095, iron);
         post(i === 2 ? 0.84 : 0.06, ivory);
       }
-    } else if (front ? i === 1 || i === 6 : i % 2 === 1) window(0.8, 0.76);
+    } else if (opening === "window") window(barnSash.sill, barnSash.height);
     else if (!front) post(0.06, 0x9e3525);
   } else if (id === stable) {
     if (front && i % 3 === 1) door(p, 0x355747, ivory, detail, true);

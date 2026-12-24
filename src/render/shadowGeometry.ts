@@ -83,9 +83,28 @@ export function cast(g: Graphics, points: Point[], alpha = 1, z = 0, color = day
 export function contact(g: Graphics, cx: number, cy: number, w: number, d: number, heading: number, strength = 1): void {
   const spread = Math.min(.43, .15 + Math.min(w, d) * .21);
   const ink = daylight().shade;
-  cast(g, orientedRect(cx, cy, heading, w + spread * 2, d + spread * 2), .115 * strength, 0, ink);
-  cast(g, orientedRect(cx, cy, heading, w + spread * .88, d + spread * .88), .23 * strength, 0, 0x11192b);
-  if (strength >= 1) cast(g, orientedRect(cx, cy, heading, w + .13, d + .13), .21 * strength, 0, 0x111623);
+  // Clip the corners of short contact patches. Repeated perfectly square
+  // contours become especially conspicuous around broken walls and wrecks.
+  const footprint=(margin:number)=>{
+    const pts=orientedRect(cx,cy,heading,w+margin,d+margin);
+    if (Math.max(w,d)>3) return pts;
+    const bevel=Math.min(w+margin,d+margin)*.2;
+    // Preserve the exact clockwise bevels without building eight
+    // temporary arrays for each wheel and contact band.
+    const corners: Point[] = [];
+    for (let i=0; i<4; i++) {
+      const p = pts[i]!;
+      for (let side=-1; side<=1; side+=2) {
+        const q = pts[(i+side+4)%4]!;
+        const dx=q.x-p.x,dy=q.y-p.y,k=bevel/Math.max(.001,Math.hypot(dx,dy));
+        corners.push({x:p.x+dx*k,y:p.y+dy*k});
+      }
+    }
+    return corners;
+  };
+  cast(g, footprint(spread*2), .115 * strength, 0, ink);
+  cast(g, footprint(spread*.88), .23 * strength, 0, 0x11192b);
+  if (strength >= 1) cast(g, footprint(.13), .21 * strength, 0, 0x111623);
 }
 
 export interface Receiver { x0: number; y0: number; x1: number; y1: number; z: number }

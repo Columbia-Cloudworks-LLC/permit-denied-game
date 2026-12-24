@@ -87,7 +87,8 @@ export function boxBounds(b: VehicleBox): {
     w: number;
     d: number;
 } {
-    const w = Math.abs(Math.cos(b.heading)) * b.w + Math.abs(Math.sin(b.heading)) * b.d, d = Math.abs(Math.sin(b.heading)) * b.w + Math.abs(Math.cos(b.heading)) * b.d;
+    const cos = Math.abs(Math.cos(b.heading)), sin = Math.abs(Math.sin(b.heading));
+    const w = cos * b.w + sin * b.d, d = sin * b.w + cos * b.d;
     return { x: b.x - w / 2, y: b.y - d / 2, w, d };
 }
 /** SAT in world space; height intervals prevent contact between different decks. */
@@ -244,8 +245,8 @@ export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePo
     stepRailCars(town, dt, particles, events);
     stepFerries(town, dt, particles, events);
     const moving = town.rubble.filter(r => !r.sleeping);
+    if (moving.length && town.vehicles.length) sweepRubble(town, moving, dynamic);
     for (const v of town.vehicles) {
-        if (moving.length) hitByRubble(town, moving, v);
         cash += collectWreckCash(v, events);
     }
     const budget = { remaining: Math.max(0, DEBRIS.activeCap - moving.length) };
@@ -282,6 +283,13 @@ class FleetIndex {
     readonly grid = new SpatialHash<Envelope>(CELL);
     private readonly parked = new Map<VehicleState, Envelope>();
     private readonly moving: Envelope[] = [];
+
+    // Only immutable poses can reuse the substep envelope. A change in
+    // suspension, body damage or a detached part replaces the boxes.
+    parkedBounds(v: VehicleState, boxes: VehicleBox[]) {
+        const old = this.parked.get(v);
+        return old?.boxes === boxes ? old : undefined;
+    }
 
     refresh(vehicles: VehicleState[]): void {
         for (const body of this.moving) this.remove(body);
@@ -375,6 +383,18 @@ function insertFixed(hash: SpatialHash<VehicleBox>, box: VehicleBox, owner: numb
     box.owner = owner;
     const before = replacing ? (other: VehicleBox) => other.owner! > owner : undefined;
     hash.insert(b.x, b.y, b.w, b.d, box, before);
+}
+
+/** Cache the lot and parked poses without integrating any vehicles. The
+ * dynamic grid is still populated in original fleet order at the substep. */
+export function prepareVehicleContacts(town: Town): void {
+    staticVehicleHash(town);
+    // Start from the actual fleet. Refresh still validates each exact pose
+    // and assigns contact order after the first traffic decisions.
+    const fleet = new FleetIndex();
+    fleet.refresh(town.vehicles.filter(v => v.sleeping && !v.autonomous));
+    fleets.set(town, fleet);
+    for (const v of town.vehicles) if (!v.sleeping || v.autonomous) vehicleBoxes(v);
 }
 
 /** Rebuild on topology edits. Ordinary damage, restoration and movement
@@ -760,18 +780,33 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
     }
 }
 /** Moving debris strikes the first part it touches and bounces off it. */
-function hitByRubble(town: Town, moving: Town['rubble'], v: VehicleState): void {
-    // Part boxes are costly to pose, so they are built once and again only after a hit deforms the vehicle.
-    let boxes: VehicleBox[] | undefined;
+// A strike changes velocities and vehicle parts, never the rubble's
+// footprint. Bound each piece once, preserving vehicle and impact order.
+const rubbleReach: number[] = [];
+function sweepRubble(town: Town, moving: Town['rubble'], fleet: FleetIndex): void {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < moving.length; i++) {
+        const r = moving[i]!;
+        const reach = rubbleReach[i] = Math.hypot(r.w, r.d) * .5 + .01;
+        minX = Math.min(minX, r.x - reach);
+        minY = Math.min(minY, r.y - reach);
+        maxX = Math.max(maxX, r.x + reach);
+        maxY = Math.max(maxY, r.y + reach);
+    }
     const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-    for (const r of moving) {
-        boxes ??= boundBoxes(vehicleBoxes(v), bounds);
-        // A body's corners reach at most half its diagonal from its centre.
-        const reach = Math.hypot(r.w, r.d) * .5 + .01;
-        if (r.x + reach < bounds.minX || r.x - reach > bounds.maxX || r.y + reach < bounds.minY || r.y - reach > bounds.maxY)
-            continue;
-        if (strikeVehicle(v, boxes, r, town.network.grade ? heightAt(town.network.grade, r.x, r.y) : 0))
-            boxes = undefined;
+    for (const v of town.vehicles) {
+        let boxes = vehicleBoxes(v);
+        const old = fleet.parkedBounds(v, boxes);
+        if (old && (maxX < old.minX || minX > old.maxX || maxY < old.minY || minY > old.maxY)) continue;
+        boundBoxes(boxes, bounds);
+        if (maxX < bounds.minX || minX > bounds.maxX || maxY < bounds.minY || minY > bounds.maxY) continue;
+        for (let i = 0; i < moving.length; i++) {
+            const r = moving[i]!, reach = rubbleReach[i]!;
+            if (r.x + reach < bounds.minX || r.x - reach > bounds.maxX || r.y + reach < bounds.minY || r.y - reach > bounds.maxY)
+                continue;
+            if (strikeVehicle(v, boxes, r, town.network.grade ? heightAt(town.network.grade, r.x, r.y) : 0) && i + 1 < moving.length)
+                boxes = boundBoxes(vehicleBoxes(v), bounds);
+        }
     }
 }
 /** Fill `bounds` with the world-axis box around every part; returns the parts. */

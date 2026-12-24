@@ -7,7 +7,7 @@ import { getAsset, treeOf } from "../world/catalog";
 import { drawResidentialTree } from "./residentialTrees";
 import { treeTilt } from "../sim/trees";
 import type { SeasonId } from "../world/season";
-import { drawCar } from "./vehicles";
+import { drawCar } from "./parkedCar";
 import { drawOrientedIsoBox, mixHex, PAL } from "./drawIso";
 import { daylight } from "./lighting";
 import { shade } from "./palette";
@@ -40,7 +40,7 @@ export class PropPaintVersions {
 
 function samePaint(a: Prop, b: Prop): boolean {
   const x = a.pose, y = b.pose, c = a.crown, d = b.crown;
-  return a.expressPrice === b.expressPrice && a.drawSiteProp === b.drawSiteProp && a.ridgePanel === b.ridgePanel && a.x === b.x && a.y === b.y && a.w === b.w && a.d === b.d && a.elev === b.elev &&
+  return a.scorched === b.scorched && a.expressPrice === b.expressPrice && a.drawSiteProp === b.drawSiteProp && a.ridgePanel === b.ridgePanel && a.x === b.x && a.y === b.y && a.w === b.w && a.d === b.d && a.elev === b.elev &&
     a.heading === b.heading && a.hp === b.hp && a.maxHp === b.maxHp && a.broken === b.broken && a.dark === b.dark &&
     a.assetId === b.assetId && a.variant === b.variant && a.gate === b.gate && a.worn === b.worn && a.parcelAligned === b.parcelAligned &&
     x.lean === y.lean && x.leanX === y.leanX && x.leanY === y.leanY && x.crush === y.crush && x.roll === y.roll &&
@@ -63,7 +63,7 @@ export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer
     z0: p.elev + p.pose.crush * -0.18,
     heading: p.heading + p.pose.roll,
     crush: p.pose.crush,
-    tint: 1 - p.variant * 0.04,
+    tint: p.scorched ? .31 : 1 - p.variant * 0.04,
     season,
     pine: def.id.startsWith("pine"),
   };

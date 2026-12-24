@@ -1,5 +1,3 @@
-// The county loader registers Galena's landmark definitions before startup.
-import '../world/landmarkPack';
 import type { Renderer } from 'pixi.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ParticlePool } from '../fx/particles';
@@ -10,14 +8,15 @@ import { applyCellDamage } from '../structure/building';
 import { createDozer } from '../vehicle/dozer';
 import { createTown } from '../world/town';
 import { SIM_DT } from './constants';
-import { prepareGalenaImpacts } from './galenaImpact';
+import { prepareImpacts } from './galenaImpact';
 
 afterEach(() => vi.restoreAllMocks());
 
 function rendererStub() {
-  const canvasText = { getTexture: vi.fn(() => ({})), returnTexture: vi.fn() };
-  const device = { gl: {}, context: { webGLVersion: 2 }, canvasText } as unknown as Renderer;
-  return { device, canvasText };
+  const canvasText = { getTexture: vi.fn(() => ({ source: {} })), returnTexture: vi.fn() };
+  const texture = { initSource: vi.fn() };
+  const device = { gl: {}, context: { webGLVersion: 2 }, canvasText, texture } as unknown as Renderer;
+  return { device, canvasText, texture };
 }
 
 // A new game's first hit uses IDs and RNG streams reset at town creation.
@@ -38,15 +37,21 @@ function firstHit() {
 it('prepares active collapses without changing the next seeded run', () => {
   const before = firstHit();
   expect(before.rubble.length).toBeGreaterThan(0);
-  const { device, canvasText } = rendererStub();
+  const { device, canvasText, texture } = rendererStub();
+  let rubble = 0;
   const draw = vi.spyOn(WorldRenderer.prototype, 'draw').mockImplementation(function (this: WorldRenderer, town) {
+    expect(town.traffic?.stats.seeded).toBeGreaterThan(0);
+    expect(town.water).toBeDefined();
+    expect(town.hazards).toBeDefined();
     expect(this.showNhood).toBe(true);
     expect(this.debug.terrain).toBe(false);
-    expect(town.rubble.length).toBeGreaterThan(0);
+    rubble = Math.max(rubble, town.rubble.length);
   });
-  prepareGalenaImpacts(device);
+  prepareImpacts(device);
   expect(draw).toHaveBeenCalled();
+  expect(rubble).toBeGreaterThan(0);
   expect(canvasText.getTexture).toHaveBeenCalledOnce();
+  expect(texture.initSource).toHaveBeenCalledWith(canvasText.getTexture.mock.results[0]!.value.source);
   expect(canvasText.returnTexture).toHaveBeenCalledWith(canvasText.getTexture.mock.results[0]!.value);
   expect(firstHit()).toEqual(before);
 });
@@ -59,7 +64,7 @@ it('releases the temporary scene and restores lighting after a failed draw', () 
     setSunlight({ ...NEUTRAL_SUN, key: 'temporary' });
     throw new Error('draw failed');
   });
-  expect(() => prepareGalenaImpacts(rendererStub().device)).toThrow('draw failed');
+  expect(() => prepareImpacts(rendererStub().device)).toThrow('draw failed');
   expect(scratch?.root.destroyed).toBe(true);
   expect(scratch?.hudOverlay.destroyed).toBe(true);
   expect(daylight()).toBe(previous);
@@ -67,7 +72,7 @@ it('releases the temporary scene and restores lighting after a failed draw', () 
 
 it('skips devices without the WebGL 2 overview path', () => {
   const draw = vi.spyOn(WorldRenderer.prototype, 'draw');
-  prepareGalenaImpacts({} as Renderer);
-  prepareGalenaImpacts({ gl: {}, context: { webGLVersion: 1 } } as unknown as Renderer);
+  prepareImpacts({} as Renderer);
+  prepareImpacts({ gl: {}, context: { webGLVersion: 1 } } as unknown as Renderer);
   expect(draw).not.toHaveBeenCalled();
 });

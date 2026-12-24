@@ -122,7 +122,7 @@ export default defineConfig({
   },
   build: {
     minify: "terser",
-    terserOptions: { compress: { passes: 2 } },
+    terserOptions: { ecma: 2022, compress: { passes: 3 } },
     target: "es2022",
     // Pixi (~579 kB) and authored building JSON (~624 kB) are the documented
     // oversized-chunk exceptions; other application splits stay smaller.
@@ -147,6 +147,7 @@ export default defineConfig({
         test: {
           ...testShared,
           name: "unit",
+          setupFiles: ["./scripts/unit-progress.mjs"],
           include: ["src/**/*.test.ts"],
           exclude: [...INTEGRATION_TESTS, ...SOAK_TESTS, ...BENCH_TESTS],
           testTimeout: 30_000,
