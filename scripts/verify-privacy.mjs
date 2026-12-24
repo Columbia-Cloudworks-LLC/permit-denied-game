@@ -84,7 +84,7 @@ async function skipDrop(page) {
 }
 
 async function context(options = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, userAgent: 'Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36', ...options });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36', ...options });
   await ctx.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
   const scripts = [];
   await ctx.route('https://permitdenied.app/**', async route => {
@@ -140,8 +140,7 @@ try {
   // An adult opt-in in a second tab loads analytics there and, through the storage event, in the game tab.
   const settings = await ctx.newPage(); await settings.goto(origin + '/privacy');
   await settings.getByRole('button', { name: 'Privacy Settings', exact: true }).first().click();
-  await settings.locator('#analytics-testing').check();
-  await settings.locator('#testing-label').selectOption('Laptop');
+  assert.equal(await settings.locator('.privacy-dialog input, .privacy-dialog select').count(), 1);
   await settings.locator('#analytics-adult').check();
   const loaded = Promise.all([settings.waitForRequest(VENDOR_SCRIPT), page.waitForRequest(VENDOR_SCRIPT)]);
   await settings.locator('#analytics-allow').click();
@@ -154,7 +153,11 @@ try {
   const reports = await page.evaluate(() => window.vaq.filter(([kind, e]) => kind === 'event' && e.name.startsWith('performance_')).map(([, e]) => e));
   assert.equal(reports[0].name, 'performance_startup');
   const initial = reports.find(e => e.name === 'performance_initial').data;
-  assert.equal(initial.group, 'Laptop');
+  assert.equal(initial.group, 'normal');
+  assert.equal(initial.device, 'desktop');
+  assert.equal(workload.device, 'desktop');
+  assert.ok('cores' in workload && 'ramGb' in workload && 'heapMb' in workload);
+  assert.ok(!JSON.stringify(reports).includes('Windows NT'));
   const workload = reports.find(e => e.name === 'performance_workload' && e.data.phase === 'initial').data;
   for (const { data, name } of reports) assert.ok(Object.keys(data).length <= 32, name);
   assert.equal(workload.group, initial.group);
@@ -165,9 +168,22 @@ try {
   await settings.locator('#analytics-decline').click();
   await page.waitForFunction(() => window.vaq.every(([kind]) => kind === 'beforeSend'));
   await ctx.close();
-  evidence.push('Labeled startup and timing summaries, seed exclusion and cross-tab withdrawal.');
+  evidence.push('Automatic device classification, startup and timing summaries, seed exclusion and cross-tab withdrawal.');
 
   evidence.push('First-play acknowledgment, keyboard isolation, refusal persistence, adult-only consent, cross-tab opt-in loads analytics.');
+  // A prior approval with current terms still requires a new analytics choice.
+  const { ctx: returning, scripts: returningScripts } = await context({ viewport: { width: 640, height: 420 } });
+  await returning.addInitScript(version => {
+    localStorage.setItem('pd.terms', version);
+    localStorage.setItem('pd.analytics', 'test-v2-iPad');
+  }, TERMS_VERSION);
+  const previous = await returning.newPage();
+  await previous.goto(origin + '/?performanceTest=1');
+  await previous.locator('#analytics-decline').click();
+  assert.equal(await previous.evaluate(() => localStorage.getItem('pd.analytics')), 'declined');
+  assert.equal(returningScripts.length, 0);
+  await returning.close();
+  evidence.push('Old opt-in prompts again with current terms. Verification marker grants no consent.');
   // Mobile geometry and disclosure pages are checked without loading the game.
   for (const [width, height] of [[390, 844], [844, 390], [360, 640]]) {
     const { ctx: mobile, scripts: mobileScripts } = await context({ viewport: { width, height }, isMobile: true, hasTouch: true });
@@ -190,7 +206,7 @@ try {
   evidence.push('Mobile portrait/landscape disclosure and consent layout; Escape handling; gameplay with unavailable browser storage.');
   await denied.close();
   const { ctx: yard, scripts: yardScripts } = await context();
-  await yard.addInitScript(({ version }) => { try { localStorage.setItem('pd.terms', version); localStorage.setItem('pd.analytics', 'adult-v2'); } catch {} }, { version: TERMS_VERSION });
+  await yard.addInitScript(({ version }) => { try { localStorage.setItem('pd.terms', version); localStorage.setItem('pd.analytics', 'adult-v3'); } catch {} }, { version: TERMS_VERSION });
   const yp = await yard.newPage(); await yp.goto(origin + '/?testAsset=vehicle:bus'); await yp.waitForFunction(() => window.__pd?.version === 1);
   await yp.waitForTimeout(300); assert.equal(yardScripts.length, 0); await yard.close();
   evidence.push('Focused test map excluded even with a stored adult opt-in.');

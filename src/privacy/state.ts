@@ -1,11 +1,9 @@
 export const TERMS_VERSION = '2026-12-24';
 export const TERMS_KEY = 'pd.terms';
 export const ANALYTICS_KEY = 'pd.analytics';
-export const testingLabels = ['Other', 'iPad', 'iPhone', 'Android tablet', 'Android phone', 'Laptop', 'Desktop'] as const;
-export type AnalyticsChoice = 'adult-v2' | `test-v2-${typeof testingLabels[number]}` | 'declined' | null;
+export type AnalyticsChoice = 'adult-v3' | 'declined' | null;
 export function parseChoice(value: string | null): AnalyticsChoice {
-  for (const label of testingLabels) if (value === 'test-v2-' + label) return `test-v2-${label}`;
-  return value === 'adult-v2' || value === 'declined' ? value : null;
+  return value === 'adult-v3' || value === 'declined' ? value : null;
 }
 export function analyticsPage(href: string): string | null {
   const url = new URL(href);
