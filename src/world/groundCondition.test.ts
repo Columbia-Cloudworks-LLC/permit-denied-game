@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { campaignLevelById } from "../game/campaign";
 import { BIOME_PROFILES } from "./biomes";
 import { CLIMATE_IDS, CLIMATES, legalConditions, SOILS, type ClimateEnvelope } from "./climate";
@@ -6,6 +6,7 @@ import { groundState, townSeasonState, trackColor } from "./groundCondition";
 import { SEASONS, WEATHER_CONDITIONS, weatherPresetFor } from "./season";
 import { movementBlocked, resolveTraversal, terrainTraversalAt } from "./terrainFeatures";
 import { createTown } from "./town";
+import { pumpVitestRpc } from "../sim/benchSupport";
 
 const WARM: readonly ClimateEnvelope[] = CLIMATE_IDS.map((id) => CLIMATES[id]).filter((climate) => !climate.allowsSnow && !climate.allowsFreeze);
 const COLD: readonly ClimateEnvelope[] = CLIMATE_IDS.map((id) => CLIMATES[id]).filter((climate) => climate.allowsSnow);
@@ -88,6 +89,9 @@ describe("ground state and traction", () => {
 });
 
 describe("generated towns", () => {
+  // Back-to-back d30 generations can starve the worker message queue on Windows.
+  afterEach(pumpVitestRpc);
+
   const village = campaignLevelById("village");
 
   it("keeps conifer maps clear unless the season is winter", () => {
@@ -128,8 +132,9 @@ describe("generated towns", () => {
     }
   }, 120_000);
 
-  it("keeps snow, ice crossings and flurries in temperate, boreal and alpine winters", () => {
+  it("keeps snow, ice crossings and flurries in temperate, boreal and alpine winters", async () => {
     for (const climate of [CLIMATES.temperate, CLIMATES.boreal, CLIMATES.alpine, CLIMATES.subarctic]) {
+      await pumpVitestRpc();
       const town = createTown({ district: "d30", seed: 19, campaign: village, season: "winter", biome: BIOME_PROFILES[climate.biome], climate, weather: "precip" });
       expect(town, climate.id).toMatchObject({ season: "winter", look: "winter", groundCondition: "snow", frozen: true });
       expect(town.weather.kind).toBe("flurries");
