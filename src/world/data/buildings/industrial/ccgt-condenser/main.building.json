@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "kind": "industrial",
+  "construction": "steel-hall",
+  "roof": "flat",
+  "theme": "warehouse",
+  "windowStride": 3,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "id": "ccgt-condenser",
+  "label": "CCGT AIR COOLED CONDENSER",
+  "w": 5,
+  "d": 2,
+  "floors": 1,
+  "cellSize": 2.6,
+  "traits": {
+    "use": [
+      "power-plant"
+    ],
+    "form": [
+      "cooling"
+    ]
+  },
+  "sections": [
+    {
+      "id": "cooling",
+      "role": "cooling",
+      "x": 0,
+      "y": 0,
+      "w": 5,
+      "d": 2,
+      "floor": 0,
+      "floors": 1,
+      "layout": "cooling.layout.json"
+    }
+  ],
+  "openings": [],
+  "partitions": false,
+  "wallColor": 5597557,
+  "facadeDetails": [
+    {
+      "id": "fan-0-0",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 0,
+      "gy": 0,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "fan-0-1",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 0,
+      "gy": 1,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "fan-1-0",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 1,
+      "gy": 0,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "fan-1-1",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 1,
+      "gy": 1,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "fan-2-0",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 2,
+      "gy": 0,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "fan-2-1",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 2,
+      "gy": 1,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "fan-3-0",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 3,
+      "gy": 0,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "fan-3-1",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 3,
+      "gy": 1,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "fan-4-0",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 4,
+      "gy": 0,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "fan-4-1",
+      "kind": "roof-duct",
+      "floor": 0,
+      "gx": 4,
+      "gy": 1,
+      "side": "south",
+      "width": 1
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "township": 1
+    },
+    "urbanBands": ["service-industrial"],
+    "landmarkOnly": true
+  },
+  "canopy": {
+    "columns": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 0,
+        "y": 1
+      },
+      {
+        "x": 2,
+        "y": 0
+      },
+      {
+        "x": 2,
+        "y": 1
+      },
+      {
+        "x": 4,
+        "y": 0
+      },
+      {
+        "x": 4,
+        "y": 1
+      }
+    ]
+  }
+}

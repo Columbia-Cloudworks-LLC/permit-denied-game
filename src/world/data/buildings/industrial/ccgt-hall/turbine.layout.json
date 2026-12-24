@@ -1,0 +1,77 @@
+{
+  "partitions": false,
+  "rooms": [
+    {
+      "id": "turbine",
+      "kind": "production",
+      "floor": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "d": 1,
+      "finish": "concrete",
+      "contents": [
+        {
+          "id": "shaft-1-0",
+          "kind": "machine",
+          "x": 0.09375,
+          "y": 0.1,
+          "w": 0.2,
+          "d": 0.23,
+          "h": 1.7,
+          "rotation": 0
+        },
+        {
+          "id": "shaft-1-1",
+          "kind": "machine",
+          "x": 0.09375,
+          "y": 0.36,
+          "w": 0.2,
+          "d": 0.23,
+          "h": 1.2,
+          "rotation": 0
+        },
+        {
+          "id": "shaft-1-2",
+          "kind": "machine",
+          "x": 0.09375,
+          "y": 0.62,
+          "w": 0.2,
+          "d": 0.23,
+          "h": 1.5,
+          "rotation": 0
+        },
+        {
+          "id": "shaft-5-0",
+          "kind": "machine",
+          "x": 0.59375,
+          "y": 0.1,
+          "w": 0.2,
+          "d": 0.23,
+          "h": 1.7,
+          "rotation": 0
+        },
+        {
+          "id": "shaft-5-1",
+          "kind": "machine",
+          "x": 0.59375,
+          "y": 0.36,
+          "w": 0.2,
+          "d": 0.23,
+          "h": 1.2,
+          "rotation": 0
+        },
+        {
+          "id": "shaft-5-2",
+          "kind": "machine",
+          "x": 0.59375,
+          "y": 0.62,
+          "w": 0.2,
+          "d": 0.23,
+          "h": 1.5,
+          "rotation": 0
+        }
+      ]
+    }
+  ]
+}

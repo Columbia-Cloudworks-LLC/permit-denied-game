@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "north-fork",
+  "label": "NORTH FORK CCGT POWER PLANT",
+  "w": 36,
+  "d": 23,
+  "buildings": [
+    {
+      "id": "island",
+      "building": "ccgt-hall",
+      "x": 2,
+      "y": 2
+    },
+    {
+      "id": "deck",
+      "building": "ccgt-condenser",
+      "x": 21,
+      "y": 2
+    }
+  ],
+  "equipment": [
+    {
+      "id": "gsu-0",
+      "asset": "switchyard-bay",
+      "x": 20.8,
+      "y": 9.9
+    },
+    {
+      "id": "gsu-1",
+      "asset": "switchyard-bay",
+      "x": 23.8,
+      "y": 9.9
+    },
+    {
+      "id": "gsu-2",
+      "asset": "switchyard-bay",
+      "x": 26.8,
+      "y": 9.9
+    },
+    {
+      "id": "gsu-3",
+      "asset": "switchyard-bay",
+      "x": 29.8,
+      "y": 9.9
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "township": 1
+    },
+    "maxRepeats": 1
+  }
+}

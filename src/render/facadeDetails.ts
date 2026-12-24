@@ -1,3 +1,4 @@
+import { utilities } from "./utilities/registry";
 import { estate } from "./estate/registry";
 import { civic } from "./civicStyle";
 import { canopy, shopColor, shopCrest, shopWindow } from "./mainStreet";
@@ -132,6 +133,7 @@ function drawDormer({ pen }: DetailPaint): void {
 }
 
 function drawRoofDuct({ pen, b }: DetailPaint): void {
+  if (utilities && (b.archetypeId === "ccgt-hall" || b.archetypeId === "ccgt-condenser")) return utilities.powerEquipment(pen, b.archetypeId === "ccgt-hall");
   if (b.archetypeId === "textile-mill") {
     pen.box(.02,.02,0,1.1,1.1,.32,0x383534);
     for(let i=0;i<7;i++) {
@@ -321,13 +323,14 @@ function drawMarquee({ pen, d }: DetailPaint): void {
 
 function drawSignboard({ pen, b, d, pose }: DetailPaint): void {
   const { w } = pen;
-  const top = SIGN_TOP, bottom = top - .5, out = .08;
+  const plant = b.archetypeId === 'ccgt-hall';
+  const top = plant ? 1.85 : SIGN_TOP, bottom = top - (plant ? 1.28 : .5), out = .08;
   const shop = shopColor(b.archetypeId,d);
   const face = d.faceColor ?? shop ?? 0x947446;
   if (shop) pen.box(0,0,bottom-.035,w,.075,.57,0xffd484);
   pen.rect(0,bottom,w,top-bottom,d.trimColor ?? 0x343f39,out);
   pen.rect(.045,bottom+.04,w-.09,top-bottom-.08,pose.damaged?shade(face,.8):face,out+.005);
-  pen.label(d.text ?? 'SHOP',bottom+(shop ? .06 : .1),shop ? .38 : .3,d.textColor ?? 0xf3e4ba,out+.01);
+  pen.label(d.text ?? 'SHOP',bottom+(shop ? .06 : .1),plant ? 1.05 : shop ? .38 : .3,d.textColor ?? 0xf3e4ba,out+.01);
 }
 
 /** A lit cabinet on steel struts at the roof edge, facing the street side it is mounted on. */

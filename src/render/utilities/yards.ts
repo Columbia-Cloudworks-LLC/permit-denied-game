@@ -15,7 +15,7 @@ export function grounds(root: Container, t: Town, snow: boolean) {
   let g: Graphics | undefined;
   for (const b of t.buildings) {
     const id = b.archetypeId;
-    if (!has(b) && id !== tower) continue;
+    if (!has(b) && id !== tower && id !== "ccgt-hall") continue;
     g ??= root.addChild(new Graphics());
     const w = b.w * b.cellSize,
       d = b.d * b.cellSize;
@@ -53,6 +53,21 @@ export function grounds(root: Container, t: Town, snow: boolean) {
       for (const side of [-0.77, 0.77]) paint(x, y + d * 0.5 + side, w, 0.236, oil, 0.179);
       for (let i = 0; i < w - 2; i += 3.57) paint(x + i, y + d * 0.5, 1.29, 0.075, yellow);
     };
+    if (id === "ccgt-hall") {
+      if (at("ccgt-condenser", 19, 0)) {
+        paint(-1,-1,34,21,concrete);
+        lane(-1,11,34,4);
+        parking(0,15.2,13);
+        for (const x of [0,8]) hatch(x,10,6,1);
+        paint(18,6,15,4.8,asphalt);
+        for (let i=0;i<4;i++) {
+          paint(19+i*3,8,2.5,2,concrete);
+          paint(16,7+i*.22,4+i*3,.09,oil);
+          paint(20+i*3,7+i*.22,.09,2-i*.22,oil);
+        }
+      }
+      continue;
+    }
     if (id === tower) {
       paint(-0.45, -0.45, w + 0.9, d + 0.9, 0x737365, 0.57);
       for (const x of [0, b.w - 1])

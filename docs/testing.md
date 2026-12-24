@@ -6,6 +6,10 @@ Run `node scripts/stock-trials.mjs --ids=gn-4887398` for a stock Chicago run. Ad
 
 After `npm run build:dist`, run `node scripts/capture-visibility.mjs` to check rendered markers in severe weather. For the UI flow, restart a map from pause, check a completed task and its bonus, then leave via World Map after a destructive celebration. Pickup should retain the rubble. Continue Rampage should resume the original simulation with the original damage and separate earnings.
 
+## Catalog changes
+
+Finish adding or moving package files before starting Vitest. A running worker can retain the previous file list while a later glob sees a new layout. For a catalog mismatch, rerun the buildingJsonLf suite in a fresh process. If generation tests time out during a concurrent build or capture, finish the other work and rerun the affected files with `npm test -- --maxWorkers=1 <paths>` before diagnosing a regression.
+
 ## Automated suites
 
 `npm test` is the local presubmit: deterministic unit tests with a 30-second case budget. Heavyweight work is split so Linux and Windows no longer duplicate multi-minute generation and soak loops.

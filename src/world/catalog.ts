@@ -735,6 +735,31 @@ const schoolEquipmentCatalog = [
   ]),
 ];
 
+/** One fenced step-up bay. The portal and bushings fall with its transformer. */
+function switchyardBay(): AssetDef {
+  const frame = (x: number, y: number, z: number, w: number, d: number, h: number) =>
+    box(x,y,z,w,d,h,MET.t,MET.l,MET.r);
+  return {
+    ...barrier("switchyard-bay", 2.9, 2.2, 3.8, "metal", 48, 5, 60, "brittle", [
+      frame(0,0,0,2.9,2.2,.13),
+      box(0,0,.13,1.8,1.2,1.34,0x748c88,0x304746,0x465e5f),
+      ...[-1.28,1.28].flatMap(x => [
+        frame(x,-.72,.13,.14,.14,3.49), frame(x,.99,.13,.09,.09,1.1),
+      ]),
+      frame(0,-.72,3.62,2.86,.16,.18),
+      ...[-.66,0,.66].flatMap(x => [
+        box(x,0,1.47,.17,.17,.94,DARK.t,DARK.l,DARK.r),
+        ...[1.68,1.92,2.16].map(z => frame(x,0,z,.31,.31,.09)),
+        box(x,-.72,2.85,.14,.14,.77,SIGN.t,SIGN.l,SIGN.r),
+      ]),
+      ...Array.from({length:8}, (_,i) => frame(i*.22-.77,.65,.27,.1,.18,1)),
+      box(0,.99,.2,2.55,.06,.9,MESH.t,MESH.l,MESH.r),
+    ]),
+    roadsideOk: false, tags: ["utility"], campaign: { levels: { township: 1 } },
+    breakFx: "arc", blackout: BLACKOUT.radius, salvage: "copper",
+  };
+}
+
 export const ASSET_CATALOG: readonly AssetDef[] = [
   ...CONTENT_ASSETS,
   ...schoolEquipmentCatalog,
@@ -2137,6 +2162,7 @@ export const ASSET_CATALOG: readonly AssetDef[] = [
   ...LANDSCAPE_ASSETS,
   ...ISLAND_ASSETS,
   ...AUTHORITY_ASSETS,
+  switchyardBay(),
 ];
 
 const BY_ID = new Map(ASSET_CATALOG.map((a) => [a.id, a]));

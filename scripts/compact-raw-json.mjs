@@ -92,13 +92,25 @@ function encodeRuns(text) {
   let result = "";
   for (let i=0; i<text.length;) {
     const key = text.slice(i,i+7);
-    const prev = last.get(key);
-    last.set(key,i);
-    if (prev !== undefined && i-prev < 36**3 && i-prev >= 7) {
+    // Similar bays repeat short prefixes. An older match often captures the
+    // entire run. Bound the search so large catalogs stay cheap to pack.
+    const candidates = last.get(key) ?? [];
+    let distance = 0, length = 6;
+    for (const prev of candidates) {
+      if (i-prev >= 36**3 || i-prev < 7) continue;
       let n=7;
       while (n < 36**2-1 && prev+n<i && i+n<text.length && text[prev+n]===text[i+n]) n++;
-      result += "@" + (i-prev).toString(36).padStart(3,"0") + n.toString(36).padStart(2,"0");
-      i+=n;
+      if (n > length) {
+        distance = i-prev;
+        length = n;
+      }
+    }
+    candidates.unshift(i);
+    if (candidates.length > 8) candidates.pop();
+    last.set(key,candidates);
+    if (distance) {
+      result += "@" + distance.toString(36).padStart(3,"0") + length.toString(36).padStart(2,"0");
+      i+=length;
     } else {
       result += text[i]==="@" ? "@@" : text[i];
       i++;
