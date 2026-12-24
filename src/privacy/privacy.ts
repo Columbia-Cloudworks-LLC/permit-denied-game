@@ -1,4 +1,4 @@
-import { testingLabels, ANALYTICS_KEY, TERMS_KEY, TERMS_VERSION, analyticsPage, parseChoice, safeReferrer, sendableEvent, withoutQueuedEvents, type AnalyticsChoice } from './state';
+import { ANALYTICS_KEY, TERMS_KEY, TERMS_VERSION, analyticsPage, parseChoice, safeReferrer, sendableEvent, withoutQueuedEvents, type AnalyticsChoice } from './state';
 import './style.css';
 
 function read(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
@@ -9,17 +9,18 @@ let injected = false, initialized = false;
 let active: HTMLDialogElement | undefined;
 let termsPending: Promise<boolean> | undefined;
 let testSession = false;
+let verification = false;
 let consentEpoch = 0;
 export const termsAccepted = () => accepted;
 export const privacyOpen = () => !!active?.open;
 export function setAnalyticsTestSession(value: boolean): void { if (testSession !== value) consentEpoch++; testSession = value; }
 function allowed(): boolean {
-  return import.meta.env.PROD && !!choice && choice !== 'declined' && !testSession && !!analyticsPage(location.href) && safeReferrer(document.referrer, location.origin);
+  return import.meta.env.PROD && choice === 'adult-v3' && !testSession && !!analyticsPage(location.href) && safeReferrer(document.referrer, location.origin);
 }
 export const reportingEpoch = () => consentEpoch;
 export function reportingGroup(): string | null {
   if (!allowed() || !accepted) return null;
-  return choice === 'adult-v2' ? 'normal' : choice!.slice('test-v2-'.length);
+  return verification ? 'verification' : 'normal';
 }
 let sdk: Promise<typeof import('@vercel/analytics')> | undefined;
 function activate() {
@@ -61,29 +62,20 @@ function modal(title: string, content: string): { dialog: HTMLDialogElement; clo
 }
 function openPrivacySettings(): void {
   if (active?.open) return;
-  const testing = choice?.startsWith('test-v2-');
-  const { dialog, close } = modal('Your privacy choices', `
-    <p>Allow Vercel analytics to help us improve the game? We report visits, game starts, play time, results, retries, loading, frame timing, technical failures and game conditions.</p>
-    <p>You can play without reporting. Players under 18 must decline. No advertising or player profiles.</p>
-    <p>Current choice: <strong>${testing ? 'Testing · ' + choice!.slice(8) : choice === 'adult-v2' ? 'Allowed' : choice === 'declined' ? 'Declined' : 'Not chosen — off'}</strong></p>
+  const { dialog, close } = modal('Help improve PERMIT DENIED', `
+    <p>Allow Vercel analytics to help us understand how people play and improve performance and reliability?</p>
+    <p>We report visits, gameplay, loading times, frame rates, simulation and rendering costs, and technical failures. We automatically estimate device type and report broad hardware and memory ranges when available.</p>
+    <p>You can play without analytics. Players under 18 must decline. No advertising or player profiles.</p>
+    <p>Current choice: <strong>${choice === 'adult-v3' ? 'Allowed' : choice === 'declined' ? 'Declined' : 'Not chosen — off'}</strong></p>
     <label class="privacy-check"><input type="checkbox" id="analytics-adult"> I am 18 or older</label>
-    <label class="privacy-check"><input type="checkbox" id="analytics-testing" ${testing ? 'checked' : ''}> Performance testing (optional)</label>
-    <div id="testing-details" ${testing ? '' : 'hidden'}>
-      <p>Include a device label, grouped hardware and memory details, simulation and rendering costs, and extra reports during sustained stress. For production gameplay only.</p>
-      <label>Device label <select id="testing-label">${testingLabels.map(label => `<option ${choice === 'test-v2-' + label ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-    </div>
     <div class="privacy-actions"><button id="analytics-allow" disabled>Allow analytics</button><button id="analytics-decline">Decline</button></div>
     <p><a href="/privacy" target="_blank" rel="noopener noreferrer">Read the Privacy Policy</a> · <button class="privacy-link" id="privacy-close">Close</button></p>
-    <p class="privacy-small">Saved in this browser when available. Change or withdraw permission here anytime. Decline turns off both options.</p>`);
-  const test = dialog.querySelector<HTMLInputElement>('#analytics-testing')!;
-  test.onchange = () => { dialog.querySelector<HTMLElement>('#testing-details')!.hidden = !test.checked; };
+    <p class="privacy-small">Saved in this browser when available. Change or withdraw permission here anytime.</p>`);
   const adult = dialog.querySelector<HTMLInputElement>('#analytics-adult')!, allow = dialog.querySelector<HTMLButtonElement>('#analytics-allow')!;
   adult.onchange = () => { allow.disabled = !adult.checked; };
   allow.onclick = () => {
     if (!adult.checked) return;
-    const value = test.checked ? parseChoice('test-v2-' + dialog.querySelector<HTMLSelectElement>('#testing-label')!.value) : 'adult-v2';
-    if (!value) return;
-    choose(value);
+    choose('adult-v3');
     close();
   };
   dialog.querySelector<HTMLButtonElement>('#analytics-decline')!.onclick = () => { choose('declined'); close(); };
@@ -116,7 +108,11 @@ export function initPrivacy(prompt = false): void {
     }
   });
   activate();
-  if (prompt && !choice) openPrivacySettings();
+  // Keep the marker even if the game replaces its URL. It grants no permissions.
+  verification = new URLSearchParams(location.search).get('performanceTest') === '1';
+  // Existing terms can outlive an analytics revision. Never prompt on disclosure pages.
+  const returning = accepted && analyticsPage(location.href) === 'https://permitdenied.app/';
+  if (!choice && (prompt || returning)) openPrivacySettings();
 }
 /** No retrospective reporting: each run begins at its first active step;
  * pauses, hidden tabs, consent changes and debug worlds do not add play time. */

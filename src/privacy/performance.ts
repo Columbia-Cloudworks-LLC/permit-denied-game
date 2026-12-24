@@ -72,7 +72,7 @@ export class PerformanceReports {
   private setup?: number;
   private site?: Fields;
 
-  constructor(private context: (testing: boolean) => Fields,
+  constructor(private context: () => Fields,
     private emit = analyticsEvent, private permission = reportingGroup, private revision = reportingEpoch) {}
 
   bind(canvas: HTMLCanvasElement, signal: AbortSignal) {
@@ -111,11 +111,11 @@ export class PerformanceReports {
   private send(kind: 'startup' | 'initial' | 'summary' | 'stress' | 'end' | 'failure', fields: Fields, workload?: Fields) {
     if (!this.group || this.epoch !== this.revision() || this.group !== this.permission()) return;
     try {
-      const context = this.context(this.group !== 'normal');
+      const context = this.context();
       // Reset can follow a change of county. Attribute the outgoing window to its original site.
       this.site ??= { destination: context.destination, mode: context.mode, district: context.district,
         weather: context.weather, season: context.season, traffic: context.traffic };
-      const base = { version, group: this.group, ...this.site };
+      const base = { version, group: this.group, device: context.device, ...this.site };
       if (!workload) {
         this.emit(`performance_${kind}`, { ...context, ...base, ...fields });
         return;
@@ -127,7 +127,7 @@ export class PerformanceReports {
         fps: fields.fps, p95: fields.p95, display: context.display, overview: context.overview };
       this.emit(`performance_${kind}`, { ...graphics, ...base, ...fields });
       this.emit('performance_workload', { ...common, phase: kind, ...workload,
-        ...(this.group === 'normal' ? {} : { cores, ramGb, heapMb }) });
+        cores, ramGb, heapMb });
     } catch { /* Optional reporting must never interrupt a drive. */ }
   }
 
@@ -143,7 +143,6 @@ export class PerformanceReports {
     if (this.epoch !== this.revision()) this.reset();
     if (!this.group || this.windows >= 11) return;
     const s = this.sample;
-    const testing = this.group !== 'normal';
     if (this.last >= 0 && now > this.last) {
       const gap = now - this.last;
       s.gaps.add(gap);
@@ -163,22 +162,20 @@ export class PerformanceReports {
     s.water = Math.max(water, s.water);
     s.loose = Math.max(loose, s.loose);
     if (fire && water && loose) s.overlap = true;
-    if (testing) {
-      s.sim.add(sim);
-      s.prep.add(prep);
-      if (!steps) s.zero++;
-      if (steps > 1) s.catchup++;
-      s.visible = Math.max(visible, s.visible);
-      s.debris = Math.max(debris, s.debris);
-      s.contacts = Math.max(contacts, s.contacts);
-      s.rebuilds = Math.max(rebuilds, s.rebuilds);
-      s.cleanups = Math.max(cleanups, s.cleanups);
-    }
+    s.sim.add(sim);
+    s.prep.add(prep);
+    if (!steps) s.zero++;
+    if (steps > 1) s.catchup++;
+    s.visible = Math.max(visible, s.visible);
+    s.debris = Math.max(debris, s.debris);
+    s.contacts = Math.max(contacts, s.contacts);
+    s.rebuilds = Math.max(rebuilds, s.rebuilds);
+    s.cleanups = Math.max(cleanups, s.cleanups);
     if (!this.started) {
       this.started = true;
       this.send('startup', { firstCpu: band(cpu, timing), setupMs: this.setup === undefined ? 'unknown' : band(this.setup) });
     }
-    if (testing && !this.sentStress && this.stress >= 2000 && s.frames >= 3) {
+    if (!this.sentStress && this.stress >= 2000 && s.frames >= 3) {
       this.sentStress = true;
       this.report('stress');
     }
@@ -207,21 +204,31 @@ export class PerformanceReports {
       slowPct: band(100 * s.slowMs / s.elapsed), droppedMs: band(s.dropped), excessMs: band(s.capped),
     }, {
       fire: band(s.fire), water: band(s.water), loose: band(s.loose), overlap: Number(s.overlap),
-      ...(this.group === 'normal' ? {} : {
-        sim95: s.sim.percentile(.95), prep95: s.prep.percentile(.95), zero: band(s.zero), catchup: band(s.catchup),
-        visible: band(s.visible), debris: band(s.debris), contacts: band(s.contacts),
-        rebuilt: band(s.rebuilds), emergency: band(s.cleanups),
-      }),
+      sim95: s.sim.percentile(.95), prep95: s.prep.percentile(.95), zero: band(s.zero), catchup: band(s.catchup),
+      visible: band(s.visible), debris: band(s.debris), contacts: band(s.contacts),
+      rebuilt: band(s.rebuilds), emergency: band(s.cleanups),
     });
   }
 }
 
-function deviceFields(canvas: HTMLCanvasElement, testing: boolean): Fields {
+// Coarse hints only. Touch alone cannot distinguish a tablet from a touchscreen laptop.
+export function deviceClass(agent: string, touches: number, mobile?: boolean) {
+  if (/iPad/i.test(agent) || (/Macintosh/i.test(agent) && touches > 1)) return 'tablet';
+  if (/iPhone|iPod|Windows Phone/i.test(agent)) return 'phone';
+  if (/Tablet|Kindle|Silk\//i.test(agent)) return 'tablet';
+  if (/Android/i.test(agent)) return /Mobile/i.test(agent) || mobile ? 'phone' : 'tablet';
+  if (mobile || /Mobile/i.test(agent)) return 'mobile';
+  if (/Windows NT|Macintosh|X11|CrOS/i.test(agent)) return 'desktop';
+  return 'unknown';
+}
+
+function deviceFields(canvas: HTMLCanvasElement): Fields {
   const pixels = band(canvas.width * canvas.height / 1e6, [0.5, 1, 2, 3, 4, 6, 8]);
-  if (!testing) return { pixels };
+  const hints = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  const device = deviceClass(navigator.userAgent, navigator.maxTouchPoints, hints?.mobile);
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const heap = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
-  return { pixels, cores: band(navigator.hardwareConcurrency, [2, 4, 8, 16]),
+  return { pixels, device, cores: navigator.hardwareConcurrency ? band(navigator.hardwareConcurrency, [2, 4, 8, 16]) : 'unknown',
     ramGb: memory ? band(memory, [2, 4, 8]) : 'unknown',
     heapMb: heap ? band(heap.usedJSHeapSize / 1048576) : 'unknown',
     dpr: band(window.devicePixelRatio, [1, 1.5, 2, 3]), touch: Number(navigator.maxTouchPoints > 0) };
@@ -229,10 +236,10 @@ function deviceFields(canvas: HTMLCanvasElement, testing: boolean): Fields {
 
 export function createReports(app: Application, renderer: WorldRenderer, hud: Hud, signal: AbortSignal,
   rulesForRun: () => SessionRules, town: () => Town, atlas: () => OverworldModule | undefined) {
-  const reports = new PerformanceReports(testing => {
+  const reports = new PerformanceReports(() => {
     const rules = rulesForRun();
     return {
-      ...deviceFields(app.canvas, testing),
+      ...deviceFields(app.canvas),
       display: hud.menu.display, backend: 'gl' in app.renderer ? 'webgl' : 'other',
       overview: Number(renderer.showNhood), daylight: renderer.preset, traffic: rules.traffic ?? 'default',
       weather: town().weather.condition, season: rules.season ?? 'default',
