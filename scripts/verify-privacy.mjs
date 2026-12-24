@@ -174,6 +174,7 @@ try {
   // A prior approval with current terms still requires a new analytics choice.
   const { ctx: returning, scripts: returningScripts } = await context({ viewport: { width: 640, height: 420 } });
   await returning.addInitScript(version => {
+    if (location.origin !== 'https://permitdenied.app') return;
     localStorage.setItem('pd.terms', version);
     localStorage.setItem('pd.analytics', 'test-v2-iPad');
   }, TERMS_VERSION);
