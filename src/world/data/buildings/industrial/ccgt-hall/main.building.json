@@ -130,6 +130,7 @@
     "levels": {
       "township": 1
     },
+    "urbanBands": ["service-industrial"],
     "landmarkOnly": true
   },
   "floorVoids": [
