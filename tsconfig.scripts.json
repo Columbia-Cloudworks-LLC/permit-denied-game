@@ -32,6 +32,7 @@
     "scripts/terms-version.mjs",
     "scripts/capture/harness.mjs",
     "scripts/verify-production.mjs",
+    "scripts/unit-progress.mjs",
     "scripts/window.d.ts"
   ]
 }

@@ -5,10 +5,7 @@ import { debugMapLabel, debugSessionFacts, debugSessionPanels } from "./debugSes
 import { parseSessionFromSearch } from "./session";
 import { generationLevel, rulesForTestMap, showCampaignHud } from "./sessionTransition";
 import { createTown } from "../world/town";
-
-// A test that builds towns back to back never returns to the event loop, so the worker cannot answer
-// vitest's task updates; past 60 s of that the run reports "Timeout calling onTaskUpdate".
-const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+import { pumpVitestRpc } from "../sim/benchSupport";
 
 describe("mode transitions", () => {
   it("clears campaign objectives when entering the asset yard from any challenge level", () => {
@@ -67,7 +64,7 @@ describe("mode transitions", () => {
           map.buildings.map((building) => [building.archetypeId, building.x, building.y]),
         );
         expect(map.lots.length).toBeGreaterThan(0);
-        await breathe();
+        await pumpVitestRpc();
       }
     }
     // Generates 28 full towns; under a parallel unit run this exceeds the 30s default.

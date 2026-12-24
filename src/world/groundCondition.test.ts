@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { campaignLevelById } from "../game/campaign";
 import { BIOME_PROFILES } from "./biomes";
 import { CLIMATE_IDS, CLIMATES, legalConditions, SOILS, type ClimateEnvelope } from "./climate";
@@ -89,9 +89,6 @@ describe("ground state and traction", () => {
 });
 
 describe("generated towns", () => {
-  // Back-to-back d30 generations can starve the worker message queue on Windows.
-  afterEach(pumpVitestRpc);
-
   const village = campaignLevelById("village");
 
   it("keeps conifer maps clear unless the season is winter", () => {

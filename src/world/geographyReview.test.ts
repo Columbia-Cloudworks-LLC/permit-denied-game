@@ -1,5 +1,5 @@
 import type { Graphics } from "pixi.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as paint from "../render/drawIso";
 import { crossingEdges, footways } from "../render/earthworks";
 import { biomeById } from "./biomes";
@@ -15,7 +15,6 @@ import { regionById } from "./regions";
 import { linePoints, pt, RoadBuilder, validateRoadNetwork } from "./roads";
 import { generateSurfaceGrid, intersectsWater, lotCostAt, surfaceAt, SURFACE_ID } from "./terrain";
 import { createTown } from "./town";
-import { pumpVitestRpc } from "../sim/benchSupport";
 
 function county(id: string, index: number, season: "summer" | "winter" = "summer") {
   const site = destinationFor(id, index)!, reg = regionById(id)!;
@@ -28,9 +27,6 @@ function county(id: string, index: number, season: "summer" | "winter" = "summer
 }
 
 describe("surveyed counties", () => {
-  // Back-to-back d30 generations can starve the worker message queue on Windows.
-  afterEach(pumpVitestRpc);
-
   it.each([
     ["CA-NT", 1, "summer"], ["CA-NT", 1, "winter"],
     ["CA-PE", 1, "summer"], ["US-FL", 6, "summer"], ["CA-BC", 2, "summer"],

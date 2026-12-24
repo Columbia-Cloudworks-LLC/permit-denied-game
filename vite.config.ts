@@ -147,6 +147,7 @@ export default defineConfig({
         test: {
           ...testShared,
           name: "unit",
+          setupFiles: ["./scripts/unit-progress.mjs"],
           include: ["src/**/*.test.ts"],
           exclude: [...INTEGRATION_TESTS, ...SOAK_TESTS, ...BENCH_TESTS],
           testTimeout: 30_000,
