@@ -199,11 +199,6 @@ class Game {
 
   private bindDevice(): void {
     const signal = this.deviceEvents.signal;
-    window.addEventListener('pagehide', () => this.reports?.finish(), { signal });
-    window.addEventListener('error', () => this.reports?.failure('script'), { signal });
-    window.addEventListener('unhandledrejection', () => this.reports?.failure('rejection'), { signal });
-    this.app.canvas.addEventListener('webglcontextlost', () => this.reports?.failure('context_lost'), { signal });
-    this.app.canvas.addEventListener('webglcontextrestored', () => this.reports?.failure('context_restored'), { signal });
     const recover = () => { if (!document.hidden) void this.audio.recover(); };
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { this.reports?.pause(); this.interrupt(); }
@@ -984,15 +979,8 @@ class Game {
   private finishEffects?: () => void;
   private async ensureResponse() {
     this.response ??= await import('./responseKit');
-    this.reports ??= new this.response.PerformanceReports(testing => ({
-      ...this.response!.deviceFields(this.app.canvas, testing),
-      display: this.hud.menu.display, backend: 'gl' in this.app.renderer ? 'webgl' : 'other',
-      overview: Number(this.renderer.showNhood),
-      daylight: this.renderer.preset, traffic: this.rules.traffic ?? 'default',
-      weather: this.town.weather.condition, season: this.rules.season ?? 'default',
-      district: this.rules.district, mode: this.rules.job ? 'brick-job' : this.rules.kind,
-      destination: (this.rules.destinationId && this.overworld?.destinationById(this.rules.destinationId)?.id) || 'regional',
-    }));
+    this.reports ??= this.response.createReports(this.app, this.renderer, this.hud, this.deviceEvents.signal,
+      () => this.rules, () => this.town, () => this.overworld);
     this.finishEffects ??= this.response.prepareEffects(this.app.renderer);
     this.renderer.response = this.response;
     this.hud.installResponse(this.response);
@@ -1330,12 +1318,7 @@ class Game {
     if (this.mode === 'play' && !this.renderer.debug.freeze && !this.playthrough.holds && !this.playthrough.replaying
         && !this.perf.enabled && !this.rampage && !this.rules.home && !this.rules.testMap && !this.rules.towerTest
         && !this.labParams && !this.diagnostics && this.response) {
-      const h = this.town.hazards;
-      const debris = lastDebrisStats();
-      this.reports?.frame(now, performance.now() - now, simCpuMs, prepMs, this.frameSteps, this.frameDropped,
-        h ? h.fires.length + h.burn.hot.length + h.burn.fronts.length : 0,
-        this.town.water?.cells.size ?? 0, this.town.loose?.cells.size ?? 0, this.renderer.stats.visible,
-        debris.active, debris.contactPairs, this.renderer.stats.rebuilt, debris.emergencyCleanups);
+      this.reports?.observe(now, simCpuMs, prepMs, this.frameSteps, this.frameDropped, this.town, this.renderer);
     } else this.reports?.pause();
     this.paintPerf();
     this.meter?.frame(now, this.elapsed, this.mode === "play" && !this.renderer.debug.freeze);

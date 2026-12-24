@@ -1,3 +1,10 @@
+import type { Application } from 'pixi.js';
+import type { SessionRules } from '../game/session';
+import type { OverworldModule } from '../game/overworldLoader';
+import type { Town } from '../world/town';
+import type { WorldRenderer } from '../render/WorldRenderer';
+import type { Hud } from '../render/hud';
+import { lastDebrisStats } from '../sim/debris';
 import { version } from '../../package.json';
 import { analyticsEvent, reportingEpoch, reportingGroup } from './privacy';
 
@@ -67,6 +74,25 @@ export class PerformanceReports {
 
   constructor(private context: (testing: boolean) => Fields,
     private emit = analyticsEvent, private permission = reportingGroup, private revision = reportingEpoch) {}
+
+  bind(canvas: HTMLCanvasElement, signal: AbortSignal) {
+    window.addEventListener('pagehide', () => this.finish(), { signal });
+    window.addEventListener('error', () => this.failure('script'), { signal });
+    window.addEventListener('unhandledrejection', () => this.failure('rejection'), { signal });
+    canvas.addEventListener('webglcontextlost', () => this.failure('context_lost'), { signal });
+    canvas.addEventListener('webglcontextrestored', () => this.failure('context_restored'), { signal });
+  }
+
+  observe(now: number, sim: number, prep: number, steps: number, dropped: number, town: Town, renderer: WorldRenderer) {
+    if (this.epoch !== this.revision()) this.reset();
+    if (!this.group || this.windows >= 11) return;
+    const h = town.hazards;
+    const debris = lastDebrisStats();
+    this.frame(now, performance.now() - now, sim, prep, steps, dropped,
+      h ? h.fires.length + h.burn.hot.length + h.burn.fronts.length : 0,
+      town.water?.cells.size ?? 0, town.loose?.cells.size ?? 0, renderer.stats.visible,
+      debris.active, debris.contactPairs, renderer.stats.rebuilt, debris.emergencyCleanups);
+  }
 
   reset(setup?: number) {
     this.epoch = this.revision();
@@ -179,7 +205,7 @@ export class PerformanceReports {
   }
 }
 
-export function deviceFields(canvas: HTMLCanvasElement, testing: boolean): Fields {
+function deviceFields(canvas: HTMLCanvasElement, testing: boolean): Fields {
   const pixels = band(canvas.width * canvas.height / 1e6, [0.5, 1, 2, 3, 4, 6, 8]);
   if (!testing) return { pixels };
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
@@ -188,4 +214,21 @@ export function deviceFields(canvas: HTMLCanvasElement, testing: boolean): Field
     ramGb: memory ? band(memory, [2, 4, 8]) : 'unknown',
     heapMb: heap ? band(heap.usedJSHeapSize / 1048576) : 'unknown',
     dpr: band(window.devicePixelRatio, [1, 1.5, 2, 3]), touch: Number(navigator.maxTouchPoints > 0) };
+}
+
+export function createReports(app: Application, renderer: WorldRenderer, hud: Hud, signal: AbortSignal,
+  rulesForRun: () => SessionRules, town: () => Town, atlas: () => OverworldModule | undefined) {
+  const reports = new PerformanceReports(testing => {
+    const rules = rulesForRun();
+    return {
+      ...deviceFields(app.canvas, testing),
+      display: hud.menu.display, backend: 'gl' in app.renderer ? 'webgl' : 'other',
+      overview: Number(renderer.showNhood), daylight: renderer.preset, traffic: rules.traffic ?? 'default',
+      weather: town().weather.condition, season: rules.season ?? 'default',
+      district: rules.district, mode: rules.job ? 'brick-job' : rules.kind,
+      destination: (rules.destinationId && atlas()?.destinationById(rules.destinationId)?.id) || 'regional',
+    };
+  });
+  reports.bind(app.canvas, signal);
+  return reports;
 }

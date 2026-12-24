@@ -33,4 +33,4 @@ export { MapObjectives } from './objectives';
 export { DivineHud } from '../render/divine';
 export { submitDivine } from '../render/divineDraw';
 
-export { PerformanceReports, deviceFields } from '../privacy/performance';
+export { createReports } from '../privacy/performance';
