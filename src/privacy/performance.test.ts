@@ -20,9 +20,10 @@ it('excludes pauses and caps periodic reports without hardware fields in normal 
   reports.pause();
   drive(1, 5000);
   drive(250);
-  expect(emit.mock.calls.map(c => c[0])).toEqual(['performance_startup', 'performance_initial']);
+  expect(emit.mock.calls.map(c => c[0])).toEqual(['performance_startup', 'performance_initial', 'performance_workload']);
   expect(emit.mock.calls[1][1]).toMatchObject({ group: 'normal', seconds: 10, gap25: 0, p95: 20 });
   expect(emit.mock.calls[1][1]).not.toHaveProperty('sim95');
+  expect(emit.mock.calls[2][1]).not.toHaveProperty('sim95');
   drive(34000);
   expect(emit.mock.calls.filter(c => c[0] === 'performance_summary')).toHaveLength(10);
 });
@@ -35,9 +36,10 @@ it('reports simultaneous effects once and only sends fixed failure categories on
   drive(3, 110);
   reports.finish();
   reports.finish();
-  expect(emit.mock.calls.map(c => c[0])).toEqual(['performance_startup', 'performance_stress', 'performance_initial', 'performance_failure', 'performance_end']);
-  expect(emit.mock.calls[1][1]).toMatchObject({ group: 'iPad', overlap: 1, sim95: 4, prep95: 8 });
-  expect(emit.mock.calls.at(-1)![1]).toMatchObject({ worst: 150, gap100: 5 });
+  expect(emit.mock.calls.map(c => c[0])).toEqual(['performance_startup', 'performance_stress', 'performance_workload', 'performance_initial', 'performance_workload', 'performance_failure', 'performance_end', 'performance_workload']);
+  expect(emit.mock.calls[2][1]).toMatchObject({ phase: 'stress', group: 'iPad', overlap: 1, sim95: 4, prep95: 8 });
+  for (const [, data] of emit.mock.calls) expect(Object.keys(data).length).toBeLessThanOrEqual(32);
+  expect(emit.mock.calls.at(-2)![1]).toMatchObject({ worst: 150, gap100: 5 });
 });
 
 it('discards unfinished windows on withdrawal and does not backfill after a new choice', () => {
