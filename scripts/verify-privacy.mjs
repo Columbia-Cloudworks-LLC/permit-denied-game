@@ -150,12 +150,16 @@ try {
   await page.goto(origin + '/?mode=sandbox&district=classic&seed=123456');
   await page.waitForFunction(() => document.querySelector('.airlift button') || window.vaq?.some(([, e]) => e?.name === 'performance_startup'));
   await page.evaluate(() => document.querySelector('.airlift button')?.click());
-  await page.waitForFunction(() => window.vaq?.some(([kind, event]) => kind === 'event' && event.name === 'performance_initial'), null, { timeout: 90000 });
+  await page.waitForFunction(() => window.vaq?.some(([kind, event]) => kind === 'event' && event.name === 'performance_workload' && event.data.phase === 'initial'), null, { timeout: 90000 });
   const reports = await page.evaluate(() => window.vaq.filter(([kind, e]) => kind === 'event' && e.name.startsWith('performance_')).map(([, e]) => e));
   assert.equal(reports[0].name, 'performance_startup');
   const initial = reports.find(e => e.name === 'performance_initial').data;
   assert.equal(initial.group, 'Laptop');
-  assert.ok('sim95' in initial && 'p95' in initial && 'fps' in initial);
+  const workload = reports.find(e => e.name === 'performance_workload' && e.data.phase === 'initial').data;
+  for (const { data, name } of reports) assert.ok(Object.keys(data).length <= 32, name);
+  assert.equal(workload.group, initial.group);
+  assert.equal(workload.p95, initial.p95);
+  assert.ok('sim95' in workload && 'emergency' in workload && 'overlap' in workload && 'fps' in initial);
   assert.ok(!JSON.stringify(reports).includes('123456'));
   await settings.getByRole('button', { name: 'Privacy Settings', exact: true }).first().click();
   await settings.locator('#analytics-decline').click();

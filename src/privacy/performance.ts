@@ -108,16 +108,26 @@ export class PerformanceReports {
 
   pause() { this.last = -1; this.stress = 0; }
 
-  private send(kind: 'startup' | 'initial' | 'summary' | 'stress' | 'end' | 'failure', fields: Fields) {
+  private send(kind: 'startup' | 'initial' | 'summary' | 'stress' | 'end' | 'failure', fields: Fields, workload?: Fields) {
     if (!this.group || this.epoch !== this.revision() || this.group !== this.permission()) return;
     try {
       const context = this.context(this.group !== 'normal');
       // Reset can follow a change of county. Attribute the outgoing window to its original site.
       this.site ??= { destination: context.destination, mode: context.mode, district: context.district,
         weather: context.weather, season: context.season, traffic: context.traffic };
-      this.emit(`performance_${kind}`, {
-        version, group: this.group, ...context, ...this.site, ...fields,
-      });
+      const base = { version, group: this.group, ...this.site };
+      if (!workload) {
+        this.emit(`performance_${kind}`, { ...context, ...base, ...fields });
+        return;
+      }
+      // Live Vercel queries returned only the first 32 properties. Repeat key
+      // dimensions so each aggregate can be queried without linking players.
+      const { cores, ramGb, heapMb, ...graphics } = context;
+      const common = { ...base, window: fields.window, seconds: fields.seconds,
+        fps: fields.fps, p95: fields.p95, display: context.display, overview: context.overview };
+      this.emit(`performance_${kind}`, { ...graphics, ...base, ...fields });
+      this.emit('performance_workload', { ...common, phase: kind, ...workload,
+        ...(this.group === 'normal' ? {} : { cores, ramGb, heapMb }) });
     } catch { /* Optional reporting must never interrupt a drive. */ }
   }
 
@@ -195,6 +205,7 @@ export class PerformanceReports {
       worst: s.gaps.percentile(1), cpu95: s.cpu.percentile(.95),
       gap25: band(s.over25), gap33: band(s.over33), gap50: band(s.over50), gap100: band(s.over100),
       slowPct: band(100 * s.slowMs / s.elapsed), droppedMs: band(s.dropped), excessMs: band(s.capped),
+    }, {
       fire: band(s.fire), water: band(s.water), loose: band(s.loose), overlap: Number(s.overlap),
       ...(this.group === 'normal' ? {} : {
         sim95: s.sim.percentile(.95), prep95: s.prep.percentile(.95), zero: band(s.zero), catchup: band(s.catchup),

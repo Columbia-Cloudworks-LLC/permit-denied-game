@@ -36,7 +36,7 @@ function activate() {
     return api;
   }).catch(() => { sdk = undefined; });
 }
-export function analyticsEvent(name: `performance_${'startup' | 'initial' | 'summary' | 'stress' | 'end' | 'failure'}` | 'game_started' | 'game_engaged' | 'game_finished' | 'game_restarted', data: Record<string, string | number>): void {
+export function analyticsEvent(name: `performance_${'startup' | 'initial' | 'summary' | 'stress' | 'end' | 'failure' | 'workload'}` | 'game_started' | 'game_engaged' | 'game_finished' | 'game_restarted', data: Record<string, string | number>): void {
   const epoch = consentEpoch;
   void activate()?.then(api => {
     if (api && epoch === consentEpoch && allowed()) api.track(name, data);
