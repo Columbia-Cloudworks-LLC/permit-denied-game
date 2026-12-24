@@ -31,7 +31,7 @@ describe('privacy choices', () => {
     tick('analytics-adult');
     expect(button('analytics-allow').disabled).toBe(false);
     button('analytics-allow').click();
-    expect(localStorage.getItem(ANALYTICS_KEY)).toBe('adult-allowed');
+    expect(localStorage.getItem(ANALYTICS_KEY)).toBe('adult-v2');
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(document.querySelector('#previous'));
   });
@@ -65,6 +65,23 @@ describe('privacy choices', () => {
     run.reset(true);
     expect(emit).not.toHaveBeenCalled();
     delete window.vaq;
+  });
+
+  it('requires explicit testing, persists a preset and permits returning to standard reports', () => {
+    const open = () => document.querySelector<HTMLElement>('[data-privacy-settings]')!.click();
+    open();
+    tick('analytics-testing');
+    dialog()!.querySelector<HTMLSelectElement>('#testing-label')!.value = 'iPad';
+    expect(button('analytics-allow').disabled).toBe(true);
+    tick('analytics-adult');
+    button('analytics-allow').click();
+    expect(localStorage.getItem(ANALYTICS_KEY)).toBe('test-v2-iPad');
+    open();
+    expect(dialog()!.textContent).toContain('Testing · iPad');
+    button('analytics-testing').click();
+    tick('analytics-adult');
+    button('analytics-allow').click();
+    expect(localStorage.getItem(ANALYTICS_KEY)).toBe('adult-v2');
   });
 
   it('keeps analytics off outside production whatever the choice', () => {

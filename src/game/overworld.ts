@@ -91,7 +91,7 @@ export function placementForRules(rules: Pick<SessionRules, 'regionId' | 'county
 
 export { recentPlaces, recordVisit } from './placeIndex';
 export { findPlace } from '../render/placeFinder';
-export { destinationFor } from '../world/destinations';
+export { destinationById, destinationFor } from '../world/destinations';
 
 /** Validate before replacing a live run. Old district-only recordings resolve to the original site. */
 export function validReplaySite({ rules, campaign }: Pick<Playthrough, 'rules' | 'campaign'>): boolean {

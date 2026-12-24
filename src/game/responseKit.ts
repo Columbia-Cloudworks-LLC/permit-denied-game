@@ -32,3 +32,5 @@ export { Retribution } from '../sim/retribution';
 export { MapObjectives } from './objectives';
 export { DivineHud } from '../render/divine';
 export { submitDivine } from '../render/divineDraw';
+
+export { createReports } from '../privacy/performance';

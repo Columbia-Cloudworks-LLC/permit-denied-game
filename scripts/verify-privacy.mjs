@@ -140,10 +140,29 @@ try {
   // An adult opt-in in a second tab loads analytics there and, through the storage event, in the game tab.
   const settings = await ctx.newPage(); await settings.goto(origin + '/privacy');
   await settings.getByRole('button', { name: 'Privacy Settings', exact: true }).first().click();
+  await settings.locator('#analytics-testing').check();
+  await settings.locator('#testing-label').selectOption('Laptop');
   await settings.locator('#analytics-adult').check();
   const loaded = Promise.all([settings.waitForRequest(VENDOR_SCRIPT), page.waitForRequest(VENDOR_SCRIPT)]);
   await settings.locator('#analytics-allow').click();
   await loaded;
+  await page.setViewportSize({ width: 640, height: 420 });
+  await page.goto(origin + '/?mode=sandbox&district=classic&seed=123456');
+  await page.waitForFunction(() => document.querySelector('.airlift button') || window.vaq?.some(([, e]) => e?.name === 'performance_startup'));
+  await page.evaluate(() => document.querySelector('.airlift button')?.click());
+  await page.waitForFunction(() => window.vaq?.some(([kind, event]) => kind === 'event' && event.name === 'performance_initial'), null, { timeout: 90000 });
+  const reports = await page.evaluate(() => window.vaq.filter(([kind, e]) => kind === 'event' && e.name.startsWith('performance_')).map(([, e]) => e));
+  assert.equal(reports[0].name, 'performance_startup');
+  const initial = reports.find(e => e.name === 'performance_initial').data;
+  assert.equal(initial.group, 'Laptop');
+  assert.ok('sim95' in initial && 'p95' in initial && 'fps' in initial);
+  assert.ok(!JSON.stringify(reports).includes('123456'));
+  await settings.getByRole('button', { name: 'Privacy Settings', exact: true }).first().click();
+  await settings.locator('#analytics-decline').click();
+  await page.waitForFunction(() => window.vaq.every(([kind]) => kind === 'beforeSend'));
+  await ctx.close();
+  evidence.push('Labeled startup and timing summaries, seed exclusion and cross-tab withdrawal.');
+
   evidence.push('First-play acknowledgment, keyboard isolation, refusal persistence, adult-only consent, cross-tab opt-in loads analytics.');
   // Mobile geometry and disclosure pages are checked without loading the game.
   for (const [width, height] of [[390, 844], [844, 390], [360, 640]]) {
@@ -167,7 +186,7 @@ try {
   evidence.push('Mobile portrait/landscape disclosure and consent layout; Escape handling; gameplay with unavailable browser storage.');
   await denied.close();
   const { ctx: yard, scripts: yardScripts } = await context();
-  await yard.addInitScript(({ version }) => { try { localStorage.setItem('pd.terms', version); localStorage.setItem('pd.analytics', 'adult-allowed'); } catch {} }, { version: TERMS_VERSION });
+  await yard.addInitScript(({ version }) => { try { localStorage.setItem('pd.terms', version); localStorage.setItem('pd.analytics', 'adult-v2'); } catch {} }, { version: TERMS_VERSION });
   const yp = await yard.newPage(); await yp.goto(origin + '/?testAsset=vehicle:bus'); await yp.waitForFunction(() => window.__pd?.version === 1);
   await yp.waitForTimeout(300); assert.equal(yardScripts.length, 0); await yard.close();
   evidence.push('Focused test map excluded even with a stored adult opt-in.');

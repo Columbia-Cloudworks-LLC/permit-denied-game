@@ -31,7 +31,7 @@ export function advanceSimulation(
   }
   const capped = (steps === limit && acc >= 0) || (spent && acc >= dt);
   const dropped = playing() && capped ? acc : 0;
-  return { acc: !playing() || capped ? 0 : acc, dropped };
+  return { steps, acc: !playing() || capped ? 0 : acc, dropped };
 }
 
 /**

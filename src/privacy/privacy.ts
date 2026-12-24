@@ -1,5 +1,4 @@
-import { inject, pageview, track } from '@vercel/analytics';
-import { ANALYTICS_KEY, TERMS_KEY, TERMS_VERSION, analyticsPage, parseChoice, safeReferrer, sendableEvent, withoutQueuedEvents, type AnalyticsChoice } from './state';
+import { testingLabels, ANALYTICS_KEY, TERMS_KEY, TERMS_VERSION, analyticsPage, parseChoice, safeReferrer, sendableEvent, withoutQueuedEvents, type AnalyticsChoice } from './state';
 import './style.css';
 
 function read(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
@@ -13,20 +12,35 @@ let testSession = false;
 let consentEpoch = 0;
 export const termsAccepted = () => accepted;
 export const privacyOpen = () => !!active?.open;
-export function setAnalyticsTestSession(value: boolean): void { testSession = value; }
+export function setAnalyticsTestSession(value: boolean): void { if (testSession !== value) consentEpoch++; testSession = value; }
 function allowed(): boolean {
-  return import.meta.env.PROD && choice === 'adult-allowed' && !testSession && !!analyticsPage(location.href) && safeReferrer(document.referrer, location.origin);
+  return import.meta.env.PROD && !!choice && choice !== 'declined' && !testSession && !!analyticsPage(location.href) && safeReferrer(document.referrer, location.origin);
 }
-function activate(): void {
-  if (!allowed() || injected) return;
-  injected = true;
-  inject({ mode: 'production', disableAutoTrack: true, beforeSend: event => sendableEvent(event, allowed()) });
-  pageview({ path: new URL(analyticsPage(location.href)!).pathname });
+export const reportingEpoch = () => consentEpoch;
+export function reportingGroup(): string | null {
+  if (!allowed() || !accepted) return null;
+  return choice === 'adult-v2' ? 'normal' : choice!.slice('test-v2-'.length);
 }
-export function analyticsEvent(name: 'game_started' | 'game_engaged' | 'game_finished' | 'game_restarted', data: Record<string, string | number>): void {
+let sdk: Promise<typeof import('@vercel/analytics')> | undefined;
+function activate() {
   if (!allowed()) return;
-  activate();
-  track(name, data);
+  const epoch = consentEpoch;
+  sdk ??= import('@vercel/analytics');
+  return sdk.then(api => {
+    if (epoch !== consentEpoch || !allowed()) return;
+    if (!injected) {
+      api.inject({ mode: 'production', disableAutoTrack: true, beforeSend: event => sendableEvent(event, allowed()) });
+      injected = true;
+      api.pageview({ path: new URL(analyticsPage(location.href)!).pathname });
+    }
+    return api;
+  }).catch(() => { sdk = undefined; });
+}
+export function analyticsEvent(name: `performance_${'startup' | 'initial' | 'summary' | 'stress' | 'end' | 'failure'}` | 'game_started' | 'game_engaged' | 'game_finished' | 'game_restarted', data: Record<string, string | number>): void {
+  const epoch = consentEpoch;
+  void activate()?.then(api => {
+    if (api && epoch === consentEpoch && allowed()) api.track(name, data);
+  });
 }
 function choose(value: Exclude<AnalyticsChoice, null>): void {
   choice = value; consentEpoch++; write(ANALYTICS_KEY, value);
@@ -47,10 +61,31 @@ function modal(title: string, content: string): { dialog: HTMLDialogElement; clo
 }
 function openPrivacySettings(): void {
   if (active?.open) return;
-  const { dialog, close } = modal('Your privacy choices', `<p>Optional analytics helps us understand visits and improve the game. It includes basic traffic information and game starts, active play, results, retries, and catalog asset views. No advertising or personal profiles.</p><p>You can play without analytics. Players under 18 must decline.</p><p>Current choice: <strong>${choice === 'adult-allowed' ? 'Allowed' : choice === 'declined' ? 'Declined' : 'Not chosen — off'}</strong></p><label class="privacy-check"><input type="checkbox" id="analytics-adult"> I am 18 or older</label><div class="privacy-actions"><button id="analytics-allow" disabled>Allow analytics</button><button id="analytics-decline">Decline</button></div><p><a href="/privacy" target="_blank" rel="noopener noreferrer">Read the Privacy Policy</a> · <button class="privacy-link" id="privacy-close">Close</button></p><p class="privacy-small">Your choice is remembered in this browser when storage is available. You can withdraw permission here at any time.</p>`);
+  const testing = choice?.startsWith('test-v2-');
+  const { dialog, close } = modal('Your privacy choices', `
+    <p>Allow Vercel analytics to help us improve the game? We report visits, game starts, play time, results, retries, loading, frame timing, technical failures and game conditions.</p>
+    <p>You can play without reporting. Players under 18 must decline. No advertising or player profiles.</p>
+    <p>Current choice: <strong>${testing ? 'Testing · ' + choice!.slice(8) : choice === 'adult-v2' ? 'Allowed' : choice === 'declined' ? 'Declined' : 'Not chosen — off'}</strong></p>
+    <label class="privacy-check"><input type="checkbox" id="analytics-adult"> I am 18 or older</label>
+    <label class="privacy-check"><input type="checkbox" id="analytics-testing" ${testing ? 'checked' : ''}> Performance testing (optional)</label>
+    <div id="testing-details" ${testing ? '' : 'hidden'}>
+      <p>Include a device label, grouped hardware and memory details, simulation and rendering costs, and extra reports during sustained stress. For production gameplay only.</p>
+      <label>Device label <select id="testing-label">${testingLabels.map(label => `<option ${choice === 'test-v2-' + label ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+    </div>
+    <div class="privacy-actions"><button id="analytics-allow" disabled>Allow analytics</button><button id="analytics-decline">Decline</button></div>
+    <p><a href="/privacy" target="_blank" rel="noopener noreferrer">Read the Privacy Policy</a> · <button class="privacy-link" id="privacy-close">Close</button></p>
+    <p class="privacy-small">Saved in this browser when available. Change or withdraw permission here anytime. Decline turns off both options.</p>`);
+  const test = dialog.querySelector<HTMLInputElement>('#analytics-testing')!;
+  test.onchange = () => { dialog.querySelector<HTMLElement>('#testing-details')!.hidden = !test.checked; };
   const adult = dialog.querySelector<HTMLInputElement>('#analytics-adult')!, allow = dialog.querySelector<HTMLButtonElement>('#analytics-allow')!;
   adult.onchange = () => { allow.disabled = !adult.checked; };
-  allow.onclick = () => { if (adult.checked) { choose('adult-allowed'); close(); } };
+  allow.onclick = () => {
+    if (!adult.checked) return;
+    const value = test.checked ? parseChoice('test-v2-' + dialog.querySelector<HTMLSelectElement>('#testing-label')!.value) : 'adult-v2';
+    if (!value) return;
+    choose(value);
+    close();
+  };
   dialog.querySelector<HTMLButtonElement>('#analytics-decline')!.onclick = () => { choose('declined'); close(); };
   dialog.querySelector<HTMLButtonElement>('#privacy-close')!.onclick = close;
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
@@ -63,7 +98,7 @@ export function ensureTerms(): Promise<boolean> {
     const { dialog, close } = modal('Before you play', `<p>PERMIT DENIED is a free game for ages 13 and up.</p><label class="privacy-check"><input type="checkbox" id="terms-agree"> I am at least 13, agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of Use</a>, and, if I am under the age of majority where I live, have my parent or guardian’s permission.</label><p>See our <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> for how information is handled. Accepting the terms does not enable analytics.</p><div class="privacy-actions"><button id="terms-continue" disabled>Agree and play</button><button id="terms-back">Back</button></div>`);
     const check = dialog.querySelector<HTMLInputElement>('#terms-agree')!, next = dialog.querySelector<HTMLButtonElement>('#terms-continue')!;
     check.onchange = () => { next.disabled = !check.checked; };
-    const done = (yes: boolean) => { if (yes) { accepted = true; write(TERMS_KEY, TERMS_VERSION); } close(); resolve(yes); if (yes && !choice) openPrivacySettings(); };
+    const done = (yes: boolean) => { if (yes) { accepted = true; consentEpoch++; write(TERMS_KEY, TERMS_VERSION); } close(); resolve(yes); if (yes && !choice) openPrivacySettings(); };
     next.onclick = () => { if (check.checked) done(true); };
     dialog.querySelector<HTMLButtonElement>('#terms-back')!.onclick = () => done(false);
     dialog.addEventListener('cancel', e => { e.preventDefault(); done(false); });
@@ -75,7 +110,10 @@ export function initPrivacy(prompt = false): void {
   document.addEventListener('click', e => { if ((e.target as Element).closest('[data-privacy-settings]')) { e.preventDefault(); openPrivacySettings(); } });
   window.addEventListener('storage', e => {
     if (e.key === ANALYTICS_KEY || e.key === null) { choice = parseChoice(read(ANALYTICS_KEY)); consentEpoch++; if (window.vaq) window.vaq = withoutQueuedEvents(window.vaq); activate(); }
-    if (e.key === TERMS_KEY || e.key === null) accepted = read(TERMS_KEY) === TERMS_VERSION;
+    if (e.key === TERMS_KEY || e.key === null) {
+      accepted = read(TERMS_KEY) === TERMS_VERSION;
+      consentEpoch++;
+    }
   });
   activate();
   if (prompt && !choice) openPrivacySettings();

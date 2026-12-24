@@ -1,3 +1,4 @@
+import type { PerformanceReports } from '../privacy/performance';
 import { cityContract } from './cityContracts';
 import type { CityProjects } from './cityProjects';
 import type { MapObjectives } from './objectives';
@@ -135,6 +136,9 @@ const CAPITOL_INDEX = 7;
 const SIGNATURE_CASH = "$" + SIGNATURE_BONUS.toLocaleString("en-US");
 
 class Game {
+  private frameSteps = 0;
+  private frameDropped = 0;
+  private reports?: PerformanceReports;
   private readonly analytics = new RunAnalytics();
   private app!: Application;
   private readonly input = new Input();
@@ -197,7 +201,7 @@ class Game {
     const signal = this.deviceEvents.signal;
     const recover = () => { if (!document.hidden) void this.audio.recover(); };
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.interrupt();
+      if (document.hidden) { this.reports?.pause(); this.interrupt(); }
       else recover();
     }, { signal });
     window.addEventListener('blur', this.interrupt, { signal });
@@ -543,6 +547,8 @@ class Game {
   }
 
   reset(kind: "same" | "new" = "same", replay = false): void {
+    this.reports?.finish();
+    const setupStart = performance.now();
     this.homeBase?.flushRenewal();
     this.meter?.stopOnReset();
     this.settleOpenRun("bailout");
@@ -577,6 +583,7 @@ class Game {
     // Build the same contact indices used by the first drive before the
     // player gains control. No inputs, time or random numbers are consumed.
     this.response?.prepareWorld(this.town, this.dozer, this.renderer.preset, this.app.renderer);
+    this.reports?.reset(performance.now() - setupStart);
     this.perf.reset();
     const spawn = cameraFocus(this.dozer.x, this.dozer.y, (this.dozer.elev ?? this.ground(this.dozer.x, this.dozer.y)) + .4, this.renderer.zoom);
     this.renderer.camX = spawn.x;
@@ -972,6 +979,8 @@ class Game {
   private finishEffects?: () => void;
   private async ensureResponse() {
     this.response ??= await import('./responseKit');
+    this.reports ??= this.response.createReports(this.app, this.renderer, this.hud, this.deviceEvents.signal,
+      () => this.rules, () => this.town, () => this.overworld);
     this.finishEffects ??= this.response.prepareEffects(this.app.renderer);
     this.renderer.response = this.response;
     this.hud.installResponse(this.response);
@@ -1272,10 +1281,11 @@ class Game {
       if (this.mode === 'play') this.interrupt();
       return;
     }
-    if (this.blockedByTerms()) { this.syncDevice(false); this.meter?.interrupt(); return; }
+    if (this.blockedByTerms()) { this.reports?.pause(); this.syncDevice(false); this.meter?.interrupt(); return; }
     this.syncDevice(this.mode === 'play' && !this.renderer.debug.freeze && !this.playthrough.holds);
     const flight = this.renderer.airlift;
     if (flight?.playing(this.mode, this.elapsed)) {
+      this.reports?.pause();
       this.touch?.setBlocked(true);
       if (flight.arriving) this.paintHud();
       else this.hud.menu.show(null);
@@ -1303,7 +1313,13 @@ class Game {
     const prepStart = performance.now();
     this.touch?.setBlocked(this.mode !== 'play' || this.renderer.debug.freeze);
     this.draw(realDt);
-    this.recordPerf(frameMs, simCpuMs, performance.now() - prepStart);
+    const prepMs = performance.now() - prepStart;
+    this.recordPerf(frameMs, simCpuMs, prepMs);
+    if (this.mode === 'play' && !this.renderer.debug.freeze && !this.playthrough.holds && !this.playthrough.replaying
+        && !this.perf.enabled && !this.rampage && !this.rules.home && !this.rules.testMap && !this.rules.towerTest
+        && !this.labParams && !this.diagnostics && this.response) {
+      this.reports?.observe(now, simCpuMs, prepMs, this.frameSteps, this.frameDropped, this.town, this.renderer);
+    } else this.reports?.pause();
     this.paintPerf();
     this.meter?.frame(now, this.elapsed, this.mode === "play" && !this.renderer.debug.freeze);
   }
@@ -1416,6 +1432,8 @@ class Game {
     const simStart = performance.now();
     const advanced = advanceSimulation(this.acc, SIM_DT, SIM_MAX_STEPS,
       () => this.mode === "play" && !this.renderer.airlift?.active, () => this.step(SIM_DT), SIM_STEP_BUDGET_MS);
+    this.frameSteps = advanced.steps;
+    this.frameDropped = advanced.dropped;
     this.acc = advanced.acc;
     this.droppedSimSec += advanced.dropped;
     return performance.now() - simStart;
@@ -1839,6 +1857,7 @@ class Game {
         sound: kind => this.audio.milestone(kind === 'delivery' ? 20 : 8),
       });
     }
+    this.reports?.finish();
     this.analytics.finish(won);
     this.mode = "results";
     this.death = won ? null : death;
@@ -2584,7 +2603,7 @@ private authorityHud(): HudState["authority"] {
         else this.audio.typewriterKey(index);
       },
       onMenu: () => { this.releaseControls(); if (this.mode === "play") this.mode = "pause"; },
-      onTitle: () => this.depart(() => { this.releaseControls(); this.settleOpenRun("bailout"); this.campaign = null; this.encore = undefined; this.mode = "title"; }),
+      onTitle: () => this.depart(() => { this.reports?.finish(); this.releaseControls(); this.settleOpenRun("bailout"); this.campaign = null; this.encore = undefined; this.mode = "title"; }),
       onHomeYard: () => this.depart(() => this.goHome()),
       onStart: (deploy) => this.depart(() => this.deployCounty(deploy)),
       onClearProgress: async () => {
