@@ -28,6 +28,15 @@ export interface ServiceYardRule {
 
 export const SERVICE_YARDS: readonly ServiceYardRule[] = [
   {
+    id: "wind-power",
+    occupancies: ["wind-turbine"],
+    slots: [
+      { assetId: "transformer-pad", place: "side", offset: 0, gap: 0.4, chance: 1, replaces: "transformer" },
+      { assetId: "bollard", place: "side", offset: -0.75, gap: 0.5, chance: 1 },
+      { assetId: "bollard", place: "side", offset: 0.75, gap: 0.5, chance: 1 },
+    ],
+  },
+  {
     id: "food-service",
     occupancies: ["burger-drive-thru", "pizza-arcade", "drive-in-cinema", "roadside-diner", "corner-taproom", "brick-brewpub", "bakery", "small-grocery", "bakery-walkup", "market-apartments"],
     slots: [

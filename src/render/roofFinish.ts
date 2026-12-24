@@ -32,6 +32,7 @@ const COPING_H = 0.045;
  * dark EPDM), then the walls (old brick and timber carry tar and gravel).
  */
 export function roofFinishFor(b: Building): RoofFinish {
+  if (b.monument?.definition.figure === "wind-turbine") return "tpo";
   if (b.roofForm?.id === "adobe-flat" || b.archetypeId === "mosque-adobe") return "adobe";
   if (b.archetypeId.startsWith("mosque-") && b.construction.skin === "concrete") return "tpo";
   if (b.roofForm?.id === "cool-flat") return "tpo";

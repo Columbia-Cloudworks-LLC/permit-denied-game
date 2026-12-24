@@ -123,7 +123,7 @@ it('rejects a statue on a plinth too tall to simulate cell by cell', () => {
   expect(validateBuildingDefinition(a).join(' ')).toContain('Invalid monument configuration');
 });
 
-const FIGURE_PACKAGES = ['liberty-statue', 'paris-lattice-tower', 'linq-observation-wheel', 'vegas-welcome-sign', 'desert-orb-arena', 'luxor-sphinx', 'lakefront-wing-museum', 'fan-roof-ballpark', 'kerrey-cable-footbridge', 'saucer-needle-tower', 'science-center-arches', 'moonlight-tower', 'mill-smokestack', 'aloha-tower'] as const;
+const FIGURE_PACKAGES = ['liberty-statue', 'paris-lattice-tower', 'linq-observation-wheel', 'vegas-welcome-sign', 'desert-orb-arena', 'luxor-sphinx', 'lakefront-wing-museum', 'fan-roof-ballpark', 'kerrey-cable-footbridge', 'saucer-needle-tower', 'science-center-arches', 'moonlight-tower', 'mill-smokestack', 'aloha-tower', 'wind-workhorse', 'wind-prairie', 'wind-highland'] as const;
 
 /** Knock out ground-floor wall cells from one side of the plinth, one more than half of them. */
 function undermine(b: Building, side: (cell: Building['cells'][number]) => number, particles: ParticlePool): void {
@@ -341,4 +341,33 @@ it.each(['luxor-sphinx', 'vegas-welcome-sign'])('stands the %s on a blind plinth
   const negative = structuredClone(archetypeById(id));
   negative.windowStride = -1;
   expect(validateBuildingDefinition(negative).join(' ')).toContain('Invalid window stride');
+});
+
+it.each(['wind-workhorse', 'wind-prairie', 'wind-highland'])('turns three blades on %s until the foundation fails', id => {
+  const b = createBuildingFromArchetype(id, 'WIND', 10, 10);
+  const blades = (time: number) => {
+    const faces: number[][] = [];
+    const g = {
+      poly(points: number[]) { if (points.length === 12) faces.push(points); },
+      fill() {},
+    };
+    monumentCommands(b, defaultDebugView(), time)[0]!.run(g as unknown as import('pixi.js').Graphics);
+    return faces;
+  };
+  const initial = blades(0);
+  expect(initial).toHaveLength(3);
+  expect(blades(.4)).not.toEqual(initial);
+  expect(blades(0)).toEqual(initial);
+  const particles = new ParticlePool(), events: WorldEvent[] = [];
+  breach(b, 0, 0, particles);
+  run(b, particles, 10);
+  expect(b.monument!.phase).toBe('standing');
+  breach(b, 0, 1, particles);
+  run(b, particles, 1);
+  expect(b.monument!.phase).toBe('warning');
+  const impacts = run(b, particles, 300, events).flatMap(step => step.monumentImpacts);
+  expect(impacts).toHaveLength(1);
+  expect(impacts[0]!.x1).toBeLessThan(impacts[0]!.x0);
+  expect(events.filter(e => e.kind === 'cash' && e.cash === b.monument!.definition.bonus)).toHaveLength(1);
+  expect(monumentCommands(b, defaultDebugView())).toEqual([]);
 });

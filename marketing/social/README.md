@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Wind power | [Prairie wind](wind/prairie.mp4) | [Kansas turbine foundation breach and tower collapse](wind/prairie-gameplay.mp4) |
 | North Fork | [Power Cut](north-fork/power.mp4) | [Twin stacks, turbine hall and dry condenser collapse](north-fork/power-gameplay.mp4) |
 | Seattle | [Climate Controlled](seattle/spheres.mp4) | [Glasshouse collapse beside the monorail](seattle/spheres-gameplay.mp4) |
 | Jordan Valley | [Turn Left at the Blinking Light](jordan-valley/mile-zero.mp4) | [Onion Reload, Pharmacy Hill and the signal over the traffic center ruins](jordan-valley/mile-zero-gameplay.mp4) |

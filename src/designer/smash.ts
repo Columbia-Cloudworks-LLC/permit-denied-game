@@ -55,6 +55,11 @@ export function lotBounds(lot: IsolateLot): ScreenAabb {
     const crown = b.monument ? b.monument.definition.height + 0.5 : b.elevatedTank ? b.elevatedTank.definition.height + 0.5 : 1.5 + rooftopClearance(b);
     const silos = Math.max(0, ...(b.silos ?? []).map(s => s.definition.height));
     grow(b.x, b.y, b.w * b.cellSize, b.d * b.cellSize, Math.max(b.floors * FLOOR_Z + crown, silos + 0.5));
+    // Frame the rotating tips, including the wide prairie and highland rotors.
+    if (b.monument?.definition.figure === "wind-turbine") {
+      const h = b.monument.definition.height, margin = h * .15;
+      grow(b.x - margin, b.y - margin, b.w * b.cellSize + 2 * margin, b.d * b.cellSize + 2 * margin, b.floors * FLOOR_Z + h * 1.5);
+    }
     const span = b.monument?.definition.span;
     if (span) grow(b.x, b.y, b.w * b.cellSize + span.reach, b.d * b.cellSize, 0);
   }

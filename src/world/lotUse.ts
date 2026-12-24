@@ -18,6 +18,7 @@ const FARM_USES = new Set([
   "orchard-packing-shed",
 ]);
 const UTILITY_USES = new Set([
+  "wind-turbine",
   "pump-house",
   "water-storage",
   "telephone-exchange",
@@ -70,7 +71,8 @@ export function identityFromArchetype(archetype: Pick<Archetype, "id" | "kind" |
 }
 
 export function identityFromBuilding(building: Building): LotIdentity {
-  // A campaign landmark always stands on a civic lot, whatever it is built as (a regional one may be a canopy or an elevator).
+  if (building.monument?.definition.figure === "wind-turbine") return "utility";
+  // Other campaign landmarks stand on civic lots.
   if (building.campaignLandmark || building.commandHq) return "shop";
   const archetype = ARCHETYPES.find((entry) => entry.id === building.archetypeId);
   if (archetype) return identityFromArchetype(archetype);
