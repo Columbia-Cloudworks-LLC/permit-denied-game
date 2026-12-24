@@ -22,3 +22,5 @@
   .privacy-actions { margin-top: 12px; }
   .privacy-dialog button { min-height: 42px; padding: 10px 16px; font-size: 14px; }
 }
+
+.privacy-dialog select { font: inherit; padding: 8px; color: #292a23; background: white; border: 1px solid #574e3c; border-radius: 5px; }

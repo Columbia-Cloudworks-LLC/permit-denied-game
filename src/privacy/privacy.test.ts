@@ -4,8 +4,8 @@ import { RunAnalytics } from './privacy';
 
 describe('analytics privacy boundary', () => {
   it('requires the explicit adult choice, rejecting stale and malformed values', () => {
-    for (const value of [null, '', 'true', 'allowed', '13', '{}']) expect(parseChoice(value)).toBeNull();
-    expect(parseChoice('adult-allowed')).toBe('adult-allowed');
+    for (const value of [null, '', 'true', 'allowed', '13', '{}', 'adult-allowed', 'test-v2-Personal name']) expect(parseChoice(value)).toBeNull();
+    expect(parseChoice('adult-v2')).toBe('adult-v2');
     expect(parseChoice('declined')).toBe('declined');
   });
   it('reports only authored paths and never query strings or fragments', () => {

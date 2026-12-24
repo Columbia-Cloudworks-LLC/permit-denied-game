@@ -77,7 +77,7 @@ describe("fixed step", () => {
     let playing = true, steps = 0;
     const out = advanceSimulation(dt * 4, dt, 5, () => playing, () => { steps++; playing = false; });
     expect(steps).toBe(1);
-    expect(out).toEqual({ acc: 0, dropped: 0 });
+    expect(out).toEqual({ steps: 1, acc: 0, dropped: 0 });
   });
 });
 

@@ -34,6 +34,8 @@ const BENCH_TESTS = ["src/sim/bench.test.ts", "src/render/denseCityBench.test.ts
 const NON_GAME_PAGES = ["/designer/", "/privacy/", "/terms/"];
 /** Vendor and data chunks, by the module paths that belong in each. */
 const VENDOR_CHUNKS: [string, string[]][] = [
+  // Shared dynamic import helper must not pull Pixi into the legal pages.
+  ["preload", ["vite/preload-helper"]],
   ["pixi", ["node_modules/pixi.js", "node_modules/@pixi/"]],
   ["analytics", ["node_modules/@vercel/analytics"]],
   ["buildings", ["/src/world/data/"]],

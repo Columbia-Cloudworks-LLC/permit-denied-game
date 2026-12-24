@@ -1,0 +1,191 @@
+import { version } from '../../package.json';
+import { analyticsEvent, reportingEpoch, reportingGroup } from './privacy';
+
+type Fields = Record<string, string | number>;
+const timing = [4, 8, 12, 16.67, 20, 25, 33.34, 50, 75, 100, 150, 250, 500, 1000];
+const counts = [0, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 5000];
+function band(value: number, limits = counts) {
+  return limits.find(max => value <= max) ?? 'higher';
+}
+
+// Constant storage. Report upper bounds, including for the worst frame.
+class Distribution {
+  private bins = new Uint32Array(timing.length + 1);
+  private n = 0;
+  add(ms: number) {
+    let i = 0;
+    while (i < timing.length && ms > timing[i]) i++;
+    this.bins[i]++;
+    this.n++;
+  }
+  percentile(p: number) {
+    let left = Math.ceil(this.n * p);
+    for (let i = 0; i < timing.length; i++) if ((left -= this.bins[i]) <= 0) return timing[i];
+    return 'higher';
+  }
+}
+
+class Sample {
+  gaps = new Distribution();
+  cpu = new Distribution();
+  sim = new Distribution();
+  prep = new Distribution();
+  elapsed = 0;
+  frames = 0;
+  over25 = 0;
+  over33 = 0;
+  over50 = 0;
+  over100 = 0;
+  slowMs = 0;
+  dropped = 0;
+  capped = 0;
+  zero = 0;
+  catchup = 0;
+  fire = 0;
+  water = 0;
+  loose = 0;
+  overlap = false;
+  visible = 0;
+  debris = 0;
+  contacts = 0;
+  rebuilds = 0;
+  cleanups = 0;
+}
+
+export class PerformanceReports {
+  private epoch = -1;
+  private group: string | null = null;
+  private last = -1;
+  private sample = new Sample();
+  private windows = 0;
+  private started = false;
+  private stress = 0;
+  private sentStress = false;
+  private failures = new Set<string>();
+  private setup?: number;
+  private site?: Fields;
+
+  constructor(private context: (testing: boolean) => Fields,
+    private emit = analyticsEvent, private permission = reportingGroup, private revision = reportingEpoch) {}
+
+  reset(setup?: number) {
+    this.epoch = this.revision();
+    this.group = this.permission();
+    this.site = undefined;
+    this.setup = this.group ? setup : undefined;
+    this.sample = new Sample();
+    this.last = -1;
+    this.windows = this.stress = 0;
+    this.sentStress = this.started = false;
+    this.failures.clear();
+  }
+
+  pause() { this.last = -1; this.stress = 0; }
+
+  private send(kind: 'startup' | 'initial' | 'summary' | 'stress' | 'end' | 'failure', fields: Fields) {
+    if (!this.group || this.epoch !== this.revision() || this.group !== this.permission()) return;
+    try {
+      const context = this.context(this.group !== 'normal');
+      // Reset can follow a change of county. Attribute the outgoing window to its original site.
+      this.site ??= { destination: context.destination, mode: context.mode, district: context.district,
+        weather: context.weather, season: context.season, traffic: context.traffic };
+      this.emit(`performance_${kind}`, {
+        version, group: this.group, ...context, ...this.site, ...fields,
+      });
+    } catch { /* Optional reporting must never interrupt a drive. */ }
+  }
+
+  failure(code: 'context_lost' | 'context_restored' | 'script' | 'rejection') {
+    if (!this.started || this.failures.has(code)) return;
+    this.failures.add(code);
+    this.send('failure', { code });
+  }
+
+  frame(now: number, cpu: number, sim: number, prep: number, steps: number, dropped: number,
+    fire: number, water: number, loose: number, visible: number, debris: number, contacts: number,
+    rebuilds: number, cleanups: number) {
+    if (this.epoch !== this.revision()) this.reset();
+    if (!this.group || this.windows >= 11) return;
+    const s = this.sample;
+    const testing = this.group !== 'normal';
+    if (this.last >= 0 && now > this.last) {
+      const gap = now - this.last;
+      s.gaps.add(gap);
+      s.frames++;
+      s.elapsed += gap;
+      if (gap >= 25) s.over25++;
+      if (gap > 1000 / 30) { s.over33++; s.slowMs += gap; }
+      if (gap >= 50) s.over50++;
+      if (gap >= 100) s.over100++;
+      s.capped += Math.max(0, gap - 50);
+      this.stress = gap >= 25 || (fire && water && loose) ? this.stress + Math.min(gap, 250) : 0;
+    }
+    this.last = now;
+    s.cpu.add(cpu);
+    s.dropped += dropped * 1000;
+    s.fire = Math.max(fire, s.fire);
+    s.water = Math.max(water, s.water);
+    s.loose = Math.max(loose, s.loose);
+    if (fire && water && loose) s.overlap = true;
+    if (testing) {
+      s.sim.add(sim);
+      s.prep.add(prep);
+      if (!steps) s.zero++;
+      if (steps > 1) s.catchup++;
+      s.visible = Math.max(visible, s.visible);
+      s.debris = Math.max(debris, s.debris);
+      s.contacts = Math.max(contacts, s.contacts);
+      s.rebuilds = Math.max(rebuilds, s.rebuilds);
+      s.cleanups = Math.max(cleanups, s.cleanups);
+    }
+    if (!this.started) {
+      this.started = true;
+      this.send('startup', { firstCpu: band(cpu, timing), setupMs: this.setup === undefined ? 'unknown' : band(this.setup) });
+    }
+    if (testing && !this.sentStress && this.stress >= 2000 && s.frames >= 3) {
+      this.sentStress = true;
+      this.report('stress');
+    }
+    if (s.elapsed >= (this.windows ? 60000 : 10000)) {
+      this.report(this.windows ? 'summary' : 'initial');
+      this.windows++;
+      this.sample = new Sample();
+    }
+  }
+
+  finish() {
+    if (this.sample.frames) this.report('end');
+    this.started = false;
+    this.sample = new Sample();
+    this.pause();
+  }
+
+  private report(kind: 'initial' | 'summary' | 'stress' | 'end') {
+    const s = this.sample;
+    this.send(kind, {
+      window: this.windows, seconds: Math.round(s.elapsed / 1000),
+      fps: band(s.frames * 1000 / s.elapsed, [10, 15, 20, 25, 30, 40, 50, 55, 59, 61, 75, 90, 120, 144]),
+      p50: s.gaps.percentile(.5), p95: s.gaps.percentile(.95), p99: s.gaps.percentile(.99),
+      worst: s.gaps.percentile(1), cpu95: s.cpu.percentile(.95),
+      gap25: band(s.over25), gap33: band(s.over33), gap50: band(s.over50), gap100: band(s.over100),
+      slowPct: band(100 * s.slowMs / s.elapsed), droppedMs: band(s.dropped), excessMs: band(s.capped),
+      fire: band(s.fire), water: band(s.water), loose: band(s.loose), overlap: Number(s.overlap),
+      ...(this.group === 'normal' ? {} : {
+        sim95: s.sim.percentile(.95), prep95: s.prep.percentile(.95), zero: band(s.zero), catchup: band(s.catchup),
+        visible: band(s.visible), debris: band(s.debris), contacts: band(s.contacts),
+        rebuilt: band(s.rebuilds), emergency: band(s.cleanups),
+      }),
+    });
+  }
+}
+
+export function deviceFields(canvas: HTMLCanvasElement, testing: boolean): Fields {
+  const pixels = band(canvas.width * canvas.height / 1e6, [0.5, 1, 2, 3, 4, 6, 8]);
+  if (!testing) return { pixels };
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const heap = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+  return { pixels, cores: band(navigator.hardwareConcurrency, [2, 4, 8, 16]),
+    ramGb: memory ? band(memory, [2, 4, 8]) : 'unknown',
+    heapMb: heap ? band(heap.usedJSHeapSize / 1048576) : 'unknown',
+    dpr: band(window.devicePixelRatio, [1, 1.5, 2, 3]), touch: Number(navigator.maxTouchPoints > 0) };
+}
