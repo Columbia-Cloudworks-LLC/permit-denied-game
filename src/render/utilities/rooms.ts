@@ -300,6 +300,22 @@ function dispatch(box: Box, kind: string, color: number, on: boolean) {
   }
 }
 export function fixture(g: Graphics, b: Building, f: InteriorFixture, z: number, alpha: number) {
+  if (b.archetypeId === "ccgt-hall" && f.kind === "machine") {
+    const { box } = fixturePen(g, f, z, alpha);
+    const generator = f.h < 1.4;
+    const color = generator ? amber : f.h > 1.6 ? marine : copper;
+    box(0,0,1,1,0,.14,steel);
+    box(.12,.12,.76,.76,.14,.19,dark);
+    box(.43,-.06,.14,1.12,.39,.2,zinc);
+    box(.13,.15,.74,.7,.29,.46,color);
+    box(.22,.15,.56,.7,.75,.15,color);
+    for (const y of [.17,.34,.51,.68,.81]) {
+      box(.1,y,.8,.04,.32,.46,steel);
+      box(.19,y,.62,.04,.78,.15,zinc);
+    }
+    box(.4,.88,.2,.1,.32,.35,amber);
+    return true;
+  }
   if (!has(b)) return false;
   const { box } = fixturePen(g, f, z, alpha),
     id = b.archetypeId;

@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "kind": "industrial",
+  "construction": "steel-hall",
+  "roof": "flat",
+  "theme": "warehouse",
+  "windowStride": 3,
+  "features": {
+    "porch": false,
+    "awning": false,
+    "parapet": false,
+    "chimney": false,
+    "garage": false
+  },
+  "zones": {
+    "residential": 0,
+    "commercial": 0,
+    "industrial": 0
+  },
+  "id": "ccgt-hall",
+  "label": "CCGT TURBINE HALL",
+  "w": 8,
+  "d": 5,
+  "floors": 3,
+  "cellSize": 2,
+  "traits": {
+    "use": [
+      "power-plant"
+    ],
+    "form": [
+      "turbine"
+    ]
+  },
+  "sections": [
+    {
+      "id": "turbine",
+      "role": "turbine",
+      "x": 0,
+      "y": 0,
+      "w": 8,
+      "d": 5,
+      "floor": 0,
+      "floors": 1,
+      "layout": "turbine.layout.json"
+    },
+    {
+      "id": "gallery",
+      "role": "gallery",
+      "x": 0,
+      "y": 0,
+      "w": 8,
+      "d": 5,
+      "floor": 1,
+      "floors": 2,
+      "layout": "gallery.layout.json"
+    }
+  ],
+  "openings": [
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.1875,
+      "kind": "loading"
+    },
+    {
+      "floor": 0,
+      "side": "south",
+      "at": 0.6875,
+      "kind": "loading"
+    }
+  ],
+  "partitions": false,
+  "wallColor": 11387846,
+  "facadeDetails": [
+    {
+      "id": "stack-1",
+      "kind": "roof-duct",
+      "floor": 2,
+      "gx": 1,
+      "gy": 2,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "dock-1",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 0,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "01",
+      "faceColor": 2324614
+    },
+    {
+      "id": "stack-5",
+      "kind": "roof-duct",
+      "floor": 2,
+      "gx": 5,
+      "gy": 2,
+      "side": "south",
+      "width": 1
+    },
+    {
+      "id": "dock-5",
+      "kind": "roll-up-door",
+      "floor": 0,
+      "gx": 4,
+      "gy": 4,
+      "side": "south",
+      "width": 3,
+      "text": "02",
+      "faceColor": 2324614
+    },
+    {
+      "id": "name",
+      "kind": "signboard",
+      "floor": 2,
+      "gx": 2,
+      "gy": 4,
+      "side": "south",
+      "width": 4,
+      "text": "NORTH FORK",
+      "faceColor": 1528676,
+      "trimColor": 15446842,
+      "textColor": 16774615
+    }
+  ],
+  "campaign": {
+    "levels": {
+      "township": 1
+    },
+    "landmarkOnly": true
+  },
+  "floorVoids": [
+    {
+      "floor": 1,
+      "x": 1,
+      "y": 1,
+      "w": 6,
+      "d": 3
+    },
+    {
+      "floor": 2,
+      "x": 1,
+      "y": 1,
+      "w": 6,
+      "d": 3
+    }
+  ]
+}

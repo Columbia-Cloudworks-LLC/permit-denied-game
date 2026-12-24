@@ -250,7 +250,7 @@ function facadeDetailExposed(a: Archetype, detail: FacadeDetailDef): boolean {
   const south = detail.side === 'south';
   for (let i = 0; i < detail.width; i++) {
     const x = detail.gx + (south ? i : 0), y = detail.gy + (south ? 0 : i);
-    if (!occupied(a, detail.floor, x, y) || occupied(a, detail.floor, x + (south ? 0 : 1), y + (south ? 1 : 0))) return false;
+    if (!occupied(a, detail.floor, x, y) || (detail.kind !== 'roof-duct' && occupied(a, detail.floor, x + (south ? 0 : 1), y + (south ? 1 : 0)))) return false;
   }
   return true;
 }

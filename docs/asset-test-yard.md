@@ -45,3 +45,9 @@ Open `/?tower=1` or click **SKYSCRAPER** in the session bar. The isolated sandbo
 Optional `&controls=1` adds clickable driving buttons; `&perf=1` displays live performance counters.
 
 The settled tower now has a dense core: driving toward the center progressively slows the dozer and stops it where the remaining pile is too dense. Track strain rises while pushing against it. Reverse to back out; work the blade along the edge and clear a chassis-wide path before crossing. The restriction follows remaining rubble, so a cleared corridor has no invisible barrier.
+
+## North Fork power plant
+
+Search for **North Fork** or open [the focused Sandbox pad](https://permitdenied.app/?testAsset=site%3Anorth-fork&seed=19). Drive north with the blade lowered to breach the turbine hall. Turn east for the four switchyard bays or push through the condenser supports to drop the fan deck. Hide the roofs and set the highest visible floor to zero to see the two turbine trains.
+
+The site is a fictional, dry-cooled combined-cycle gas plant. Its two buildings are also available separately as `building:ccgt-hall` and `building:ccgt-condenser`. Placing the whole site adds the switchyard, cable runs and parking apron.
