@@ -31,7 +31,12 @@ const hit = (b: Building, cell: Cell, amount: number, particles: ParticlePool): 
 
 /** Ground-floor cells on the two faces the camera shows. */
 function visibleGroundCells(b: Building): Cell[] {
-  return b.cells.filter(cell => cell.floor === 0 && (cell.exterior.south || cell.exterior.east));
+  const ground = b.cells.filter(cell => cell.floor === 0);
+  const faces = ground.filter(cell => cell.exterior.south || cell.exterior.east);
+  if (faces.length) return faces;
+  // An inset canopy can stand entirely on posts away from the footprint edges.
+  const front = Math.max(...ground.map(cell => cell.gy));
+  return ground.filter(cell => cell.gy === front).sort((a, c) => a.gx - c.gx);
 }
 
 /** The ground cells that hold the building up: an authored or automatic core's bearing cells, else every ground cell. */
@@ -42,14 +47,27 @@ function bearingCells(b: Building): Cell[] {
 
 function damageBuilding(b: Building, stage: DamageStage, particles: ParticlePool): void {
   const south = faceRun(b, 'south'), east = faceRun(b, 'east');
-  if (stage === 'cracked') for (const cell of visibleGroundCells(b)) hit(b, cell, cell.maxHp * 0.3, particles);
+  if (!south.length && !east.length) south.push(...visibleGroundCells(b));
+  if (stage === 'cracked') for (const cell of visibleGroundCells(b)) hit(b, cell, (cell.cladding?.hp ?? 0) + cell.maxHp * .5, particles);
   else if (stage === 'breach') { const run = south.length ? south : east, cell = run[run.length >> 1]; if (cell) hit(b, cell, KILL, particles); }
-  else if (stage === 'multi-breach') for (const run of [south, east]) run.forEach((cell, index) => { if (index % 2 === 1 || run.length === 1) hit(b, cell, KILL, particles); });
-  else if (stage === 'roof-sag') for (const cell of b.cells) { if (cell.floor === b.floors - 1 && (cell.exterior.south || cell.exterior.east)) hit(b, cell, KILL, particles); }
+  else if (stage === 'multi-breach') {
+    const cells = new Set([south, east].flatMap(run => run.filter((_, index) => index % 2 === 1 || run.length === 1)));
+    // On a two-by-two footprint both runs can pick the same corner.
+    if (cells.size === 1) {
+      const other = visibleGroundCells(b).find(cell => !cells.has(cell));
+      if (other) cells.add(other);
+    }
+    for (const cell of cells) hit(b, cell, KILL, particles);
+  } else if (stage === 'roof-sag') {
+    const top = b.cells.filter(cell => cell.floor === b.floors - 1 && (cell.exterior.south || cell.exterior.east));
+    // Open decks can end in a slab with no exterior walls on the highest storey.
+    for (const cell of top.length ? top : visibleGroundCells(b)) hit(b, cell, KILL, particles);
+  }
   else if (stage === 'collapse') for (const cell of bearingCells(b)) hit(b, cell, KILL, particles);
 }
 
-const roofMoved = (b: Building): boolean => b.roofs.some(roof => roof.sag > 0 || roof.state !== 'intact');
+const roofMoved = (b: Building): boolean => b.roofs.some(roof => roof.sag > 0 || roof.state !== 'intact')
+  || !!b.openDecks && b.floorTiles.some(tile => tile.floor > 0 && !tile.void && tile.state !== 'intact');
 
 /** Advance the lot's simulation by whole fixed steps, with the parked dozer taking no part. */
 export function advanceLot(lot: IsolateLot, particles: ParticlePool, steps: number): void {

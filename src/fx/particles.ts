@@ -1,3 +1,4 @@
+import { WallHits } from './wallHits';
 import { PARTICLE_CAP } from "../game/constants";
 import { Rng } from "../game/rng";
 import type { Particle, ParticleKind } from "../structure/types";
@@ -7,6 +8,7 @@ const EJECTA_CAP = 160;
 export class ParticlePool {
   ownerAt?: (x: number, y: number) => string | undefined;
   readonly items: Particle[] = [];
+  readonly wallHits = new WallHits();
   private readonly rng = new Rng(0x51f00d);
 
   // Cosmetic ejecta never take slots from sparks or chips that deposit physical mass.
@@ -90,6 +92,7 @@ export class ParticlePool {
   }
 
   clear(): void {
+    this.wallHits.recent.length = 0;
     this.ejecta.length = this.cursor = 0;
     this.wet = false;
     this.wind = 0;
@@ -234,6 +237,7 @@ export class ParticlePool {
   }
 
   step(dt: number): void {
+    this.wallHits.step(dt);
     const windX = .55 * Math.cos(this.wind), windY = .55 * Math.sin(this.wind);
     for (const p of this.ejecta) {
       if (!p.alive) continue;

@@ -4,6 +4,7 @@ import { createBuildingFromArchetype } from "../structure/building";
 import { ARCHETYPES } from "../world/archetypes";
 import { flatRoofDecks, getBuildingSurfaces } from "./buildingSurfaces";
 import { civicEntry, civicWall } from "./civicFacade";
+import { roofCoverage } from "../structure/roof";
 import { raisedSanctuary } from "../structure/rooftop";
 import { sanctuaryBounds } from "./civicStyle";
 import { synagogueRoof } from "./synagogueRoof";
@@ -54,6 +55,25 @@ it.each([
     g.destroy();
   },
 );
+
+it("retains one dome after an edge hit and removes it when its central support fails", () => {
+  const b = make("synagogue-byzantine");
+  const g = new Graphics();
+  const count = () => flatRoofDecks(b).decks.filter(deck => {
+    g.clear();
+    synagogueRoof(g, b, deck, 1, false);
+    return g.getLocalBounds().width > 0;
+  }).length;
+  const remove = (x: number, y: number) => {
+    b.roofs.find(r => roofCoverage(r).some(c => c.gx === x && c.gy === y))!.state = "gone";
+    b.visualRevision++;
+  };
+  remove(4, b.d - 1);
+  expect(count()).toBe(1);
+  remove(4, 4);
+  expect(count()).toBe(0);
+  g.destroy();
+});
 
 it("keeps the campus roof visible beyond its northern owner deck", () => {
   const b = createBuildingFromArchetype("synagogue-campus", "TEST", 12, 14);

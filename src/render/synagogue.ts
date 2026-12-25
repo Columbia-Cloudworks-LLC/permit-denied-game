@@ -1,3 +1,4 @@
+import { entranceDamage } from './entryWear';
 import { Graphics, type Container } from "pixi.js";
 import { drawGroundPoly } from "./drawIso";
 import type { Town } from "../world/town";
@@ -201,6 +202,7 @@ export function synagogueEntry(
           0.09,
           ivory,
         );
+      entranceDamage(p,b,Math.round((x-b.x)/b.cellSize),b.d-1,classical ? 1.59 : 1.03,.09);
       if (form === "chabad") {
         const sign = p.plane(
           (u, z, o = 0) => p.point(u - 1.93, z, o + 1.23),

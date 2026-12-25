@@ -39,3 +39,18 @@ it("two adjacent posts cannot carry the hall, even through transfer floors", () 
   settle(b, 6);
   expect(b.fullyDown).toBe(true);
 });
+
+it.each(["high-school", "high-school-ridge", "porch-house"])("carries the inset walls of %s until their supports are lost", id => {
+  const b = createBuildingFromArchetype(id, id, 0, 0);
+  const p = new ParticlePool();
+  const corner = b.grid[0][0][0];
+  applyCellDamage(b, corner, (corner.cladding?.hp ?? 0) + corner.maxHp / 2, 0, 1, p, []);
+  settle(b, 2);
+  expect(corner.state).toBe("cracked");
+  const upper = b.cells.filter(c => c.floor > 0);
+  expect(upper.some(c => c.transferSupport?.length)).toBe(true);
+  expect(upper.every(c => c.state === "intact" && !c.sag)).toBe(true);
+  for (const c of b.cells) if (!c.floor) applyCellDamage(b, c, 999, 0, 1, p, []);
+  settle(b, 5);
+  expect(upper.every(c => c.state === "gone")).toBe(true);
+});

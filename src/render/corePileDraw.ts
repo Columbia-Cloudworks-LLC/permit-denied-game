@@ -83,17 +83,35 @@ function cornerHeight(pile: Pile, ix: number, iy: number): number {
 function drawPileQuad(g: Graphics, pile: Pile, ix: number, iy: number): boolean {
   const i = iy * pile.cols + ix, step = pile.cell * 2;
   const h = (pile.height[i]! + pile.height[i + 1]! + pile.height[i + pile.cols]! + pile.height[i + pile.cols + 1]!) / 4;
-  if (h < .045) return false;
+  if (h < .035) return false;
   const x = pile.ox + ix * pile.cell, y = pile.oy + iy * pile.cell;
   const seed = (ix * 17 + iy * 13) % 11;
-  const vertices = [{ x, y, z: cornerHeight(pile, ix, iy) }, { x: x + step, y, z: cornerHeight(pile, ix + 2, iy) },
-    { x: x + step, y: y + step, z: cornerHeight(pile, ix + 2, iy + 2) }, { x, y: y + step, z: cornerHeight(pile, ix, iy + 2) }];
+  // A shallow deposit can be one small fragment in a four-cell block. Fade
+  // the dust into the ground and scatter chips instead of painting a solid tile.
+  const corner = (u: number, v: number) => {
+    const angle = u * 19 + v * 37;
+    return { x: pile.ox + (u + .24 * Math.cos(angle)) * pile.cell,
+      y: pile.oy + (v + .24 * Math.sin(3 * angle)) * pile.cell, z: cornerHeight(pile, u, v) };
+  };
+  const vertices = [corner(ix, iy), corner(ix + 2, iy), corner(ix + 2, iy + 2), corner(ix, iy + 2)];
   // Darker than the lot, with each facet lit by its slope and a little of its own tone, so the
   // mound reads as broken rubble rather than a tinted patch of ground.
   const lit = .82 + (vertices[0]!.z - vertices[2]!.z) * .3 + (seed % 5 - 2) * .022;
   const color = shade(pileTint(pile, i), Math.max(.6, Math.min(1.1, lit)));
-  drawWorldPoly(g, [vertices[0]!, vertices[1]!, vertices[2]!], color, 1);
-  drawWorldPoly(g, [vertices[0]!, vertices[2]!, vertices[3]!], shade(color, .93), 1);
+  if (h > .09) {
+    const opacity = Math.min(1, (h - .09) * 4);
+    drawWorldPoly(g, [vertices[0]!, vertices[1]!, vertices[2]!], color, opacity);
+    drawWorldPoly(g, [vertices[0]!, vertices[2]!, vertices[3]!], shade(color, .93), opacity);
+  }
+  if (h < .2) {
+    const a = Math.imul(ix * 73 + iy * 151, 0x45d9f3b) >>> 0;
+    for (let k = 0; k < 3; k++) {
+      const angle = a + k * 2.3, size = Math.min(.28, h * 2.4) * (1 + .4 * Math.sin(angle));
+      const cx = x + step * (.5 + .38 * Math.cos(angle)), cy = y + step * (.5 + .32 * Math.sin(angle));
+      drawWorldPoly(g, [{x:cx-size,y:cy,z:h}, {x:cx+size,y:cy+size*.45,z:h},
+        {x:cx+size*Math.cos(angle),y:cy+size,z:h+size*.33}], shade(color,.75+k*.33));
+    }
+  }
   // A few stationary chips make the surface read as rubble without bodies.
   if (seed < 4 && h > .2) {
     const z = vertices.reduce((n, v) => n + v.z, 0) / 4;

@@ -1,7 +1,7 @@
 import type { Graphics } from "pixi.js";
 import { FLOOR_Z } from "../game/constants";
 import type { DebugView } from "../debug/view";
-import { cellPresent, cellWorldBox, type Building } from "../structure/types";
+import { cellPresent, cellWorldBox, impactWear, type Building } from "../structure/types";
 import { tankLegs, tankPose } from "../structure/elevatedTank";
 import { depthKey } from "../world/iso";
 import { drawIsoBox, drawWorldPoly } from "./drawIso";
@@ -74,9 +74,15 @@ function pushTowerCells(commands: Cmd[], b: Building, maxFloor: number, detail: 
           const slab = (w: number, v: number, h: number, col: number) =>
             drawIsoBox(g, x - w / 2, y - w / 2, w, w, z + v, h, col, shade(col, 0.59), shade(col, 0.83));
           if (!c.floor) slab(0.79, 0, 0.29, 0xb1a999);
+          if (c.state === 'breached') {
+            slab(.317, 0, .47, 0x54585a);
+            return;
+          }
           slab(0.317, 0, FLOOR_Z, 0x9bb9b9);
           slab(0.412, c.floor ? 0.017 : 0.271, 0.14, 0x2e6070);
           slab(0.385, FLOOR_Z - 0.16, 0.155, 0x3f6571);
+          const wear = impactWear(c.hp, c.maxHp);
+          if (wear) slab(.38, .6, wear * .13 + (c.state === 'cracked' ? .22 : 0), 0x5d4941);
           if (detail) {
             drawIsoBox(
               g,

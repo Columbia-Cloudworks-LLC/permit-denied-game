@@ -221,6 +221,21 @@ it('rejects a span on a figure that cannot carry one, or with piers out of order
   expect(validateBuildingDefinition({ ...statue, monument: { ...statue.monument!, span } })).toContain('Invalid monument span');
 });
 
+it('lowers the fan roof with the final grandstand even before its own collapse ends', () => {
+  const b = createBuildingFromArchetype('fan-roof-ballpark', 'BALLPARK', 20, 20);
+  const height = monumentPose(b).z;
+  b.monument!.phase = 'warning';
+  const top = b.cells.find(c => c.floor === b.floors - 1)!;
+  for (const c of b.cells) if (c !== top) c.state = 'gone';
+  expect(monumentPose(b).z).toBe(height);
+  top.state = 'falling';
+  top.fallT = .5;
+  expect(monumentPose(b).z).toBeCloseTo(height / 2);
+  top.state = 'gone';
+  b.monument!.phase = 'falling';
+  expect(monumentPose(b).z).toBe(0);
+});
+
 it('crumbles a sphinx where it stands and strikes a circle round its plinth', () => {
   const b = createBuildingFromArchetype('luxor-sphinx', 'SPHINX', 20, 20), particles = new ParticlePool(), events: WorldEvent[] = [];
   const def = b.monument!.definition, standing = monumentPose(b);

@@ -14,7 +14,7 @@ import { Graphics } from "pixi.js";
 import { FLOOR_Z } from "../game/constants";
 import { gableEndCaps, gableWallVerts, roofCoverage, shedWallVerts } from "../structure/roof";
 import { awningStyled, facadeTrimPlan, southWindowed } from "../structure/facadeTrim";
-import { cellWorldBox, type Building, type Cell } from "../structure/types";
+import { cellWorldBox, impactWear, type Building, type Cell } from "../structure/types";
 import type { WallSpan } from "./buildingSurfaces";
 import { southFacadeCells } from "./buildingSurfaces";
 import { drawFaceWindow, drawIsoBox, drawWorldPoly } from "./drawIso";
@@ -24,7 +24,8 @@ import { glazing, windowPane } from "./glazing";
 import { daylight, topFaceColor } from "./lighting";
 import { PAL } from "./palette";
 import { wallFinish, wallTone, type WallFinish } from "./wallPaint";
-import { worldToScreen } from "../world/iso";
+import { crackJitter, drawFaceCracks } from "./wallCracks";
+export { drawFaceCracks } from "./wallCracks";
 
 const STORY_H = FLOOR_Z;
 
@@ -33,6 +34,32 @@ const STORY_H = FLOOR_Z;
  * patterns and the procedural trim of `facadeTrimPlan`.
  */
 export function drawWallSpan(g: Graphics, b: Building, span: WallSpan, alpha: number, detail = false, roofs = true, display?: number): void {
+  finishWall(g, b, span, alpha, detail, roofs, display);
+  if (!span.floor && span.visual !== 'broken-edge' && b.visualRevision > 1 && !storeys(b)?.openShop) drawBladeMarks(g, b, span, alpha);
+}
+
+// Draw over the finish, including door and window paint. The marks stay anchored when a run splits.
+function drawBladeMarks(g: Graphics, b: Building, span: WallSpan, alpha: number): void {
+  const south = span.dir === 'south', cs = b.cellSize;
+  for (let gx = span.gx0; gx <= span.gx1; gx++) for (let gy = span.gy0; gy <= span.gy1; gy++) {
+    const c = b.grid[0][gx][gy];
+    if (cityArt?.courtSpall(g, b, c, south, alpha)) continue;
+    const wear = impactWear(c.hp, c.maxHp);
+    if (!wear || c.silo) continue;
+    const x = b.x + (gx + +!south) * cs, y = b.y + (gy + +south) * cs;
+    // Recessed entries sit up a flight of steps, with the far jamb behind the wing.
+    const recessed = south && c.doorS && gy < b.d - 1;
+    const k = gx * 13 + gy * 7, u = recessed ? .2 : .26 + crackJitter(k, 1) * .25;
+    const point = (a: number, z: number) => ({ x: x + (south ? a * cs : 0), y: y + (south ? 0 : a * cs), z: recessed ? z + .61 : z });
+    const w = wear === 2 ? .42 : .26;
+    drawWorldPoly(g, [point(u-.12,.36),point(u,.55),point(u+w,.53),point(u+w-.09,.45),point(u+.08,.39)], PAL.crack, alpha*.78);
+    drawWorldPoly(g, [point(u-.12,.36),point(u+w-.09,.42),point(u,.29)], 0xdbc7a4, alpha*.85);
+    if (wear === 2 || (c.state === 'cracked' && c.doorS && south))
+      drawFaceCracks(g, 1, k, x, y, x + (south ? cs : 0), y + (south ? 0 : cs), .26, wear === 2 ? 1.8 : 1.45, alpha);
+  }
+}
+
+function finishWall(g: Graphics, b: Building, span: WallSpan, alpha: number, detail: boolean, roofs: boolean, display?: number): void {
   if (storeys(b)?.wall(g, b, span, alpha, detail)) {
     if (b.trimStoreys && span.visual === 'intact') b.placeWall?.(g, b, span, alpha, detail, display);
     return;
@@ -132,34 +159,6 @@ function drawSouthWall(g: Graphics, b: Building, span: WallSpan, mat: Cell["mate
     drawThickBrokenWall(g, b, "south", x0, y1, w, z0, mat, alpha);
   }
   if (!detail || span.visual !== "intact" || (!elevation(b) && !(civicArt && civic(b)))) drawSouthFacadeDecor(g, b, span, alpha, detail);
-}
-
-/** Stable 0..1 jitter for a crack vertex, so cached facades redraw the same fracture. */
-const crackJitter = (seed: number, i: number) => {
-  const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453;
-  return v - Math.floor(v);
-};
-
-/**
- * A stressed wall shows a fracture per cell: a jagged run from an upper impact point
- * down the face, with one branch, over a darker spall where the blow landed.
- */
-export function drawFaceCracks(
-  g: Graphics, cells: number, seed: number,
-  x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, alpha: number,
-): void {
-  const at = (u: number, v: number) => worldToScreen(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, z0 + (z1 - z0) * v);
-  for (let cell = 0; cell < cells; cell++) {
-    const s = seed + cell * 13, left = cell / cells, span = 1 / cells;
-    const u0 = left + span * (0.3 + crackJitter(s, 0) * 0.4), v0 = 0.62 + crackJitter(s, 1) * 0.22;
-    drawFaceWindow(g, x0, y0, x1, y1, z0, z1, u0 - span * 0.07, u0 + span * 0.07, v0 - 0.06, v0 + 0.06, PAL.crack, alpha * 0.3);
-    const run = [at(u0, v0)];
-    for (let i = 1; i <= 4; i++) run.push(at(u0 + (crackJitter(s, i + 1) - 0.5) * span * 0.34, v0 - i * (v0 - 0.08) / 4));
-    g.poly(run.flatMap(p => [p.x, p.y]), false);
-    const fork = run[2]!, tip = at(u0 + (crackJitter(s, 7) > 0.5 ? 1 : -1) * span * 0.28, v0 * 0.62 + 0.12);
-    g.moveTo(fork.x, fork.y).lineTo(tip.x, tip.y);
-    g.stroke({ color: PAL.crack, width: 1.3, alpha: alpha * 0.8, join: "miter" });
-  }
 }
 
 function drawEastWall(g: Graphics, b: Building, span: WallSpan, mat: Cell["material"], color: number, alpha: number, detail: boolean): void {

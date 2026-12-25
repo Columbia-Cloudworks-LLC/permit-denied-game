@@ -1,3 +1,9 @@
+import * as garage from './garage';
+import { damageView } from './damageView';
+import { courtSpall, buckledPost } from './coveredDamage';
+import { mountDamage } from './entryWear';
+import { drawCoreStorey } from './coreCollapseDraw';
+import { drawWallHits } from './wallHits';
 import { WaterPass } from './deluge';
 import { PileHintLayer } from './pileHints';
 import * as neighborhood from './nhoodOverlay';
@@ -17,6 +23,11 @@ import * as effects from './effectsDraw';
 import { drawDozer, lookKey } from './vehicles';
 
 registerCityArt({
+  ...garage,
+  damageView, courtSpall, buckledPost,
+  mountDamage,
+  drawCoreStorey,
+  drawWallHits,
   WaterPass,
   PileHintLayer,
   ...neighborhood,

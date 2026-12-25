@@ -289,10 +289,10 @@ function coverIndex(building: Building, gx: number, gy: number, floor: number): 
   return floor * building.w * building.d + gy * building.w + gx;
 }
 
-function collectInteriorFloorSpans(building: Building, reveal = false): InteriorFloorSpan[] {
+function collectInteriorFloorSpans(building: Building, reveal: boolean | "ground" = false): InteriorFloorSpan[] {
   const spans: InteriorFloorSpan[] = [];
   for (let floor = 0; floor < building.floors && (building.openDecks || paintsFloorSlab(floor)); floor++) {
-    const marks = interiorFloorMarks(building, floor, reveal);
+    const marks = interiorFloorMarks(building, floor, reveal === true || (reveal === "ground" && !floor));
     const used = new Array(building.w * building.d).fill(false);
     for (let gy = 0; gy < building.d; gy++) {
       for (let gx = 0; gx < building.w; gx++) {
@@ -328,11 +328,13 @@ interface InteriorFloorCache {
 }
 
 const interiorFloorCache = new WeakMap<Building, InteriorFloorCache>();
+const shopFloorCache = new WeakMap<Building, InteriorFloorCache>();
 const inspectionFloorCache = new WeakMap<Building, InteriorFloorCache>();
 
 export function releaseInteriorCache(building: Building): void {
   releaseFloorIndex(building);
   interiorFloorCache.delete(building);
+  shopFloorCache.delete(building);
   inspectionFloorCache.delete(building);
 }
 
@@ -341,9 +343,9 @@ export interface InteriorFloorCoverage {
   hasFloor: (gx: number, gy: number, floor: number) => boolean;
 }
 
-export function interiorFloorCoverage(building: Building, reveal = false): InteriorFloorCoverage {
+export function interiorFloorCoverage(building: Building, reveal: boolean | "ground" = false): InteriorFloorCoverage {
   const sig = interiorFloorSignature(building);
-  const cache = reveal ? inspectionFloorCache : interiorFloorCache;
+  const cache = reveal === "ground" ? shopFloorCache : reveal ? inspectionFloorCache : interiorFloorCache;
   let entry = cache.get(building);
   if (!entry || entry.sig !== sig) {
     const spans = collectInteriorFloorSpans(building, reveal);

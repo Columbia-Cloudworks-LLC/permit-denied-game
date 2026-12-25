@@ -302,7 +302,7 @@ export function flatRoofDecks(b: Building): FlatRoofPlan {
  * equipment): everything behind such a cell stays in its own rectangle, which keeps the
  * front-corner painter depth of every deck no later than the things it must paint under.
  */
-export function mergeFlatRoofDecks(b: Building): FlatRoofPlan {
+export function mergeFlatRoofDecks(b: Building, split?: (floor: number, gx: number, gy: number) => boolean): FlatRoofPlan {
   // An open canopy is all underside and columns: its panels keep drawing one by one.
   if (b.canopy || storeys(b) || utilities?.has(b)) return { decks: [], loose: b.roofs.filter(r => r.state !== "gone") };
   const flat = new Map<number, RoofSection>();
@@ -344,8 +344,10 @@ export function mergeFlatRoofDecks(b: Building): FlatRoofPlan {
     for (let gy = 0; gy < b.d; gy++) for (let gx = 0; gx < b.w; gx++) {
       if (!free(floor, gx, gy)) continue;
       let gx1 = gx, gy1 = gy;
-      while (free(floor, gx1 + 1, gy) && clear(floor, gx, gy, gx1 + 1, gy)) gx1++;
-      const rowFree = (y: number) => { for (let x = gx; x <= gx1; x++) if (!free(floor, x, y)) return false; return true; };
+      const group = split?.(floor, gx, gy);
+      const joins = (x: number, y: number) => free(floor, x, y) && split?.(floor, x, y) === group;
+      while (joins(gx1 + 1, gy) && clear(floor, gx, gy, gx1 + 1, gy)) gx1++;
+      const rowFree = (y: number) => { for (let x = gx; x <= gx1; x++) if (!joins(x, y)) return false; return true; };
       while (rowFree(gy1 + 1) && clear(floor, gx, gy, gx1, gy1 + 1)) gy1++;
       for (let x = gx; x <= gx1; x++) for (let y = gy; y <= gy1; y++) taken.add(cellKey(floor, x, y));
       decks.push(deckRect(b, floor, gx, gy, gx1, gy1, flat, solid, upper));

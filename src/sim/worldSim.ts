@@ -16,7 +16,7 @@ import { DEBRIS, DOZER } from "../game/constants";
 import { clamp, len } from "../game/math";
 import { ParticlePool } from "../fx/particles";
 import {
-  applyCellDamage,
+  applyCellDamage, applyContactDamage,
   buildingBonus,
   footprintSolid,
   stepStructures, prepareStructureSleep,
@@ -568,7 +568,7 @@ function ramCell(c: DozerContact, ref: SolidRef): number {
   const factor = c.divine?.contact(ref.building, dozer, cx, cy, rear) ?? 1;
   if (!factor) return 0;
   const amt = impact * DOZER.ramScale * 0.35 * c.bladeMul * factor;
-  const gained = applyCellDamage(ref.building, ref.cell, amt, dozer.x - (ref.x + ref.w / 2), dozer.y - (ref.y + ref.d / 2), c.particles, c.events);
+  const gained = applyContactDamage(ref.building, ref.cell, amt, dozer.x - (ref.x + ref.w / 2), dozer.y - (ref.y + ref.d / 2), c.particles, c.events);
   c.damaged.add(ref.cell);
   return gained;
 }
@@ -627,7 +627,7 @@ function grindCell(c: DozerContact, ref: SolidRef): number {
   const factor = c.divine?.contact(ref.building, dozer, ref.x + ref.w / 2, ref.y + ref.d / 2, false) ?? 1;
   if (!factor) return 0;
   const amt = (ram + g) * factor;
-  const gained = applyCellDamage(ref.building, ref.cell, amt, fx, fy, c.particles, c.events);
+  const gained = applyContactDamage(ref.building, ref.cell, amt, fx, fy, c.particles, c.events);
   if (amt > 0.15) {
     dozer.heat += DOZER.heatGrind * dt * (dozer.bladeDown ? 1 : 0.35);
     if (speed > 3) {

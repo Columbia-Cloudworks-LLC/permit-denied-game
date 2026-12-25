@@ -1,45 +1,53 @@
-import { storeys } from "./storeys";
 import type { Graphics } from 'pixi.js';
-import { glazing } from './glazing';
-import { flatRoofTone } from './roofFinish';
 import { FLOOR_Z } from '../game/constants';
+import { fallingShell } from '../structure/coreCollapse';
 import type { Building } from '../structure/types';
-import { drawIsoBox, drawWorldPoly, PAL } from './drawIso';
+import { flatRoofDecks } from './buildingSurfaces';
+import { drawFaceWindow, drawIsoBox, PAL } from './drawIso';
+import { facadeDetailCommand } from './facadeDetails';
+import { drawWallSpan } from './facadeDraw';
+import { drawRoofBay } from './roofDraw';
+import { deckHasFrontParapet, drawDeckFrontParapet, drawFlatDeck } from './roofFinish';
+import { drawRooftopFixture, rooftopVisibleAt } from './rooftopDraw';
+import { storeys } from './storeys';
+import { wallPaintSpans, wallTone } from './wallPaint';
 
 export type CoreFloorRect = NonNullable<Building['coreCollapse']>['floors'][number];
 
-/** True while the pile has not reached a floor, so its shell only translates as it drops. */
-export function coreFloorClear(b: Building, rect: CoreFloorRect, burial: number): boolean {
-  return rect.floor * FLOOR_Z - b.coreCollapse!.drop >= burial;
-}
-
-/**
- * A floor shell stays coherent while its base is swallowed by the pile. `drop` defaults to the
- * live collapse; a clear floor paints once at drop 0 and is shifted on screen instead.
- */
-export function drawCoreFloor(g: Graphics, b: Building, rect: CoreFloorRect, burial = 0, drop = b.coreCollapse!.drop): void {
-  const cs = b.cellSize;
-  const bottom = rect.floor * FLOOR_Z - drop, top = bottom + FLOOR_Z;
-  if (top <= burial) return;
-  const x = b.x + rect.x * cs, y = b.y + rect.y * cs, w = rect.w * cs, d = rect.d * cs;
+/** All coordinates stay at release height. The renderer translates the whole floor down,
+ * including its own setback roofs, trim and plant. The pile clips the bottom storey. */
+export function drawCoreStorey(g: Graphics, live: Building, floor: number, burial: number, snow: boolean): void {
+  const b = fallingShell(live), cs = b.cellSize, z = floor * FLOOR_Z;
+  if (z + FLOOR_Z <= burial) return;
   if (b.openDecks) {
-    if (bottom >= burial) drawIsoBox(g, x, y, w, d, bottom, .18, PAL.concrete, PAL.concreteDark, PAL.concrete);
+    if (z >= burial) for (const r of b.coreCollapse!.floors) if (r.floor === floor)
+      drawIsoBox(g, b.x + r.x * cs, b.y + r.y * cs, r.w * cs, r.d * cs, z, .18, PAL.concrete, PAL.concreteDark, PAL.concrete);
     return;
   }
-  if (storeys(b)?.shell(g,b,rect,bottom,burial)) return;
-  // Keep the standing facade's window groups registered on the translating
-  // shell. Only the exposed top gets the roof finish.
-  const cap = rect.floor === b.floors - 1 ? flatRoofTone(b, false).top : PAL.concrete;
-  drawIsoBox(g, x, y, w, d, Math.max(burial, bottom), top - Math.max(burial, bottom),
-    cap, b.wallColor ?? PAL.concreteDark, b.wallColor ?? PAL.concrete);
-  const z0 = Math.max(burial, bottom + .55), z1 = bottom + 1.85;
-  if (z1 <= z0) return;
-  for (let u = .25; u < w - .3; u += cs) drawWorldPoly(g, [
-    { x: x + u, y: y + d + .01, z: z0 }, { x: x + u + cs * .55, y: y + d + .01, z: z0 },
-    { x: x + u + cs * .55, y: y + d + .01, z: z1 }, { x: x + u, y: y + d + .01, z: z1 },
-  ], glazing(b, "south", rect.floor, rect.x + Math.floor(u / cs)).base, .95);
-  for (let u = .25; u < d - .3; u += cs) drawWorldPoly(g, [
-    { x: x + w + .01, y: y + u, z: z0 }, { x: x + w + .01, y: y + u + cs * .55, z: z0 },
-    { x: x + w + .01, y: y + u + cs * .55, z: z1 }, { x: x + w + .01, y: y + u, z: z1 },
-  ], glazing(b, "east", rect.floor, rect.y + Math.floor(u / cs)).base, .95);
+  // Keep the gaps from blade hits even as the remains pass into the pile.
+  const suite = storeys(b);
+  for (const s of wallPaintSpans(b, !!suite)) {
+    if (s.floor !== floor) continue;
+    if (z >= burial) drawWallSpan(g, b, s, 1, true);
+    else {
+      const south = s.dir === 'south';
+      drawFaceWindow(g, b.x + (s.gx0 + +!south) * cs, b.y + (s.gy0 + +south) * cs,
+        b.x + (s.gx1 + 1) * cs, b.y + (s.gy1 + 1) * cs, burial, z + FLOOR_Z,
+        0, 1, 0, 1, wallTone(b, s.material, s.dir, true), 1);
+    }
+  }
+  const plan = flatRoofDecks(b), options = { detail: true, alpha: 1, snow };
+  for (const deck of plan.decks) if (deck.floor === floor) {
+    drawFlatDeck(g, b, deck, options);
+    b.placeRoof?.(g, deck, 1, snow);
+  }
+  for (const roof of plan.loose) if (roof.floor === floor) drawRoofBay(g, b, roof, 1, snow);
+  if (z >= burial) for (const d of b.facadeDetails) {
+    if (d.floor !== floor || (suite && !suite.retain?.(b, d, true))) continue;
+    facadeDetailCommand(b, d)?.run(g);
+  }
+  for (const f of b.rooftop) if (f.floor === floor && f.state === 'mounted' && rooftopVisibleAt(f.kind, true))
+    drawRooftopFixture(g, b, f, 1, true, snow);
+  for (const deck of plan.decks) if (deck.floor === floor && deckHasFrontParapet(b, deck))
+    drawDeckFrontParapet(g, b, deck, options);
 }

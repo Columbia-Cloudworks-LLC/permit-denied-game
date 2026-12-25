@@ -1,6 +1,6 @@
 import type { Graphics } from "pixi.js";
 import { FLOOR_Z } from "../../game/constants";
-import type { Building } from "../../structure/types";
+import { impactWear, type Building } from "../../structure/types";
 import { depthKey } from "../../world/iso";
 import type { WallSpan } from "../buildingSurfaces";
 import { DetailPen } from "../facadeDetails";
@@ -293,6 +293,15 @@ export function entry(b: Building, max: number, key: Style) {
           0.086,
           shade(trim, 0.75 + j * 0.069),
         );
+      // The stairs hide the lower wall. Chip the tread in front of the struck jamb.
+      for (let i = 0; i < 2; i++) {
+        const c = b.grid[0]![x0+i]![b.d-1]!;
+        if (!impactWear(c.hp, c.maxHp)) continue;
+        const u = w / 2 + (i - .5) * b.cellSize;
+        const q = (x: number, y: number) => p.point(u + x, .344, d + y);
+        p.world([q(-.46,.18), q(-.26,-.04), q(-.17,.03), q(.36,-.21), q(.23,.19)], shade(trim, .45));
+        p.rect(u-.46, .26, .69, .08, dark, d+.191);
+      }
       // Recessed doors and amber sidelights below the entablature.
       p.rect(w / 2 - 0.63, 0.344, 1.26, 1.79, dark, 0.105);
       p.rect(w / 2 - 0.46, 0.35, 0.92, 1.57, wood, 0.14);

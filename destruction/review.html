@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Permit Denied · Destruction review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.46 system-ui,sans-serif;background:#f6f5ed;color:#18332e}
+:root{--green:#18332e;--accent:#ffcb57;--border:#c9d0c6;--paper:#fffef9}
+header{display:flex;align-items:center;gap:18px;background:var(--green);color:var(--paper);padding:15px max(22px,calc(50% - 699px))}
+header strong{text-transform:uppercase;letter-spacing:.13em;font-size:12px;color:var(--accent);white-space:nowrap}
+header span{font-size:18px;font-weight:650}header a{margin-left:auto;color:var(--paper)}
+main{max-width:1440px;margin:auto;padding:18px 22px 42px}
+.row,nav,.toolbar,.stats,#modes,.filters,details div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.filters{display:grid;grid-template-columns: minmax(150px,1.5fr) auto minmax(160px,2fr) auto auto}
+button,select,input,.go{font:inherit;font-weight:550;border:1px solid var(--border);border-radius:7px;background:var(--paper);color:inherit;padding:8px 12px;min-width:0}
+button,.go,summary,select{cursor:pointer}select{max-width:100%}button:hover,.go:hover,select:hover{border-color:#17816e}
+button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+button:disabled{cursor:default;opacity:.5}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #009776;outline-offset:2px}
+.go{display:inline-block;background:var(--accent);border-color:#ebaf35;text-decoration:none}
+h1{font-size:clamp(22px,2.2vw,32px);margin:0;line-height:1.2;letter-spacing:-.025em}
+#subtitle{font-size:13px;color:#53665f;margin:4px 0 0}nav{justify-content:space-between;margin:19px 0 14px}
+#views{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{border-radius:9px;overflow:hidden;margin:0;border:1px solid var(--border);background:#ddd}
+figcaption{background:var(--green);color:white;padding:7px 12px;display:flex;justify-content:space-between;font-size:14px;gap:10px}
+figure:first-child figcaption{background:#52605a}figure img{width:100%;display:block;height:clamp(230px,34vh,475px);object-fit:contain;background:#dfe1d9}
+#state{font-weight:650}#toolbar{margin-top:12px;justify-content:space-between}
+#film{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin:12px 0}
+#film button{border-radius:6px;font-size:12px;padding:0 0 5px;overflow:hidden;white-space:nowrap}
+#film img{display:block;width:100%;height:68px;object-fit:contain;margin-bottom:4px;background:#dfe1d9}
+#film button[aria-pressed=true]{outline:3px solid #14745f;outline-offset:0}
+.stats{font-size:14px;border:1px solid var(--border);border-radius:8px;padding:12px 13px;background:var(--paper);justify-content:space-between}
+#notes{color:#50665a;max-width:64%}#help,#inspect{font-size:14px;color:#53665f;margin:10px 0}details{border-top:1px solid var(--border);margin-top:16px;padding:11px 0}
+details div{margin:10px 0}details a,main a:not(.go){color:#145b4c;text-decoration:underline;text-underline-offset:3px}details a{margin-right:16px}
+summary{font-weight:650}#failure{color:#8f3219}#failure:empty,[hidden]{display:none!important}
+@media(max-width:860px){header{padding:12px 14px;gap:10px}main{padding:14px}header span{display:none}.filters{grid-template-columns:1fr auto auto}.filters input{grid-column:span 2}.filters select:first-of-type{width:138px}.filters select:last-of-type{grid-column:span 1}
+#film{display:flex;overflow-x:auto;padding:4px}#film button{min-width:94px}nav{gap:12px}button,select,.go,input{font-size:14px;padding:8px}
+figure img{height:clamp(155px,31vw,280px)}#notes{max-width:100%}figcaption{padding:6px 8px;font-size:12px}}
+@media(max-width:590px){#views{grid-template-columns:1fr;gap:8px}figure img{height:clamp(165px,47vw,265px)}#modes{display:grid;grid-template-columns:1fr 1fr;width:100%}#modes button{font-size:13px}.filters{grid-template-columns:minmax(0,1fr) auto auto}.filters input{grid-column:span 1}.filters select:first-of-type{grid-column:span 2;width:152px}.filters select{font-size:13px;padding:8px 4px}.filters input{padding-left:7px}#toolbar .go{width:100%;text-align:center}.stats{font-size:13px}#film img{height:54px}header a{font-size:14px}}
+</style>
+</head>
+<body>
+<header><strong>Permit Denied</strong><span>Destruction review</span><a href="Inspector.html" target="_blank" rel="noopener">Open inspector ↗</a></header>
+<main>
+<div class="filters">
+  <input id="search" type="search" placeholder="Find a building or site" aria-label="Find a building or site">
+  <select id="group" aria-label="Filter assets"><option value="all">All assets</option><option value="priority">3–4 passes</option><option value="entrances">School tests</option><option value="site">Sites</option></select>
+  <select id="asset" aria-label="Building or site"></select>
+  <button id="prev" aria-label="Previous asset">↑</button><button id="next" aria-label="Next asset">↓</button>
+</div>
+<p id="failure" role="alert"></p>
+<section id="panel" hidden>
+<nav>
+  <div><h1 id="name"></h1><p id="subtitle"></p></div>
+  <div id="modes"><button data-mode="entrances">Stock dozer</button><button data-mode="stages">Whole building</button>
+    <button data-mode="close">Impact close-up</button><button data-mode="presets">Designer presets</button><button data-mode="wide">Landing area</button></div>
+</nav>
+<div id="views">
+  <figure><figcaption><b id="reference"></b><span id="oldLabel"></span></figcaption><img id="before" alt="Reference frame"></figure>
+  <figure><figcaption><b id="current"></b><span id="newLabel"></span></figcaption><img id="after" alt="Current frame"></figure>
+</div>
+<div id="toolbar" class="toolbar">
+  <div class="row"><button id="back" aria-label="Previous frame">←</button><b id="position"></b><button id="forward" aria-label="Next frame">→</button></div>
+  <label id="switch"><input id="compare" type="checkbox" checked> Compare with previous build</label>
+  <a class="go" id="replay" target="_blank" rel="noopener">Replay from this frame ↗</a>
+</div>
+<div id="film" aria-label="Frame selection"></div>
+<div class="stats"><span id="state" aria-live="polite"></span><span id="notes"></span></div>
+<p id="help"></p>
+<p id="inspect" hidden><span id="context"></span> <a id="cutaway" href="Inspector.html" target="_blank" rel="noopener">Inspect ground floor without roof or trim ↗</a></p>
+</section>
+<details open><summary>Examples of visual fixes</summary><div id="examples"></div></details>
+<details><summary>How to read this review</summary>
+<p>Use ↑ and ↓ to move between assets and ← and → to step through frames. Each capture uses a fixed seed, the game renderer and an isolated lot. Open a replay to scrub between the checkpoints or change where the dozer hits.</p>
+<p>A stock pass uses the starting dozer, blade down, for 44 ticks at 60 Hz. The machine is hidden to expose the contact area. Health includes any cladding. The pass count refers to the first breach of the selected piece. Neighboring pieces can break sooner. Loose pieces count individual debris objects. Settled piles are drawn separately.</p>
+<p>The controlled sequence applies cumulative loads to a selected piece, widens the gap and finally removes all ground supports. On a site it targets each building together. The close-up follows the first selected piece. The designer presets start from a fresh building each time. A core failure can leave freestanding elements standing.</p>
+<p>Previous-build comparisons use matching simulation times. The close-ups, landing views, designer presets and the extra late-fall checkpoint use an intact reference when an earlier build is unavailable. These views cover one repeatable sequence per asset. Other angles, combinations and impact orders can be explored in the inspector.</p>
+</details>
+</main>
+<script>
+'use strict';
+const catalog = /*CATALOG*/;
+const $ = id => document.getElementById(id);
+const modes = [...document.querySelectorAll('[data-mode]')];
+const short = a => a.id.split(':')[1];
+const matches = (a, group) => group === 'all' || (group === 'priority' && a.pass >= 3) ||
+  (group === 'entrances' && a.pass != null) || (group === 'site' && a.id.startsWith('site:'));
+for (const option of $('group').options) option.textContent += ' · ' + catalog.filter(a => matches(a, option.value)).length;
+
+let options, asset, row, mode, strip, frame, batch, loader;
+function filter(keepId) {
+  const query = $('search').value.trim().toLowerCase().replaceAll('-', ' ');
+  options = catalog.filter(a => matches(a, $('group').value) &&
+    (a.id+' '+a.label).toLowerCase().replaceAll('-', ' ').includes(query));
+  $('asset').replaceChildren(...options.map(a => new Option(short(a) + (a.pass > 0 ? ' · pass ' + a.pass : ''), a.id)));
+  $('failure').textContent = options.length ? '' : 'No matches. Try a different search or group.';
+  $('prev').disabled = $('next').disabled = options.length < 2;
+  if (!options.length) {
+    asset = null;
+    $('panel').hidden = true;
+    return;
+  }
+  return options.find(a => a.id === keepId) || options[0];
+}
+function select(a, view, n) {
+  if (!a) return;
+  asset = a;
+  $('asset').value = a.id;
+  $('failure').textContent = '';
+  mode = view || (a.pass != null ? 'entrances' : 'stages');
+  if (mode === 'entrances' && a.pass == null) mode = 'stages';
+  frame = n ?? 2;
+  if (batch?.some(r => r.stages.id === a.id)) return display();
+  $('panel').hidden = true;
+  if (loader) loader.remove();
+  loader = document.createElement('script');
+  loader.src = 'frames/' + a.chunk + '.js';
+  loader.onerror = () => { if (asset === a) $('failure').textContent = 'Missing images. Keep the frames folder beside Review.html.'; };
+  document.body.append(loader);
+}
+window.receive = (chunk, data) => {
+  if (asset?.chunk !== chunk) return;
+  batch = data;
+  display();
+};
+function display() {
+  const item = batch.find(r => r.stages.id === asset.id);
+  if (mode === 'wide' && !item.stages.strip[0].wide) mode = 'stages';
+  row = item[mode === 'close' || mode === 'wide' ? 'stages' : mode];
+  strip = mode === 'close' ? row.strip.filter(m => m.close) : row.strip;
+  $('panel').hidden = false;
+  $('name').textContent = asset.label;
+  $('subtitle').textContent = (options.indexOf(asset) + 1) + ' of ' + options.length + '  /  ' + asset.id +
+    (asset.pass > 0 ? '  /  Target breached on pass ' + asset.pass : '');
+  for (const b of modes) {
+    b.hidden = (b.dataset.mode === 'entrances' && !item.entrances) || (b.dataset.mode === 'wide' && !item.stages.strip[0].wide);
+    b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  }
+  $('film').replaceChildren(...strip.map((m, i) => {
+    const b = document.createElement('button'), img = new Image();
+    img.src = picture(m);
+    img.alt = '';
+    b.append(img, m.title);
+    b.onclick = () => show(i);
+    return b;
+  }));
+  $('help').textContent = {
+    stages: 'Controlled damage accumulates from a single piece to full support loss. Each percentage is the cumulative load on the target.',
+    close: 'The camera follows the initial target through the whole-wall hit. Switch to Whole building to follow the collapse.',
+    entrances: 'Four stock passes on the same approach. The machine and dust are hidden. The last two frames show the damage 52 and 172 ticks after the fourth pass.',
+    wide: 'This wider view follows the same sequence and includes more of the area where tanks and monuments fall.',
+    presets: 'Each preset starts intact. Roof sag targets a deck or canopy on buildings without a conventional roof.'
+  }[mode];
+  show(frame);
+}
+function picture(m) { return mode === 'close' ? m.close : mode === 'wide' ? m.wide : m.image; }
+function show(n) {
+  frame = Math.max(0, Math.min(strip.length - 1, n));
+  const m = strip[frame], target = m.target;
+  const canCompare = !!m.before && mode !== 'close' && mode !== 'wide', compare = canCompare && $('compare').checked;
+  $('switch').hidden = !canCompare;
+  $('reference').textContent = compare ? 'Before fixes' : 'Intact reference';
+  $('oldLabel').textContent = compare ? m.title : strip[0].title;
+  $('current').textContent = compare ? 'After fixes' : 'Current build';
+  $('newLabel').textContent = m.title + (m.frame == null ? '' : ' · tick ' + m.frame);
+  $('before').src = compare ? m.before : picture(strip[0]);
+  $('after').src = picture(m);
+  $('before').alt = asset.label + ' · ' + $('reference').textContent + ' · ' + $('oldLabel').textContent;
+  $('after').alt = asset.label + ' · ' + m.title;
+  $('back').disabled = frame === 0;
+  $('forward').disabled = frame === strip.length - 1;
+  $('position').textContent = (frame + 1) + ' / ' + strip.length + ' · ' + m.title;
+  const hp = target && Math.round((target.hp + target.skin) * 10) / 10;
+  $('state').textContent = target ? target.label + ' · ' + hp + '/' + (target.max + target.skinMax) + ' HP · ' + target.state :
+    m.standing + ' / ' + strip[0].standing + ' cells standing · ' + m.rubble + ' loose pieces';
+  $('notes').textContent = target ? m.standing + ' cells standing · ' + m.rubble + ' loose pieces' : m.notes.join('  /  ');
+  $('replay').hidden = !row.replay;
+  $('inspect').hidden = !row.replay || !m.close || mode === 'wide';
+  if (!$('inspect').hidden) {
+    const same = frame > 0 && strip[frame - 1].close === m.close;
+    $('context').textContent = same ? 'This close-up matches the previous one. Check the target behind the exterior.' : '';
+    const layers = {...row.replay.layers, roofs: false, maxFloor: 0, details: false};
+    $('cutaway').href = 'Inspector.html#' + encodeURIComponent(JSON.stringify({...row.replay, camera:m.focus, time:m.frame, layers, markers:true}));
+  }
+  if (row.replay) {
+    const camera = mode === 'close' ? m.focus : mode === 'wide' ? m.overview : row.replay.camera;
+    $('replay').href = 'Inspector.html#' + encodeURIComponent(JSON.stringify({...row.replay, camera, time: m.frame}));
+  }
+  [...$('film').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === frame)));
+  const focus = $('film').children[frame];
+  $('film').scrollLeft = focus.offsetLeft - $('film').offsetLeft - ($('film').clientWidth - focus.clientWidth) / 2;
+  history.replaceState(null, '', '#' + asset.id + '/' + mode + '/' + frame);
+}
+function navigate(by) {
+  if (options.length) select(options[(options.indexOf(asset) + by + options.length) % options.length], mode, frame);
+}
+$('asset').onchange = () => select(options.find(a => a.id === $('asset').value), mode, frame);
+$('prev').onclick = () => navigate(-1);
+$('next').onclick = () => navigate(1);
+$('back').onclick = () => show(frame - 1);
+$('forward').onclick = () => show(frame + 1);
+$('compare').onchange = () => show(frame);
+$('search').oninput = () => select(filter(asset?.id), mode, frame);
+$('group').onchange = () => select(filter(asset?.id));
+for (const b of modes) b.onclick = () => select(asset, b.dataset.mode, frame);
+window.onkeydown = e => {
+  if (/INPUT|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || $('panel').hidden) return;
+  if (e.key === 'ArrowLeft') show(frame - 1);
+  else if (e.key === 'ArrowRight') show(frame + 1);
+  else if (e.key === 'ArrowUp') navigate(-1);
+  else if (e.key === 'ArrowDown') navigate(1);
+  else return;
+  e.preventDefault();
+};
+function openLink() {
+  const [id, view, index] = location.hash.slice(1).split('/');
+  $('group').value = 'all';
+  $('search').value = '';
+  const a = filter(id || 'building:high-school-atlas');
+  select(a, modes.some(b => b.dataset.mode === view) ? view : undefined, /^\d+$/.test(index) ? Number(index) : 2);
+}
+window.onhashchange = openLink;
+for (const [title, id, view, n] of [
+  ['Broken school entrance', 'high-school-atlas', 'entrances', 2],
+  ['Wall wear', 'elementary-school-birch', 'entrances', 2],
+  ['Falling brickwork', 'brewery-brickworks', 'stages', 10],
+  ['Power plant stacks', 'deco-power-plant', 'stages', 10],
+  ['Stepped roofs', 'library-podium', 'stages', 10],
+  ['Dome support', 'synagogue-byzantine', 'stages', 5],
+  ['Canopy posts', 'service-station-canopy', 'presets', 3],
+  ['Ballpark roof', 'fan-roof-ballpark', 'stages', 10],
+  ['Thin rubble', 'union-station-terminal', 'stages', 12],
+  ['Rolling arena', 'desert-orb-arena', 'wide', 11],
+  ['Settled rubble', 'atx-long-center', 'stages', 12]
+]) {
+  if (!catalog.some(a => a.id === 'building:' + id)) continue;
+  const link = document.createElement('a');
+  link.href = '#building:' + id + '/' + view + '/' + n;
+  link.textContent = title;
+  $('examples').append(link);
+}
+openLink();
+</script>
+</body></html>

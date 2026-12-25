@@ -1,9 +1,10 @@
 import { glazing } from "./glazing";
-import { illuminate } from "./lighting";
+import { illuminate, sideLight } from "./lighting";
 import { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { defaultDebugView } from '../debug/view';
-import { createBuildingFromArchetype } from '../structure/building';
+import { ParticlePool } from '../fx/particles';
+import { applyCellDamage, createBuildingFromArchetype } from '../structure/building';
 import type { GroundKind, GroundMark } from '../structure/types';
 import { SOILS } from '../world/climate';
 import { trackColor } from '../world/groundCondition';
@@ -11,6 +12,8 @@ import { getBuildingSurfaces } from './buildingSurfaces';
 import { PAL } from './drawIso';
 import { drawFaceCracks, drawWallSpan } from './facadeDraw';
 import { facadeDetailCommand } from './facadeDetails';
+import { facadeDetailSupports } from '../structure/facadeDetails';
+import { interiorCmds } from './interiorDraw';
 import { drawForestMass } from './forestCanopy';
 import { drawCover, drawRoadFinish, drawGroundMark } from './groundDraw';
 import { shade } from './palette';
@@ -55,7 +58,7 @@ describe('storefront glazing', () => {
   const detail = bakery.facadeDetails.find((d) => d.kind === 'display-glazing')!;
   const panes = () => bakery.cells.filter((c) => c.cladding && c.floor === detail.floor);
 
-  it('glints on intact panes, cracks damaged ones and darkens broken ones', () => {
+  it('glints on intact panes, cracks damaged ones and clears the backing behind broken panes', () => {
     const intact = draw((g) => facadeDetailCommand(bakery, detail)!.run(g));
     expect(intact).toContain(0x759da1);
     expect(intact).toContain(0x9bb7b8);
@@ -66,7 +69,86 @@ describe('storefront glazing', () => {
     const broken = draw((g) => facadeDetailCommand(bakery, detail)!.run(g));
     expect(broken).toContain(0x293435);
     expect(broken).not.toContain(0x759da1);
+    expect(intact).toContain(0x333f40);
+    expect(broken).not.toContain(0x333f40);
   });
+});
+
+it.each(['north', 'west'] as const)('shows an early hit on the inner face of the %s wall', side => {
+  const b = createBuildingFromArchetype('elementary-school-coral', 'CORAL', 0, 0);
+  const cell = b.cells.find(c => !c.floor && c.exterior[side] && !c.exterior.south && !c.exterior.east && !c.cladding)!;
+  const stubs = () => draw(g => {
+    for (const cmd of interiorCmds(b, 1, { reveal: true })) if (cmd.kind === 'stub') cmd.run(g);
+  });
+  const clean = stubs();
+  applyCellDamage(b, cell, cell.maxHp * .25, 0, 1, new ParticlePool(), []);
+  expect(cell.state).toBe('intact');
+  expect(stubs().length).toBeGreaterThan(clean.length);
+});
+
+it('shows the first hit on recessed steps before the entrance fails', () => {
+  const b = createBuildingFromArchetype('elementary-school-coral', 'CORAL', 0, 0);
+  const steps = b.facadeDetails.find(d => d.kind === 'entry-steps')!;
+  const door = facadeDetailSupports(b, steps).find(c => c.doorS)!;
+  const paint = () => draw(g => facadeDetailCommand(b, steps)!.run(g));
+  const clean = paint();
+  applyCellDamage(b, door, door.maxHp * .25, 0, -1, new ParticlePool(), []);
+  expect(door.state).toBe('intact');
+  expect(paint().length).toBeGreaterThan(clean.length);
+});
+
+it('shows hits on a shutter before the whole door cracks', () => {
+  const b = createBuildingFromArchetype('warehouse', 'WAREHOUSE', 0, 0);
+  const door = b.facadeDetails.find(d => d.kind === 'roll-up-door')!;
+  const c = facadeDetailSupports(b, door)[0]!;
+  const colors = () => draw(g => facadeDetailCommand(b, door)!.run(g));
+  expect(colors()).not.toContain(0xcab490);
+  applyCellDamage(b, c, (c.cladding?.hp ?? 0) + c.maxHp * .25, 0, -1, new ParticlePool(), []);
+  expect(c.state).toBe('intact');
+  expect(colors()).toContain(0xcab490);
+});
+
+it('keeps a second hit visible after the glass has already broken', () => {
+  const b = createBuildingFromArchetype('bakery', 'BAKERY', 0, 0);
+  const c = b.cells.find(c => !c.floor && c.cladding?.material === 'glass' && c.role !== 'column')!;
+  const colors = () => draw(g => {
+    for (const cmd of interiorCmds(b, 1)) if (cmd.kind === 'stub') cmd.run(g);
+  });
+  const fx = new ParticlePool();
+  applyCellDamage(b, c, c.cladding!.hp, 0, -1, fx, []);
+  const stripped = colors();
+  applyCellDamage(b, c, c.maxHp * .5, 0, -1, fx, []);
+  expect(c.state).toBe('cracked');
+  const bent = colors();
+  expect(bent.length).toBeGreaterThan(stripped.length);
+  expect(bent).toContain(illuminate(PAL.crack, sideLight(0, 1), .68));
+});
+
+it('repaints blade scrapes and deeper fractures while the same wall still stands', () => {
+  const b = createBuildingFromArchetype('ranch', 'RANCH', 0, 0);
+  const c = b.cells.find(c => !c.floor && !c.cladding && c.exterior.south)!;
+  const particles = new ParticlePool();
+  const marks = () => {
+    const span = getBuildingSurfaces(b).walls.find(s => !s.floor && s.dir === 'south' &&
+      s.gy0 === c.gy && s.gx0 <= c.gx && c.gx <= s.gx1)!;
+    return draw(g => drawWallSpan(g, b, span, 1)).filter(color => color === PAL.crack).length;
+  };
+  const hit = (fraction: number) => applyCellDamage(b, c, fraction * c.maxHp, 0, -1, particles, []);
+  const clean = marks(), first = b.visualRevision;
+  hit(.2);
+  expect(c.state).toBe('intact');
+  expect(b.visualRevision).toBeGreaterThan(first);
+  expect(marks()).toBeGreaterThan(clean);
+  const scuffed = b.visualRevision;
+  hit(.05);
+  expect(b.visualRevision).toBe(scuffed);
+  hit(.35);
+  expect(c.state).toBe('cracked');
+  const cracked = marks(), second = b.visualRevision;
+  hit(.21);
+  expect(c.state).toBe('cracked');
+  expect(b.visualRevision).toBeGreaterThan(second);
+  expect(marks()).toBeGreaterThan(cracked);
 });
 
 describe('silos', () => {

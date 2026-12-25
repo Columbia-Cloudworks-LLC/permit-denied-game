@@ -174,14 +174,21 @@ function marquee(p: Pen, i: number, detail: boolean) {
     for (let j = 0; j < 5; j++) p.rect(j * 0.2 + 0.05, 1.81, 0.07, 0.099, 0xffeaad, 1.69);
   }
 }
-export function retail(p: Pen, b: Building, front: boolean, i: number, detail: boolean, broken: boolean) {
+export function retail(p: Pen, b: Building, front: boolean, i: number, detail: boolean, broken: boolean, cracked: boolean) {
+  // After the pane is gone, buckle the post at blade height. The gap stays clear.
+  const post = (out: number, w: number, depth: number, h: number, color: number) => {
+    if (!cracked) return p.box(0, out, 0, w, depth, h, color);
+    p.box(0, out, 0, w, depth, .46, color);
+    p.box(.04, out, .42, w + .06, .19, .21, oak);
+    p.box(0, out, .61, w, depth, h - .61, shade(color, .66));
+  };
   const id = b.archetypeId,
     { sign, paint, trim, door: entry } = style(b),
     power = !b.powerOut;
   const clipped = id === corner || id === tap,
     last = i === (front ? b.w : b.d) - 1;
   if (clipped && last) {
-    p.box(0, -0.045, 0, 0.18, 0.18, 2.35, trim);
+    post(-0.045, 0.18, 0.18, 2.35, trim);
     if (front) {
       if (!broken) diagonal(p, paint, power, detail);
       else p.rect(0, 2.13, 1, 0.2, iron);
@@ -244,7 +251,7 @@ export function retail(p: Pen, b: Building, front: boolean, i: number, detail: b
     }
   }
   const pier = industrial || i % 2 === 0 || privateDoor || lobby;
-  p.box(0, 0.002, 0, pier ? 0.109 : 0.052, 0.155, 2.07, pier ? trim : iron);
+  post(0.002, pier ? 0.109 : 0.052, 0.155, 2.07, pier ? trim : iron);
   if (pier && detail) {
     p.box(0, 0, 0.01, 0.146, 0.194, 0.24, slate);
     p.box(-0.01, 0, 1.81, 0.156, 0.193, 0.121, trim);

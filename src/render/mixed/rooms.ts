@@ -31,6 +31,7 @@ import {
   oak,
   ivory,
   has,
+  openBay,
   style,
 } from "./style";
 import { fitout } from "./fitout";
@@ -204,7 +205,7 @@ export function sections(b: Building, view: DebugView, fade: LocalFade, reveal: 
   const max = Math.min(view.maxFloor, b.floors - 1);
   for (let f = 0; f <= max; f++) {
     const open = b.cells.some(
-      (c) => c.floor === f && (c.state === "gone" || c.state === "falling" || c.state === "breached"),
+      (c) => c.floor === f && (c.state === "gone" || c.state === "falling" || c.state === "breached" || openBay(c)),
     );
     if (!open && !(reveal && f === max)) continue;
     const exposed = f >= DETAILED_FLOORS;

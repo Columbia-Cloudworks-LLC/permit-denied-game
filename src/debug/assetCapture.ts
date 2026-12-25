@@ -45,6 +45,7 @@ export async function bootAssetCapture(): Promise<void> {
     background: 0x30362e, preference: 'webgl', preserveDrawingBuffer: true });
   root.appendChild(app.canvas);
   const renderer = new WorldRenderer();
+  renderer.isolatedPreview = true;
   app.stage.addChild(renderer.root);
   const session = new AssetCaptureSession(renderer, () => app.render());
   Object.assign(window, { __assetCapture: session.api() });
