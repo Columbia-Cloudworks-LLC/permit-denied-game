@@ -94,7 +94,7 @@ it('one award per settled worship site, even in a chain or a repeated flush', ()
   arcade.flushDamage();
   expect(arcade.structures).toBe(3);
   expect(r.run.counts()).toEqual({ Jesus: 1, Yahweh: 0, Allah: 1 });
-  expect(r.notice).toContain('Jesus');
+  expect(r.summary()).toContain('Jesus +1 · Allah +1');
 });
 
 it('keeps the Painted Church punchline when the last demolition completes Kalapana', () => {
@@ -110,7 +110,7 @@ it('does not lift or repel a required property and returns an untouched optional
   const required = wall(4, 'painted-church'),
     optional = wall(11);
   const { d, r, start, advance } = scene([required, optional], [required]);
-  expect(r.notice).toContain('Jesus');
+  expect(r.notice?.speaker).toBe('Jesus');
   expect(start('rapture').target).toBe(optional);
   advance(130);
   expect(r.lift(optional)).toBeGreaterThan(3);

@@ -74,7 +74,7 @@ export const gags: Record<Act, [string, string, string]> = {
   intervention: ['Divine Intervention', 'Guide the flying frog into the beam', 'I forgive you.'],
 };
 
-export function punishment(p: Points, act: Act): Line {
+export function punishment(p: Points, act: Act, currentCity?: string): Line {
   const city = p.origin.split(',')[0];
   let text = gags[act][2];
   if (act === 'rapture' && city)
@@ -82,7 +82,8 @@ export function punishment(p: Points, act: Act): Line {
       p.joke < 5
         ? 'Ever tried renting in ' + city + ' on a carpenter’s salary?'
         : 'Remember my church in ' + city + '? I’m saving this one.';
-  if (act === 'frog' && city) text = 'For my synagogue in ' + city + ', one frog. I’m working on restraint.';
+  if (act === 'frog' && city && p.origin !== currentCity)
+    text = 'For my synagogue in ' + city + ', one frog. I’m working on restraint.';
   if (act === 'carpet' && !city) text = 'Remember that rug in my mosque? It remembers you.';
   if (act === 'carpet' && city) text = 'Remember that rug in ' + city + '? It remembers you.';
   return { speaker: act === 'intervention' ? 'Jesus' : p.speaker, origin: p.origin, text };

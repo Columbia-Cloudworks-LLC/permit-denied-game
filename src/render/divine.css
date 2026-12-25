@@ -1,120 +1,181 @@
 .divine {
-  --voice: #ffda75;
+  --size: 72px;
+  --ink: #1c221f;
+  --paper: #fff6dc;
   position: absolute;
   z-index: 6;
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
-  max-width: min(515px, 54vw);
-  box-sizing: border-box;
-  padding: 9px 18px;
-  border: 1px solid #fff3cb44;
-  border-top: 3px solid var(--voice);
-  border-radius: 4px;
-  background: #111b19ef;
-  box-shadow: 0 3px 10px #0a0e0c59;
-  color: #fff8df;
+  max-width: min(490px, 94vw);
   pointer-events: none;
   font:
-    700 17px/1.24 system-ui,
+    750 18px/1.25 system-ui,
     sans-serif;
-  text-align: center;
-  text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.divine[data-voice='Yahweh'] {
-  --voice: #adf289;
+.divine-message:not([hidden]) {
+  --accent: #ffcf56;
+  display: flex;
+  align-items: center;
+  transition: opacity 150ms;
 }
-.divine[data-voice='Allah'] {
-  --voice: #8debf1;
+.divine-message[data-voice='Yahweh'] {
+  --accent: #b1ee76;
 }
-.divine-label,
-.divine-tip,
-.divine-summary {
-  color: var(--voice, #ffda75);
-  font: bold 12px/1.36 var(--mono);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.divine-message[data-voice='Allah'] {
+  --accent: #54dfdf;
 }
-.divine-label:not(:only-child) {
-  margin-bottom: 2px;
+.divine-message.fading {
+  opacity: 0;
+}
+.divine-message img {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--size);
+  height: var(--size);
+  border: 4px solid var(--accent);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 3px var(--ink),
+    2px 5px 0 2px #12161188;
+  animation: divine-in 180ms cubic-bezier(0.25, 0.85, 0.4, 1.38) both;
+}
+.divine-message > div {
+  position: relative;
+  margin-left: 12px;
+  padding: 12px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 19px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  text-wrap: pretty;
+  box-shadow: 2px 4px 0 var(--ink);
+  transform-origin: left center;
+  animation: divine-in 180ms 60ms cubic-bezier(0.25, 0.85, 0.4, 1.2) both;
+}
+.divine-message > div::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  background: var(--paper);
+  border: solid var(--ink);
+  border-width: 0 0 3px 3px;
+  transform: translateY(-50%) rotate(45deg);
 }
 .divine-tip:not(:empty) {
-  margin-top: 4px;
-  color: #f7dea0;
-  font-size: 11px;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 5px 14px;
+  background: #17211f;
+  border: 2px solid #ffcc55;
+  color: #fff9e6;
+  border-radius: 16px;
+  box-shadow: 1px 3px 0 #141814b3;
+  font-size: 16px;
+  text-align: center;
+}
+.divine-tip:not(:empty)::before {
+  content: '➜ ';
+  color: #ffd464;
+}
+.divine-message:not([hidden]) + .divine-tip:not(:empty) {
+  margin-top: 10px;
 }
 .divine-exit {
   top: max(12%, 48px);
   z-index: 100;
-  color: var(--voice);
+  animation: divine-out 160ms 2690ms forwards;
 }
 .divine-summary {
   grid-column: 1/-1;
   white-space: pre-line;
   padding: 5px 0;
   text-align: center;
+  color: #ffda75;
+  font: bold 12px/1.36 var(--mono);
+  text-transform: uppercase;
 }
 #hud-root:has(.divine:not([hidden])) .chi-radio {
   visibility: hidden;
 }
-@media (max-width: 760px), (max-height: 520px) {
-  .divine {
-    font-size: 14px;
-    padding: 5px 9px;
-    max-width: min(445px, 94vw);
+@keyframes divine-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.86);
   }
-  .divine-label,
-  .divine-tip:not(:empty),
-  .divine-summary {
-    font-size: 10px;
-    letter-spacing: 0;
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
-@media (max-height: 450px) {
-  .divine {
-    max-width: 52vw;
-    font-size: 13px;
-    padding: 3px 8px;
+@keyframes divine-out {
+  to {
+    opacity: 0;
   }
-  .divine:not(.divine-exit) {
-    left: 56%;
+}
+@media (max-width: 960px), (max-height: 540px) {
+  .divine {
+    --size: 48px;
+    font-size: 15px;
+    max-width: min(420px, calc(100vw - 32px));
+  }
+  .divine-message img {
+    border-width: 3px;
+  }
+  .divine-message > div {
+    padding: 7px 12px;
+    border-radius: 15px;
   }
   .divine-tip:not(:empty) {
-    margin-top: 1px;
+    font-size: 14px;
+    padding: 3px 10px;
+  }
+  .divine-summary {
+    font-size: 10px;
   }
 }
-@media (max-height: 450px) and (pointer: fine) {
-  .divine:not(.divine-exit) {
-    width: 32vw;
-    left: 24%;
-    top: 9px !important;
-    transform: none;
-  }
-}
-/* Keep the centre of a short playfield clear, including the player's blade. */
 @media (orientation: landscape) and (max-height: 540px) {
   .touch-ui #hud-root .divine:not(.divine-exit) {
-    top: calc(max(8px, env(safe-area-inset-top)) + var(--top-panel-height, 74px) + 3px) !important;
-    left: max(12px, env(safe-area-inset-left));
+    top: calc(max(8px, env(safe-area-inset-top)) + var(--top-panel-height, 74px) + 6px) !important;
+    left: max(14px, env(safe-area-inset-left));
     transform: none;
-    width: 44vw;
-    font-size: 12px;
-    padding: 4px 6px;
-  }
-  .touch-ui #hud-root[data-hud-mode='text'] .divine:not(.divine-exit) {
-    top: 75px !important;
+    max-width: min(
+      375px,
+      calc(100vw - var(--readout-width, 58vw) - 42px - env(safe-area-inset-left) - env(safe-area-inset-right))
+    );
+    font-size: 14px;
   }
   .touch-ui #hud-root:has(.divine:not([hidden])) .career-strip {
     visibility: hidden;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .divine-exit,
+  .divine-message img,
+  .divine-message > div {
+    animation: none;
+  }
+  .divine-message:not([hidden]) {
+    transition: none;
+  }
+}
+
+.touch-portrait #hud-root .divine:not(.divine-exit) {
+  top: calc(var(--hud-bottom, 130px) + 12px) !important;
+}
 @media (orientation: portrait) and (max-height: 680px) {
-  .divine:not(.divine-exit) {
+  .touch-portrait #hud-root .divine:not(.divine-exit) {
     top: auto !important;
-    bottom: calc(95px + env(safe-area-inset-bottom));
-    max-width: min(94vw, 420px);
-    font-size: 13px;
-    padding: 4px 7px;
+    bottom: calc(104px + env(safe-area-inset-bottom));
   }
 }

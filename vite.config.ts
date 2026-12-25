@@ -71,7 +71,7 @@ export default defineConfig({
     manifest: false,
     includeManifestIcons: false,
     workbox: {
-      globPatterns: ['index.html', 'assets/**/*.{js,css}', 'pwa/*.png', 'brand/favicon.ico', 'brand/Columbia-Cloudworks-Icon-Small.png', 'manifest.webmanifest', 'build.json', 'atlas/*.{json,webp,txt}', 'atlas/prints/*.webp'],
+      globPatterns: ['index.html', 'assets/**/*.{js,css}', 'pwa/*.png', 'messenger/*.webp', 'brand/favicon.ico', 'brand/Columbia-Cloudworks-Icon-Small.png', 'manifest.webmanifest', 'build.json', 'atlas/*.{json,webp,txt}', 'atlas/prints/*.webp'],
       // Old print paths are content-revisioned by the precache. The generated
       // collection keeps its query version and is fetched only on selection.
       ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
