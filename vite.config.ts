@@ -134,6 +134,8 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalized = id.replaceAll("\\", "/");
+          // Only the lazy Skunkworks kit uses attachment state machines.
+          if (normalized.endsWith("/src/vehicle/attachments.ts")) return "attachmentActions";
           return VENDOR_CHUNKS.find(([, paths]) => paths.some(part => normalized.includes(part)))?.[0];
         },
       },

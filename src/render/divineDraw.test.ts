@@ -56,8 +56,27 @@ function street(kind: Act, buildings: Building[] = []) {
     g.destroy();
     return { shadows, paint, commands };
   };
-  return { d, encounter, advance, draw };
+  return { d, encounter, advance, draw, state };
 }
+
+it('keeps all 16 forecast models visible above occluding buildings without advancing the encounter', () => {
+  const kinds: Act[] = [...Object.values(acts).flat(), 'intervention'];
+  for (const kind of kinds) {
+    const { state, encounter, draw } = street(kind);
+    state.active = undefined;
+    Object.defineProperties(state.run, {
+      warning: { get: () => kind },
+      preview: { get: () => encounter.strike },
+    });
+    const before = JSON.stringify(state.run.snapshot());
+    const { commands, paint } = draw();
+    expect(commands.some(c => c.depth > 1e6), kind).toBe(true);
+    expect(commands.some(c => c.depth < 1e6), kind).toBe(true);
+    expect(paint, kind).toBeGreaterThan(3);
+    expect(state.active).toBeUndefined();
+    expect(JSON.stringify(state.run.snapshot())).toBe(before);
+  }
+});
 
 it('submits all 16 encounters through the world painter without advancing play', () => {
   const kinds: Act[] = [...Object.values(acts).flat(), 'intervention'];

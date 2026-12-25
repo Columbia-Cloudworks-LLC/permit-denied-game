@@ -5,6 +5,10 @@ export class Rng {
     this.s = seed >>> 0;
   }
 
+  copy(): Rng {
+    return new Rng(this.s);
+  }
+
   reset(seed: number): void {
     this.s = seed >>> 0;
   }

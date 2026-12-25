@@ -35,6 +35,8 @@ Mobile startup on a production build: `npm run preview`, then `MOBILE_TEST_URL=h
 
 ## Terrain code
 
+The attachmentActions chunk keeps the Skunkworks state machines with the lazy equipment kit. Keep this exception before the general vehicle rule.
+
 The relief chunk contains elevation, the survey and the lattice operations that fit roads and shared building pads. The layout packer also compresses frequent room identifiers and coordinate runs. Its build-time packing pass skips previous tokens, and the content suite checks lossless decoding. The initial yard layout lives in `yardLayout.ts`. The interactive tools in `testYard.ts` and geography panel remain lazy. The production minifier targets ES2022 and performs three compression passes. Both existing byte limits still apply.
 
 For release checks, set `FACEBOOK_PAGE_URL` to the public page URL from the repository variables before running `npm run build`. An empty value lets the minifier remove the menu link and understates the production size.

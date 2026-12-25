@@ -55,6 +55,11 @@ export class DivineRun {
   get warning() {
     return this.selected && (this.delay <= 120 || lastChance(this.selected)) ? this.describe(this.selected) : undefined;
   }
+  get preview(): Strike | undefined {
+    const act = this.warning;
+    if (act && this.selected) return { act, point: this.selected, extras: zero() };
+  }
+  get warningSeconds() { return Math.max(0, this.delay / 60); }
   get speaker() {
     return this.selected?.speaker;
   }

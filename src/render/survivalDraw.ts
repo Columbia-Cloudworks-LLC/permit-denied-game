@@ -13,6 +13,55 @@ const dark = 0x15222b,
   cyan = 0x70faff;
 const tint = (n: number) => (n >= 30 ? 0xff7930 : n >= 20 ? gold : n >= 10 ? 0xca85ff : n >= 5 ? 0x59baff : 0xd6ecf5);
 
+type Fittings = {
+  plates: number;
+  change?: { from: number; at: number };
+  cable?: NonNullable<Dozer['look']>['cable'];
+  released?: number;
+};
+const fittings = new WeakMap<Survival, Fittings>();
+
+// Derive short transitions from the last presented pose, without changing combat or replay input.
+function drawFittings(g: Graphics, dz: Dozer, state: Survival) {
+  const plates = dz.look?.plates ?? 0;
+  const prior = fittings.get(state) ?? { plates };
+  if (plates !== prior.plates) {
+    prior.change = { from: prior.plates, at: state.time };
+    prior.plates = plates;
+  }
+  fittings.set(state, prior);
+  const c = Math.cos(dz.heading), s = Math.sin(dz.heading);
+  const change = prior.change;
+  if (change && state.time - change.at < .38) {
+    const age = (state.time - change.at) / .38;
+    const loss = plates < change.from;
+    const spread = loss ? age : 1 - age;
+    for (let i = Math.min(plates, change.from); i < Math.max(plates, change.from); i++) {
+      for (const side of [-1, 1]) {
+        const back = .9 - i * .275, lateral = side * (.62 + spread * (1 + .17 * i));
+        const p = worldToScreen(dz.x - c*back - s*lateral, dz.y - s*back + c*lateral,
+          (dz.elev ?? 0) + .85 + (loss ? age*(2.8 - age*3.6) : spread));
+        const u = Math.sin(spread*5)*5, v = Math.cos(spread*5)*5;
+        g.poly([p.x-u,p.y-v,p.x+v,p.y-u,p.x+u,p.y+v,p.x-v,p.y+u])
+          .fill({color:0x486c84,alpha:1-spread}).stroke({width:1.5,color:0xb4eaff,alpha:1-spread});
+      }
+    }
+  }
+  if (dz.look?.cable) {
+    prior.cable = dz.look.cable;
+    prior.released = undefined;
+  } else if (prior.cable && dz.look?.aux === 'wrecking_harpoon') {
+    prior.released ??= state.time;
+    const left = 1 - (state.time - prior.released) / .42;
+    if (left <= 0) { prior.cable = undefined; return; }
+    const a = worldToScreen(dz.x-c+.34*s,dz.y-s-.34*c,(dz.elev ?? 0)+1.1);
+    const b = worldToScreen(prior.cable.x,prior.cable.y,prior.cable.z);
+    const x = a.x+(b.x-a.x)*left, y = a.y+(b.y-a.y)*left;
+    g.moveTo(a.x,a.y).lineTo(x,y).stroke({color:dark,width:2});
+    g.circle(x,y,3).fill(gold);
+  }
+}
+
 export function drawSurvival(g: Graphics, town: Town, dz: Dozer, state?: Survival, show?: Encore) {
   g.clear();
   const ground = (x: number, y: number) => (town.network.grade ? heightAt(town.network.grade, x, y) : 0);
@@ -20,6 +69,66 @@ export function drawSurvival(g: Graphics, town: Town, dz: Dozer, state?: Surviva
     const t = state.time + (show?.age ?? 0);
     const p = worldToScreen(dz.x, dz.y, (dz.elev ?? 0) + 0.95);
     if (!show) {
+      drawFittings(g, dz, state);
+      const h = dz.heading, c = Math.cos(h), s = Math.sin(h);
+      const rear = (back: number, side: number, height: number) =>
+        worldToScreen(dz.x - c*back - s*side, dz.y - s*back + c*side, (dz.elev ?? 0) + height);
+      // Stressed shoes glow and spit sparks at ground level, separate from
+      // hood smoke and the higher welding arcs of a drone repair.
+      if (dz.track >= 50 && !dz.fall) {
+        const critical = dz.track >= 75;
+        for (const side of [-1, 1]) {
+          const from = rear(.88, side * .84, .18);
+          const to = rear(-.88, side * .84, .18);
+          g.moveTo(from.x, from.y).lineTo(to.x, to.y)
+            .stroke({ color: critical ? 0xfa3210 : 0xff9719, width: 5, alpha: .78 });
+          for (let i = 0; i < (critical ? 5 : 2); i++) {
+            const age = (t * 3 + i * .37) % 1;
+            const shoe = rear(.74 - i * (critical ? .37 : 1.48), side * .84, .18);
+            const tip = rear(.74 - i * (critical ? .37 : 1.48) + age * .35,
+              side * (.84 + age * .47), .18 + age * (1 - age));
+            g.moveTo(shoe.x, shoe.y).lineTo(tip.x, tip.y)
+              .stroke({ color: 0xffee95, width: 2, alpha: 1 - age * .7 });
+          }
+        }
+      }
+      const hood = rear(.68,0,1.23);
+      const damage = dz.look?.engineDamage ?? 0;
+      if (damage && !dz.fall) {
+        // Steam starts at the first breach. Soot and the hot seam persist through armor repairs.
+        const count = Math.ceil(damage) + 2;
+        const steam = damage < 1;
+        for (let i = 0; i < count; i++) {
+          const age = (t * (.48 + .13 * damage) + i / count) % 1;
+          // Drift away from the cab mast even when the tail faces the camera.
+          const drift = hood.x < p.x ? -1 : 1;
+          const x = hood.x + age * drift * (25 + 5 * Math.sin(i * 2 + t));
+          const y = hood.y - age * (29 + damage * 12);
+          const r = 3 + age * (5 + damage * 2);
+          g.circle(x, y, r + 1).fill({ color: steam ? 0x393e46 : 0xe0c7a4, alpha: .42 * (1 - age) });
+          g.circle(x, y, r).fill({ color: steam ? 0xfff8db : damage > 1 ? 0x211f20 : 0x65564c, alpha: .87 * (1 - age) });
+        }
+        if (damage >= 2) {
+          g.ellipse(hood.x, hood.y, 4 + damage, 2 + damage).fill({ color: 0xff4d13, alpha: .74 });
+          g.circle(hood.x, hood.y, damage).fill(0xffdb68);
+        }
+      }
+      const welding = state.repair > .32;
+      if (welding || (damage >= 3 && (t*(damage===4?5:2))%1 < .32)) {
+        for (const side of [-1,1]) {
+          const at = welding ? rear(.55,side*.69,1.03) : hood;
+          const reach = 6+7*Math.abs(Math.sin(48*t));
+          g.moveTo(at.x,at.y).lineTo(at.x+side*6,at.y-5).lineTo(at.x+side*4,at.y-8)
+            .lineTo(at.x+side*reach,at.y-reach-3).stroke({color:welding?cyan:0xffb732,width:2});
+          g.circle(at.x,at.y,2.5).fill(0xffffed);
+        }
+      }
+      if (dz.look?.aux==='jato_thrusters' && dz.look.reload !== undefined) {
+        for (const side of [-1,1]) {
+          const age=(t*2+side*.2)%1, vent=rear(1.5+.4*age,side*.49,1+age);
+          g.circle(vent.x,vent.y,2+age*5).fill({color:0xf1f6fc,alpha:.55*(1-age)});
+        }
+      }
       for (const s of state.scrap) {
         if (s.life <= 0 || Math.hypot(dz.x - s.x, dz.y - s.y) > 38) continue;
         const { x, y } = worldToScreen(s.x, s.y, ground(s.x, s.y) + 0.3);
@@ -39,9 +148,13 @@ export function drawSurvival(g: Graphics, town: Town, dz: Dozer, state?: Surviva
         const from = worldToScreen(v.x, v.y, (v.elev ?? 0) + 1.25);
         const to = a.hit ? p : worldToScreen(a.x, a.y, ground(a.x, a.y) + 0.35);
         if (a.delay > 0) {
-          const r = 13 + (24 * a.delay) / WARNING;
-          g.ellipse(to.x, to.y, r, r * 0.55).stroke({ color: dark, width: 4, alpha: 0.6 });
-          g.ellipse(to.x, to.y, r, r * 0.55).stroke({ color: 0xff6945, width: 2.3 });
+          const r = 45 + (22 * a.delay) / WARNING;
+          // The footprint is the actual 1.45-unit impact radius. The outer light converges onto it.
+          g.ellipse(to.x,to.y,45,22.5).fill({color:0xff5422,alpha:.19});
+          g.poly([from.x,from.y,to.x-12,to.y,to.x+12,to.y]).fill({color:0xff8144,alpha:.16});
+          g.ellipse(to.x, to.y, r, r * 0.5).stroke({ color: dark, width: 8, alpha: 0.9 });
+          g.ellipse(to.x, to.y, r, r * 0.5).stroke({ color: 0xfff4ce, width: 6 });
+          g.ellipse(to.x, to.y, r, r * 0.5).stroke({ color: 0xff4924, width: 3 });
           g.moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({ color: 0xff592e, width: 1.6, alpha: 0.64 });
           g.circle(from.x, from.y, 5).fill(0xff592e).stroke({ color: 0xffeed7, width: 1.6 });
         } else {

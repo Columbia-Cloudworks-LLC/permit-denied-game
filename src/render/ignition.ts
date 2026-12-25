@@ -314,7 +314,7 @@ export class Ignition {
       add(p, s * (0.62 + 0.38 * power), t, mode, power, wind, true, undefined, key);
     };
     if (engineTime !== undefined && !show) {
-      const hood = worldToScreen(d.x + 0.62 * cos(d.heading), d.y + 0.62 * sin(d.heading), (d.elev ?? 0) + 1.2);
+      const hood = worldToScreen(d.x - 0.62 * cos(d.heading), d.y - 0.62 * sin(d.heading), (d.elev ?? 0) + 1.2);
       add(hood, 18, engineTime, Plume.Oil, 0.84, wind, false);
     }
     if (fire) {

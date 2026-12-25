@@ -101,6 +101,21 @@ beforeEach(async () => {
 
 describe('sandbox play', () => {
   beforeEach(() => internal.frame(5)); // complete the playable county drop
+  it('gives the map the whole viewport and disables hidden controls until the HUD returns', () => {
+    const toggle = () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F8' }));
+      frames(2);
+    };
+    const root = document.querySelector<HTMLElement>('#hud-root')!;
+    toggle();
+    expect(root.inert).toBe(true);
+    expect(root.classList.contains('no-hud')).toBe(true);
+    expect(document.querySelector('#game-root.full-map')).not.toBeNull();
+    toggle();
+    expect(root.inert).toBe(false);
+    expect(document.querySelector('#game-root.full-map')).toBeNull();
+  });
+
   it('drives the dozer, runs an elapsed clock, and paints the HUD', () => {
     const start = { ...internal.dozer };
     key('w');
@@ -320,6 +335,26 @@ describe('time challenge', () => {
     expect(hud('#work-order')).toBeNull();
     expect(internal.timeLeft).toBeLessThanOrEqual(CAMPAIGN_LEVELS[0]!.timeLimit);
     expect(internal.timeLeft).toBeGreaterThan(CAMPAIGN_LEVELS[0]!.timeLimit - 1);
+  });
+
+  it('keeps directional markers hidden through arrival and restores them on F8', () => {
+    const renderer = internal.renderer as import('../render/WorldRenderer').WorldRenderer;
+    const toggle = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F8', code: 'F8' }));
+    toggle();
+    try {
+      internal.frame(1.2);
+      expect(hud('.airlift')).not.toBeNull();
+      expect(renderer.hudOverlay.visible).toBe(false);
+      hud('.airlift button').click();
+      frames(1);
+      expect(renderer.hudOverlay.visible).toBe(false);
+      frames(2);
+      expect(renderer.hudOverlay.visible).toBe(false);
+    } finally {
+      toggle();
+      frames(1);
+    }
+    expect(renderer.hudOverlay.visible).toBe(true);
   });
 
   it('holds the clock and dozer during the drop and runs one pickup before leaving', () => {

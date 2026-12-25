@@ -11,6 +11,8 @@ export interface Task {
   text: string;
   short: string;
   done: boolean;
+  parts?: { building: Building; done: boolean }[];
+  settling?: boolean;
   detail?: string;
   target?: Building;
   cash?: number;
@@ -91,13 +93,16 @@ function permitOffice(arcade: ArcadeRun, town: Town) {
 
 export class MapObjectives implements Checklist {
   readonly victoryLine?: string;
+  readonly ceremonial: boolean;
+  salvageGoal = 0;
   required: Task[] = [];
   extras: Task[] = [];
   private checks: (() => void)[] = [];
   bonusPaid = 0;
 
-  constructor(town: Town, arcade: ArcadeRun, level: CampaignLevelDef, city?: string, chicago?: ChicagoMission, projects?: CityProjects) {
+  constructor(town: Town, readonly arcade: ArcadeRun, level: CampaignLevelDef, city?: string, chicago?: ChicagoMission, projects?: CityProjects) {
     this.victoryLine = projects?.victoryLine;
+    this.ceremonial = level.index === 7 || arcade.job === 'finale';
     const authority = town.authority;
     if (authority) authority.nextRamShock = 0;
     const add = (text: string, short: string, check: (task: Task) => boolean, target?: Building) => {
@@ -111,6 +116,7 @@ export class MapObjectives implements Checklist {
       add(text, short, task => {
         if (b.retired) return true;
         const state = demolitionStatus(site);
+        task.settling = state.progress === 1 && !state.ready;
         task.detail = state.progress === 1 && !state.ready ? 'Settling' : Math.floor(state.progress * 100) + '%';
         return state.ready;
       }, b);
@@ -140,15 +146,18 @@ export class MapObjectives implements Checklist {
       }
     }
     if (projects) {
-      for (const job of projects.projects) add(job.text, job.label, task => {
-        task.target = job.parts.find(part => !part.done)?.building;
-        task.detail = job.detail;
-        if (job.refund && job.done) {
-          task.cash = job.refund;
-          arcade.deposits++;
-        }
-        return job.done;
-      }, job.parts[0]?.building);
+      for (const job of projects.projects) {
+        add(job.text, job.label, task => {
+          task.target = job.parts.find(part => !part.done)?.building;
+          task.detail = job.detail;
+          if (job.refund && job.done) {
+            task.cash = job.refund;
+            arcade.deposits++;
+          }
+          return job.done;
+        }, job.parts[0]?.building);
+        this.required[this.required.length - 1].parts = job.parts;
+      }
     } else if (chicago) {
       const lines = [
         'Drop the John Hancock Center. My roof was too high.',
@@ -185,7 +194,7 @@ export class MapObjectives implements Checklist {
         return arcade.ready;
       }, arcade.target);
     } else if (arcade.job !== 'standard') {
-      add(arcade.objective, arcade.title, task => { task.detail = arcade.status; return arcade.ready; }, arcade.target);
+      add(arcade.objective, arcade.title, task => { task.detail = arcade.status; task.target = arcade.target; return arcade.ready; }, arcade.target);
     }
     if (!projects && !chicago && (arcade.job === 'standard' || arcade.job === 'sweep')) {
       if (main && !landmarkFirst && !arcade.targets.includes(main)) landmarkTask(main);
@@ -200,7 +209,10 @@ export class MapObjectives implements Checklist {
       return earned >= level.dollarTarget;
     };
     const cashText = 'Salvage $' + level.dollarTarget.toLocaleString('en-US') + '. That covers the filing fees.';
-    if (arcade.job === 'standard' && !projects && !chicago) add(cashText, 'Salvage $' + level.dollarTarget.toLocaleString('en-US'), cashGoal);
+    if (arcade.job === 'standard' && !projects && !chicago) {
+      this.salvageGoal = level.dollarTarget;
+      add(cashText, 'Salvage $' + level.dollarTarget.toLocaleString('en-US'), cashGoal);
+    }
     const bonus = (text: string, reward: {cash: number} | {seconds: number}, check: (task: Task) => boolean) => {
       const task: Task = { text, short: text, done: false, ...reward };
       this.extras.push(task);
