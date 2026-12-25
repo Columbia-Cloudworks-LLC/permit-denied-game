@@ -149,9 +149,9 @@ export function trafficConfigFor(town: Pick<Town, 'campaignLevel' | 'district'>)
 }
 
 /** Traffic for a generated town; null when it has no road out to the edge. */
-export function createTraffic(town: Town, config: TrafficConfig): TrafficState | null {
+export function createTraffic(town: Town, config: TrafficConfig, hasPatrolPins = false): TrafficState | null {
   const exits = trafficGateways(town);
-  if (!exits.length) return null;
+  if (!exits.length && !hasPatrolPins) return null;
   const state: TrafficState = {
     stats: trafficStats(), cuts: new Map(), congestion: new Map(), closed: new Set(), barriers: [], tick: 0, queues: new Map(),
     samples: [], sampleGrid: new SpatialHash(8), pileRevision: -1, roadsRevision: -1, searchTick: -1,
@@ -1488,6 +1488,8 @@ function stepPolice(town: Town, state: TrafficState, v: VehicleState, a: Traffic
   if (post) {
     if (stepPost(v, a, post, speedNow, dt)) return;
   } else if (a.mode === 'post' || a.mode === 'hold') { a.mode = 'pursue'; a.braced = false; }
+  // A custom patrol can start before the author draws any roads. Use local pursuit until there is a lane.
+  if (!post && !a.exitLane && !a.lanes.length) a.mode = 'ram';
   // Lanes first; the cruiser leaves the road only at close range with a clear line to the dozer.
   if (!post && a.mode === 'pursue' && policeMayLeaveRoad({
     dozerNearby: dist < 22, pursuitAllowed: state.time >= a.ramAfter,
@@ -1495,7 +1497,7 @@ function stepPolice(town: Town, state: TrafficState, v: VehicleState, a: Traffic
   })) { a.mode = 'ram'; a.modeT = 0; }
   if (a.mode === 'ram') {
     noseStrike(v, a, dozer);
-    if (dist > 28) { a.mode = 'pursue'; a.repathAt = 0; }
+    if (dist > 28 && (a.exitLane || a.lanes.length)) { a.mode = 'pursue'; a.repathAt = 0; }
     else {
       const lead = Math.min(0.5, dist / 20);
       let tx = dozer.x + dozer.vx * lead, ty = dozer.y + dozer.vy * lead;

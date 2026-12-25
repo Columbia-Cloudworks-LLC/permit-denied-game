@@ -126,6 +126,7 @@ export interface RooftopFixture {
 }
 
 export interface Cell {
+  salvageMultiplier?: number;
   buckled?: boolean;
   silo?: {id:string;cx:number;cy:number;radius:number;angle:number};
   coreSupport?: boolean;
@@ -217,6 +218,7 @@ export interface DecorBox {
 }
 
 export interface InteriorFixture {
+  salvageMultiplier?: number;
   landingSupport?: { floor:number; gx:number; gy:number }[];
   pose: PropPose;
   id: number;
@@ -239,6 +241,7 @@ export interface InteriorFixture {
 }
 
 export interface Building {
+  salvageMultiplier?: number;
   /** Authored hardware supplies its own per-cell paint through Town.placeDecor or yardDisplays. */
   ownShell?: boolean;
   /** Local trim is drawn only with its surviving roof deck or wall span. */

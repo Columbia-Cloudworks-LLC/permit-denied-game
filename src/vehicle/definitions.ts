@@ -374,6 +374,11 @@ export const VEHICLES = Object.entries(sources).sort(([a], [b]) => a.localeCompa
 const byId = new Map(VEHICLES.map(d => [d.id, d]));
 if (byId.size !== VEHICLES.length)
     throw new Error('Duplicate vehicle definition ID');
+/** Reindex the active Designer roster after installing or restoring draft packages. */
+export function refreshVehicleIndex() {
+    byId.clear();
+    for (const definition of VEHICLES) byId.set(definition.id, definition);
+}
 export function vehicleDefinition(id: string): VehicleDefinition {
     const d = byId.get(id);
     if (!d) throw new Error(`Unknown vehicle ${id}`);

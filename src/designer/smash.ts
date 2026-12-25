@@ -5,7 +5,7 @@ import { invalidateWorldCollision, stepWorld } from '../sim/worldSim';
 import { monumentSweep } from '../structure/monument';
 import { rooftopClearance } from '../structure/rooftop';
 import { createDozer, dozerSpeed, stepDozer, type DriveInput } from '../vehicle/dozer';
-import { VEHICLES } from '../vehicle/definitions';
+import { VEHICLES, refreshVehicleIndex } from '../vehicle/definitions';
 import type { VehicleDefinition } from '../vehicle/types';
 import { worldBoundsToScreen, type ScreenAabb } from '../world/iso';
 import { bayBuildings, bayVehicles, type YardAsset } from '../world/yardCatalog';
@@ -22,6 +22,7 @@ const SMASH_CLEARANCE = 18;
 export function registerVehicle(definition: VehicleDefinition): void {
   const index = VEHICLES.findIndex(v => v.id === definition.id);
   if (index >= 0) VEHICLES[index] = definition; else VEHICLES.push(definition);
+  refreshVehicleIndex();
 }
 
 /** The yard-catalog entry for a subject, as `discoverYardAssets` would list it. */

@@ -89,7 +89,11 @@ export class DrawCache {
         this.restored++;
       }
     }
-    entry ??= { graphic: new Graphics(), frame: 0 };
+    if (!entry) {
+      const graphic = new Graphics();
+      graphic.label = key;
+      entry = { graphic, frame: 0 };
+    }
     this.entries.set(key, entry);
     return entry;
   }

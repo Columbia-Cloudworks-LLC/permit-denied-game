@@ -1,0 +1,1327 @@
+{
+  "schemaVersion": 1,
+  "name": "Mill Creek",
+  "size": 32,
+  "rules": {
+    "biome": "temperate-broadleaf",
+    "cash": 1900,
+    "mode": "challenge",
+    "season": "summer",
+    "seconds": 180,
+    "tier": 1,
+    "weather": "clear"
+  },
+  "tiles": {
+    "0,15": {
+      "road": true
+    },
+    "1,15": {
+      "road": true
+    },
+    "10,15": {
+      "road": true
+    },
+    "11,10": {
+      "cover": "concrete"
+    },
+    "11,11": {
+      "cover": "concrete"
+    },
+    "11,12": {
+      "cover": "concrete"
+    },
+    "11,15": {
+      "road": true
+    },
+    "11,9": {
+      "cover": "concrete"
+    },
+    "12,10": {
+      "cover": "concrete"
+    },
+    "12,11": {
+      "cover": "concrete"
+    },
+    "12,12": {
+      "cover": "concrete"
+    },
+    "12,15": {
+      "road": true
+    },
+    "12,9": {
+      "cover": "concrete"
+    },
+    "13,10": {
+      "cover": "concrete"
+    },
+    "13,11": {
+      "cover": "concrete"
+    },
+    "13,12": {
+      "cover": "concrete"
+    },
+    "13,15": {
+      "road": true
+    },
+    "13,9": {
+      "cover": "concrete"
+    },
+    "14,10": {
+      "cover": "concrete"
+    },
+    "14,11": {
+      "cover": "concrete"
+    },
+    "14,12": {
+      "cover": "concrete"
+    },
+    "14,15": {
+      "road": true
+    },
+    "14,9": {
+      "cover": "concrete"
+    },
+    "15,10": {
+      "cover": "concrete"
+    },
+    "15,11": {
+      "cover": "concrete"
+    },
+    "15,12": {
+      "cover": "concrete"
+    },
+    "15,15": {
+      "road": true
+    },
+    "15,19": {
+      "cover": "dirt"
+    },
+    "15,20": {
+      "cover": "dirt"
+    },
+    "15,21": {
+      "cover": "dirt"
+    },
+    "15,22": {
+      "cover": "dirt"
+    },
+    "15,23": {
+      "cover": "dirt"
+    },
+    "15,24": {
+      "cover": "dirt"
+    },
+    "15,25": {
+      "cover": "dirt"
+    },
+    "15,26": {
+      "cover": "dirt"
+    },
+    "15,9": {
+      "cover": "concrete"
+    },
+    "16,15": {
+      "road": true
+    },
+    "16,19": {
+      "cover": "dirt"
+    },
+    "16,20": {
+      "cover": "dirt"
+    },
+    "16,21": {
+      "cover": "dirt"
+    },
+    "16,22": {
+      "cover": "dirt"
+    },
+    "16,23": {
+      "cover": "dirt"
+    },
+    "16,24": {
+      "cover": "dirt"
+    },
+    "16,25": {
+      "cover": "dirt"
+    },
+    "16,26": {
+      "cover": "dirt"
+    },
+    "16,27": {
+      "cover": "sand"
+    },
+    "16,28": {
+      "cover": "sand"
+    },
+    "16,29": {
+      "cover": "sand"
+    },
+    "16,30": {
+      "cover": "sand"
+    },
+    "16,31": {
+      "cover": "sand"
+    },
+    "17,10": {
+      "cover": "sand"
+    },
+    "17,11": {
+      "cover": "sand"
+    },
+    "17,12": {
+      "cover": "sand"
+    },
+    "17,13": {
+      "cover": "sand"
+    },
+    "17,14": {
+      "cover": "sand"
+    },
+    "17,15": {
+      "cover": "sand",
+      "road": true
+    },
+    "17,16": {
+      "cover": "sand"
+    },
+    "17,17": {
+      "cover": "sand"
+    },
+    "17,18": {
+      "cover": "sand"
+    },
+    "17,19": {
+      "cover": "sand"
+    },
+    "17,20": {
+      "cover": "sand"
+    },
+    "17,21": {
+      "cover": "sand"
+    },
+    "17,22": {
+      "cover": "sand"
+    },
+    "17,23": {
+      "cover": "sand"
+    },
+    "17,24": {
+      "cover": "water"
+    },
+    "17,25": {
+      "cover": "water"
+    },
+    "17,26": {
+      "cover": "water"
+    },
+    "17,27": {
+      "cover": "water"
+    },
+    "17,28": {
+      "cover": "water"
+    },
+    "17,29": {
+      "cover": "water"
+    },
+    "17,30": {
+      "cover": "water"
+    },
+    "17,31": {
+      "cover": "water"
+    },
+    "17,9": {
+      "cover": "sand"
+    },
+    "18,0": {
+      "cover": "sand"
+    },
+    "18,1": {
+      "cover": "sand"
+    },
+    "18,10": {
+      "cover": "water"
+    },
+    "18,11": {
+      "cover": "water"
+    },
+    "18,12": {
+      "cover": "water"
+    },
+    "18,13": {
+      "cover": "water"
+    },
+    "18,14": {
+      "cover": "water"
+    },
+    "18,15": {
+      "cover": "water",
+      "road": true
+    },
+    "18,16": {
+      "cover": "water"
+    },
+    "18,17": {
+      "cover": "water"
+    },
+    "18,18": {
+      "cover": "water"
+    },
+    "18,19": {
+      "cover": "water"
+    },
+    "18,2": {
+      "cover": "sand"
+    },
+    "18,20": {
+      "cover": "water"
+    },
+    "18,21": {
+      "cover": "water"
+    },
+    "18,22": {
+      "cover": "water"
+    },
+    "18,23": {
+      "cover": "water"
+    },
+    "18,24": {
+      "cover": "water"
+    },
+    "18,25": {
+      "cover": "water"
+    },
+    "18,26": {
+      "cover": "water"
+    },
+    "18,27": {
+      "cover": "water"
+    },
+    "18,28": {
+      "cover": "water"
+    },
+    "18,29": {
+      "cover": "water"
+    },
+    "18,3": {
+      "cover": "sand"
+    },
+    "18,30": {
+      "cover": "water"
+    },
+    "18,31": {
+      "cover": "water"
+    },
+    "18,4": {
+      "cover": "sand"
+    },
+    "18,5": {
+      "cover": "sand"
+    },
+    "18,6": {
+      "cover": "sand"
+    },
+    "18,7": {
+      "cover": "sand"
+    },
+    "18,8": {
+      "cover": "sand"
+    },
+    "18,9": {
+      "cover": "water"
+    },
+    "19,0": {
+      "cover": "water"
+    },
+    "19,1": {
+      "cover": "water"
+    },
+    "19,10": {
+      "cover": "water"
+    },
+    "19,11": {
+      "cover": "water"
+    },
+    "19,12": {
+      "cover": "water"
+    },
+    "19,13": {
+      "cover": "water"
+    },
+    "19,14": {
+      "cover": "water"
+    },
+    "19,15": {
+      "cover": "water",
+      "road": true
+    },
+    "19,16": {
+      "cover": "water"
+    },
+    "19,17": {
+      "cover": "water"
+    },
+    "19,18": {
+      "cover": "water"
+    },
+    "19,19": {
+      "cover": "water"
+    },
+    "19,2": {
+      "cover": "water"
+    },
+    "19,20": {
+      "cover": "water"
+    },
+    "19,21": {
+      "cover": "water"
+    },
+    "19,22": {
+      "cover": "water"
+    },
+    "19,23": {
+      "cover": "water"
+    },
+    "19,24": {
+      "cover": "water"
+    },
+    "19,25": {
+      "cover": "water"
+    },
+    "19,26": {
+      "cover": "water"
+    },
+    "19,27": {
+      "cover": "water"
+    },
+    "19,28": {
+      "cover": "water"
+    },
+    "19,29": {
+      "cover": "water"
+    },
+    "19,3": {
+      "cover": "water"
+    },
+    "19,30": {
+      "cover": "water"
+    },
+    "19,31": {
+      "cover": "water"
+    },
+    "19,4": {
+      "cover": "water"
+    },
+    "19,5": {
+      "cover": "water"
+    },
+    "19,6": {
+      "cover": "water"
+    },
+    "19,7": {
+      "cover": "water"
+    },
+    "19,8": {
+      "cover": "water"
+    },
+    "19,9": {
+      "cover": "water"
+    },
+    "2,15": {
+      "road": true
+    },
+    "20,0": {
+      "cover": "water"
+    },
+    "20,1": {
+      "cover": "water"
+    },
+    "20,10": {
+      "cover": "water"
+    },
+    "20,11": {
+      "cover": "water"
+    },
+    "20,12": {
+      "cover": "water"
+    },
+    "20,13": {
+      "cover": "water"
+    },
+    "20,14": {
+      "cover": "water"
+    },
+    "20,15": {
+      "cover": "water",
+      "road": true
+    },
+    "20,16": {
+      "cover": "water"
+    },
+    "20,17": {
+      "cover": "water"
+    },
+    "20,18": {
+      "cover": "water"
+    },
+    "20,19": {
+      "cover": "water"
+    },
+    "20,2": {
+      "cover": "water"
+    },
+    "20,20": {
+      "cover": "water"
+    },
+    "20,21": {
+      "cover": "water"
+    },
+    "20,22": {
+      "cover": "water"
+    },
+    "20,23": {
+      "cover": "water"
+    },
+    "20,24": {
+      "cover": "sand"
+    },
+    "20,25": {
+      "cover": "sand"
+    },
+    "20,26": {
+      "cover": "sand"
+    },
+    "20,27": {
+      "cover": "sand"
+    },
+    "20,28": {
+      "cover": "sand"
+    },
+    "20,29": {
+      "cover": "sand"
+    },
+    "20,3": {
+      "cover": "water"
+    },
+    "20,30": {
+      "cover": "sand"
+    },
+    "20,31": {
+      "cover": "sand"
+    },
+    "20,4": {
+      "cover": "water"
+    },
+    "20,5": {
+      "cover": "water"
+    },
+    "20,6": {
+      "cover": "water"
+    },
+    "20,7": {
+      "cover": "water"
+    },
+    "20,8": {
+      "cover": "water"
+    },
+    "20,9": {
+      "cover": "water"
+    },
+    "21,0": {
+      "cover": "water"
+    },
+    "21,1": {
+      "cover": "water"
+    },
+    "21,10": {
+      "cover": "sand"
+    },
+    "21,11": {
+      "cover": "sand"
+    },
+    "21,12": {
+      "cover": "sand"
+    },
+    "21,13": {
+      "cover": "sand"
+    },
+    "21,14": {
+      "cover": "sand"
+    },
+    "21,15": {
+      "cover": "sand",
+      "road": true
+    },
+    "21,16": {
+      "cover": "sand"
+    },
+    "21,17": {
+      "cover": "sand"
+    },
+    "21,18": {
+      "cover": "sand"
+    },
+    "21,19": {
+      "cover": "sand"
+    },
+    "21,2": {
+      "cover": "water"
+    },
+    "21,20": {
+      "cover": "sand"
+    },
+    "21,21": {
+      "cover": "sand"
+    },
+    "21,22": {
+      "cover": "sand"
+    },
+    "21,23": {
+      "cover": "sand"
+    },
+    "21,3": {
+      "cover": "water"
+    },
+    "21,4": {
+      "cover": "water"
+    },
+    "21,5": {
+      "cover": "water"
+    },
+    "21,6": {
+      "cover": "water"
+    },
+    "21,7": {
+      "cover": "water"
+    },
+    "21,8": {
+      "cover": "water"
+    },
+    "21,9": {
+      "cover": "sand"
+    },
+    "22,0": {
+      "cover": "sand"
+    },
+    "22,1": {
+      "cover": "sand"
+    },
+    "22,15": {
+      "road": true
+    },
+    "22,17": {
+      "cover": "concrete"
+    },
+    "22,18": {
+      "cover": "concrete"
+    },
+    "22,19": {
+      "cover": "concrete"
+    },
+    "22,2": {
+      "cover": "sand"
+    },
+    "22,20": {
+      "cover": "concrete"
+    },
+    "22,21": {
+      "cover": "concrete"
+    },
+    "22,3": {
+      "cover": "sand"
+    },
+    "22,4": {
+      "cover": "sand"
+    },
+    "22,5": {
+      "cover": "sand"
+    },
+    "22,6": {
+      "cover": "sand"
+    },
+    "22,7": {
+      "cover": "sand"
+    },
+    "22,8": {
+      "cover": "sand"
+    },
+    "23,15": {
+      "road": true
+    },
+    "23,17": {
+      "cover": "concrete"
+    },
+    "23,18": {
+      "cover": "concrete"
+    },
+    "23,19": {
+      "cover": "concrete"
+    },
+    "23,20": {
+      "cover": "concrete"
+    },
+    "23,21": {
+      "cover": "concrete"
+    },
+    "24,15": {
+      "road": true
+    },
+    "25,0": {
+      "road": true
+    },
+    "25,1": {
+      "road": true
+    },
+    "25,10": {
+      "road": true
+    },
+    "25,11": {
+      "road": true
+    },
+    "25,12": {
+      "road": true
+    },
+    "25,13": {
+      "road": true
+    },
+    "25,14": {
+      "road": true
+    },
+    "25,15": {
+      "road": true
+    },
+    "25,16": {
+      "road": true
+    },
+    "25,17": {
+      "road": true
+    },
+    "25,18": {
+      "road": true
+    },
+    "25,19": {
+      "road": true
+    },
+    "25,2": {
+      "road": true
+    },
+    "25,20": {
+      "road": true
+    },
+    "25,21": {
+      "road": true
+    },
+    "25,22": {
+      "road": true
+    },
+    "25,23": {
+      "road": true
+    },
+    "25,24": {
+      "road": true
+    },
+    "25,25": {
+      "road": true
+    },
+    "25,26": {
+      "road": true
+    },
+    "25,27": {
+      "road": true
+    },
+    "25,28": {
+      "road": true
+    },
+    "25,29": {
+      "road": true
+    },
+    "25,3": {
+      "road": true
+    },
+    "25,30": {
+      "road": true
+    },
+    "25,31": {
+      "road": true
+    },
+    "25,4": {
+      "road": true
+    },
+    "25,5": {
+      "road": true
+    },
+    "25,6": {
+      "road": true
+    },
+    "25,7": {
+      "road": true
+    },
+    "25,8": {
+      "road": true
+    },
+    "25,9": {
+      "road": true
+    },
+    "26,15": {
+      "road": true
+    },
+    "27,15": {
+      "road": true
+    },
+    "28,15": {
+      "road": true
+    },
+    "29,15": {
+      "road": true
+    },
+    "3,11": {
+      "cover": "concrete"
+    },
+    "3,12": {
+      "cover": "concrete"
+    },
+    "3,13": {
+      "cover": "concrete"
+    },
+    "3,15": {
+      "road": true
+    },
+    "30,15": {
+      "road": true
+    },
+    "31,15": {
+      "road": true
+    },
+    "4,11": {
+      "cover": "concrete"
+    },
+    "4,12": {
+      "cover": "concrete"
+    },
+    "4,13": {
+      "cover": "concrete"
+    },
+    "4,15": {
+      "road": true
+    },
+    "5,11": {
+      "cover": "concrete"
+    },
+    "5,12": {
+      "cover": "concrete"
+    },
+    "5,13": {
+      "cover": "concrete"
+    },
+    "5,15": {
+      "road": true
+    },
+    "6,11": {
+      "cover": "concrete"
+    },
+    "6,12": {
+      "cover": "concrete"
+    },
+    "6,13": {
+      "cover": "concrete"
+    },
+    "6,15": {
+      "road": true
+    },
+    "7,11": {
+      "cover": "concrete"
+    },
+    "7,12": {
+      "cover": "concrete"
+    },
+    "7,13": {
+      "cover": "concrete"
+    },
+    "7,15": {
+      "road": true
+    },
+    "8,15": {
+      "road": true
+    },
+    "9,0": {
+      "road": true
+    },
+    "9,1": {
+      "road": true
+    },
+    "9,10": {
+      "road": true
+    },
+    "9,11": {
+      "road": true
+    },
+    "9,12": {
+      "road": true
+    },
+    "9,13": {
+      "road": true
+    },
+    "9,14": {
+      "road": true
+    },
+    "9,15": {
+      "road": true
+    },
+    "9,16": {
+      "road": true
+    },
+    "9,17": {
+      "road": true
+    },
+    "9,18": {
+      "road": true
+    },
+    "9,19": {
+      "road": true
+    },
+    "9,2": {
+      "road": true
+    },
+    "9,20": {
+      "road": true
+    },
+    "9,21": {
+      "road": true
+    },
+    "9,22": {
+      "road": true
+    },
+    "9,23": {
+      "road": true
+    },
+    "9,24": {
+      "road": true
+    },
+    "9,25": {
+      "road": true
+    },
+    "9,26": {
+      "road": true
+    },
+    "9,27": {
+      "road": true
+    },
+    "9,28": {
+      "road": true
+    },
+    "9,29": {
+      "road": true
+    },
+    "9,3": {
+      "road": true
+    },
+    "9,30": {
+      "road": true
+    },
+    "9,31": {
+      "road": true
+    },
+    "9,4": {
+      "road": true
+    },
+    "9,5": {
+      "road": true
+    },
+    "9,6": {
+      "road": true
+    },
+    "9,7": {
+      "road": true
+    },
+    "9,8": {
+      "road": true
+    },
+    "9,9": {
+      "road": true
+    }
+  },
+  "objects": {
+    "barn": {
+      "assetId": "building:gable-barn",
+      "d": 11.5,
+      "turn": 0,
+      "w": 9.2,
+      "x": 23,
+      "y": 46
+    },
+    "cottages": {
+      "assetId": "building:cottage",
+      "d": 3.45,
+      "turn": 0,
+      "w": 3.45,
+      "x": 23,
+      "y": 39
+    },
+    "depot": {
+      "assetId": "building:warehouse",
+      "d": 4.6,
+      "turn": 0,
+      "w": 5.75,
+      "x": 44,
+      "y": 37
+    },
+    "east": {
+      "assetId": "building:ranch",
+      "d": 3.45,
+      "turn": 0,
+      "w": 5.75,
+      "x": 55,
+      "y": 21
+    },
+    "garage": {
+      "assetId": "building:detached-garage",
+      "d": 4.6,
+      "turn": 0,
+      "w": 4.6,
+      "x": 12,
+      "y": 38
+    },
+    "home": {
+      "assetId": "building:porch-house",
+      "d": 3.45,
+      "turn": 0,
+      "w": 4.6,
+      "x": 6,
+      "y": 38
+    },
+    "house": {
+      "assetId": "building:colonial",
+      "d": 3.45,
+      "turn": 0,
+      "w": 4.6,
+      "x": 9,
+      "y": 9
+    },
+    "mill": {
+      "assetId": "building:steel-warehouse",
+      "d": 5.75,
+      "turn": 0,
+      "w": 6.9,
+      "x": 24,
+      "y": 18
+    },
+    "shop": {
+      "assetId": "building:rivertown",
+      "d": 4.6,
+      "turn": 0,
+      "w": 5.75,
+      "x": 7,
+      "y": 21
+    },
+    "store": {
+      "assetId": "building:rivertown",
+      "d": 4.6,
+      "turn": 0,
+      "w": 5.75,
+      "x": 43,
+      "y": 19
+    },
+    "tree-0": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 6,
+      "y": 6
+    },
+    "tree-1": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 3,
+      "y": 11
+    },
+    "tree-10": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 24,
+      "y": 7
+    },
+    "tree-11": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 27,
+      "y": 10
+    },
+    "tree-12": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 31,
+      "y": 8
+    },
+    "tree-13": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 34,
+      "y": 13
+    },
+    "tree-14": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 35,
+      "y": 18
+    },
+    "tree-15": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 32,
+      "y": 24
+    },
+    "tree-16": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 24,
+      "y": 36
+    },
+    "tree-17": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 28,
+      "y": 38
+    },
+    "tree-18": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 33,
+      "y": 45
+    },
+    "tree-19": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 34,
+      "y": 49
+    },
+    "tree-2": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 12,
+      "y": 15
+    },
+    "tree-20": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 29,
+      "y": 59
+    },
+    "tree-21": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 47,
+      "y": 8
+    },
+    "tree-22": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 46,
+      "y": 12
+    },
+    "tree-23": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 45,
+      "y": 25
+    },
+    "tree-24": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 56,
+      "y": 12
+    },
+    "tree-25": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 54,
+      "y": 14
+    },
+    "tree-26": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 58,
+      "y": 17
+    },
+    "tree-27": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 57,
+      "y": 48
+    },
+    "tree-28": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 54,
+      "y": 45
+    },
+    "tree-29": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 45,
+      "y": 51
+    },
+    "tree-3": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 14,
+      "y": 22
+    },
+    "tree-30": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 42,
+      "y": 55
+    },
+    "tree-31": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 46,
+      "y": 56
+    },
+    "tree-32": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 47,
+      "y": 59
+    },
+    "tree-4": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 4,
+      "y": 25
+    },
+    "tree-5": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 7,
+      "y": 45
+    },
+    "tree-6": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 13,
+      "y": 44
+    },
+    "tree-7": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 4,
+      "y": 50
+    },
+    "tree-8": {
+      "assetId": "prop:oak",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 7,
+      "y": 53
+    },
+    "tree-9": {
+      "assetId": "prop:pine",
+      "d": 1.35,
+      "turn": 0,
+      "w": 1.35,
+      "x": 10,
+      "y": 55
+    },
+    "walkup": {
+      "assetId": "building:walkup-block",
+      "d": 9.2,
+      "turn": 0,
+      "w": 5.75,
+      "x": 55,
+      "y": 36
+    }
+  },
+  "removed": [],
+  "pins": {
+    "brief": {
+      "kind": "note",
+      "target": "depot",
+      "text": "The creek has a permit. The mill does not.",
+      "x": 46.875,
+      "y": 39.3
+    },
+    "protect": {
+      "amount": 350,
+      "kind": "protect",
+      "target": "shop",
+      "x": 9.875,
+      "y": 23.3
+    },
+    "start": {
+      "kind": "spawn",
+      "turn": 0,
+      "x": 19,
+      "y": 31
+    },
+    "target": {
+      "amount": 500,
+      "kind": "demolish",
+      "target": "mill",
+      "threshold": 80,
+      "x": 27.45,
+      "y": 20.875
+    }
+  }
+}
