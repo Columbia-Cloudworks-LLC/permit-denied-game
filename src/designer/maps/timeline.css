@@ -60,6 +60,10 @@
 .ml-dialog .vh-select {
   flex: 1;
   min-width: 0;
+  /* Contain WebKit's intrinsic option widths and leave room for the focus outline. */
+  overflow: hidden;
+  padding: 5px;
+  margin: -5px;
 }
 .ml-dialog .vh-select span,
 .ml-dialog .vh-badge {
@@ -394,7 +398,14 @@
 @media (max-width: 560px) {
   .ml-dialog .vh-controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ml-dialog .vh-swap {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    width: 40px;
+    height: 40px;
+    transform: rotate(90deg);
   }
   .ml-dialog .vh-switch {
     grid-column: 1/-1;

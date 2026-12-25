@@ -240,7 +240,8 @@ async function verifyHistory() {
   await click(p, 'File');
   await click(p, 'Version history');
   await p.getByText('First available version', { exact: true }).waitFor();
-  await label(p, 'Original mill');
+  const milestone = 'Original mill before the river diversion';
+  await label(p, milestone);
   await click(p, 'Close library');
   await click(p, 'Close');
   await paint(p, 'water', 450, 426, 805, 254);
@@ -336,7 +337,7 @@ async function verifyHistory() {
   await timeline(p);
   assert.equal(await p.locator('.vh-tile').count(), 4);
   await p.getByText('Before restore', { exact: true }).first().waitFor();
-  await p.locator('.vh-strip').getByText('Original mill', { exact: true }).waitFor();
+  await p.locator('.vh-strip').getByText(milestone, { exact: true }).waitFor();
   await p.locator('.vh-strip').getByText('River diversion', { exact: true }).waitFor();
   assert.ok((await download(p, 'Export JSON')) === draft, 'Safety version did not match the unsaved draft');
   await click(p, 'Select version 2');
@@ -371,7 +372,17 @@ async function verifyHistory() {
   const rect = await divider.boundingBox();
   await p.touchscreen.tap(rect.x + rect.width * 0.8, rect.y + rect.height * 0.5);
   assert.ok(Number(await divider.inputValue()) > 70);
-  assert.ok(await modal(p).evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.getByLabel('Compare with', { exact: true }).focus();
+    assert.ok(
+      await modal(p).evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      'Version menus overflow the ' + width + 'px history dialog',
+    );
+  }
   await shot(p, 'HistoryPhone');
   await p.setViewportSize({ width: 1360, height: 820 });
   console.log('Verified another open map is untouched, and a touch divider on a phone viewport.');
