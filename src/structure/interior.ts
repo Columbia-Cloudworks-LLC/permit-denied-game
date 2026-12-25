@@ -467,7 +467,7 @@ function breakFixture(
   building.structureDirty = true;
   const cx = fixture.x + fixture.w * 0.5;
   const cy = fixture.y + fixture.d * 0.5;
-  const cash = fixtureCatalog(fixture.kind).cash;
+  const cash = Math.round(fixtureCatalog(fixture.kind).cash * (fixture.salvageMultiplier ?? 1));
   const base = fixture.floor * FLOOR_Z * (1 - Math.min(1, carDrop(building, fixture)) ** 2);
   particles.burst(debrisKind(fixture.material), cx, cy, base + 0.45, 0.55);
   events.push({ kind: "snap", x: cx, y: cy, z: 0.5, mag: 0.35, material: fixture.material, cash });

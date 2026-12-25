@@ -476,6 +476,9 @@ export class WorldRenderer {
       : {visibleRelief:0, groundTriangles:0, preparedRelief:0};
   }
 
+  /** The live painter order for Designer hit testing. No physics proxies or hidden layers. */
+  get paintedObjects() { return this.drawing.root; }
+
   submittedKeys(): string[] {
     return this.overviewMesh?.keys() ?? this.drawing.keys();
   }

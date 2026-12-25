@@ -4,18 +4,19 @@
   <meta charset="UTF-8">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Asset editor · PERMIT DENIED</title>
-  <meta name="description" content="Author, inspect and test-smash building, monument and vehicle packages for PERMIT DENIED. Export only — this page does not add drafts to the town.">
+  <title>Designer · PERMIT DENIED</title>
+  <meta name="description" content="Build assets and isometric towns for PERMIT DENIED. Test demolition contracts and export playable maps.">
   <meta name="theme-color" content="#161b18">
   <link rel="icon" type="image/x-icon" href="/brand/favicon.ico">
-  <meta property="og:title" content="Asset editor · PERMIT DENIED">
-  <meta property="og:description" content="Live isolated-lot editor for building, monument and vehicle packages. The County Said No.">
+  <meta property="og:title" content="Designer · PERMIT DENIED">
+  <meta property="og:description" content="Design a town, set a contract and drive the dozer. The County Said No.">
   <meta property="og:image" content="/brand/PermitDenied-Logo_521x521.png">
 </head>
 <body class="designer-app">
+  <div id="asset-workspace" style="display:contents">
   <header class="de-top">
     <a class="de-brand" href="/" title="Back to the game">PERMIT DENIED</a>
-    <span class="de-product">ASSET EDITOR</span>
+    <div class="me-tabs"><button type="button" class="on" aria-current="page">Asset Editor</button><button type="button" id="open-map">Map Editor</button></div>
     <div class="de-modes" role="tablist" aria-label="Mode">
       <button type="button" id="mode-edit" role="tab" aria-selected="true">EDIT</button>
       <button type="button" id="mode-smash" role="tab" aria-selected="false" title="Spawn this asset on an isolated lot with the dozer">TEST SMASH</button>
@@ -23,6 +24,7 @@
     <p id="draft-title" class="de-draft">No package open</p>
     <div class="de-actions">
       <label class="de-inline">new id <input id="clone-id" type="text" spellcheck="false" autocapitalize="off" size="18"></label>
+      <button type="button" id="save-to-map" title="Save the current package to the local map catalog">USE IN MAP</button>
       <button type="button" id="clone-draft" title="Copy the open package under the new id">CLONE</button>
       <button type="button" id="load-files" title="Open .building.json with its .layout.json files, or a .vehicle.json">LOAD FILES…</button>
       <input id="file-input" type="file" accept=".json,application/json" multiple hidden>
@@ -91,6 +93,7 @@
     </aside>
   </main>
   <footer id="site-footer" class="nameplate"></footer>
+  </div>
   <script type="module" src="/src/designer/main.ts"></script>
 </body>
 </html>

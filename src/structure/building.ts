@@ -1027,9 +1027,8 @@ function stepFloorTiles(building: Building, dt: number, result: StructureStepRes
 
 export function buildingBonus(building: Building): number {
   const signature = building.regionalSignature ? SIGNATURE_BONUS : 0;
-  if (building.kind === "industrial") return 360 + signature;
-  if (building.kind === "shop") return 220 + signature;
-  return 140 + signature;
+  const amount = building.kind === "industrial" ? 360 : building.kind === "shop" ? 220 : 140;
+  return Math.round((amount + signature) * (building.salvageMultiplier ?? 1));
 }
 
 export function footprintSolid(building: Building, gx: number, gy: number): boolean {

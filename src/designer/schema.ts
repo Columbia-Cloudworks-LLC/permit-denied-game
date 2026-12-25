@@ -1,3 +1,4 @@
+import { VEHICLE_FAMILIES, VEHICLE_BODIES, VEHICLE_STEERING } from '../world/assetPackage';
 import { FACADE_DETAIL_KINDS } from '../structure/facadeDetails';
 import { MATERIALS } from '../structure/materials';
 import { MONUMENT_FALLS, MONUMENT_FIGURES } from '../structure/monument';
@@ -45,9 +46,7 @@ const MATERIAL_IDS = Object.keys(MATERIALS);
 /** Fixture kinds are the catalog's interior assets, so a new fixture appears here without an edit. */
 const fixtureKinds = (): string[] => CONTENT_ASSETS.map(asset => asset.id.slice('interior-'.length)).sort();
 
-export const VEHICLE_FAMILIES = ['passenger', 'truck', 'tractor', 'machine', 'rail', 'boat'] as const;
-export const VEHICLE_BODIES = ['sedan', 'hatchback', 'pickup', 'humvee', 'van', 'box', 'bus', 'tractor', 'combine', 'forklift', 'skid', 'excavator', 'trailer', 'locomotive', 'boxcar', 'tanker', 'monorail', 'ferry'] as const;
-export const VEHICLE_STEERING = ['front', 'rear', 'tracks'] as const;
+export { VEHICLE_FAMILIES, VEHICLE_BODIES, VEHICLE_STEERING };
 
 const int = (min: number, max: number, extra: FieldBase = {}): Field => ({ type: 'number', int: true, min, max, step: 1, ...extra });
 const num = (min: number, max: number, step: number, extra: FieldBase = {}): Field => ({ type: 'number', min, max, step, ...extra });

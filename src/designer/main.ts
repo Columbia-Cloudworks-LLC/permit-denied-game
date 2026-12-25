@@ -485,3 +485,54 @@ bindTopBar();
 renderCatalog();
 const first = catalog.find(item => item.id === 'porch-house') ?? catalog[0];
 if (first) openItem(first);
+
+const workspace = element('asset-workspace');
+const assetTab = () => {
+  document.body.prepend(workspace);
+  history.replaceState(null, '', '/designer/');
+  document.title = 'Asset Editor · PERMIT DENIED';
+  viewport?.render();
+};
+async function mapTab() {
+  if (!navigator.onLine) {
+    status.textContent = 'Designer needs an internet connection.';
+    return;
+  }
+  if (viewport?.mode === 'smash') setMode('edit');
+  try {
+    const { showMap } = await import('./maps/designerMap');
+    workspace.remove();
+    const url = new URL(location.href);
+    url.searchParams.set('tab', 'map');
+    history.replaceState(null, '', url);
+    document.title = 'Map Editor · PERMIT DENIED';
+    await showMap(assetTab);
+  } catch (err) {
+    document.querySelector('.map-editor')?.remove();
+    assetTab();
+    showIssues([String(err)]);
+  }
+}
+element('open-map').onclick = () => void mapTab();
+element('save-to-map').onclick = async () => {
+  if (!draft) return;
+  const result = parseDraft(draft);
+  if (!result.ok) {
+    showIssues(result.issues);
+    return;
+  }
+  const current = draft;
+  if (catalog.some((item) => item.kind === current.kind && item.id === current.id)) {
+    showIssues(['Clone the asset with a new ID first. That keeps your version alongside the original.']);
+    element('clone-id').focus();
+    return;
+  }
+  try {
+    const { addPackage } = await import('./maps/storage');
+    await addPackage(structuredClone(current));
+    await mapTab();
+  } catch {
+    showIssues(['Could not save this package locally. Check browser storage.']);
+  }
+};
+if (new URLSearchParams(location.search).get('tab') === 'map') void mapTab();

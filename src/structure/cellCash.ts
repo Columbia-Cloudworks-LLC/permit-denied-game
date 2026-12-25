@@ -1,6 +1,11 @@
 import type { Cell, RooftopFixture, SalvageKind } from "./types";
 
 export function cashFor(cell: Cell, kind: "chip" | "breach" | "collapse"): number {
+  const amount = baseCash(cell, kind);
+  return cell.salvageMultiplier === undefined ? amount : Math.round(amount * cell.salvageMultiplier);
+}
+
+function baseCash(cell: Cell, kind: "chip" | "breach" | "collapse") {
   const base =
     cell.material === "concrete" ? 18 : cell.material === "brick" ? 14 : cell.material === "metal" ? 16 : 10;
   if (kind === "chip") return 3 + (cell.isSupport ? 2 : 0);

@@ -71,6 +71,7 @@ export default defineConfig({
     manifest: false,
     includeManifestIcons: false,
     workbox: {
+      importScripts: ['/designer-offline.js'],
       globPatterns: ['index.html', 'assets/**/*.{js,css}', 'pwa/*.png', 'messenger/*.webp', 'brand/favicon.ico', 'brand/Columbia-Cloudworks-Icon-Small.png', 'manifest.webmanifest', 'build.json', 'atlas/*.{json,webp,txt}', 'atlas/prints/*.webp'],
       // Old print paths are content-revisioned by the precache. The generated
       // collection keeps its query version and is fetched only on selection.
@@ -90,6 +91,8 @@ export default defineConfig({
         '**/terms/**',
         '**/social/**',
         '**/assets/designer-*',
+        '**/assets/designerMap-*',
+        '**/assets/storage-*',
         // The game imports privacy-*.js and its CSS at boot. Only the standalone
         // page above and its legal-* entry are outside the offline game shell.
         '**/assets/legal-*',

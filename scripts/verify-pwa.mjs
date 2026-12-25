@@ -67,6 +67,9 @@ async function verifyServiceWorker(root, html) {
   if (!['designer', 'privacy', 'terms'].every(page => sw.includes(page))) {
     throw new Error('Service worker must keep designer, privacy, and terms off the game navigation fallback');
   }
+  if (/assets\/(designerMap|storage|designer)-[\w-]+\.(js|css)/.test(sw)) {
+    throw new Error('Designer tools should not be in the offline game shell');
+  }
   // Excluding a shared chunk by page name can leave an installed game unable to boot.
   for (const [, asset] of html.matchAll(/(?:href|src)="\/?(assets\/[^"]+\.(?:js|css))"/g)) {
     if (!sw.includes(asset)) throw new Error('Missing offline game asset: ' + asset);
