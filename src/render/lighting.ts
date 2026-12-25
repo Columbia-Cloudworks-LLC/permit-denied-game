@@ -77,7 +77,8 @@ export function sunlightFor(climate: Pick<ClimateEnvelope, "sun">, weather: Pick
   const diffusion = skyDiffusion(weather) * (winter ? .94 : 1);
   const contrast = Math.round(sun.contrast * diffusion * 100) / 100;
   const shadowStrength = Math.round((sun.shadowAlpha / NEUTRAL_SHADOW_ALPHA) * Math.min(1, diffusion) * 100) / 100;
-  const skyTint = preset === 'night' ? 0x839bd0 : preset === 'golden-hour' ? 0xffd5ac : preset === 'early-morning' ? 0xffe7d7 : 0xffffff;
+  // Storm light already attenuates the scene. Keep reflective paint legible at night.
+  const skyTint = preset === 'night' ? 0xa9bfeb : preset === 'golden-hour' ? 0xffd5ac : preset === 'early-morning' ? 0xffe7d7 : 0xffffff;
   const tint = multiplyTint(multiplyTint(weather.light, sun.tint), skyTint);
   const angle = azimuth * Math.PI / 180;
   const elevation = (altitude - (winter ? 6 : 0)) * Math.PI / 180;

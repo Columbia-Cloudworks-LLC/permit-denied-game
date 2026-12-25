@@ -1,4 +1,4 @@
-import { privacyTestSetup } from './privacy-test-setup.mjs';
+import { finishArrival, privacyTestSetup } from './privacy-test-setup.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -29,9 +29,7 @@ const selectAsset = async (id, variant = 0) => {
 };
 try {
   await page.goto(base + '/?sandbox=1&seed=81&debug=1'); await page.waitForFunction(() => window.__pd?.version === 1);
-  await page.waitForFunction(() => window.__pd.inspect().elapsed > 0 || document.querySelector('.airlift.arrival button'));
-  await page.evaluate(() => document.querySelector('.airlift.arrival button')?.click());
-  await page.locator('.airlift.arrival').waitFor({state:'hidden'});
+  await finishArrival(page);
   await button('Debug').click();
   assert.equal(await tab('Assets').getAttribute('aria-selected'), 'true');
   assert.equal((await snapshot()).mode, 'play');
@@ -118,13 +116,12 @@ try {
   assert.equal((await snapshot()).request, undefined);
   assert.equal((await snapshot()).binder.tab, 'session');
   await page.waitForFunction(() => window.__pd.inspect().mode === 'play');
-  const arrival = page.locator('.airlift.arrival');
-  if (await arrival.isVisible()) await arrival.locator('button').click();
-  await arrival.waitFor({state:'hidden'});
+  await finishArrival(page);
   if (!await page.locator('#debug-panel').isVisible()) await button('Debug').click();
   await tab('Session').click();
   assert.equal(await page.locator('[data-panel=job]').getAttribute('hidden'), '');
   await page.locator('[data-session=sandbox]').click(); await settle();
+  await finishArrival(page);
   await page.locator('[data-act=job]').click(); await settle();
   assert.equal(await page.evaluate(() => window.__pd.inspect().job), true);
   results.push('Full sandbox entry and reset, normal restart semantics, and Brick challenge retained.');

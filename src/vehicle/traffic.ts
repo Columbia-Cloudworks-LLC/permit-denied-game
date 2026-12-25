@@ -618,17 +618,28 @@ function placeOnLane(town: Town, state: TrafficState, id: string, role: TrafficR
   return v;
 }
 
+// Forecast the next approach without consuming a traffic draw. A blocked
+// entrance or intervening traffic can change the order before dispatch.
+function entranceOrder(state: TrafficState, rng: Rng) {
+  return state.exits.map(e => ({ e, k: rng.next() })).sort((a, b) => a.k - b.k).map(o => o.e);
+}
+
+function entranceClear(town: Town, dozer: Dozer, e: Gateway) {
+  return Math.hypot(e.x - dozer.x, e.y - dozer.y) >= 16 && !town.vehicles.some(o => {
+    if (onDriveway(o)) return false;
+    const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy);
+    return d < 6 || (d < EXIT_CLEAR && dx * Math.cos(o.heading) + dy * Math.sin(o.heading) > 0.85 * d);
+  });
+}
+
+export function forecastEntrance(town: Town, state: TrafficState, dozer: Dozer) {
+  return entranceOrder(state, state.rng.copy()).find(e => entranceClear(town, dozer, e));
+}
+
 /** Enter at a random clear edge, away from the dozer. */
 function spawnAtEdge(town: Town, state: TrafficState, dozer: Dozer, role: TrafficRole): VehicleState | null {
-  const order = state.exits.map(e => ({ e, k: state.rng.next() })).sort((a, b) => a.k - b.k).map(o => o.e);
-  for (const e of order) {
-    if (Math.hypot(e.x - dozer.x, e.y - dozer.y) < 16) continue;
-    // Nobody at the entrance or on the last stretch of the way out, so a new arrival never meets a leaving car nose to nose.
-    if (town.vehicles.some(o => {
-      if (onDriveway(o)) return false;
-      const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy);
-      return d < 6 || (d < EXIT_CLEAR && dx * Math.cos(o.heading) + dy * Math.sin(o.heading) > 0.85 * d);
-    })) continue;
+  for (const e of entranceOrder(state, state.rng)) {
+    if (!entranceClear(town, dozer, e)) continue;
     const ordered = role === 'police' ? state.ordered[0] : undefined;
     const v = placeOnLane(town, state, ordered ?? (role === 'police' ? pickUnit(state) : pickCivilian(state)), role, e.inbound, 2);
     if (v) {

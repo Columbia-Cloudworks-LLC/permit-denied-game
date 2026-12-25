@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { privacyTestSetup } from './privacy-test-setup.mjs';
+import { finishArrival, privacyTestSetup } from './privacy-test-setup.mjs';
 import { assertDebugControlsReachable } from './debug-reachability.mjs';
 const base = process.env.DEBUG_TEST_URL || 'http://127.0.0.1:5178';
 const out = 'artifacts/menu-usability';
@@ -14,8 +14,8 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(base + '/?mode=challenge&level=county&debug=1&controls=1');
   await page.waitForFunction(() => window.__pd?.ready());
-  await page.waitForTimeout(250);
   if (await page.locator('[data-act=begin]').isVisible()) await page.locator('[data-act=begin]').click();
+  await finishArrival(page);
   await page.getByRole('button', { name: 'Pause', exact: true }).filter({ visible: true }).click();
   await page.locator('[data-nav=settings]').click();
   await page.locator('[data-menu-action=debug]').click();

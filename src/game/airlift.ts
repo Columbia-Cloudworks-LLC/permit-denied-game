@@ -151,7 +151,7 @@ export class Airlift {
       const reveal = this.hudProgress;
       if (this.panel) {
         // A touch HUD floats above the map and has no reserved deck height.
-        const deck = this.still ? 0 : (hud.querySelector<HTMLElement>('.instrument-deck')?.offsetHeight ?? 0);
+        const deck = this.still || r.noHud ? 0 : (hud.querySelector<HTMLElement>('.instrument-deck')?.offsetHeight ?? 0);
         viewHeight -= reveal * deck;
         hud.style.setProperty('--arrival', String(reveal));
       }

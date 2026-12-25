@@ -133,7 +133,19 @@ try {
   await deployFirstCounty(page);
   // The arrival animation intercepts touches even after the HUD becomes visible.
   const arrival = page.locator('.airlift.arrival');
-  await arrival.locator('button').tap();
+  // The drop is already animating when its first WebGL frame compiles.
+  // Hit-test the real button instead of waiting for two stable animation frames.
+  // Initial county generation has a separate cold-start allowance on software WebGL.
+  await arrival.waitFor({ state: 'attached', timeout: 90000 });
+  const skip = await arrival.locator('button').evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    if (!button.contains(document.elementFromPoint(x, y))) throw Error('Arrival skip is obstructed');
+    button.addEventListener('click', event => { window.__arrivalTapped = event.isTrusted; }, { once: true });
+    return { x, y };
+  });
+  await page.touchscreen.tap(skip.x, skip.y);
+  await page.waitForFunction(() => window.__arrivalTapped === true);
   await arrival.waitFor({ state: 'hidden' });
   await page.locator('.mobile-hud').waitFor({ state: 'visible' });
   for (const selector of ['.touch-stick', '.stick-guide', '.touch-blade', '#mobile-pause']) {

@@ -285,6 +285,8 @@ export class WorldRenderer {
   private nearBuildingCmds = new WeakMap<Building, NearBuildingDraw>();
   readonly debug = defaultDebugView();
   jobTarget?: Building;
+  noHud = false;
+  tasks?: import('../game/objectives').MapObjectives;
   landmarkTarget?: Building;
   noticeTarget?: import('../game/cityProjects').CityProjects['noticeTarget'];
   /** The county's authority Command HQ: pinned and pointed at in red while it stands. */
@@ -522,6 +524,10 @@ export class WorldRenderer {
     this.passDynamics(frame);
     if (town.loose && frame.view.debris) cityArt?.submitLoose(town.loose, field, frame.view.overview,
       (...args) => this.visibleBox(...args), cmd => this.cmds.push(cmd), this.zoom < 1.55);
+    if (frame.showPlayer && !this.airlift?.active && !this.encore && (this.tasks || town.authority)) {
+      this.response?.submitCounty(town, this.tasks, frame.dozer, cmd => this.cmds.push(cmd),
+        (x,y) => this.visibleBox(x-3,y-3,6,6,-2,16), this.noticeTarget);
+    }
     if (this.divine && frame.showPlayer && !this.airlift?.active && !this.encore) {
       this.response?.submitDivine(this.divine, frame.dozer, this.shadows,
         cmd => this.cmds.push(cmd), (x, y, r) => this.visibleBox(x-r, y-r, r*2, r*2, -2, 26),
@@ -857,7 +863,7 @@ export class WorldRenderer {
     const bw = b.w * b.cellSize;
     const bd = b.d * b.cellSize;
     // Rooftop plant stands above the parapet: keep it inside the building's cull box.
-    const z1 = churchArt.has(b.archetypeId) ? 40 : b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * (b.monument.definition.figure === 'wind-turbine' ? 1.7 : 1.1) : Math.max(tallDuct(b) || (raisedSanctuary(b) ? 4.5 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : storeys(b) ? (b.floors > 12 ? 9 : 4.4) : farms?.farm(b) ? 8 : b.placeRoof || estate?.style(b) ? b.placeRoofHeight ?? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0), .8 + rooftopClearance(b), mosqueHeadroom(b.archetypeId)));
+    const z1 = churchArt.has(b.archetypeId) ? 40 : b.floors * FLOOR_Z + (b.elevatedTank ? b.elevatedTank.definition.height + .5 : b.monument ? b.monument.definition.height * 1.1 : Math.max(b.archetypeId === "textile-mill" ? 5.1 : raisedSanctuary(b) ? 4.5 : civic(b) ? 4.1 : elevation(b) && b.roof === "gable" ? 3 : storeys(b) ? (b.floors > 12 ? 9 : 4.4) : farms?.farm(b) ? 8 : b.placeRoof || estate?.style(b) ? b.placeRoofHeight ?? 4.3 : b.facadeDetails.some(d=>d.kind==="rooftop-sign") ? FLOOR_Z : 0, .8 + rooftopClearance(b), mosqueHeadroom(b.archetypeId)));
     // A toppling statue lies its whole height beyond the plinth; a rolling one travels its reach.
     const fall = b.monument ? monumentSweep(b.monument.definition) : 1.4;
     frame.total += b.cells.length;
@@ -882,8 +888,9 @@ export class WorldRenderer {
     }
     if (b.monument && cityArt) {
       this.pushShown(frame, cityArt.monumentCommands(b, view, this.waveTime));
-      // Keep animated wings and rotors out of the static foundation cache.
-      if (b.monument.definition.figure === 'sunshade-wings' || b.monument.definition.figure === 'wind-turbine') commandStart = this.cmds.length;
+      // The pavilion is static while its sunshade pivots. Never cache a
+      // former wing angle with the wall commands behind the moving one.
+      if (b.monument.definition.figure === 'sunshade-wings') commandStart = this.cmds.length;
     }
     // The aggregate mound owns the finished visual; a ground slab must not paint over it.
     if (b.coreCollapse?.phase === 'settled') return;
@@ -1186,7 +1193,7 @@ export class WorldRenderer {
         w: (detail.side === "south" ? detail.width : 1) * b.cellSize,
         d: (detail.side === "east" ? detail.width : 1) * b.cellSize,
         z0,
-        z1: z0 + FLOOR_Z + (detail.kind === "rooftop-sign" ? FLOOR_Z : detail.kind === "roof-duct" ? tallDuct(b) : 0),
+        z1: z0 + FLOOR_Z + (detail.kind === "rooftop-sign" ? FLOOR_Z : detail.kind === "roof-duct" && b.archetypeId === "textile-mill" ? 5.1 : 0),
       };
       if (live && !this.cullBoxVisible(detailBox)) continue;
       const alpha = fadeBox(`detail:${detail.id}`, detailBox.x, detailBox.y, detailBox.w, detailBox.d, detailBox.z0, detailBox.z1);
@@ -1739,8 +1746,8 @@ export class WorldRenderer {
     // At the foot of a high-rise even a second street can be hidden by
     // the facade. Reuse the real track pose in a small locator above it.
     // Submit the vehicle only once, leaving its shadow on the road.
-    const locator = !dozer.fall && ((frame.occluded && !!frame.town.perimeter) || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
-    const emphasis = !locator && (frame.hideDressing || this.zoom < 0.7);
+    const locator = !this.noHud && !dozer.fall && ((frame.occluded && !!frame.town.perimeter) || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
+    const emphasis = !this.noHud && !locator && (frame.hideDressing || this.zoom < 0.7);
     const loose = dozer.deckId || dozer.fall || this.divine?.rise ? undefined : frame.town.loose;
     const bed = loose?.support(dozer);
     const paint = (g: Graphics) => {
@@ -1891,7 +1898,9 @@ export class WorldRenderer {
     const hidden = frame.occluded && !view.overview;
     this.dozerHidden = hidden;
     cityArt?.drawDebugOverlay(this.debugOverlay, town, dozer, view);
-    this.drawLandmarkMarkers(town, dozer);
+    this.hudOverlay.visible = this.cashPopups.root.visible = this.bowlingStrikes.root.visible = !this.noHud;
+    if (this.noHud) this.debugOverlay.clear();
+    else this.drawLandmarkMarkers(town, dozer);
     this.fades.end();
     this.stats = {
       total: frame.total,
@@ -2025,8 +2034,4 @@ function groundCovers(town: Town): GroundPatch[] {
     seed: town.seed,
     z: 0,
   }));
-}
-
-function tallDuct(b: Building) {
-  return b.archetypeId === "ccgt-hall" ? 5.9 : b.archetypeId === "textile-mill" ? 5.1 : 0;
 }

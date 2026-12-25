@@ -19,6 +19,9 @@ interface Frog extends Point {
   size: number;
   angle: number;
 }
+export const CARPET_RADIUS = 2.15;
+export const CARPET_FRINGE = 1.05;
+
 export const offset = (p: Point, angle: number, forward: number, side = 0): Point => ({
   x: p.x + forward * Math.cos(angle) - side * Math.sin(angle),
   y: p.y + forward * Math.sin(angle) + side * Math.cos(angle),
@@ -285,6 +288,13 @@ export class Retribution {
     this.sound = undefined;
     this.delayed = undefined;
     return save;
+  }
+
+  // A forecast follows the current driving line. Never lock a moving
+  // vehicle into a stale or obstructed location when the strike begins.
+  forecast(d: Dozer) {
+    const strike = this.run.preview;
+    if (strike) return new Encounter(strike, this.town, d, this.avoid);
   }
 
   get warning() {
@@ -590,8 +600,8 @@ export class Retribution {
         }
         break;
       case 'carpet':
-        if (!e.stage && gap < 2.15) {
-          const edge = Math.abs(sideOf(d, e.spot, e.angle)) > 1.05;
+        if (!e.stage && gap < CARPET_RADIUS) {
+          const edge = Math.abs(sideOf(d, e.spot, e.angle)) > CARPET_FRINGE;
           e.stage = edge ? 2 : 1;
           e.boost = edge ? 1.1 : 0.85;
           e.hint = edge ? 'Fringe boost' : 'Hold on!';

@@ -73,12 +73,35 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   const grill = headingOffset(d.x, d.y, h, -1.02, 0.04);
   box(g, grill.x, grill.y, h, 0.12, 0.86, zAt(grill, 0.42), 0.42, 0x3a3a36, 0x1a1a18, 0x555550, 1);
   // Segmented blue-steel guards retreat from the engine as plating breaks away.
-  if (look?.plates) {
-    const thick = look.reinforced ? .21 : .13;
+  const damage = look?.engineDamage ?? 0;
+  if (damage) {
+    // Split hood panels remain legible even without particle effects.
+    for (const side of [-1, 1]) {
+      const panel = headingOffset(d.x, d.y, h, -.61, side * .23);
+      box(g, panel.x, panel.y, h + side * damage * .055, .91, .38, zAt(panel, .96),
+        .04 + damage * .065 + (damage === 4 ? .07 * pulse : 0), dark, 0x281e16,
+        damage >= 3 ? 0x392f27 : 0x806849, 1);
+    }
+    const seam = headingOffset(d.x,d.y,h,-.64,0);
+    box(g,seam.x,seam.y,h,.82,.10 + .05 * damage,zAt(seam,1.06 + damage * .065),.09,
+      dark,dark,damage >= 3 ? 0xff6824 : damage >= 2 ? 0xffab39 : 0xffed92,1);
+  }
+  if (look?.plates !== undefined) {
+    for (const side of [-1,1]) {
+      const rail = headingOffset(d.x,d.y,h,-.49,side*.61);
+      box(g,rail.x,rail.y,h,1.15,.1,zAt(rail,.54),.12,steel,dark,steel,1);
+      for (let i=look.plates;i<4;i++) {
+        const lug=headingOffset(d.x,d.y,h,-.9+i*.275,side*.62);
+        box(g,lug.x,lug.y,h,.17,.21,zAt(lug,.64),.19,0x874521,dark,0xffdc89,1);
+      }
+    }
+    const thick = look.reinforced ? .27 : .21;
     for (const side of [-1, 1]) for (let i = 0; i < look.plates; i++) {
       const at = headingOffset(d.x, d.y, h, -.9 + i * .275, side * .57);
-      box(g, at.x, at.y, h, .24, thick, zAt(at,.42), .54, 0x486c84, 0x223e52, 0xa6cde0);
-      box(g, at.x, at.y, h, .13, thick, zAt(at,.96), .04, dark, dark, 0x73dffa);
+      const bent = look.dentedPlate && i === look.plates - 1;
+      const yaw = bent ? h + side * .48 : h;
+      box(g, at.x, at.y, yaw, .25, thick, zAt(at,.42), bent ? .46 : .62, 0x486c84, 0x223e52, 0xa6cde0);
+      box(g, at.x, at.y, yaw, .21, thick, zAt(at,bent ? .88 : 1.04), .115, 0x86cadd, dark, bent ? 0xff933c : 0xc5faff);
     }
   }
   const stack = headingOffset(d.x, d.y, h, -0.72, 0.28);
@@ -90,7 +113,11 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   if (look?.aux === 'seismic_ripper') {
     // A heavier shank; down, it bites into the ground.
     const down = !!look.auxActive;
-    box(g, ripper.x, ripper.y, h, 0.3, 0.26, down ? 0 : zAt(ripper, 0.22), down ? 0.62 : 0.5, 0x8a3a20, 0x4a1e10, 0xc0582c, 1);
+    box(g, ripper.x, ripper.y, h, 0.34, 0.32, zAt(ripper, down ? 0 : .76), down ? .86 : .91, 0xb05620, 0x4a1e10, down ? 0xf56422 : 0xffef93, 1);
+    for (const side of [-1,1]) {
+      const rod=headingOffset(d.x,d.y,h,-1.22,side*.19);
+      box(g,rod.x,rod.y,h,.1,.11,zAt(rod,down?.18:.67),down?.87:.34,steel,dark,0xffffff,1);
+    }
   } else box(g, ripper.x, ripper.y, h, 0.22, 0.18, zAt(ripper, 0.18), 0.42, PAL.blade, 0x4a4c50, 0x8a9094, 1);
   drawRearAttachment(g, d, h, zAt, box);
 
@@ -119,10 +146,12 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
     box(g, lip.x, lip.y, h, 0.08, DOZER.bladeHalf * bladeWidth * 1.72, zAt(lip, bladeZ + 0.5), 0.1, mixHex(0xcbd6de, sun.highlight, flash), 0x525960, steel, 1);
     if (look?.blade) {
       // Shaped-charge pucks along the blade top: cold while charging, hot orange when ready.
-      const color = look.blade === 'armed' ? (look.flicker ? 0xfff2a0 : 0xff9a30) : look.blade === 'ready' ? 0xff7a1e : 0x5a4636;
+      const hot = look.blade === 'armed' ? (look.flicker ? 0xfff2a0 : 0xff9a30) : look.blade === 'ready' ? 0xff7a1e : 0x5a4636;
       for (let i = -2; i <= 2; i++) {
         const puck = headingOffset(d.x, d.y, h, reach + 0.02, i * DOZER.bladeHalf * bladeWidth * 0.36);
-        box(g, puck.x, puck.y, h, 0.14, 0.16, zAt(puck, bladeZ + 0.6), 0.09, color, 0x2a1a10, color, 1);
+        const lit = i + 2 < (look.bladePucks ?? 5);
+        const color = lit ? look.blade === 'charging' ? 0xffcc54 : hot : 0x403632;
+        box(g, puck.x, puck.y, h, .22, .25, zAt(puck, bladeZ + 0.6), lit ? look.blade === 'armed' ? .38 : look.blade === 'ready' ? .26 : .13 : .06, color, 0x2a1a10, color, 1);
       }
     }
   };
@@ -197,22 +226,38 @@ export function lookKey(d: Dozer): string {
   const l = d.look;
   if (!l) return '';
   const c = l.cable;
-  return [l.plates, l.reinforced, l.outfit?.hat, l.outfit?.eyes, l.outfit?.nose, l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
+  return [l.engineDamage, l.bladePucks, l.reload, l.plates, l.dentedPlate, l.reinforced, l.outfit?.hat, l.outfit?.eyes, l.outfit?.nose, l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
     c ? `${c.x.toFixed(1)},${c.y.toFixed(1)}` : ''].join('/');
 }
 
 /** Rear slot hardware: JATO tubes (and flame), or the harpoon winch. */
 function drawRearAttachment(g: Graphics, d: Dozer, h: number, zAt: (p: { x: number; y: number }, z: number) => number, box: typeof drawOrientedIsoBox): void {
   const look = d.look;
+  const steel = 0xa2b4bf, dark = 0x34383c;
   if (look?.aux === 'jato_thrusters') {
     for (const side of [-1, 1]) {
       const tube = headingOffset(d.x, d.y, h, -1.08, side * 0.46);
       box(g, tube.x, tube.y, h, 0.62, 0.2, zAt(tube, 0.78), 0.2, 0x6a6e72, 0x3a3c40, 0x9aa0a4, 1);
+      const nozzle=headingOffset(d.x,d.y,h,-1.4,side*.46);
+      const gap = look.reload === undefined ? .23 : look.reload * .026;
+      box(g,nozzle.x,nozzle.y,h,.16,.32,zAt(nozzle,.76),.26,0xff6727,dark,look.reload === undefined ? 0xffed99 : 0xee6331,1);
+      for (const lip of [-1,1]) {
+        const fin=headingOffset(d.x,d.y,h,-1.46,side*.46+lip*(.06+gap));
+        box(g,fin.x,fin.y,h,.31,.14,zAt(fin,.76),look.reload === undefined ? .52 : .27,steel,dark,look.reload === undefined ? 0xfff3a5 : steel,1);
+      }
       if (!look.auxActive) continue;
       const flame = headingOffset(d.x, d.y, h, -1.62, side * 0.46);
       box(g, flame.x, flame.y, h, 0.6, 0.16, zAt(flame, 0.8), 0.16, 0xffe080, 0xff8a20, 0xfff4c0, 0.9);
     }
   } else if (look?.aux === 'wrecking_harpoon') {
+    if (!look.cable) {
+      const bolt=headingOffset(d.x,d.y,h,-.95-(look.reload ?? 7)*.09,-.34);
+      box(g,bolt.x,bolt.y,h,.72,.12,zAt(bolt,1.17),.13,steel,dark,steel,1);
+      if (look.reload === undefined) for (const side of [-1,1]) {
+        const barb=headingOffset(d.x,d.y,h,-1.84,-.34+side*.17);
+        box(g,barb.x,barb.y,h+side*.75,.58,.19,zAt(barb,1.2),.23,0xffab38,dark,0xfff297,1);
+      }
+    }
     const drum = headingOffset(d.x, d.y, h, -1.02, -0.34);
     box(g, drum.x, drum.y, h, 0.3, 0.42, zAt(drum, 0.9), 0.3, 0x3a3a36, 0x1a1a18, 0x5a5a54, 1);
   }

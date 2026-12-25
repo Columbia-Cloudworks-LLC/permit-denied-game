@@ -3,7 +3,7 @@ import { FLOOR_Z } from '../game/constants';
 import { contactPlane, heightAt } from '../world/elevation';
 import { depthKey, worldToScreen } from '../world/iso';
 import type { Dozer } from '../vehicle/dozer';
-import { offset, type Encounter, type Retribution } from '../sim/retribution';
+import { CARPET_FRINGE, CARPET_RADIUS, offset, type Encounter, type Retribution } from '../sim/retribution';
 import { cast, sweep, type Point } from './shadowGeometry';
 import type { ShadowLayer } from './shadowLayer';
 import { Model, brass, gleam, iron, smooth, tau, unit, type V } from './divineModel';
@@ -117,7 +117,7 @@ class Scene {
   }
 
   // Pools and wet patches follow the sampled surface even on a bank.
-  pool(p: Point, r: number, color: number, opacity: number, ripple = 0) {
+  pool(p: Point, r: number, color: number, opacity: number, ripple = 0, warning = false) {
     if (!this.visible(p.x, p.y, r) || opacity <= 0.005) return;
     this.send(depthKey(p.x, p.y) - r * 1415, (g) => {
       for (let j = 0; j < 3; j++) {
@@ -130,6 +130,10 @@ class Scene {
           v.push(s.x, s.y);
         }
         g.poly(v).fill({ color, alpha: opacity * (0.24 + j * 0.26) });
+        if (warning && !j) {
+          g.poly(v).stroke({ color: 0x24170f, width: 5 });
+          g.poly(v).stroke({ color: 0xfff3ba, width: 2.5 });
+        }
       }
     });
   }
@@ -362,9 +366,35 @@ function wine(s: Scene, e: Encounter) {
   );
 }
 
+// The two circular segments outside the weave give a boost. Clip each
+// fringe to the contact radius and follow the street grade along its arc.
+function carpetShadow(s: Scene, e: Encounter) {
+  const p = e.spot;
+  if (!s.visible(p.x, p.y, CARPET_RADIUS)) return;
+  const fringe = Math.acos(CARPET_FRINGE / CARPET_RADIUS);
+  const curve = (angle: number, halfWidth: number) => {
+    const vertices: number[] = [];
+    for (let i = -8; i <= 8; i++) {
+      const q = offset(p, e.angle + angle + halfWidth * i / 8, CARPET_RADIUS);
+      const v = worldToScreen(q.x, q.y, s.ground(q) + 0.04);
+      vertices.push(v.x, v.y);
+    }
+    return vertices;
+  };
+  s.send(depthKey(p.x, p.y) - CARPET_RADIUS * 1415, (g) => {
+    const half = Math.PI / 2 - fringe;
+    const center = [...curve(0, half), ...curve(Math.PI, half)];
+    for (const side of [-1, 1]) {
+      g.poly(curve(side * Math.PI / 2, fringe)).fill({ color: 0x00ab98, alpha: 0.72 }).stroke({ color: light, width: 2 });
+    }
+    g.poly(center).fill({ color: 0xb72d13, alpha: 0.51 }).stroke({ color: 0xffb631, width: 2 });
+  });
+}
+
 function flyingCarpet(s: Scene, e: Encounter) {
   const riding = e.stage === 1 && e.boost > 0;
   if (!e.stage) {
+    carpetShadow(s, e);
     s.model(e.spot, e.angle, 0.09, (m) => silk(m, s.time, e.age / 0.66, 0.14, false, s.overview), {
       sorted: false,
       foot: 1.56,
@@ -459,6 +489,42 @@ function intervention(s: Scene, e: Encounter) {
     },
   );
   if (ascent > 0) s.model(p, heading, air + 3.06, (m) => halo(m, 0, 0.73, t), { shadow: 0, depth: 15, roll: bank });
+}
+
+function forecast(s: Scene) {
+  const e = s.state.forecast(s.d);
+  if (!e) return;
+  const t = s.time, a = e.angle;
+  const attached = e.kind === 'salt' || e.kind === 'alarms';
+  const p = attached ? s.d : e.spot;
+  const radius = 1.2 + Math.min(2, s.state.run.warningSeconds);
+  const safe = ['rest','wishes','tithe','guilt','interest','crescent'].includes(e.kind);
+  if (e.kind === 'carpet') carpetShadow(s, e);
+  else for (const at of e.spots.length ? e.spots : [p]) {
+    s.pool(at, e.spots.length ? radius*.52 : radius, safe ? turquoise : brass, .76, .06, true);
+  }
+  if (e.kind === 'rapture' || e.kind === 'intervention') s.beam(p,radius*.65,.46);
+  // Anchor the omen to the cab so a tall facade cannot swallow the entire warning.
+  s.model(s.d,a,3.45 + .18*Math.sin(t*4),m=>{
+    switch(e.kind) {
+      case 'intervention':
+      case 'frog': bullfrog(m,t,0,0,true); break;
+      case 'angel': guardian(m,t,0); break;
+      case 'rapture':
+      case 'cheek': halo(m,0,1.4,t); break;
+      case 'wine': hydrant(m); break;
+      case 'tithe': offering(m,t,0); break;
+      case 'salt': salt(m,1,t); break;
+      case 'desert': mirage(m,0); break;
+      case 'rest': restLight(m,t); break;
+      case 'guilt': phone(m,t,0); break;
+      case 'carpet': silk(m,t,1,.5,true,true); break;
+      case 'wishes': wish(m,1,t); break;
+      case 'interest': cargo(m,t,0); break;
+      case 'alarms': compass(m,0,0); break;
+      case 'crescent': crescent(m,t); break;
+    }
+  },{attached:true,scale:.83,shadow:0});
 }
 
 function littleMiracles(s: Scene) {
@@ -570,6 +636,9 @@ function act(s: Scene, e: Encounter) {
     case 'salt':
       for (const side of [-1, 1]) {
         const track = offset(d, d.heading, 0, side * 0.81);
+        if (e.buildup > 0 && (d.throttle ?? 0) > .25) {
+          s.splash(offset(track,d.heading,-.82), z % .6, 0xfff9ec, .84);
+        }
         const near = side * (Math.cos(d.heading) - Math.sin(d.heading)) > 0;
         s.model(track, d.heading, 0.34, (m) => salt(m, e.buildup / 1.5, t), { attached: near, shadow: 0.6 });
       }
@@ -582,7 +651,8 @@ function act(s: Scene, e: Encounter) {
       break;
     case 'rest':
       e.spots.forEach((q, i) => {
-        s.pool(q, 1.26, turquoise, 0.43 + bob);
+        const coasting = Math.abs(d.throttle ?? 0) <= .15;
+        s.pool(q, coasting ? 2.2 : 1.26, coasting ? turquoise : brass, coasting ? .8 : .31 + bob);
         s.model(q, a, 0, (m) => restLight(m, t + i), { foot: 0.68 });
       });
       break;
@@ -644,6 +714,7 @@ export function submitDivine(
 ) {
   if (!state.active && !state.warning && !state.shake) return;
   const scene = new Scene(state, d, shadows, submit, visible, overview, effects);
-  if (state.warning || state.shake) littleMiracles(scene);
+  if (state.warning) forecast(scene);
+  else if (state.shake) littleMiracles(scene);
   if (state.active) act(scene, state.active);
 }

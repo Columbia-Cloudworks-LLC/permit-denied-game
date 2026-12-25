@@ -224,6 +224,12 @@ class Game {
   private lightCounterOnArrival = false;
   private impactsPrepared = false;
   private hudRoot!: HTMLElement;
+  private noHud = false;
+  private toggleHud = (event: KeyboardEvent) => {
+    if (event.code !== 'F8' || event.repeat) return;
+    event.preventDefault();
+    this.noHud = !this.noHud;
+  };
   private yardPanel?: YardPanel;
   private yardPanelInit?: Promise<void>;
   private followRoadCamera = true;
@@ -342,6 +348,10 @@ class Game {
     this.app.canvas.setAttribute('aria-label', 'Demolition site. W and S drive, A and D steer, Space powers the blade, Escape opens the menu.');
     this.app.stage.addChild(this.renderer.root, this.renderer.hudOverlay);
     this.hudRoot = hudRoot;
+    this.noHud = new URLSearchParams(location.search).get('noHud') === '1';
+    // Hide the empty dashboard while the county and its assets are loading.
+    this.setHudHidden(this.noHud);
+    window.addEventListener('keydown', this.toggleHud);
     this.hud = new Hud(hudRoot);
     // A test-map link's climate preset carries into the binder, so the next asset keeps it.
     if (this.rules.testMap && this.rules.climateId) Object.assign(this.hud.binder, { climateId: this.rules.climateId, season: this.rules.season });
@@ -994,8 +1004,15 @@ class Game {
   private syncLook(): void {
     const aux = this.rig?.aux;
     const tether = aux?.tether;
+    const readout = this.rig && this.kit?.rigReadout(this.rig);
+    const health = this.survival ? this.survival.engine / this.survival.maxEngine : 1;
     this.dozer.look = {
+      engineDamage: health <= .10 ? 4 : health <= .25 ? 3 : health <= .5 ? 2 : health <= .75 ? 1 : health < 1 ? .5 : 0,
+      bladePucks: readout?.blade && (this.rig?.blade?.state === 'armed'
+        ? Math.ceil(5 * readout.blade.fill) : Math.floor(5 * readout.blade.fill)),
+      reload: aux && aux.cooldown > 0 && !tether ? Math.floor(5 * (readout?.aux?.fill ?? 0)) : undefined,
       plates: this.survival && Math.ceil(4 * this.survival.armor / this.survival.maxArmor),
+      dentedPlate: this.survival && (4 * this.survival.armor) % this.survival.maxArmor !== 0,
       reinforced: (this.loadout.survival?.armor ?? 0) >= 5,
       livery: this.loadout.livery,
       outfit: this.loadout.outfit,
@@ -1287,6 +1304,8 @@ class Game {
     if (flight?.playing(this.mode, this.elapsed)) {
       this.reports?.pause();
       this.touch?.setBlocked(true);
+      // Airlift draws the world directly, bypassing the regular draw pass.
+      this.syncHudVisibility();
       if (flight.arriving) this.paintHud();
       else this.hud.menu.show(null);
       const skip = this.input.consume('Escape') || this.input.consume('Enter') || this.input.consume(' ');
@@ -2262,7 +2281,23 @@ class Game {
     this.renderer.camY = (box.minY + box.maxY) / 2 * zoom;
   }
 
+  private setHudHidden(hidden: boolean): void {
+    if (this.hudRoot.classList.contains('no-hud') === hidden) return;
+    this.hudRoot.classList.toggle('no-hud', hidden);
+    this.hudRoot.inert = hidden;
+    this.app.canvas.parentElement?.classList.toggle('full-map', hidden);
+    this.app.resize();
+  }
+
+  private syncHudVisibility(): void {
+    const hidden = this.noHud && this.mode === 'play' && !this.hud.root.querySelector('.map-open');
+    this.setHudHidden(hidden);
+    this.renderer.noHud = hidden;
+  }
+
   private draw(dt: number): void {
+    this.syncHudVisibility();
+    this.renderer.tasks = this.mode === 'play' && !this.rampage ? this.objectives : undefined;
     // The opaque atlas owns the frame. Keep HUD state fresh for departure.
     if (this.hud.root.getElementsByClassName("map-open").length) {
       this.divineHud?.hide();
@@ -2547,6 +2582,8 @@ private authorityHud(): HudState["authority"] {
     this.viewport?.disconnect();
     this.touch?.destroy();
     this.renderer.airlift?.discard();
+    window.removeEventListener('keydown', this.toggleHud);
+    this.setHudHidden(false);
     window.removeEventListener('pagehide', this.cashOutOnExit);
     this.detachInput?.();
     this.app.destroy();
