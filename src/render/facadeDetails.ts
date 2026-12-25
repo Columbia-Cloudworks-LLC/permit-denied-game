@@ -1,3 +1,4 @@
+import { cityArt } from './cityArt';
 import { utilities } from "./utilities/registry";
 import { estate } from "./estate/registry";
 import { civic } from "./civicStyle";
@@ -5,8 +6,8 @@ import { canopy, shopColor, shopCrest, shopWindow } from "./mainStreet";
 import { freightDoor } from "./industrial";
 import type { Graphics } from 'pixi.js';
 import { FLOOR_Z } from '../game/constants';
-import { facadeDetailPose, onRoof, roofDetailPoint, type FacadeDetailDef } from '../structure/facadeDetails';
-import type { Building } from '../structure/types';
+import { facadeDetailPose, facadeDetailSupports, onRoof, roofDetailPoint, type FacadeDetailDef } from '../structure/facadeDetails';
+import { impactWear, type Building } from '../structure/types';
 import { depthKey } from '../world/iso';
 import { drawWorldPoly } from './drawIso';
 import { shade } from './palette';
@@ -39,7 +40,21 @@ export function facadeDetailCommand(b: Building, d: FacadeDetailDef, alpha = 1) 
   const point = detailPoint(b, d, pose);
   return {
     depth: detailDepth(b, d, pose),
-    run: (g: Graphics) => PAINTERS[d.kind]({ pen: new DetailPen(g, point, alpha, pose.width), b, d, pose }),
+    run: (g: Graphics) => {
+      const pen = new DetailPen(g, point, alpha, pose.width);
+      PAINTERS[d.kind]({ pen, b, d, pose });
+      // A shutter covers ordinary blade marks on the wall behind it.
+      if (d.kind === 'roll-up-door' && !d.floor && b.visualRevision > 1) {
+        facadeDetailSupports(b, d).forEach((c, i) => {
+          const wear = impactWear(c.hp, c.maxHp);
+          if (!wear) return;
+          const x = (i + .26) * b.cellSize, w = b.cellSize * .46;
+          pen.poly([[x,.59],[x+w,.63],[x+w*.75,.42],[x+.08,.41]],0x393531,.18);
+          pen.rect(x,.38,w*.74,.06,0xcab490,.19);
+          if (c.state === 'cracked') pen.rect(x+.09,.69,w,.11,0x473b33,.19);
+        });
+      }
+    },
   };
 }
 
@@ -154,7 +169,7 @@ function drawRoofDuct({ pen, b }: DetailPaint): void {
 
 function drawDisplayGlazing({ pen, b, d, pose }: DetailPaint): void {
   const { w } = pen;
-  pen.rect(.03,.12,w-.06,FLOOR_Z*.63,0x333f40);
+  // A backing across the whole bank would fill the holes in its shattered panes.
   const color = shopColor(b.archetypeId,d);
   for(let i=0;i<d.width;i++) {
     const pane = pose.panes?.[i];
@@ -169,10 +184,15 @@ function drawDisplayGlazing({ pen, b, d, pose }: DetailPaint): void {
 /** One storefront pane: glass with a glint while it holds, a crack once hit, then its mullion. */
 function drawGlazingPane(pen: DetailPen, cellSize: number, i: number, pane: NonNullable<Pose['panes']>[number] | undefined): void {
   const left=i*cellSize+.08, width=cellSize-.16;
-  pen.rect(left,.22,width,FLOOR_Z*.54,pane?.hp?0x759da1:0x293435,.06);
-  if(pane?.hp) {
+  if (pane?.hp) {
+    pen.rect(i*cellSize,.12,cellSize,FLOOR_Z*.63,0x333f40);
+    pen.rect(left,.22,width,FLOOR_Z*.54,0x759da1,.06);
     pen.poly([[left+.03,.25],[left+width*.25,.25],[left+width*.75,FLOOR_Z*.61],[left+width*.55,FLOOR_Z*.61]],0x9bb7b8,.065);
     if(pane.hp<pane.maxHp) pen.poly([[left+width*.4,.45],[left+width*.45,.47],[left+width*.62,1.2],[left+width*.58,1.2]],0x36464a,.07);
+  } else {
+    // The sill and a few glass teeth are all that is left in the opening.
+    pen.rect(left,.18,width,.045,0x293435,.06);
+    pen.poly([[left,.21],[left,.48],[left+.09,.27],[left+.21,.36],[left+.28,.21]],0x9bb7b8,.065);
   }
   pen.rect(i*cellSize,.12,.045,FLOOR_Z*.63,0xb3bab2,.075);
 }
@@ -236,9 +256,19 @@ function drawRollUpDoor({ pen, pose, d, b }: DetailPaint): void {
   pen.rect(w*.44,.19,w*.12,.045,0x333b36);
 }
 
-function drawEntrySteps({ pen }: DetailPaint): void {
+function drawEntrySteps({ pen, b, d }: DetailPaint): void {
   // Visual shallow steps intentionally add no collision; existing entrance access stays clear.
   for (let i=0;i<3;i++) pen.box(.1,.04+i*.28,.01,pen.w-.2,.28,.27-i*.08,0x9b998c);
+  // After a portico detaches, the exposed steps still carry the damage.
+  if (d.floor || b.visualRevision <= 1) return;
+  facadeDetailSupports(b, d).forEach((c, i) => {
+    const wear = impactWear(c.hp, c.maxHp);
+    if (!wear) return;
+    const x = (i + .24) * b.cellSize, w = b.cellSize * (wear === 2 ? .54 : .35);
+    const q = pen.point;
+    pen.world([q(x,.12,.88),q(x+.1,.12,.64),q(x+w,.12,.73),q(x+w*.63,.12,.88)],0x54463b);
+    pen.rect(x,.02,w*.63,.1,0x403935,.88);
+  });
 }
 
 /** Porch and fire escape share a railed deck; a porch opens a center gate, a fire escape adds a ladder. */
@@ -262,7 +292,8 @@ function drawRailedDeck({ pen, d, b }: DetailPaint): void {
       const p=pen.point;
       pen.box(0,0,1.95,w,depth+.14,.1,0xebdbbf);
       pen.world([p(0,2.34,0),p(w,2.34,0),p(w,2.05,depth+.14),p(0,2.05,depth+.14)],0x44585a);
-    }
+      cityArt?.mountDamage(pen, b, d, depth+.14, 2.05, true);
+    } else cityArt?.mountDamage(pen, b, d, depth+.035, base+.015);
   }
   else if (b.archetypeId === "fire-station") {
     // This landing opens onto a setback roof. Climb to the upper parapet.
@@ -310,7 +341,7 @@ function drawClockFace({ pen, pose, b }: DetailPaint): void {
 
 const SIGN_TOP = FLOOR_Z * .93;
 
-function drawMarquee({ pen, d }: DetailPaint): void {
+function drawMarquee({ pen, b, d }: DetailPaint): void {
   const { w, point } = pen;
   const top = SIGN_TOP, bottom = top - .58, out = .85;
   pen.world([point(0,bottom,.02),point(w,bottom,.02),point(w,bottom,out),point(0,bottom,out)], 0x847c64);
@@ -319,6 +350,7 @@ function drawMarquee({ pen, d }: DetailPaint): void {
   pen.rect(.08,bottom+.09,w-.16,top-bottom-.18,d.faceColor ?? 0xe9d7a7,out+.01);
   pen.label(d.text ?? 'STAR',bottom+.15,.28,d.textColor ?? 0x3d3933,out+.02);
   for(let u=.12;u<w;u+=.2) pen.rect(u,bottom+.025,.045,.045,0xffedac,out+.025);
+  cityArt?.mountDamage(pen, b, d, out, bottom);
 }
 
 function drawSignboard({ pen, b, d, pose }: DetailPaint): void {

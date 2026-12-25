@@ -8,7 +8,7 @@ import {
   stepStructures,
 } from "../../structure/building";
 import { floorIndex } from "../../structure/floorIndex";
-import { applyFixtureDamage } from "../../structure/interior";
+import { applyFixtureDamage, interiorFloorCoverage } from "../../structure/interior";
 import { createTown } from "../../world/town";
 import { getBuildingSurfaces, flatRoofDecks } from "../buildingSurfaces";
 import { interiorCmds } from "../interiorDraw";
@@ -95,9 +95,29 @@ it("removes glass and the awning before the frame and retires the bay on a breac
   const chipped = paint();
   expect(chipped).toBeLessThan(intact);
   expect(chipped).toBeGreaterThan(0);
+  c.hp = .4 * c.maxHp;
+  c.state = "cracked";
+  expect(paint()).toBeGreaterThan(chipped);
   c.state = "breached";
   expect(paint()).toBe(0);
   g.destroy();
+});
+
+it.each(blocks)("shows the shop floor through broken %s glass before the post fails", id => {
+  const b = make(id, "SHOP", 2, 4);
+  const c = b.cells.find(c => !c.floor && c.exterior.south && !c.cladding)!;
+  const floors = () => interiorCmds(b, 1).filter(x => x.kind === "floor").map(x => x.floor);
+  const before = floors();
+  const solid = () => interiorFloorCoverage(b).hasFloor(c.gx, c.gy, 0);
+  const gameplay = solid();
+  applyCellDamage(b, c, c.maxHp * .25, 0, -1, new ParticlePool(), []);
+  expect(c.state).toBe("intact");
+  expect(art.openShop(b)).toBe(true);
+  const after = floors();
+  expect(after).toContain(0);
+  expect(after.filter(Boolean)).toEqual(before.filter(Boolean));
+  // Looking through the opening must never expose new collision surfaces.
+  expect(solid()).toBe(gameplay);
 });
 
 it.each(["laundry-lofts", "market-apartments", "bakery-walkup"])(

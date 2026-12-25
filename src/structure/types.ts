@@ -660,6 +660,11 @@ export interface WorldEvent {
 export function materialHp(material: Material): number { return MATERIALS[material].hp; }
 export function beamSpan(material: Material): number { return MATERIALS[material].beamSpan; }
 
+/** Persistent blade marks. The simulation only invalidates the paint when a band changes. */
+export function impactWear(hp: number, maxHp: number) {
+  return hp > maxHp * .9 ? 0 : hp > maxHp * .24 ? 1 : 2;
+}
+
 export function cellPresent(cell: Cell): boolean {
   return cell.state === "intact" || cell.state === "cracked";
 }

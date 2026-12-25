@@ -1,3 +1,4 @@
+import { entranceDamage } from './entryWear';
 import { synagogueBay, synagogueEntry } from "./synagogue";
 import { responseBay, postBadge } from "./responseFacade";
 import type { Graphics } from "pixi.js";
@@ -326,6 +327,8 @@ export function civicEntry(b: Building, maxFloor: number) {
           brass,
         );
       }
+      entranceDamage(p,b,style.start,b.d - 1 - (style.recess ?? 0),
+        projection + (canopy ? .17 : .76), canopy ? .065 : .083, {left,width:door,base:z});
       p.box(-0.12, 0, h - 0.42, w + 0.24, projection + 0.16, 0.35, color);
       const columns = tall || (style.bay && style.peak && style.width >= 5)
         ? [0.21, 1.21, w - 1.21, w - 0.21]

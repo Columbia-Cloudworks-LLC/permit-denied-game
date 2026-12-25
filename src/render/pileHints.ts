@@ -33,7 +33,7 @@ export class PileHintLayer {
     this.pile = undefined;
   }
 
-  update(town: Town, enabled: boolean, visible: (x: number, y: number, w: number, d: number) => boolean): void {
+  update(town: Town, enabled: boolean, visible: (x: number, y: number, w: number, d: number) => boolean, immediate = false): void {
     this.rebuilt = 0;
     this.root.visible = enabled;
     if (!enabled) return;
@@ -42,7 +42,7 @@ export class PileHintLayer {
     if (pile !== this.pile) this.adopt(pile, count);
     const span = PILE_TILE * pile.cell;
     const areas = this.syncAreas(town, span);
-    let budget = REDRAW_BUDGET;
+    let budget = immediate ? count : REDRAW_BUDGET;
     let resume = -1;
     const start = this.cursor < count ? this.cursor : 0;
     for (let n = 0; n < count; n++) {

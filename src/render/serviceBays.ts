@@ -82,12 +82,12 @@ export function serviceRoof(g: Graphics, b: Building, deck: FlatDeck, alpha: num
   }
 }
 
-export function canopyPost(g: Graphics,x: number,y: number) {
+export function canopyPost(g: Graphics,x: number,y: number,cut = 0) {
   const box=painter(g,x,y,0,1);
-  box(0,0,.32,.32,0,FLOOR_Z,cream);
-  box(-.05,-.05,.42,.42,0,.52,steel);
-  box(-.05,-.05,.42,.42,.52,.12,gold);
-  box(-.13,-.13,.58,.58,1.87,.23,0x138783);
+  box(0,0,.32,.32,cut,FLOOR_Z-cut,cream);
+  if (cut < .52) box(-.05,-.05,.42,.42,cut,.52-cut,steel);
+  if (cut < .64) box(-.05,-.05,.42,.42,Math.max(.52,cut),.64-Math.max(.52,cut),gold);
+  if (cut < 2.1) box(-.13,-.13,.58,.58,Math.max(1.87,cut),2.1-Math.max(1.87,cut),0x138783);
 }
 
 /** Fascia segments live on individual canopy panels, never across a missing bay. */

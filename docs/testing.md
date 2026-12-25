@@ -1,5 +1,9 @@
 # Test tiers and CI
 
+## Partial demolition
+
+Use the [destruction inspector](destruction-audit.md) to review individual pieces, arbitrary wall cuts, repeated dozer passes and collapse frames. The guide includes offline setup, catalog checks and contact sheets.
+
 ## Map regression checks
 
 Run `node scripts/stock-trials.mjs --ids=gn-4887398` for a stock Chicago run. Add `--weather=worst` for severe weather, or omit the IDs to cover the atlas. Each JSON line reports objective times, the outcome and vehicle condition. Check outcomes explicitly. The driver uses simulation coordinates, so a win establishes feasibility only.

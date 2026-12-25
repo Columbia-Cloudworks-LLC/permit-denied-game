@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { Graphics } from 'pixi.js';
+import { drawCorePiles } from './corePileDraw';
 import { PILE_TILE } from '../sim/pile';
 import { createTown } from '../world/town';
 import { PileHintLayer } from './pileHints';
@@ -42,6 +44,22 @@ it('redraws only on-screen pile tiles that changed and hides offscreen tiles', (
   layer.root.destroy({ children: true });
 });
 
+it('renders a shallow deposit as chips and leaves a cleared pile cell empty', () => {
+  const town = createTown();
+  const { pile } = town;
+  const g = new Graphics();
+  const area = [{ x: pile.ox, y: pile.oy, w: 2 * pile.cell, d: 2 * pile.cell }];
+  const clip = { ix0: 0, iy0: 0, ix1: 2, iy1: 2 };
+  for (const i of [0, 1, pile.cols, pile.cols + 1]) pile.height[i] = .06;
+  expect(drawCorePiles(g, town, area, clip)).toBe(1);
+  expect(g.context.instructions.filter(i => i.action === 'fill')).toHaveLength(3);
+  g.clear();
+  for (const i of [0, 1, pile.cols, pile.cols + 1]) pile.height[i] = 0;
+  expect(drawCorePiles(g, town, area, clip)).toBe(0);
+  expect(g.context.instructions).toHaveLength(0);
+  g.destroy();
+});
+
 it('spreads a wide change over several frames', () => {
   const town = createTown();
   const pile = town.pile;
@@ -54,6 +72,11 @@ it('spreads a wide change over several frames', () => {
     counts.push(layer.rebuilt);
   }
   expect(counts).toEqual([8, 8, 4, 0]);
+  expect(layer.root.children).toHaveLength(20);
+  // A paused inspector has no following frame to finish painting the mound.
+  layer.invalidate();
+  layer.update(town, true, () => true, true);
+  expect(layer.rebuilt).toBe(20);
   expect(layer.root.children).toHaveLength(20);
   layer.root.destroy({ children: true });
 });

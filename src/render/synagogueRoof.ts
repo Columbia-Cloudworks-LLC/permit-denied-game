@@ -26,7 +26,7 @@ export function synagogueRoof(
   const face = (points: ReturnType<typeof at>[], tone: number) =>
     drawWorldPoly(g, points, tone, alpha);
   // A wing can split one sanctuary roof across several decks. Draw on
-  // the last overlapping deck in painter order, only while fully supported.
+  // the last overlapping deck in painter order, while the central bearing remains.
   function covers(x: number, y: number, w: number, h: number) {
     const x1 = x + w - 1,
       y1 = y + h - 1;
@@ -41,7 +41,12 @@ export function synagogueRoof(
       area += overlap;
       if (!owner || r.x1 + r.y1 >= owner.x1 + owner.y1) owner = r;
     }
-    return area === w * h && owner === d;
+    // One missing edge panel can split an otherwise sound deck into loose
+    // panels. Keep the raised roof while its centre and bearing area remain.
+    const cx = x + Math.floor(w / 2), cy = y + Math.floor(h / 2);
+    return owner === d && (area === w * h || (area >= w * h * .89 &&
+      flatRoofDecks(b).decks.some(r => r.floor === d.floor &&
+        r.gx0 <= cx && cx <= r.gx1 && r.gy0 <= cy && cy <= r.gy1)));
   }
 
   function dome(

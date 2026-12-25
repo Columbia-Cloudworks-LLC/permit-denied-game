@@ -10,7 +10,8 @@ it('preserves every legacy definition byte-for-byte after resolving local layout
   })).toEqual([["rivertown","8b43b088"],["steel-warehouse","3c1adcd"],["ranch","e52a60b7"],["cottage","fb31fe5d"],["colonial","f8076de0"],["walkup","9384814c"],["porch-house","269fee02"],["storefront","e8606da1"],["corner-shop","4827b279"],["civic","181ea844"],["warehouse","ac0b8d09"]]);
 });
 // Generator v3 varies valley orientation and validates snapped drives before cutting streets.
-it.each([['classic','5faf2f30'],['d10','49a54757'],['d30','44686bc2'],['d100','287e39be']] as const)('preserves seed 19 positions, cells, roofs, fixtures and slabs in %s', (district, expected) => {
+// The inset upper wall of each porch-house now records its slab supports in the cell data.
+it.each([['classic','5faf2f30'],['d10','1fd40afe'],['d30','fe65d1e'],['d100','23340f3f']] as const)('preserves seed 19 positions, cells, roofs, fixtures and slabs in %s', (district, expected) => {
   const t = createTown({ district, seed: 19 });
   expect(hash(JSON.stringify(t.buildings.map(b => [b.archetypeId,b.name,b.x,b.y,b.w,b.d,b.floors,b.cells,b.roofs,b.fixtures,b.floorTiles])))).toBe(expected);
 });

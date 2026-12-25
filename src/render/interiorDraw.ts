@@ -11,7 +11,6 @@ import { elevation } from "./homeStyles";
 import { homeFixture, roomSurface, lining } from "./homeInterior";
 import { dockColor, dockFloor, industrialMachine } from "./industrial";
 import { fireEngine } from "./serviceBays";
-import { garageSurface, garageFixture } from "./garage";
 import { drawFloorDesigns } from './floorDesigns';
 import { Graphics } from "pixi.js";
 import { paintsFloorSlab } from "../structure/coreCollapse";
@@ -25,7 +24,8 @@ import {
 } from "../structure/interior";
 import { industrialRoofOpen, neighborRoofBayOpen, roofCoverage, roofFrameBeams } from "../structure/roof";
 import type { Building, Cell, InteriorFixture, RoofSection } from "../structure/types";
-import { cellPresent, cellWorldBox } from "../structure/types";
+import { drawFaceCracks } from "./wallCracks";
+import { cellPresent, cellWorldBox, impactWear } from "../structure/types";
 import { depthKey, roofPainterDepth } from "../world/iso";
 import { eaveWallFaceDepth } from "./buildingSurfaces";
 import { drawFaceWindow, drawIsoBox, drawOrientedIsoBox, drawSlopedQuad, drawTopCap } from "./drawIso";
@@ -209,7 +209,7 @@ function drawInteriorFloorSpan(
     else if (elevation(b)) roomSurface(g,span.finish,tx,ty,cs,z,alpha);
     if (docks) dockFloor(g,b,gx,gy,z,alpha);
     if (b.archetypeId === "parking-garage") {
-      garageSurface(g, b, gx, gy, span.floor, z, alpha, cover[gy * b.w + gx]! > span.floor);
+      cityArt?.garageSurface(g, b, gx, gy, span.floor, z, alpha, cover[gy * b.w + gx]! > span.floor);
     }
     if (!span.floor && gy > 0 && (b.archetypeId === "fire-station" ||
         b.archetypeId === "vehicle-service-depot" || (b.archetypeId === "auto-repair-shop" && gx < 6))) {
@@ -336,7 +336,7 @@ export function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorF
   if (art?.fixture(g,b,fixture,z0,alpha)) return;
   if (utilities?.fixture(g, b, fixture, z0, alpha)) return;
   if (farms?.fixture(g, b, fixture, z0, alpha)) return;
-  if (b.archetypeId === "parking-garage") garageFixture(g, fixture, z0, alpha);
+  if (b.archetypeId === "parking-garage") cityArt?.garageFixture(g, fixture, z0, alpha);
   else if (b.archetypeId === "fire-station" && fixture.kind === "machine") fireEngine(g, fixture, z0, alpha);
   else if (fixture.kind === "machine" && dockColor(b)) industrialMachine(g,b,fixture,z0,alpha);
   else {
@@ -428,7 +428,8 @@ export function interiorCmds(
     // animated decorations. Keep those on the per-frame paint path.
     trackPaint: !b.openDecks && !b.elevatedTank && !storeys(b) && !utilities?.has(b) && !estate?.style(b) && !dockColor(b) &&
       (b.silos ? !!farms?.farm(b) : !!options.trackPaint && !farms?.farm(b)),
-    coverage: interiorFloorCoverage(b, options.reveal),
+    // The frame still blocks the blade. Reveal the shop floor only in the drawing.
+    coverage: interiorFloorCoverage(b, options.reveal || (storeys(b)?.openShop?.(b) && "ground")),
   };
   if (b.loft && pass.maxFloor > 0) farms?.loft(b, pass.cmds, pass.localFade, !!pass.reveal);
   for (const tile of b.floorTiles) pushFallingTile(pass, tile);
@@ -462,8 +463,28 @@ function pushBareColumn({ b, cmds, localFade }: InteriorPass, cell: Cell): void 
   const box = cellWorldBox(b, cell);
   const alpha = localFade(`column:${cell.floor}:${cell.gx}:${cell.gy}`, box.x, box.y, box.w, box.d,
     cell.floor * FLOOR_Z, (cell.floor + 1) * FLOOR_Z);
-  cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(box.x + box.w / 2, box.y + box.d / 2, cell.floor * FLOOR_Z), run: g =>
-    drawIsoBox(g, box.x, box.y, box.w, box.d, cell.floor * FLOOR_Z, FLOOR_Z, PAL.metalTop, PAL.metalDark, PAL.metal, alpha) });
+  // A storefront has a wall-wide collision box. Only its frame survives loss of the glass.
+  const alongX = box.w > box.d;
+  const z = cell.floor * FLOOR_Z;
+  cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", depth: depthKey(box.x + box.w / 2, box.y + box.d / 2, z), run: g => {
+    const bent = cell.state === 'cracked';
+    const steel = (x: number, y: number, w: number, d: number, base: number, h: number) =>
+      drawIsoBox(g, x, y, w, d, base, h, PAL.metalTop, bent ? PAL.crack : PAL.metalDark, bent ? PAL.metalDark : PAL.metal, alpha);
+    if (cell.role === 'column' || cell.cladding?.material !== 'glass') {
+      steel(box.x, box.y, box.w, box.d, z, FLOOR_Z);
+      return;
+    }
+    steel(box.x, box.y, box.w, box.d, z, .16);
+    const w = alongX ? .09 : box.w, d = alongX ? box.d : .09;
+    // After the glass is gone the hit bends the upright, leaving a short torn edge.
+    if (bent) {
+      steel(box.x, box.y, w, d, z + .85, FLOOR_Z - .85);
+      steel(box.x, box.y, w, d, z, .43);
+      steel(box.x, box.y, alongX ? .38 : w, alongX ? d : .38, z + .4, .09);
+    } else steel(box.x, box.y, w, d, z, FLOOR_Z);
+    steel(box.x + box.w - w, box.y + box.d - d, w, d, z, FLOOR_Z);
+    steel(box.x, box.y, box.w, box.d, z + FLOOR_Z - .22, .22);
+  } });
 }
 
 function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
@@ -484,6 +505,14 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
     else if (farms?.farm(b)) farms.lining(g, b, cell, alpha);
     else if (civic(b)) civicLining(g,b,cell,alpha);
     else if (elevation(b) || estate?.style(b)) lining(g, b, cell, alpha);
+    // On a rear wall this lining is the only visible face. Corner cells
+    // already carry the impact on their south or east facade.
+    if (!cell.floor && !cell.silo && !cell.exterior.south && !cell.exterior.east) {
+      const wear = impactWear(cell.hp, cell.maxHp);
+      if (wear) drawFaceCracks(g, 1, cell.gx * 13 + cell.gy * 7,
+        north ? x : x + w, north ? y + d : y, x + w, y + d, .26,
+        wear === 2 ? 2.25 : cell.state === 'cracked' ? 1.7 : 1.1, alpha);
+    }
   } });
 }
 

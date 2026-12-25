@@ -137,6 +137,22 @@ it("lowers the gallery at a cutaway or missing lintel and loses it with the jamb
   expect(portico()).toBeUndefined();
   expect(Object.keys(finishes)).toHaveLength(5);
 });
+it.each([house, wing, gate])("chips the %s steps before the entry loses its support", id => {
+  const b = make(id);
+  const c = b.grid[0]![id === gate ? 2 : 4]![b.d-1]!;
+  const g = new Graphics();
+  const draw = () => {
+    g.clear();
+    entry(b, 0, "atlantic")!.draw(g, 1);
+    return g.context.instructions.length;
+  };
+  const intact = draw();
+  c.hp *= .75;
+  expect(draw()).toBeGreaterThan(intact);
+  c.state = "cracked";
+  expect(entry(b, 0, "atlantic")).toBeUndefined();
+  g.destroy();
+});
 it("keeps the remaining pair of coach doors on its own supports", () => {
   const b = make(coach);
   const doors = b.facadeDetails.filter((d) => d.kind === "roll-up-door");

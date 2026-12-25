@@ -222,6 +222,15 @@ export function monumentPose(b: Building): MonumentPose {
   const s = b.monument!, def = s.definition, upright = monumentSeat(b), centre = plinthCentre(b), top = upright.z;
   if (s.phase === 'standing') return upright;
   const fall = monumentFall(def);
+  if (fall === 'crumble') {
+    // A crumbling figure stays over its base. Follow the remaining storeys
+    // down if the entire plinth falls away during the warning or collapse.
+    upright.z = 0;
+    for (const c of b.cells) if (c.state !== 'gone') {
+      const remaining = c.state === 'falling' ? 1 - c.fallT : 1;
+      upright.z = Math.max(upright.z, (c.floor + 1) * FLOOR_Z * remaining);
+    }
+  }
   if (s.phase === 'warning') {
     const lean = Math.min(1, s.elapsed / def.warningDuration);
     // A ball rocks on its seat and a crumbling figure only shudders; neither leans like a pole.

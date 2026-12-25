@@ -118,6 +118,7 @@ export class Viewport {
 
   private constructor(private readonly host: HTMLElement, private readonly app: Application) {
     host.replaceChildren(app.canvas);
+    this.renderer.isolatedPreview = true;
     app.stage.addChild(this.renderer.root);
     this.bindPointer(app.canvas);
     new ResizeObserver(() => { if (this.mode === 'edit') this.render(); }).observe(host);

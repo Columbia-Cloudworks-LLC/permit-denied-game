@@ -109,8 +109,18 @@ function addCoreMass(s: CoreCollapseState, m: Material, amount: number): void {
   s.mass[m] = (s.mass[m] ?? 0) + amount;
 }
 
+const fallingShells = new WeakMap<Building, Building>();
+export function fallingShell(b: Building): Building { return fallingShells.get(b) ?? b; }
+
 /** Everything above ground becomes falling mass: walls, slabs, fixtures, roofs and the plant on them. */
 function beginCoreFall(b: Building, s: CoreCollapseState, result: StructureStepResult, particles: ParticlePool, events: WorldEvent[]): void {
+  // Preserve only the exterior that was still attached at release. The live cells are
+  // consumed below for collisions and payouts, even on frames skipped by the renderer.
+  if (!b.openDecks) {
+    const grid = b.grid.map(f => f.map(column => column.slice()));
+    const cells = b.cells.map(c => grid[c.floor][c.gx][c.gy] = { ...c });
+    fallingShells.set(b, { ...b, cells, grid, roofs: b.roofs.map(r => ({ ...r })), rooftop: b.rooftop.map(f => ({ ...f })) });
+  }
   s.phase = 'falling'; s.elapsed = 0;
   for (const c of b.cells) if (c.state !== 'gone' && !c.silo) {
     result.cash += cashFor(c, 'collapse');
@@ -155,5 +165,5 @@ function advanceCoreFall(b: Building, s: CoreCollapseState, dt: number, result: 
     result.coreImpacts.push({ building: b, pulse: s.pulses++, mass });
   }
   b.visualRevision++;
-  if (progress === 1) { s.phase = 'settled'; b.fullyDown = (b.silos ?? []).every(silo => silo.phase === 'gone'); }
+  if (progress === 1) { fallingShells.delete(b); s.phase = 'settled'; b.fullyDown = (b.silos ?? []).every(silo => silo.phase === 'gone'); }
 }

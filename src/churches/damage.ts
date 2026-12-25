@@ -3,7 +3,7 @@ import { timberHall } from './aframe';
 import { nave } from './cathedral';
 import type { Graphics } from 'pixi.js';
 import { roofCoverage } from '../structure/roof';
-import type { Building, Cell, RoofSection } from '../structure/types';
+import { cellPresent, impactWear, type Building, type Cell, type RoofSection } from '../structure/types';
 import { worldToScreen, depthKey } from '../world/iso';
 import { plan, type Church } from './catalog';
 import { drawChurch } from './exterior';
@@ -139,14 +139,18 @@ function bind(c: Church, b: Building) {
 
 function paint(g: Graphics, b: Building, pieces: Piece[]) {
   const cs = b.cellSize;
+  // Breached masonry is already drawn at stump height during the delay before
+  // it falls. Once the last wall gives way, bring the remaining eaves with it.
+  const unsupported = !b.cells.some(cellPresent);
   for (const { support: s, color, points } of pieces) {
     if (s?.state === 'gone') continue;
     const t = s?.state === 'falling' ? s.fallT : 0;
     const breach = s?.state === 'breached' || (s?.state === 'falling' && 'hp' in s && s.hp <= 0);
-    const drop = breach ? 0.72 + 0.28 * t * t : t * t;
+    const drop = breach || (unsupported && s && 'verts' in s) ? 0.72 + 0.28 * t * t : t * t;
     const sag = s?.sag ?? 0;
     const skin = s && 'cladding' in s ? s.cladding : undefined;
-    const shade = breach ? 0.46 : s?.state === 'cracked' ? 0.63 : skin && !skin.hp ? 0.78 : 1 - 0.45 * t;
+    const shade = breach ? 0.46 : s?.state === 'cracked' ? 0.63 : skin && !skin.hp ? 0.78 :
+      s && 'hp' in s && impactWear(s.hp, s.maxHp) ? 0.84 : 1 - 0.45 * t;
     const coords: number[] = [];
     for (const [x, y, z] of points) {
       const p = worldToScreen(

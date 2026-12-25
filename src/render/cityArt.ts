@@ -1,6 +1,12 @@
 // Loaded alongside the storefront painters for gameplay, captures and the designer.
 // No atlas landmarks are drawn on the title screen.
 type CityArt = typeof import('./deluge') &
+  typeof import('./coreCollapseDraw') &
+  typeof import('./coveredDamage') &
+  typeof import('./damageView') &
+  typeof import('./garage') &
+  Pick<typeof import('./entryWear'), 'mountDamage'> &
+  Pick<typeof import('./wallHits'), 'drawWallHits'> &
   typeof import('./nhoodOverlay') &
   Pick<typeof import('./pileHints'), 'PileHintLayer'> &
   typeof import('./ignition') &

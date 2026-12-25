@@ -1,4 +1,4 @@
-import type { Building } from "../../structure/types";
+import { impactWear, type Cell, type Building } from "../../structure/types";
 import { address } from "../homeStyles";
 
 export const bakery = "bakery-walkup",
@@ -49,6 +49,13 @@ const styles = new Map<string, Finish>([
 ]);
 export function has(b: Building) {
   return styles.has(b.archetypeId);
+}
+// Glass gives way before the frame. Use the same thresholds as the facade cache.
+export function openBay(c: Cell) {
+  return !c.floor && (c.exterior.south || c.exterior.east) && (c.state === "cracked" || impactWear(c.hp, c.maxHp) > 0);
+}
+export function openShop(b: Building) {
+  return b.cells.some(c => c.hp > 0 && openBay(c));
 }
 export function style(b: Building) {
   if (b.archetypeId !== shop) return styles.get(b.archetypeId)!;

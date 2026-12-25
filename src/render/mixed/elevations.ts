@@ -26,6 +26,7 @@ import {
   terra,
   leaf,
   has,
+  openBay,
   style,
 } from "./style";
 import { retail, disc } from "./retail";
@@ -308,7 +309,7 @@ export function wall(g: Graphics, b: Building, s: WallSpan, alpha: number, detai
           shadow,
           0.47,
         );
-    } else retail(p, b, front, i, detail, damaged || c.hp < c.maxHp * 0.87);
+    } else retail(p, b, front, i, detail, openBay(c), damaged);
   }
   return true;
 }

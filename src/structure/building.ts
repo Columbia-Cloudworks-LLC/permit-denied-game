@@ -1,3 +1,4 @@
+import { coveredSupport, supportWear } from './covered';
 import { bearsCell, carried, checkCapacity } from "./bearing";
 import { SIGNATURE_BONUS } from "../world/regionalPlacement";
 import { automaticCore, DETAILED_FLOORS, initializeCore, stepCoreCollapse, type CoreImpact } from './coreCollapse';
@@ -8,6 +9,7 @@ import { initializeFacadeDetails } from './facadeDetails';
 import { CELL, FIRE, FLOOR_Z } from "../game/constants";
 import { cashFor } from "./cellCash";
 import { validateConstruction, validateLayout, roomAt, openingCell, type LayoutDef, type OpeningDef, type ConstructionDef } from "./construction";
+import { wallStrength } from '../fx/wallHits';
 import { debrisKind, ParticlePool } from "../fx/particles";
 import { archetypeById, fullMask, occupiedMask, validateBuildingDefinition, type ArchetypeId, type Archetype } from "../world/archetypes";
 import type {
@@ -22,7 +24,7 @@ import type {
   RoofStyle,
   WorldEvent,
 } from "./types";
-import { beamSpan, cellCenter, cellPresent, materialHp } from "./types";
+import { beamSpan, cellCenter, cellPresent, impactWear, materialHp } from "./types";
 import { applyFixtureDamage, fixtureWorldBox, generateInteriors, stepInteriors, type FixtureFrag } from "./interior";
 import { generateRoofs, roofsNeedStep, stepRoofs, type RoofDebrisSpawn } from "./roof";
 import { generateRooftop, rooftopNeedsStep, stepRooftop, type DeadLoadDamage } from "./rooftop";
@@ -290,7 +292,9 @@ export function createBuilding(spec: BuildingSpec, definition?: Archetype): Buil
   const bearing = Array.from({ length: spec.floors }, (_, floor) =>
     Array.from({ length: spec.w }, (_, gx) => cells.filter(c => c.floor === floor && c.isSupport && (archetype?.openDecks || Math.abs(c.gx - gx) <= 1))
       .map(c => ({ gx: c.gx, gy: c.gy }))));
-  if (archetype?.sections) assignTransferSupport(cells, grid, bearing);
+  // An inset storey also rests on the slab when authored as a footprint mask.
+  // Without that bearing line its walls drop on the very first crack anywhere below.
+  if (archetype?.sections || (spec.floors > 1 && spec.floors <= DETAILED_FLOORS)) assignTransferSupport(cells, grid, bearing);
 
   const building: Building = {
     ...assemblyFlags(archetype),
@@ -534,6 +538,18 @@ export function resetBuildingIds(): void {
   nextId = 1;
 }
 
+/** Only direct impacts get player feedback. Fire and support failures also
+ * call applyCellDamage, but must never claim a hit on the driver's behalf. */
+export function applyContactDamage(
+  building: Building, cell: Cell, amount: number, nx: number, ny: number,
+  particles: ParticlePool, events: WorldEvent[],
+): number {
+  const before = wallStrength(cell);
+  const cash = applyCellDamage(building, cell, amount, nx, ny, particles, events);
+  particles.wallHits.record(building, cell, before);
+  return cash;
+}
+
 export function applyCellDamage(
   building: Building,
   cell: Cell,
@@ -581,6 +597,9 @@ function settleHit(
   const solid = cellPresent(cell);
   if (was !== cell.state || wasSolid !== solid) {
     markBuildingChanged(building, wasSolid !== solid || cell.state === "breached");
+  } else if (solid && !cell.floor && (impactWear(before, cell.maxHp) !== impactWear(cell.hp, cell.maxHp) ||
+      (coveredSupport(building, cell) && supportWear(cell, before) !== supportWear(cell)))) {
+    building.visualRevision++;
   }
 }
 

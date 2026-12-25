@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Destruction inspector · Permit Denied</title>
+  <link rel="stylesheet" href="/src/destruction/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><i></i> PERMIT DENIED <span> / </span></div>
+    <strong>Destruction inspector</strong>
+    <span id="version"></span>
+    <div class="right">
+      <button id="browse" title="Compare all pieces and continuous wall cuts in this asset">Review cuts</button>
+      <button id="save" title="Download this exact render without markers">Save PNG</button>
+      <button id="copy" title="Copy a link to this exact replay and frame">Copy replay</button>
+      <button id="flag">⚑ &nbsp;Flag frame</button>
+      <button id="flags" hidden>Notes</button>
+    </div>
+  </header>
+  <main>
+    <aside>
+      <section>
+        <div class="label">Asset catalog <output id="number"></output></div>
+        <input id="search" type="search" placeholder="Search by name, material or ID" aria-label="Search asset catalog">
+        <div class="row">
+          <select id="category" aria-label="Asset category">
+            <option value="">All assets</option><option value="building">Buildings</option>
+            <option value="site">Sites</option><option value="prop">Props</option>
+            <option value="fixture">Fixtures</option><option value="vehicle">Vehicles</option>
+          </select>
+          <button id="prev" aria-label="Previous asset">‹</button><button id="next" aria-label="Next asset">›</button>
+        </div>
+        <select id="asset" aria-label="Asset"></select>
+        <div class="row" id="variants" hidden><label for="variant">Variant</label><select id="variant"></select></div>
+        <details id="dress"><summary>Regional appearance</summary>
+          <div class="row"><select id="climate" aria-label="Climate"></select><select id="season" aria-label="Season"></select></div>
+        </details>
+      </section>
+      <section>
+        <div class="label">Ground plan <output id="size"></output></div>
+        <div id="plan"></div>
+        <div class="row">
+          <button id="back" title="Previous piece [" aria-label="Previous piece">‹</button>
+          <select id="target" aria-label="Target piece"></select>
+          <button id="ahead" title="Next piece ]" aria-label="Next piece">›</button>
+        </div>
+        <div class="row" id="scopes" aria-label="Target group">
+          <button data-scope="piece">Piece</button><button data-scope="section">Section</button><button data-scope="wall">Wall</button><button data-scope="floor">All</button>
+        </div>
+        <label id="preview"><input type="checkbox" id="scan"> Preview four hits on each selection</label>
+        <div class="hint" id="hint">Shift-click to combine pieces.</div>
+      </section>
+      <section>
+        <div class="label">Impact <output id="count"></output></div>
+        <div class="row">
+          <select id="mode" aria-label="Impact mode"><option value="hit">Controlled hit</option><option value="pass">Stock dozer</option></select>
+          <select id="side" aria-label="Approach direction"></select>
+        </div>
+        <div class="row" id="direct">
+          <label for="power" id="forceLabel" title="Percentage of original health including cladding. Vehicle contacts use impulse units.">Load</label>
+          <input id="power" type="range" min="1" max="100" value="25">
+          <output id="force"></output>
+          <button id="skin" title="Strip only the remaining cladding" hidden>Strip</button>
+        </div>
+        <div id="machine" hidden>
+          <div class="row"><label for="ticks">Drive frames</label><input type="number" id="ticks" value="44" min="1" max="600">
+            <label><input type="checkbox" id="blade" checked> Blade down</label></div>
+          <div class="row"><label for="offset">Offset (m)</label><input id="offset" type="number" min="-4" max="4" step=".1" value="0">
+            <button id="forward">+15 ▶</button><button id="reverse">Back up</button></div>
+          <div class="hint">Each pass starts outside the asset. Hold W/A/S/D to drive and steer. Release to pause.</div>
+        </div>
+        <div class="row"><button id="hit" class="primary" title="Start from intact in preview mode. Otherwise add a hit to the current frame.">Hit selection</button><button id="series" title="Apply four more hits at the current load">4 hits</button><button id="undo" title="Remove last action">Undo</button></div>
+        <div class="row"><button id="wait">+1 second</button><button id="settle">+5 seconds</button><button id="reset">Reset</button></div>
+      </section>
+    </aside>
+    <article>
+      <div class="stage" id="stage">
+        <div id="viewport"><div id="markers"></div></div>
+        <div class="title"><div class="label" id="tag">ISOLATED LOT</div><h1 id="name">Loading the catalog…</h1><div id="subtitle"></div></div>
+        <div class="tools">
+          <button id="compare" title="Hold to compare the same view before damage">Before</button>
+          <button id="cut" title="Peel the roof and upper floors away">Cutaway</button>
+          <button id="focus">Locate</button>
+          <details id="layers">
+            <summary>Layers ▾</summary>
+            <div id="switches"><label>Show through<select id="floor"></select></label></div>
+          </details>
+        </div>
+        <div id="readout">
+          <div id="state"></div><div id="hp"></div><div id="cladding"></div>
+        </div>
+        <div class="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></div>
+        <div id="loading">Preparing the first frame…</div>
+      </div>
+      <div class="review">
+        <div class="row transport">
+          <button id="play" title="Play or pause (space)">▶ &nbsp;Play</button>
+          <button id="dec" aria-label="Previous frame" title="Previous frame (left arrow)">−1</button>
+          <button id="inc" aria-label="Next frame" title="Next frame (right arrow)">+1</button>
+          <input type="range" id="time" aria-label="Simulation frame" min="0" max="0" value="0">
+          <output id="clock">0 / 0</output>
+          <select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5" selected>½×</option><option value="1">1×</option></select>
+        </div>
+        <div id="strip"></div>
+        <div class="status"><span id="summary"></span><span id="fps">60 Hz</span></div>
+      </div>
+    </article>
+  </main>
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-tools">
+      <div><strong id="sheet-title"></strong><div class="hint" id="sheet-info"></div></div>
+      <select id="sheet-kind" aria-label="Cuts or approaches"></select>
+      <output id="sheet-total"></output>
+      <button id="sheet-prev">Previous</button><button id="sheet-next">Next</button>
+      <button id="sheet-close">Close</button>
+    </div>
+    <div id="sheet-list"></div>
+  </dialog>
+  <dialog id="notes">
+    <form method="dialog"><button class="right">Close</button><h2>Flagged frames</h2></form>
+    <div id="entries"></div><button id="export">Export review notes</button>
+  </dialog>
+  <div role="status" id="message" hidden></div>
+  <script type="module" src="/src/destruction/main.ts"></script>
+</body>
+</html>
