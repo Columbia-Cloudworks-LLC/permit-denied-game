@@ -68,6 +68,14 @@ try {
   const bail = await page.evaluate(() => {
     const g = window.game;
     const [kind] = window.playToStrike();
+    const panel = document.querySelector('.divine');
+    const avatar = panel.querySelector('img');
+    if (avatar.alt !== 'Yahweh' || !avatar.src.endsWith('/messenger/yahweh.webp') ||
+        panel.innerText.includes('Yahweh') || !panel.innerText.includes('One frog.')) throw Error('Unexpected dialogue');
+    for (let i = 0; i < 225; i++) g.step(1 / 60);
+    g.draw(1 / 60);
+    if (!panel.querySelector('.divine-message').hidden || panel.innerText.trim() !== 'Drive around the frog')
+      throw Error('Expected the driving hint to survive the dialogue');
     g.settleOpenRun('bailout');
     return [kind, g.divine.run.used, document.querySelector('.divine-exit').hidden];
   });
@@ -126,7 +134,7 @@ try {
   });
   const overtime = await balance();
   assert.equal(overtime.groups.length, 4);
-  await visit('gn-4699066', 'sandbox');
+  await visit('gn-4560349', 'sandbox');
   assert.deepEqual(
     await page.evaluate(() => {
       window.down('church-');
@@ -136,7 +144,7 @@ try {
   );
   assert.deepEqual(await balance(), overtime);
   await visit('gn-5847768');
-  assert.match(await page.evaluate(() => window.game.divine.notice), /Jesus \+1/);
+  assert.equal(await page.evaluate(() => window.game.divine.notice?.speaker), 'Jesus');
   assert.deepEqual(errors, []);
   console.log('Passed retribution checks for bailout, replay, loss, win, overtime, sandbox and mandatory sites.');
 } finally {

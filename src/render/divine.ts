@@ -1,6 +1,5 @@
 import type { AudioBus } from '../audio/synth';
 import { gags, leaving, type Line } from '../game/divineDialogue';
-import { speakers } from '../game/retribution';
 import type { Retribution } from '../sim/retribution';
 import './divine.css';
 
@@ -13,26 +12,49 @@ const notes = {
   trio: [392, 494, 587, 784, 988],
 };
 
+function message() {
+  const row = document.createElement('div');
+  row.className = 'divine-message';
+  row.setAttribute('role', 'status');
+  const avatar = document.createElement('img');
+  const words = document.createElement('div');
+  row.append(avatar, words);
+  let current: Line | undefined;
+  function show(line?: Line, fading = false) {
+    if (current !== line) {
+      current = line;
+      row.hidden = !line;
+      if (line) {
+        row.dataset.voice = avatar.alt = line.speaker;
+        avatar.src = '/messenger/' + line.speaker.toLowerCase() + '.webp';
+        words.textContent = line.text;
+        // Consecutive replies can arrive without an empty frame.
+        for (const animation of row.getAnimations({ subtree: true })) animation.currentTime = 0;
+      }
+    }
+    row.classList.toggle('fading', fading);
+  }
+  row.hidden = true;
+  return { row, show };
+}
+
 export class DivineHud {
   private readonly panel = document.createElement('div');
-  private readonly label = document.createElement('div');
-  private readonly words = document.createElement('div');
+  private readonly chat = message();
   private readonly tip = document.createElement('div');
+  private readonly farewell = message();
   private readonly parting = document.createElement('div');
   private timeout?: number;
   private readonly resize: ResizeObserver;
-  private lastLine?: Line;
-  private speaking?: SpeechSynthesisUtterance;
   markerTop = 0;
 
   constructor(root: HTMLElement) {
     this.panel.className = 'divine';
     this.parting.className = 'divine divine-exit';
-    this.label.className = 'divine-label';
     this.tip.className = 'divine-tip';
-    this.words.setAttribute('role', 'status');
-    this.parting.setAttribute('role', 'status');
-    this.panel.append(this.label, this.words, this.tip);
+    this.tip.setAttribute('role', 'status');
+    this.panel.append(this.chat.row, this.tip);
+    this.parting.append(this.farewell.row);
     this.panel.hidden = this.parting.hidden = true;
     root.append(this.panel, this.parting);
     this.resize = new ResizeObserver(() => {
@@ -45,47 +67,15 @@ export class DivineHud {
   }
 
   destroy() {
-    this.stopVoice();
     window.clearTimeout(this.timeout);
     this.resize.disconnect();
     this.panel.remove();
     this.parting.remove();
   }
 
-  private stopVoice() {
-    if (this.speaking) window.speechSynthesis?.cancel();
-    this.speaking = undefined;
-  }
-
-  /** Only on-device voices. The synth cues and captions work on their own too. */
-  private say(line: Line) {
-    const speech = window.speechSynthesis;
-    if (!speech || !window.SpeechSynthesisUtterance || !navigator.userActivation?.hasBeenActive) return;
-    const voices = speech.getVoices().filter((v) => v.localService && /^en(-|_|$)/i.test(v.lang));
-    if (!voices.length) return;
-    this.stopVoice();
-    if (speech.speaking || speech.pending) return;
-    const i = speakers.indexOf(line.speaker);
-    const utterance = new SpeechSynthesisUtterance(line.text);
-    utterance.voice = voices[i % voices.length];
-    utterance.lang = utterance.voice.lang;
-    utterance.pitch = [1.08, 0.74, 0.92][i];
-    utterance.rate = 1.1;
-    utterance.volume = 0.7;
-    utterance.onend = utterance.onerror = () => {
-      if (this.speaking === utterance) this.speaking = undefined;
-    };
-    this.speaking = utterance;
-    speech.speak(utterance);
-  }
-
   sound(state: Retribution, audio: AudioBus) {
     const cue = state.sound;
     state.sound = undefined;
-    const fresh = state.line && state.line !== this.lastLine;
-    this.lastLine = state.line;
-    if (audio.muted) this.stopVoice();
-    else if (fresh && state.line) this.say(state.line);
     if (!cue || audio.muted) return;
     const croak = cue === 'Yahweh' || cue === 'split',
       choir = cue === 'Jesus' || cue === 'trio';
@@ -104,8 +94,7 @@ export class DivineHud {
     const speaker = state.run.last;
     if (!speaker || state.run.won) return;
     window.clearTimeout(this.timeout);
-    this.parting.textContent = speaker + '  ·  ' + leaving[speaker];
-    this.parting.dataset.voice = speaker;
+    this.farewell.show({ speaker, text: leaving[speaker], origin: '' });
     this.parting.hidden = false;
     this.timeout = window.setTimeout(() => {
       this.parting.hidden = true;
@@ -113,26 +102,21 @@ export class DivineHud {
   }
 
   hide() {
-    this.stopVoice();
     if (!this.panel.hidden) this.panel.hidden = true;
   }
 
   render(state: Retribution | undefined, top: number) {
     if (!state) return this.hide();
     const { line, active, warning } = state;
-    const notice = state.noticeTime > 0 ? state.notice : '';
-    if (!line && !active && !warning && !notice) return this.hide();
-    const act = active?.kind ?? warning;
-    const label = line ? [line.speaker, line.origin].filter(Boolean).join('  ·  ') : act ? gags[act][0] : notice;
-    const tip = active?.hint ?? (warning ? gags[warning][1] : '');
-    const info = [line && act ? gags[act][0] : '', tip, notice !== label ? notice : ''].filter(Boolean).join('  ·  ');
-    const voice = line?.speaker ?? active?.strike.point.speaker ?? '';
-    if (this.panel.dataset.voice !== voice) this.panel.dataset.voice = voice;
-    const y = Math.ceil(top + 8) + 'px';
+    const notice = state.noticeTime > 0 ? state.notice : undefined;
+    const dialogue = line ?? notice;
+    const hint = active?.hint ?? (warning ? gags[warning][1] : '');
+    const tip = hint || (state.noticeTime > 0 ? state.miracle : '');
+    if (!dialogue && !tip) return this.hide();
+    this.chat.show(dialogue, (line ? state.lineTime : state.noticeTime) < 0.16);
+    if (this.tip.textContent !== tip) this.tip.textContent = tip;
+    const y = Math.ceil(top + 12) + 'px';
     if (this.panel.style.top !== y) this.panel.style.top = y;
-    if (this.label.textContent !== label) this.label.textContent = label;
-    if (this.words.textContent !== (line?.text ?? '')) this.words.textContent = line?.text ?? '';
-    if (this.tip.textContent !== info) this.tip.textContent = info;
     if (this.panel.hidden) this.panel.hidden = false;
   }
 }

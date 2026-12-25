@@ -293,6 +293,7 @@ export class Hud {
       // Arrival translates the rail offscreen. Measure its resting position.
       this.markerTop = Math.max(top.offsetTop + top.offsetHeight, mobile.offsetTop +
         Math.max(mobile.offsetHeight, notices.offsetTop + notices.offsetHeight));
+      root.style.setProperty('--hud-bottom', this.markerTop + 'px');
     });
     resize.observe(notices);
     resize.observe(mobile);

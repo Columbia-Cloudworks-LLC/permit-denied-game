@@ -198,13 +198,15 @@ export class Retribution {
   active?: Encounter;
   line?: Line;
   lineTime = 0;
-  notice = '';
+  notice?: Line;
+  miracle = '';
   noticeTime = 0;
   extras?: Volley;
   shake = 0;
   refund = 0;
   sound?: Speaker | 'trio' | 'split' | 'bell';
-  private awards?: Volley;
+  private readonly earned: Volley = { Jesus: 0, Yahweh: 0, Allah: 0 };
+  private awarding = false;
   private lastWord = '';
   private delayed?: Line;
   private readonly avoid: Set<Building>;
@@ -224,8 +226,12 @@ export class Retribution {
     this.avoid = new Set(required);
     const sacred = required.find((b) => retributionFor(b.archetypeId));
     if (sacred) {
-      this.notice = sacred.name + ' · ' + retributionFor(sacred.archetypeId) + ' +1 on demolition';
-      this.noticeTime = 6;
+      this.notice = {
+        speaker: retributionFor(sacred.archetypeId)!,
+        origin,
+        text: sacred.name + ' · +1 retribution on demolition',
+      };
+      this.noticeTime = 3.6;
     }
   }
 
@@ -235,13 +241,11 @@ export class Retribution {
     if (!speaker) return;
     const p = this.run.earn(speaker, this.origin);
     this.persist?.(this.run.snapshot());
-    const burst = this.noticeTime > 0 && this.awards;
-    const awards = (this.awards = burst || { Jesus: 0, Yahweh: 0, Allah: 0 });
-    awards[speaker]++;
-    this.notice = Object.entries(awards)
-      .filter(([, n]) => n)
-      .map(([s, n]) => s + ' +' + n)
-      .join(' · ');
+    const burst = this.noticeTime > 0 && this.awarding;
+    this.awarding = true;
+    this.earned[speaker]++;
+    this.notice = undefined;
+    this.miracle = '';
     this.noticeTime = 3;
     if (burst) return;
     const line = offended(p, b.archetypeId === 'painted-church');
@@ -261,17 +265,18 @@ export class Retribution {
   }
 
   private little(extras: Volley) {
-    this.awards = undefined;
+    this.notice = undefined;
+    this.awarding = false;
     this.extras = extras;
     this.shake = 2.5;
-    this.notice = sum(extras) + ' little miracle' + (sum(extras) === 1 ? '' : 's');
+    this.miracle = sum(extras) + ' little miracle' + (sum(extras) === 1 ? '' : 's');
     this.noticeTime = 2.5;
   }
 
   win() {
     // The Painted Church can be the very last objective. Keep a reaction that
     // the driver would otherwise lose to the victory animation.
-    const line = this.delayed ?? (this.awards && this.noticeTime > 1.5 ? this.line : undefined);
+    const line = this.delayed ?? (this.awarding && this.noticeTime > 1.5 ? this.line : undefined);
     if (line) this.lastWord = '\n' + line.speaker + '  ·  “' + line.text + '”';
     const save = this.run.win((v) => this.little(v));
     this.active = undefined;
@@ -303,13 +308,19 @@ export class Retribution {
     const n = sum(this.run.counts()) + (this.run.won ? 0 : this.run.used);
     if (!n && !this.run.cleared) return;
     const balance = n + (n === 1 ? ' remains' : ' remain');
-    if (!this.run.won) return 'Divine Retribution · ' + balance + ' · No points cleared';
+    const points = Object.entries(this.earned)
+      .filter(([, count]) => count)
+      .map(([name, count]) => name + ' +' + count)
+      .join(' · ');
+    const earned = points ? '\n' + points : '';
+    if (!this.run.won) return 'Divine Retribution · ' + balance + ' · No points cleared' + earned;
     return (
       'Divine Retribution · ' +
       this.run.cleared +
       ' cleared · ' +
       balance +
       (this.run.quick ? ' · ' + this.run.quick + ' little miracle' + (this.run.quick === 1 ? '' : 's') : '') +
+      earned +
       this.lastWord
     );
   }
@@ -325,7 +336,7 @@ export class Retribution {
 
   begin(strike: Strike, d: Dozer) {
     this.active = new Encounter(strike, this.town, d, this.avoid);
-    const line = punishment(strike.point, strike.act);
+    const line = punishment(strike.point, strike.act, this.origin);
     if (strike.act === 'rapture' && !this.active.target) line.text = 'I can save you. Hang on. How much do you weigh?';
     this.say(line, strike.act === 'intervention' ? 1.9 : 3.6);
     if (sum(strike.extras)) this.little(strike.extras);
