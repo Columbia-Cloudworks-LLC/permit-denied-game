@@ -336,7 +336,7 @@ export function atlasMacroSvg(atlas: AtlasData, regions: readonly RegionDef[], p
     const stamp = progress.clearedCount(region.id) === COUNTIES_PER_REGION
       ? `<g transform="translate(0 ${n(size*.95)}) rotate(-8) scale(${n(size*.047)})" class="condemned-stamp">
         <rect x="-39" y="-7" width="78" height="14" fill="#f6c343" stroke="#332619" stroke-width="1.5"/>
-        <text text-anchor="middle" y="4" style="font:bold 11px monospace;fill:#251c11;stroke:none;letter-spacing:.3px">CONDEMNED</text></g>` : '';
+        <text text-anchor="middle" style="font:bold 11px monospace;fill:#251c11;stroke:none;letter-spacing:.3px">CONDEMNED</text></g>` : '';
     return `<g transform="translate(${n(shape.label[0])} ${n(shape.label[1])})"><text class="ls" font-size="${n(size)}">${region.postal}</text>${stamp}</g>`;
   }).join('');
 
