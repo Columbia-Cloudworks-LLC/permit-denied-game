@@ -10,14 +10,17 @@ export class Keys {
 
   /** Start listening; returns the function that stops. Typing in a form field never drives. */
   attach(target: Window): () => void {
-    const typing = (event: KeyboardEvent) => event.target instanceof Element && !!event.target.closest('input, select, textarea');
+    const typing = (event: KeyboardEvent) =>
+      event.target instanceof Element && !!event.target.closest('input, select, textarea');
     const onDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       if (!DRIVE_KEYS.has(key) || typing(event)) return;
       event.preventDefault();
       this.down.add(key);
     };
-    const onUp = (event: KeyboardEvent) => { this.down.delete(event.key.toLowerCase()); };
+    const onUp = (event: KeyboardEvent) => {
+      this.down.delete(event.key.toLowerCase());
+    };
     const onBlur = () => this.reset();
     target.addEventListener('keydown', onDown);
     target.addEventListener('keyup', onUp);
@@ -30,13 +33,26 @@ export class Keys {
     };
   }
 
-  reset(): void { this.down.clear(); }
-
-  private held(...keys: string[]): number { return keys.some(key => this.down.has(key)) ? 1 : 0; }
-
-  axis(): { throttle: number; steer: number } {
-    return { throttle: this.held('w', 'arrowup') - this.held('s', 'arrowdown'), steer: this.held('d', 'arrowright') - this.held('a', 'arrowleft') };
+  hold(key: string, on: boolean) {
+    if (on) this.down.add(key);
+    else this.down.delete(key);
+  }
+  reset(): void {
+    this.down.clear();
   }
 
-  blade(): boolean { return this.down.has(' '); }
+  private held(...keys: string[]): number {
+    return keys.some((key) => this.down.has(key)) ? 1 : 0;
+  }
+
+  axis(): { throttle: number; steer: number } {
+    return {
+      throttle: this.held('w', 'arrowup') - this.held('s', 'arrowdown'),
+      steer: this.held('d', 'arrowright') - this.held('a', 'arrowleft'),
+    };
+  }
+
+  blade(): boolean {
+    return this.down.has(' ');
+  }
 }

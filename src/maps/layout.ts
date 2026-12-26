@@ -1,7 +1,7 @@
 import { CELL } from '../game/constants';
 import { Rng } from '../game/rng';
 import { parseDraft, type DraftPackage } from '../world/assetPackage';
-import { ASSET_CATALOG } from '../world/catalog';
+import { ASSET_CATALOG, registerDraftProp } from '../world/catalog';
 import { LANDMARK_ARCHETYPES } from '../world/landmarkPack';
 import { discoverYardAssets, type YardAsset } from '../world/yardCatalog';
 import { VEHICLES, refreshVehicleIndex } from '../vehicle/definitions';
@@ -34,6 +34,12 @@ export function catalogFor(assets: Record<string, DraftPackage> = {}): Catalog {
     const result = parseDraft(draft);
     if (!result.ok || result.subject.definition.id !== draft.id) continue;
     const s = result.subject;
+    if (s.kind === 'prop') {
+      registerDraftProp(s.definition);
+      const [prop] = discoverYardAssets([s.definition], [], [], []);
+      if (prop) catalog.set(id, { ...prop, name: s.source.name });
+      continue;
+    }
     const [asset] =
       s.kind === 'building'
         ? discoverYardAssets([], [s.definition], [], [])
@@ -64,15 +70,33 @@ export function footprint(a: YardAsset, turn = 0) {
   const d = b ? b.d * (b.cellSize ?? CELL) : (a.vehicle?.width ?? a.d);
   return turn % 2 ? { w: d, d: w } : { w, d };
 }
+/** Local attachment point in the rotated world footprint. Imported packages without
+ * a valid origin retain the ordinary centered map stamp. */
+function anchor(a: YardAsset, turn: number) {
+  const b = a.archetype,
+    o = b?.blockPlan?.origin;
+  if (!b || !o || o.x < 0 || o.x > b.w || o.y < 0 || o.y > b.d) return;
+  // A stock remix should land in exactly the same place as the original.
+  if (o.x === b.w / 2 && o.y === b.d / 2) return;
+  let { x, y } = o;
+  for (let i = 0; i < turn; i++) [x, y] = [(i % 2 ? b.w : b.d) - y, x];
+  const size = b.cellSize ?? CELL;
+  return { x: Math.round(x * size), y: Math.round(y * size) };
+}
+
 export function stamp(a: YardAsset, at: Point, turn = 0, free = false): Piece {
   const { w, d } = footprint(a, turn);
   const snap = (v: number) => (free && a.prop ? Math.round(v * 100) / 100 : (Math.round(v / (TILE / 2)) * TILE) / 2);
-  return { assetId: a.id, x: snap(at.x - w / 2), y: snap(at.y - d / 2), w, d, turn };
+  const offset = anchor(a, turn) ?? { x: w / 2, y: d / 2 };
+  return { assetId: a.id, x: snap(at.x - offset.x), y: snap(at.y - offset.y), w, d, turn };
 }
 /** Round the displacement symmetrically so a full turn cannot drift across half-tile ties. */
 export function turned(o: Piece, asset: YardAsset, free = false): Piece {
   const turn = (o.turn + 1) % 4;
   const { w, d } = footprint(asset, turn);
+  const old = anchor(asset, o.turn),
+    next = anchor(asset, turn);
+  if (old && next) return { ...o, turn, w, d, x: o.x + old.x - next.x, y: o.y + old.y - next.y };
   const step = free && asset.prop ? 0.01 : TILE / 2;
   const delta = Math.sign(o.w - w) * Math.round(Math.abs(o.w - w) / (2 * step));
   const snap = (v: number) => Math.round(v / step) * step;

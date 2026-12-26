@@ -81,7 +81,7 @@ Each block records the resolved tiles, heights, roads, rail, complete objects, o
 
 ## Custom assets and game links
 
-In Asset Editor, clone an asset under its own ID, edit it, then choose **Use in Map**. This stores a validated package in this browser. Find it under **Assets → Custom**. Packages keep their own layout and construction files.
+In [Asset Editor](asset-editor.md), create or remix an asset, edit it, then choose **File → Use in Map**. This stores a validated package in this browser. Find it under **Assets → Custom**. Packages keep their own layout and construction files.
 
 Choose **Embed custom assets** for a portable JSON file. **Reference by ID** expects the receiving build to have those packages registered. An unresolved reference keeps its ID and footprint and is shown with a striped destructible stand-in.
 

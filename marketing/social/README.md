@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Asset Editor | [Juniper Market](asset-editor/juniper.mp4) | [Build a shop, add rooftop equipment and knock out its supports in Test Smash](asset-editor/juniper-gameplay.mp4) |
 | Map Editor | [Rebuild the Mill](map-editor/rebuild.mp4) | [Restore the Mill Creek workshop and drive a dozer through it in Test Smash](map-editor/rebuild-gameplay.mp4) |
 | Wall damage | [Every Hit Counts](destruction/every-hit.mp4) | [River Mart marquee and two Los Angeles courtyard breaches](destruction/every-hit-gameplay.mp4) |
 | County signals | [Follow the Flags](signals/flags.mp4) | [HUD-free permit office demolition and objective handoff](signals/flags-gameplay.mp4) |

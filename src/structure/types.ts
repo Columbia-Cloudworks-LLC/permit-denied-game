@@ -100,6 +100,7 @@ export interface RoofForm {
  * along `axis` when `span` is 2) and rides their roof sections until they let go.
  */
 export interface RooftopFixture {
+  block?: import('./blockPlan').Block;
   /** A finite header tank using the existing heavy unit's supports and fall path. */
   cistern?: boolean;
   id: number;
@@ -126,6 +127,8 @@ export interface RooftopFixture {
 }
 
 export interface Cell {
+  finish?: import('./blockPlan').Block;
+  block?: import('./blockPlan').Block;
   salvageMultiplier?: number;
   buckled?: boolean;
   silo?: {id:string;cx:number;cy:number;radius:number;angle:number};
@@ -169,6 +172,7 @@ export interface RoofVertex {
 }
 
 export interface RoofSection {
+  block?: import('./blockPlan').Block;
   /** Original tooth boundaries survive structural/panel clipping. */
   tooth?: { axis: RoofAxis; minX: number; maxX: number; minY: number; maxY: number; eaveZ: number };
   /** Industrial panels share a bearing bay, but have independent covering/animation. */
@@ -218,6 +222,7 @@ export interface DecorBox {
 }
 
 export interface InteriorFixture {
+  block?: import('./blockPlan').Block;
   salvageMultiplier?: number;
   landingSupport?: { floor:number; gx:number; gy:number }[];
   pose: PropPose;
@@ -241,6 +246,7 @@ export interface InteriorFixture {
 }
 
 export interface Building {
+  authoredBlocks?: boolean;
   salvageMultiplier?: number;
   /** Authored hardware supplies its own per-cell paint through Town.placeDecor or yardDisplays. */
   ownShell?: boolean;
@@ -332,6 +338,7 @@ export interface Building {
 }
 
 export interface FloorTile {
+  block?: import('./blockPlan').Block;
   strain?: number;
   /** Envelope occupancy retained for roof generation; this location has no physical slab. */
   void?: boolean;
@@ -682,6 +689,12 @@ export function cellWorldBox(b: Building, cell: Cell): { x: number; y: number; w
   {
     const cs = b.cellSize, thick = .18;
     let x = b.x + cell.gx * cs, y = b.y + cell.gy * cs;
+    if(cell.block) {
+      const pillar=cell.block.kind==='pillar', along=cell.block.turn%2===0;
+      const thickness=pillar?.46:Math.min(cs,.26);
+      const w=pillar||!along?thickness:cs, d=pillar||along?thickness:cs;
+      return {x:x+(cs-w)/2,y:y+(cs-d)/2,w,d};
+    }
     if (b.elevatedTank || b.canopy || b.openDecks) return { x: x + cs * .5 - .16, y: y + cs * .5 - .16, w: .32, d: .32 };
     if (cell.coreSupport) return { x: x + cs * .5 - .3, y: y + cs * .5 - .3, w: .6, d: .6 };
     if (cell.role === "column" && cell.cladding?.hp === 0) {

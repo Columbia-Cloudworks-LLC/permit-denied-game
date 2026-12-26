@@ -188,7 +188,7 @@ export function readMap(raw: string): MapFile {
     check(
       idOK(id) &&
         record(a) &&
-        ['building', 'vehicle'].includes(a.kind) &&
+        ['building', 'vehicle','prop'].includes(a.kind) &&
         id === a.kind + ':' + a.id &&
         Array.isArray(a.files) &&
         a.files.every(

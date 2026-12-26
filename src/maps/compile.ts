@@ -29,6 +29,12 @@ export function salvage(b: Building) {
     structure +
     buildingBonus(b) +
     rooftopSalvage(b.rooftop) +
+    b.roofs.reduce((sum, r) => sum + Math.round((r.block?.cash ?? 0) * (b.salvageMultiplier ?? 1)), 0) +
+    b.floorTiles.reduce(
+      (sum, t) =>
+        sum + (t.floor && t.block?.kind === 'slab' ? Math.round(t.block.cash * (b.salvageMultiplier ?? 1)) : 0),
+      0,
+    ) +
     b.fixtures.reduce((s, f) => s + Math.round(fixtureCatalog(f.kind).cash * (f.salvageMultiplier ?? 1)), 0)
   );
 }
@@ -194,11 +200,11 @@ export function compileMap(
             for (let x = Math.floor(o.x); x <= Math.ceil(o.x + o.w); x++) grade.height[y * grade.cols + x] = z;
           for (const c of b.cells) {
             c.maxHp = c.hp *= o.strength ?? 1;
-            if (o.salvage !== undefined) c.salvageMultiplier = o.salvage;
+            if (o.salvage !== undefined) c.salvageMultiplier = (c.salvageMultiplier ?? 1) * o.salvage;
           }
           if (o.salvage !== undefined) {
             b.salvageMultiplier = o.salvage;
-            for (const f of b.fixtures) f.salvageMultiplier = o.salvage;
+            for (const f of b.fixtures) f.salvageMultiplier = (f.salvageMultiplier ?? 1) * o.salvage;
             for (const f of b.rooftop) f.value = Math.round(f.value * o.salvage);
           }
           owners.set('building:' + b.id, id);

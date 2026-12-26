@@ -16,6 +16,7 @@ import { worldToScreen } from "../world/iso";
 import { drawIsoBox, drawSlopedQuad, drawWorldPoly, PAL } from "./drawIso";
 import { drawRoofFrame, roofShowsFrame } from "./interiorDraw";
 import { daylight, illuminate, roofSlopeLight } from "./lighting";
+import { blockColor } from "../structure/blockPlan";
 import { shade } from "./palette";
 import { flatRoofTone } from "./roofFinish";
 
@@ -165,13 +166,17 @@ function drawRoofSection(
 ): void {
   const verts = applyBrokenRoofEdge(b, roof, pose, mask);
   const cols = roofColors(b, roof, verts, snow);
+  if (roof.block && !snow) {
+    cols.top = blockColor(roof.block);
+    cols.edge = shade(cols.top, .65);
+  }
   const faded = (roof.state === "falling" ? alpha * 0.9 : alpha) * (roof.material === 'glass' ? .28 : 1);
   // A brand fascia paints the eave band of a flat or canopy roof; the underside keeps the roof's own edge colour.
   const rim = roof.style === "flat" ? b.fasciaColor ?? cols.edge : cols.edge;
   drawSawtoothClosures(g, roof, cols.edge, faded);
   if (!roof.bay) {
     // A flat slab's underside draws slightly fainter than its edges.
-    drawRoofSlab(g, verts, cols.edge, faded, faded * 0.95, rim);
+    drawRoofSlab(g, verts, cols.edge, faded, faded * 0.95, rim, roof.block?.height);
     beforeCover?.();
     drawSlopedQuad(g, verts, cols.top, cols.edge, faded);
   } else if (verts.length === 4) {
@@ -207,8 +212,8 @@ function drawSawtoothClosures(g: Graphics, roof: RoofSection, edge: number, fade
 }
 
 /** Underside and edge faces of a roof face, so it reads as a slab rather than a sheet. */
-function drawRoofSlab(g: Graphics, face: Vert[], edge: number, alpha: number, underAlpha = alpha, rim = edge): void {
-  const under = face.map((v) => ({ ...v, z: v.z - ROOF_THICK }));
+function drawRoofSlab(g: Graphics, face: Vert[], edge: number, alpha: number, underAlpha = alpha, rim = edge, thickness = ROOF_THICK): void {
+  const under = face.map((v) => ({ ...v, z: v.z - thickness }));
   drawSlopedQuad(g, under.slice().reverse(), edge, edge, underAlpha);
   for (let i = 0; i < face.length; i++) {
     const n = (i + 1) % face.length;

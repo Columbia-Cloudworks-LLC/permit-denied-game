@@ -1,3 +1,4 @@
+import { digits, lengthBase } from "./building-archive.mjs";
 import { packContent } from "./content-keys.mjs";
 import { glob, readFile } from "node:fs/promises";
 
@@ -86,34 +87,38 @@ export async function buildingArchive() {
   return { paths, archive: encodeRuns(JSON.stringify(rows)) };
 }
 
-/** Base-36 distance (3 digits) and length (2). Never copy from within a run. */
+/** Index the interiors of matches too, so the next building can reuse any
+ * part of a repeated layout. Never copy from within the current run. */
 function encodeRuns(text) {
   const last = new Map();
+  const min = 6;
   let result = "";
-  for (let i=0; i<text.length;) {
-    const key = text.slice(i,i+7);
-    // Similar bays repeat short prefixes. An older match often captures the
-    // entire run. Bound the search so large catalogs stay cheap to pack.
-    const candidates = last.get(key) ?? [];
-    let distance = 0, length = 6;
+  for (let i = 0; i < text.length;) {
+    const candidates = last.get(text.slice(i, i + min)) ?? [];
+    let distance = 0, length = min - 1;
     for (const prev of candidates) {
-      if (i-prev >= 36**3 || i-prev < 7) continue;
-      let n=7;
-      while (n < 36**2-1 && prev+n<i && i+n<text.length && text[prev+n]===text[i+n]) n++;
+      if (i - prev >= 64 ** 4 / lengthBase || i - prev < min) continue;
+      let n = min;
+      while (n < lengthBase - 1 && prev + n < i && i + n < text.length && text[prev + n] === text[i + n]) n++;
       if (n > length) {
-        distance = i-prev;
+        distance = i - prev;
         length = n;
       }
     }
-    candidates.unshift(i);
-    if (candidates.length > 8) candidates.pop();
-    last.set(key,candidates);
     if (distance) {
-      result += "@" + distance.toString(36).padStart(3,"0") + length.toString(36).padStart(2,"0");
-      i+=length;
+      const token = distance * lengthBase + length;
+      result += "@" + digits[token >> 18] + digits[(token >> 12) & 63] + digits[(token >> 6) & 63] + digits[token & 63];
     } else {
-      result += text[i]==="@" ? "@@" : text[i];
-      i++;
+      result += text[i] === "@" ? "@@" : text[i];
+      length = 1;
+    }
+    const end = i + length;
+    for (; i < end; i++) {
+      const key = text.slice(i, i + min);
+      const entries = last.get(key) ?? [];
+      entries.unshift(i);
+      if (entries.length > 24) entries.pop();
+      last.set(key, entries);
     }
   }
   return result;

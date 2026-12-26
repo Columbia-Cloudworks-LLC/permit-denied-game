@@ -21,8 +21,8 @@ import { createSmash, createSubjectLot, lotBounds, stepSmash, type SmashSession 
 /** Render layers the inspector can switch off. They never change simulation state. */
 export const VIEW_LAYERS = ['walls', 'floors', 'contents', 'details', 'gear', 'debris', 'effects'] as const;
 export const VIEW_OVERLAYS = ['rooms', 'supports', 'collision'] as const;
-export type ViewLayer = typeof VIEW_LAYERS[number];
-export type ViewOverlay = typeof VIEW_OVERLAYS[number];
+export type ViewLayer = (typeof VIEW_LAYERS)[number];
+export type ViewOverlay = (typeof VIEW_OVERLAYS)[number];
 
 /** Everything about how the subject is shown; none of it is part of the exported package. */
 export interface ViewState {
@@ -49,10 +49,18 @@ export interface ViewState {
 
 export function defaultViewState(): ViewState {
   return {
-    climateId: '', season: 'summer', reveal: false, roofs: true, maxFloor: 99,
+    climateId: '',
+    season: 'summer',
+    reveal: false,
+    roofs: true,
+    maxFloor: 99,
     layers: { walls: true, floors: true, contents: true, details: true, gear: true, debris: true, effects: true },
     overlays: { rooms: false, supports: false, collision: false },
-    damage: 'intact', extraSteps: 0, facing: 0, variant: 0, parts: false,
+    damage: 'intact',
+    extraSteps: 0,
+    facing: 0,
+    variant: 0,
+    parts: false,
   };
 }
 
@@ -104,11 +112,14 @@ export class Viewport {
   lot: IsolateLot | undefined;
   onStatus: ((status: ViewportStatus) => void) | undefined;
   private subject: Subject | undefined;
-  private readonly renderer = new WorldRenderer();
+  readonly renderer = new WorldRenderer();
   private readonly particles = new ParticlePool();
-  private readonly input = new Keys();
+  readonly input = new Keys();
   /** Camera centre in unscaled screen units, and zoom. */
-  private camera = { x: 0, y: 0, zoom: 1 };
+  frozen = false;
+  private queuedSteps = 0;
+  private before?: { x: number; y: number; zoom: number };
+  camera = { x: 0, y: 0, zoom: 1 };
   private framed = false;
   private smash: SmashSession | undefined;
   private detachInput: (() => void) | undefined;
@@ -116,38 +127,61 @@ export class Viewport {
   private last = 0;
   private owed = 0;
 
-  private constructor(private readonly host: HTMLElement, private readonly app: Application) {
+  private constructor(
+    private readonly host: HTMLElement,
+    private readonly app: Application,
+  ) {
     host.replaceChildren(app.canvas);
     this.renderer.isolatedPreview = true;
     app.stage.addChild(this.renderer.root);
-    this.bindPointer(app.canvas);
-    new ResizeObserver(() => { if (this.mode === 'edit') this.render(); }).observe(host);
+    app.canvas.setAttribute('aria-label', 'Asset canvas');
+    new ResizeObserver(() => {
+      if (this.mode === 'edit' && host.isConnected && host.clientWidth) this.render();
+    }).observe(host);
   }
 
   static async boot(host: HTMLElement): Promise<Viewport> {
     const app = new Application();
     // The drawing buffer is kept so a snapshot can read the frame that is on screen.
-    await app.init({ width: 640, height: 480, resolution: 1, antialias: false, autoStart: false, background: 0x30362e, preference: 'webgl', preserveDrawingBuffer: true });
+    await app.init({
+      width: 640,
+      height: 480,
+      resolution: 1,
+      antialias: false,
+      autoStart: false,
+      backgroundAlpha: 0,
+      preference: 'webgl',
+      preserveDrawingBuffer: true,
+    });
     app.canvas.tabIndex = 0;
     return new Viewport(host, app);
   }
 
-  private size(): { width: number; height: number } {
-    return { width: Math.max(320, Math.floor(this.host.clientWidth) || 640), height: Math.max(240, Math.floor(this.host.clientHeight) || 480) };
+  size(): { width: number; height: number } {
+    return {
+      width: Math.max(1, Math.floor(this.host.clientWidth) || 640),
+      height: Math.max(1, Math.floor(this.host.clientHeight) || 480),
+    };
   }
 
   /** Show a new subject. The camera is kept when it is the same package being edited. */
   setSubject(subject: Subject | undefined, reframe: boolean): void {
     this.subject = subject;
     if (reframe) this.framed = false;
-    if (this.mode === 'smash') this.resetSmash(); else this.rebuild();
+    if (this.mode === 'smash') this.resetSmash();
+    else this.rebuild();
   }
 
   update(change: Partial<ViewState>): void {
-    const rebuild = REBUILD_KEYS.some(key => key in change && change[key] !== this.view[key]);
+    const rebuild = REBUILD_KEYS.some((key) => key in change && change[key] !== this.view[key]);
     Object.assign(this.view, change);
-    if (this.mode === 'smash') { this.applyDebug(); this.renderer.invalidate(); return; }
-    if (rebuild) this.rebuild(); else this.render();
+    if (this.mode === 'smash') {
+      this.applyDebug();
+      this.renderer.invalidate();
+      return;
+    }
+    if (rebuild) this.rebuild();
+    else this.render();
   }
 
   /** Run the damaged lot on by this many fixed steps. */
@@ -158,26 +192,48 @@ export class Viewport {
   private rebuild(): void {
     this.lot = undefined;
     if (this.subject) {
-      try { this.lot = buildViewLot(this.subject, this.view, this.particles); }
-      catch (error) { this.lot = undefined; this.render(); throw error; }
+      try {
+        this.lot = buildViewLot(this.subject, this.view, this.particles);
+      } catch (error) {
+        this.lot = undefined;
+        this.render();
+        throw error;
+      }
     }
     this.render();
   }
 
   fit(): void {
     if (!this.lot) return;
-    const box = lotBounds(this.lot), { width, height } = this.size();
+    const box = lotBounds(this.lot),
+      { width, height } = this.size();
     this.camera = {
-      x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2,
-      zoom: Math.min(4, 0.9 * Math.min(width / (box.maxX - box.minX), height / (box.maxY - box.minY))),
+      x: (box.minX + box.maxX) / 2,
+      y: (box.minY + box.maxY) / 2,
+      zoom: Math.min(
+        4,
+        0.91 * Math.min((width - 32) / (box.maxX - box.minX), Math.max(100, height - 155) / (box.maxY - box.minY)),
+      ),
     };
+    this.camera.y += 14 / this.camera.zoom;
     this.framed = true;
     if (this.mode === 'edit') this.render();
   }
 
   private applyDebug(): void {
     const { view, renderer } = this;
-    Object.assign(renderer.debug, defaultDebugView(), view.layers, view.overlays, { reveal: view.reveal, roofs: view.roofs, maxFloor: view.maxFloor, vehicles: true });
+    if (this.mode === 'smash') {
+      Object.assign(renderer.debug, defaultDebugView(), { vehicles: true });
+      return;
+    }
+    Object.assign(renderer.debug, defaultDebugView(), view.layers, view.overlays, {
+      reveal: view.reveal,
+      roofs: view.roofs,
+      maxFloor: view.maxFloor,
+      vehicles: true,
+      terrain: false,
+      roads: false,
+    });
   }
 
   private applyCamera(): void {
@@ -189,14 +245,26 @@ export class Viewport {
   /** Draw the edit view once. Fades are given a long step so they arrive settled. */
   render(): void {
     const { width, height } = this.size();
-    if (this.app.renderer.width !== width || this.app.renderer.height !== height) this.app.renderer.resize(width, height);
+    if (this.app.renderer.width !== width || this.app.renderer.height !== height)
+      this.app.renderer.resize(width, height);
     const lot = this.lot;
-    if (!lot) { this.renderer.root.visible = false; this.app.render(); return; }
+    if (!lot) {
+      this.renderer.root.visible = false;
+      this.app.render();
+      return;
+    }
     this.renderer.root.visible = true;
-    if (!this.framed) { this.fit(); return; }
+    if (!this.framed) {
+      this.fit();
+      return;
+    }
     for (const vehicle of bayVehicles(lot.bay)) {
-      const heading = this.view.facing * Math.PI / 2;
-      if (vehicle.heading !== heading || vehicle.debugParts !== this.view.parts) { vehicle.heading = heading; vehicle.debugParts = this.view.parts; vehicle.revision++; }
+      const heading = (this.view.facing * Math.PI) / 2;
+      if (vehicle.heading !== heading || vehicle.debugParts !== this.view.parts) {
+        vehicle.heading = heading;
+        vehicle.debugParts = this.view.parts;
+        vehicle.revision++;
+      }
     }
     this.applyDebug();
     this.applyCamera();
@@ -211,13 +279,20 @@ export class Viewport {
     const lot = this.lot;
     if (!lot || !this.onStatus) return;
     const status: ViewportStatus = { mode: this.mode, ...lotStatus(lot), zoom: this.camera.zoom };
-    if (this.smash) Object.assign(status, { cash: this.smash.cash, speed: dozerSpeed(lot.dozer), seconds: this.smash.ticks * SIM_DT, rubble: lot.town.rubble.length });
+    if (this.smash)
+      Object.assign(status, {
+        cash: this.smash.cash,
+        speed: dozerSpeed(lot.dozer),
+        seconds: this.smash.ticks * SIM_DT,
+        rubble: lot.town.rubble.length,
+      });
     this.onStatus(status);
   }
 
   /** Enter the sandbox: a larger lot, the dozer south of the subject, and the simulation running. */
   startSmash(): void {
     if (!this.subject || this.mode === 'smash') return;
+    this.before = { ...this.camera };
     this.mode = 'smash';
     this.detachInput = this.input.attach(window);
     this.resetSmash();
@@ -230,6 +305,9 @@ export class Viewport {
   /** Rebuild the sandbox lot from the current draft: every wall, the dozer and the cash back to the start. */
   resetSmash(): void {
     if (!this.subject || this.mode !== 'smash') return;
+    this.owed = 0;
+    this.frozen = false;
+    this.queuedSteps = 0;
     this.smash = createSmash(this.subject, this.view.variant);
     this.lot = this.smash.lot;
     dressIsolateLot(this.lot, this.view);
@@ -238,7 +316,7 @@ export class Viewport {
     this.particles.reseed(4517);
     this.input.reset();
     const at = worldToScreen(this.lot.dozer.x, this.lot.dozer.y - 5);
-    this.camera = { x: at.x, y: at.y, zoom: Math.max(0.9, Math.min(1.9, this.camera.zoom)) };
+    this.camera = { x: at.x, y: at.y, zoom: Math.max(0.7, Math.min(1.9, this.size().width / 430, this.camera.zoom)) };
     this.applyDebug();
     this.renderer.invalidate();
     this.report();
@@ -253,17 +331,29 @@ export class Viewport {
     this.smash = undefined;
     this.mode = 'edit';
     this.particles.clear();
-    this.framed = false;
+    if (this.before) this.camera = this.before;
+    this.before = undefined;
     this.rebuild();
   }
 
+  step() {
+    this.frozen = true;
+    this.queuedSteps++;
+  }
   private readonly tick = (now: number): void => {
     const session = this.smash;
     if (this.mode !== 'smash' || !session) return;
     this.frame = requestAnimationFrame(this.tick);
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    this.owed += dt;
+    if (this.frozen && !this.queuedSteps) return;
+    if (this.queuedSteps) {
+      this.owed = SIM_DT;
+      this.queuedSteps--;
+    } else this.owed += dt;
+    // A slow display may advance four ticks per frame. It can skip every exact
+    // multiple of six, so report whenever we cross a tenth of a second.
+    const before = Math.floor(session.ticks / 6);
     for (let steps = 0; this.owed >= SIM_DT && steps < 4; steps++) {
       const axis = this.input.axis();
       stepSmash(session, { throttle: axis.throttle, steer: axis.steer, blade: this.input.blade() }, this.particles);
@@ -271,9 +361,11 @@ export class Viewport {
     }
     if (this.owed > SIM_DT * 4) this.owed = 0;
     const { width, height } = this.size();
-    if (this.app.renderer.width !== width || this.app.renderer.height !== height) this.app.renderer.resize(width, height);
+    if (this.app.renderer.width !== width || this.app.renderer.height !== height)
+      this.app.renderer.resize(width, height);
     // Ease the camera after the dozer, looking a little ahead of it.
-    const dozer = session.lot.dozer, target = worldToScreen(dozer.x + Math.cos(dozer.heading) * 2, dozer.y + Math.sin(dozer.heading) * 2);
+    const dozer = session.lot.dozer,
+      target = worldToScreen(dozer.x + Math.cos(dozer.heading) * 2, dozer.y + Math.sin(dozer.heading) * 2);
     const ease = 1 - Math.exp(-dt * 5);
     this.camera.x += (target.x - this.camera.x) * ease;
     this.camera.y += (target.y - this.camera.y) * ease;
@@ -281,36 +373,8 @@ export class Viewport {
     this.renderer.layout(width, height, 0, 0);
     this.renderer.draw(session.lot.town, dozer, this.particles, [], dt, true);
     this.app.render();
-    if (session.ticks % 6 === 0) this.report();
+    if (this.frozen || Math.floor(session.ticks / 6) !== before) this.report();
   };
-
-  /** Drag pans and the wheel zooms about the pointer; a double click frames the subject again. */
-  private bindPointer(canvas: HTMLCanvasElement): void {
-    let drag: { x: number; y: number } | undefined;
-    canvas.addEventListener('pointerdown', event => {
-      canvas.focus();
-      if (this.mode !== 'edit') return;
-      drag = { x: event.clientX, y: event.clientY };
-      canvas.setPointerCapture(event.pointerId);
-    });
-    canvas.addEventListener('pointermove', event => {
-      if (!drag || this.mode !== 'edit') return;
-      this.camera.x -= (event.clientX - drag.x) / this.camera.zoom;
-      this.camera.y -= (event.clientY - drag.y) / this.camera.zoom;
-      drag = { x: event.clientX, y: event.clientY };
-      this.render();
-    });
-    const release = () => { drag = undefined; };
-    canvas.addEventListener('pointerup', release);
-    canvas.addEventListener('pointercancel', release);
-    canvas.addEventListener('dblclick', () => this.fit());
-    canvas.addEventListener('wheel', event => {
-      event.preventDefault();
-      const rect = canvas.getBoundingClientRect();
-      const ox = event.clientX - rect.left - rect.width / 2, oy = event.clientY - rect.top - rect.height / 2;
-      this.zoomBy(Math.exp(-event.deltaY * 0.0015), this.mode === 'edit' ? ox : 0, this.mode === 'edit' ? oy : 0);
-    }, { passive: false });
-  }
 
   /** Scale the view about a point given in pixels from the canvas centre. */
   zoomBy(factor: number, ox = 0, oy = 0): void {
@@ -324,6 +388,11 @@ export class Viewport {
   /** The view as it is drawn now, as a PNG. */
   snapshot(): Promise<Blob> {
     if (this.mode === 'edit') this.render();
-    return new Promise((resolve, reject) => this.app.canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('The canvas could not be read')), 'image/png'));
+    return new Promise((resolve, reject) =>
+      this.app.canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('The canvas could not be read'))),
+        'image/png',
+      ),
+    );
   }
 }

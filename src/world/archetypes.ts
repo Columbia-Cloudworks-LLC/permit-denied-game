@@ -1,3 +1,4 @@
+import { validateBlockPlan } from '../structure/blockValidation';
 import { bulk } from '../sim/stores';
 import { schools, schoolVariant } from "./schoolVariants";
 import { buildingPackages } from './data/buildings/packages';
@@ -9,6 +10,7 @@ import { FACADE_DETAIL_KINDS, type FacadeDetailDef } from '../structure/facadeDe
 export type ArchetypeId = string;
 /** Fully resolved, serializable building definition consumed by the building compiler. */
 export interface Archetype {
+  blockPlan?: import('../structure/blockPlan').BlockPlan;
   silos?: import('../structure/silos').SiloDef[];
   openDecks?: { columns: { x: number; y: number }[] };
   canopy?: { columns: { x: number; y: number }[] };
@@ -71,7 +73,13 @@ const layoutShape: Shape = { partitions: 'boolean', 'stairs?': [stairShape], 'co
   'floorDesigns?': [{ id: 'string', kind: 'string', x: 'number', y: 'number', w: 'number', d: 'number' }],
   contents: [{ id: 'string', kind: 'string', x: 'number', y: 'number', w: 'number', d: 'number', h: 'number', rotation: 'number' }] }] };
 const sectionShape: Shape = { id: 'string', role: 'string', x: 'number', y: 'number', w: 'number', d: 'number', floor: 'number', floors: 'number', layout: 'string', 'cantilever?': 'boolean' };
-const buildingShape: Shape = { version: 'number', id: 'string', kind: 'string', label: 'string', w: 'number', d: 'number', floors: 'number',
+const buildingShape: Shape = {
+  'blockPlan?': { 'origin?': {x: 'number',y:'number'}, removed:['string'], blocks:[{
+    id:'string',kind:'string',x:'number',y:'number',w:'number',d:'number',floor:'number',turn:'number',
+    material:'string',bearing:'boolean',strength:'number',cash:'number','height?':'number','color?':'number',
+    'hazard?':'boolean','text?':'string','fixture?':'string','unit?':'string','weight?':'string'
+  }] },
+  version: 'number', id: 'string', kind: 'string', label: 'string', w: 'number', d: 'number', floors: 'number',
   construction: 'string', 'layout?': 'string', 'footprint?': [['string']], 'sections?': [sectionShape],
   'partitions?': 'boolean', 'connections?': [{ a: 'string', b: 'string', at: 'number', width: 'number' }],
   'stairs?': [stairShape],
@@ -90,6 +98,10 @@ const buildingShape: Shape = { version: 'number', id: 'string', kind: 'string', 
   'facadeDetails?': [{ id: 'string', kind: 'string', floor: 'number', gx: 'number', gy: 'number', side: 'string', width: 'number', 'text?': 'string', 'faceColor?': 'number', 'trimColor?': 'number', 'textColor?': 'number' }],
   zones: { residential: 'number', commercial: 'number', industrial: 'number' },
   'campaign?': { levels: { '*': 'number' }, 'maxRepeats?': 'number', 'landmarkOnly?': 'boolean', 'zones?': ['string'], 'family?': 'string', 'exception?': 'boolean', 'urbanBands?': ['string'], 'streetRole?': 'string' } };
+
+export function packageShape(name:string) {
+  return name.endsWith('.building.json') ? buildingShape : name.endsWith('.layout.json') ? layoutShape : constructionShape;
+}
 
 const MONUMENT_FIGURE_IDS: readonly string[] = ['liberty', 'lattice-tower', 'wheel', 'sign', 'sphere', 'sphinx', 'sunshade-wings', 'fan-roof', 'cable-stay', 'space-needle', 'arches', 'moonlight-tower', 'smokestack', 'clock-tower', 'wind-turbine'];
 const MONUMENT_FALL_IDS: readonly string[] = ['topple', 'crumble', 'roll'];
@@ -118,6 +130,7 @@ export function validateBuildingDefinition(a: Archetype): string[] {
   const issues = validateConstruction(a.construction);
   const fatal = definitionHeaderIssue(a, issues);
   if (fatal) return [...issues, fatal];
+  if (a.blockPlan) issues.push(...validateBlockPlan(a.blockPlan,a.w,a.d,a.floors));
   coreCollapseIssues(a, issues);
   floorVoidIssues(a, issues);
   elevatedTankIssues(a, issues);
@@ -149,7 +162,7 @@ function knownStyle(a: Archetype): boolean {
 }
 function footprintMatches(a: Archetype): boolean {
   return a.footprint.length === a.floors && a.footprint.every(layer => layer.length === a.d &&
-    layer.every(row => row.length === a.w && !/[^#.]/.test(row)) && layer.some(row => row.includes('#')));
+    layer.every(row => row.length === a.w && !/[^#.]/.test(row)) && (!!a.blockPlan || layer.some(row => row.includes('#'))));
 }
 function coreCollapseIssues(a: Archetype, issues: string[]): void {
   const c = a.coreCollapse;
@@ -319,7 +332,7 @@ function siloSupportValid(a: Archetype, s: SiloDef): boolean {
 const silosOverlap = (s: SiloDef, o: SiloDef): boolean =>
   s.gx < o.gx + o.diameter && s.gx + s.diameter > o.gx && s.gy < o.gy + o.diameter && s.gy + s.diameter > o.gy;
 function openingIssues(a: Archetype, issues: string[]): void {
-  if (!a.elevatedTank && !a.canopy && !a.openings.some(o => o.floor === 0)) issues.push('Building needs a ground-floor entrance');
+  if (!a.elevatedTank && !a.canopy && !(a.blockPlan&&a.footprint[0].every(row=>!row.includes('#'))) && !a.openings.some(o => o.floor === 0)) issues.push('Building needs a ground-floor entrance');
   for (const opening of a.openings) {
     const issue = openingIssue(a, opening);
     if (issue) issues.push(issue);

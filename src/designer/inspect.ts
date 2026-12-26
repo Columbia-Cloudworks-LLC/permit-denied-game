@@ -93,6 +93,7 @@ function special(b: Building): InspectSection | undefined {
 
 /** Everything the game derives from the subject on this lot, for the inspector's read-only tab. */
 export function inspectSubject(subject: Subject, lot: IsolateLot): InspectSection[] {
+  if (subject.kind==='prop')return [{title:'Prop',rows:[['base',subject.source.base]]}];
   if (subject.kind === 'vehicle') {
     const d = subject.definition;
     return [

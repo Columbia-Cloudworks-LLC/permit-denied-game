@@ -125,7 +125,7 @@ function roofColumns(
   return columns;
 }
 
-function makeSection(
+export function makeSection(
   id: number,
   style: RoofStyle,
   support: { gx: number; gy: number }[],
@@ -1534,8 +1534,9 @@ export function stepRoofs(
   particles: ParticlePool,
   events: WorldEvent[],
   rubbleSpawns: RoofDebrisSpawn[],
-): void {
-  if (building.roofs.length === 0) return;
+): number {
+  if (building.roofs.length === 0) return 0;
+  let cash = 0;
   building.visualRevision++;
   let present = 0;
   let total = 0;
@@ -1545,12 +1546,16 @@ export function stepRoofs(
     const frac = roofBearing(building, roof, bearingCounts);
     present += frac.have;
     total += frac.total;
-    if (roof.state === "falling") stepFallingRoof(building, roof, dt, particles, rubbleSpawns);
+    if (roof.state === "falling") {
+      stepFallingRoof(building, roof, dt, particles, rubbleSpawns);
+      if (roof.fallT >= 1 && roof.block) cash += Math.round(roof.block.cash * (building.salvageMultiplier ?? 1));
+    }
     else stepStandingRoof(building, roof, frac, dt, particles, events);
   }
   // Once under 35% of the building's roof supports stand, every non-industrial roof comes down.
   if (total > 0 && present / total < 0.35) dropLooseRoofs(building, particles, events);
   building.roofDirty = roofsNeedStep(building);
+  return cash;
 }
 
 function dropLooseRoofs(building: Building, particles: ParticlePool, events: WorldEvent[]): void {
@@ -1611,7 +1616,7 @@ function stepStandingRoof(
     if (roof.unsupportedTime <= 1e-4) roof.state = "intact";
     return;
   }
-  roof.unsupportedTime += dt;
+  roof.unsupportedTime += roof.block ? dt * 3 / roof.block.strength : dt;
   const delay = roof.bay ? industrialFailureDelay(building, roof) : 0;
   const localTime = Math.max(0, roof.unsupportedTime - delay);
   roof.sag = Math.min(1, localTime / 0.26);

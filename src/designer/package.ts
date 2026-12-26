@@ -12,6 +12,7 @@ export interface PackageListItem {
 }
 
 const DRAFT_DIR = './data/buildings/draft';
+const PROP_DRAFT_DIR = './data/props/draft';
 const VEHICLE_DRAFT_DIR = './data/vehicles/draft';
 
 function pretty(value: unknown): string {
@@ -55,7 +56,7 @@ export function openVehiclePackage(path: string, files: Record<string, unknown>)
 
 /** A copy under a new id in the draft directory, so it can never be mistaken for the package it came from. */
 export function cloneDraft(source: DraftPackage, id: string, label?: string): DraftPackage {
-  const dir = `${source.kind === 'vehicle' ? VEHICLE_DRAFT_DIR : DRAFT_DIR}/${id}`;
+  const dir = `${source.kind === 'vehicle' ? VEHICLE_DRAFT_DIR : source.kind==='prop'?PROP_DRAFT_DIR:DRAFT_DIR}/${id}`;
   const primary = primaryFile(source);
   // A construction file the package carries is copied under its own id: two packages exporting one
   // construction id would make the game refuse to load its buildings.
@@ -74,12 +75,12 @@ export function cloneDraft(source: DraftPackage, id: string, label?: string): Dr
   const at = source.files.indexOf(primary);
   const entry = JSON.parse(primary.text) as Record<string, unknown>;
   entry.id = id;
-  if (label) entry[source.kind === 'vehicle' ? 'name' : 'label'] = label;
+  if (label) entry[source.kind === 'building' ? 'label' : 'name'] = label;
   delete entry.generationOrder;
   const construction = renamed.get(String(entry.construction));
   if (construction) entry.construction = construction;
   files[at] = { ...files[at]!, text: pretty(entry) };
-  return { id, kind: source.kind, files };
+  return { ...source, id, kind: source.kind, files };
 }
 
 export function newFromTemplate(kind: TemplateKind, id: string, files: Record<string, unknown> = BUILDING_FILES): DraftPackage {
@@ -135,14 +136,15 @@ export function nextDraftId(kind: string, now = Date.now()): string {
 export function draftFromFiles(picked: readonly { name: string; text: string }[]): DraftPackage {
   const vehicle = picked.find(file => fileKind(file.name) === 'vehicle');
   const building = picked.find(file => fileKind(file.name) === 'building');
-  const primary = building ?? vehicle;
-  if (!primary) throw new Error('Pick a .building.json (with its .layout.json files) or a .vehicle.json');
+  const prop=picked.find(file=>fileKind(file.name)==='prop');
+  const primary = building ?? vehicle ?? prop;
+  if (!primary) throw new Error('Pick a .building.json (with its .layout.json files) a .prop.json or a .vehicle.json');
   let id: unknown;
   try { id = (JSON.parse(primary.text) as { id?: unknown }).id; }
   catch (error) { throw new Error(`${primary.name}: malformed JSON: ${String(error)}`); }
   if (typeof id !== 'string' || !id) throw new Error(`${primary.name}: missing id`);
-  const kind: DraftKind = building ? 'building' : 'vehicle';
-  const dir = `${kind === 'vehicle' ? VEHICLE_DRAFT_DIR : DRAFT_DIR}/${id}`;
-  const wanted = kind === 'vehicle' ? [primary] : [primary, ...picked.filter(file => file !== primary && ['layout', 'construction'].includes(fileKind(file.name) ?? ''))];
+  const kind: DraftKind = building ? 'building' : vehicle?'vehicle':'prop';
+  const dir = `${kind === 'vehicle' ? VEHICLE_DRAFT_DIR : kind==='prop'?PROP_DRAFT_DIR:DRAFT_DIR}/${id}`;
+  const wanted = kind !== 'building' ? [primary] : [primary, ...picked.filter(file => file !== primary && ['layout', 'construction'].includes(fileKind(file.name) ?? ''))];
   return { id, kind, files: wanted.map(file => ({ name: file.name, path: `${dir}/${file.name}`, text: file.text })) };
 }

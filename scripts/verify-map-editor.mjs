@@ -174,11 +174,13 @@ try {
   await click(p, 'Resume draft');
   assert.equal(await exported(p), changed, 'Draft lost on reload');
   await click(p, 'Asset Editor');
-  await p.locator('#mode-edit').waitFor();
-  await p.locator('#save-to-map').click();
-  await p.getByText(/Clone the asset with a new ID/).waitFor();
+  await click(p, 'Remix');
+  await p.locator('#draft-title').click();
+  await p.locator('summary', { hasText: 'Save a copy' }).click();
   await p.locator('#clone-id').fill('map-example');
   await p.locator('#clone-draft').click();
+  await p.locator('#draft-title', { hasText: 'copy' }).waitFor();
+  await click(p, 'File');
   await p.locator('#save-to-map').click();
   await click(p, 'Assets');
   await p.getByLabel('Category', { exact: true }).selectOption('Custom');

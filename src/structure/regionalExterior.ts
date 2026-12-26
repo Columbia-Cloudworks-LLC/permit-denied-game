@@ -85,7 +85,7 @@ export function stampRegionalExterior(buildings: readonly Building[], climate: C
     const seed = regionalSeed(building, townSeed);
     building.region = { roofs: climate.roofs, walls: climate.walls, soil: climate.soil, seed };
     building.visualRevision++;
-    if (climate.roofs === "temperate" || building.retired || building.coreCollapse || building.facadeDetails.some(onRoof)) continue;
+    if (building.authoredBlocks || climate.roofs === "temperate" || building.retired || building.coreCollapse || building.facadeDetails.some(onRoof)) continue;
     const form = regionalRoofForm(building.archetypeId, climate.roofs, seed);
     if (form) applyRoofForm(building, form);
     if (form || PITCHED_HOSTS.has(building.archetypeId) || FLAT_HOSTS.has(building.archetypeId)) {

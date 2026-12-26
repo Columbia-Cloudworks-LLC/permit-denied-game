@@ -1,3 +1,4 @@
+import { installBlocks } from './installBlocks';
 import { coveredSupport, supportWear } from './covered';
 import { bearsCell, carried, checkCapacity } from "./bearing";
 import { SIGNATURE_BONUS } from "../world/regionalPlacement";
@@ -27,7 +28,7 @@ import type {
 import { beamSpan, cellCenter, cellPresent, impactWear, materialHp } from "./types";
 import { applyFixtureDamage, fixtureWorldBox, generateInteriors, stepInteriors, type FixtureFrag } from "./interior";
 import { generateRoofs, roofsNeedStep, stepRoofs, type RoofDebrisSpawn } from "./roof";
-import { generateRooftop, rooftopNeedsStep, stepRooftop, type DeadLoadDamage } from "./rooftop";
+import { generateRooftop, rooftopSeed, rooftopNeedsStep, stepRooftop, type DeadLoadDamage } from "./rooftop";
 
 let nextId = 1;
 
@@ -339,6 +340,7 @@ export function createBuilding(spec: BuildingSpec, definition?: Archetype): Buil
     roofDirty: false,
   };
   initializeAssemblies(building, archetype);
+  if(archetype?.blockPlan) installBlocks(building,archetype.blockPlan);
   return building;
 }
 
@@ -467,7 +469,9 @@ function initializeEnclosure(building: Building, archetype: Archetype | undefine
   building.floorTiles=allTiles;
   if (archetype?.canopy) for (const roof of building.roofs) roof.support = archetype.canopy.columns.map(p => ({ gx: p.x, gy: p.y }));
   building.fixtures = generateInteriors(building);
-  building.rooftop = generateRooftop(building);
+  // References in a remix must survive moving it from the editing lot to another site.
+  const seed = archetype?.blockPlan ? rooftopSeed({ ...building, x: 0, y: 0 }) : undefined;
+  building.rooftop = generateRooftop(building, seed);
 }
 export function createBuildingFromArchetype(
   archetypeId: ArchetypeId | string,
@@ -575,7 +579,21 @@ export function applyCellDamage(
   cell.lastHitNy = ny;
   const c = cellCenter(building, cell);
   let cash = was === "intact" && cell.hp <= cell.maxHp * 0.58 ? crackCell(cell, c, particles, events) : 0;
-  if (cell.hp <= 0 && (was === "intact" || was === "cracked" || cell.state === "cracked")) cash += breachCell(cell, c, particles, events);
+  if (cell.hp <= 0 && (was === "intact" || was === "cracked" || cell.state === "cracked")) {
+    cash += breachCell(cell, c, particles, events);
+    if((cell.block??cell.finish)?.hazard) {
+      particles.burst("metal",c.x,c.y,c.z,2.5);
+      events.push({kind:"blast",...c,mag:1.4,material:"metal"});
+      // A single burst weakens the adjacent bay. No recursive chain on the call stack.
+      for(const [dx,dy] of SPAN_DIRS){
+        const other=building.grid[cell.floor]?.[cell.gx+dx]?.[cell.gy+dy];
+        if(other && cellPresent(other)){
+          other.hp=Math.max(1,other.hp-32);
+          if(other.hp<=other.maxHp*.58)other.state="cracked";
+        }
+      }
+    }
+  }
   settleHit(building, cell, was, wasSolid, before, amount, c, particles);
   return cash;
 }
@@ -645,7 +663,7 @@ const SPAN_DIRS = [
   [0, -1],
 ] as const;
 
-function markSupported(building: Building, supported: boolean[]): void {
+export function markSupported(building: Building, supported: boolean[]): void {
   const { w, d, floors } = building;
   supported.fill(false);
   checkCapacity(building);
@@ -848,7 +866,7 @@ function stepBuildingStructure(
 
   stepFloorTiles(building, dt, result, scratch, building.floorTiles);
   if (building.loft) stepFloorTiles(building, dt, result, scratch, building.loft);
-  stepRoofs(building, dt, particles, events, roofSpawns);
+  result.cash += stepRoofs(building, dt, particles, events, roofSpawns);
   if (building.rooftop.length) stepRooftop(building, dt, particles, events, result, DEAD_LOAD_DAMAGE);
   const interiors = stepInteriors(building, particles, events);
   result.cash += interiors.cash;
@@ -986,7 +1004,7 @@ function stepFloorTiles(building: Building, dt: number, result: StructureStepRes
         continue;
       }
       // Stagger the break across a bay. Until release the tile still carries contents.
-      tile.strain = (tile.strain ?? 0) + dt;
+      tile.strain = (tile.strain ?? 0) + (tile.block ? dt * 3 / tile.block.strength : dt);
       if (tile.strain < (building.openDecks ? .13 * tile.floor : .14) + .025 * ((tile.gx + 2 * tile.gy) % 5)) continue;
       tile.strain = 0;
       building.collisionDirty = true;
@@ -1007,6 +1025,7 @@ function stepFloorTiles(building: Building, dt: number, result: StructureStepRes
     building.structureDirty = true;
     if (tile.fallT < 1) continue;
     tile.state = "gone";
+    if (tile.block?.kind === "slab") result.cash += Math.round(tile.block.cash * (building.salvageMultiplier ?? 1));
     if (loft) {
       for (const sign of [-1, 1]) result.fixtureFrags.push({
         x: building.x + (tile.gx + .5 + sign * .72) * building.cellSize,
@@ -1019,7 +1038,7 @@ function stepFloorTiles(building: Building, dt: number, result: StructureStepRes
     result.rubbleSpawns.push({
       x: building.x + (tile.gx + .5) * building.cellSize,
       y: building.y + (tile.gy + .5) * building.cellSize,
-      dx: .2, dy: 1, material: building.construction.floor,
+      dx: .2, dy: 1, material: tile.block?.material ?? building.construction.floor,
       floor: tile.floor, cellSize: building.cellSize,
     });
   }
