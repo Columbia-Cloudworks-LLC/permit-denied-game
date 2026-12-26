@@ -9,7 +9,7 @@ import type { StructureStepResult } from './building';
  * walls is whole, then leans toward the missing side and comes down the way its `fall` says:
  * it topples like a felled tree, crumbles where it stands, or breaks loose and rolls.
  */
-export const MONUMENT_FIGURES = ['liberty', 'lattice-tower', 'wheel', 'sign', 'sphere', 'sphinx', 'sunshade-wings', 'fan-roof', 'cable-stay', 'space-needle', 'arches', 'moonlight-tower', 'smokestack', 'clock-tower', 'wind-turbine'] as const;
+export const MONUMENT_FIGURES = ['liberty', 'lattice-tower', 'wheel', 'sign', 'sphere', 'sphinx', 'sunshade-wings', 'fan-roof', 'cable-stay', 'space-needle', 'arches', 'moonlight-tower', 'smokestack', 'clock-tower', 'wind-turbine', 'obelisk'] as const;
 export type MonumentFigure = typeof MONUMENT_FIGURES[number];
 /**
  * How the figure comes down. `topple`: over like a felled tree, striking the line it lands on.
@@ -388,9 +388,8 @@ function land(b: Building, result: StructureStepResult, particles: ParticlePool,
     const y = pose.y + s.dy * def.height * t + s.dx * side * girth * 0.35;
     result.rubbleSpawns.push({
       x, y, dx: s.dx * 0.6 - s.dy * side, dy: s.dy * 0.6 + s.dx * side,
-      material: 'metal', floor: 0, cellSize: b.cellSize, tint: def.color,
-      // Torn sheet: each piece lands as a curved plate of the statue's skin.
-      source: 'roof', panelW: Math.max(0.9, girth * 1.5), panelD: Math.max(0.7, girth * 1.05), heading: Math.atan2(s.dy, s.dx) + (i * 2.4) % Math.PI,
+      material: def.figure === 'obelisk' ? 'concrete' : 'metal', floor: 0, cellSize: b.cellSize, tint: def.color,
+      source: def.figure === 'obelisk' ? 'wall' : 'roof', panelW: Math.max(0.9, girth * 1.5), panelD: Math.max(0.7, girth * 1.05), heading: Math.atan2(s.dy, s.dx) + (i * 2.4) % Math.PI,
       // A bridge mast that falls across the river goes into it.
       sinks: !!def.span,
     });

@@ -43,6 +43,7 @@ const REGION_GEOGRAPHY: Readonly<Record<string, RegionGeography>> = {
   'US-KY': row([37.6, 250, 0.25, 0.2, 'limestone']),
   'US-LA': row([30.3, 10, 0.12, 0.7, 'alluvium']),
   'US-ME': row([45.2, 120, 0.25, 0.45, 'granite']),
+  'US-DC': row([38.9, 12, 0.25, 0.3, 'granite']),
   'US-MD': row([39.2, 60, 0.25, 0.3, 'granite']),
   'US-MA': row([42.3, 60, 0.25, 0.45, 'granite']),
   'US-MI': row([43.4, 250, 0.3, 0.3, 'limestone']),

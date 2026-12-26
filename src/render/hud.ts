@@ -595,7 +595,7 @@ export class Hud {
     const advisory = hudAdvisory(s);
     this.setNotice('#hud-advisory', advisory || degraded);
     this.renderAuthority('#hud-authority', s);
-    this.setText('#hud-clock-label', s.rampage ? 'Overtime' : elapsedClock ? 'Elapsed' : 'County Clock');
+    this.setText('#hud-clock-label', s.rampage ? 'Overtime' : elapsedClock ? 'Elapsed' : s.regionId === 'US-DC' ? 'District Clock' : 'County Clock');
     const modal = s.overlay !== 'none';
     // Opening, closing and folding the binder already sync it at the event.
     if (this.renderedModal !== modal) {
@@ -639,18 +639,18 @@ export class Hud {
     this.cashCounter.update(campaign ? Math.floor(campaign.levelEarned) : s.cash);
     this.cashTarget.hidden = elapsedClock && !campaign;
     this.root.querySelector<HTMLElement>('#hud-campaign')!.hidden = !campaign;
-    if (campaign) this.renderCampaign(campaign, s.season, hudWeather(s));
+    if (campaign) this.renderCampaign(campaign, s.season, hudWeather(s), s.regionId);
     else if (!elapsedClock) this.cashTarget.textContent = `Target $${CASH_TARGET.toLocaleString('en-US')}`;
   }
 
   private levelLine = '';
 
   /** County, season and sky on one line: the sky's label and glyph follow the county's climate. */
-  private renderCampaign(campaign: CampaignHud, season: SeasonId | undefined, weather: WeatherBadge | undefined): void {
+  private renderCampaign(campaign: CampaignHud, season: SeasonId | undefined, weather: WeatherBadge | undefined, regionId?:string): void {
     this.cashTarget.textContent = campaign.checklist ? 'Pause for list' :
       `of $${campaign.dollarTarget.toLocaleString('en-US')} ${campaign.dollarsReady ? 'DONE' : ''}`;
     const seasonName = season ? ` · ${season[0]!.toUpperCase()}${season.slice(1)}` : '';
-    const line = `${campaign.levelIndex}/7 ${campaign.levelName}${seasonName}${weather ? ` · ${weather.label}` : ''}`;
+    const line = `${regionId === 'US-DC' ? '' : campaign.levelIndex + '/7 '}${campaign.levelName}${seasonName}${weather ? ` · ${weather.label}` : ''}`;
     if (line !== this.levelLine) {
       this.levelLine = line;
       const label = this.root.querySelector<HTMLElement>('#hud-level-name')!;
@@ -948,6 +948,7 @@ function overlayPanelHtml(s: HudState, receipt: string): string {
 }
 
 function resultHeadline(s: HudState): string {
+  if (s.regionId === 'US-DC' && s.won) return 'PERMIT APPROVED';
   if (s.rampage && !s.route?.finished && !s.campaign?.victory) return s.death ?? (s.rampage.outcome === 'clear' ? 'FULL CLEAR' : 'CASHED OUT');
   if (s.won && (s.route?.finished || s.campaign?.victory)) {
     if (['CA-YT','CA-NT','CA-NU'].includes(s.regionId ?? '')) return 'TERRITORY CONDEMNED';
@@ -979,11 +980,12 @@ function resultActions(s: HudState): string {
   const button = (act: string, label: string, primary = false) =>
     `<button type="button" class="${primary ? 'primary' : ''}" data-act="${act}">${label}</button>`;
   if (s.won && (s.route?.finished || s.campaign?.victory)) {
+    if (s.regionId === 'US-DC') return button('world','World Map',true) + button('region','District Map') + button('home','Home Yard');
     return button('world', 'Choose Another State / Province', true) + button('home', 'Return to Home Yard');
   }
   if (!s.campaign) return button('restart', L.restart, true) + button('home', 'Home Yard') + button('title', L.mainMenu);
   const primary = s.won ? button('next', L.nextLevel, true) : button('retry', 'Retry Map', true);
-  return primary + button('world', 'World Map') + (s.regionId ? button('region', 'State Map') : '') +
+  return primary + button('world', 'World Map') + (s.regionId ? button('region', s.regionId === 'US-DC' ? 'District Map':'State Map') : '') +
     button('home', 'Home Yard') + (s.canContinue ? button('rampage', 'Continue Rampage') : '');
 }
 

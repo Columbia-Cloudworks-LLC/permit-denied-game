@@ -1,0 +1,4 @@
+{"version":1,"id":"dc-annex","label":"Parking information","w":9,"d":6,"floors":2,"kind":"shop","construction":"brick-mixed-use","roof":"flat","theme":"civic","windowStride":0,"wallColor":10064774,
+"features":{"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},"zones":{"residential":0,"commercial":0,"industrial":0},
+"traits":{"use":["landmark"],"form":["street-front"],"style":["local"],"scale":["low-rise"]},"campaign":{"levels":{"city-downtown":1},"landmarkOnly":true,"urbanBands":["downtown-core"]},"partitions":false,"connections":[],
+"sections":[{"id":"base","role":"base","x":0,"y":0,"w":9,"d":6,"floor":0,"floors":2,"layout":"floor.layout.json"}],"openings":[{"floor":0,"side":"south","at":0.5,"kind":"door"}],"facadeDetails":[],"cellSize":1}

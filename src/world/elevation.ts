@@ -22,9 +22,11 @@ export interface Relief extends TerrainField {
 }
 
 export function createRelief(ox: number, oy: number, width: number, depth: number,
-  sample: (x: number, y: number) => number, dry = false): Relief {
+  sample: (x: number, y: number) => number, dry = false, citySurvey = false): Relief {
+  // Large authored surveys share the tiled renderer. Keep the ordinary editor limit.
+  const limit = citySurvey ? 1152 : 512;
   if (![ox, oy, width, depth].every(Number.isSafeInteger) || Math.abs(ox) > 1e6 || Math.abs(oy) > 1e6 ||
-    width < 1 || depth < 1 || width > 512 || depth > 512) throw new RangeError("Invalid terrain bounds");
+    width < 1 || depth < 1 || width > limit || depth > limit || width * depth > 1_048_576) throw new RangeError("Invalid terrain bounds");
   const cols = width + 1, rows = depth + 1;
   const height = new Float32Array(cols * rows);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {

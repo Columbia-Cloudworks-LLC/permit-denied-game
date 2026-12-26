@@ -156,7 +156,7 @@ function shapeBackslopes(f: Relief) {
 /** Runs once, after subdivision and residential dressing. No second placement pass. */
 export function gradeTown(town: Town, natural: Profile, profile: Profile, dry = false, trail?: readonly [number, number][], steepBlocks = false) {
   const grid = town.surface!;
-  const f = createRelief(grid.ox, grid.oy, grid.cols, grid.rows, natural, dry);
+  const f = createRelief(grid.ox, grid.oy, grid.cols, grid.rows, natural, dry, !!town.network.survey);
   ribbons(f, town.network.segments, profile);
   const entries = drivewayEntries(town, profile);
   platforms(town, f, profile, entries);

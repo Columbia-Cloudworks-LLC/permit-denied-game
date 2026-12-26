@@ -28,6 +28,7 @@ const authored: Record<string, [Version, Version]> = {
   'gn-6324733': ['1.0.60', '1.0.90'], // St. John’s
   'gn-4893384': ['1.0.82', '1.0.90'], // Galena
   'gn-6172763': ['1.0.92', '1.0.92'], // Uranium City
+  'gn-4140963': ['1.1.16', '1.1.16'], // Washington, D.C.
   'gn-4378219': ['1.1.3', '1.1.3'], // Branson
   'gn-4699066': ['1.1.0', '1.1.0'], // Houston
   'gn-5734089': ['1.1.1', '1.1.1'], // Jordan Valley
@@ -37,7 +38,7 @@ const versions = new Intl.Collator('en', { numeric: true });
 export const compareVersions = versions.compare;
 
 export function cityHistory(site: Destination) {
-  const atlas = site.primary ? '1.0.59' : '1.0.60';
+  const atlas = site.id === 'gn-4140963' ? '1.1.16' : site.primary ? '1.0.59' : '1.0.60';
   const [firstPlan, latest] = authored[site.id] ?? [];
   const introduced = firstPlan && compareVersions(firstPlan, atlas) < 0 ? firstPlan : atlas;
   return { introduced, firstPlan, updated: latest ?? introduced };

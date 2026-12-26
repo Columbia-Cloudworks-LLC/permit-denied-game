@@ -19,7 +19,7 @@ import {
 import { bedHeight, WATER_LEVEL } from "./geography";
 import { firstCell, wetEdge } from "./footprint";
 import { meshQuadPolygon, crossingKind, derivedRoadBoxes, pointOnRoad, type RoadNetwork } from "./roads";
-import { supportedInterval, intersectsWater, neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
+import { developmentMask, supportedInterval, intersectsWater, neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
 import { aridLandscape, climateForBiome, type Bedrock, type ClimateEnvelope } from "./climate";
 import { aridLandUse, islandOrchardTree, landformIssues, mesaTierAt, placeLandforms, plantOrchard } from "./landforms";
 
@@ -943,8 +943,12 @@ export function validateFeatureLayout(
   if (movementBlocked(terrainTraversalAt(features, spawnX, spawnY, grid), frozen)) issues.push("spawn blocked by terrain");
   if (terrainTraversalAt(features, roadSpawnX, roadSpawnY, grid) !== "open") issues.push("road spawn blocked by terrain");
   const report = new Set<string>();
+  const nearby = grid.surface.length > 512 ** 2 ? developmentMask(grid, network, lots, buildings) : undefined;
   for (let iy = 0; iy < grid.rows; iy++) {
-    for (let ix = 0; ix < grid.cols; ix++) surfaceCellOverlaps(grid, ix, iy, network, buildings, lots, report);
+    for (let ix = 0; ix < grid.cols; ix++) {
+      if (nearby && !nearby[iy * grid.cols + ix]) continue;
+      surfaceCellOverlaps(grid, ix, iy, network, buildings, lots, report);
+    }
   }
   // Legacy admission checks stay separate from the new diagnostic findings.
   // A direct call returns both unless the caller collects diagnostics separately.

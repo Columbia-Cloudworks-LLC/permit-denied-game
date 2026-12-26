@@ -40,8 +40,9 @@ export async function openGame(browser, options, query) {
     entry = createHash("sha256").update(source).digest("hex");
     await route.fulfill({ response, body: instrumentBoot(source, dev) });
   });
+  await options.prepare?.(page);
   await page.goto(url.origin + "/?" + query);
-  await page.waitForFunction(() => window.game?.town, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.game?.town, null, { timeout: options.prepare ? 180000 : 60000 });
   // Match the historical full canvas even with the live HUD overlaid.
   await page.addStyleTag({ content: "#game-root{inset:0!important}" });
   const context = await page.evaluate(() => {

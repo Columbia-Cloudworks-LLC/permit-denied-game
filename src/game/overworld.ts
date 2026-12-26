@@ -7,6 +7,7 @@ import { UraniumCityMission } from './uraniumCityMission';
 import { SeattleMission } from './seattleMission';
 import { JordanValleyMission } from './jordanValleyMission';
 import { HoustonMission } from './houstonMission';
+import { WashingtonMission } from './washingtonMission';
 import { BransonMission } from './bransonMission';
 import { LosAngelesMission } from './losAngelesMission';
 import { AustinMission } from './austinMission';
@@ -21,6 +22,7 @@ export function projectsForCity(id: string | undefined, town: Town, contract = '
   if (id === 'seattle') return new SeattleMission(town, contract);
   if (id === 'jordan-valley' && contract === 'standard') return new JordanValleyMission(town);
   if (id === 'houston') return new HoustonMission(town);
+  if (id === 'washington-dc' && contract === 'standard') return new WashingtonMission(town, sharedCountyProgress().districtReferences());
   if (id === 'branson') return new BransonMission(town);
   if (id === 'los-angeles') return new LosAngelesMission(town);
   if (id === 'austin') return new AustinMission(town);
@@ -33,6 +35,7 @@ export { postcard } from '../render/postcard';
  * county generator, regional flavor data, progress store, road atlas loader, and map markup. Nothing in the
  * startup graph may import this module statically, or the chunk folds back into the initial JS.
  */
+import { sharedCountyProgress } from './countyProgress';
 import { destinationById, destinationFor } from '../world/destinations';
 import { prepareSiteArt } from '../world/cityPlans/siteArt';
 import { applyProfile } from '../world/placeProfiles';
@@ -99,6 +102,7 @@ export function validReplaySite({ rules, campaign }: Pick<Playthrough, 'rules' |
   if (!rules.regionId || !rules.countyIndex) return !county && rules.destinationId === undefined;
   const site = destinationFor(rules.regionId, rules.countyIndex, rules.destinationId);
   if (!site) return false;
+  if (site.regionId === 'US-DC' && !sharedCountyProgress().isUnlocked(rules.kind, site.regionId, site.index)) return false;
   if (!campaign) return true;
   return !!county && destinationFor(county.regionId, county.index, county.destinationId)?.id === site.id;
 }

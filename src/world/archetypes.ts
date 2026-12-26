@@ -103,7 +103,7 @@ export function packageShape(name:string) {
   return name.endsWith('.building.json') ? buildingShape : name.endsWith('.layout.json') ? layoutShape : constructionShape;
 }
 
-const MONUMENT_FIGURE_IDS: readonly string[] = ['liberty', 'lattice-tower', 'wheel', 'sign', 'sphere', 'sphinx', 'sunshade-wings', 'fan-roof', 'cable-stay', 'space-needle', 'arches', 'moonlight-tower', 'smokestack', 'clock-tower', 'wind-turbine'];
+const MONUMENT_FIGURE_IDS: readonly string[] = ['liberty', 'lattice-tower', 'wheel', 'sign', 'sphere', 'sphinx', 'sunshade-wings', 'fan-roof', 'cable-stay', 'space-needle', 'arches', 'moonlight-tower', 'smokestack', 'clock-tower', 'wind-turbine', 'obelisk'];
 const MONUMENT_FALL_IDS: readonly string[] = ['topple', 'crumble', 'roll'];
 const BUILDING_KINDS: readonly string[] = ['house', 'shop', 'industrial'];
 const ROOF_STYLES: readonly string[] = ['gable', 'flat', 'shed', 'sawtooth'];
@@ -208,7 +208,7 @@ function monumentIssues(a: Archetype, issues: string[]): void {
   const m = a.monument;
   if (!m) return;
   const host = a.roof === 'flat' && a.floors <= 3 && !a.coreCollapse && !a.elevatedTank && !a.silos?.length && !a.canopy && !a.openDecks;
-  const valid = MONUMENT_FIGURE_IDS.includes(m.figure) && within(m.height, 2, 48) && m.minimumSupport > 0 && m.minimumSupport < 1 &&
+  const valid = MONUMENT_FIGURE_IDS.includes(m.figure) && within(m.height, 2, m.figure === 'obelisk' ? 83 : 48) && m.minimumSupport > 0 && m.minimumSupport < 1 &&
     (m.fall === undefined || MONUMENT_FALL_IDS.includes(m.fall)) && (m.reach === undefined || (m.fall === 'roll' && within(m.reach, 4, 80))) && (m.girth === undefined || within(m.girth, .02, .4)) && (m.crush === undefined || ((m.fall ?? 'topple') === 'topple' && within(m.crush, 1, 400))) &&
     within(m.warningDuration, .2, 4) && within(m.fallDuration, 1, 6) && within(m.bonus, 0, 20000) && Number.isInteger(m.color) && within(m.color, 0, 0xffffff);
   if (!host || !valid) issues.push('Invalid monument configuration');

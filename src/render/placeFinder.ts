@@ -64,7 +64,7 @@ export function findPlace(progress: CountyProgress, mode: SessionKind, choose: (
     function appendPage() {
       for (const d of matches.slice(offset, offset + 32)) {
         const row = document.createElement('button');
-        row.innerHTML = `<span>${favorites.has(d.id) ? '★ ' : ''}${escapeHtml(d.name)}<small>${escapeHtml(regionById(d.regionId)!.name)} · ${d.regionId} · District ${d.index}</small></span>
+        row.innerHTML = `<span>${favorites.has(d.id) ? '★ ' : ''}${escapeHtml(d.name)}<small>${escapeHtml(regionById(d.regionId)!.name)} · ${d.regionId}${d.regionId === 'US-DC' ? ' · Federal district' : ' · District ' + d.index}</small></span>
           <em>${!unlocked(d) ? 'Locked' : progress.visited(d.id) ? 'Cleared' : recent.includes(d) ? 'Recent' : d.planId ? 'Authored' : ''}</em>`;
         row.onclick = () => go(d);
         results.append(row);

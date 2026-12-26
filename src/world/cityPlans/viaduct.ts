@@ -8,14 +8,15 @@ import { reattach } from './harborInterchange';
 
 /** Raise two uninterrupted blocks, retaining lane IDs and every ground
  * connection on the transverse street. A new driveway vetoes the upgrade. */
-export function viaduct(t: Town, x: number, y: number, block: number, rise: number) {
+export function viaduct(t: Town, x: number, y: number, block: number, rise: number, axis: 'x' | 'y' = 'x') {
+  const other = axis === 'x' ? 'y' : 'x', at = axis === 'x' ? y : x;
   const net = t.network;
   const cross = net.nodes.find((n) => n.x === x && n.y === y);
   if (!cross || net.hasDecks || t.roadBridges?.length || t.placeDecor) return;
   const decks = net.segments.filter((s) => {
     const a = s.points[0],
       b = s.points.at(-1)!;
-    return a.y === y && b.y === y && b.x - a.x === block && (s.startId === cross.id || s.endId === cross.id);
+    return a[other] === at && b[other] === at && b[axis] - a[axis] === block && (s.startId === cross.id || s.endId === cross.id);
   });
   if (decks.length !== 2 || decks.some((s) => net.accesses.some((a) => a.segmentId === s.id))) return;
   const builder = new RoadBuilder('viaduct-');
@@ -31,7 +32,7 @@ export function viaduct(t: Town, x: number, y: number, block: number, rise: numb
   const piers: Pier[] = [];
   for (const s of decks) {
     const west = s.endId === cross.id;
-    const origin = s.points[0].x;
+    const origin = s.points[0][axis];
     const foot = west ? s.points[0] : s.points.at(-1)!;
     reattach(s, cross, high);
     s.layer = 1;
@@ -40,20 +41,20 @@ export function viaduct(t: Town, x: number, y: number, block: number, rise: numb
     // Half-unit stations coincide with the rail panels and the fracture cuts.
     s.points = Array.from({ length: block * 2 + 1 }, (_, i) => {
       const u = Math.max(0, ((west ? i / 2 : block - i / 2) - 2.5) / (block - 2.5));
-      return { x: origin + i / 2, y, elev: foot.elev + (high.elev - foot.elev) * u * u * (3 - 2 * u) };
+      return { x: axis === 'x' ? origin + i / 2 : x, y: axis === 'x' ? y : origin + i / 2, elev: foot.elev + (high.elev - foot.elev) * u * u * (3 - 2 * u) };
     });
     for (const offset of [6, 14]) {
       const i = west ? (block - offset) * 2 : offset * 2;
       const p = s.points[i],
-        base = heightAt(t.terrain, p.x, y);
+        base = heightAt(t.terrain, p.x, p.y);
       if (p.elev - base < 1.4) continue;
       piers.push({
         x: p.x,
-        y,
+        y: p.y,
         base,
         top: p.elev - 0.5,
         width: s.width,
-        heading: 0,
+        heading: axis === 'x' ? 0 : Math.PI/2,
         segmentId: s.id,
         first: i - 5,
         end: i + 5,

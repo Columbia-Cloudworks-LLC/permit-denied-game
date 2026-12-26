@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 const vite = await createServer({ server: { middlewareMode: true, watch: null, hmr: false }, logLevel: 'error' });
 try {
   const { DESTINATIONS, destinationPlan } = await vite.ssrLoadModule('/src/world/destinations.ts');
-  const { REGIONS } = await vite.ssrLoadModule('/src/world/regions.ts');
-  const regions = REGIONS.map(({ id, name, kind }) => {
+  const { REGIONS, DISTRICT } = await vite.ssrLoadModule('/src/world/regions.ts');
+  const regions = [...REGIONS, DISTRICT].map(({ id, name, kind }) => {
     const sites = DESTINATIONS.filter(site => site.regionId === id);
     const authored = [], generated = [];
     for (const site of sites) {
@@ -27,7 +27,7 @@ try {
   const total = tally(regions);
   assert.equal(new Set(DESTINATIONS.map(site => site.id)).size, total.destinations);
   assert.equal(total.destinations, DESTINATIONS.length);
-  const byKind = Object.fromEntries(['state', 'province', 'territory'].map(kind =>
+  const byKind = Object.fromEntries(['state', 'province', 'territory', 'district'].map(kind =>
     [kind, tally(regions.filter(row => row.kind === kind))]));
   console.log(JSON.stringify({ total, byKind, regions }, null, 2));
 } finally {

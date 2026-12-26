@@ -79,7 +79,7 @@ function definition(region: RegionDef, site: Destination): CountyDef {
     id: site.districtId, destinationId: site.id, regionId: region.id, index: site.index,
     name: plan?.name ?? (site.primary ? countyName(region, archetype) : site.name),
     shortName: site.name,
-    mapName: !site.primary ? site.name : archetype.id === 'capitol' ? region.capitol : plan?.name ?? COUNTY_NAMES[archetype.id],
+    mapName: region.kind === 'district' || !site.primary ? site.name : archetype.id === 'capitol' ? region.capitol : plan?.name ?? COUNTY_NAMES[archetype.id],
     archetype, level, seed: site.seed,
   };
   definitions.set(site.id, result);
@@ -88,6 +88,7 @@ function definition(region: RegionDef, site: Destination): CountyDef {
 
 /** The seven original stops remain the district defaults. */
 export function regionCounties(region: RegionDef): CountyDef[] {
+  if (region.kind === 'district') return [definition(region, destinationFor(region.id, 6)!)];
   return COUNTY_ARCHETYPES.map(({index}) => definition(region, destinationFor(region.id, index)!));
 }
 

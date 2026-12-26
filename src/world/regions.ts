@@ -5,7 +5,7 @@
  */
 
 export type RegionCountry = 'US' | 'CA';
-export type RegionKind = 'state' | 'province' | 'territory';
+export type RegionKind = 'district' | 'state' | 'province' | 'territory';
 export type RegionFlavorId =
   | 'grain-belt'
   | 'great-lakes-works'
@@ -114,7 +114,12 @@ export const REGIONS: readonly RegionDef[] = [
 
 export const REGION_GRID = { cols: 12, rows: 9 } as const;
 
-const BY_ID = new Map(REGIONS.map(region => [region.id, region]));
+// Standalone federal district. It owns a single stop, outside the 63 seven-county sheets.
+export const DISTRICT: RegionDef = {
+  id: 'US-DC', country: 'US', kind: 'district', name: 'District of Columbia', postal: 'DC',
+  capitol: 'Washington, D.C.', flavor: 'northeast-rowhouse', tile: [8,5],
+};
+const BY_ID = new Map([...REGIONS, DISTRICT].map(region => [region.id, region]));
 
 export function regionById(id: string | null | undefined): RegionDef | undefined {
   return id ? BY_ID.get(id) : undefined;

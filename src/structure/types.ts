@@ -252,6 +252,8 @@ export interface Building {
   ownShell?: boolean;
   /** Local trim is drawn only with its surviving roof deck or wall span. */
   placeRoofHeight?: number;
+  /** Whole architectural skin until the first breach. Then use the surviving spans. */
+  placeModel?: import('../render/WorldRenderer').Cmd;
   placeRoof?: (g: import("pixi.js").Graphics, deck: import("../render/buildingSurfaces").FlatDeck,
     alpha: number, snow: boolean) => void;
   /** Continue site trim over bespoke shop and apartment facades. */
