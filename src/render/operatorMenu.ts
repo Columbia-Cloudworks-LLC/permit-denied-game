@@ -1,3 +1,4 @@
+import { OTTAWA_ID, isNationalCapital } from '../game/nationalCapital';
 import { cityContract } from '../game/cityContracts';
 import { TRIP_LIGHT, tripLight } from './tripLight';
 import { lastStop } from '../game/lastStop';
@@ -216,7 +217,7 @@ export class OperatorMenu {
   private readonly menuActs: Record<string, () => void> = {
     resume: () => this.actions.resume(),
     'abort-world': () => this.checkOut('Abort mission and return to World Map?', 'Abort Mission', () => this.actions.abortMap?.(false)),
-    'abort-state': () => this.checkOut('Abort mission and return to State Map?', 'Abort Mission', () => this.actions.abortMap?.(true)),
+    'abort-state': () => this.checkOut(`Abort mission and return to ${this.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map'}?`, 'Abort Mission', () => this.actions.abortMap?.(true)),
     'abort-yard': () => this.checkOut('Abort mission and return to Home Yard?', 'Abort Mission', () => this.actions.homeYard?.()),
     'end-rampage': () => this.actions.cashOut?.(),
     restart: () => this.checkOut('Restart this site?', 'Restart', () => this.actions.restart()),
@@ -277,9 +278,10 @@ export class OperatorMenu {
   private pickMapTarget(target: Element, via: 'click' | 'key'): boolean {
     if (this.page === 'overworld' && target.closest('[data-capital]')) {
       this.lastPick = undefined;
-      this.regionId = 'US-DC';
-      this.countyIndex = 6;
-      this.destinationId = 'gn-4140963';
+      const ottawa = target.closest('[data-capital="ottawa"]');
+      this.regionId = ottawa ? 'CA-ON' : 'US-DC';
+      this.countyIndex = ottawa ? 7 : 6;
+      this.destinationId = ottawa ? OTTAWA_ID : 'gn-4140963';
       this.navigate('region');
       return true;
     }
@@ -361,7 +363,7 @@ export class OperatorMenu {
         this.countyIndex = finished.countyIndex;
         this.destinationId = finished.destinationId;
         this.navigate('region');
-        if (this.regionId === 'US-DC') this.atlasView?.showDistrictRequirements();
+        if (isNationalCapital(this.regionId,this.destinationId)) this.atlasView?.showDistrictRequirements();
         return;
       }
       const stop = revisit && this.world.recentPlaces()[0];
@@ -485,8 +487,8 @@ export class OperatorMenu {
 
   private deploy(): void {
     if (!this.regionId || !this.countyIndex) return;
-    if (!this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) {
-      if (this.regionId === 'US-DC') this.atlasView?.showDistrictRequirements();
+    if (!this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex, this.destinationId)) {
+      if (isNationalCapital(this.regionId,this.destinationId)) this.atlasView?.showDistrictRequirements();
       return;
     }
     const deployment: CountyDeployment = {
@@ -833,7 +835,7 @@ export class OperatorMenu {
         '<button data-menu-action="end-rampage">End Rampage &amp; Cash Out</button>' :
         `${setup.checklist ? '<button data-menu-action="restart">Restart Map</button>' : ''}<button data-menu-action="abort-yard">Abort Mission – Return to Home Yard</button>
          <button data-menu-action="abort-world">Abort Mission – Return to World Map</button>
-         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to State Map</button>' : ''}`}
+         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to '+(setup.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map')+'</button>' : ''}`}
       </div>
       <nav class="desk-tools">${setup.checklist ? '' : '<button data-nav="equipment">Equipment &amp; Objective</button>'}<button data-nav="settings">Options</button><button data-nav="controls">Controls</button><button data-nav="about">About</button></nav>`;
     return `<header class="pause-ledger">

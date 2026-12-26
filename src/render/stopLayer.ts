@@ -24,7 +24,7 @@ export class StopLayer {
       const button = document.createElement('button');
       const name = document.createElement('span');
       const stem = document.createElement('i');
-      const locked = !state.progress.isUnlocked(state.kind, region, site.index);
+      const locked = !state.progress.isUnlocked(state.kind, region, site.index, site.id);
       const cleared = state.progress.visited(site.id);
       const played = journal().visits.has(site.id);
       const caption = site.name;

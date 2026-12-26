@@ -1,4 +1,5 @@
-import { capitalZone, visitedCounties, type Reference, type Zone } from '../game/districtReferences';
+import canada from '../world/canadaBands.json';
+import { ottawaZone, type CanadaZone, capitalZone, visitedCounties, type Reference, type Zone } from '../game/districtReferences';
 import type { CountyProgress } from '../game/countyProgress';
 import type { AtlasData } from '../world/atlas';
 import type { RegionDef } from '../world/regions';
@@ -6,21 +7,33 @@ import { countyId } from '../world/counties';
 import bands from '../world/timeZoneBands.json';
 import './atlasZones.css';
 
-// Only the contiguous states take part. Show actual boundaries inside a state
-// while making its single D.C. credit explicit on the state sheet.
+// Keep local boundaries visible even when a whole province earns just one stamp.
+const caSplit: Partial<Record<string, CanadaZone[]>> = {
+  BC: ['Mountain'], NU: ['Central','Mountain'], ON: ['Central'], QC: ['Atlantic'], NL: ['Atlantic'],
+};
 const split: Record<string, Zone> = {
   ID: 'Pacific', OR: 'Mountain', NV: 'Mountain', ND: 'Mountain', SD: 'Mountain',
   NE: 'Mountain', KS: 'Mountain', TX: 'Mountain', MI: 'Central', IN: 'Central',
   KY: 'Central', TN: 'Eastern', FL: 'Central',
 };
-const colors: Record<Zone, string> = {
+const colors: Record<CanadaZone, string> = {
+  Atlantic: '#76cfbf', Newfoundland: '#f49e89',
   Pacific: '#99c6e6', Mountain: '#f0c48a', Central: '#b0d1a0', Eastern: '#d3b4d6',
 };
-const zones = Object.keys(colors) as Zone[];
-const swatch = (zone: Zone, done: boolean, full = false) =>
+const zones: Zone[] = ['Pacific','Mountain','Central','Eastern'];
+const caZones: CanadaZone[] = [...zones,'Atlantic','Newfoundland'];
+type Credit = Pick<Reference,'verified'> & {zone:CanadaZone};
+const swatch = (zone: CanadaZone, done: boolean, full = false) =>
   `<span class="zone-key${done ? ' earned' : ''}"><i style="background:${colors[zone]}">${done ? '✓' : ''}</i>${zone}${full ? ' Time' : ''}${done ? '<span class="sr-only"> complete</span>' : ''}</span>`;
 
 export function stateZone(region: RegionDef, progress: CountyProgress, schematic: boolean) {
+  const ca = ottawaZone(region.id);
+  if (ca) {
+    const more = schematic ? [] : caSplit[region.postal] ?? [];
+    const refs = progress.ottawaReferences();
+    const key = (z:CanadaZone) => swatch(z,refs.some(r=>r.zone===z && r.verified),!more.length);
+    return `<div class="state-zone canada-zone">${[ca,...more].map(key).join('')}${more.length || region.postal === 'YT' ? '<span>Condemning '+region.name+' gives you credit for '+ca+' Time toward Ottawa.</span>' : ''}</div>`;
+  }
   const zone = capitalZone(region.id);
   if (!zone) return '';
   const second = !schematic && split[region.postal];
@@ -31,21 +44,32 @@ export function stateZone(region: RegionDef, progress: CountyProgress, schematic
 
 /** The same projected cuts are clipped to the mainland or to one enlarged state.
  * The offline tile map has no geographic coordinates. Use each state's scoring zone there. */
-export function zoneOverlay(atlas: AtlasData, regions: readonly RegionDef[], refs: Reference[], sheet = false) {
+export function zoneOverlay(atlas: AtlasData, regions: readonly RegionDef[], refs: Reference[], sheet = false, north: Credit[] = []) {
   const states = regions.filter(r => capitalZone(r.id));
+  const provinces = regions.filter(r => ottawaZone(r.id));
+  return draw(states,refs,false)+draw(provinces,north,true);
+  function draw(states: readonly RegionDef[], refs: Credit[], ca:boolean):string {
   if (!states.length) return '';
+  const yukon = ca && !atlas.schematic && states.find(r=>r.id==='CA-YT');
+  if (yukon) states = states.filter(r=>r!==yukon);
   const land = states.map(r => atlas.regions[r.id]!.d).join('');
-  const clip = sheet ? 'atlas-sheet-clip' : 'zone-land';
+  const clip = sheet ? 'atlas-sheet-clip' : ca ? 'ca-zone-land' : 'zone-land';
   const defs = sheet ? '' : `<defs><clipPath id="${clip}"><path d="${land}"/></clipPath></defs>`;
-  const drawn = zones.map(zone => {
+  const drawn = (ca ? caZones : zones).map(zone => {
     const done = refs.some(r => r.zone === zone && r.verified);
-    const d = atlas.schematic ? states.filter(r => capitalZone(r.id) === zone).map(r => atlas.regions[r.id]!.d).join('') : bands[zone];
+    const assigned = (r:RegionDef) => (ca ? ottawaZone : capitalZone)(r.id) === zone;
+    const d = atlas.schematic ? states.filter(assigned).map(r => atlas.regions[r.id]!.d).join('')
+      : ca ? canada[zone] : bands[zone as Zone];
     if (!d) return '';
     const id = clip + '-' + zone;
     const borders = done ? `<clipPath id="${id}"><path d="${d}"/></clipPath><path class="earned-borders" d="${land}" clip-path="url(#${id})"/>` : '';
     return `<g data-time-zone="${zone}" class="zone-band${done ? ' earned' : ''}"><path class="zone-wash" fill="${colors[zone]}" d="${d}"/>${borders}</g>`;
   }).join('');
-  return `${defs}<g aria-hidden="true" class="zone-overlay" clip-path="url(#${clip})">${drawn}</g>`;
+  // Yukon is on UTC-7 year round. Its campaign band follows British Columbia.
+  const earned = refs.some(r=>r.zone==='Pacific' && r.verified);
+  const yt = yukon ? `<g class="zone-overlay zone-band${earned?' earned':''}" aria-hidden="true"><path class="zone-wash" fill="${colors.Pacific}" d="${atlas.regions[yukon.id]!.d}"/>${earned?`<path class="earned-borders" d="${atlas.regions[yukon.id]!.d}"/>`:''}</g>` : '';
+  return `${defs}<g aria-hidden="true" class="zone-overlay" clip-path="url(#${clip})">${drawn}</g>${yt}`;
+  }
 }
 
 const icons = {
@@ -61,10 +85,11 @@ export function citySymbol(status: CityStatus) {
 }
 const types = Object.keys(icons) as CityStatus[];
 
-export function atlasKey(refs: Reference[]) {
+export function atlasKey(refs: Reference[], north: Credit[] = []) {
   const legend = types.map(k => `<span>${citySymbol(k)}${labels[k]}</span>`).join('');
   return `<div class="atlas-guide"><div class="city-key">${legend}</div><h3>U.S. time zones</h3>
     <div class="zone-list">${zones.map(zone => swatch(zone, refs.some(r => r.zone === zone && r.verified))).join('')}</div>
+    ${north.length ? `<h3>Canadian time zones</h3><div class="zone-list canadian">${caZones.map(zone=>swatch(zone,north.some(r=>r.zone===zone&&r.verified))).join('')}</div>` : ''}
     <p>Green borders show completed time zones.</p></div>`;
 }
 

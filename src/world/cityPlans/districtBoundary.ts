@@ -5,7 +5,9 @@ import { isoQuad, worldToScreen } from '../iso';
 import { Rng } from '../../game/rng';
 
 // Continue the low roofline, river mouths and tree canopy behind the playable survey.
-export const districtBoundary: NonNullable<CityPlan['perimeter']> = {
+export const districtBoundary = cityBoundary(false);
+export function cityBoundary(ottawa: boolean): NonNullable<CityPlan['perimeter']> {
+  return {
   band,
   overviewFloor: 0.022,
   batchOverview: true,
@@ -28,7 +30,7 @@ export const districtBoundary: NonNullable<CityPlan['perimeter']> = {
         if (x >= -126 && x < east + 107 && y >= -126 && y < south + 107) continue;
         if (x + y < -650 || x + y > 2700 || x - y < -1530 || x - y > 1780) continue;
         const green =
-          (x < 385 && y > 284 && x > -390) || (x > 150 && x < 796 && y > 620 && y < 1170) || rng.chance(0.096);
+          (!ottawa && ((x < 385 && y > 284 && x > -390) || (x > 150 && x < 796 && y > 620 && y < 1170))) || rng.chance(0.096);
         patch(x, y, 42, 42, green ? (rng.chance(0.5) ? 0x586e46 : 0x607650) : 0x69695f);
         if (!green) {
           patch(x + 2, y + 2, 38, 38, 0x878575);
@@ -54,7 +56,7 @@ export const districtBoundary: NonNullable<CityPlan['perimeter']> = {
         const x = i * 20,
           y = j * 20;
         if (x >= 0 && x + 20 <= east && y >= 0 && y + 20 <= south) continue;
-        const green = (x < 260 && y > 300) || (y > 660 && x < 745);
+        const green = ottawa ? rng.chance(.14) : (x < 260 && y > 300) || (y > 660 && x < 745);
         if (!green) {
           patch(x, y, 20, 20, 0x716f69);
           patch(x + 1.4, y + 1.4, 17.2, 17.2, 0x928d77);
@@ -116,6 +118,12 @@ export const districtBoundary: NonNullable<CityPlan['perimeter']> = {
         }
       }
     };
+    if(ottawa) {
+      reach([[0,465,0,137],[-112,501,0,138],[-368,513,0,130],[-712,605,0,155],[-1200,540,0,129]]);
+      reach([[708,0,116,0],[757,-170,107,0],[832,-399,134,0],[1016,-640,130,0],[1203,-1200,191,0]]);
+      reach([[612,1000,9,0],[618,1088,9,0],[789,1243,13,0],[911,1511,13,0]]);
+      return;
+    }
     reach([
       [0, 364, 0, 30],
       [-87, 334, 0, 36],
@@ -145,3 +153,4 @@ export const districtBoundary: NonNullable<CityPlan['perimeter']> = {
     ]);
   },
 };
+}

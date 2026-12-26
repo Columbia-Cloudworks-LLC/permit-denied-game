@@ -66,6 +66,7 @@ export class EncoreWorld {
       vehicles,
       trees: { moving: props.filter((p) => p.tree && (p.tree.sway > 0 || p.tree.fall !== undefined)) },
       shallowWater: town.shallowWater?.fork(),
+      ottawaLocks: town.ottawaLocks?.fork(),
       water: town.water?.fork(),
       yardBreaks: structuredClone(town.yardBreaks ?? []),
       pile,

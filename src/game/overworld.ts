@@ -7,6 +7,8 @@ import { UraniumCityMission } from './uraniumCityMission';
 import { SeattleMission } from './seattleMission';
 import { JordanValleyMission } from './jordanValleyMission';
 import { HoustonMission } from './houstonMission';
+import { isNationalCapital } from './nationalCapital';
+import { OttawaMission } from './ottawaMission';
 import { WashingtonMission } from './washingtonMission';
 import { BransonMission } from './bransonMission';
 import { LosAngelesMission } from './losAngelesMission';
@@ -22,6 +24,7 @@ export function projectsForCity(id: string | undefined, town: Town, contract = '
   if (id === 'seattle') return new SeattleMission(town, contract);
   if (id === 'jordan-valley' && contract === 'standard') return new JordanValleyMission(town);
   if (id === 'houston') return new HoustonMission(town);
+  if (id === 'ottawa' && contract === 'standard') return new OttawaMission(town);
   if (id === 'washington-dc' && contract === 'standard') return new WashingtonMission(town, sharedCountyProgress().districtReferences());
   if (id === 'branson') return new BransonMission(town);
   if (id === 'los-angeles') return new LosAngelesMission(town);
@@ -102,7 +105,7 @@ export function validReplaySite({ rules, campaign }: Pick<Playthrough, 'rules' |
   if (!rules.regionId || !rules.countyIndex) return !county && rules.destinationId === undefined;
   const site = destinationFor(rules.regionId, rules.countyIndex, rules.destinationId);
   if (!site) return false;
-  if (site.regionId === 'US-DC' && !sharedCountyProgress().isUnlocked(rules.kind, site.regionId, site.index)) return false;
+  if (isNationalCapital(site.regionId, site.id) && !sharedCountyProgress().isUnlocked(rules.kind, site.regionId, site.index, site.id)) return false;
   if (!campaign) return true;
   return !!county && destinationFor(county.regionId, county.index, county.destinationId)?.id === site.id;
 }

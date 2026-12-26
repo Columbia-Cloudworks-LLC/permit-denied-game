@@ -16,3 +16,12 @@ shorelines. Town layouts are gameplay interpretations.
 U.S. standard time boundaries adapted from the Bureau of Transportation
 Statistics, National Transportation Atlas Database, Time Zones.
 https://catalog.data.gov/dataset/time-zones
+
+Canadian campaign zones adapted from Natural Resources Canada standard time polygons.
+Contains information licensed under the Open Government Licence – Canada.
+https://open.canada.ca/data/en/dataset/cb2400fb-aee0-4b58-a88e-e6de32c43c16
+
+Ottawa building dimensions derived from City of Ottawa 3D Buildings LOD1.
+Contains information licensed under the Open Government Licence – City of Ottawa.
+https://www.arcgis.com/home/item.html?id=3c737857fb174e748b51669cde5e5906
+https://ottawa.ca/en/city-hall/get-know-your-city/open-data/open-data-licence-version-20

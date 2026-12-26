@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Ottawa | [Right of Passage](ottawa/locks.mp4) | [Parliament Hill and operating the Ottawa Locks with the dozer blade](ottawa/locks-gameplay.mp4) |
 | Atlas | [California condemned](atlas/stamp.mp4) | [Zoom in on California after clearing all seven counties](atlas/stamp-gameplay.mp4) |
 | Washington, D.C. | [Reflecting Pool](washington-dc/pool.mp4) | [Blade through the pool lining and the Washington Monument splash](washington-dc/pool-gameplay.mp4) |
 | Asset Editor | [Juniper Market](asset-editor/juniper.mp4) | [Build a shop, add rooftop equipment and knock out its supports in Test Smash](asset-editor/juniper-gameplay.mp4) |

@@ -1,3 +1,4 @@
+import { isNationalCapital, OTTAWA_ID } from './nationalCapital';
 import type { PerformanceReports } from '../privacy/performance';
 import { cityContract } from './cityContracts';
 import type { CityProjects } from './cityProjects';
@@ -395,20 +396,21 @@ class Game {
     this.renderer.debug.graph = graph;
     this.renderer.debug.perf = this.perf.enabled;
     this.syncDebug();
-    let application = false;
+    let application: Pick<SessionRules,'regionId'|'countyIndex'|'destinationId'> | undefined;
     // A county link needs the overworld manifest before the first town is built.
     if (this.rules.regionId || this.rules.destinationId !== undefined) {
       (await this.ensureOverworld()).resolveCountyLink(this.rules, window.location.search);
       const { regionId, countyIndex, kind } = this.rules;
-      application = regionId === 'US-DC' && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex!);
-      if (application) {
+      const destinationId = this.rules.destinationId;
+      if (regionId && countyIndex && isNationalCapital(regionId,destinationId) && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex, destinationId)) {
+        application = { regionId, countyIndex, destinationId };
         delete this.rules.regionId;
         delete this.rules.countyIndex;
         delete this.rules.destinationId;
         delete this.rules.level;
       } else if (regionId) await this.overworld!.prepareCountyArt(regionId, this.rules.destinationId);
       // A locked capital link remains explorable but cannot grant a challenge clear.
-      if (!application && regionId && countyIndex && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex)) {
+      if (!application && regionId && countyIndex && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex, destinationId)) {
         this.rules.kind = "sandbox";
         this.syncSessionUrl();
       }
@@ -431,7 +433,7 @@ class Game {
       reset: (kind) => this.reset(kind),
     }, application ? '' : window.location.search);
     if (application) this.hud.menu.openResultsMap({
-      regionId: 'US-DC', countyIndex: 6, destinationId: 'gn-4140963', session: this.rules.kind,
+      ...application, session: this.rules.kind,
       season: this.rules.season, effects: this.rules.weatherDetail,
     });
     await this.attachDebugBridge();
@@ -817,7 +819,7 @@ class Game {
     const [{ countyAt, countyEnvironment, regionById }] = await Promise.all([this.ensureOverworld(), this.ensureResponse()]);
     const county = countyAt(deploy.regionId, deploy.countyIndex, deploy.destinationId);
     const region = regionById(deploy.regionId);
-    if (!county || !region || !this.countyProgress!.isUnlocked(deploy.kind, region.id, county.index)) return;
+    if (!county || !region || !this.countyProgress!.isUnlocked(deploy.kind, region.id, county.index, county.destinationId)) return;
     await this.overworld!.prepareCountyArt(region.id, county.destinationId);
     this.settleOpenRun("bailout");
     this.contract = mapJob(county.destinationId);
@@ -948,7 +950,7 @@ class Game {
     this.bladeFlash = 0;
     this.homeYard?.reset();
     const county = campaign?.county;
-    if (county && !this.countyProgress?.isUnlocked('challenge', county.regionId, county.index)) this.runEligible = false;
+    if (county && !this.countyProgress?.isUnlocked('challenge', county.regionId, county.index, county.destinationId)) this.runEligible = false;
     const { regionId, countyIndex, destinationId } = this.rules;
     if (regionId && countyIndex && this.runPays()) this.overworld?.recordVisit(regionId, countyIndex, destinationId);
     this.renderer.airlift?.discard();
@@ -966,7 +968,7 @@ class Game {
           }
           return value;
         }) : undefined;
-    this.runCountyCleared = !!county && !!this.countyProgress?.isCleared(county.regionId, county.index);
+    this.runCountyCleared = !!county && !!this.countyProgress?.isCleared(county.regionId, county.index, county.destinationId);
     this.divine = this.renderer.divine = undefined;
     if (this.response && this.arcade && (replay ? this.recordedDivine : this.runEligible)) {
       const destination = regionId && countyIndex ? this.overworld?.destinationFor(regionId, countyIndex, destinationId) : undefined;
@@ -1056,7 +1058,7 @@ class Game {
       timeRemaining: this.timeLeft,
       specialty: this.contract !== 'standard',
       replay: this.runCountyCleared,
-      capitolFirstClear: outcome === "win" && !!county && county.index === CAPITOL_INDEX && !this.runCountyCleared,
+      capitolFirstClear: outcome === "win" && !!county && county.index === CAPITOL_INDEX && county.destinationId !== OTTAWA_ID && !this.runCountyCleared,
       hazardPay: this.risk?.hazardPay,
       guardRelief: this.town.authority?.relief === "beaten",
     });
@@ -2448,7 +2450,7 @@ private authorityHud(): HudState["authority"] {
     const county = this.campaign?.county;
     if (this.mode !== 'results' || !this.campaign?.complete || !county || !this.overworld || !this.countyProgress) return;
     const { regionId, index } = county;
-    if (regionId === 'US-DC') return { finished: true, cleared: [true] };
+    if (isNationalCapital(regionId,county.destinationId)) return { finished: true, cleared: [true] };
     const next = this.countyProgress.nextChallengeCounty(regionId, index);
     const town = next && this.overworld.destinationFor(regionId, next);
     const cleared = Array.from({ length: 7 }, (_, i) => this.countyProgress!.isCleared(regionId, i + 1));
