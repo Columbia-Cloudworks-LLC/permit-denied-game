@@ -157,7 +157,7 @@ function mergeSouthWalls(b: Building, floor: number, out: WallSpan[]): void {
         run = null;
         continue;
       }
-      const key = wallKey("south", floor, cell.material, cell.facadeMaterial, b.theme, visual);
+      const key = wallKey("south", floor, cell.material, cell.facadeMaterial, b.theme, visual) + (cell.finish?.id ?? "");
       if (run && key === runKey && gx === run.gx1 + 1) {
         run.gx1 = gx;
         continue;
@@ -190,7 +190,7 @@ function mergeEastWalls(b: Building, floor: number, out: WallSpan[]): void {
         run = null;
         continue;
       }
-      const key = wallKey("east", floor, cell.material, cell.facadeMaterial, b.theme, visual);
+      const key = wallKey("east", floor, cell.material, cell.facadeMaterial, b.theme, visual) + (cell.finish?.id ?? "");
       if (run && key === runKey && gy === run.gy1 + 1) {
         run.gy1 = gy;
         continue;
@@ -308,7 +308,7 @@ export function mergeFlatRoofDecks(b: Building, split?: (floor: number, gx: numb
   const flat = new Map<number, RoofSection>();
   const open = new Set<number>();
   for (const roof of b.roofs) {
-    if (roof.style !== "flat" || roof.material === "glass") continue;
+    if (roof.block || roof.style !== "flat" || roof.material === "glass") continue;
     for (const c of roofCoverage(roof)) {
       if (roof.state === "gone" || roof.state === "falling") open.add(cellKey(roof.floor, c.gx, c.gy));
       else flat.set(cellKey(roof.floor, c.gx, c.gy), roof);

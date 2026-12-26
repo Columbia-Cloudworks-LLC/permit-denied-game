@@ -1,3 +1,5 @@
+import { blockColor } from '../structure/blockPlan';
+import { shade } from './palette';
 import { markerPlacement } from './markerPlacement';
 import { mosqueHeadroom } from "./mosqueRegistry";
 import type { RoofJobs } from './roofJobs';
@@ -1035,6 +1037,25 @@ export class WorldRenderer {
       if (style?.courtyard) pushLayer(false);
       pushLayer(true);
     }
+    if(b.authoredBlocks && view.walls) for(const c of b.cells){
+      const p=c.block;
+      if(!p||!cellPresent(c)||c.floor>view.maxFloor)continue;
+      const box=cellWorldBox(b,c),z=c.floor*FLOOR_Z,h=(p.height??FLOOR_Z)*(1-c.sag*.16);
+      const color=shade(blockColor(p),c.state==='cracked'?.68:1);
+      const a=visit.fadeBox('block:'+c.floor+':'+c.gx+':'+c.gy,box.x,box.y,box.w,box.d,z,z+h);
+      this.cmds.push({key:'building:'+b.id+':block:'+p.id+':'+c.gx+':'+c.gy,
+        depth:depthKey(box.x+box.w*.5,box.y+box.d*.5,z+h),floor:c.floor,paintAlpha:a,
+        run:g=>{
+          const bands=p.material==='brick'?6:p.material==='wood'?4:1;
+          for(let j=0;j<bands;j++){
+            const k=j%2?.94:1;
+            drawIsoBox(g,box.x,box.y,box.w,box.d,z+j*h/bands,h/bands-.012,
+              shade(color,1.15),shade(color,k*.66),shade(color,k*.9),p.material==='glass'?a*.66:a);
+          }
+          if(p.hazard||p.material==='metal'||p.material==='glass')
+            for(const v of [.08,.86])drawIsoBox(g,box.x-.01,box.y-.01,box.w+.02,box.d+.02,z+h*v,.08,0x697371,0x273934,0x40524d,a);
+        }});
+    }
     this.pushCoreSupports(visit);
     this.pushFacadeDetails(visit);
     // Split long facades only when interior slabs can cover them in painter order.
@@ -1054,7 +1075,7 @@ export class WorldRenderer {
   private pushStoreys(visit: BuildingVisit, walls: WallSpan[]) {
     const { b, frame: { view } } = visit;
     if (view.walls && !b.canopy && !b.openDecks) for (const span of walls) this.pushWallSpan(visit, span);
-    if (visit.needsInterior) this.pushInteriors(visit);
+    if (visit.needsInterior || b.authoredBlocks) this.pushInteriors(visit);
   }
 
   private storeNearBuilding(b: Building, nearKey: string, fades: BuildingFades, commandStart: number, occluded: boolean, visible: number): void {
@@ -1324,7 +1345,7 @@ export class WorldRenderer {
 
   private pushInteriors({ frame, b, fadeBox, animating }: BuildingVisit): void {
     const { view } = frame;
-    const reveal = view.reveal || b.openDecks || b.construction.skin === 'glass' || !view.roofs || !view.walls || view.maxFloor < b.floors - 1;
+    const reveal = b.authoredBlocks || view.reveal || b.openDecks || b.construction.skin === 'glass' || !view.roofs || !view.walls || view.maxFloor < b.floors - 1;
     const interiors = interiorCmds(b, 1, { fadeBox, reveal, maxFloor: view.maxFloor, trackPaint: animating })
       .filter(c => c.kind === "floor" ? view.floors : c.kind === "fixture" ? view.contents : view.walls);
     // Interior selection is independent of camera culling. Number its pieces

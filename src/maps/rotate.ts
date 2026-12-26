@@ -27,6 +27,7 @@ export function rotateBuilding(b: Building, turns: number) {
           c.exterior = { north: west, east: north, south: east, west: south };
           [c.windowN, c.windowE, c.windowS, c.windowW] = [c.windowW, c.windowN, c.windowE, c.windowS];
           Object.assign(c, gridPoint(c));
+          if (c.block) c.block = { ...c.block, turn: (c.block.turn + 1) % 4 };
           if (c.transferSupport) c.transferSupport = c.transferSupport.map(gridPoint);
           if (c.silo) {
             [c.silo.cx, c.silo.cy] = [worldDepth - c.silo.cy, c.silo.cx];
@@ -63,6 +64,21 @@ export function rotateBuilding(b: Building, turns: number) {
       if (unit.axis === 'y') unit.gx -= unit.span - 1;
       unit.axis = unit.axis === 'x' ? 'y' : 'x';
     }
+    if (b.authoredBlocks)
+      for (const r of b.roofs) {
+        r.coverage = r.coverage?.map(gridPoint);
+        r.support = r.support.map(gridPoint);
+        const spin = (x: number, y: number) => ({ x: b.x + worldDepth - (y - b.y), y: b.y + x - b.x });
+        r.verts = r.verts.map((v) => ({ ...v, ...spin(v.x, v.y) }));
+        const hinge = spin(r.hingeX, r.hingeY);
+        r.hingeX = hinge.x;
+        r.hingeY = hinge.y;
+        if (r.ridge) {
+          const a = spin(r.ridge.ax, r.ridge.ay),
+            z = spin(r.ridge.bx, r.ridge.by);
+          Object.assign(r.ridge, { ax: a.x, ay: a.y, bx: z.x, by: z.y });
+        }
+      }
     for (const s of b.silos ?? []) {
       const def = s.definition;
       s.definition = { ...gridPoint(def), gx: depth - def.gy - def.diameter, feed: gridPoint(def.feed) };
@@ -86,7 +102,7 @@ export function rotateBuilding(b: Building, turns: number) {
     }
     if (side < 2) b.facadeDetails.push({ ...d, gx, gy, side: side ? 'south' : 'east' });
   }
-  if (!b.elevatedTank && !b.openDecks) {
+  if (!b.authoredBlocks && !b.elevatedTank && !b.openDecks) {
     const tiles = b.floorTiles;
     if (b.silos) b.floorTiles = tiles.filter((t) => !b.grid[t.floor][t.gx][t.gy].silo);
     b.roofs = generateRoofs(b);

@@ -62,6 +62,7 @@ export function checkCapacity(b: Building): void {
 
 export function bearsCell(b: Building, c: Cell, grounded: boolean[]): boolean {
   if (c.buckled) return false;
-  return c.floor === 0 || grounded[index(b, c, c.floor - 1)] === true ||
+  return c.floor === 0 || (grounded[index(b, c, c.floor - 1)] === true &&
+    (!b.authoredBlocks || b.grid[c.floor - 1][c.gx][c.gy].isSupport)) ||
     (!!c.transferSupport && carried(b, c, c.floor, c.transferSupport, grounded));
 }

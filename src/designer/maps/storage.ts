@@ -11,7 +11,7 @@ export function openWork() {
     db.onerror = () => reject(db.error);
   }));
 }
-async function save(key: string, value: unknown) {
+export async function save(key: string, value: unknown) {
   const db = await openWork();
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(store, 'readwrite');
@@ -20,7 +20,7 @@ async function save(key: string, value: unknown) {
     tx.onabort = () => reject(tx.error);
   });
 }
-async function get<T>(key: string) {
+export async function get<T>(key: string) {
   const db = await openWork();
   return new Promise<T | undefined>((resolve, reject) => {
     const q = db.transaction(store).objectStore(store).get(key);
@@ -31,10 +31,21 @@ async function get<T>(key: string) {
 export async function loadLibrary() {
   return (await get<Record<string, DraftPackage>>('library')) ?? {};
 }
-export async function addPackage(draft: DraftPackage) {
-  const library = await loadLibrary();
-  library[draft.kind + ':' + draft.id] = draft;
-  await save('library', library);
+/** Update the shared catalog and its picture atomically, even when another tab saves too. */
+export async function addPackage(draft: DraftPackage, thumbnail?: Blob) {
+  const db = await openWork();
+  const id = draft.kind + ':' + draft.id;
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite'),
+      s = tx.objectStore(store),
+      read = s.get('library');
+    read.onsuccess = () => {
+      s.put({ ...read.result, [id]: draft }, 'library');
+      if (thumbnail) s.put(thumbnail, 'picture:' + id);
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
 }
 export interface SaveLink {
   id: string;

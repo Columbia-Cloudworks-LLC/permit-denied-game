@@ -22,7 +22,7 @@ In VS Code, **Terminal → Run Task** offers **Dev server: start**, **stop**, an
 
 Separate Vite entries, not imported by the game:
 
-- `/designer/` — launch with `npm run designer`. In **Asset Editor**, open and edit a building, landmark, monument or vehicle using schema forms or raw JSON. Inspect floors, damage and seasons, test it on an isolated lot, export the package or choose **Use in Map**.
+- [Asset Editor](docs/asset-editor.md) — launch with `npm run designer` or open `/designer/`. Draw a building, customize a prop, landmark or vehicle, or remix a game asset. Try **Test Smash**, save to the local catalog and choose **File → Use in Map**.
 - [Map Editor](docs/map-editor.md) — open `/designer/?tab=map` to paint a town, stamp assets, set objectives and run **Test Smash**. Use **Library** to keep named maps with thumbnails, capture a neighborhood or place a reusable block. Open **History** on a saved map to compare color-coded changes, label milestones or restore a single neighborhood or an entire version while keeping your current edits. Bundle exported map JSON files in `src/content/custom/` to give each map a game link such as `/?map=mill-creek`. Custom games stay separate from campaign progress.
 
 See the [geography pipeline, audit and debug views](docs/geography.md) for procedural districts.

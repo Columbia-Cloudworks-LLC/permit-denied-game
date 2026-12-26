@@ -1,5 +1,5 @@
 import { approach, clamp, wrapAngle } from '../game/math';
-import { VEHICLES, vehicleDefinition } from './definitions';
+import { vehicleDefinition } from './definitions';
 import type { PartPose, VehicleContact, VehicleState } from './types';
 // Traffic uses its ID for decisions such as police flanking. Never consume those IDs for driveway cars.
 let sequence = 1, householdSequence = -1;
@@ -20,12 +20,25 @@ type PartDef = VehicleDef['parts'][number];
 type PartState = VehicleState['parts'][number];
 // Stable authoring indices. Keep the same summation order, even where the
 // nominal mass differs from its normalized part sum by a rounding unit.
-const mounts = new Map(VEHICLES.map(d => [d.id, {
-    parents: d.parts.map(p => d.parts.findIndex(q => q.id === p.parent)),
-    mass: d.parts.reduce((total, p) => total + p.mass, 0),
-    running: d.parts.flatMap((p, i) =>
-        (p.role === 'wheel' || p.role === 'track') && !p.id.startsWith('trailer') ? [i] : []),
-}]));
+function indexMounts(d: VehicleDef) {
+    return {
+        parents: d.parts.map(p => d.parts.findIndex(q => q.id === p.parent)),
+        mass: d.parts.reduce((total, p) => total + p.mass, 0),
+        running: d.parts.flatMap((p, i) =>
+            (p.role === 'wheel' || p.role === 'track') && !p.id.startsWith('trailer') ? [i] : []),
+    };
+}
+// A designer draft can replace its body under the same id. Cache the actual
+// definition, so new parts never inherit the previous body's mount indices.
+const mounts = new WeakMap<VehicleDef, ReturnType<typeof indexMounts>>();
+function mountsFor(d: VehicleDef) {
+    let entry = mounts.get(d);
+    if (!entry) {
+        entry = indexMounts(d);
+        mounts.set(d, entry);
+    }
+    return entry;
+}
 const scaledPart = (p: PartDef, scale: number): PartDef => ({ ...p, x: p.x * scale, y: p.y * scale, z: p.z * scale, length: p.length * scale, width: p.width * scale, height: p.height * scale });
 /**
  * Crush tuning. `strength` is the hit amount that fully compacts a mass-2 car; `length`, `width`
@@ -103,7 +116,7 @@ export function partPose(v: VehicleState, index: number): PartPose {
     at.z = v.elev + Math.max(v.grade ? -.8 : 0, p.z + v.pitch * p.x + v.roll * p.y);
     at.heading = v.heading;
     if (p.parent) {
-        const pi = p.parent === 'frame' ? 0 : mounts.get(d.id)!.parents[index]!;
+        const pi = p.parent === 'frame' ? 0 : mountsFor(d).parents[index]!;
         const ps = v.parts[pi]!;
         // Most solid parts mount directly to the frame. With no parent
         // displacement their vehicle-space pose above is already exact.
@@ -159,7 +172,7 @@ function steeredWheel(d: VehicleDef, p: PartDef): boolean {
     return (d.drive.steering === 'front' && p.x > 0) || (d.drive.steering === 'rear' && p.x < 0);
 }
 export function detachedRoot(v: VehicleState, index: number): number | undefined {
-    const parents = mounts.get(v.definitionId)!.parents;
+    const parents = mountsFor(vehicleDefinition(v.definitionId)).parents;
     let i = index;
     while (i >= 0) {
         if (v.parts[i]!.detached)
@@ -169,7 +182,7 @@ export function detachedRoot(v: VehicleState, index: number): number | undefined
     return undefined;
 }
 export function assemblyMass(v: VehicleState, root?: number): number {
-    if (root === undefined && !v.parts.some(p => p.detached)) return mounts.get(v.definitionId)!.mass;
+    if (root === undefined && !v.parts.some(p => p.detached)) return mountsFor(vehicleDefinition(v.definitionId)).mass;
     return vehicleDefinition(v.definitionId).parts.reduce((n, p, i) => n + (detachedRoot(v, i) === root ? p.mass : 0), 0);
 }
 /** How heavy an assembly is to shove: its mass, and more for a crushed hull dragging on the ground. */
@@ -474,7 +487,7 @@ export function stepVehicle(v: VehicleState, dt: number, obstacle = false): void
     settleSuspension(v, d, dt, f, g);
 }
 function runningGearHealth(v: VehicleState): number {
-    const running = mounts.get(v.definitionId)!.running;
+    const running = mountsFor(vehicleDefinition(v.definitionId)).running;
     let damage = 0;
     for (const i of running) damage += v.parts[i]!.damage;
     return 1 - damage / Math.max(1, running.length);

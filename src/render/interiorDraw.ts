@@ -1,3 +1,5 @@
+import { floorIndex } from '../structure/floorIndex';
+import { blockColor } from '../structure/blockPlan';
 import { cityArt } from './cityArt';
 import type { FaceGraphics } from './solidFace';
 import { beamFaces } from './beamFaces';
@@ -563,10 +565,20 @@ function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage, trackPaint }: I
     depth: interiorFloorPainterDepth(b, span) - (b.openDecks ? 100 : 0),
     run: (g) => {
       drawInteriorFloorSpan(g,b,span,alpha,coverage.hasFloor);
+      if (b.authoredBlocks) {
+        const tiles = floorIndex(b);
+        for (let y = span.gy0; y <= span.gy1; y++) for (let x = span.gx0; x <= span.gx1; x++) {
+          const p = tiles.at(span.floor,x,y)?.block;
+          if (!p || p.kind === 'prop') continue;
+          const top = blockColor(p), h = p.kind === 'slab' ? p.height ?? FLOOR_H : FLOOR_H;
+          drawIsoBox(g, b.x + x*cs, b.y + y*cs, cs, cs, span.floor*FLOOR_Z, h,
+            top, shade(top,.65), shade(top,.82), alpha);
+        }
+      }
       drawFloorDesigns(g,b,span,alpha);
       if (!span.floor && cityArt && b.visualRevision>0) {
         for(let y=span.gy0;y<=span.gy1;y++) for(let x=span.gx0;x<=span.gx1;x++)
-          cityArt.floorScars(g,b,x,y,alpha);
+          if (!b.authoredBlocks || !floorIndex(b).at(span.floor,x,y)?.block) cityArt.floorScars(g,b,x,y,alpha);
       }
     },
   });

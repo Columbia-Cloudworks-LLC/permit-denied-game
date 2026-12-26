@@ -1,3 +1,4 @@
+import { applyAssetHit,destroyProp } from '../sim/assets';
 import { SIM_DT } from '../game/constants';
 import type { ParticlePool } from '../fx/particles';
 import type { IsolateLot } from '../debug/isolateLot';
@@ -81,6 +82,11 @@ export function advanceLot(lot: IsolateLot, particles: ParticlePool, steps: numb
 export function applyDamageStage(lot: IsolateLot, stage: DamageStage, particles: ParticlePool): void {
   if (stage === 'intact') return;
   for (const vehicle of bayVehicles(lot.bay)) for (const [kind, strength] of VEHICLE_HITS[stage]) testVehicleImpact(vehicle, kind, strength);
+  const p=lot.bay.prop;
+  if(p){
+    if(stage==='cracked')applyAssetHit(p,p.maxHp*.45,1,0);
+    else destroyProp(lot.town,p,particles,[],p.x-1,p.y);
+  }
   const buildings = bayBuildings(lot.bay);
   for (const building of buildings) damageBuilding(building, stage, particles);
   invalidateWorldCollision();

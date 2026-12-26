@@ -2180,6 +2180,12 @@ const BY_ID = new Map(ASSET_CATALOG.map((a) => [a.id, a]));
 
 export const ASSET_IDS = ASSET_CATALOG.map((a) => a.id);
 
+/** Local packages can register a derived prop without overwriting a stock definition. */
+export function registerDraftProp(def: AssetDef) {
+  if (ASSET_CATALOG.some(a=>a.id===def.id)) throw Error('Choose a unique prop id');
+  BY_ID.set(def.id,def);
+}
+
 export function getAsset(id: string): AssetDef {
   const found = BY_ID.get(id);
   if (!found) throw new Error(`Unknown asset ${id}`);

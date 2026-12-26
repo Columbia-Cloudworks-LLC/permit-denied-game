@@ -33,7 +33,7 @@ export type Field = FieldBase & (
   | { type: 'list'; item: Field; fixed?: boolean; title?: (item: unknown, index: number) => string }
 );
 export type ObjectField = Extract<Field, { type: 'object' }>;
-export type FileKind = 'building' | 'layout' | 'construction' | 'vehicle';
+export type FileKind = 'building' | 'layout' | 'construction' | 'vehicle' | 'prop';
 
 const BUILDING_KINDS = ['house', 'shop', 'industrial'] as const satisfies readonly BuildingKind[];
 const ROOF_STYLES = ['gable', 'flat', 'shed', 'sawtooth'] as const satisfies readonly RoofStyle[];
@@ -277,10 +277,10 @@ export const VEHICLE_SCHEMA: ObjectField = {
   },
 };
 
-const SCHEMAS: Record<FileKind, ObjectField> = { building: BUILDING_SCHEMA, layout: LAYOUT_SCHEMA, construction: CONSTRUCTION_SCHEMA, vehicle: VEHICLE_SCHEMA };
+const SCHEMAS: Record<FileKind, ObjectField> = { building: BUILDING_SCHEMA, layout: LAYOUT_SCHEMA, construction: CONSTRUCTION_SCHEMA, vehicle: VEHICLE_SCHEMA, prop: {type:'object',fields:{id:text(),name:text(),base:text(),width:num(.1,40,.1),depth:num(.1,40,.1),height:num(.1,40,.1),turn:int(0,3),strength:int(1,5),cash:int(0,100000),color:color()}} };
 
 export function fileKind(name: string): FileKind | undefined {
-  const match = /\.(building|layout|construction|vehicle)\.json$/.exec(name);
+  const match = /\.(building|layout|construction|vehicle|prop)\.json$/.exec(name);
   return match?.[1] as FileKind | undefined;
 }
 
@@ -298,8 +298,8 @@ export function canonicalize(value: unknown, field: Field | undefined): unknown 
   if (!value || typeof value !== 'object') return value;
   const record = value as Record<string, unknown>;
   const fields = field?.type === 'object' ? field.fields : {};
-  const known = Object.keys(fields).filter(key => key in record);
-  const extra = Object.keys(record).filter(key => !(key in fields)).sort();
+  const known = Object.keys(fields).filter(key => Object.hasOwn(record,key));
+  const extra = Object.keys(record).filter(key => !Object.hasOwn(fields,key)).sort();
   return Object.fromEntries([...known, ...extra].map(key => [key, canonicalize(record[key], fields[key])]));
 }
 

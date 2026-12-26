@@ -1,3 +1,4 @@
+import { blockColor } from '../structure/blockPlan';
 import { cityArt } from './cityArt';
 import { mosqueArt } from "./mosqueRegistry";
 import { storeys } from "./storeys";
@@ -90,7 +91,8 @@ function paintWall(g: Graphics, b: Building, span: WallSpan, alpha: number, deta
     return;
   }
   const mat = span.dir === "south" && span.floor === 0 ? span.facadeMaterial : span.material;
-  const color = wallTone(b, mat, span.dir, span.visual !== "intact");
+  const paint=b.grid[span.floor][span.gx0][span.gy0].finish;
+  const color = paint?blockColor(paint):wallTone(b, mat, span.dir, span.visual !== "intact");
   if (span.dir === "south") drawSouthWall(g, b, span, mat, color, alpha, detail);
   else drawEastWall(g, b, span, mat, color, alpha, detail);
   if (detail && !civicArt?.civicWall(g,b,span,alpha) && !drawHomeWall(g,b,span,alpha)) drawSpanTrim(g, b, span, mat, alpha);

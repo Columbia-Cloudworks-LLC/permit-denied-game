@@ -1,3 +1,4 @@
+import { registerDraftProp } from '../world/catalog';
 import { CELL, FLOOR_Z, SIM_DT } from '../game/constants';
 import type { ParticlePool } from '../fx/particles';
 import { createIsolateLot, type IsolateLot } from '../debug/isolateLot';
@@ -27,6 +28,11 @@ export function registerVehicle(definition: VehicleDefinition): void {
 
 /** The yard-catalog entry for a subject, as `discoverYardAssets` would list it. */
 export function subjectAsset(subject: Subject, clearance = EDIT_CLEARANCE): YardAsset {
+  if(subject.kind==='prop'){
+    const p=subject.definition;
+    registerDraftProp(p);
+    return {id:'prop:'+p.id,name:subject.source.name,category:p.family,material:p.material,destruction:p.destruction,variants:p.variants,w:p.footprint.w,d:p.footprint.d,clearance:Math.max(clearance,p.footprint.h+3),prop:p};
+  }
   if (subject.kind === 'vehicle') {
     const v = subject.definition;
     return { id: `vehicle:${v.id}`, name: v.name, category: 'vehicle', material: 'mixed', destruction: 'assembly', variants: 2,
@@ -68,6 +74,10 @@ export function lotBounds(lot: IsolateLot): ScreenAabb {
     const d = VEHICLES.find(def => def.id === v.definitionId), reach = (d?.length ?? 4) * (d?.id === 'tractor-trailer' ? 1.6 : 0.75);
     grow(v.x - reach, v.y - reach, reach * 2, reach * 2, (d?.height ?? 2) + 0.4);
   }
+  if(lot.bay.prop) {
+    const p=lot.bay.prop;
+    grow(p.x,p.y,p.w,p.d,lot.bay.asset.prop!.footprint.h);
+  }
   if (!Number.isFinite(minX)) return lot.camera;
   return worldBoundsToScreen(minX - 1.5, minY - 1.5, maxX - minX + 3, maxY - minY + 3, 0, top);
 }
@@ -81,10 +91,10 @@ export interface SmashSession {
 
 /** Build the sandbox lot and park the dozer south of the subject, blade toward it. */
 export function createSmash(subject: Subject, variant = 0): SmashSession {
-  const lot = createSubjectLot(subject, { clearance: SMASH_CLEARANCE, variant });
+  const lot = createSubjectLot(structuredClone(subject), { clearance: SMASH_CLEARANCE, variant });
   const building = bayBuildings(lot.bay)[0], vehicle = bayVehicles(lot.bay)[0];
-  const x = building ? building.x + building.w * building.cellSize / 2 : vehicle ? vehicle.x : lot.pad;
-  const y = building ? building.y + building.d * building.cellSize + 6 : vehicle ? vehicle.y + 6 : lot.pad;
+  const x = building ? building.x + building.w * building.cellSize / 2 : vehicle ? vehicle.x : lot.pad+(lot.bay.prop?.w??0)/2;
+  const y = building ? building.y + building.d * building.cellSize + 6 : vehicle ? vehicle.y + 6 : lot.pad+(lot.bay.prop?.d??0)+6;
   lot.dozer = createDozer(Math.min(x, lot.town.maxX - 2), Math.min(y, lot.town.maxY - 2), -Math.PI / 2);
   return { lot, cash: 0, ticks: 0 };
 }

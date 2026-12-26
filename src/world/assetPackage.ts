@@ -1,4 +1,11 @@
-import { BUILDING_FILES, checkShape, parseBuildingPackages, type Archetype, type Shape } from './archetypes';
+import {
+  BUILDING_FILES,
+  checkShape,
+  packageShape,
+  parseBuildingPackages,
+  type Archetype,
+  type Shape,
+} from './archetypes';
 import { buildVehicle, type VehicleSource } from '../vehicle/definitions';
 import type { VehicleDefinition } from '../vehicle/types';
 
@@ -25,7 +32,101 @@ export const VEHICLE_BODIES = [
 ] as const;
 export const VEHICLE_STEERING = ['front', 'rear', 'tracks'] as const;
 
-export type DraftKind = 'building' | 'vehicle';
+import { ASSET_CATALOG, type AssetDef } from './catalog';
+
+export type DraftKind = 'building' | 'vehicle' | 'prop';
+
+export interface PropSource {
+  id: string;
+  name: string;
+  base: string;
+  width: number;
+  depth: number;
+  height: number;
+  strength: number;
+  cash: number;
+  turn: number;
+  color?: number;
+}
+
+/** Project the simulator's schema without losing extension fields in the authored files. */
+function known(input: unknown, shape: Shape): unknown {
+  if (typeof shape === 'string' || !input || typeof input !== 'object') return input;
+  if (Array.isArray(input)) return Array.isArray(shape) ? input.map((item) => known(item, shape[0])) : input;
+  const fields = shape as Record<string, Shape>;
+  return Object.fromEntries(
+    Object.entries(input).flatMap(([key, value]) => {
+      const child = Object.hasOwn(fields, key) ? fields[key] : (fields[key + '?'] ?? fields['*']);
+      return child ? [[key, known(value, child)]] : [];
+    }),
+  );
+}
+
+function parseProp(input: unknown): Subject {
+  const shape = {
+    id: 'string',
+    name: 'string',
+    base: 'string',
+    width: 'number',
+    depth: 'number',
+    height: 'number',
+    cash: 'number',
+    strength: 'number',
+    turn: 'number',
+    'color?': 'number',
+  } as const;
+  const source = known(input, shape) as PropSource;
+  checkShape(source, shape, 'Prop');
+  const base = ASSET_CATALOG.find((a) => a.id === source.base);
+  if (
+    !base ||
+    !source.name.trim() ||
+    !/^[a-z0-9][a-z0-9-]*$/.test(source.id) ||
+    ASSET_CATALOG.some((a) => a.id === source.id) ||
+    ![source.width, source.depth, source.height].every((n) => n >= 0.1 && n <= 40) ||
+    ![1, 2, 3, 4, 5].includes(source.strength) ||
+    ![0, 1, 2, 3].includes(source.turn) ||
+    source.cash < 0 ||
+    source.cash > 100000 ||
+    (source.color !== undefined && (!Number.isInteger(source.color) || source.color < 0 || source.color > 0xffffff))
+  )
+    throw Error('Check the prop name, base, size and salvage.');
+  const { width: w, depth: d, height: h, turn } = source,
+    flipped = turn % 2;
+  const sx = w / base.footprint.w,
+    sy = d / base.footprint.d,
+    sz = h / base.footprint.h;
+  const boxes = base.boxes.map((b) => {
+    let along = b.along * sx,
+      across = b.across * sy;
+    for (let i = 0; i < turn; i++) [along, across] = [-across, along];
+    return {
+      ...b,
+      along,
+      across,
+      z: b.z * sz,
+      h: b.h * sz,
+      len: flipped ? b.wid * sy : b.len * sx,
+      wid: flipped ? b.len * sx : b.wid * sy,
+      top: source.color ?? b.top,
+      right: source.color ?? b.right,
+    };
+  });
+  const footprint = { w: flipped ? d : w, d: flipped ? w : d, h };
+  return {
+    kind: 'prop',
+    source,
+    definition: {
+      ...base,
+      id: source.id,
+      footprint,
+      collision: { w: footprint.w, d: footprint.d },
+      boxes,
+      cash: source.cash,
+      hp: base.hp * [0.35, 0.6, 1, 1.6, 2.5][source.strength - 1],
+    },
+  };
+}
 
 export interface DraftFile {
   name: string;
@@ -34,6 +135,8 @@ export interface DraftFile {
 }
 
 export interface DraftPackage {
+  schemaVersion?: 1;
+  extensions?: Record<string, unknown>;
   id: string;
   kind: DraftKind;
   files: DraftFile[];
@@ -42,6 +145,7 @@ export interface DraftPackage {
 /** What a valid draft compiles to: the definition the game's own constructors take. */
 export type Subject =
   | { kind: 'building'; definition: Archetype }
+  | { kind: 'prop'; definition: AssetDef; source: PropSource }
   | { kind: 'vehicle'; definition: VehicleDefinition; source: VehicleSource };
 
 export type DraftResult = { ok: true; subject: Subject } | { ok: false; issues: string[] };
@@ -52,7 +156,7 @@ export function constructionFiles(files: Record<string, unknown> = BUILDING_FILE
 
 /** The primary file of a draft: its `.building.json` or `.vehicle.json`. */
 export function primaryFile(draft: DraftPackage): DraftFile {
-  const suffix = draft.kind === 'vehicle' ? '.vehicle.json' : '.building.json';
+  const suffix = '.' + draft.kind + '.json';
   return draft.files.find((file) => file.name.endsWith(suffix)) ?? draft.files[0]!;
 }
 
@@ -76,7 +180,10 @@ export function parseDraftPackage(
   files: Record<string, unknown> = BUILDING_FILES,
 ): { ok: true; definition: Archetype } | { ok: false; error: string } {
   try {
-    const definitions = parseBuildingPackages(virtualFileMap(draft, files));
+    const data = virtualFileMap(draft, files);
+    if (draft.schemaVersion === 1)
+      for (const f of draft.files) data[f.path] = known(data[f.path], packageShape(f.name));
+    const definitions = parseBuildingPackages(data);
     const definition = definitions.find((item) => item.id === draft.id) ?? definitions[0];
     if (!definition) return { ok: false, error: 'No building parsed from the draft files.' };
     return { ok: true, definition };
@@ -135,6 +242,8 @@ export function parseDraft(draft: DraftPackage, files: Record<string, unknown> =
     let source: unknown;
     try {
       source = JSON.parse(file.text);
+      if (draft.kind === 'prop') return { ok: true, subject: parseProp(source) };
+      if (draft.schemaVersion === 1) source = known(source, vehicleShape);
     } catch (error) {
       throw new Error(`${file.name}: malformed JSON: ${String(error)}`);
     }
