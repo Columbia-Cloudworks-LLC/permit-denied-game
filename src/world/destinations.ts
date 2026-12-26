@@ -11,6 +11,7 @@ import { PITTSBURGH } from './cityPlans/pittsburgh';
 import { BISBEE } from './cityPlans/bisbee';
 import { NEW_ORLEANS } from './cityPlans/newOrleans';
 import { VANCOUVER } from './cityPlans/vancouver';
+import { WASHINGTON_DC } from './cityPlans/washingtonDC';
 import { PLACES } from './places';
 
 export interface Destination {
@@ -42,6 +43,7 @@ export type PlaceRow = [
 
 // Promotion to an authored plan never changes a published destination or its district.
 const sitePlans: Readonly<Partial<Record<`gn-${number}`, CityPlan>>> = {
+  'gn-4140963': WASHINGTON_DC,
   'gn-5734089': JORDAN_VALLEY,
   'gn-4699066': HOUSTON,
   'gn-4378219': BRANSON,
@@ -63,7 +65,10 @@ const reviewed = new Set<number>([4736260]);
 
 /** Gazetteer identity survives a rename or plan upgrade. The inaugural place in each
  * district inherits that district's layout and plan. Extra sites can own their own seeds. */
-export const DESTINATIONS: readonly Destination[] = PLACES.map(([
+// The federal district does not occupy a county in either neighboring state.
+const capital: PlaceRow = [4140963, 'Washington, D.C.', 'US-DC', 6, -77.03637, 38.89511,
+  838.8, 632.3, 0, 'PPLC', ['Washington DC', 'D.C.', 'District of Columbia', 'Washington'], true];
+export const DESTINATIONS: readonly Destination[] = [...PLACES, capital].map(([
   geoname, locality, regionId, index, longitude, latitude, x, y, population, localityType, aliases, primary,
 ]): Destination => {
   const districtId = regionId + '#' + index;

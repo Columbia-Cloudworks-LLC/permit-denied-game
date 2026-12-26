@@ -275,6 +275,14 @@ export class OperatorMenu {
    * a region opens its state sheet, an unlocked county deploys.
    */
   private pickMapTarget(target: Element, via: 'click' | 'key'): boolean {
+    if (this.page === 'overworld' && target.closest('[data-capital]')) {
+      this.lastPick = undefined;
+      this.regionId = 'US-DC';
+      this.countyIndex = 6;
+      this.destinationId = 'gn-4140963';
+      this.navigate('region');
+      return true;
+    }
     if (this.page === 'overworld' && target.closest('[data-atlas-home]')) {
       this.lastPick = undefined;
       this.menuActs['home-yard']();
@@ -353,6 +361,7 @@ export class OperatorMenu {
         this.countyIndex = finished.countyIndex;
         this.destinationId = finished.destinationId;
         this.navigate('region');
+        if (this.regionId === 'US-DC') this.atlasView?.showDistrictRequirements();
         return;
       }
       const stop = revisit && this.world.recentPlaces()[0];
@@ -475,7 +484,11 @@ export class OperatorMenu {
   }
 
   private deploy(): void {
-    if (!this.regionId || !this.countyIndex || !this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) return;
+    if (!this.regionId || !this.countyIndex) return;
+    if (!this.progress?.isUnlocked(this.session, this.regionId, this.countyIndex)) {
+      if (this.regionId === 'US-DC') this.atlasView?.showDistrictRequirements();
+      return;
+    }
     const deployment: CountyDeployment = {
       contract: this.session === 'challenge' && cityContract(this.contract, this.destinationId) ? this.contract : undefined,
       daylight: this.light,
@@ -564,7 +577,7 @@ export class OperatorMenu {
       if (!e.repeat) this.replayIntro();
       return;
     }
-    if (['Enter', ' '].includes(e.key) && target.matches('[data-region-id], [data-county-index], [data-atlas-home]')) {
+    if (['Enter', ' '].includes(e.key) && target.matches('[data-region-id], [data-county-index], [data-atlas-home], [data-capital]')) {
       e.preventDefault();
       if (!e.repeat && this.pickMapTarget(target, 'key')) this.actions.click();
       return;

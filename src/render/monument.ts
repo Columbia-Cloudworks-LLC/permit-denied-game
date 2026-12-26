@@ -779,6 +779,22 @@ function windFigure(add: Add, height: number, white: number, scene?: FigureScene
 
 const FIGURES: Readonly<Record<MonumentFigure, (add: Add, height: number, color: number, scene?: FigureScene) => void>> = {
   smokestack: smokestackFigure,
+  obelisk(add, height) {
+    // A square shaft, tapering from the plinth to the base of the pyramidion.
+    const ring=(up:number,r:number)=>[[-r,-r],[r,-r],[r,r],[-r,r]].map(([x,y])=>({side:(x-y)*DIAG,front:(x+y)*DIAG,up}));
+    const shoulder=height-8.4;
+    const bands=[0,20.5,21.1,shoulder];
+    for(let j=1;j<bands.length;j++){
+      const at=(z:number)=>ring(z,4.2-1.59*z/shoulder);
+      const a=at(bands[j-1]),b=at(bands[j]);
+      for(let i=0;i<4;i++){
+        const k=(i+1)%4;
+        add([a[i],a[k],b[k],b[i]],shade(j===1?0xe5d7bf:j===2?0xc7b99e:0xf4ead6,[.82,.88,1,.95][i]));
+      }
+    }
+    const rim=ring(shoulder,2.61);
+    for(let i=0;i<4;i++)add([rim[i],rim[(i+1)%4],{side:0,front:0,up:height}],shade(0xf7efe2,[.84,.91,1,.95][i]));
+  },
   'wind-turbine': windFigure,
   'clock-tower': clockTowerFigure,
   'sunshade-wings': sunshadeWingsFigure,

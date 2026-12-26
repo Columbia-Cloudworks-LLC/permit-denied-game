@@ -18,7 +18,7 @@ describe('road atlas', () => {
     }
     for (const place of ['', 'New Mexico', 'NM', 'Homewood', 'Ontario']) expect(matchesHome(place)).toBe(false);
     expect(searchPlaces('New Mexico')[0].regionId).toBe('US-NM');
-    expect(searchPlaces('')).toHaveLength(1000);
+    expect(searchPlaces('')).toHaveLength(1001);
   });
 
   it('maps legacy clears to the original destinations, retaining unknown records and career', () => {

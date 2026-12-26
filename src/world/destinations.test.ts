@@ -62,7 +62,7 @@ it('keeps the original authored plans on their GeoNames features and gives every
 });
 
 it('preserves the complete first-edition district-to-ID assignment independent of row order', () => {
-  const original = DESTINATIONS.filter(site => site.primary);
+  const original = DESTINATIONS.filter(site => site.primary && site.regionId !== 'US-DC');
   expect(original).toHaveLength(441);
   const manifest = original.map(site => site.districtId + '=' + site.id).sort();
   expect(hashSeed(manifest.join('|'))).toBe(1812284870);
@@ -90,10 +90,10 @@ it('resolves each optional site independently and rejects mismatched IDs instead
     seeds.add(seed);
     positions.add(site.point.join());
   }
-  expect(DESTINATIONS).toHaveLength(1000);
+  expect(DESTINATIONS).toHaveLength(1001);
   expect(seeds.size).toBe(DESTINATIONS.length);
   expect(positions.size).toBe(DESTINATIONS.length);
-  expect(sizes.size).toBe(441);
+  expect(sizes.size).toBe(442);
   expect(new Set(sizes.values())).toEqual(new Set([1, 2, 3]));
   expect(destinationFor('US-IL', 6, '')).toBeUndefined();
   expect(destinationFor('US-IL', 6, 'gn-0')).toBeUndefined();

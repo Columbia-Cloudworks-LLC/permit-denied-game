@@ -43,10 +43,11 @@ export class EncoreWorld {
     for (const b of town.hazards?.tanks ?? []) active.add(b);
     includeFireNeighbors(town, active);
     const originals = [...active];
-    const copies = originals.map(({ placeRoof, placeWall, wallFrame, ...data }) => ({
+    const copies = originals.map(({ placeRoof, placeWall, placeModel, wallFrame, ...data }) => ({
       ...structuredClone(data),
       placeRoof,
       placeWall,
+      placeModel,
       wallFrame,
     }));
     const cast = new Map(originals.map((b, i) => [b, copies[i]!]));
@@ -64,6 +65,7 @@ export class EncoreWorld {
       features: town.features.map(f => f.kind === 'field' ? { ...f, churn: f.churn.slice() } : f),
       vehicles,
       trees: { moving: props.filter((p) => p.tree && (p.tree.sway > 0 || p.tree.fall !== undefined)) },
+      shallowWater: town.shallowWater?.fork(),
       water: town.water?.fork(),
       yardBreaks: structuredClone(town.yardBreaks ?? []),
       pile,

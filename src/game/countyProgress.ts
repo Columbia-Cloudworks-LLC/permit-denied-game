@@ -1,3 +1,4 @@
+import { districtReferences } from './districtReferences';
 import { parseAtlasRecord } from './atlasStorage';
 import { destinationById, destinationFor } from '../world/destinations';
 import { clearJournal } from './journal';
@@ -162,8 +163,11 @@ export class CountyProgress {
     return count;
   }
 
-  /** Sandbox opens everything. Time Challenge opens 1–6; the capitol opens once all six are cleared. */
+  districtReferences() { return districtReferences(this); }
+
+  /** Outside D.C., Sandbox opens everything. Time Challenge opens 1–6; the capitol opens once all six are cleared. */
   isUnlocked(kind: SessionKind, regionId: string, index: number): boolean {
+    if (regionId === 'US-DC') return index === 6 && this.districtReferences().every(ref => ref.verified);
     if (kind === 'sandbox') return true;
     if (index !== CAPITOL_COUNTY_INDEX) return index >= 1 && index < CAPITOL_COUNTY_INDEX;
     for (let other = 1; other < CAPITOL_COUNTY_INDEX; other++) if (!this.isCleared(regionId, other)) return false;
@@ -175,6 +179,7 @@ export class CountyProgress {
    * through 1–6), then the capitol once it unlocks. Null when the capitol itself was cleared.
    */
   nextChallengeCounty(regionId: string, from: number): number | null {
+    if (regionId === 'US-DC') return null;
     if (this.isCleared(regionId, CAPITOL_COUNTY_INDEX) || from >= CAPITOL_COUNTY_INDEX) return null;
     for (let step = 1; step < CAPITOL_COUNTY_INDEX; step++) {
       const index = ((from - 1 + step) % (CAPITOL_COUNTY_INDEX - 1)) + 1;

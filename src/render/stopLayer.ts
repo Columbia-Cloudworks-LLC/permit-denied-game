@@ -1,3 +1,5 @@
+import { journal } from '../game/journal';
+import { citySymbol } from './atlasZones';
 import { DESTINATIONS } from '../world/destinations';
 import type { AtlasState } from './atlasView';
 import type { PanZoom } from './atlasPanZoom';
@@ -24,6 +26,7 @@ export class StopLayer {
       const stem = document.createElement('i');
       const locked = !state.progress.isUnlocked(state.kind, region, site.index);
       const cleared = state.progress.visited(site.id);
+      const played = journal().visits.has(site.id);
       const caption = site.name;
       button.type = 'button';
       button.dataset.stopId = site.id;
@@ -31,10 +34,11 @@ export class StopLayer {
       if (site.primary) button.dataset.district = String(site.index);
       button.title = caption;
       button.className = 'stop-target' + (locked ? ' sealed' : cleared ? ' completed' : '');
-      button.setAttribute('aria-label', caption + (locked ? ', locked' : cleared ? ', completed' : ''));
+      button.setAttribute('aria-label', caption + (locked ? ', locked' : cleared ? ', completed' : played ? ', unfinished' : ''));
       name.className = 'stop-text';
       name.textContent = caption;
       stem.className = 'stop-stem';
+      if (!locked) button.insertAdjacentHTML('afterbegin', citySymbol(cleared ? 'rubble' : played ? 'fire' : 'city'));
       button.append(stem, name);
       this.layer.append(button);
       const point = state.atlas.schematic ? state.atlas.regions[region].counties[site.index - 1].label : site.point;

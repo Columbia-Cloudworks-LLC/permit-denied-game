@@ -1,0 +1,183 @@
+.atlas .dc-pin {
+  cursor: pointer;
+  pointer-events: all;
+}
+.atlas .dc-pin text {
+  font: 900 13px system-ui;
+  fill: #fff7de;
+  stroke: none;
+}
+.atlas .dc-pin:hover rect,
+.atlas .dc-pin:focus rect {
+  stroke: #ffc343;
+  stroke-width: 3;
+}
+#hud-root .atlas .dc-sheet .atlas-sheet-body:has(.county-card) {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) minmax(310px, 420px);
+  padding: 74px 3vw 36px;
+  gap: 3vw;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.atlas .dc-sheet .atlas-paper {
+  background:
+    linear-gradient(#f9edcdad, #e4d2a3b0),
+    url('/atlas/paper-sheet-a.webp') center / cover;
+}
+#hud-root .atlas .dc-sheet .county-card-host:has(.county-card) {
+  display: block;
+  position: static;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  padding: 8px;
+  transform: none;
+}
+#hud-root .atlas .dc-sheet .atlas-mode {
+  flex-direction: row;
+}
+#hud-root .atlas .dc-sheet .atlas-mode button span {
+  display: inline;
+}
+#hud-root .atlas .dc-sheet .atlas-mode button {
+  width: auto;
+  padding: 6px 9px;
+}
+#hud-root .atlas .dc-sheet .atlas-mode button + button {
+  border: 2px solid var(--atlas-ink);
+  border-left: 0;
+}
+.dc-application {
+  box-sizing: border-box;
+  align-self: center;
+  width: min(92%, 620px);
+  margin: auto;
+  padding: clamp(12px, 2vw, 28px);
+  color: #20394a;
+  background: #faf4df;
+  border: 1px solid #9b9277;
+  box-shadow: 0 5px 12px #44341d44;
+}
+.dc-application header {
+  font:
+    bold 12px ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #993427;
+  border-top: 5px double;
+  padding-top: 8px;
+}
+.dc-application h3 {
+  color: #183145;
+  font:
+    bold clamp(23px, 2.6vw, 38px)/1.05 Georgia,
+    serif;
+  margin: 10px 0;
+}
+.dc-application p {
+  font: 500 clamp(14px, 1.28vw, 17px)/1.32 system-ui;
+  margin: 8px 0;
+}
+.dc-application ol {
+  padding: 0;
+  border-bottom: 1px solid #b4ac94;
+  margin: 14px 0;
+}
+.dc-application li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 0;
+  font: 700 clamp(13px, 1.35vw, 18px) system-ui;
+  border-top: 1px solid #b4ac94;
+}
+.dc-application b {
+  background: #1b594b;
+  padding: 4px 8px;
+  color: white;
+  border: 3px double white;
+  border-radius: 5px;
+}
+.dc-application .verified {
+  color: #196046;
+  text-transform: uppercase;
+  font: bold 12px monospace;
+}
+.dc-application .denial {
+  padding: 8px;
+  color: #8d2c1e;
+  background: #9b2b1610;
+  border-left: 3px solid;
+}
+.atlas .dc-sheet .atlas-mode {
+  position: static;
+  transform: none;
+  width: fit-content;
+  margin-top: 12px;
+}
+@media (max-width: 740px), (max-height: 540px) {
+  #hud-root .atlas .dc-sheet .atlas-sheet-body:has(.county-card) {
+    display: block;
+    padding: 58px 9px 18px;
+  }
+  #hud-root .atlas .dc-sheet .county-card-host:has(.county-card) {
+    margin: 14px auto;
+    max-width: 460px;
+  }
+  .dc-application .verified {
+    font-size: 10px;
+  }
+  .dc-application b {
+    padding: 3px;
+  }
+  .dc-application li {
+    font-size: 12px;
+  }
+  .atlas .dc-sheet .county-card-host {
+    height: auto;
+    overflow: visible;
+  }
+  .atlas .dc-sheet .county-card {
+    position: relative;
+    width: 100%;
+    max-height: none;
+    margin: auto;
+  }
+  .dc-application {
+    width: 100%;
+  }
+}
+.dc-sheet:not(.show-requirements) .dc-application:not(.dc-ready) .dc-checklist,
+#hud-root .dc-sheet:not(.show-requirements) .dc-return,
+.dc-sheet.show-requirements .dc-preview,
+#hud-root .dc-sheet.show-requirements .dc-attempt,
+.dc-sheet.show-requirements #county-lock-note {
+  display: none;
+}
+.dc-application .dc-checklist {
+  outline: none;
+}
+.dc-application li > span:first-child {
+  width: 27%;
+}
+.dc-application li > span:nth-child(2) {
+  flex: 1;
+}
+.dc-application .dc-checklist .verified {
+  color: #fff;
+  white-space: nowrap;
+}
+.dc-application .dc-checklist p strong {
+  font-weight: 800;
+}
+@media (max-width: 740px), (max-height: 540px) {
+  .dc-application .dc-checklist .verified {
+    font-size: 10px;
+  }
+}

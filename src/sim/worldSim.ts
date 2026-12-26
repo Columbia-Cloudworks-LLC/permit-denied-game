@@ -242,9 +242,9 @@ export function stepWorld(
   particles.wet = town.weather?.kind === "rain" || town.weather?.kind === "downpour";
   const relief = town.network.grade;
   let landing = 0;
+  const x = dozer.motionStartX ?? dozer.x, y = dozer.motionStartY ?? dozer.y;
   if (relief) {
     // Slide along an uncut scarp. Reverse motion and the graded roads stay available.
-    const x = dozer.motionStartX ?? dozer.x, y = dozer.motionStartY ?? dozer.y;
     const slope = scarp(relief, x, y);
     if (!dozer.deckId && !dozer.fall && slope) {
       const { dx, dy, square } = slope;
@@ -356,6 +356,7 @@ export function stepWorld(
   }
   if (!dozer.fall && !landing && !dozer.deckId) emitDozerCues(town, dozer, particles, events, dt);
   town.loose?.step(town, dozer, dt);
+  town.shallowWater?.step(dozer,dt,x,y,events);
   town.water?.step(town,dozer,particles,dt);
   particles.step(dt);
   depositSettledParticles(town, particles);
@@ -428,6 +429,7 @@ function settleStructures(world: WorldCollision, town: Town, dozer: Dozer, parti
   for (const impact of struct.monumentImpacts) {
     if (impact.rolling) cash += applyMonumentRoll(town, dozer, impact, particles, events);
     else {
+      town.shallowWater?.impact(impact,events);
       applyMonumentImpact(dozer, impact, events);
       if (impact.crush) cash += applyMonumentCrush(town, impact, particles, events);
     }
@@ -761,7 +763,7 @@ function dozerOnTerrain(town: Town, dozer: Dozer, particles: ParticlePool, event
       dozer.gradePitch = contactPlane(f, dozer.x, dozer.y, dozer.heading).pitch;
     }
   }
-  if (dozerSpeed(dozer) > 1.15) leaveSeasonalTrack(town, dozer.x, dozer.y, dozer.heading);
+  if (dozerSpeed(dozer) > 1.15 && !town.shallowWater?.contains(dozer.x,dozer.y)) leaveSeasonalTrack(town, dozer.x, dozer.y, dozer.heading);
   if (town.features.some((feature) => feature.kind === "field")) {
     cash += flattenCrops(town, dozer, particles, events, dt);
   }

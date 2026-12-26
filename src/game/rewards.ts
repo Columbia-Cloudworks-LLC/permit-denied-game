@@ -13,6 +13,7 @@ export interface RunReport {
   elapsed: number;
   payout: number;
   eligible: boolean;
+  streetPlate?: boolean;
   won: boolean;
   arcade?: Pick<ArcadeRun, 'job' | 'title' | 'status' | 'bestMultiplier' | 'bestStreak' | 'chains' | 'score' | 'structures'>;
   exhibit?: { kind: string; discovered: boolean };
@@ -95,6 +96,10 @@ export function finishRewards(report: RunReport) {
         trophy = item;
         book.souvenirs.push(item);
       }
+    }
+    if (won && site.id === 'gn-4140963' && report.streetPlate && !book.souvenirs.includes('street')) {
+      trophy = 'street';
+      book.souvenirs.push(trophy);
     }
     stored = records.save();
     cachedBonus = undefined;

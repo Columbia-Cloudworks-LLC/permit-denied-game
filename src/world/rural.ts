@@ -247,7 +247,7 @@ function generateRuralLayoutInner(
   const total = growth?.total;
   const area = campaign ? growth?.survey(campaign, geographySeed) : undefined;
   const surface = plan
-    ? paintSurfaceGrid({ minX: 0, minY: 0, maxX: plan.width, maxY: plan.depth }, seed, planSurfaceAt(plan), planIrrigatedAt(plan))
+    ? paintSurfaceGrid({ minX: 0, minY: 0, maxX: plan.width, maxY: plan.depth }, seed, planSurfaceAt(plan), planIrrigatedAt(plan), !!plan.perimeter)
     : ruralSurface(geographySeed, biome, demand, campaign, originX, originY, climate, area);
   // A new random stream alone barely moves a rectangular grid. Explore
   // distinct offsets within the existing survey margin after a shortfall.

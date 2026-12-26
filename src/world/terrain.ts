@@ -146,8 +146,11 @@ export function estimateRuralSurfaceBounds(
   return { minX, minY, maxX, maxY };
 }
 
-export function createSurfaceGrid(ox: number, oy: number, cols: number, rows: number, fill: TerrainSurface = "grass"): SurfaceGrid {
-  const cap = SURFACE_MAX * SURFACE_MAX;
+export function createSurfaceGrid(ox: number, oy: number, cols: number, rows: number, fill: TerrainSurface = "grass", survey = false): SurfaceGrid {
+  // An authored perimeter shares world coordinates with the relief and blade stop.
+  // Shrinking only the surface silently strands the far side of a large city.
+  const cap = survey ? 1_048_576 : SURFACE_MAX * SURFACE_MAX;
+  if (survey && (cols > 1152 || rows > 1152 || cols * rows > cap)) throw new RangeError("Invalid survey bounds");
   let c = Math.max(1, Math.floor(cols));
   let r = Math.max(1, Math.floor(rows));
   if (c * r > cap) {
@@ -418,8 +421,9 @@ export function paintSurfaceGrid(
   seed: number,
   classify: (x: number, y: number) => TerrainSurface,
   irrigated?: (x: number, y: number) => boolean,
+  survey = false,
 ): SurfaceGrid {
-  const grid = createSurfaceGrid(bounds.minX, bounds.minY, Math.ceil(bounds.maxX - bounds.minX), Math.ceil(bounds.maxY - bounds.minY));
+  const grid = createSurfaceGrid(bounds.minX, bounds.minY, Math.ceil(bounds.maxX - bounds.minX), Math.ceil(bounds.maxY - bounds.minY), "grass", survey);
   if (irrigated) grid.irrigated = new Uint8Array(grid.surface.length);
   forEachSurfaceCell(grid, (i, ix, iy) => {
     const x = grid.ox + (ix + 0.5) * grid.cell, y = grid.oy + (iy + 0.5) * grid.cell;
@@ -501,7 +505,7 @@ export function enforceOpenCorridors(
 ): void {
   if (grid.geography) grid.geography.roads = network;
   const pad = FOREST_DEVELOPMENT_CLEAR;
-  const nearby = grid.geography && lots.length >= 100 ? developmentMask(grid, network, lots, buildings) : undefined;
+  const nearby = (grid.geography && lots.length >= 100) || grid.surface.length > SURFACE_MAX ** 2 ? developmentMask(grid, network, lots, buildings) : undefined;
   forEachSurfaceCell(grid, (i, ix, iy, id) => {
     const wooded = id === SURFACE_ID["forest-core"] || id === SURFACE_ID["forest-floor"];
     const water = id === SURFACE_ID.water;
@@ -517,7 +521,7 @@ export function enforceOpenCorridors(
 
 // Reject distant forest cells in one lookup. The mask includes the full
 // jitter range and every shoulder. Border cells still use the exact tests.
-function developmentMask(grid: SurfaceGrid, network: RoadNetwork, lots: readonly Lot[],
+export function developmentMask(grid: SurfaceGrid, network: RoadNetwork, lots: readonly Lot[],
   buildings: readonly { x: number; y: number; w: number; d: number; cellSize: number }[]) {
   const mask = new Uint8Array(grid.surface.length);
   const mark = (x: number, y: number, w: number, d: number, extra = 0) => {

@@ -395,13 +395,20 @@ class Game {
     this.renderer.debug.graph = graph;
     this.renderer.debug.perf = this.perf.enabled;
     this.syncDebug();
+    let application = false;
     // A county link needs the overworld manifest before the first town is built.
     if (this.rules.regionId || this.rules.destinationId !== undefined) {
       (await this.ensureOverworld()).resolveCountyLink(this.rules, window.location.search);
       const { regionId, countyIndex, kind } = this.rules;
-      if (regionId) await this.overworld!.prepareCountyArt(regionId, this.rules.destinationId);
+      application = regionId === 'US-DC' && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex!);
+      if (application) {
+        delete this.rules.regionId;
+        delete this.rules.countyIndex;
+        delete this.rules.destinationId;
+        delete this.rules.level;
+      } else if (regionId) await this.overworld!.prepareCountyArt(regionId, this.rules.destinationId);
       // A locked capital link remains explorable but cannot grant a challenge clear.
-      if (regionId && countyIndex && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex)) {
+      if (!application && regionId && countyIndex && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex)) {
         this.rules.kind = "sandbox";
         this.syncSessionUrl();
       }
@@ -422,7 +429,11 @@ class Game {
       applyMode: (mode) => { this.mode = mode; },
       openDebug: () => this.hud.openDebug(),
       reset: (kind) => this.reset(kind),
-    }, window.location.search);
+    }, application ? '' : window.location.search);
+    if (application) this.hud.menu.openResultsMap({
+      regionId: 'US-DC', countyIndex: 6, destinationId: 'gn-4140963', session: this.rules.kind,
+      season: this.rules.season, effects: this.rules.weatherDetail,
+    });
     await this.attachDebugBridge();
     if (params.get("debug") === "1" && params.has("geo")) {
       const { mountGeography } = await import("../debug/geography");
@@ -1872,7 +1883,7 @@ class Game {
       this.hud.report = this.overworld?.finishRewards({
         county: this.campaign.county, season: this.campaign.season, won, elapsed: this.elapsed,
         payout: this.settlement?.payout ?? 0, eligible: this.runPays() && !this.unranked,
-        arcade: this.arcade, exhibit: this.town.exhibit,
+        arcade: this.arcade, exhibit: this.town.exhibit, streetPlate: this.projects?.streetPlate,
         sound: kind => this.audio.milestone(kind === 'delivery' ? 20 : 8),
       });
     }
@@ -2437,6 +2448,7 @@ private authorityHud(): HudState["authority"] {
     const county = this.campaign?.county;
     if (this.mode !== 'results' || !this.campaign?.complete || !county || !this.overworld || !this.countyProgress) return;
     const { regionId, index } = county;
+    if (regionId === 'US-DC') return { finished: true, cleared: [true] };
     const next = this.countyProgress.nextChallengeCounty(regionId, index);
     const town = next && this.overworld.destinationFor(regionId, next);
     const cleared = Array.from({ length: 7 }, (_, i) => this.countyProgress!.isCleared(regionId, i + 1));

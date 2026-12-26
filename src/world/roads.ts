@@ -1674,14 +1674,23 @@ export class RoadBuilder {
 
   /** Split the first same-layer crossing between two segments that do not share an end. */
   private splitFirstCrossing(): boolean {
-    const segs = [...this.segments];
+    // The first hit mutates the network and returns immediately. Until then
+    // the array is stable. Avoid repeated linear lookups and testing every
+    // point on long, disjoint avenues. Allow segmentIntersect's 1e-4 overshoot.
+    const segs = this.segments;
+    const bounds = segs.map(s => {
+      const { minX, minY, maxX, maxY } = pointBounds(s.points);
+      const pad = (1 + Math.max(maxX - minX, maxY - minY)) * 1e-4;
+      return { minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad };
+    });
     for (let i = 0; i < segs.length; i++) {
-      const a = this.segments.find((s) => s.id === segs[i]!.id);
-      if (!a) continue;
+      const a = segs[i]!, u = bounds[i]!;
       for (let j = i + 1; j < segs.length; j++) {
-        const b = this.segments.find((s) => s.id === segs[j]!.id);
-        const hit = b && a.layer === b.layer && !sharesEndpoint(a, b) ? polylineIntersect(a.points, b.points) : null;
-        if (!b || !hit) continue;
+        const b = segs[j]!, v = bounds[j]!;
+        if (a.layer !== b.layer || u.maxX < v.minX || u.minX > v.maxX ||
+            u.maxY < v.minY || u.minY > v.maxY || sharesEndpoint(a, b)) continue;
+        const hit = polylineIntersect(a.points, b.points);
+        if (!hit) continue;
         this.splitAtCrossing(a, b, hit);
         return true;
       }

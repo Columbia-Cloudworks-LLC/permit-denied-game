@@ -164,7 +164,7 @@ export class AtlasView {
   private renderMacro(s: AtlasState, open = false): void {
     const kept = this.macroZoom?.view ?? this.returnView(s)?.macro;
     this.macroZoom?.destroy();
-    this.body.innerHTML = `<div class="atlas">${atlasMacroHtml(s.atlas, REGIONS, s.progress, regionById(s.regionId))}</div>`;
+    this.body.innerHTML = `<div class="atlas">${atlasMacroHtml(s.atlas, REGIONS, s.progress, s.regionId === 'US-DC' ? undefined : regionById(s.regionId))}</div>`;
     const viewport = this.body.querySelector<HTMLElement>('[data-pan-zoom="macro"]')!;
     const [x, y, w, h] = s.atlas.viewBox;
     this.installInk(viewport, s.atlas);
@@ -181,6 +181,11 @@ export class AtlasView {
   private renderSheet(s: AtlasState, kept?: PanZoom['view'], late = false): void {
     const region = regionById(s.regionId)!;
     this.body.querySelector('.atlas')!.insertAdjacentHTML('beforeend', atlasSheetHtml(s.atlas, region, REGIONS, s.progress, s.view, s.effects, s.run));
+    if (region.kind === 'district') {
+      this.body.querySelector('.atlas-sheet')!.classList.add('settled');
+      this.syncSelects(s);
+      return;
+    }
     const viewport = this.body.querySelector<HTMLElement>('[data-pan-zoom="sheet"]')!;
     const [x, y, w, h] = sheetViewBox(s.atlas.regions[region.id]!);
     this.installInk(viewport, s.atlas, region.id);
@@ -212,9 +217,9 @@ export class AtlasView {
       const front = regionFront(id, s.progress);
       for (const state of FRONT_STATES) path.classList.toggle(`front-${state}`, state === front);
     }
-    this.scribble('.atlas-macro', regionScribble(s.atlas, id));
+    this.scribble('.atlas-macro', id === 'US-DC' ? '' : regionScribble(s.atlas, id));
     const bar = this.body.querySelector('[data-atlas-bar="macro"]');
-    if (bar) bar.innerHTML = macroBarHtml(regionById(id), s.progress);
+    if (bar) bar.innerHTML = macroBarHtml(id === 'US-DC' ? undefined : regionById(id), s.progress);
   }
 
   selectCounty(s: AtlasState): void {
@@ -347,14 +352,26 @@ export class AtlasView {
     return true;
   }
 
+  /** A play attempt from the atlas and a locked deep link share this sheet. */
+  showDistrictRequirements(): void {
+    const sheet = this.body.querySelector('.dc-sheet');
+    if (!sheet || sheet.querySelector('.dc-ready')) return;
+    sheet.classList.add('show-requirements');
+    sheet.querySelector<HTMLElement>('.dc-checklist')?.focus({ preventScroll: true });
+    const body = sheet.querySelector('.atlas-sheet-body');
+    if (body) body.scrollTop = 0;
+  }
+
   /** Redraw the open sheet for the other mode, keeping its zoom, and put focus back on the mode switch. */
   setMode(s: AtlasState): void {
+    const requirements = this.body.querySelector('.dc-sheet.show-requirements');
     const kept = this.sheetZoom?.view;
     this.hover(null);
     this.stops = undefined;
     this.sheetZoom?.destroy();
     this.removeSheet();
     this.renderSheet(s, kept);
+    if (requirements) this.showDistrictRequirements();
     this.body.querySelector<HTMLElement>('.atlas-sheet [data-pick="mode"][aria-pressed="true"]')?.focus();
   }
 

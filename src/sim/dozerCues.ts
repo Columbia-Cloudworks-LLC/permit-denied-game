@@ -83,7 +83,7 @@ export function emitDozerCues(
   const pivoting = Math.abs(dozer.yaw) > DOZER.steer * 0.45;
   if (!moving && !impact && !pivoting) return;
 
-  const flooded = !dozer.deckId && (town.water?.at(dozer.x, dozer.y)?.h ?? 0) > .008;
+  const flooded = !dozer.deckId && (town.shallowWater?.contains(dozer.x,dozer.y) || (town.water?.at(dozer.x, dozer.y)?.h ?? 0) > .008);
   const cover = flooded ? 'water' : coverAtPoint(town, dozer.x, dozer.y);
   if (moving) movingCues(town, dozer, particles, events, cover, f, speed, load, dt);
   if (pivoting) pivotCue(town, dozer, particles, events, cover, f, speed, dt);

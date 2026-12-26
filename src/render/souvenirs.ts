@@ -2,6 +2,7 @@ import type { Graphics } from 'pixi.js';
 import { TROPHIES, type Trophy } from '../game/recordBook';
 import { depthKey, worldToScreen } from '../world/iso';
 import type { HomeYardLayout } from '../world/town';
+import { DetailPen } from './facadeDetails';
 import { drawCow } from './cow';
 import { drawGroundPoly, drawIsoBox } from './drawIso';
 import { yardDisplays } from './yardDisplays';
@@ -47,7 +48,13 @@ export function installSouvenirs(home: HomeYardLayout, owned: Trophy[]): void {
         drawGroundPoly(g, x - 1.25, y - 1, 3.2, 2.5, 0x21190d, .4);
         drawIsoBox(g, x - 1.4, y - 1.1, 2.8, 2.2, .03, .45, 0x605f56, 0x333d3a, 0x222825);
         drawIsoBox(g, x - 1.45, y - 1.15, 2.9, 2.3, .48, .12, 0xc89d58, 0xaa782b, 0x755314);
-        if (item === 'office') cabinet(g, x, y);
+        if (item === 'street') {
+          drawIsoBox(g,x-.06,y-.06,.12,.12,.6,3.4,0xcccac7,0x53616a,0x737e84);
+          const sign = new DetailPen(g,(u,v,o=.02)=>({x:x-1.85+u,y:y+.08+o,z:2.62+v}),1,3.7);
+          sign.rect(0,0,3.7,1.25,0xfff6e0);
+          sign.rect(.06,.06,3.58,1.13,0x105136);
+          sign.label('J ST NW',.28,.75,0xffffff,.06,1);
+        } else if (item === 'office') cabinet(g, x, y);
         else if (item === 'fair') ribbon(g, x, y);
         else {
           const p = worldToScreen(x, y, .6);

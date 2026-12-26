@@ -1,6 +1,6 @@
 /** Separate from escrow and county credit. No money or unlock can be granted by a record. */
 export const RECORD_KEY = 'permit-denied.records.v1';
-export const TROPHIES = { office: 'Golden filing cabinet', cow: 'Pocket Holstein', fair: 'Blue ribbon' };
+export const TROPHIES = { street: 'J ST NW', office: 'Golden filing cabinet', cow: 'Pocket Holstein', fair: 'Blue ribbon' };
 export type Trophy = keyof typeof TROPHIES;
 export interface Best {
   score: number;
