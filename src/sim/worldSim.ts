@@ -356,6 +356,7 @@ export function stepWorld(
   }
   if (!dozer.fall && !landing && !dozer.deckId) emitDozerCues(town, dozer, particles, events, dt);
   town.loose?.step(town, dozer, dt);
+  town.ottawaLocks?.step(dozer,dt,x,y,events);
   town.shallowWater?.step(dozer,dt,x,y,events);
   town.water?.step(town,dozer,particles,dt);
   particles.step(dt);

@@ -1,3 +1,4 @@
+import { OTTAWA_ID } from '../game/nationalCapital';
 import { exposePrint } from './postcardWeather';
 import { countyClimate } from '../world/regionClimate';
 import { openRecordTab } from './recordPage';
@@ -181,7 +182,7 @@ export class AtlasView {
   private renderSheet(s: AtlasState, kept?: PanZoom['view'], late = false): void {
     const region = regionById(s.regionId)!;
     this.body.querySelector('.atlas')!.insertAdjacentHTML('beforeend', atlasSheetHtml(s.atlas, region, REGIONS, s.progress, s.view, s.effects, s.run));
-    if (region.kind === 'district') {
+    if (region.kind === 'district' || s.view.destinationId === OTTAWA_ID) {
       this.body.querySelector('.atlas-sheet')!.classList.add('settled');
       this.syncSelects(s);
       return;
@@ -223,6 +224,7 @@ export class AtlasView {
   }
 
   selectCounty(s: AtlasState): void {
+    if (s.view.destinationId === OTTAWA_ID) return this.setMode(s);
     for (const path of this.body.querySelectorAll<SVGElement>('.atlas-sheet [data-county-index]')) {
       const on = Number(path.dataset.countyIndex) === s.view.selected;
       path.classList.toggle('selected', on);

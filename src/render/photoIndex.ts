@@ -24,6 +24,7 @@ export const AUTHORED_VERSIONS: Record<string, string> = {
   "gn-5854788": "7beaf5c35afc",
   "gn-5855600": "aa68b9a05b83",
   "gn-5856195": "57eaf273d8c0",
+  "gn-6094817": "2df560845252",
   "gn-6172763": "66a2de3c9141",
   "gn-6173331": "7365a19cd807",
   "gn-6324733": "c3ef8f495381"
@@ -917,7 +918,6 @@ export const PHOTOS: Record<string, string> = {
   "gn-6090575": "f6f1e57ff607",
   "gn-6093114": "dcb6ee57e240",
   "gn-6093437": "1bc8f6416390",
-  "gn-6094817": "f7b8786389cd",
   "gn-6095788": "05e2ebfd4f2f",
   "gn-6096551": "1aa95d58a0b1",
   "gn-6098717": "c865f415c709",

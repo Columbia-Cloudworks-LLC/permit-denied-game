@@ -1,3 +1,4 @@
+import { OTTAWA_ID } from '../game/nationalCapital';
 import type { RunReport } from '../game/rewards';
 import type { Best } from '../game/recordBook';
 import type { Destination } from '../world/destinations';
@@ -58,7 +59,10 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
     summary.append(element);
   };
   const region = regionById(site.regionId)!.name;
-  if (site.regionId === 'US-DC') {
+  if (site.id === OTTAWA_ID) {
+    line('Ottawa · Right of Passage','strong');
+    if (won) line('The canal is open. Your pass is ready for pickup in Gatineau.');
+  } else if (site.regionId === 'US-DC') {
     line('Washington, D.C. · Local Experience Required', 'strong');
     if (won && report.streetPlate) line('Perfect preservation · J ST NW', 'b');
   } else line(`${site.name}, ${region} · ${chicago ? 'It’s Still Sears' : arcade.title} · ${cleared}/7`, 'strong');

@@ -107,6 +107,7 @@ export interface Town {
   rubble: Rubble[];
   marks: GroundMark[];
   pile: PileField;
+  ottawaLocks?: import('../sim/ottawaLocks').OttawaLocks;
   shallowWater?: import('../sim/reflectingPool').ReflectingPool;
   water?: import('../sim/deluge').Deluge;
   loose?: import("../sim/loose").LooseField;

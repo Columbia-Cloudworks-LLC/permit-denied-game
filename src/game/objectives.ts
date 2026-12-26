@@ -41,6 +41,7 @@ const agencies: Record<string, string> = {
   waikiki: 'Honolulu Department of Planning and Permitting',
   seattle: 'Seattle Department of Construction and Inspections',
   omaha: 'City of Omaha Planning Department',
+  ottawa: 'National Capital Commission',
   'washington-dc': 'D.C. Department of Buildings',
   chicago: 'Chicago Department of Buildings',
   'new-york-city': 'NYC Department of Buildings',

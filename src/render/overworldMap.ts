@@ -10,7 +10,8 @@ import { postcard } from './postcard';
 import './roadBook.css';
 import './districtSheet.css';
 import { atlasKey, countyMarkers, stateZone, zoneOverlay } from './atlasZones';
-import { capitalZone } from '../game/districtReferences';
+import { OTTAWA_ID } from '../game/nationalCapital';
+import { capitalZone, ottawaZone } from '../game/districtReferences';
 import { destinationFor } from '../world/destinations';
 import { PENCIL } from './atlasPencil';
 import { TRAFFIC, type Density } from '../game/trafficPreference';
@@ -298,6 +299,20 @@ export function homeInk(atlas: AtlasData): string {
 }
 
 /** The continental atlas. `selected` gets a grease-pencil circle scrawled around it. */
+function ottawaPin(atlas: AtlasData, progress: CountyProgress) {
+  const [x,y] = atlas.schematic ? [atlas.viewBox[2]*.55, atlas.viewBox[3]*.06] : destinationFor('CA-ON',7,OTTAWA_ID)!.point;
+  const n = progress.ottawaReferences().filter(r=>r.verified).length;
+  return `<g class="dc-pin ottawa-pin" data-capital="ottawa" role="button" tabindex="0" transform="translate(${x} ${y})" aria-label="Ottawa · ${n} of 6 Canadian time zones">
+    <title>Ottawa · ${n} of 6 time zones complete</title>
+    <path d="M0-6L1.4-2H6L2.4.7 3.6 5 0 2.5 -3.6 5 -2.4.7 -6-2H-1.4Z" fill="#a72e1f" stroke="white" stroke-width=".8"/>
+    <g class="dc-tag"><path d="M0 0L24 -35H37" stroke="#9e3929" fill="none" pointer-events="none"/>
+    <g transform="translate(32 -49)">
+    <rect class="dc-hit" width="141" height="38" fill="transparent"/>
+    <rect class="dc-label" width="141" height="32" rx="5" fill="${n===6?'#225f4d':'#953627'}" stroke="#fff9df"/>
+    <text class="dc-wide" x="70" y="21" text-anchor="middle">★ Ottawa · ${n}/6 zones</text>
+    <text class="dc-short" x="70" y="20" text-anchor="middle">Ottawa ${n}/6</text></g></g></g>`;
+}
+
 function districtPin(atlas: AtlasData, progress: CountyProgress) {
   const [x,y] = atlas.schematic ? [atlas.viewBox[2]*.55, atlas.viewBox[3]*.91] : destinationFor('US-DC',6)!.point;
   const stamps = progress.districtReferences().filter(r => r.verified).length;
@@ -325,8 +340,8 @@ export function atlasMacroSvg(atlas: AtlasData, regions: readonly RegionDef[], p
     const shape = atlas.regions[region.id]!;
     const cleared = progress.clearedCount(region.id);
     const state = cleared === COUNTIES_PER_REGION ? ' done' : cleared > 0 ? ' started' : '';
-    const zone = capitalZone(region.id);
-    const label = escapeHtml(regionLabel(region, progress) + (zone ? ', ' + zone + ' Time for D.C.' : ''));
+    const zone = capitalZone(region.id) ?? ottawaZone(region.id);
+    const label = escapeHtml(regionLabel(region, progress) + (zone ? ', ' + zone + (region.country === 'CA' ? ' Time for Ottawa' : ' Time for D.C.') : ''));
     return `<path class="atlas-region tint-${shape.tint}${zone ? ' zoned' : ''}${state} front-${regionFront(region.id, progress)}${region.id === selected ? ' selected' : ''}" id="atlas-region-${region.id}" data-region-id="${region.id}" role="button" tabindex="0" aria-pressed="${region.id === selected}" aria-label="${label}" d="${shape.d}"><title>${label}</title></path>`;
   }).join('');
   const labels = regions.map(region => {
@@ -350,7 +365,7 @@ export function atlasMacroSvg(atlas: AtlasData, regions: readonly RegionDef[], p
 <path class="atlas-graticule" d="${atlas.graticule}"/>
 <path class="atlas-context" d="${atlas.context}"/>
 <path class="atlas-mexico" data-atlas-home role="button" tabindex="0" aria-label="México · Villa Porvenir · Home Yard" fill-rule="evenodd" d="${atlas.mexico.d}"><title>Villa Porvenir · Home Yard</title></path>
-${zoneOverlay(atlas, regions, progress.districtReferences())}
+${zoneOverlay(atlas, regions, progress.districtReferences(),false,progress.ottawaReferences())}
 <g class="atlas-regions">${paths}</g>
 <path class="atlas-hover" hidden/>
 <path class="atlas-lakes" d="${atlas.lakes}"/>
@@ -365,7 +380,7 @@ ${atlas.schematic ? '' : `<g class="atlas-seas" aria-hidden="true">
 <text transform="translate(978 676) rotate(-30)">ATLANTIC</text>
 <text x="684" y="389" font-size="10">Hudson Bay</text></g>`}
 <g class="atlas-insets" aria-hidden="true">${insets}</g>
-${districtPin(atlas, progress)}
+${districtPin(atlas, progress)}${ottawaPin(atlas, progress)}
 ${reliefSvg(ATLAS_PAPER, atlas.viewBox)}
 </svg>`;
 }
@@ -406,7 +421,7 @@ export function macroBarHtml(region: RegionDef | undefined, progress: CountyProg
 export function atlasMacroHtml(atlas: AtlasData, regions: readonly RegionDef[], progress: CountyProgress, selected?: RegionDef): string {
   const fallback = atlas.schematic ? '<p class="atlas-note">Road atlas unavailable offline: showing the schematic map.</p>' : '';
   return `<div class="atlas-macro${atlas.schematic ? ' schematic' : ''}">
-<div class="atlas-paper"><div class="atlas-cartouche"><p class="atlas-title">North America</p><p class="atlas-subtitle">The Great American Road Atlas · No. 01</p><p class="atlas-front-key"><span class="atlas-legend">Route key</span>${FRONT_STATES.map(frontChip).join('')}</p>${atlasKey(progress.districtReferences())}${fallback}</div>
+<div class="atlas-paper"><div class="atlas-cartouche"><p class="atlas-title">North America</p><p class="atlas-subtitle">The Great American Road Atlas · No. 01</p><p class="atlas-front-key"><span class="atlas-legend">Route key</span>${FRONT_STATES.map(frontChip).join('')}</p>${atlasKey(progress.districtReferences(),progress.ottawaReferences())}${fallback}</div>
 <div class="atlas-viewport" data-pan-zoom="macro"><div class="atlas-plate">${atlasMacroSvg(atlas, regions, progress, selected?.id)}</div>${ZOOM_CONTROLS}</div></div>
 <div class="atlas-bar" data-atlas-bar="macro">${macroBarHtml(selected, progress)}</div>
 </div>`;
@@ -427,7 +442,7 @@ export function splashHtml(region: RegionDef, index: number, kind: SessionKind, 
   const county = countyAt(region.id, index, destinationId)!;
   const climate = countyClimate(region.id, index, destinationId);
   const sky = weatherBadge(season, weather, climate);
-  return `<div class="atlas-splash" role="status" aria-live="polite"><div class="splash-card"><p class="splash-kicker">Dispatching to</p><h2>${escapeHtml(county.shortName)}</h2><p class="splash-sub">${escapeHtml(region.name)}${region.kind === 'district' ? ' · Four quadrants' : ' · County ' + county.index + ' of ' + COUNTIES_PER_REGION}</p><p class="map-chips"><span>${ICO[kind]}${MODE_NAMES[kind]}</span><span>${seasonIco(season, climate.allowsSnow)}${seasonLabel(season)}</span><span data-weather="${sky.icon}">${skyIco(sky)}${sky.label}</span></p><div class="splash-bar" aria-hidden="true"><i></i></div><p class="splash-note">Loading the county…</p></div></div>`;
+  return `<div class="atlas-splash" role="status" aria-live="polite"><div class="splash-card"><p class="splash-kicker">Dispatching to</p><h2>${escapeHtml(county.shortName)}</h2><p class="splash-sub">${escapeHtml(region.name)}${county.destinationId === OTTAWA_ID ? ' · Ottawa and Gatineau' : region.kind === 'district' ? ' · Four quadrants' : ' · County ' + county.index + ' of ' + COUNTIES_PER_REGION}</p><p class="map-chips"><span>${ICO[kind]}${MODE_NAMES[kind]}</span><span>${seasonIco(season, climate.allowsSnow)}${seasonLabel(season)}</span><span data-weather="${sky.icon}">${skyIco(sky)}${sky.label}</span></p><div class="splash-bar" aria-hidden="true"><i></i></div><p class="splash-note">Loading the county…</p></div></div>`;
 }
 
 /** The sheet's starting view: the region with a margin. */
@@ -460,7 +475,7 @@ function sheetSvg(atlas: AtlasData, region: RegionDef, regions: readonly RegionD
 <rect class="atlas-ocean" x="${n(vx - vw)}" y="${n(vy - vh)}" width="${n(vw * 3)}" height="${n(vh * 3)}"/>
 <path class="atlas-context" d="${atlas.context}${atlas.mexico.d}"/>
 <g class="atlas-neighbors">${near}</g>
-<g clip-path="url(#atlas-sheet-clip)"><g class="atlas-counties">${cells}</g>${zoneOverlay(atlas, [region], progress.districtReferences(), true)}<path class="atlas-hover" hidden/><path class="atlas-hwy minor" d="${atlas.highways.minor}"/><path class="atlas-hwy major" d="${atlas.highways.major}"/></g>
+<g clip-path="url(#atlas-sheet-clip)"><g class="atlas-counties">${cells}</g>${zoneOverlay(atlas, [region], progress.districtReferences(), true, progress.ottawaReferences())}<path class="atlas-hover" hidden/><path class="atlas-hwy minor" d="${atlas.highways.minor}"/><path class="atlas-hwy major" d="${atlas.highways.major}"/></g>
 <path class="atlas-lakes" d="${atlas.lakes}"/>
 <path class="atlas-outline" d="${shape.d}"/>
 ${reliefSvg(sheetPaper(region.id), [vx, vy, vw, vh])}
@@ -504,19 +519,20 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
   if (!view.selected) return '';
   const county = countyAt(region.id, view.selected, view.destinationId)!;
   const place = destinationFor(region.id, county.index, view.destinationId)!;
-  const dc = region.kind === 'district';
-  const status = !progress.isUnlocked(view.kind, region.id, county.index) ? 'locked' : progress.visited(place.id) ? 'cleared' : 'open';
+  const ottawa = place.id === OTTAWA_ID;
+  const dc = region.kind === 'district' || ottawa;
+  const status = !progress.isUnlocked(view.kind, region.id, county.index, place.id) ? 'locked' : (ottawa ? progress.ottawaCleared : progress.visited(place.id)) ? 'cleared' : 'open';
   const level = county.level;
   const flavor = REGIONAL_FLAVORS[region.flavor];
   const seattle = place.planId === 'seattle';
   const uranium = place.planId === 'uranium-city';
   const list = (items: string[]) => items.map(label => `<li>${escapeHtml(label)}</li>`).join('');
-  const signatures = list(dc ? ['U.S. Capitol', 'Big Chair', 'Washington Monument'] : seattle ? ['Sinking Ship', 'Space Needle', 'The Spheres'] : place.planId === 'houston' ? ['Astrodome', 'Beer Can House', 'Waugh Drive bat bridge']
+  const signatures = list(ottawa ? ['Peace Tower', 'Ottawa Locks', 'Alexandra Bridge'] : dc ? ['U.S. Capitol', 'Big Chair', 'Washington Monument'] : seattle ? ['Sinking Ship', 'Space Needle', 'The Spheres'] : place.planId === 'houston' ? ['Astrodome', 'Beer Can House', 'Waugh Drive bat bridge']
     : place.planId === 'jordan-valley' ? ['Big Loop Rodeo', 'Basque fronton', 'Pharmacy Hill']
     : uranium ? ['CANDU High School', 'Fredette bridge', 'Fay headframe']
     : [...flavor.signatures, ...county.archetype.signatures].slice(0, 3).map(spec => spec.label));
   // The chains this state or province actually stamps onto its storefronts, diners and canopies.
-  const brands = list(dc ? ['Ben’s Chili Bowl', 'Eastern Market', 'Municipal Fish Market'] : uranium ? ['Parkes General Store', 'Dixie Diner', 'Settlement Shop']
+  const brands = list(ottawa ? ['Château Laurier', 'Heritage Hall', 'Canadian Museum of History'] : dc ? ['Ben’s Chili Bowl', 'Eastern Market', 'Municipal Fish Market'] : uranium ? ['Parkes General Store', 'Dixie Diner', 'Settlement Shop']
     : place.planId === 'jordan-valley' ? ['Main Street Pizza', 'Owyhee Motel']
     : brandsForRegion(region).slice(0, 5).map(spec => spec.label));
   const fact = (icon: string, label: string, value: string) => `<div><dt title="${label}">${icon}${sr(label)}</dt><dd>${value}</dd></div>`;
@@ -525,6 +541,7 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
     'gn-5809844': 'Drop Safeco Plaza. Spare the Needle.',
     'gn-5734089': 'Onion Reload · Scenic Office · Traffic Center',
     'gn-4699066': 'Clear the generator yard, 801 St. Joseph and the Astrodome.',
+    'gn-6094817': 'Clear three barricades and open the Ottawa Locks.',
     'gn-4140963': 'One job per quadrant, in any order.',
     'gn-4378219': 'Clear the Strip and the Landing. Save the Palace restrooms.',
     'gn-4887398': 'Hancock · Mart · Sears',
@@ -539,11 +556,11 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
     ? fact(ICO.target, 'Objective', highlights[place.id] ?? (sr('Demolish ') + escapeHtml(level.landmark.label)))
       + (highlights[place.id] ? '' : fact(ICO.cash, 'Earn', '$' + level.dollarTarget.toLocaleString('en-US')))
       + fact(ICO.clock, 'County clock', clock(seconds))
-    : fact(ICO.target, 'Landmark', dc ? 'Explore all four quadrants' : escapeHtml(level.landmark.label));
+    : fact(ICO.target, 'Landmark', ottawa ? 'Explore Ottawa and Gatineau' : dc ? 'Explore all four quadrants' : escapeHtml(level.landmark.label));
   const response = authorityProfile(county.index, { metro: !!place.planId && county.index === CITY_PLAN_COUNTY_INDEX, challenge: view.kind === 'challenge' });
   // The capitol is the region's last stand once the six counties around it are down.
   const holdout = county.index === CAPITOL_COUNTY_INDEX && status === 'open' && regionFront(region.id, progress) === 'holdout';
-  const lockNote = status === 'locked' && dc ? '<p id="county-lock-note">Select Start engine to see what you still need to unlock Washington, D.C.</p>' : status === 'locked'
+  const lockNote = status === 'locked' && ottawa ? '<p id="county-lock-note">Select Start engine to see what you still need to unlock Ottawa.</p>' : status === 'locked' && dc ? '<p id="county-lock-note">Select Start engine to see what you still need to unlock Washington, D.C.</p>' : status === 'locked'
     ? `<p class="caution" id="county-lock-note">${ICO.lock}Clear Counties 1–6 in ${escapeHtml(region.name)} to open the capitol.</p>`
     : '';
   const runNote = run.current
@@ -584,7 +601,7 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
     <button type="button" class="keep-place" data-favorite="${place.id}" aria-label="Favorite ${escapeHtml(place.name)}" aria-pressed="${favorite}">${favorite ? '★' : '☆'}</button></figure>`;
   return `<section data-place="${place.id}" class="county-card dossier ${status}${holdout ? ' holdout' : ''}" aria-labelledby="county-card-title">
 ${dc ? '' : '<button type="button" class="clear-stop" data-menu-action="clear-stop" aria-label="Close destination">×</button>'}${print}<h3 id="county-card-title">${escapeHtml(county.shortName)}</h3>
-<p class="dossier-status">${dc ? '' : '<span class="county-no">' + county.index + sr('/7') + '</span>'}${sr(' · ')}${escapeHtml(dc ? 'Federal district' : uranium ? 'Northern mining town' : place.primary ? county.archetype.label : profileFor(place).label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
+<p class="dossier-status">${dc ? '' : '<span class="county-no">' + county.index + sr('/7') + '</span>'}${sr(' · ')}${escapeHtml(ottawa ? 'National capital' : dc ? 'Federal district' : uranium ? 'Northern mining town' : place.primary ? county.archetype.label : profileFor(place).label)}${sr(' · ')}<strong>${holdout ? 'Final Holdout' : STATUS_TEXT[status]}</strong></p>
 ${(uranium || seattle) && view.kind === 'challenge' && status !== 'locked'
   ? cityContracts(seconds, cityContract(view.contract, place.id) ? view.contract : undefined, seattle)
   : `<dl class="credits-list county-facts job-target">${objective}</dl>`}
@@ -597,7 +614,7 @@ ${fact(ICO.shield, 'Threat tier', escapeHtml(response.tierLabel))}
 ${fact(ICO.mast, 'Command HQ', escapeHtml(response.hq.label))}
 ${fact(ICO.pin, 'Region', escapeHtml(flavor.label))}
 ${fact(ICO.pin, 'Layout', escapeHtml(place.planId ? 'Authored' : profileFor(place).label))}
-${fact(ICO.shield, 'District', dc ? 'Washington, D.C.' : 'District ' + county.index + (progress.isCleared(region.id, county.index) ? ' · Cleared' : ''))}
+${fact(ICO.shield, 'District', ottawa ? 'Ottawa' : dc ? 'Washington, D.C.' : 'District ' + county.index + (progress.isCleared(region.id, county.index) ? ' · Cleared' : ''))}
 ${fact(ICO.weather, 'Climate', escapeHtml(climate.label))}
 ${fact(ICO.eye, 'Watch for', `<ul class="watch-list">${signatures}</ul>`)}
 ${brands ? fact(ICO.shop, 'Establishments', `<ul class="watch-list brand-list">${brands}</ul>`) : ''}
@@ -622,8 +639,9 @@ export function sheetBarHtml(region: RegionDef, progress: CountyProgress, view: 
   }
   const county = countyAt(region.id, view.selected, view.destinationId)!;
   const place = destinationFor(region.id, county.index, view.destinationId)!;
-  const dc = region.kind === 'district';
-  const status = !progress.isUnlocked(view.kind, region.id, county.index) ? 'locked' : progress.visited(place.id) ? 'cleared' : 'open';
+  const ottawa = place.id === OTTAWA_ID;
+  const dc = region.kind === 'district' || ottawa;
+  const status = !progress.isUnlocked(view.kind, region.id, county.index, place.id) ? 'locked' : (ottawa ? progress.ottawaCleared : progress.visited(place.id)) ? 'cleared' : 'open';
   const center = `<div class="atlas-bar-intel"><p class="atlas-bar-title">${escapeHtml(county.shortName)}</p></div>`;
   let go: string;
   if (run.current) go = `<button type="button" class="primary atlas-go" data-menu-action="resume">Resume ${escapeHtml(county.shortName)}</button>`;
@@ -636,6 +654,27 @@ export function sheetBarHtml(region: RegionDef, progress: CountyProgress, view: 
 }
 
 export function atlasSheetHtml(atlas: AtlasData, region: RegionDef, regions: readonly RegionDef[], progress: CountyProgress, view: CountyViewState, effects: WeatherDetail, run: CountyCardRun): string {
+  if (view.destinationId === OTTAWA_ID) {
+    const refs = progress.ottawaReferences(), count = refs.filter(r => r.verified).length, ready = count === 6;
+    return `<section class="atlas-sheet dc-sheet ottawa-sheet" role="region" aria-labelledby="atlas-sheet-title" data-region-sheet="CA-ON">
+      <div class="atlas-paper"><header class="atlas-sheet-head"><h2 id="atlas-sheet-title">Ottawa</h2></header>
+      <div class="atlas-sheet-body"><article class="dc-application${ready ? ' dc-ready' : ''}">
+        <header>Canada · National Capital Region</header>
+        ${ready ? '' : `<div class="dc-preview"><h3>Right of Passage</h3>
+          <p>They sent you across the river for a canal pass. The office in Gatineau sent you straight back.</p>
+          <p>Clear the barricades on both shores and open the Ottawa Locks with your blade.</p>
+          <p>You’ve earned credit for ${count} of the 6 time zones.</p></div>`}
+        <div class="dc-checklist" tabindex="-1" role="region" aria-labelledby="dc-heading" aria-describedby="dc-rule">
+          <h3 id="dc-heading">${ready ? 'Ottawa unlocked' : 'Unlock Ottawa'}</h3>
+          <p id="dc-rule">${ready ? 'You’ve condemned a province or territory in all 6 time zones. You can now play Ottawa in Time Challenge or Sandbox.' : 'To unlock Ottawa, you must <strong>condemn one province or territory in each of the 6 Canadian time zones.</strong>'}</p>
+          ${ready ? '' : '<p>To condemn a province or territory, clear all 7 of its counties in Time Challenge.</p>'}
+          <ol>${refs.map(r=>`<li><span>${r.zone}</span><span>${r.name || 'Not visited'}</span>${r.verified ? '<b class="verified">7/7 Condemned</b>' : r.name ? '<strong>'+r.count+'/7</strong>' : ''}</li>`).join('')}</ol>
+          ${ready ? '<p>You’ll start on Parliament Hill. Clear the three barricades in any order. To open the locks, lower your blade and drive over the yellow winches on the west bank.</p>' : refs.some(r=>r.name) ? '<p>For each time zone you’ve visited, the list shows where you’ve cleared the most counties.</p>' : ''}
+        </div>
+        ${modePickerHtml(view.kind)}
+      </article><div class="county-card-host">${countyCardHtml(region, progress, view, run)}</div></div></div>
+      <div class="atlas-bar" data-atlas-bar="sheet">${sheetBarHtml(region, progress, view, run, effects)}</div></section>`;
+  }
   if (region.kind === 'district') {
     const refs = progress.districtReferences(), ready = refs.every(r => r.verified);
     return `<section class="atlas-sheet dc-sheet" role="region" aria-labelledby="atlas-sheet-title" data-region-sheet="US-DC">

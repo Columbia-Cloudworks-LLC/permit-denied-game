@@ -11,6 +11,7 @@ import { PITTSBURGH } from './cityPlans/pittsburgh';
 import { BISBEE } from './cityPlans/bisbee';
 import { NEW_ORLEANS } from './cityPlans/newOrleans';
 import { VANCOUVER } from './cityPlans/vancouver';
+import { OTTAWA } from './cityPlans/ottawa';
 import { WASHINGTON_DC } from './cityPlans/washingtonDC';
 import { PLACES } from './places';
 
@@ -44,6 +45,7 @@ export type PlaceRow = [
 // Promotion to an authored plan never changes a published destination or its district.
 const sitePlans: Readonly<Partial<Record<`gn-${number}`, CityPlan>>> = {
   'gn-4140963': WASHINGTON_DC,
+  'gn-6094817': OTTAWA,
   'gn-5734089': JORDAN_VALLEY,
   'gn-4699066': HOUSTON,
   'gn-4378219': BRANSON,

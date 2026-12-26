@@ -127,3 +127,18 @@
   .atlas .atlas-guide h3, .atlas-guide p { display: none }
   .atlas-guide .zone-list { margin-top: 3px }
 }
+
+.atlas .state-zone.canada-zone { flex-wrap: wrap; }
+.atlas .ottawa-sheet .dc-application li {
+  display:grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) minmax(0,.94fr);
+  align-items:center;
+}
+.atlas .ottawa-sheet .dc-application li > :last-child { text-align:right; justify-self:end }
+.atlas .ottawa-sheet .dc-application li > span:nth-child(2):last-child { text-align:left; justify-self:start; grid-column:2/-1 }
+.atlas .ottawa-sheet .dc-application li .verified { font-size:11px }
+@media(max-width:520px) {
+  .atlas .ottawa-sheet .dc-application { width:100% }
+  .atlas .ottawa-sheet .dc-application li { grid-template-columns: 1.05fr 1.1fr .85fr; font-size:12px }
+  .atlas .ottawa-sheet .dc-application li .verified { font-size:10px; padding:2px }
+}

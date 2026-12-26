@@ -1,4 +1,5 @@
-import { districtReferences } from './districtReferences';
+import { OTTAWA_ID } from './nationalCapital';
+import { districtReferences, ottawaReferences } from './districtReferences';
 import { parseAtlasRecord } from './atlasStorage';
 import { destinationById, destinationFor } from '../world/destinations';
 import { clearJournal } from './journal';
@@ -46,6 +47,7 @@ export function resetSharedCountyProgress(store?: ProgressStore): CountyProgress
 export interface ClearStats { structures: number; payout: number; seconds: number }
 
 export class CountyProgress {
+  private ottawa = false;
   private readonly firstWins = new Map<string, ClearStats>();
   private readonly completed = new Set<string>();
   private readonly cleared = new Set<string>();
@@ -60,7 +62,8 @@ export class CountyProgress {
 
   private load(): void {
     try {
-      const parsed = parseAtlasRecord(this.store?.getItem(STORAGE_KEY) ?? null) as { cleared?: unknown; places?: unknown; firstWins?: Record<string, ClearStats> } | null;
+      const parsed = parseAtlasRecord(this.store?.getItem(STORAGE_KEY) ?? null) as { ottawa?: boolean; cleared?: unknown; places?: unknown; firstWins?: Record<string, ClearStats> } | null;
+      if (parsed?.ottawa === true) this.ottawa = true;
       const represented = new Set<string>();
       if (Array.isArray(parsed?.places)) {
         for (const id of parsed.places) {
@@ -101,17 +104,17 @@ export class CountyProgress {
     try {
       // One atomic localStorage entry, including both sets. The previous valid
       // entry survives a quota error. A later save retries all in-memory clears.
-      this.store?.setItem(STORAGE_KEY, JSON.stringify({ cleared: [...this.cleared].sort(), places: [...this.completed].sort(), firstWins: Object.fromEntries(this.firstWins) }));
+      this.store?.setItem(STORAGE_KEY, JSON.stringify({ ...(this.ottawa && { ottawa: true }), cleared: [...this.cleared].sort(), places: [...this.completed].sort(), firstWins: Object.fromEntries(this.firstWins) }));
     } catch {
       // Storage unavailable. The shared map still reflects the current session.
     }
   }
 
-  isCleared(regionId: string, index: number): boolean {
-    return this.cleared.has(countyId(regionId, index));
+  isCleared(regionId: string, index: number, place?: string): boolean {
+    return place === OTTAWA_ID ? this.ottawa : this.cleared.has(countyId(regionId, index));
   }
 
-  visited(id: string): boolean { return this.completed.has(id); }
+  visited(id: string): boolean { return id === OTTAWA_ID ? this.ottawa || this.completed.has(id) : this.completed.has(id); }
 
   /** Re-read a temporarily inaccessible record before calculating the payout.
    * A completed sibling counts toward the same district's first-clear rate. */
@@ -119,7 +122,13 @@ export class CountyProgress {
     // Another open tab may have completed a district since this page loaded.
     this.load();
     const site = destinationFor(regionId, index, place);
-    if (!site || !this.isUnlocked('challenge', regionId, index)) return;
+    if (!site || !this.isUnlocked('challenge', regionId, index, place)) return;
+    if (place === OTTAWA_ID) {
+      const repeat = this.ottawa;
+      this.ottawa = true;
+      this.save();
+      return repeat ? 'repeat' : 'first';
+    }
     const repeat = this.cleared.has(site.districtId);
     if (!repeat && stats) this.firstWins.set(site.districtId, stats);
     this.completed.add(site.id);
@@ -143,6 +152,7 @@ export class CountyProgress {
 
   /** Erase every clear: the map goes back to unstamped and every capitol locks again. */
   clearAll(): void {
+    this.ottawa = false;
     this.firstWins.clear();
     this.cleared.clear();
     this.completed.clear();
@@ -165,8 +175,12 @@ export class CountyProgress {
 
   districtReferences() { return districtReferences(this); }
 
-  /** Outside D.C., Sandbox opens everything. Time Challenge opens 1–6; the capitol opens once all six are cleared. */
-  isUnlocked(kind: SessionKind, regionId: string, index: number): boolean {
+  ottawaReferences() { return ottawaReferences(this); }
+  get ottawaCleared() { return this.ottawa; }
+
+  /** Outside national capitals, Sandbox opens everything. Time Challenge opens 1–6; the capitol opens once all six are cleared. */
+  isUnlocked(kind: SessionKind, regionId: string, index: number, place?: string): boolean {
+    if (place === OTTAWA_ID) return regionId === 'CA-ON' && index === 7 && this.ottawaReferences().every(r => r.verified);
     if (regionId === 'US-DC') return index === 6 && this.districtReferences().every(ref => ref.verified);
     if (kind === 'sandbox') return true;
     if (index !== CAPITOL_COUNTY_INDEX) return index >= 1 && index < CAPITOL_COUNTY_INDEX;

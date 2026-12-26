@@ -20,6 +20,7 @@ const revision = 'summer-street-2';
 // once. Only the resulting camera participates in the plate recipe.
 const view = (x, y, z, zoom) => ({ x: (x-y)*22, y: (x+y)*11 - 14*z, zoom });
 const overrides = {
+  'gn-6094817': view(486.7,642,27,.135), // Parliament Hill
   'gn-4140963': view(881,400,18,.10), // Capitol Hill
   'gn-5734089': view(71, 106, 4, .54), // US 95 at the Yturri beacon
   'gn-4699066': view(106, 249, 7, .39), // NRG Park and the Astrodome
@@ -78,7 +79,8 @@ let browser;
 async function openStudio() {
   const page = await browser.newPage({ viewport: { width: 600, height: 300 } });
   await injectConsent(page);
-  if (!ids.length || ids.includes('gn-4140963')) await (await import('./district-save.mjs')).districtSave(page);
+  if (!ids.length || ids.includes('gn-6094817')) await (await import('./ottawa-save.mjs')).ottawaSave(page, !ids.length || ids.includes('gn-4140963'));
+  else if (ids.includes('gn-4140963')) await (await import('./district-save.mjs')).districtSave(page);
   page.on('pageerror', e => console.error(e.message));
   await page.route('**/src/main.ts*', async route => {
     const response = await route.fetch();

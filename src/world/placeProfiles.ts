@@ -60,7 +60,7 @@ export function profileFor(site: Destination) {
 export function applyProfile(placement: RegionalPlacement, site: Destination): RegionalPlacement {
   placement.cityPlan = destinationPlan(site);
   // The Fredette and Main Street businesses have their own signage.
-  if (site.planId === 'washington-dc' || site.planId === 'uranium-city' || site.planId === 'jordan-valley') placement.brands = [];
+  if (site.planId === 'ottawa' || site.planId === 'washington-dc' || site.planId === 'uranium-city' || site.planId === 'jordan-valley') placement.brands = [];
   // The seventh district uses the fixed governor's estate. Authored plans own their counts.
   const population = site.population ?? 10000;
   placement.growth = placement.cityPlan || site.index === 7 ? undefined
