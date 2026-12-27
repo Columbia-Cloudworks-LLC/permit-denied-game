@@ -27,6 +27,8 @@ export function popupText(whole: number, salvage?: SalvageKind): string {
 export class CashPopups {
   readonly root = new Container();
   private popups: Popup[] = [];
+  /** The campus pays out whole rows of server cabinets at once. */
+  grouped = false;
 
   get count(): number { return this.popups.length; }
   amounts(): number[] { return this.popups.map(p => Math.floor(p.amount)); }
@@ -34,9 +36,10 @@ export class CashPopups {
   /** Salvage credits keep their own labelled popup: they merge only with the same scrap, never with plain cash. */
   credit(amount: number, x: number, y: number, z: number, salvage?: SalvageKind): void {
     if (!(amount > 0)) return;
-    const near = this.popups.find(p => p.salvage === salvage && p.age < MERGE_AGE && Math.hypot(p.x - x, p.y - y) < MERGE_RADIUS);
+    const near = this.popups.find(p => p.salvage === salvage && (this.grouped || p.age < MERGE_AGE && Math.hypot(p.x - x, p.y - y) < MERGE_RADIUS));
     if (near) {
       near.amount += amount;
+      if (this.grouped) Object.assign(near, {x, y, z});
       near.age = Math.min(near.age, 0.12);
       return;
     }
@@ -66,7 +69,7 @@ export class CashPopups {
       const at = worldToScreen(p.x, p.y, p.z + (field ? heightAt(field, p.x, p.y) : 0)), t = p.age / POPUP_SECONDS;
       // Pop in, drift up at constant screen speed, and fade over the last third.
       const pop = 1 + 0.25 * Math.max(0, 1 - p.age / 0.16);
-      p.node.position.set(at.x, at.y - (14 + (p.salvage ? 20 : 0) + t * 46) / zoom);
+      p.node.position.set(at.x, at.y - ((this.grouped ? 47 : 14) + (p.salvage ? 20 : 0) + t * 46) / zoom);
       p.node.scale.set(pop / zoom);
       p.node.alpha = Math.min(1, (1 - t) * 3);
     }

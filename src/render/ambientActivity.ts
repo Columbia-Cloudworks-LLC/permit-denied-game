@@ -301,8 +301,8 @@ export class AmbientActivity {
       const kind = fixture?.kind;
       if (cmds.length - n >= max && kind !== "bulkhead") continue;
       if (fixture && hasFans(fixture.kind)) {
-        if (b.powerOut || camera.zoom < .72 || !stress && seed % 5 === 0 || counts.fans >= (stress ? 15 : 5)) continue;
-        paint(depth, g => fans(g, box, fixture, z, t, alpha));
+        if ((b.powerOut && b.fanClock == null) || camera.zoom < (b.fanClock == null ? .72 : .56) || !stress && seed % 5 === 0 || counts.fans >= (stress ? 15 : 5)) continue;
+        paint(depth, g => fans(g, box, fixture, z, b.fanClock ?? t, alpha));
         counts.fans++;
       } else if (kind === "comms-mast" && (stress || seed % 3 !== 0) && counts.flags < (stress ? 8 : 3)) {
         paint(depth, g => pennant(g, x, y, z, phase, wind, alpha));

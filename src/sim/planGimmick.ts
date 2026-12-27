@@ -42,6 +42,8 @@ export const PLAN_GIMMICK = {
 } as const;
 
 export interface PlanGimmickState {
+  /** The site draws a shoreline that follows the local terrain. */
+  customSurface?: boolean;
   def: CityPlanGimmick;
   /** The props stood for it, in the plan's order. */
   triggers: Prop[];

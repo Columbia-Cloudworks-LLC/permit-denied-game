@@ -103,7 +103,7 @@ export function packageShape(name:string) {
   return name.endsWith('.building.json') ? buildingShape : name.endsWith('.layout.json') ? layoutShape : constructionShape;
 }
 
-const MONUMENT_FIGURE_IDS: readonly string[] = ['liberty', 'lattice-tower', 'wheel', 'sign', 'sphere', 'sphinx', 'sunshade-wings', 'fan-roof', 'cable-stay', 'space-needle', 'arches', 'moonlight-tower', 'smokestack', 'clock-tower', 'wind-turbine', 'obelisk'];
+const MONUMENT_FIGURE_IDS: readonly string[] = ['liberty', 'lattice-tower', 'wheel', 'sign', 'sphere', 'sphinx', 'sunshade-wings', 'fan-roof', 'cable-stay', 'space-needle', 'arches', 'moonlight-tower', 'smokestack', 'cooling-tower', 'clock-tower', 'wind-turbine', 'obelisk'];
 const MONUMENT_FALL_IDS: readonly string[] = ['topple', 'crumble', 'roll'];
 const BUILDING_KINDS: readonly string[] = ['house', 'shop', 'industrial'];
 const ROOF_STYLES: readonly string[] = ['gable', 'flat', 'shed', 'sawtooth'];

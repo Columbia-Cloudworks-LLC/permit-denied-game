@@ -328,3 +328,124 @@
   .pause-open .menu-body:has(.my-list) { display: block; }
   .pause-open .my-list { font-size: 14px; }
 }
+
+/* A stray red stamp on a strip of permit stock below the title controls. */
+.title-open .slop-stamp {
+  display: flex;
+  justify-content: center;
+  margin: 7px 0 10px;
+  font: bold clamp(12px, 3.5vw, 16px)/1.2 var(--mono);
+  color: #992e24;
+}
+.slop-stamp > span {
+  transform: rotate(-1.6deg);
+  padding: 0 .68em;
+  text-align: center;
+  background: repeating-linear-gradient(130deg, #bba88717 0 1px, transparent 1px 4px), var(--paper);
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 5px #a63a2dbd, 1px 3px 3px #0006;
+  border-radius: 2px;
+}
+#hud-root .operator-menu.title-open .slop-stamp button {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
+  background: none;
+  box-shadow: none;
+  white-space: nowrap;
+}
+/* The splatter can cross the paper edge without enlarging the secret click target. */
+.slop-stamp button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 50% -1.2em auto;
+  height: 3.75em;
+  translate: 0 -50%;
+  background: url("./slop-splat.svg") center / 100% 100% no-repeat;
+  opacity: 0;
+}
+#hud-root .operator-menu.title-open .slop-stamp button:is(:hover,:focus-visible,:active) {
+  color: #213410;
+}
+#hud-root .operator-menu.title-open .slop-stamp button:focus-visible { outline: none; }
+.slop-stamp > span:has(button:focus-visible) {
+  outline: 2px dashed var(--yellow);
+  outline-offset: 3px;
+}
+.slop-stamp button:is(:hover,:focus-visible,:active)::before { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .slop-stamp button:is(:hover,:focus-visible,:active)::before {
+    animation: slop-splat .24s ease-out;
+  }
+  @keyframes slop-splat {
+    from { transform: scale(.35, .2); }
+    42% { transform: scale(1.03, .88); }
+    72% { transform: scale(.97, 1.08); }
+    to { transform: scale(1); }
+  }
+}
+.cloud-status { text-align: center; color: var(--paper); font: bold 13px/1.5 var(--mono); }
+@media (max-height: 525px) and (min-width: 551px) {
+  .title-open .slop-stamp { font-size: clamp(11px, 1.75vw, 15px); margin: 3px 0 6px; }
+}
+
+/* The town paper only appears on the pause sheet in The Cloud. */
+.cloud-report {
+  background: #f0e9cd;
+  color: #283b3b;
+  border: 1px solid #998e6a;
+  box-shadow: 0 2px #49391f51, inset 0 0 15px #a5864829;
+  padding: 7px 12px 9px;
+  margin: 6px 0;
+  line-height: 1.2;
+  text-align: left;
+  text-transform: none;
+}
+.cloud-report h3 {
+  font: 900 19px/1.12 Georgia, serif;
+  color: inherit;
+  letter-spacing: -.03em;
+  border-bottom: 3px double;
+  padding-bottom: 4px;
+  margin: 0 0 3px;
+}
+.cloud-report h3 span {
+  float: right;
+  font: bold 11px/1.9 monospace;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.cloud-report dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,196px),1fr));
+  gap: 0 16px;
+  font: 600 12px/1.55 system-ui,sans-serif;
+}
+.cloud-report dl div { display: flex; justify-content: space-between; border-bottom: 1px dotted #786a4a80; }
+#hud-root .operator-menu .cloud-report dt { color: #2a3c39; font: inherit; letter-spacing: normal; }
+.cloud-report dd { margin: 0 0 0 4px; font: bold 12px/1.55 monospace; color: #923509; }
+@media (max-height: 520px) {
+  .cloud-report { padding: 3px 7px; }
+  .cloud-report h3 { font-size: 16px; }
+  .cloud-report dl, .cloud-report dd { font-size: 11px; line-height: 1.22; }
+}
+
+@media (min-width: 551px) and (max-height: 525px) {
+  .pause-open .menu-body:has(.cloud-report) { gap: 5px; grid-template-columns: 1.3fr 1fr; }
+  .pause-open .menu-body:has(.cloud-report) .cloud-report { grid-column: 1; grid-row: 2/4; margin: 0; }
+  .pause-open .menu-body:has(.cloud-report) .menu-resume { grid-column: 2; grid-row: 2; }
+  .pause-open .menu-body:has(.cloud-report) .desk-actions { grid-column: 2; grid-row: 3; }
+  .pause-open .menu-body:has(.cloud-report) .desk-tools { grid-row: 4; padding: 3px 0 0; }
+  .pause-open .cloud-report dl { column-gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 173px), 1fr)); }
+}

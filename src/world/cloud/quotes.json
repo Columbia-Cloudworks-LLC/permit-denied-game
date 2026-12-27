@@ -1,0 +1,429 @@
+{
+  "SLOP FACTORY": [
+    {
+      "by": "nadella",
+      "text": "We need to get beyond the arguments of slop vs sophistication.",
+      "date": "December 2025",
+      "publisher": "Satya Nadella",
+      "source": "https://snscratchpad.com/posts/looking-ahead-2026/"
+    },
+    {
+      "by": "nadella",
+      "text": "We have moved past the initial phase of discovery and are entering a phase of widespread diffusion. We are beginning to distinguish between \u201cspectacle\u201d and \u201csubstance\u201d.",
+      "date": "December 2025",
+      "publisher": "Satya Nadella",
+      "source": "https://snscratchpad.com/posts/looking-ahead-2026/"
+    },
+    {
+      "by": "suleyman",
+      "text": "Jeez there so many cynics! It cracks me up when I hear people call AI underwhelming. I grew up playing Snake on a Nokia phone! The fact that people are unimpressed that we can have a fluent conversation with a super smart AI that can generate any image/video is mindblowing to me.",
+      "date": "November 2025",
+      "publisher": "PC Gamer",
+      "source": "https://www.pcgamer.com/software/ai/microsofts-head-of-ai-doesnt-understand-why-people-dont-like-ai-and-i-dont-understand-why-he-doesnt-understand-because-its-pretty-obvious/"
+    }
+  ],
+  "TRADE SECRET WATER CO": [
+    {
+      "by": "altman",
+      "text": "Water is totally fake. It used to be true. We used to do evaporative cooling in datacenters, but now [\u2026] we don't do that.",
+      "date": "February 2026",
+      "publisher": "The Guardian",
+      "source": "https://www.theguardian.com/technology/2026/feb/23/sam-altman-openai-energy-use-datacenters"
+    },
+    {
+      "by": "altman",
+      "text": "For every 38,000 ChatGPT queries, that is the same amount of water that is used in the production of a single almond in California.",
+      "date": "September 2026",
+      "publisher": "PolitiFact",
+      "source": "https://politifact.com/factchecks/2026/sep/04/sam-altman/chatgpt-almonds-ai-california-water-useage/"
+    }
+  ],
+  "NET ZERO COOLING": [
+    {
+      "by": "schmidt",
+      "text": "We're not going to hit the climate goals anyway.",
+      "date": "October 2024",
+      "publisher": "Tom's Hardware",
+      "source": "https://www.tomshardware.com/tech-industry/artificial-intelligence/former-google-ceo-says-climate-goals-are-not-meetable-so-we-might-as-well-drop-climate-conservation-unshackle-ai-companies-so-ai-can-solve-global-warming"
+    },
+    {
+      "by": "schmidt",
+      "text": "I'd rather bet on AI solving the problem than constraining it and having the problem.",
+      "date": "October 2024",
+      "publisher": "Windows Central",
+      "source": "https://www.windowscentral.com/software-apps/former-google-ceo-says-ai-firms-should-build-data-centers-because-were-not-organized-to-hit-ambitious-climate-goals-anyway-id-rather-bet-on-ai-solving-the-problem-than-constraining-it-and-having-the-problem"
+    },
+    {
+      "by": "pichai",
+      "text": "The rate at which we were hoping to make progress will be impacted.",
+      "date": "November 2025",
+      "publisher": "The Financial Express",
+      "source": "https://www.financialexpress.com/life/technology-alphabet-ceo-sundar-pichai-warns-no-company-is-going-to-be-immune-if-ai-bubble-bursts-4048458/"
+    }
+  ],
+  "INFINITE SCROLL": [
+    {
+      "by": "zuckerberg",
+      "text": "The average American has fewer than three friends.",
+      "date": "April 2025",
+      "publisher": "Dwarkesh Patel",
+      "source": "https://www.dwarkesh.com/p/mark-zuckerberg-2"
+    },
+    {
+      "by": "zuckerberg",
+      "text": "We believe at this point that we are just better at finding the people who are going to resonate with your product than you are.",
+      "date": "May 2025",
+      "publisher": "Stratechery",
+      "source": "https://stratechery.com/2025/an-interview-with-meta-ceo-mark-zuckerberg-about-ai-and-the-evolution-of-social-media/"
+    }
+  ],
+  "REPLY ALL": [
+    {
+      "by": "amodei",
+      "text": "We don't know how they work, right? It's a little bit more like growing a plant than it is like designing a bridge.",
+      "date": "November 2025",
+      "publisher": "60 Minutes",
+      "source": "https://www.cbsnews.com/news/anthropic-ceo-dario-amodei-on-promises-and-perils-of-ai-60-minutes-transcript/"
+    },
+    {
+      "by": "amodei",
+      "text": "We are near the end of the exponential.",
+      "date": "February 2026",
+      "publisher": "Dwarkesh Patel",
+      "source": "https://www.dwarkesh.com/p/dario-amodei-2"
+    },
+    {
+      "by": "amodei",
+      "text": "I believe we are entering a rite of passage, both turbulent and inevitable, which will test who we are as a species.",
+      "date": "January 2026",
+      "publisher": "Dario Amodei",
+      "source": "https://www.darioamodei.com/essay/the-adolescence-of-technology"
+    },
+    {
+      "by": "amodei",
+      "text": "On the basic hypothesis of, as you put it, within ten years we'll get to what I call a 'country of geniuses in a data center', I'm at 90% on that. [...] I think it's crazy to say that this won't happen by 2035.",
+      "date": "February 2026",
+      "publisher": "Dwarkesh Patel",
+      "source": "https://www.dwarkesh.com/p/dario-amodei-2"
+    }
+  ],
+  "AUTO COMPLETE": [
+    {
+      "by": "pichai",
+      "text": "Today, more than a quarter of all new code at Google is generated by AI, then reviewed and accepted by engineers. This helps our engineers do more and move faster.",
+      "date": "October 2024",
+      "publisher": "Google",
+      "source": "https://blog.google/company-news/inside-google/message-ceo/alphabet-earnings-q3-2024/"
+    },
+    {
+      "by": "zuckerberg",
+      "text": "Probably in 2025, we at Meta, as well as the other companies that are basically working on this, are going to have an AI that can effectively be a sort of mid-level engineer that you have at your company that can write code.",
+      "date": "January 2025",
+      "publisher": "The Singju Post",
+      "source": "https://singjupost.com/transcript-of-mark-zuckerberg-on-joe-rogan-podcast/?singlepage=1"
+    },
+    {
+      "by": "zuckerberg",
+      "text": "Over time it'll get to the point where a lot of the code in our apps and including the AI that we generate is actually going to be built by AI engineers instead of people engineers.",
+      "date": "January 2025",
+      "publisher": "The Singju Post",
+      "source": "https://singjupost.com/transcript-of-mark-zuckerberg-on-joe-rogan-podcast/?singlepage=1"
+    },
+    {
+      "by": "amodei",
+      "text": "I think we'll be there in three to six months\u2014where AI is writing 90 percent of the code. And then in twelve months, we may be in a world where AI is writing essentially all of the code.",
+      "date": "March 2025",
+      "publisher": "Council on Foreign Relations",
+      "source": "https://www.cfr.org/event/ceo-speaker-series-dario-amodei-anthropic"
+    }
+  ],
+  "TEMPORARY GAS PLANT": [
+    {
+      "by": "altman",
+      "text": "There's no way to get there without a breakthrough. It motivates us to go invest more in fusion.",
+      "date": "January 2024",
+      "publisher": "TechRadar",
+      "source": "https://www.techradar.com/pro/quote-of-the-day-by-openai-ceo-sam-altman-theres-no-way-to-get-there-without-a-breakthrough-a-blunt-reality-check-on-the-path-to-superintelligent-ai"
+    },
+    {
+      "by": "ellison",
+      "text": "We've looked at it, they've already got building permits for three nuclear reactors. These are the small modular nuclear reactors to power the data center. This is how crazy it's getting.",
+      "date": "September 2024",
+      "publisher": "TechRadar",
+      "source": "https://www.techradar.com/pro/one-of-the-world-s-largest-software-firms-is-building-a-data-center-with-not-one-but-three-nuclear-reactors-oracle-wants-to-build-world-s-most-powerful-supercomputer-ever-yes-even-more-powerful-than-colossus"
+    },
+    {
+      "by": "altman",
+      "text": "People talk about how much energy it takes to train an AI model [\u2026] But it also takes a lot of energy to train a human. It takes like 20 years of life and all of the food you eat during that time before you get smart.",
+      "date": "February 2026",
+      "publisher": "Tom's Hardware",
+      "source": "https://www.tomshardware.com/tech-industry/artificial-intelligence/ai-energy-efficiency-comparisons-unfair-bleats-sam-altman-citing-amount-of-energy-needed-to-evolve-then-train-a-human-one-takes-like-20-years-of-life-and-all-of-the-food-you-eat-during-that-time-before-you-get-smart-he-argues"
+    }
+  ],
+  "FOREVER COOLING": [
+    {
+      "by": "bezos",
+      "text": "There are no clouds and no rain, no weather. We will be able to beat the cost of terrestrial data centers in space in the next couple of decades.",
+      "date": "October 2025",
+      "publisher": "The Economic Times",
+      "source": "https://m.economictimes.com/magazines/panache/jeff-bezos-has-a-radical-plan-to-save-earth-from-ais-energy-crisis-amazon-founder-makes-a-fascinating-prediction/articleshow/124343464.cms"
+    },
+    {
+      "by": "bezos",
+      "text": "We're going to start building these giant gigawatt data centers in space. So, these giant training clusters, those will be better built in space, because we have solar power there, 24/7.",
+      "date": "October 2025",
+      "publisher": "Cosmic Log",
+      "source": "https://cosmiclog.com/2025/10/06/jeff-bezos-sees-orbital-data-centers-as-next-step-in-space/"
+    },
+    {
+      "by": "bezos",
+      "text": "We want to use a lot of energy. We want to use a lot of energy per capita. [...] And we can have both, but to do that, we have to go to space.",
+      "date": "December 2023",
+      "publisher": "Lex Fridman",
+      "source": "https://lexfridman.com/jeff-bezos-transcript/"
+    }
+  ],
+  "HUMAN EXPERIENCE CENTER": [
+    {
+      "by": "jassy",
+      "text": "We will need fewer people doing some of the jobs that are being done today and more people doing other types of jobs. It's hard to know exactly where this nets out over time, but in the next few years, we expect that this will reduce our total corporate workforce as we get efficiency gains from using AI extensively across the company.",
+      "date": "June 2025",
+      "publisher": "Amazon",
+      "source": "https://www.aboutamazon.com/news/company-news/amazon-ceo-andy-jassy-on-generative-ai"
+    },
+    {
+      "by": "jassy",
+      "text": "Those who embrace this change [...] will be well-positioned to have high impact and help us reinvent the company.",
+      "date": "June 2025",
+      "publisher": "Amazon",
+      "source": "https://www.aboutamazon.com/news/company-news/amazon-ceo-andy-jassy-on-generative-ai"
+    }
+  ],
+  "PROMPT ROUTING": [
+    {
+      "by": "ellison",
+      "text": "Citizens will be on their best behavior, because we're constantly recording and reporting everything that's going on. It's unimpeachable. The cars have cameras on them.",
+      "date": "September 2024",
+      "publisher": "404 Media",
+      "source": "https://www.404media.co/larry-ellisons-ai-powered-surveillance-dystopia-is-already-here/"
+    },
+    {
+      "by": "ellison",
+      "text": "We need to unify all of the national data, put it into a database where it's easily consumable by the AI model, and then ask whatever question you like.",
+      "date": "February 2025",
+      "publisher": "Benzinga",
+      "source": "https://www.benzinga.com/news/25/02/43812566/larry-ellison-says-the-us-and-other-countries-need-to-unify-all-of-the-national-data-into-a-database-that-ca"
+    }
+  ],
+  "CONTENT FARM": [
+    {
+      "by": "zuckerberg",
+      "text": "We're going to get to a point where you're a business, you come to us, you tell us what your objective is, you connect to your bank account, you don't need any creative, you don't need any targeting demographic, you don't need any measurement, except to be able to read the results that we spit out.",
+      "date": "May 2025",
+      "publisher": "Stratechery",
+      "source": "https://stratechery.com/2025/an-interview-with-meta-ceo-mark-zuckerberg-about-ai-and-the-evolution-of-social-media/"
+    },
+    {
+      "by": "suleyman",
+      "text": "And I think that is going to be a true inflection point because what are we collectively as an organism of humans? Other than an intellectual production engine, we produce knowledge.",
+      "date": "June 2024",
+      "publisher": "PetaPixel",
+      "source": "https://petapixel.com/2024/07/02/the-head-of-microsoft-ai-thinks-all-content-online-is-fair-use/"
+    }
+  ],
+  "CREATIVE COMMONS EXTRACTION": [
+    {
+      "by": "suleyman",
+      "text": "With respect to content that is already on the open web, the social contract of that content since the 90s has been that it is fair use. Anyone can copy it, recreate with it, reproduce with it. That has been freeware, if you like. That's been the understanding.",
+      "date": "June 2024",
+      "publisher": "Windows Central",
+      "source": "https://www.windowscentral.com/software-apps/ever-put-content-on-the-web-microsoft-says-that-its-okay-for-them-to-steal-it-because-its-freeware"
+    }
+  ],
+  "HUMAN REPLACEMENT": [
+    {
+      "by": "musk",
+      "text": "In a benign scenario, probably none of us will have a job. There will be universal high income \u2014 and not universal basic income \u2014 universal high income. There'll be no shortage of goods or services.",
+      "date": "May 2024",
+      "publisher": "Fox Business",
+      "source": "https://www.foxbusiness.com/technology/elon-musk-expects-ai-replace-all-human-jobs-universal-high-income"
+    },
+    {
+      "by": "musk",
+      "text": "It's hard to say exactly what that moment is, but there will come a point where no job is needed. You can have a job if you want to have a job \u2014 sort of personal satisfaction \u2014 but the AI will be able to do everything.",
+      "date": "November 2023",
+      "publisher": "Fox Business",
+      "source": "https://www.foxbusiness.com/technology/elon-musk-expects-ai-replace-all-human-jobs-universal-high-income"
+    },
+    {
+      "by": "musk",
+      "text": "If you want to do a job that's kinda like a hobby, you can do a job.",
+      "date": "May 2024",
+      "publisher": "The Times of India",
+      "source": "https://timesofindia.indiatimes.com/technology/tech-news/-still-a-role-for-humans-in-this-elon-musk-on-ai-led-future/articleshow/110396752.cms"
+    },
+    {
+      "by": "musk",
+      "text": "I do think there's perhaps still a role for humans in this \u2013 in that we may give AI meaning.",
+      "date": "May 2024",
+      "publisher": "The Times of India",
+      "source": "https://timesofindia.indiatimes.com/technology/tech-news/-still-a-role-for-humans-in-this-elon-musk-on-ai-led-future/articleshow/110396752.cms"
+    }
+  ],
+  "CUSTOMER SERVICE": [
+    {
+      "by": "suleyman",
+      "text": "We're going to have a human-level performance on most, if not all, professional tasks.",
+      "date": "February 2026",
+      "publisher": "Tom's Hardware",
+      "source": "https://www.tomshardware.com/tech-industry/artificial-intelligence/microsofts-ai-boss-says-ai-can-replace-every-white-collar-job-in-18-months-were-going-to-have-a-human-level-performance-on-most-if-not-all-professional-tasks"
+    },
+    {
+      "by": "pichai",
+      "text": "With AI, it'll be the other way about. The technology will adapt seamlessly to how humans live and go about their day-to-day lives.",
+      "date": "October 2026",
+      "publisher": "Big Technology",
+      "source": "https://bringnoise.com/s/big-technology-podcast/e/big-technology-podcast-29/transcript"
+    },
+    {
+      "by": "altman",
+      "text": "It is important to be upfront with people that these impacts might happen. People can go on to far greater heights using these tools.",
+      "date": "May 2024",
+      "publisher": "Harvard Business School",
+      "source": "https://www.hbs.edu/bigs/sam-altman-harvard-business-school"
+    }
+  ],
+  "EXECUTIVE PARKING": [
+    {
+      "by": "bezos",
+      "text": "I would love to see a trillion humans living in the solar system. [...] Yeah, the only way to get to that vision is with giant space stations. The planetary surfaces are just way too small.",
+      "date": "December 2023",
+      "publisher": "Lex Fridman",
+      "source": "https://lexfridman.com/jeff-bezos-transcript/"
+    },
+    {
+      "by": "bezos",
+      "text": "When people get very excited, as they are today about artificial intelligence, for example, every experiment gets funded. Every company gets funded. The good ideas and the bad ideas.",
+      "date": "October 2025",
+      "publisher": "Kiplinger",
+      "source": "https://www.kiplinger.com/business/what-2026-tech-leaders-have-said-about-an-ai-bubble"
+    },
+    {
+      "by": "zuckerberg",
+      "text": "If we end up misspending a couple of hundred billion dollars, I think that that is going to be very unfortunate, obviously. But what I'd say is I actually think the risk is higher on the other side.",
+      "date": "September 2025",
+      "publisher": "Canada Life",
+      "source": "https://www.canadalife.com/investment-management/news-insights/market-commentary-echoes-of-innovation-lessons-from-past-manias-for-todays-ai-boom.html"
+    }
+  ],
+  "MUNICIPAL PROCESSING": [
+    {
+      "by": "ellison",
+      "text": "Why are you asking me for a password? Passwords are obsolete.",
+      "date": "September 2024",
+      "publisher": "Data Center Knowledge",
+      "source": "https://www.datacenterknowledge.com/cloud/oracle-cloudworld-2024-embracing-multi-cloud-nuclear-energy-and-other-event-highlights"
+    }
+  ],
+  "TRUTH REFINERY": [
+    {
+      "by": "musk",
+      "text": "We might have AI that is smarter than any human by the end of this year.",
+      "date": "January 2026",
+      "publisher": "World Economic Forum",
+      "source": "https://www.weforum.org/stories/artificial-intelligence/elon-musk-technology-abundant-future-davos-2026"
+    },
+    {
+      "by": "altman",
+      "text": "We believe that the world should accept some bad things happening for the benefits of this technology and people having the agency.",
+      "date": "October 2026",
+      "publisher": "Tom's Guide",
+      "source": "https://www.tomsguide.com/ai/chatgpt/openai-ceo-sam-altman-on-ais-future-the-world-should-accept-some-bad-things-happening"
+    },
+    {
+      "by": "schmidt",
+      "text": "[...] they're learning how to plan and they don't have to listen to us anymore. [...] That's why it's underhyped.",
+      "date": "April 2025",
+      "publisher": "Monarchy",
+      "source": "https://www.monarchy.io/resources/eric-schmidt-san-francisco-consensus"
+    }
+  ],
+  "PATROL BARRACKS": [
+    {
+      "by": "ellison",
+      "text": "Every police officer is going to be supervised at all times. And if there's a problem, AI will report it to the appropriate person, whether it's the sheriff or the chief or whoever we need to take control of the situation.",
+      "date": "September 2024",
+      "publisher": "404 Media",
+      "source": "https://www.404media.co/larry-ellisons-ai-powered-surveillance-dystopia-is-already-here/"
+    },
+    {
+      "by": "amodei",
+      "text": "If we provide a technology, it's not up to us to say, you can do this military operation and you can't do that military operation.",
+      "date": "June 2026",
+      "publisher": "CellCog",
+      "source": "https://cellcog.ai/blog/dario-amodei-patriot-clip-full-answer/"
+    },
+    {
+      "by": "amodei",
+      "text": "Do you want this country to be a more powerful actor rather than a less powerful actor on the world stage? [...] I do, I'm a patriot.",
+      "date": "June 2026",
+      "publisher": "CellCog",
+      "source": "https://cellcog.ai/blog/dario-amodei-patriot-clip-full-answer/"
+    }
+  ],
+  "CLOSED COMPUTER LAB": [
+    {
+      "by": "huang",
+      "text": "It is our job to create computing technology such that nobody has to program. And that the programming language is human. Everybody in the world is now a programmer. This is the miracle of artificial intelligence.",
+      "date": "February 2024",
+      "publisher": "Tom's Hardware",
+      "source": "https://www.tomshardware.com/tech-industry/artificial-intelligence/jensen-huang-advises-against-learning-to-code-leave-it-up-to-ai"
+    },
+    {
+      "by": "pichai",
+      "text": "All those professions will be around, but the people who will do well\u2026 are people who learn how to use these tools.",
+      "date": "November 2025",
+      "publisher": "The Financial Express",
+      "source": "https://www.financialexpress.com/life/technology-alphabet-ceo-sundar-pichai-warns-no-company-is-going-to-be-immune-if-ai-bubble-bursts-4048458/"
+    },
+    {
+      "by": "huang",
+      "text": "I wish upon you ample doses of pain and suffering.",
+      "date": "March 2024",
+      "publisher": "Startup Archive",
+      "source": "https://www.startuparchive.org/p/jensen-huang-greatness-comes-from-character"
+    }
+  ],
+  "CLEARWATER TOOL AND DIE": [
+    {
+      "by": "huang",
+      "text": "The number of engineers, software engineers, is increasing. People talk about AI reducing jobs \u2014 complete nonsense.",
+      "date": "June 2026",
+      "publisher": "TechRadar",
+      "source": "https://www.techradar.com/pro/quote-of-the-day-by-nvidia-ceo-jensen-huang-people-talk-about-ai-reducing-jobs-complete-nonsense-pushing-back-against-automation-fears"
+    },
+    {
+      "by": "nadella",
+      "text": "If all the value is accrued by only a few models, the political economy will simply not tolerate it. There is no societal permission for an AI future that hollows out entire industries.",
+      "date": "June 2026",
+      "publisher": "Memeburn",
+      "source": "https://memeburn.com/microsoft-satya-nadella-warns-against-ai-monopoly-from-ai-giants/"
+    },
+    {
+      "by": "nadella",
+      "text": "What is an AI native company? They start with a token budget and a human, right? Then they add, that person maxes their token budget and then says, let's add the next human. And every company is going to start looking like that.",
+      "date": "November 2026",
+      "publisher": "Windows Latest",
+      "source": "https://www.windowslatest.com/2026/11/27/lets-add-the-next-human-satya-nadella-admits-new-grad-hiring-slowed-as-companies-rebuild-around-ai-and-says-every-company-will-add-its-next-person-after-it-burns-through-its-ai-budget/"
+    }
+  ],
+  "LOT 42 CAMPUS OPERATIONS": [
+    {
+      "by": "pichai",
+      "text": "I think no company is going to be immune, including us.",
+      "date": "November 2025",
+      "publisher": "Colorado AI News",
+      "source": "https://www.coloradoai.news/ai-quote-of-note-google-alphabet-ceo-sundar-pichai-i-think-no-company-is-going/"
+    }
+  ]
+}

@@ -250,8 +250,11 @@ export interface Building {
   salvageMultiplier?: number;
   /** Authored hardware supplies its own per-cell paint through Town.placeDecor or yardDisplays. */
   ownShell?: boolean;
+  /** Site motors may accelerate under load and coast for a moment after losing power. */
+  fanClock?: number;
   /** Local trim is drawn only with its surviving roof deck or wall span. */
   placeRoofHeight?: number;
+  placeFixture?: (g: import("pixi.js").Graphics, b: Building, fixture: InteriorFixture, z: number, alpha: number) => void;
   /** Whole architectural skin until the first breach. Then use the surviving spans. */
   placeModel?: import('../render/WorldRenderer').Cmd;
   placeRoof?: (g: import("pixi.js").Graphics, deck: import("../render/buildingSurfaces").FlatDeck,
@@ -386,6 +389,8 @@ export type DebrisSkin = "porcelain" | "cushion" | "icebox" | "drawer" | "mattre
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
+  /** Source prop for the town's wreckage painter, fixed at release. */
+  origin?: string;
   charred?: boolean;
   powder?: number;
   binSheet?: boolean;
@@ -494,7 +499,10 @@ export interface TreeMotion {
 }
 
 export interface Prop {
+  fragmentColor?: number;
   scorched?: boolean;
+  /** Painter-order edge for site fixtures spanning several frontage cells. */
+  siteFront?: number;
   /** Site-specific paint. The catalog still owns collision, damage, motion and salvage. */
   drawSiteProp?: (g: import('pixi.js').Graphics, p: Prop) => void;
   /** A destructible billboard or service mast with site-specific geometry. */

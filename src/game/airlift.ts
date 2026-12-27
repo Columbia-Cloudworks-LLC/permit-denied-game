@@ -277,6 +277,6 @@ export class Airlift {
   submitHeap(submit: (depth: number, run: (g: Graphics) => void) => void) {
     if (this.phase !== 'landed' && this.phase !== 'return' && !(this.arriving && !this.carrying)) return;
     const p = this.heap;
-    submit(depthKey(p.x, p.y, p.z) + 200, (g) => chutes(g, p));
+    submit(depthKey(p.x, p.y, p.z) + 200, (g) => (this.town.wreckage?.silk ?? chutes)(g, p));
   }
 }

@@ -64,10 +64,35 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="game-root"><canvas tabindex="0"></canvas></div><div id="host"></div>';
   parent = document.querySelector<HTMLElement>('#host')!;
   actions = {
-    abortMap: vi.fn(), cashOut: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
+    cloud: vi.fn(), abortMap: vi.fn(), cashOut: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
     click: vi.fn(), unlockSound: vi.fn(() => Promise.resolve()), titleSound: vi.fn(), pwaUpdate: vi.fn(), homeYard: vi.fn(), clearProgress: vi.fn(),
   };
   menu = new OperatorMenu(parent, actions);
+});
+
+it('only the A.I. Slop text on the main menu opens The Cloud', async () => {
+  menu.show('title');
+  const stamp = button('.slop-stamp');
+  expect(stamp.textContent).toBe('Warning: This Game is A.I. Slop!');
+  expect(stamp.previousElementSibling?.querySelector('[data-nav=controls]')).toBeTruthy();
+  stamp.click();
+  expect(actions.cloud).not.toHaveBeenCalled();
+  const link = button('[data-menu-action=cloud]');
+  expect(link.textContent).toBe('A.I. Slop');
+  link.click();
+  link.click();
+  await Promise.resolve();
+  expect(actions.cloud).toHaveBeenCalledTimes(1);
+  expect(actions.start).not.toHaveBeenCalled();
+  button('[data-nav=controls]').click();
+  expect(button('.slop-stamp')).toBeNull();
+  expect(button('.cloud-report')).toBeNull();
+  menu.show('pause', { session: 'sandbox', cloud: true, place: 'The Cloud', cloudStats: [['Reservoir','8%']] });
+  expect(button('.cloud-report dd').textContent).toBe('8%');
+  expect(button('.slop-stamp')).toBeNull();
+  expect(button('.pause-place').textContent).toBe('The Cloud');
+  expect(button('[data-menu-action=restart]')).toBeTruthy();
+  expect(button('[data-menu-action=title]')).toBeTruthy();
 });
 
 it('opens the atlas straight from Play, without conditions before a destination is selected', async () => {

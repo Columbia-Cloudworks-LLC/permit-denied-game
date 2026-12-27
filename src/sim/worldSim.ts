@@ -337,6 +337,7 @@ export function stepWorld(
     cash += pieces.cash;
     if (pieces.added) invalidateWorldCollision();
   }
+  cash += town.stepSite?.(dozer, dt, particles, events) ?? 0;
   if (!dozer.fall && !dozer.deckId) applyGroundDrag(town, dozer, dt);
   stepTrees(town, dt, particles, events);
   if (town.yardBreaks?.length) stepYardBreaks(town, dt);

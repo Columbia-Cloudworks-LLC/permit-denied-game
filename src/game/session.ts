@@ -70,6 +70,8 @@ export const DEFAULT_DISTRICT_SEEDS: Record<DistrictId, number> = {
 };
 
 export interface SessionRules {
+  /** The unlisted title-screen sandbox. Never selected by a URL or a county. */
+  cloud?: true;
   terrainStudy?: string;
   traffic?: Density;
   testMap?: TestMapRequest;

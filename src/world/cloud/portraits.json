@@ -1,0 +1,181 @@
+[
+  {
+    "name": "Sam Altman",
+    "id": "altman",
+    "at": [
+      51,
+      21.5,
+      2.61
+    ],
+    "title": "Sam Altman - TechCrunch Disrupt SF 2017 (36522988343).jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Sam_Altman_-_TechCrunch_Disrupt_SF_2017_(36522988343).jpg",
+    "artist": "TechCrunch",
+    "license": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Satya Nadella",
+    "id": "nadella",
+    "at": [
+      56,
+      29,
+      3.1
+    ],
+    "title": "Satya Nadella.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Satya_Nadella.jpg",
+    "artist": "OFFICIAL LEWEB PHOTOS",
+    "license": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Mustafa Suleyman",
+    "id": "suleyman",
+    "at": [
+      49.4,
+      35,
+      5
+    ],
+    "title": "Mustafa Suleyman (29099346447).jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Mustafa_Suleyman_(29099346447).jpg",
+    "artist": "Joi Ito from Cambridge, MA, USA",
+    "license": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Dario Amodei",
+    "id": "amodei",
+    "at": [
+      44,
+      43,
+      1.39
+    ],
+    "title": "Dario Amodei at TechCrunch Disrupt 2023 01 (cropped).jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Dario_Amodei_at_TechCrunch_Disrupt_2023_01_(cropped).jpg",
+    "artist": "TechCrunch",
+    "license": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Elon Musk",
+    "id": "musk",
+    "at": [
+      48,
+      34,
+      1.68
+    ],
+    "title": "Elon Musk by Gage Skidmore.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Elon_Musk_by_Gage_Skidmore.jpg",
+    "artist": "Gage Skidmore",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Sundar Pichai",
+    "id": "pichai",
+    "at": [
+      51.5,
+      37.5,
+      1.52
+    ],
+    "title": "Sundar Pichai (2023) cropped 2.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Sundar_Pichai_(2023)_cropped_2.jpg",
+    "artist": "Lukasz Kobus, European Commission · © European Union, 2026",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Eric Schmidt",
+    "id": "schmidt",
+    "at": [
+      47,
+      48,
+      1.37
+    ],
+    "title": "Eric Schmidt cropped.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Eric_Schmidt_cropped.jpg",
+    "artist": "Joi Ito · crop by Purodha Blissenbach",
+    "license": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Mark Zuckerberg",
+    "id": "zuckerberg",
+    "at": [
+      40.8,
+      31.6,
+      4.21
+    ],
+    "title": "Mark Zuckerberg F8 2018 Keynote (41118885014).jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Mark_Zuckerberg_F8_2018_Keynote_(41118885014).jpg",
+    "artist": "Anthony Quintano from Honolulu, HI, United States",
+    "license": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Larry Ellison",
+    "id": "ellison",
+    "at": [
+      37,
+      42,
+      1.14
+    ],
+    "title": "Larry Ellison on stage (cropped).jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Larry_Ellison_on_stage_(cropped).jpg",
+    "artist": "Oracle Corporate Communications",
+    "license": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Andy Jassy",
+    "id": "jassy",
+    "at": [
+      46,
+      35,
+      1.55
+    ],
+    "title": "Andy Jassy in 2010 (cropped).jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Andy_Jassy_in_2010_(cropped).jpg",
+    "artist": "JD Lasica",
+    "license": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Jeff Bezos",
+    "id": "bezos",
+    "at": [
+      44,
+      25,
+      3.12
+    ],
+    "title": "Jeff Bezos' iconic laugh.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Jeff_Bezos%27_iconic_laugh.jpg",
+    "artist": "Steve Jurvetson",
+    "license": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0",
+    "type": "jpg"
+  },
+  {
+    "name": "Jensen Huang",
+    "id": "huang",
+    "at": [
+      35,
+      34,
+      1.75
+    ],
+    "title": "P20250430JB-0891 (cropped).jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:P20250430JB-0891_(cropped).jpg",
+    "artist": "The White House",
+    "license": "Public domain",
+    "type": "jpg"
+  }
+]

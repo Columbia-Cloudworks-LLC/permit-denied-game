@@ -779,6 +779,29 @@ function windFigure(add: Add, height: number, white: number, scene?: FigureScene
 
 const FIGURES: Readonly<Record<MonumentFigure, (add: Add, height: number, color: number, scene?: FigureScene) => void>> = {
   smokestack: smokestackFigure,
+  'cooling-tower'(add, height, concrete) {
+    // The open throat, shell and diagonal supports all follow the same rigid fall.
+    const ring = (z: number, r: number): Ring => ({ up: z * height, r: r * height });
+    const rim = ring(1, .139), skirt = ring(.09, .21);
+    tube(add, ring(0, .18), ring(.09, .16), 0x354750, 20);
+    for (let i = 0; i < 20; i++) {
+      const foot = ringPoint(ring(0, .195), i, 20);
+      for (const side of [-.5, .5]) {
+        const head = ringPoint(skirt, i + side, 20);
+        add([foot, { ...foot, side: foot.side + .22 }, { ...head, side: head.side + .22 }, head], 0xb1b3a7, 1);
+      }
+    }
+    let last = skirt;
+    for (let i = 1; i <= 15; i++) {
+      const z = .09 + i * .06;
+      const next = ring(z, Math.hypot(.117, .25 * (z - .79)));
+      tube(layer(add, 2), last, next, i === 13 || i === 15 ? 0xc24b30 : concrete, 24);
+      last = next;
+    }
+    tube(layer(add, 3), last, rim, 0x838d89, 24);
+    cap(layer(add, 4), rim, 0xe1e1d7, 24);
+    cap(layer(add, 5), ring(1, .125), 0x303d42, 24);
+  },
   obelisk(add, height) {
     // A square shaft, tapering from the plinth to the base of the pyramidion.
     const ring=(up:number,r:number)=>[[-r,-r],[r,-r],[r,r],[-r,r]].map(([x,y])=>({side:(x-y)*DIAG,front:(x+y)*DIAG,up}));

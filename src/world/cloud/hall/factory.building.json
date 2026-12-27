@@ -1,0 +1,17 @@
+{
+  "version": 1, "id": "cloud-factory", "label": "SLOP FACTORY",
+  "w": 12, "d": 8, "floors": 2, "cellSize": 2,
+  "kind": "industrial", "construction": "steel-hall", "roof": "flat", "theme": "warehouse", "windowStride": 0,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "campaign": {"levels":{"township":1},"landmarkOnly":true,"urbanBands":["service-industrial"]},
+  "sections": [
+    {"id":"power","role":"service","x":0,"y":0,"w":3,"d":8,"floor":0,"floors":2,"layout":"utility.layout.json"},
+    {"id":"west","role":"server-hall","x":3,"y":0,"w":3,"d":8,"floor":0,"floors":2,"layout":"compute.layout.json"},
+    {"id":"east","role":"server-hall","x":6,"y":0,"w":3,"d":8,"floor":0,"floors":2,"layout":"compute.layout.json"},
+    {"id":"cooling","role":"service","x":9,"y":0,"w":3,"d":8,"floor":0,"floors":2,"layout":"utility.layout.json"}
+  ],
+  "openings": [
+    {"floor":0,"side":"south","at":0.46,"kind":"door"}
+  ]
+}
