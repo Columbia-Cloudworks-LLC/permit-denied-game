@@ -1,0 +1,16 @@
+{
+  "version": 1, "id": "cloud-cooling-tower", "label": "NET ZERO COOLING",
+  "w": 5, "d": 5, "floors": 1, "cellSize": 1.6,
+  "kind": "industrial", "construction": "concrete-bearing", "roof": "flat", "theme": "warehouse", "windowStride": 0,
+  "features": {"porch":false,"awning":false,"parapet":false,"chimney":false,"garage":false},
+  "zones": {"residential":0,"commercial":0,"industrial":0},
+  "campaign": {"levels":{"township":1},"landmarkOnly":true,"urbanBands":["service-industrial"]},
+  "sections": [
+    {"id":"base","role":"footing","x":0,"y":0,"w":5,"d":5,"floor":0,"floors":1,"layout":"base.layout.json"}
+  ],
+  "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
+  "monument": {
+    "figure":"cooling-tower","fall":"topple","height":23,"minimumSupport":0.89,
+    "warningDuration":1.05,"fallDuration":2.2,"bonus":1600,"color":14342103,"girth":0.4,"crush":330
+  }
+}

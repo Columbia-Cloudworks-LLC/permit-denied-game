@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { cashAnchor, CashPopups, popupText, POPUP_SECONDS } from "./cashPopups";
 
 describe("cash popups", () => {
+  it("groups an aisle of salvage without dropping cash or combining materials", () => {
+    const popups = new CashPopups();
+    popups.grouped = true;
+    for (let i=0;i<12;i++) popups.credit(15,i*4,0,2,"copper");
+    popups.credit(20,0,1,2,"mechanical");
+    popups.credit(44,1,1,2);
+    expect(popups.amounts()).toEqual([180,20,44]);
+    popups.draw(POPUP_SECONDS+0.1,1);
+    expect(popups.count).toBe(0);
+  });
   it("merges nearby credits, stacks distant ones, and releases them after the fade", () => {
     const popups = new CashPopups();
     popups.credit(12, 10, 10, 1);

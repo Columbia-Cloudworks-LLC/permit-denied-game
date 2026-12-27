@@ -116,7 +116,8 @@ function spawnFromRecipe(town: Town, prop: Prop, def: AssetDef, nx: number, ny: 
   const fragments = objectFragments(def, { ...prop, elev: town.network.grade ? 0 : prop.elev, h: def.footprint.h }, nx, ny);
   if (prop.releasedPart) fragments.pop();
   for (const fragment of fragments) {
-    addDebrisBody(town, { ...fragment, heading: Math.atan2(ny, nx) });
+    const body = addDebrisBody(town, { ...fragment, heading: Math.atan2(ny, nx) });
+    town.wreckage?.salvage(body, prop);
   }
 }
 

@@ -8,6 +8,7 @@ import { createDozer } from '../vehicle/dozer';
 import { archetypeById, validateBuildingDefinition } from '../world/archetypes';
 import { resetPropIds, spawnAsset } from '../world/catalog';
 import '../world/landmarkPack';
+import '../world/cloud/packages';
 import { createTown } from '../world/town';
 import { applyCellDamage, createBuildingFromArchetype, stepStructures, type StructureStepResult } from './building';
 import { MONUMENT_FIGURES, monumentBallRadius, monumentFall, monumentPose, monumentReach, monumentSeat, monumentSweep, SPAN_DROP, SPAN_LANDING, spanDuration, spanFall, spanPoint, type MonumentImpact } from './monument';
@@ -123,7 +124,7 @@ it('rejects a statue on a plinth too tall to simulate cell by cell', () => {
   expect(validateBuildingDefinition(a).join(' ')).toContain('Invalid monument configuration');
 });
 
-const FIGURE_PACKAGES = ['liberty-statue', 'paris-lattice-tower', 'linq-observation-wheel', 'vegas-welcome-sign', 'desert-orb-arena', 'luxor-sphinx', 'lakefront-wing-museum', 'fan-roof-ballpark', 'kerrey-cable-footbridge', 'saucer-needle-tower', 'science-center-arches', 'moonlight-tower', 'mill-smokestack', 'aloha-tower', 'wind-workhorse', 'wind-prairie', 'wind-highland', 'dc-monument'] as const;
+const FIGURE_PACKAGES = ['liberty-statue', 'paris-lattice-tower', 'linq-observation-wheel', 'vegas-welcome-sign', 'desert-orb-arena', 'luxor-sphinx', 'lakefront-wing-museum', 'fan-roof-ballpark', 'kerrey-cable-footbridge', 'saucer-needle-tower', 'science-center-arches', 'moonlight-tower', 'mill-smokestack', 'cloud-cooling-tower', 'aloha-tower', 'wind-workhorse', 'wind-prairie', 'wind-highland', 'dc-monument'] as const;
 
 /** Knock out ground-floor wall cells from one side of the plinth, one more than half of them. */
 function undermine(b: Building, side: (cell: Building['cells'][number]) => number, particles: ParticlePool): void {

@@ -23,6 +23,7 @@ type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'cities' | 
 
 /** The running game's setup, adopted when the pause menu opens. */
 export interface MenuSetup {
+  cloud?: import('../world/cloud/status').CloudHud;
   divine?: string;
   checklist?: import('../game/objectives').Checklist;
   session: SessionKind;
@@ -53,6 +54,7 @@ interface RunningCounty {
   mapSeed: number;
 }
 export interface MenuActions {
+  cloud?(effects: WeatherDetail): Promise<void> | void;
   page?(page: Page | null, host?: HTMLElement): void;
   abortMap?(region: boolean): void;
   cashOut?(): void;
@@ -215,6 +217,9 @@ export class OperatorMenu {
   }
 
   private readonly menuActs: Record<string, () => void> = {
+    cloud: () => {
+      if (this.mode === 'title' && this.page === 'home') void this.openCloud();
+    },
     resume: () => this.actions.resume(),
     'abort-world': () => this.checkOut('Abort mission and return to World Map?', 'Abort Mission', () => this.actions.abortMap?.(false)),
     'abort-state': () => this.checkOut(`Abort mission and return to ${this.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map'}?`, 'Abort Mission', () => this.actions.abortMap?.(true)),
@@ -809,6 +814,23 @@ export class OperatorMenu {
     });
   }
 
+  private async openCloud(): Promise<void> {
+    const keys = this.body.querySelector<HTMLElement>('.desk-keys')!;
+    if (keys.inert) return;
+    keys.inert = true;
+    const status = keys.querySelector<HTMLElement>('.cloud-status')!;
+    status.textContent = 'Opening The Cloud…';
+    try {
+      await this.actions.cloud?.(this.effects);
+      status.textContent = '';
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'The Cloud could not load. Try again.';
+    } finally {
+      keys.inert = false;
+    }
+  }
+
   private homeHtml(): string {
     const tools = `<nav class="desk-tools" aria-label="Game menu">
       <button data-nav="settings">Settings</button>
@@ -821,7 +843,9 @@ export class OperatorMenu {
         <button class="ignition primary" data-menu-action="open-map">${MENU_ICONS.map}<span>${L.play}</span><span aria-hidden="true">↗</span></button>
         <button hidden class="menu-recent" data-menu-action="revisit"></button>
         <button class="yard-key" data-menu-action="home-yard">${MENU_ICONS.yard} Home Yard</button>
-        ${tools}${this.updatePromptHtml()}</div>`;
+        ${tools}
+        <div class="slop-stamp"><span>Warning: This Game is <button type="button" data-menu-action="cloud">A.I. Slop</button>!</span></div>
+        <div role="status" class="cloud-status"></div>${this.updatePromptHtml()}</div>`;
     }
     const setup = this.paused!;
     const clock = clockValue(setup.clock ?? 0, !!setup.elapsedClock);
@@ -830,12 +854,13 @@ export class OperatorMenu {
       <div><strong>${dollars(setup.escrow)}</strong>Earned</div></header>
       ${setup.checklist ? checklistHtml(setup.checklist) : ''}
       ${setup.divine ? '<div class="divine-summary">' + setup.divine + '</div>' : ''}
+      ${setup.cloud?.report() ?? ''}
       <button class="primary menu-resume" data-menu-action="resume">Resume</button>
-      <div class="desk-actions mission-exits">${setup.overtime ?
+      <div class="desk-actions mission-exits">${setup.cloud?.exits ?? (setup.overtime ?
         '<button data-menu-action="end-rampage">End Rampage &amp; Cash Out</button>' :
         `${setup.checklist ? '<button data-menu-action="restart">Restart Map</button>' : ''}<button data-menu-action="abort-yard">Abort Mission – Return to Home Yard</button>
          <button data-menu-action="abort-world">Abort Mission – Return to World Map</button>
-         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to '+(setup.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map')+'</button>' : ''}`}
+         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to '+(setup.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map')+'</button>' : ''}`)}
       </div>
       <nav class="desk-tools">${setup.checklist ? '' : '<button data-nav="equipment">Equipment &amp; Objective</button>'}<button data-nav="settings">Options</button><button data-nav="controls">Controls</button><button data-nav="about">About</button></nav>`;
     return `<header class="pause-ledger">

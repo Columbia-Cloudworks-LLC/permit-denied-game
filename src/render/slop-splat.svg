@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 126 60" fill="#bcf345">
+  <!-- A clear strip through the middle keeps the lettering legible. -->
+  <g stroke="#30531c" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M15 30C11 24 24 23 12 16C4 11 10 6 15 10C24 18 27 17 31 16
+      C37 15 29 6 35 5C41 4 38 15 49 14C58 12 60 19 68 14
+      C76 10 71 2 78 2C86 2 74 16 86 15C96 14 99 8 103 11
+      C108 16 97 17 103 21C109 24 114 13 119 17C124 21 108 21 108 26
+      C108 34 105 37 115 43C120 47 115 52 110 48C99 38 97 41 97 49
+      C98 61 87 61 89 50C91 40 82 45 77 43C66 40 72 52 65 52
+      C58 52 65 42 55 43C45 45 43 40 38 46C31 56 25 50 29 45
+      C35 36 19 44 16 39C13 35 17 34 15 30Z"/>
+    <ellipse cx="5" cy="41" rx="3.4" ry="2.3" transform="rotate(-27 5 41)"/>
+    <circle cx="21" cy="54" r="2.3"/>
+    <circle cx="111" cy="6" r="2.6"/>
+    <circle cx="122" cy="36" r="2"/>
+  </g>
+  <path fill="#77c42c" d="M16 33Q20 40 33 39Q38 39 32 48Q35 45 36 43Q39 39 47 41
+    L57 41Q65 40 64 48Q64 53 67 50Q68 40 73 41Q92 44 91 40
+    Q92 46 91 52Q93 60 95 53Q94 40 101 40L108 42Q105 39 107 35
+    Q99 41 82 39L33 38Q18 39 16 33Z"/>
+  <path fill="none" stroke="#f7ffc1" stroke-linecap="round" stroke-width="2.5"
+    d="M13 12L17 15M25 21Q28 19 33 19M44 18L49 17M74 15Q77 13 78 10M89 18L94 17M93 47V50"/>
+</svg>

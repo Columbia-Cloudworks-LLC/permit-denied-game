@@ -335,6 +335,7 @@ export function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorF
   const z0 = fixture.floor * FLOOR_Z * (1 - carDrop(b, fixture) ** 2) + FLOOR_H;
 
   drawTopCap(g, fixture.x - .08, fixture.y - .08, fixture.w + .16, fixture.d + .16, z0, 0x131c29, alpha * .24);
+  if (b.placeFixture) return b.placeFixture(g, b, fixture, z0, alpha);
   if (art?.fixture(g,b,fixture,z0,alpha)) return;
   if (utilities?.fixture(g, b, fixture, z0, alpha)) return;
   if (farms?.fixture(g, b, fixture, z0, alpha)) return;

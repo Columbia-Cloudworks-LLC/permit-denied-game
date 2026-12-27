@@ -75,7 +75,19 @@ export interface HomeYardLayout {
   pads: (HomeZone & { color: number; label: string; labelOffset?: number })[];
 }
 
+/** Optional local art for buildings after collapse, loose parts and their deposits.
+ * The same physics, cover, draw order and tile invalidation still apply. */
+export interface WreckageArt {
+  silk(g: import('pixi.js').Graphics, p: {x:number;y:number;z:number}): void;
+  site(g: import('pixi.js').Graphics, site: CollapsedSite): void;
+  body(g: import('pixi.js').Graphics, r: Rubble): boolean;
+  salvage(r: Rubble, p: Prop): void;
+  trim(g: import('pixi.js').Graphics, p: Prop): void;
+  deposit(g: import('pixi.js').Graphics, x:number, y:number, height:number, size:number, material:number, seed:number): void;
+}
+
 export interface Town {
+  wreckage?: WreckageArt;
   confluence?: import('./confluence').ConfluenceSite[];
   standardJob?: import('./cityPlan').CityPlan['standardJob'];
   /** Visual identity of a regional estate, independent of its climate. */
@@ -83,12 +95,17 @@ export interface Town {
   /** Optional victory camera for a contract with a quiet closing shot. */
   victoryFocus?: { x: number; y: number; z: number };
   /** Local depth-sorted scenery. The fitted surface and structural cells own all collisions. */
+  stepSite?: (dozer: import('../vehicle/dozer').Dozer, dt: number, particles: import('../fx/particles').ParticlePool, events: import('../structure/types').WorldEvent[]) => number;
   placeDecor?: (town: Town, dozer: { x: number; y: number }, clock: number) => import('../render/cityDecor').DecorPiece[];
+  /** The surface of an authored slab or apron over the underlying terrain. */
+  placeCover?: (x: number, y: number) => import('../structure/types').CoverKind | undefined;
   /** Lazy plan's fixed, ground-conforming built landscape. No destructible parts here. */
   placeGround?: (g: import("pixi.js").Graphics, town: Town) => void;
   /** Total scenery allowance for scaled towns and plans with their own planting. */
   sceneryLimit?: number;
   batchOverview?: boolean;
+  /** Keep the major equipment visible in flat industrial yards at map zoom. */
+  overviewProps?: Prop[];
   perimeter?: import('./cityPlan').CityPlan['perimeter'];
   authoredRelief?: boolean;
   pavedWalks?: boolean;

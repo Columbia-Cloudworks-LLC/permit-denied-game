@@ -160,7 +160,14 @@ export class AudioBus {
     this.grindGain.gain.setTargetAtTime(Math.min(0.16, amount), this.ctx.currentTime, 0.05);
   }
 
+  onHush?: () => void;
+  get siteOutput() {
+    return this.ctx && this.master && this.noiseBuf ? { ctx: this.ctx, master: this.master, noise: this.noiseBuf } : undefined;
+  }
+
   hush(): void {
+    this.onHush?.();
+    this.onHush = undefined;
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.engineGain?.gain.setTargetAtTime(0, now, 0.04);

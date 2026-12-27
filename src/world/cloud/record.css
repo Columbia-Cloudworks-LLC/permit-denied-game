@@ -1,0 +1,451 @@
+/* Same speech balloon and entrance as Divine Retribution. The photo stays still. */
+.divine.cloud-record {
+  right: max(20px, env(safe-area-inset-right));
+  left: auto;
+  transform: none;
+  width: min(440px, 38vw);
+  max-width: 94vw;
+  --size: 61px;
+  font:
+    700 16px/1.26 Arial,
+    sans-serif;
+  font-weight: 680;
+}
+.record-portrait {
+  display: block;
+  position: relative;
+  flex: none;
+  z-index: 1;
+  overflow: hidden;
+  width: var(--size);
+  height: var(--size);
+  border: 4px solid var(--accent);
+  background: var(--paper);
+  box-sizing: border-box;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--ink),
+    2px 5px 0 2px #12161188;
+}
+.record-portrait img,
+.cloud-record .record-portrait img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+.cloud-record .divine-message > .record-words {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 14px;
+  transition: opacity 0.15s;
+}
+.record-ending .divine-message > .record-words {
+  opacity: 0;
+}
+.record-words header,
+.record-words footer,
+.record-book > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.record-words header {
+  margin-bottom: 6px;
+}
+.record-words strong {
+  flex: none;
+  font:
+    900 1.06em/1.1 system-ui,
+    sans-serif;
+  letter-spacing: -0.035em;
+  color: #993919;
+}
+.record-words small {
+  flex: 1;
+  color: #405851;
+  font: bold 11px/1.1 var(--mono, monospace);
+  letter-spacing: 0.04em;
+  text-align: right;
+}
+#hud-root .record-words a {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.record-words footer {
+  margin-top: 8px;
+  border-top: 1px dotted #7e785f;
+  padding-top: 6px;
+  font: bold 12px/1.15 var(--mono, monospace);
+  color: #4f5240;
+}
+.record-words time {
+  flex: none;
+}
+.record-words footer span,
+#hud-root .record-words a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: #135852;
+}
+.record-words footer span {
+  text-align: right;
+}
+#hud-root :is(.cloud-record, .record-book) :is(a, summary, button):focus-visible {
+  outline-color: #175c59;
+  outline-offset: 2px;
+}
+#hud-root .record-book > header button:focus-visible {
+  outline-color: var(--accent);
+}
+#hud-root .record-close {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  letter-spacing: 0;
+  padding: 0;
+  margin: -2px -5px -2px 0;
+  border: none;
+  border-radius: 50%;
+  color: #172a26;
+  background: #eaddba;
+  box-shadow: none;
+  font: 800 21px/1 system-ui;
+  cursor: pointer;
+}
+#hud-root .record-close:is(:hover, :focus-visible) {
+  background: #ffcb50;
+}
+#hud-root .pause-open .cloud-report h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#hud-root .pause-open .cloud-report h3 span {
+  margin-right: auto;
+}
+#hud-root .operator-menu.pause-open .cloud-report .record-open {
+  background: #264640;
+  color: #fff3d0;
+  font: bold 12px/1.2 var(--mono, monospace);
+  padding: 5px 9px;
+  width: auto;
+  min-height: 0;
+  margin: 0 0 0 auto;
+  box-shadow: none;
+  border: 0;
+  border-radius: 4px;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+#hud-root .operator-menu.pause-open .cloud-report .record-open:is(:hover, :focus-visible) {
+  background: #993919;
+}
+.record-book {
+  --size: 58px;
+  --ink: #192d29;
+  --paper: #fff6dc;
+  --accent: #ffcf56;
+  box-sizing: border-box;
+  width: min(610px, 94vw);
+  max-height: 85dvh;
+  margin: auto;
+  padding: 0 20px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 4px 7px 0 #111813aa;
+  color: var(--ink);
+  pointer-events: auto;
+  text-align: left;
+  font:
+    550 15px/1.36 system-ui,
+    sans-serif;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  user-select: text;
+}
+.record-book::backdrop {
+  background: #0a181bc9;
+}
+.record-book > header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--ink);
+  color: var(--accent);
+  padding: 11px 21px;
+  margin: 0 -20px;
+}
+.record-book h2 {
+  margin: 0;
+  font:
+    bold 24px/1.2 Georgia,
+    serif;
+}
+.record-book .record-page {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  padding: 18px 3px;
+  border-top: 3px double #a1946f;
+  font-weight: 700;
+}
+.record-book .record-words {
+  flex: 1;
+}
+.record-book details {
+  border-top: 1px solid #a1946f;
+  font-size: 13px;
+}
+.record-book summary {
+  cursor: pointer;
+  padding: 12px 0 4px;
+  font-weight: 850;
+  font-size: 15px;
+}
+#hud-root .record-book details a {
+  color: #135852;
+  font-weight: 750;
+}
+@media (max-width: 960px), (max-height: 540px) {
+  .divine.cloud-record {
+    --size: 52px;
+    width: min(372px, 40vw);
+    font-size: 14px;
+  }
+  .cloud-record .divine-message > .record-words {
+    padding: 7px 12px;
+  }
+  .record-portrait {
+    border-width: 3px;
+  }
+  .record-words header {
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+  .record-words small {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .record-words footer {
+    font-size: 11px;
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+}
+@media (max-width: 540px), (max-height: 460px) {
+  #hud-root .pause-open .cloud-report h3 span {
+    display: none;
+  }
+  .record-book {
+    --size: 40px;
+    font-size: 14px;
+    padding-inline: 12px;
+  }
+  .record-book > header {
+    margin: 0 -12px;
+  }
+  .record-book .record-page {
+    gap: 11px;
+  }
+  .record-words strong {
+    flex-shrink: 1;
+  }
+}
+
+/* Keep the fold clear, even when the dozer leans away from the south gate. */
+.divine.cloud-record .divine-message {
+  align-items: flex-start;
+}
+.cloud-record .record-portrait {
+  margin-top: 3px;
+}
+.cloud-record .divine-message > .record-words::before {
+  top: 32px;
+}
+.cloud-record .record-words small {
+  max-width: 47%;
+  font-size: 10px;
+}
+.cloud-record .record-words strong {
+  font-size: 1em;
+}
+.cloud-record .record-words footer {
+  margin-top: 5px;
+  padding-top: 4px;
+}
+@media (max-width: 1120px), (max-height: 650px) {
+  .divine.cloud-record {
+    font-size: 14px;
+    --size: 48px;
+    right: 14px;
+  }
+  .cloud-record .divine-message > .record-words {
+    padding: 7px 11px;
+  }
+  .cloud-record .divine-message > .record-words::before {
+    top: 26px;
+  }
+}
+@media (max-width: 960px) {
+  .cloud-record .record-words small {
+    font-size: 9px;
+  }
+  .cloud-record .record-words footer {
+    font-size: 10px;
+  }
+}
+@media (max-width: 760px) and (orientation: landscape),
+  (max-height: 540px),
+  (orientation: portrait) and (max-width: 760px) {
+  .divine.cloud-record {
+    --size: 38px;
+    font:
+      bold 13px/1.17 Arial,
+      sans-serif;
+    right: max(12px, env(safe-area-inset-right));
+  }
+  .cloud-record .record-portrait {
+    margin-top: 0;
+  }
+  .cloud-record .divine-message > .record-words {
+    padding: 6px 9px;
+  }
+  .cloud-record .divine-message > .record-words::before {
+    top: 19px;
+  }
+  .cloud-record .record-words footer {
+    margin-top: 4px;
+    padding-top: 3px;
+  }
+  .cloud-record .record-words header {
+    margin-bottom: 3px;
+  }
+  .cloud-record .record-words small {
+    font-size: 8px;
+  }
+  #hud-root .cloud-record .record-close {
+    width: 24px;
+    height: 24px;
+    margin: -2px -3px -2px 0;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .divine.cloud-record {
+    width: min(412px, calc(100vw - 28px));
+  }
+  .touch-portrait #hud-root .divine.cloud-record:not(.divine-exit) {
+    top: calc(max(6px, env(safe-area-inset-top)) + 76px) !important;
+    bottom: auto;
+  }
+  .touch-portrait #hud-root:has(.cloud-record:not([hidden])) :is(.mobile-notices, .career-strip) {
+    visibility: hidden;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .touch-ui #hud-root .divine.cloud-record:not(.divine-exit) {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    transform: none;
+    width: min(404px, 44vw);
+    max-width: none;
+    font:
+      bold 13px/1.17 Arial,
+      sans-serif;
+    top: max(8px, env(safe-area-inset-top)) !important;
+  }
+  .touch-ui
+    #hud-root:has(.cloud-record:not([hidden]))
+    :is(.mobile-hud, .top > .cash-stat, .top > .campaign-stat, .top > .clock-stat) {
+    visibility: hidden;
+  }
+}
+@media (orientation: landscape) and (max-width: 750px), (orientation: portrait) and (max-height: 680px) {
+  .divine.cloud-record,
+  .touch-ui #hud-root .divine.cloud-record:not(.divine-exit) {
+    font-size: 12px;
+    line-height: 1.14;
+  }
+}
+@media (orientation: landscape) and (max-width: 750px) {
+  .touch-ui #hud-root .divine.cloud-record:not(.divine-exit),
+  .divine.cloud-record {
+    width: 46vw;
+  }
+  /* On short screens put the portrait beside the text column to clear the blade control. */
+  .cloud-record .divine-message {
+    position: relative;
+  }
+  .cloud-record .divine-message > .record-portrait {
+    position: absolute;
+    right: calc(100% + 12px);
+    top: 1px;
+  }
+  .cloud-record .divine-message > .record-words {
+    padding: 5px 8px;
+  }
+}
+@media (orientation: portrait) and (max-height: 660px) and (max-width: 530px) {
+  .touch-portrait #hud-root .divine.cloud-record:not(.divine-exit) {
+    top: calc(max(6px, env(safe-area-inset-top)) + 71px) !important;
+    left: max(8px, env(safe-area-inset-left));
+    width: calc(100vw - max(8px, env(safe-area-inset-left)) - max(8px, env(safe-area-inset-right)));
+    max-width: none;
+  }
+  .cloud-record .divine-message {
+    position: relative;
+  }
+  .cloud-record .divine-message > .record-portrait {
+    --size: 29px;
+    position: absolute;
+    left: 0;
+    top: -2px;
+    border-width: 2px;
+  }
+  .cloud-record .divine-message > .record-words {
+    margin-left: 0;
+    padding: 5px 8px 4px;
+    line-height: 1.1;
+    text-wrap: initial;
+  }
+  .cloud-record .divine-message > .record-words::before {
+    display: none;
+  }
+  .cloud-record .record-words header {
+    padding-left: 30px;
+    margin-bottom: 6px;
+  }
+  .cloud-record .record-words footer {
+    margin-top: 3px;
+    padding-top: 2px;
+  }
+}
+@media (orientation: landscape) and (max-width: 650px) {
+  .touch-ui #hud-root .divine.cloud-record:not(.divine-exit),
+  .divine.cloud-record {
+    width: 42vw;
+  }
+  .cloud-record .divine-message > .record-words {
+    text-wrap: initial;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloud-record .divine-message > .record-words {
+    transition: none;
+  }
+}

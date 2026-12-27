@@ -230,7 +230,7 @@ const FLUID: Record<PlanFluid, { color: number; sheen: number; alpha: number }> 
  */
 export function floodCommand(state: PlanGimmickState, time: number): Cmd | undefined {
   const flood = state.def.flood;
-  if (!flood || state.level <= 0) return undefined;
+  if (!flood || state.customSurface || state.level <= 0) return undefined;
   const tone = FLUID[flood.fluid], grow = 0.25 + 0.75 * state.level;
   const cx = flood.x + flood.w / 2, cy = flood.y + flood.d / 2, hw = flood.w / 2 * grow, hd = flood.d / 2 * grow;
   return {

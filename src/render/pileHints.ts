@@ -106,7 +106,7 @@ export class PileHintLayer {
     const ix1 = Math.min(pile.cols, ix0 + PILE_TILE), iy1 = Math.min(pile.rows, iy0 + PILE_TILE);
     let drawn = drawCorePiles(g, town, areas, { ix0, iy0, ix1, iy1 });
     for (let iy = iy0; iy < iy1; iy++) {
-      for (let ix = ix0; ix < ix1; ix++) if (drawLooseCell(g, pile, areas, ix, iy)) drawn++;
+      for (let ix = ix0; ix < ix1; ix++) if (drawLooseCell(g, pile, areas, ix, iy, town.wreckage)) drawn++;
     }
     if (!drawn) {
       g.destroy({ context: true });
@@ -122,7 +122,7 @@ export class PileHintLayer {
 }
 
 /** One loose-pile cell outside any tower mound. False when it is too low to draw or a mound covers it. */
-function drawLooseCell(g: Graphics, pile: PileField, areas: readonly PileArea[], ix: number, iy: number): boolean {
+function drawLooseCell(g: Graphics, pile: PileField, areas: readonly PileArea[], ix: number, iy: number, art?: Town['wreckage']): boolean {
   const i = iy * pile.cols + ix;
   const h = pile.height[i]!;
   if (h < 0.05) return false;
@@ -132,6 +132,7 @@ function drawLooseCell(g: Graphics, pile: PileField, areas: readonly PileArea[],
   const tint = pileTint(pile, i);
   const seed = Math.imul(ix*73+iy*151,0x45d9f3b) >>> 0;
   const s = pile.cell, cx=x+s*.38, cy=y+s*.38;
+  if (art) { art.deposit(g,cx,cy,h,s,pileLead(pile,i),seed); return true; }
   const top = Math.min(.85,h*.76);
   const lit = shade(tint, .93+(seed%17)*.009);
   const peak = {x:cx + s*.13*Math.sin(seed), y:cy + s*.12*Math.cos(seed), z:top};

@@ -1,0 +1,15 @@
+{
+  "partitions": false,
+  "rooms": [
+    {"id":"bay","kind":"storage","floor":0,"x":0,"y":0,"w":1,"d":1,"finish":"concrete","contents":[
+      {"id":"skid0","kind":"machine","x":0.1,"y":0.04,"w":0.32,"d":0.156,"h":1.78,"rotation":0},
+      {"id":"skid1","kind":"machine","x":0.58,"y":0.04,"w":0.32,"d":0.156,"h":1.78,"rotation":0},
+      {"id":"skid2","kind":"machine","x":0.1,"y":0.29,"w":0.32,"d":0.156,"h":1.78,"rotation":0},
+      {"id":"skid3","kind":"machine","x":0.58,"y":0.29,"w":0.32,"d":0.156,"h":1.78,"rotation":0},
+      {"id":"skid4","kind":"machine","x":0.1,"y":0.54,"w":0.32,"d":0.156,"h":1.78,"rotation":0},
+      {"id":"skid5","kind":"machine","x":0.58,"y":0.54,"w":0.32,"d":0.156,"h":1.78,"rotation":0},
+      {"id":"skid6","kind":"machine","x":0.1,"y":0.79,"w":0.32,"d":0.156,"h":1.78,"rotation":0},
+      {"id":"skid7","kind":"machine","x":0.58,"y":0.79,"w":0.32,"d":0.156,"h":1.78,"rotation":0}
+    ]}
+  ]
+}

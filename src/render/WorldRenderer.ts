@@ -622,6 +622,7 @@ export class WorldRenderer {
     const strikeAt = worldToScreen(dozer.x, dozer.y, dozer.elev);
     this.bowlingStrikes.draw(dt, strikeAt.x, strikeAt.y, this.zoom);
     this.shadows.field = town.network.grade;
+    this.cashPopups.grouped = !!town.wreckage;
     this.cashPopups.draw(dt, this.zoom, town.network.grade);
     const children = this.root.children;
     if (children.at(-2) !== this.cashPopups.root || children.at(-1) !== this.bowlingStrikes.root) {
@@ -774,7 +775,7 @@ export class WorldRenderer {
     const sKey = `${town.siteRevision}:${town.collapsedSites.length}`;
     if (sKey !== this.siteKey) {
       this.sites.clear();
-      for (const site of town.collapsedSites) drawCollapsedSite(this.sites, site);
+      for (const site of town.collapsedSites) (town.wreckage?.site ?? drawCollapsedSite)(this.sites, site);
       this.siteKey = sKey;
     }
   }
@@ -1574,10 +1575,12 @@ export class WorldRenderer {
   /** Catalog props. */
   private passProps(frame: RenderFrame): void {
     const { town, view } = frame;
-    for (const p of view.props && (!frame.hideDressing || town.network.grade) ? town.props : []) {
+    const equipment = frame.hideDressing && town.overviewProps;
+    const visibleProps = equipment || (!frame.hideDressing || town.network.grade ? town.props : []);
+    for (const p of view.props ? visibleProps : []) {
       // A felled tree is broken but still drawn until it lands.
       if (p.broken && p.tree?.fall === undefined) continue;
-      if (frame.hideDressing && !p.ridgePanel && !p.drawSiteProp && !p.crown && !p.tree && !["pine", "mature-tree", "oak", "sabal-palm"].includes(p.assetId)) continue;
+      if (frame.hideDressing && !equipment && !p.ridgePanel && !p.drawSiteProp && !p.crown && !p.tree && !["pine", "mature-tree", "oak", "sabal-palm"].includes(p.assetId)) continue;
       frame.total++;
       const height = p.ridgePanel ? p.ridgePanel === "mast" ? 11.2 : 3.8 : p.crown?.height ?? getAsset(p.assetId).footprint.h;
       const reach = p.crown ? p.crown.radius * 1.22 + (p.tree ? height : .25) : p.tree ? height : 0;
@@ -1609,8 +1612,10 @@ export class WorldRenderer {
         activity: p.assetId === "foundation-bed" ? p : undefined,
         alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
           ? .37 : 1,
-        depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4),
-        run: (g) => drawCatalogProp(g, p, town.look, town.network.grade),
+        depth: p.siteFront == null
+          ? depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4)
+          : depthKey(p.siteFront, 0, p.elev),
+        run: (g) => { drawCatalogProp(g, p, town.look, town.network.grade); town.wreckage?.trim(g, p); },
       });
     }
   }
@@ -1801,7 +1806,7 @@ export class WorldRenderer {
       ...(moved ? { chunk: FX_CHUNK } : { key: 'debris:' + r.id, version, retain: this.batching && r.sleeping }),
       mobile: true,
       depth: depthKey(r.x, r.y, base + r.elev + r.thickness * 0.5) + (r.binSheet ? 1700 : 0),
-      run: lifted(base, g => cityArt?.drawDebris(g, r)),
+      run: lifted(base, g => frame.town.wreckage?.body(g, r) || cityArt?.drawDebris(g, r)),
     });
   }
 

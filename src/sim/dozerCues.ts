@@ -17,6 +17,8 @@ const SOFT = new Set<CoverKind>(SOFT_LOT_COVERS);
 const HARD = new Set<CoverKind>(HARD_LOT_COVERS);
 
 export function coverAtPoint(town: Town, x: number, y: number): CoverKind | undefined {
+  const local = town.placeCover?.(x, y);
+  if (local) return local;
   let best: { cover: CoverKind; z: number } | undefined;
   for (const patch of town.ground) {
     if (!groundPatchContains(patch, x, y)) continue;
@@ -187,7 +189,7 @@ function movingCues(town: Town, dozer: Dozer, particles: ParticlePool, events: W
     for (let i=-2; i<=2; i++) {
       const x=dozer.x+f.x*DOZER.bladeReach-f.y*i*.5, y=dozer.y+f.y*DOZER.bladeReach+f.x*i*.5;
       const key=looseKey(x,y);
-      if ((town.water?.at(x,y)?.h ?? 0) > .005 || field.skimmed.size>=4096 || field.skimmed.has(key)) continue;
+      if (town.placeCover?.(x,y) || (town.water?.at(x,y)?.h ?? 0) > .005 || field.skimmed.size>=4096 || field.skimmed.has(key)) continue;
       if (field.add(town,x,y,.092,cover==="gravel" ? "gravel" : "sand")) field.skimmed.add(key);
     }
   }

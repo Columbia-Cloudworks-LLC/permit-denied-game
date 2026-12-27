@@ -72,10 +72,11 @@ export interface HudState extends RampageState {
   track: number;
   overlay: OverlayMode;
   divineResult?: string | false;
-  pauseRun?: { escrow: number; bank: number; place?: string; divine?: string };
+  pauseRun?: { cloud?: import('../world/cloud/status').CloudHud; escrow: number; bank: number; place?: string; divine?: string };
   death: string | null;
   won: boolean;
   campaign?: CampaignHud;
+  cloud?: import('../world/cloud/status').CloudHud;
   fieldNotice?: string;
   /** The county's authority response: which Command HQ, and whether dispatch is still up. */
   authority?: { level: ResponseLevel; text: string };
@@ -147,6 +148,7 @@ export class Hud {
   onMenu?: () => void;
   onTitle?: () => void;
   onStart?: (deploy: CountyDeployment) => void | Promise<void>;
+  onCloud?: (effects: WeatherDetail) => Promise<void>;
   onHomeYard?: () => void;
   /** Main menu → Clear Progress, confirmed: erase county clears and the career profile. */
   onClearProgress?: () => void | Promise<void>;
@@ -258,6 +260,7 @@ export class Hud {
       pwaUpdate: () => { void applyPwaUpdate(); },
       abortMap: region => this.onResultMap?.(region),
       cashOut: () => this.onCashOut?.(),
+      cloud: effects => this.onCloud?.(effects),
       homeYard: () => this.onHomeYard?.(),
       clearProgress: () => { void this.onClearProgress?.(); },
     });
@@ -639,8 +642,11 @@ export class Hud {
     }
     this.cashCounter.update(campaign ? Math.floor(campaign.levelEarned) : s.cash);
     this.cashTarget.hidden = elapsedClock && !campaign;
-    this.root.querySelector<HTMLElement>('#hud-campaign')!.hidden = !campaign;
-    if (campaign) this.renderCampaign(campaign, s.season, hudWeather(s), isNationalCapital(s.regionId,s.destinationId));
+    this.root.querySelector<HTMLElement>('#hud-campaign')!.hidden = !campaign && !s.cloud;
+    if (s.cloud) {
+      this.levelLine = '';
+      s.cloud.paint(this.root);
+    } else if (campaign) this.renderCampaign(campaign, s.season, hudWeather(s), isNationalCapital(s.regionId,s.destinationId));
     else if (!elapsedClock) this.cashTarget.textContent = `Target $${CASH_TARGET.toLocaleString('en-US')}`;
   }
 
@@ -921,6 +927,7 @@ function mobileTarget(s: HudState, elapsedClock: boolean): string {
 }
 
 function mobileJob(s: HudState): string {
+  if (s.cloud) return s.cloud.mobileJob;
   if (s.rampage) return s.rampage.remaining + ' left · Keep ' + s.rampage.keep + '% if cooked';
   if (s.campaign) return landmarkText(s.campaign);
   if (!s.job) return '';
@@ -928,6 +935,7 @@ function mobileJob(s: HudState): string {
 }
 
 function objectiveText(s: HudState): string {
+  if (s.cloud) return s.cloud.objective;
   if (s.job) return s.job.instruction + '\nRemove 90% of the structure.';
   if (s.campaign?.checklist) return s.campaign.checklist.required.find(t => !t.done)?.text ?? 'List complete';
   if (s.campaign) return `${s.campaign.levelName}: demolish ${s.campaign.landmarkName} and earn $${s.campaign.dollarTarget.toLocaleString('en-US')}.`;

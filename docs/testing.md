@@ -30,6 +30,8 @@ Finish adding or moving package files before starting Vitest. A running worker c
 | `npx fallow dead-code` / `npx fallow dupes` | — | Unused files/exports, import cycles, copy-paste clones (should report none) | Manual |
 | `npm run health` | `unit` + `integration`, script tests | Function complexity and CRAP scored against real coverage (should report none) | Manual |
 
+For a production size check, set `FACEBOOK_PAGE_URL` to the public page URL before running `npm run build`. Without that value the bundler removes the menu link and its icon, so a local build can pass the initial JavaScript budget while the release fails.
+
 CI and the title-screenshot workflow run on every pull request, not only pull requests into `main`. A stack layer whose base is the previous feature branch still gets Linux and Windows checks and, for an internal PR, its own preview. Fork PRs are not deployed.
 
 Windows keeps the required check name `windows`. It is a representative smoke: unit tests, script tests, production build, PWA verification. That still catches numerical drift on the classic/d10 lots, path separators in Node scripts, and filesystem layout of `dist/`. It does not rerun d100 campaign matrices or the soak.
@@ -41,6 +43,8 @@ Linux CI is five parallel jobs so the wall time is the slowest job, not their su
 `scripts/capture-exterior-realism.mjs [name-filter]` captures 1080p review shots for the building exterior and climate work: focused test pads (rooftop kits, facades and regional dress on one building, `testAsset=building:<id>`), driven shots in which the dozer rams a pad's building so the roof plant comes down, and whole towns in Sonoran, canyon, Gulf, plains, alpine and temperate counties in several seasons and skies. It drives the production build, so run `npm run build:dist` first, hides the HUD and binder, and writes PNGs to `artifacts/exterior-realism/` (gitignored). Like the other captures it is measurement for a human reviewer, not a test; visibility and stability tests cannot establish artistic quality.
 
 The previous Vitest worker-source rewrite (`scripts/vitest-rpc-timeout*.mjs`) is gone. Unit and integration files run in parallel across the runner's cores, in CI as well as locally. Soak and bench keep a single worker so their timings are not starved by sibling files. The unit project uses `scripts/unit-progress.mjs` to yield between cases after a second of work. A whole file of synchronous cases can otherwise starve worker acknowledgements, even when each case passes. Any case that computes for most of a minute must yield with `pumpVitestRpc()`, as soak and the long campaign-generation matrices do, so birpc ACKs stay under 60s.
+
+On slower machines, run gameplay capture and video encoding separately from `npm test` to reduce CPU contention. If county or replay checks time out, isolate them with `npm test -- src/game/Game.test.ts --maxWorkers=1` and compare with the clean Linux and Windows checks before diagnosing a regression.
 
 Expected local budgets: unit cases finish in seconds; integration can take a few minutes; soak is the long simulation; bench is measurement-only.
 

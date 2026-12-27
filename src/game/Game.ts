@@ -326,6 +326,8 @@ class Game {
   /** Step-level presses: attachment slots, and the yard's T range reset. */
   private abilityQueue: ("blade" | "aux" | "range")[] = [];
   private bladeFlash = 0;
+  private cloud?: typeof import("../world/cloud/campus");
+  private campus?: ReturnType<typeof import("../world/cloud/campus").dispatch>;
   private homeBase?: HomeBaseModule;
   private homeYard?: HomeYardController;
   /** Loaded beside the boot; presentation only, so a frame without it changes nothing. */
@@ -513,6 +515,7 @@ class Game {
   }
 
   setSession(kind: SessionKind): void {
+    delete this.rules.cloud;
     if (kind !== "sandbox") delete this.rules.terrainStudy;
     this.settleOpenRun("bailout");
     this.rules.home = false;
@@ -558,6 +561,7 @@ class Game {
 
   setDistrict(district: DistrictId): void {
     delete this.rules.terrainStudy;
+    delete this.rules.cloud;
     this.rules.testMap = undefined;
     this.rules.towerTest = false;
     this.rules.job = false;
@@ -579,7 +583,7 @@ class Game {
     setAnalyticsTestSession(!!this.labParams || this.diagnostics || !!this.rules.testMap || !!this.rules.towerTest || this.perf.enabled);
     this.analytics.reset(this.elapsed > 0);
     this.towerOverview = true;
-    const keepSetup = !!this.rules.testMap;
+    const keepSetup = !!this.rules.testMap || !!this.rules.cloud;
     const frameKey = this.yardFocus?.key;
     const followKey = this.followRoadCamera ? this.town.roadCar?.yardOwner : undefined;
     this.releaseControls();
@@ -737,6 +741,7 @@ class Game {
       this.overworld?.installExhibit(this.town, site, this.contract);
       if (!this.town.exhibit && !params?.has('contract') && !this.replayRun) this.contract = 'standard';
     }
+    if (this.rules.cloud) this.followZoom = this.renderer.zoom = Math.min(.76, Math.max(.56, this.app.renderer.height / 1170));
     if (study) {
       this.studies!.fitStudy(this.town, study);
       this.followZoom = this.renderer.zoom = .88;
@@ -783,6 +788,7 @@ class Game {
   }
 
   private regionalPlacement(): RegionalPlacement | undefined {
+    if (this.rules.cloud) return this.cloud!.placement;
     if (!this.rules.regionId || !this.rules.countyIndex) return undefined;
     if (!this.overworld) throw new Error(`County ${this.rules.regionId}#${this.rules.countyIndex} built before the overworld loaded`);
     return this.overworld.placementForRules(this.rules);
@@ -812,6 +818,17 @@ class Game {
     if (!this.campaign) return;
     this.campaign.levelSeed = county.seed;
     this.campaign.county = { regionId, index, destinationId: county.destinationId, weather, mapSeed };
+  }
+
+  private async enterCloud(effects: SessionRules["weatherDetail"]): Promise<void> {
+    if (this.mode !== 'title') return;
+    const [cloud] = await Promise.all([import("../world/cloud/campus"), this.ensureResponse()]);
+    this.cloud = cloud;
+    this.settleOpenRun("bailout");
+    this.campaign = null;
+    this.rules = cloud.rules(effects);
+    this.reset();
+    this.syncSessionUrl();
   }
 
   /** Start the county the map's detail card deployed, in Sandbox or as a Time Challenge run. */
@@ -902,8 +919,10 @@ class Game {
     if (this.contract === 'finale') this.timeLeft += this.finaleSeconds;
     this.elapsed = 0;
     this.hint = 1;
-    this.fieldNotice = "";
-    this.fieldNoticeUntil = 0;
+    this.campus?.stop();
+    this.campus = this.rules.cloud ? this.cloud!.dispatch(this.town) : undefined;
+    this.fieldNotice = this.campus?.next() ?? "";
+    this.fieldNoticeUntil = this.fieldNotice ? 6 : 0;
     if (campaign) campaign.briefing = false;
     this.mode = "play";
     this.death = null;
@@ -1251,6 +1270,11 @@ class Game {
 
   private syncSessionUrl(): void {
     if (this.labParams) return;
+    if (this.rules.cloud) {
+      // A bookmark or a refresh must lead back to the title, even after a county run.
+      history.replaceState(null, "", location.pathname);
+      return;
+    }
     if (this.rules.home) {
       const params = new URLSearchParams({ home: "1" });
       carryDebugQuery(new URLSearchParams(location.search), params);
@@ -1711,6 +1735,7 @@ class Game {
     this.audio.engineLevel(dozerSpeed(this.dozer), this.dozer.heat, Math.min(1, debrisLoad * .45));
     this.audio.grindLevel(this.dozer.bladeDown ? 0.08 + this.grindAud : 0);
     this.audio.syncAmbient(this.town.weather.kind, this.town.weatherDetail);
+    this.campus?.listen(this.audio, this.dozer);
     if(this.town.hazards||this.town.loose||this.town.water)this.audio.debrisBed(this.town,this.dozer);
   }
 
@@ -1914,6 +1939,11 @@ class Game {
         this.fieldNoticeUntil = FIELD_CLEARED_SECONDS;
       }
     }
+    const bulletin = this.campus?.bulletin();
+    if (bulletin) {
+      this.fieldNotice = bulletin;
+      this.fieldNoticeUntil = 4;
+    }
     if (this.fieldNoticeUntil <= 0) this.fieldNotice = "";
   }
 
@@ -2109,6 +2139,10 @@ class Game {
    * so it waits for that chunk first. Other recordings start at once, as before.
    */
   startReplay(playthrough: Playthrough): Promise<void> | void {
+    if (playthrough.rules.cloud && (!this.rules.cloud || this.mode === "title" || playthrough.campaign || playthrough.rules.kind !== "sandbox")) {
+      this.playthrough.note = "Enter The Cloud from the main menu to replay this recording.";
+      return;
+    }
     // Rebuilding the recorded site may need lazy chunks: the attachment kit for its loadout, the
     // Home Yard for a yard recording, the overworld for a county's regional placement.
     const loads: Promise<unknown>[] = [];
@@ -2194,6 +2228,7 @@ class Game {
 
   jumpCampaignLevel(id: CampaignLevelId): void {
     delete this.rules.terrainStudy;
+    delete this.rules.cloud;
     this.rules.testMap = undefined;
     this.rules.job = false;
     this.rules.level = id;
@@ -2314,6 +2349,7 @@ class Game {
     // The opaque atlas owns the frame. Keep HUD state fresh for departure.
     if (this.hud.root.getElementsByClassName("map-open").length) {
       this.divineHud?.hide();
+      this.campus?.record.hide();
       this.homeYard?.hideGuide();
       this.hud.render(this.hudState());
       return;
@@ -2352,8 +2388,11 @@ class Game {
 
   private paintHud(): void {
     this.hud.render(this.hudState());
-    this.divineHud?.render(this.mode === 'play' && !this.renderer.airlift?.active ? this.divine : undefined, this.hud.markerTop);
-    this.chicagoSigns?.render(this.hud.markerTop, this.mode === 'play' && !this.rampage);
+    const { markerTop } = this.hud;
+    const landing = !!this.renderer.airlift?.active;
+    this.divineHud?.render(this.mode === 'play' && !landing ? this.divine : undefined, markerTop);
+    this.campus?.record.render(this.hudRoot, this.mode, markerTop, this.noHud || landing);
+    this.chicagoSigns?.render(markerTop, this.mode === 'play' && !this.rampage);
     // Wait for the dashboard to appear. At zero opacity the compositor
     // skips the blur and brightness filters until the first real payout.
     if (this.lightCounterOnArrival && (this.renderer.airlift?.hudProgress ?? 1) > .25) {
@@ -2403,6 +2442,7 @@ class Game {
       }
       this.renderer.zoom = this.followZoom;
       const focus = cameraFocus(this.dozer.x, this.dozer.y, (this.dozer.elev ?? this.ground(this.dozer.x, this.dozer.y)) + .4, this.renderer.zoom);
+      if (this.rules.cloud) this.cloud!.approach(focus, this.dozer.x, this.dozer.y, this.renderer.zoom, viewW, this.app.renderer.height);
       // Limit follow lag on a narrow viewport, including vertical launch velocity.
       const lag = Math.exp(-(this.dozer.fall ? 10 : 6) * dt);
       const follow = (at: number, target: number, size: number) => {
@@ -2489,16 +2529,18 @@ private authorityHud(): HudState["authority"] {
       heat: this.dozer.heat,
       track: this.dozer.track,
       pauseRun: this.mode === "pause" ? {
+        cloud: this.campus?.hud,
         divine: this.divine?.balance(),
         escrow: this.rampage?.gross ?? this.escrow,
         bank: this.rampage ? this.rampage.gross : !this.settled && this.runPays() && this.escrow > 0 ? this.quoteSettlement("bailout").payout : 0,
-        place: this.rules.regionId && this.rules.countyIndex
+        place: this.rules.cloud ? "The Cloud" : this.rules.regionId && this.rules.countyIndex
           ? this.overworld?.destinationFor(this.rules.regionId, this.rules.countyIndex, this.rules.destinationId)?.name : undefined,
       } : undefined,
       overlay: this.mode === "play" || this.mode === "shop" ? "none" : this.mode,
       home: !!this.rules.home,
       death: this.death,
       won: this.mode === "results" && (this.campaign ? this.campaign.complete : this.cash >= CASH_TARGET && !this.death),
+      cloud: this.campus?.hud,
       fieldNotice: this.fieldNotice,
       authority: this.authorityHud(),
       season: this.town.season,
@@ -2525,10 +2567,10 @@ private authorityHud(): HudState["authority"] {
   /** The level the menu would generate, for the debug session facts. */
   private levelCard(): HudState["levelCard"] {
     const base = generationLevel(this.rules, this.campaign);
-    const level = base && this.rules.regionId && this.placement?.cityPlan ? regionalLevel(base, this.placement) : base;
+    const level = base && (this.rules.regionId || this.rules.cloud) && this.placement?.cityPlan ? regionalLevel(base, this.placement) : base;
     return level ? {
       levelIndex: level.index,
-      levelName: (this.rules.regionId && this.placement?.cityPlan?.name) || level.name,
+      levelName: ((this.rules.regionId || this.rules.cloud) && this.placement?.cityPlan?.name) || level.name,
       levelId: level.id,
       buildingCount: level.generation.buildingCount,
       landmarkName: level.landmark.label,
@@ -2587,6 +2629,7 @@ private authorityHud(): HudState["authority"] {
   }
 
   destroy(): void {
+    this.campus?.stop();
     this.divineHud?.destroy();
     this.hud.destroy();
     this.deviceEvents.abort();
@@ -2655,6 +2698,7 @@ private authorityHud(): HudState["authority"] {
       },
       onMenu: () => { this.releaseControls(); if (this.mode === "play") this.mode = "pause"; },
       onTitle: () => this.depart(() => { this.reports?.finish(); this.releaseControls(); this.settleOpenRun("bailout"); this.campaign = null; this.encore = undefined; this.mode = "title"; }),
+      onCloud: effects => this.enterCloud(effects),
       onHomeYard: () => this.depart(() => this.goHome()),
       onStart: (deploy) => this.depart(() => this.deployCounty(deploy)),
       onClearProgress: async () => {

@@ -304,7 +304,8 @@ export function flatRoofDecks(b: Building): FlatRoofPlan {
  */
 export function mergeFlatRoofDecks(b: Building, split?: (floor: number, gx: number, gy: number) => boolean): FlatRoofPlan {
   // An open canopy is all underside and columns: its panels keep drawing one by one.
-  if (b.canopy || storeys(b) || utilities?.has(b)) return { decks: [], loose: b.roofs.filter(r => r.state !== "gone") };
+  // A site-supplied flat deck has its own clipped paint, including on utility buildings.
+  if (b.canopy || storeys(b) || (utilities?.has(b) && (!b.placeRoof || b.roof !== 'flat'))) return { decks: [], loose: b.roofs.filter(r => r.state !== "gone") };
   const flat = new Map<number, RoofSection>();
   const open = new Set<number>();
   for (const roof of b.roofs) {

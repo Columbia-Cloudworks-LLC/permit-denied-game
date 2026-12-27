@@ -101,6 +101,27 @@ beforeEach(async () => {
 
 describe('sandbox play', () => {
   beforeEach(() => internal.frame(5)); // complete the playable county drop
+  it('enters The Cloud only from the title and keeps it out of links and subsequent games', async () => {
+    await internal.hud.onCloud!('off');
+    expect(internal.town.seed).toBe(7);
+    internal.hud.onTitle!();
+    internal.frame(5);
+    expect(internal.mode).toBe('title');
+    await internal.hud.onCloud!('off');
+    internal.frame(5);
+    frames(2);
+    expect(location.search).toBe('');
+    expect(internal.mode).toBe('play');
+    expect(hud('#hud-level-name').textContent).toBe('THE CLOUD');
+    expect(hud('#hud-landmark').textContent).toBe('Slop output 100%');
+    game.reset('new');
+    expect(internal.town.seed).toBe(0xc10d);
+    game.setSession('sandbox');
+    internal.frame(5);
+    frames(2);
+    expect(hud('#hud-campaign').hidden).toBe(true);
+  });
+
   it('gives the map the whole viewport and disables hidden controls until the HUD returns', () => {
     const toggle = () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F8' }));
