@@ -4,7 +4,7 @@ import { daylight, illuminate, sideLight } from "./lighting";
 import type { Graphics } from 'pixi.js';
 import { ISO_W, ISO_Z } from '../game/constants';
 import { vehicleDefinition } from '../vehicle/definitions';
-import { partPose, detachedRoot } from '../vehicle/runtime';
+import { partPose, detachedRoot, customVehicle } from '../vehicle/runtime';
 import type { VehicleState } from '../vehicle/types';
 import { depthKey, worldBoundsToScreen, worldToScreen, type ScreenAabb } from '../world/iso';
 import { cross, facingPlane, orderVehicleFaces, type VehicleFace, type Vertex } from './vehiclePainter';
@@ -88,7 +88,7 @@ export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number
     const d = vehicleDefinition(v.definitionId);
     const paint = v.residential?.paint ?? v.traffic?.paint ?? d.paints[v.variant];
     // Keep full detail inside the interaction radius, including the moment before a hit.
-    if (!v.traffic || zoom > ROAD_ZOOM || (player && (v.x - player.x) ** 2 + (v.y - player.y) ** 2 < 25) ||
+    if (v.custom || !v.traffic || zoom > ROAD_ZOOM || (player && (v.x - player.x) ** 2 + (v.y - player.y) ** 2 < 25) ||
         v.debugParts || v.residential || v.status !== 'operational' ||
         (d.family !== 'passenger' && d.family !== 'truck') || (!v.grade && (v.roll || v.pitch)) || v.compact.target ||
         v.parts.some(p => p.detached || p.damage || p.bendX || p.bendY || p.crush)) {
@@ -205,11 +205,11 @@ export class PartSkin {
         this.poly([offset(a, 1), offset(b, 1), offset(b, -1), offset(a, -1)], tint);
     }
 }
-function partFaces(v: VehicleState, i: number, hubcaps: boolean): VehicleFace[] {
+export function partFaces(v: VehicleState, i: number, hubcaps: boolean, pose = partPose(v,i)): VehicleFace[] {
     const d = vehicleDefinition(v.definitionId), p = d.parts[i]!, s = v.parts[i]!;
     if (p.role === 'glass' && s.damage > .7)
         return [];
-    const part = new PartSkin(d, p, s, partPose(v, i), v);
+    const part = new PartSkin(d, p, s, pose, v);
     if (p.shape === 'wheel' || p.shape === 'track') {
         drawRunningGear(part, hubcaps ? undefined : v.odo);
         farms?.machine(part);
@@ -379,6 +379,7 @@ export function vehicleFaces(v: VehicleState, root?: number | readonly (number |
     return orderVehicleFaces(faces);
 }
 export function drawVehicleAssembly(g: Graphics, v: VehicleState, root: number | undefined | readonly (number | undefined)[], hubcaps = false): void {
+    if (v.custom && customVehicle.paint && typeof document !== 'undefined') return customVehicle.paint(g, v, root);
     // Even a pure translation requires fresh instance positions. Keep the
     // original projected doubles and BSP order until lighting or pose changes.
     const road = hubcaps && !v.debugParts && Array.isArray(root) && root.length === 1 && root[0] === undefined

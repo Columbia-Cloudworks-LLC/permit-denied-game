@@ -108,6 +108,7 @@ export interface ViewportStatus {
  */
 export class Viewport {
   readonly view = defaultViewState();
+  replay?: import('./wreckReplay').Replay;
   mode: 'edit' | 'smash' = 'edit';
   lot: IsolateLot | undefined;
   onStatus: ((status: ViewportStatus) => void) | undefined;
@@ -215,6 +216,12 @@ export class Viewport {
         0.91 * Math.min((width - 32) / (box.maxX - box.minX), Math.max(100, height - 155) / (box.maxY - box.minY)),
       ),
     };
+    const car = this.lot.bay.vehicle, model = this.lot.bay.asset.vehicle;
+    if (car && model && !this.replay) {
+      const centre = worldToScreen(car.x, car.y, model.height * .42);
+      const span = model.length + model.width;
+      this.camera = { ...centre, zoom: Math.max(1,Math.min(8, (width - 96) / (span * 24), (height - 190) / (span * 12 + model.height * 15))) };
+    }
     this.camera.y += 14 / this.camera.zoom;
     this.framed = true;
     if (this.mode === 'edit') this.render();
@@ -247,7 +254,7 @@ export class Viewport {
     const { width, height } = this.size();
     if (this.app.renderer.width !== width || this.app.renderer.height !== height)
       this.app.renderer.resize(width, height);
-    const lot = this.lot;
+    const lot = this.replay?.lot ?? this.lot;
     if (!lot) {
       this.renderer.root.visible = false;
       this.app.render();
@@ -258,7 +265,7 @@ export class Viewport {
       this.fit();
       return;
     }
-    for (const vehicle of bayVehicles(lot.bay)) {
+    if (!this.replay) for (const vehicle of bayVehicles(lot.bay)) {
       const heading = (this.view.facing * Math.PI) / 2;
       if (vehicle.heading !== heading || vehicle.debugParts !== this.view.parts) {
         vehicle.heading = heading;
@@ -269,8 +276,15 @@ export class Viewport {
     this.applyDebug();
     this.applyCamera();
     this.renderer.invalidate();
+    if(this.replay?.lot.bay.vehicle?.custom){
+      const event=this.replay.lastCue();
+      if(event&&this.replay.frame-event.frame<10){
+        const cue=this.replay.run.plan.cues.find(c=>c.id===event.cue);
+        this.renderer.camX+= (cue?.shake??0)*Math.sin(this.replay.frame*2.4)*(10-this.replay.frame+event.frame);
+      }
+    }
     this.renderer.layout(width, height, 0, 0);
-    this.renderer.draw(lot.town, lot.dozer, this.particles, [], 10, false);
+    this.renderer.draw(lot.town, lot.dozer, this.replay?.fx ?? this.particles, [], 10, !!this.replay && !this.replay.trial.parked);
     this.app.render();
     this.report();
   }
@@ -378,11 +392,20 @@ export class Viewport {
 
   /** Scale the view about a point given in pixels from the canvas centre. */
   zoomBy(factor: number, ox = 0, oy = 0): void {
-    const zoom = Math.min(8, Math.max(0.25, this.camera.zoom * factor));
+    const zoom = Math.min(8, Math.max(this.lot?.bay.vehicle && !this.replay ? 1 : 0.25, this.camera.zoom * factor));
     this.camera.x += ox / this.camera.zoom - ox / zoom;
     this.camera.y += oy / this.camera.zoom - oy / zoom;
     this.camera.zoom = zoom;
     if (this.mode === 'edit') this.render();
+  }
+
+  /** Review contact sheet, read from the isolated renderer with no editor overlays. */
+  testPicture(): string {
+    const capture = document.createElement('canvas');
+    capture.width = 384;
+    capture.height = Math.round((384 * this.app.canvas.height) / this.app.canvas.width);
+    capture.getContext('2d')!.drawImage(this.app.canvas, 0, 0, capture.width, capture.height);
+    return capture.toDataURL();
   }
 
   /** The view as it is drawn now, as a PNG. */

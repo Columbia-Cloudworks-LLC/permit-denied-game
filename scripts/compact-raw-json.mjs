@@ -87,39 +87,56 @@ export async function buildingArchive() {
   return { paths, archive: encodeRuns(JSON.stringify(rows)) };
 }
 
-/** Index the interiors of matches too, so the next building can reuse any
- * part of a repeated layout. Never copy from within the current run. */
+/** Pick the cheapest sequence of literals and back-references. Greedy
+ * longest-match encoding can hide a longer match starting one byte later.
+ * The runtime decoder and its archive format are unchanged. */
 function encodeRuns(text) {
-  const last = new Map();
-  const min = 6;
-  let result = "";
-  for (let i = 0; i < text.length;) {
-    const candidates = last.get(text.slice(i, i + min)) ?? [];
-    let distance = 0, length = min - 1;
-    for (const prev of candidates) {
-      if (i - prev >= 64 ** 4 / lengthBase || i - prev < min) continue;
-      let n = min;
-      while (n < lengthBase - 1 && prev + n < i && i + n < text.length && text[prev + n] === text[i + n]) n++;
-      if (n > length) {
-        distance = i - prev;
-        length = n;
+  const min = 6, last = new Map();
+  const n = text.length;
+  const cost = new Uint32Array(n + 1).fill(0xffffffff);
+  const offset = new Uint32Array(n + 1), span = new Uint8Array(n + 1);
+  cost[0] = 0;
+  for (let i = 0; i < n; i++) {
+    // These literals take two characters in the generated JavaScript string.
+    const literal = cost[i] + ('@"\\'.includes(text[i]) ? 2 : 1);
+    if (literal < cost[i + 1]) {
+      cost[i + 1] = literal;
+      span[i + 1] = 1;
+    }
+    const key = text.slice(i, i + min);
+    const entries = last.get(key) ?? [];
+    let covered = min - 1;
+    for (const prev of entries) {
+      const distance = i - prev;
+      if (distance >= 64 ** 4 / lengthBase) break;
+      if (distance < min) continue;
+      const end = Math.min(lengthBase - 1, distance, n - i);
+      if (end <= covered || text[prev + covered] !== text[i + covered]) continue;
+      let length = min;
+      while (length < end && text[prev + length] === text[i + length]) length++;
+      // All copies cost five characters regardless of distance. Only consider
+      // lengths that haven't already been offered by a nearer prefix.
+      for (let j = covered + 1; j <= length; j++) {
+        if (cost[i] + 5 < cost[i + j]) {
+          cost[i + j] = cost[i] + 5;
+          offset[i + j] = distance;
+          span[i + j] = j;
+        }
       }
+      covered = Math.max(covered, length);
+      if (covered === lengthBase - 1) break;
     }
-    if (distance) {
-      const token = distance * lengthBase + length;
-      result += "@" + digits[token >> 18] + digits[(token >> 12) & 63] + digits[(token >> 6) & 63] + digits[token & 63];
-    } else {
-      result += text[i] === "@" ? "@@" : text[i];
-      length = 1;
-    }
-    const end = i + length;
-    for (; i < end; i++) {
-      const key = text.slice(i, i + min);
-      const entries = last.get(key) ?? [];
-      entries.unshift(i);
-      if (entries.length > 24) entries.pop();
-      last.set(key, entries);
+    entries.unshift(i);
+    if (entries.length > 128) entries.pop();
+    last.set(key, entries);
+  }
+  const result = [];
+  for (let end = n; end > 0; end -= span[end]) {
+    if (span[end] === 1) result.push(text[end - 1] === "@" ? "@@" : text[end - 1]);
+    else {
+      const token = offset[end] * lengthBase + span[end];
+      result.push("@" + digits[token >> 18] + digits[(token >> 12) & 63] + digits[(token >> 6) & 63] + digits[token & 63]);
     }
   }
-  return result;
+  return result.reverse().join("");
 }

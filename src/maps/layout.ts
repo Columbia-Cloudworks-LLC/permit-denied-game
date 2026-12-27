@@ -37,14 +37,14 @@ export function catalogFor(assets: Record<string, DraftPackage> = {}): Catalog {
     if (s.kind === 'prop') {
       registerDraftProp(s.definition);
       const [prop] = discoverYardAssets([s.definition], [], [], []);
-      if (prop) catalog.set(id, { ...prop, name: s.source.name });
+      if (prop) catalog.set(id, { ...prop, name: s.source.name, wreck: s.wreck });
       continue;
     }
     const [asset] =
       s.kind === 'building'
         ? discoverYardAssets([], [s.definition], [], [])
         : discoverYardAssets([], [], [], [s.definition]);
-    if (asset) catalog.set(id, asset);
+    if (asset) catalog.set(id, s.wreck ? { ...asset, wreck: s.wreck } : asset);
   }
   return catalog;
 }
@@ -121,7 +121,7 @@ export function placement(layout: Layout, o: Piece, except = '') {
   for (const k of cellsUnder(o)) {
     const t = layout.tiles[k];
     if (t?.cover === 'water') return { blocked: 'Needs dry land' };
-    if (t?.road || t?.rail) return { blocked: 'Keep the route clear' };
+    if (t?.rail || (t?.road && !o.assetId.startsWith('vehicle:'))) return { blocked: 'Keep the route clear' };
     if ((t?.height ?? 0) !== z) uneven = true;
   }
   return { flatten: uneven && o.assetId.startsWith('building:') };

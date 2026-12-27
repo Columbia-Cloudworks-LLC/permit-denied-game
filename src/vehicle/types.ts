@@ -21,6 +21,7 @@ export interface VehiclePart {
     shape: 'box' | 'slope' | 'wheel' | 'track';
 }
 export interface VehicleDefinition {
+    garage?: import('../garage/assembly').Assembly;
     id: string;
     name: string;
     family: string;
@@ -48,6 +49,7 @@ export interface VehicleDefinition {
     };
 }
 export interface PartState {
+    resistance?: number;
     damage: number;
     mountDamage: number;
     bendX: number;
@@ -82,6 +84,7 @@ export interface Compaction {
     top: number;
 }
 export interface VehicleState extends RoadVehicle {
+    custom?: import('../garage/damage').Damage;
     scorched?: boolean;
     /** Downward speed after losing an independent road. Absent on ground vehicles. */
     dropSpeed?: number;

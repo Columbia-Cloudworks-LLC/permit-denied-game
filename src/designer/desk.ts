@@ -16,6 +16,7 @@ export const root = '@asset';
 
 export class Desk {
   history!: Commands;
+  wreck?: import('./wreck').WreckDesk;
   drawer: Drawer = '';
   tool: Tool = 'Select';
   kind: BlockKind = 'wall';
@@ -65,6 +66,34 @@ export class Desk {
   get issues() {
     const list: { id: string; label: string }[] = [];
     const b = this.building;
+    if (this.draft.kind === 'vehicle') {
+      const d = this.view.lot?.bay.asset.vehicle,
+        a = d?.garage;
+      if (d && a) {
+        const warn = (label: string) => list.push({ id: root, label });
+        if (a.road && !a.design.hardpoints.some((m) => m.socket === 'axles')) warn('No wheel set attached');
+        const parts = d.parts.filter((p) => p.id.startsWith('mount-'));
+        if (
+          parts.some((p, i) =>
+            parts
+              .slice(i + 1)
+              .some(
+                (q) =>
+                  Math.abs(p.x - q.x) * 2 < p.length + q.length &&
+                  Math.abs(p.y - q.y) * 2 < p.width + q.width &&
+                  p.z < q.z + q.height &&
+                  q.z < p.z + p.height,
+              ),
+          )
+        )
+          warn('Overlapping equipment · inspect the mounts');
+        const body = parseInt(a.design.panels.body.color.slice(1), 16);
+        const gray = 0.213 * (body >> 16) + 0.715 * ((body >> 8) & 255) + 0.072 * (body & 255);
+        if (Math.abs(gray - 72) < 11) warn('Low contrast on asphalt · check grayscale');
+        const plan = source(this.draft).destruction as import('../wreck/plan').Plan | undefined;
+        if (plan && plan.cues.length >= 7) warn('Dense FX · check timing in Wreck');
+      }
+    }
     if (!b && Number(source(this.draft).cash) === 0) list.push({ id: root, label: 'Zero salvage value' });
     if (b) {
       const origin = source(this.draft).blockPlan?.origin;
@@ -80,6 +109,7 @@ export class Desk {
     return list;
   }
   open(d: DraftPackage, saved = false, selected = '') {
+    this.wreck?.dispose();
     const subject = readSubject(d);
     window.clearTimeout(this.timer);
     this.timer = 0;

@@ -95,6 +95,8 @@ export interface Town {
   /** Optional victory camera for a contract with a quiet closing shot. */
   victoryFocus?: { x: number; y: number; z: number };
   /** Local depth-sorted scenery. The fitted surface and structural cells own all collisions. */
+  wreckSpawn?: typeof import('../wreck/pose').spawnStyled;
+  wrecks?: import('../wreck/runtime').WreckRun[];
   stepSite?: (dozer: import('../vehicle/dozer').Dozer, dt: number, particles: import('../fx/particles').ParticlePool, events: import('../structure/types').WorldEvent[]) => number;
   /** A tall foreground structure can mask the machine. Use the driver locator in play. */
   siteOccludes?: (x:number,y:number)=>boolean;

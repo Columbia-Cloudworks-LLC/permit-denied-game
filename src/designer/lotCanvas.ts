@@ -1,3 +1,4 @@
+import { garage } from './garageTools';
 import { Graphics } from 'pixi.js';
 import { FLOOR_Z } from '../game/constants';
 import { worldToScreen, screenToWorld } from '../world/iso';
@@ -87,7 +88,8 @@ export class LotCanvas {
       e.preventDefault();
       const p = this.at(e);
       desk.view.zoomBy(Math.exp(-e.deltaY * 0.0015), p.x - c.clientWidth / 2, p.y - c.clientHeight / 2);
-      this.preview(p);
+      if (desk.draft.kind === 'vehicle' && !desk.wreck) garage(desk).move(p);
+      else this.preview(p);
     };
     window.addEventListener('blur', () => {
       this.space = false;
@@ -118,7 +120,7 @@ export class LotCanvas {
       local = this.local(p),
       children = e.view.renderer.paintedObjects.children;
     const items = e.parts.filter(
-      (o) => visible(e.view.view, o) && (!(e.tool === 'Erase' && e.filtered) || o.p.floor === e.floor),
+      (o) => visible(e.view.view, o) && (!(e.tool === 'Erase' && e.filtered && !e.wreck) || o.p.floor === e.floor),
     );
     const hits = items.filter((o) =>
       o.faces.some((face) => this.pen.isPointInPath(path(face.map(this.screen)), p.x, p.y)),
@@ -185,6 +187,11 @@ export class LotCanvas {
   }
   private preview(p: Point) {
     const e = this.desk;
+    if (e.wreck) {
+      e.wreck.brush.sample(p, this.local(p), this.pick(p), this.screen, !!this.stroke && !this.stroke.pan);
+      this.draw();
+      return;
+    }
     this.mouse = p;
     this.ghost = undefined;
     this.hover = undefined;
@@ -220,6 +227,7 @@ export class LotCanvas {
     c.setPointerCapture(ev.pointerId);
     this.pointers.set(ev.pointerId, p);
     if (this.pointers.size > 1) {
+      if (e.draft.kind === 'vehicle') garage(e).cancel();
       this.multi = true;
       this.stroke = undefined;
       this.clear();
@@ -244,6 +252,15 @@ export class LotCanvas {
       batch: new Map(),
     };
     if (pan) return;
+    if (e.wreck) {
+      this.preview(p);
+      return;
+    }
+    if (e.draft.kind === 'vehicle') {
+      this.stroke.pan = !garage(e).begin(p);
+      this.draw();
+      return;
+    }
     if (e.tool === 'Build' && e.building) this.stroke.brush = this.build(p);
     if (e.tool === 'Paint' || e.tool === 'Erase') this.sample(p);
     this.preview(p);
@@ -266,6 +283,7 @@ export class LotCanvas {
       return;
     }
     if (!s) {
+      if (e.draft.kind === 'vehicle' && !e.wreck) return garage(e).move(p);
       this.preview(p);
       return;
     }
@@ -275,7 +293,15 @@ export class LotCanvas {
       view.camera.x += (s.last.x - p.x) / view.camera.zoom;
       view.camera.y += (s.last.y - p.y) / view.camera.zoom;
       view.render();
-    } else if (e.tool === 'Select' && s.drag && s.item && e.building) {
+    } else if (e.wreck) {
+      const samples = Math.min(48, Math.max(1, Math.ceil(distance(p, s.last) / 9)));
+      for (let i = 1; i <= samples; i++) {
+        const at = { x: s.last.x + ((p.x - s.last.x) * i) / samples, y: s.last.y + ((p.y - s.last.y) * i) / samples };
+        e.wreck.brush.sample(at, this.local(at), this.pick(at), this.screen, true);
+      }
+      this.draw();
+    } else if (e.draft.kind === 'vehicle') garage(e).move(p, ev.shiftKey);
+    else if (e.tool === 'Select' && s.drag && s.item && e.building) {
       const old = s.item.p,
         now = this.square(p, old.floor);
       this.ghost = { ...old, x: Math.round(old.x + now.x - s.from.x), y: Math.round(old.y + now.y - s.from.y) };
@@ -302,6 +328,11 @@ export class LotCanvas {
     }
     if (!s) return;
     this.stroke = undefined;
+    if (e.wreck) {
+      if (!s.pan) e.wreck.brush.finish(p, this.screen);
+      return;
+    }
+    if (e.draft.kind === 'vehicle') return garage(e).finish(p, s.pan);
     const ghost = this.ghost,
       reason = this.reason;
     this.clear();
@@ -330,11 +361,14 @@ export class LotCanvas {
     }
   }
   clear() {
+    this.desk.wreck?.brush.clear();
+    if (this.desk.history && this.desk.draft.kind === 'vehicle') garage(this.desk).hover = undefined;
     this.ghost = this.mouse = this.hover = undefined;
     this.reason = '';
     this.draw();
   }
   cancel() {
+    if (this.desk.history && this.desk.draft.kind === 'vehicle') garage(this.desk).cancel();
     this.stroke = undefined;
     this.pointers.clear();
     this.multi = false;
@@ -353,6 +387,7 @@ export class LotCanvas {
       this.top.width,
       this.top.height,
       e.grid,
+      !!e.wreck,
       e.floor,
       e.view.view.facing,
       e.draft.id,
@@ -369,10 +404,11 @@ export class LotCanvas {
     c.clearRect(0, 0, this.back.width, this.back.height);
     const car = lot.bay.vehicle;
     const body = lot.bay.asset.vehicle,
-      prop = lot.bay.prop,
-      flipped = e.view.view.facing % 2;
-    const w = b?.w ?? (body ? (flipped ? body.width : body.length) : lot.bay.asset.w);
-    const d = b?.d ?? (body ? (flipped ? body.length : body.width) : lot.bay.asset.d);
+      prop = lot.bay.prop;
+    const cos = car ? Math.abs(Math.cos(car.heading)) : 1,
+      sin = car ? Math.abs(Math.sin(car.heading)) : 0;
+    const w = b?.w ?? (body ? body.length * cos + body.width * sin : lot.bay.asset.w);
+    const d = b?.d ?? (body ? body.width * cos + body.length * sin : lot.bay.asset.d);
     const cs = b?.cellSize ?? 1;
     const bx = b?.x ?? (car ? car.x - w / 2 : (prop?.x ?? lot.pad)),
       by = b?.y ?? (car ? car.y - d / 2 : (prop?.y ?? lot.pad));
@@ -398,6 +434,7 @@ export class LotCanvas {
     const o = source(e.draft).blockPlan?.origin ?? { x: 0, y: 0 },
       a = at(o.x, o.y);
     this.origin = { point: a, label: o.x + ', ' + o.y };
+    if (e.wreck || car) return;
     c.font = 'bold 12px system-ui';
     c.textAlign = 'center';
     const i = at(w / 2, d + 0.63),
@@ -444,6 +481,17 @@ export class LotCanvas {
       }
     };
     const b = e.building;
+    if (e.wreck) {
+      this.spin.hidden = this.tooltip.hidden = true;
+      t.style.cursor = this.space ? 'grab' : e.wreck.tool === 'Inspect' ? 'default' : 'crosshair';
+      e.wreck.brush.draw(c, this.screen, rim);
+      return;
+    }
+    if (e.draft.kind === 'vehicle') {
+      this.spin.hidden = this.tooltip.hidden = true;
+      garage(e).draw(c, this.screen);
+      return;
+    }
     if (b && e.grid && e.tool === 'Build' && (e.floor || e.kind === 'roof' || e.kind === 'unit')) {
       const z = (e.floor + Number(e.kind === 'roof' || e.kind === 'unit')) * FLOOR_Z,
         xy = (i: number, j: number) => this.screen({ x: b.x + i * b.cellSize, y: b.y + j * b.cellSize, z });

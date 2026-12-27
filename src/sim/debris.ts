@@ -656,7 +656,8 @@ function retireUnattended(town: Town, dozerX: number, dozerY: number, touching: 
     if (debrisProtected(r, dozerX, dozerY, touching)) { unattendedSince.delete(r); i++; continue; }
     const since = unattendedSince.get(r);
     if (since === undefined) { unattendedSince.set(r, debrisClock); i++; continue; }
-    if (debrisClock - since < DEBRIS.retireDelay || debrisClock - r.touchedAt < DEBRIS.retireDelay || lingersOnRoad(town, r, since)) { i++; continue; }
+    const grace = DEBRIS.retireDelay * (r.wreckStay ?? 1);
+    if (debrisClock - since < grace || debrisClock - r.touchedAt < grace || lingersOnRoad(town, r, since)) { i++; continue; }
     absorbBodyAt(town, i);
     unattendedSince.delete(r);
     distance++;

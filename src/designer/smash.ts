@@ -1,3 +1,4 @@
+import { bindWreck } from '../wreck/runtime';
 import { registerDraftProp } from '../world/catalog';
 import { CELL, FLOOR_Z, SIM_DT } from '../game/constants';
 import type { ParticlePool } from '../fx/particles';
@@ -48,6 +49,7 @@ export function subjectAsset(subject: Subject, clearance = EDIT_CLEARANCE): Yard
 export function createSubjectLot(subject: Subject, options: { clearance?: number; variant?: number } = {}): IsolateLot {
   if (subject.kind === 'vehicle') registerVehicle(subject.definition);
   const lot = createIsolateLot(subjectAsset(subject, options.clearance), subject.kind === 'vehicle' ? (options.variant ?? 0) % 2 : 0);
+  if (subject.wreck) bindWreck(lot.town, lot.bay, subject.wreck);
   invalidateWorldCollision();
   return lot;
 }

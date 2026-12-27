@@ -1,9 +1,10 @@
 import { expandContent } from "./content-keys.mjs";
 
-// A four-character copy contains a 16-bit backward offset and an 8-bit length.
+// A four-character copy contains a 17-bit backward offset and a 7-bit length.
+// Reusing layouts farther back saves more than copying runs longer than 127 characters.
 // Keep the alphabet printable and safe inside a JSON string. @@ escapes a literal @.
 export const digits = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
-export const lengthBase = 256;
+export const lengthBase = 128;
 
 /** Restore the raw glob map before the normal package validator runs. */
 export function unpackBuildings(archive) {

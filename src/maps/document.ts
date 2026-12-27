@@ -1,3 +1,4 @@
+import { roles, type Role } from '../garage/design';
 import { BIOME_IDS, type BiomeId } from '../world/biomes';
 import { SEASONS, WEATHER_CONDITIONS, type SeasonId, type WeatherConditionId } from '../world/season';
 import type { DraftPackage } from '../world/assetPackage';
@@ -26,6 +27,7 @@ export interface Piece extends Box {
   assetId: string;
   turn: number;
   variant?: number;
+  role?: Role;
   salvage?: number;
   strength?: number;
 }
@@ -162,6 +164,7 @@ export function readMap(raw: string): MapFile {
         o.turn !== undefined &&
         range(o.strength ?? 1, 5, 0.1) &&
         range(o.salvage ?? 1, 10) &&
+        (o.role === undefined || roles.includes(o.role)) &&
         Number.isInteger(o.variant ?? 0) &&
         range(o.variant ?? 0, 1024),
       'object ' + id,
@@ -188,7 +191,7 @@ export function readMap(raw: string): MapFile {
     check(
       idOK(id) &&
         record(a) &&
-        ['building', 'vehicle','prop'].includes(a.kind) &&
+        ['building', 'vehicle', 'prop'].includes(a.kind) &&
         id === a.kind + ':' + a.id &&
         Array.isArray(a.files) &&
         a.files.every(

@@ -525,7 +525,10 @@ export function bindCanvas(e: Editor, pictures: Pictures) {
         return;
       }
       e.change('draw ' + e.route, (d) => {
-        for (const [id] of affected) eraseObject(d, id);
+        for (const [id, o] of affected) {
+          if (e.route === 'road' && e.catalog.get(o.assetId)?.vehicle) continue;
+          eraseObject(d, id);
+        }
         for (const k of keys) paint(d, k, { [e.route]: true });
       });
     } else if (e.tool === 'Zone') {

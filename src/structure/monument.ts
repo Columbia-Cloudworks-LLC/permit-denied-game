@@ -222,7 +222,10 @@ export function monumentSeat(b: Building): MonumentPose {
  */
 export function monumentPose(b: Building): MonumentPose {
   const s = b.monument!, def = s.definition, upright = monumentSeat(b), centre = plinthCentre(b), top = upright.z;
-  if (s.phase === 'standing') return upright;
+  if (s.phase === 'standing') {
+    const lean = b.directedLean;
+    return lean ? { ...upright, theta: Math.hypot(lean.x, lean.y), dx: s.dx, dy: s.dy } : upright;
+  }
   const fall = monumentFall(def);
   if (fall === 'crumble') {
     // A crumbling figure stays over its base. Follow the remaining storeys

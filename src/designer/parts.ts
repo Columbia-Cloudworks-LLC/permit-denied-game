@@ -37,12 +37,15 @@ export const names: Record<BlockKind, string> = {
   unit: 'Rooftop unit',
   sign: 'Sign',
 };
-export const pretty = (s: string) =>
-  s === 'rtu'
-    ? 'AC unit'
-    : s === 'rtu-large'
-      ? 'Large AC unit'
-      : s.replaceAll('-', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+export function pretty(s: string) {
+  if (s === 'rtu') return 'AC unit';
+  if (s === 'rtu-large') return 'Large AC unit';
+  const wheel = /^wheel-(-?1)-(-?1)$/.exec(s);
+  if (wheel) return (wheel[1] === '1' ? 'Front' : 'Rear') + (wheel[2] === '1' ? ' Right' : ' Left') + ' Wheel';
+  if (s === 'trailer-wheel--1') return 'Left Trailer Wheel';
+  if (s === 'trailer-wheel-1') return 'Right Trailer Wheel';
+  return s.replaceAll('-', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
 export const materials = {
   wood: 'Wood frame',
   brick: 'Brick',

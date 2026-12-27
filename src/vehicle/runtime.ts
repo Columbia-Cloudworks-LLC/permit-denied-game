@@ -1,12 +1,18 @@
 import { approach, clamp, wrapAngle } from '../game/math';
 import { vehicleDefinition } from './definitions';
 import type { PartPose, VehicleContact, VehicleState } from './types';
+/** Only the on-demand map and editor entries install authored vehicle behavior. */
+export const customVehicle = {} as {
+    impact(v:VehicleState,d:VehicleDef,c:VehicleContact,nearest:number):number;
+    step(v:VehicleState,d:VehicleDef,dt:number):void;
+    paint?: typeof import('../garage/paint').paintGarage;
+};
 // Traffic uses its ID for decisions such as police flanking. Never consume those IDs for driveway cars.
 let sequence = 1, householdSequence = -1;
 export function resetVehicleIds(): void { sequence = 1; householdSequence = -1; }
 export function createVehicle(id: string, x: number, y: number, heading = 0, variant = 0, residential?: VehicleState['residential']): VehicleState {
     const d = vehicleDefinition(id);
-    return { scale: 1, id: residential ? householdSequence-- : sequence++, residential, definitionId: id, variant: ((variant % 2) + 2) % 2, lotId: null, x, y, heading, vx: 0, vy: 0, omega: 0, elev: 0,
+    return { custom:d.garage ? {crush:new Float32Array(6),hinges:new Float32Array(d.parts.length),clock:0,flash:0}:undefined, scale: 1, id: residential ? householdSequence-- : sequence++, residential, definitionId: id, variant: ((variant % 2) + 2) % 2, lotId: null, x, y, heading, vx: 0, vy: 0, omega: 0, elev: 0,
         alive: true, layer: 0, odo: 0, laneId: null, route: [], routeIndex: 0, waitT: 0, reversing: false,
         status: 'operational', paid: false, pendingCash: 0, pitch: 0, roll: 0, steer: 0, waypoints: [], waypoint: 0, autonomous: false,
         routeStatus: 'parked', reverseRemaining: 0, delay: 0, retries: 0, sleeping: true, rest: 0, revision: 0, debugParts: false,
@@ -196,11 +202,18 @@ export function hitVehicle(v: VehicleState, contacts: readonly VehicleContact[])
         const nearest = nearestPart(v, d, c);
         if (nearest === undefined)
             continue;
-        if (!d.crushable)
+        if (v.custom && detachedRoot(v, nearest) === undefined) {
+            const amount=customVehicle.impact(v,d,c,nearest);
+            const f=Math.cos(v.heading),g=Math.sin(v.heading);
+            compactVehicle(v,amount,f*c.nx+g*c.ny,-g*c.nx+f*c.ny,c.nz);
+            const knock=c.impulse*CRUSH.knock / Math.max(.5,pushMass(v));
+            v.vx+=c.nx*knock;v.vy+=c.ny*knock;v.sleeping=false;v.rest=0;v.revision++;
+        } else if (!d.crushable)
             applyContact(v, d, nearest, c);
-        else if (detachedRoot(v, nearest) === undefined)
-            crushContact(v, d, c);
-        else {
+        else if (detachedRoot(v, nearest) === undefined) {
+            const resistance = v.parts[nearest].resistance;
+            crushContact(v, d, resistance ? { ...c, impulse: c.impulse / resistance, load: (c.load ?? 0) / resistance } : c);
+        } else {
             // A wheel that already rolled off is only knocked along.
             pushAssembly(v, d, nearest, c);
             v.revision++;
@@ -249,7 +262,7 @@ function advanceCompaction(v: VehicleState, d: VehicleDef, dt: number): boolean 
     if (before >= k.target)
         return false;
     k.amount = Math.min(k.target, before + CRUSH.rate * dt);
-    d.parts.forEach((p, i) => {
+    if (!v.custom) d.parts.forEach((p, i) => {
         const s = v.parts[i]!;
         if (s.detached)
             return;
@@ -260,7 +273,7 @@ function advanceCompaction(v: VehicleState, d: VehicleDef, dt: number): boolean 
         s.bendX = (crushNoise(v.id, i * 2) - .5) * .3 * k.amount * v.scale;
         s.bendY = (crushNoise(v.id, i * 2 + 1) - .5) * .2 * k.amount * v.scale;
     });
-    CRUSH.shedAt.forEach((at, slot) => {
+    if (!v.custom) CRUSH.shedAt.forEach((at, slot) => {
         if (before < at && k.amount >= at && crushNoise(v.id, 100 + slot) < CRUSH.shedChance[slot]!)
             shedWheel(v, d, k.lx, k.ly, slot);
     });
@@ -321,9 +334,9 @@ function partTargetBias(p: PartDef, s: PartState): number {
     return p.role === 'glass' && s.damage >= 1 ? 2 : 0;
 }
 /** Damage, bend and crush the struck part, pass some damage up its parents, detach it if its mount fails, and push its assembly. */
-function applyContact(v: VehicleState, d: VehicleDef, nearest: number, c: VehicleContact): void {
+export function applyContact(v: VehicleState, d: VehicleDef, nearest: number, c: VehicleContact): void {
     const p = d.parts[nearest]!, s = v.parts[nearest]!, pose = partPose(v, nearest);
-    const amount = Math.max(0, c.impulse - .45) * 6 + Math.max(0, c.load ?? 0) * Math.max(0, c.dt ?? 0);
+    const amount = (Math.max(0, c.impulse - .45) * 6 + Math.max(0, c.load ?? 0) * Math.max(0, c.dt ?? 0)) / (s.resistance ?? 1);
     const nx = Math.cos(pose.heading) * c.nx + Math.sin(pose.heading) * c.ny, ny = -Math.sin(pose.heading) * c.nx + Math.cos(pose.heading) * c.ny;
     s.damage = clamp(s.damage + amount / p.strength, 0, 1);
     s.mountDamage += amount / p.mount;
@@ -366,14 +379,14 @@ function pushAssembly(v: VehicleState, d: VehicleDef, nearest: number, c: Vehicl
     v.rest = 0;
 }
 /** A wrecked frame or mostly ruined mass wrecks the vehicle; a dead engine or half the running gear disables it. */
-function updateVehicleStatus(v: VehicleState, d: VehicleDef): void {
+export function updateVehicleStatus(v: VehicleState, d: VehicleDef): void {
     if (v.wreckAfterHits !== undefined) {
         if ((v.hits ?? 0) >= v.wreckAfterHits)
             v.status = 'wreck';
         settleStatus(v, d);
         return;
     }
-    if (d.crushable) {
+    if (d.crushable || v.custom) {
         if (v.compact.amount >= CRUSH.wreck)
             v.status = 'wreck';
         else if (v.compact.amount >= CRUSH.disabled && v.status === 'operational')
@@ -406,7 +419,7 @@ function settleStatus(v: VehicleState, d: VehicleDef): void {
  * normal part damage, compaction and the one-shot salvage settlement. */
 export function wreckFromAbove(v: VehicleState, speed: number): void {
     const def = vehicleDefinition(v.definitionId);
-    if (def.crushable) compactVehicle(v, 1, 0, 0, -1);
+    if (def.crushable && !v.custom) compactVehicle(v, 1, 0, 0, -1);
     else hitVehicle(v, [{ x: v.x, y: v.y, z: v.elev + .35, nx: 0, ny: 0, nz: -1, impulse: speed * 9, source: 'landing' }]);
     v.vx *= .18;
     v.vy *= .18;
@@ -459,6 +472,7 @@ export function runVehicle(v: VehicleState, waypoints: {
 export function parkVehicle(v: VehicleState): void { v.autonomous = false; v.routeStatus = 'parked'; v.waypoints = []; }
 export function stepVehicle(v: VehicleState, dt: number, obstacle = false): void {
     const d = vehicleDefinition(v.definitionId), f = Math.cos(v.heading), g = Math.sin(v.heading);
+    if(v.custom)customVehicle.step(v,d,dt);
     if (advanceCompaction(v, d, dt)) {
         v.sleeping = false;
         v.rest = 0;

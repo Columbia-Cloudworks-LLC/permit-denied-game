@@ -1,3 +1,7 @@
+import { deploy, assignRole } from './deploy';
+import type { Role } from '../garage/design';
+import type { VehicleState } from '../vehicle/types';
+import { bindWreck } from '../wreck/runtime';
 import { createTown, type Town } from '../world/town';
 import { createBuilding, createBuildingFromDefinition, buildingBonus } from '../structure/building';
 import { cashFor, rooftopSalvage } from '../structure/cellCash';
@@ -119,13 +123,15 @@ function setSpawn(t: Town, doc: MapFile) {
   t.spawnY = p.y;
   t.spawnHeading = ((p.turn ?? 0) * Math.PI) / 2;
 }
-function startTraffic(t: Town, doc: MapFile) {
+function startTraffic(t: Town, doc: MapFile, fleet: Map<VehicleState, Role>) {
   const hazards = Object.values(doc.pins).filter((p) => p.kind === 'hazard');
+  for (const [v, role] of fleet) assignRole(t, v, role);
   t.traffic = createTraffic(
     t,
     { ...trafficConfigFor(t), civilians: hazards.length ? 0 : Math.min(8, Math.floor(t.network.segments.length / 2)) },
-    hazards.some((p) => p.unit !== 'fuel'),
+    fleet.size > 0 || hazards.some((p) => p.unit !== 'fuel'),
   );
+  for (const v of fleet.keys()) deploy(t, v);
   for (const p of hazards) {
     if (p.unit === 'fuel') {
       const fuel = spawnAsset('fuel-pump', p.x - 0.5, p.y - 0.5);
@@ -150,6 +156,7 @@ export function compileMap(
   play = false,
   layout = resolveLayout(doc),
 ) {
+  const fleet = new Map<VehicleState, Role>();
   const owners = new Map<string, string>();
   const buildings = new Map<string, Building>(),
     missing = new Set<string>(),
@@ -174,6 +181,9 @@ export function compileMap(
           seatOnTerrain(grade, v);
           owners.set('vehicle:' + v.id, id);
           t.vehicles.push(v);
+          const role = o.role ?? a.vehicle.garage?.design.role;
+          if (play && role && role !== 'parked') fleet.set(v, role);
+          if (a.wreck) bindWreck(t, { vehicle: v }, a.wreck, o.turn);
           values.set(id, a.vehicle.cash);
         } else if (a?.prop) {
           const p = spawnAssetDefinition(a.prop, o.x, o.y, (o.turn * Math.PI) / 2, o.variant ?? 0, { w: o.w, d: o.d });
@@ -181,6 +191,7 @@ export function compileMap(
           p.elev = z;
           owners.set('prop:' + p.id, id);
           t.props.push(p);
+          if (a.wreck) bindWreck(t, { prop: p }, a.wreck, o.turn);
           values.set(id, a.prop.cash);
         } else {
           let b: Building;
@@ -210,6 +221,7 @@ export function compileMap(
           owners.set('building:' + b.id, id);
           buildings.set(id, b);
           t.buildings.push(b);
+          if (a?.wreck) bindWreck(t, { building: b }, a.wreck, o.turn);
           values.set(id, salvage(b));
         }
       }
@@ -219,7 +231,7 @@ export function compileMap(
       return t;
     },
   });
-  if (play) startTraffic(town, doc);
+  if (play) startTraffic(town, doc, fleet);
   const dozer = createDozer(town.spawnX, town.spawnY, town.spawnHeading);
   return {
     town,
