@@ -6,6 +6,8 @@ import {
   type Archetype,
   type Shape,
 } from './archetypes';
+import { outfit } from '../garage/assembly';
+import { effects as vehicleEffects } from '../wreck/plan';
 import { buildVehicle, type VehicleSource } from '../vehicle/definitions';
 import { parsePlan, type Plan } from '../wreck/plan';
 import type { VehicleDefinition } from '../vehicle/types';
@@ -147,7 +149,8 @@ export interface DraftPackage {
 export type Subject = { wreck?: Plan } & (
   | { kind: 'building'; definition: Archetype }
   | { kind: 'prop'; definition: AssetDef; source: PropSource }
-  | { kind: 'vehicle'; definition: VehicleDefinition; source: VehicleSource });
+  | { kind: 'vehicle'; definition: VehicleDefinition; source: VehicleSource }
+);
 
 export type DraftResult = { ok: true; subject: Subject } | { ok: false; issues: string[] };
 
@@ -237,6 +240,12 @@ export function parseDraft(draft: DraftPackage, files: Record<string, unknown> =
     const raw = JSON.parse(file.text);
     if (raw && Object.hasOwn(raw, 'destruction')) {
       const wreck = parsePlan(raw.destruction);
+      if (
+        draft.kind === 'vehicle' &&
+        raw.garage &&
+        wreck.cues.filter((c) => vehicleEffects.some((k) => c.action === k)).length > 8
+      )
+        throw Error('Up to eight FX stamps per custom vehicle.');
       delete raw.destruction;
       const stripped = draft.files.map((f) => (f === file ? { ...f, text: JSON.stringify(raw) } : f));
       const base = parseBase({ ...draft, files: stripped }, files);
@@ -262,14 +271,14 @@ function parseBase(draft: DraftPackage, files: Record<string, unknown>): DraftRe
     try {
       source = JSON.parse(file.text);
       if (draft.kind === 'prop') return { ok: true, subject: parseProp(source) };
-      if (draft.schemaVersion === 1) source = known(source, vehicleShape);
+      if (draft.schemaVersion === 1 || Object.hasOwn(source as object, 'garage')) source = known(source, vehicleShape);
     } catch (error) {
       throw new Error(`${file.name}: malformed JSON: ${String(error)}`);
     }
-    return {
-      ok: true,
-      subject: { kind: 'vehicle', definition: parseVehicleSource(source, file.name), source: source as VehicleSource },
-    };
+    const base = parseVehicleSource(source, file.name);
+    const design = JSON.parse(file.text).garage;
+    const definition = design === undefined ? base : outfit(source as VehicleSource, design);
+    return { ok: true, subject: { kind: 'vehicle', definition, source: source as VehicleSource } };
   } catch (error) {
     return { ok: false, issues: splitIssues(error instanceof Error ? error.message : String(error)) };
   }

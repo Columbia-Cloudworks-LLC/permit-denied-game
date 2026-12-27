@@ -50,6 +50,9 @@ export interface Cue {
   linger?: number;
   tint?: string;
   punch?: number;
+  burst?: 'steam' | 'arc' | 'glass' | 'flame';
+  minDamage?: number;
+  shake?: number;
   offset?: [number, number, number];
 }
 export type Preset = {
@@ -124,6 +127,9 @@ export function parsePlan(raw: unknown): Plan {
     ids.add(c.id);
     check(actions.includes(c.action) && triggers.includes(c.when) && (c.after === undefined || key(c.after)));
     validStamp(c);
+    check(c.burst === undefined || ['steam', 'arc', 'glass', 'flame'].includes(c.burst));
+    check(c.minDamage === undefined || range(c.minDamage, 0, 1));
+    check(c.shake === undefined || range(c.shake, 0, 1));
   }
   if (p.preview !== undefined) {
     const a = p.preview;

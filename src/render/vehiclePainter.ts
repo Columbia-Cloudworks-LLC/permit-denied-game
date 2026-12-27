@@ -8,6 +8,7 @@ export interface VehicleFace {
     points: Vertex[];
     color: number;
     part: string;
+    surface?: { panel: import('../garage/design').Panel; matrix: import('pixi.js').Matrix };
     /** Only valid on original, unsplit panels while assembling the BSP. */
     plane?: Plane;
 }
@@ -77,8 +78,8 @@ function insert(node: Node | undefined, face: VehicleFace): Node | undefined {
         const halves = splitFace(face.points, plane);
         // Clipping can change the first valid triangle. Recompute its
         // exact plane for both fragments, including non-planar tyres.
-        node.front = insert(node.front, { points: halves.front, color: face.color, part: face.part });
-        node.back = insert(node.back, { points: halves.back, color: face.color, part: face.part });
+        node.front = insert(node.front, { ...face, points: halves.front, plane: undefined });
+        node.back = insert(node.back, { ...face, points: halves.back, plane: undefined });
     }
     return node;
 }

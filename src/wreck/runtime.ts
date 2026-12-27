@@ -120,7 +120,7 @@ function fxAt(town: Town, p: Point, c: Cue, turn: number, fx: ParticlePool, even
     mark.d *= k * 2;
   } else if (c.action === 'dust' || c.action === 'smoke' || c.action === 'sparks') {
     fx.spawn(
-      c.action === 'smoke' ? 'soot' : c.action === 'sparks' ? 'spark' : 'dust',
+      c.burst ?? (c.action === 'smoke' ? 'soot' : c.action === 'sparks' ? 'spark' : 'dust'),
       x,
       y,
       z,
@@ -377,6 +377,8 @@ export class WreckRun {
         if (base === undefined || base + c.delay > this.tick) continue;
         const set = this.parts.get(c.target);
         if (!set) continue;
+        if (c.minDamage && this.host.vehicle && !set.some((n) => n.part !== undefined && 1 - n.hp >= c.minDamage!))
+          continue;
         this.fired.set(c.id, this.tick);
         cash += this.fire(town, c, set, fx, events);
         changed = true;

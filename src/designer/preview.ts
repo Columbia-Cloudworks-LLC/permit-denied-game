@@ -216,6 +216,12 @@ export class Viewport {
         0.91 * Math.min((width - 32) / (box.maxX - box.minX), Math.max(100, height - 155) / (box.maxY - box.minY)),
       ),
     };
+    const car = this.lot.bay.vehicle, model = this.lot.bay.asset.vehicle;
+    if (car && model && !this.replay) {
+      const centre = worldToScreen(car.x, car.y, model.height * .42);
+      const span = model.length + model.width;
+      this.camera = { ...centre, zoom: Math.max(1,Math.min(8, (width - 96) / (span * 24), (height - 190) / (span * 12 + model.height * 15))) };
+    }
     this.camera.y += 14 / this.camera.zoom;
     this.framed = true;
     if (this.mode === 'edit') this.render();
@@ -270,6 +276,13 @@ export class Viewport {
     this.applyDebug();
     this.applyCamera();
     this.renderer.invalidate();
+    if(this.replay?.lot.bay.vehicle?.custom){
+      const event=this.replay.lastCue();
+      if(event&&this.replay.frame-event.frame<10){
+        const cue=this.replay.run.plan.cues.find(c=>c.id===event.cue);
+        this.renderer.camX+= (cue?.shake??0)*Math.sin(this.replay.frame*2.4)*(10-this.replay.frame+event.frame);
+      }
+    }
     this.renderer.layout(width, height, 0, 0);
     this.renderer.draw(lot.town, lot.dozer, this.replay?.fx ?? this.particles, [], 10, !!this.replay && !this.replay.trial.parked);
     this.app.render();
@@ -379,7 +392,7 @@ export class Viewport {
 
   /** Scale the view about a point given in pixels from the canvas centre. */
   zoomBy(factor: number, ox = 0, oy = 0): void {
-    const zoom = Math.min(8, Math.max(0.25, this.camera.zoom * factor));
+    const zoom = Math.min(8, Math.max(this.lot?.bay.vehicle && !this.replay ? 1 : 0.25, this.camera.zoom * factor));
     this.camera.x += ox / this.camera.zoom - ox / zoom;
     this.camera.y += oy / this.camera.zoom - oy / zoom;
     this.camera.zoom = zoom;

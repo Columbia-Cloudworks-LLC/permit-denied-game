@@ -121,7 +121,7 @@ export function placement(layout: Layout, o: Piece, except = '') {
   for (const k of cellsUnder(o)) {
     const t = layout.tiles[k];
     if (t?.cover === 'water') return { blocked: 'Needs dry land' };
-    if (t?.road || t?.rail) return { blocked: 'Keep the route clear' };
+    if (t?.rail || (t?.road && !o.assetId.startsWith('vehicle:'))) return { blocked: 'Keep the route clear' };
     if ((t?.height ?? 0) !== z) uneven = true;
   }
   return { flatten: uneven && o.assetId.startsWith('building:') };

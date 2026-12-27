@@ -18,6 +18,7 @@ import {
 import { level, whole } from '../wreck/targets';
 import { pretty } from './parts';
 import { btn, el, field, group, heading, menu, row, toggled } from './ui';
+import { crashInspector } from './crashLab';
 import { makeCue, presetRules, type WreckDesk } from './wreck';
 
 const names: Record<Action, string> = {
@@ -352,6 +353,11 @@ function cueEditor(w: WreckDesk, c: Cue) {
     if (['dust', 'sparks', 'smoke'].includes(c.action)) controls.append(tint(c.tint, (tint) => set({ tint })));
     if (c.action !== 'lean') {
       controls.append(slider(w, 'Impact punch', c.punch ?? 0, 0, 6, 1, (punch) => set({ punch }), ''));
+      if (w.replay.lot.bay.asset.vehicle?.garage)
+        controls.append(
+          slider(w, 'Damage trigger', c.minDamage ?? 0, 0, 1, 0.05, (minDamage) => set({ minDamage }), ''),
+          slider(w, 'Camera shake', c.shake ?? 0, 0, 1, 0.05, (shake) => set({ shake }), ''),
+        );
       const offsets = el('details', 'wr-preset');
       offsets.append(el('summary', '', 'Position on part'));
       ['Across', 'Depth', 'Height'].forEach((text, i) => {
@@ -637,6 +643,7 @@ export function inspector(w: WreckDesk) {
   const p = el('aside', 'wr-inspector');
   const head = w.pane === 'Sequence' ? 'Choreography' : w.pane === 'Review' ? 'Test results' : w.pane;
   p.append(heading(head, () => w.panel(w.pane)));
+  crashInspector(w, p);
   if (w.pane === 'Checks') {
     const issues = warnings(w.plan, new Set(w.parts.keys()));
     for (const message of issues) p.append(el('p', '', message));
@@ -697,7 +704,7 @@ export function inspector(w: WreckDesk) {
     if (w.parts.size && (!w.cue || !['Sequence', 'Effects'].includes(w.pane))) p.append(selectTarget(w));
     if (w.selected && w.parts.get(w.selected)?.every((n) => n.tile && n.floor === 0))
       p.append(help('The foundation stays on the ground. Use an effect cue to add a scorch mark.'));
-    if (w.pane === 'Fracture') fracture(w, p);
+    if (w.pane === 'Fracture' && !w.replay.lot.bay.asset.vehicle?.garage) fracture(w, p);
     if (w.pane === 'Debris') debris(w, p);
     if (w.pane === 'Sequence' || w.pane === 'Effects') sequence(w, p);
     if (w.pane === 'Inspect') {

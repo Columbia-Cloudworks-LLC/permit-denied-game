@@ -1,3 +1,4 @@
+import { paintZones } from './crashLab';
 import { screenToWorld } from '../world/iso';
 import { cellWorldBox } from '../structure/types';
 import { partPose } from '../vehicle/runtime';
@@ -66,7 +67,9 @@ export class Brush {
       const center = approach(lot, { ...w.aim, side: 'south', offset: 0 }).end;
       const north = approach(lot, { ...w.aim, side: 'north', offset: 0 }).end;
       const q = screenToWorld(local.x, local.y, 0);
-      const angle = Math.atan2(center.x - q.x, q.y - (center.y + north.y) * 0.5);
+      const angle =
+        Math.atan2((center.x + north.x) * 0.5 - q.x, q.y - (center.y + north.y) * 0.5) -
+        (lot.bay.vehicle?.custom ? lot.bay.vehicle.heading : 0);
       const side = sides[(Math.round((angle * 4) / Math.PI) + 8) % 8];
       const a = approach(lot, { ...w.aim, side, offset: 0 }).end;
       const b = approach(lot, { ...w.aim, side, offset: 1 }).end;
@@ -185,7 +188,8 @@ export class Brush {
     w.selected = id || ids[0];
     w.cueId = '';
     w.pane = w.tool;
-    if (w.tool === 'Fracture') w.patch({ seam: w.seam }, ids);
+    if (w.tool === 'Fracture' && w.replay.lot.bay.asset.vehicle?.garage) paintZones(w, ids);
+    else if (w.tool === 'Fracture') w.patch({ seam: w.seam }, ids);
     else if (w.tool === 'Debris') w.patch({ debris: w.swatch }, ids);
     else if (w.tool === 'Effects' && id) {
       const q = w.position(id)!;
@@ -227,7 +231,14 @@ export class Brush {
           rim(box(q.x, q.y, q.w, q.d, n.floor * FLOOR_Z, FLOOR_Z), color, alpha);
         } else if (n.part !== undefined && id !== whole) {
           const q = partPose(t.lot.bay.vehicle!, n.part);
-          rim(box(q.x - q.length / 2, q.y - q.width / 2, q.length, q.width, q.z, q.height), color, alpha);
+          const polys = box(-q.length / 2, -q.width / 2, q.length, q.width, q.z, q.height);
+          const c = Math.cos(q.heading),
+            s = Math.sin(q.heading);
+          rim(
+            polys.map((poly) => poly.map(({ x, y, z }) => ({ x: q.x + x * c - y * s, y: q.y + x * s + y * c, z }))),
+            color,
+            alpha,
+          );
         } else if (p) rim(box(p.x, p.y, p.w, p.d, 0, t.lot.bay.asset.prop!.footprint.h), color, alpha);
         else if (item && id === n.group) rim(item.faces, color, alpha);
         else {
@@ -248,6 +259,24 @@ export class Brush {
           }
         }
         ctx.setLineDash([]);
+      }
+      const body = t.lot.bay.asset.vehicle;
+      if (w.tool === 'Fracture' && body?.garage) {
+        const a = body.garage;
+        for (let i = 0; i < body.parts.length; i++) {
+          const part = body.parts[i],
+            zone = a.zones[i],
+            kind = a.design.sectors[zone].softness;
+          const color =
+            kind === 'tin-can' ? '#ff7060' : kind === 'standard' && a.armor[zone] === 1 ? '#f5ba62' : '#66e2a2';
+          const id = 'part:' + part.id;
+          outline(id, color, 0.14);
+          if (part.parent && (id === w.selected || id === this.hover)) {
+            const from = w.position(id),
+              to = w.position('part:' + part.parent);
+            if (from && to) stroke(ctx, project(from), project(to), '#ffefb1');
+          }
+        }
       }
       if (w.selected && w.frame === 0) outline(w.selected, '#ffcf60');
       for (const key of this.stroke) outline(key, w.tool === 'Erase' ? '#ff8676' : '#74eabd');

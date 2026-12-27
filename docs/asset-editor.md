@@ -21,7 +21,7 @@ Choose **Wreck** above the lot to test an impact, paint weak points, set debris 
 - Use **Select** to move a part. Use **Paint** or **Erase** for a whole stroke. The eraser starts on the active floor. Choose **All floors** in its tool options to remove that restriction.
 - Hold Shift or turn on **Repeat** to keep placing parts. Press R or tap the rotate arrow for a quarter turn. Use the mouse wheel or pinch to zoom. Pan with two fingers, middle drag or Space and drag. G frames the whole lot.
 - Undo and redo with the arrow buttons or Ctrl+Z and Ctrl+Y. A drag makes one history entry. Undo history lasts until you open another asset or reload.
-- **Prop** starts from an existing object shape. **Vehicle** and **Landmark** start with editable examples. Select the title to change size, appearance or type. **Clone built-in asset** gives you a separate ID for the remix.
+- **Prop** starts from an existing object shape. **Landmark** starts with an editable example. **Vehicle** opens the [Vehicle Editor](vehicle-editor.md) with six starting bodies, fleet tools and crash tests. Select the title to change size, appearance or type. **Clone built-in asset** gives you a separate ID for the remix.
 
 ## Keep and share work
 

@@ -168,11 +168,25 @@ function transport(w: WreckDesk, footer: HTMLElement) {
   let lane: HTMLElement | undefined;
   let last = '',
     stamp = '';
+  let debounce = 0;
   scrub.oninput = () => {
+    clearTimeout(debounce);
+    if (w.e.draft.kind === 'vehicle' && scrub.valueAsNumber > 300) {
+      if (w.playing) w.pause(false);
+      debounce = window.setTimeout(() => {
+        if (scrub.isConnected) w.seek(scrub.valueAsNumber);
+      }, 60);
+      return;
+    }
     if (w.playing) w.pause(false);
     w.seek(scrub.valueAsNumber);
   };
   scrub.onchange = () => {
+    if (debounce) {
+      clearTimeout(debounce);
+      debounce = 0;
+      w.seek(scrub.valueAsNumber);
+    }
     if (!w.busy) w.e.refresh();
   };
   w.update = () => {
@@ -233,6 +247,14 @@ function transport(w: WreckDesk, footer: HTMLElement) {
       if (slots.has(slot)) continue;
       slots.add(slot);
       const b = btn('', () => w.jump(m), 'wr-mark wr-' + m.kind, '', label);
+      if (w.e.draft.kind === 'vehicle')
+        b.style.background = m.cue
+          ? '#ff6359'
+          : m.kind === 'hit'
+            ? '#ffffff'
+            : m.target.includes('wheel')
+              ? '#61e6ef'
+              : '#ffbc51';
       b.style.left = (m.frame / w.limit) * 100 + '%';
       marks.append(b);
     }

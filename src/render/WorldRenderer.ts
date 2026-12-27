@@ -1944,7 +1944,10 @@ export class WorldRenderer {
     this.chunkSplits.next();
     // Keep the street view's individual, versioned spans. An airborne speck
     // changing depth must not split and repaint both halves of a facade.
-    const mesh = cityArt && this.device && 'gl' in this.device && !this.meshFallback &&
+    // The solid-color overview mesh cannot sample the authored vinyl atlas.
+    const textured = town.vehicles.some(v => v.custom);
+    if (textured && this.overviewMesh) this.releaseOverviewMesh();
+    const mesh = !textured && cityArt && this.device && 'gl' in this.device && !this.meshFallback &&
       (this.batching || this.device.context.webGLVersion === 2);
     // Large street scenes can reuse the same stable index sort as the
     // overview. Keep the original order on depth ties for both fallbacks.
