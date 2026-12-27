@@ -45,7 +45,7 @@ function samePaint(a: Prop, b: Prop): boolean {
     a.assetId === b.assetId && a.variant === b.variant && a.gate === b.gate && a.worn === b.worn && a.parcelAligned === b.parcelAligned &&
     x.lean === y.lean && x.leanX === y.leanX && x.leanY === y.leanY && x.crush === y.crush && x.roll === y.roll &&
     a.tree?.dirX === b.tree?.dirX && a.tree?.dirY === b.tree?.dirY && a.tree?.shed === b.tree?.shed &&
-    (c === d || !!c && !!d && c.seed === d.seed && c.stage === d.stage && c.form === d.form && c.sparse === d.sparse &&
+    (c === d || !!c && !!d && c.seed === d.seed && c.stage === d.stage && c.form === d.form && c.sparse === d.sparse && c.drought === d.drought &&
       c.radius === d.radius && c.girth === d.girth && c.height === d.height && c.bark === d.bark);
 }
 

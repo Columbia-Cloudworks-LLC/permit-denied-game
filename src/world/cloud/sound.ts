@@ -60,7 +60,11 @@ function plant({ ctx, master, noise }: Output) {
         air[i](d, 0.31 * speed, 0.32 + 0.68 * speed);
       });
       motors(d, load * 0.023, 0.65 + load * 0.087);
-      engine(d, site.emergency ? 0.16 : 0, 0.99 + Math.sin(site.clock * 17) * 0.025);
+      engine(
+        d,
+        site.generators.some((p) => !p.broken) ? (site.emergency ? 0.16 : site.output() > 25 ? 0.05 : 0) : 0,
+        0.99 + Math.sin(site.clock * 17) * 0.025,
+      );
       water(d, 0.24 * site.water.level * (1 + 0.27 * Math.sin(site.clock * 1.62)));
     },
     stop() {
@@ -120,8 +124,8 @@ export class Soundscape {
       this.answered = true;
       bus.permitStamp();
     }
-    if (site.silence > this.birds && site.town.weatherDetail !== 'off') {
-      this.birds = site.silence + 4.1 + Math.cos(t) * 1.5;
+    if (site.output() <= 50 && t > this.birds && site.town.weatherDetail !== 'off') {
+      this.birds = t + 4.1 + Math.cos(t) * 1.5;
       // The town becomes audible again: short irregular trills above the idling dozer.
       const { ctx, master } = port;
       for (let i = 0; i < 3; i++) {

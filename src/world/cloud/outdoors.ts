@@ -6,7 +6,7 @@ import { FIELD_CELL, fieldValue, isPrimaryField } from '../fields';
 import { fieldPatches, type FieldFeature } from '../terrainFeatures';
 import { SURFACE_ID } from '../terrain';
 import { dressCanopy } from '../residentialTrees';
-import { board, cream, label, paint, pavement, piece, slab, stand, steel, stripe, type Painter } from './art';
+import { cream, label, paint, pavement, piece, slab, stand, steel, stripe, type Painter } from './art';
 import { gardens, heronPark } from './park';
 
 const timber = 0x835536,
@@ -335,7 +335,7 @@ export function townDetails(t: Town) {
     [121.55, 34.92],
     [116.9, 40.59],
     [119.9, 40.59],
-    [121, 37.15],
+    [121, 38.95],
   ])
     add('pallet-stack', x, y);
   for (const y of [28.6, 30.3, 32.02]) add('lumber', 120.55, y);
@@ -348,7 +348,7 @@ export function townDetails(t: Town) {
     [179.59, 125.18],
   ])
     add('hay-bale-round', x, y);
-  board(t, 147.29, 129.48, 4.73, 'EGGS 3', teal);
+
   add('fence', 150.98, 126.94, 2.65, 1.27, (g, p) => {
     for (const x of [p.x + 0.06, p.x + 2.4]) box(g, x, p.y + 0.07, 0, 0.12, 0.12, 2.07, timber);
     box(g, p.x, p.y + 0.2, 0, 2.65, 0.94, 0.88, 0xb07540);

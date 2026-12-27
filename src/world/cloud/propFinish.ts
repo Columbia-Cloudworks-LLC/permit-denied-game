@@ -2,7 +2,7 @@ import type { Graphics } from 'pixi.js';
 import type { Prop, Rubble } from '../../structure/types';
 import { drawOrientedGround } from '../../render/drawIso';
 import { bar } from './scrap';
-import { paint, steel, silver, cream, supply, hot } from './art';
+import { paint, steel, silver, cream, hot } from './art';
 
 const soot = 0x273336,
   rust = 0xa46038;
@@ -44,7 +44,7 @@ export function identifySalvage(r: Rubble, p: Prop) {
   if (!type || r.skin !== 'default') return;
   const manifold = p.w === 3 && p.d === 1.2;
   r.origin = manifold ? 'pipe' : p.assetId === 'chain-link-gate' && p.w > 4 ? 'stripe' : type[0];
-  r.tint = manifold ? (r.seed % 2 ? supply : hot) : (p.fragmentColor ?? (r.origin === 'stripe' ? hot : type[1]));
+  r.tint = manifold ? (r.seed % 2 ? 0x397772 : silver) : (p.fragmentColor ?? (r.origin === 'stripe' ? hot : type[1]));
 }
 
 /** The catalog still paints the main object, its seasonal changes and moving parts.

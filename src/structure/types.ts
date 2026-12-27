@@ -389,6 +389,8 @@ export type DebrisSkin = "porcelain" | "cushion" | "icebox" | "drawer" | "mattre
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
+  /** A place-owned rigid mesh draws this body and its shadow. */
+  siteMesh?: boolean;
   /** Source prop for the town's wreckage painter, fixed at release. */
   origin?: string;
   charred?: boolean;

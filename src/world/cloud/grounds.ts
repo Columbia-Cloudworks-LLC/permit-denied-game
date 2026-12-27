@@ -1,12 +1,16 @@
+import { frontage } from './frontage';
+import { createBuildingFromArchetype } from '../../structure/building';
 import type { Graphics } from 'pixi.js';
 import { drawTopCap, drawWorldPoly } from '../../render/drawIso';
 import { monumentSeat } from '../../structure/monument';
 import { box } from '../../render/uraniumSigns';
-import type { Prop } from '../../structure/types';
+import { buildWorks } from './works';
+import { type DecorPiece } from '../../render/cityDecor';
+import { iron, drum, oxide, zinc, enamel, wheel } from './metal';
 import type { CityPlanStreet } from '../cityPlan';
 import { layStreets, perimeter, parking, parkFleet } from './streets';
 import { finishGrounds, fitLandscape, townDetails } from './outdoors';
-import { steel, silver, cream, paint, hot, supply, board, stand, type Painter } from './art';
+import { steel, cream, paint, hot, stand, type Painter } from './art';
 import { depthKey } from '../iso';
 import type { Town } from '../town';
 import { clearwaterGround, dressClearwater, shore } from './clearwater';
@@ -33,6 +37,11 @@ const padRows = [
 function topSurface(town: Town, streets: readonly CityPlanStreet[]): Town['placeCover'] {
   const foundations = town.buildings.map((b) => [b.x, b.y, b.x + b.w * b.cellSize, b.y + b.d * b.cellSize]);
   return (x, y) => {
+    if (x >= 93.45 && x <= 99.69 && y >= 90.6 && y <= 92.82) return 'dirt';
+    if (x >= 94.8 && x <= 105.58 && y >= 77.94 && y <= 95.54 && !(x >= 96 && x <= 104.05 && y >= 79 && y <= 89.35))
+      return 'grass';
+    if (x >= 120.88 && x <= 123.4 && y >= 96 && y <= 107.3) return 'dirt';
+    if (x >= 22.68 && x <= 57.67 && y >= 87.02 && y <= 89.12) return 'parking';
     if (x >= 49.3 && x <= 53.7 && y >= 79.3 && y <= 83.2) return 'grass';
     if ((x >= 95 && x <= 122 && y >= 78 && y <= 101.5) || (x >= 31 && x <= 46 && y >= 96.65 && y <= 100.8))
       return 'parking';
@@ -98,89 +107,57 @@ const manifold: Painter = (g, p) => {
   const { x, y, elev: z, w } = p;
   for (const u of [0.22, w - 0.47]) box(g, x + u, y, z, 0.25, 1.18, 0.46, steel);
   for (const [dy, c] of [
-    [0, supply],
-    [0.6, hot],
+    [0, enamel],
+    [0.6, zinc],
   ]) {
     box(g, x, y + dy, z + 0.45, w, 0.5, 0.49, c);
-    box(g, x + 0.18, y + dy - 0.06, z + 0.39, 0.17, 0.62, 0.61, silver);
+    box(g, x + 0.18, y + dy - 0.06, z + 0.39, 0.17, 0.62, 0.61, oxide);
   }
+  wheel(g, x + 0.76, y + 0.78, z + 0.92, 0.27);
 };
 
+// Alternating refurbished skids, blackened exhaust collars and an exposed flywheel.
 const diesel: Painter = (g, p) => {
-  const { x, y, elev: z } = p;
-  box(g, x, y, z, 3.3, 1.4, 0.24, steel);
-  box(g, x, y, z + 0.24, 3.3, 1.4, 1.35, 0xd0d6cf);
-  box(g, x, y + 1.4, z + 0.25, 3.3, 0.05, 0.23, hot);
-  for (let i = 0; i < 6; i++) box(g, x + 0.16, y + 1.41, z + 0.61 + i * 0.14, 1.98, 0.04, 0.09, steel);
-  for (const u of [2.42, 2.92]) {
-    box(g, x + u, y + 0.53, z + 1.59, 0.17, 0.2, 0.92, steel);
-    box(g, x + u - 0.044, y + 0.49, z + 2.3, 0.26, 0.28, 0.12, silver);
+  const { x, y } = p,
+    index = Math.round(x + y),
+    c = [0x716f54, 0x8e7d56, 0x6d7a72, 0x646e6e, 0x9e8252][index % 5];
+  box(g, x, y, 0, 3.3, 1.4, 0.26, iron);
+  box(g, x + 0.04, y + 0.09, 0.26, 3.15, 1.21, 1.37, c);
+  box(g, x + 0.01, y + 0.08, 1.63, 3.2, 1.27, 0.17, 0x50584e);
+  for (let j = 0; j < 7; j++) {
+    box(g, x + 0.13, y + 1.31, 0.53 + j * 0.14, 1.91, 0.09, 0.093, iron);
+    box(g, x + 3.19, y + 0.13, 0.45 + j * 0.15, 0.08, 1.1, 0.065, steel);
   }
-};
-
-/** Bare steel on the funded but unfinished expansion. Beams depend on both uprights. */
-function expansion(town: Town) {
-  const red = 0x9d4531,
-    span = 5;
-  const posts: Prop[][] = [];
   for (let j = 0; j < 4; j++) {
-    const row: Prop[] = [];
-    for (let i = 0; i < 5; i++) {
-      const p = stand(town, 'bridge-pier', 98 + i * span, 27 + j * span, 0.58, 0.58, (g, p) => {
-        box(g, p.x - 0.2, p.y - 0.2, 0, 0.98, 0.98, 0.38, 0x98978a);
-        box(g, p.x + 0.11, p.y + 0.11, 0.38, 0.36, 0.36, 5.1, red);
-        for (const v of [0, 0.48]) box(g, p.x, p.y + v, 0.38, 0.58, 0.1, 5.2, 0xbb6544);
-      });
-      row.push(p);
-    }
-    posts.push(row);
+    box(g, x + 0.28 + j * 0.47, y + 0.22, 1.8, 0.38, 0.88, 0.26, 0x7d827b);
+    box(g, x + 0.34 + j * 0.47, y + 0.42, 2.06, 0.29, 0.46, 0.11, iron);
   }
-  const beams = posts.flatMap((row, j) =>
-    row.flatMap((p, i) => {
-      const x = p.x + 0.29,
-        y = p.y + 0.29;
-      return [row[i + 1], posts[j + 1]?.[i]].flatMap((q, axis) => {
-        if (!q) return [];
-        const w = axis ? 0.26 : span,
-          d = axis ? span : 0.26;
-        return [
-          {
-            p,
-            q,
-            piece: {
-              x,
-              y,
-              w,
-              d,
-              h: 6,
-              cmd: {
-                depth: depthKey(x + w, y + d, 5.38),
-                run(g: Graphics) {
-                  box(g, x, y, 5.13, w, d, 0.41, red);
-                  box(g, x - 0.04, y - 0.04, 5.54, w + 0.08, d + 0.08, 0.075, 0xe49a64);
-                },
-              },
-            },
-          },
-        ];
-      });
-    }),
-  );
-  return beams;
-}
+  const h = 3.15 + (index % 3) * 0.78;
+  drum(g, x + 2.62, y + 0.69, 1.8, 0.36, 1.34, oxide);
+  drum(g, x + 2.62, y + 0.69, 3.14, 0.255, h - 1.34, iron);
+  drum(g, x + 2.62, y + 0.69, h + 1.69, 0.33, 0.13, zinc, 0x141c1a);
+  for (const z of [2.02, 2.85]) drum(g, x + 2.62, y + 0.69, z, 0.38, 0.09, zinc);
+};
 
 /** A cloud of condensate drifts across the lake while the tower has water and power. */
 function dressSkyline(town: Town) {
-  const beams = expansion(town);
+  const works = buildWorks(town);
   const tower = town.buildings.find((b) => b.monument?.definition.figure === 'cooling-tower')!;
   const seat = monumentSeat(tower),
     lip = seat.z + seat.height;
-  const [water] = town.planGimmicks!;
+  // When the blade tunnels under the shell, keep the machine below the
+  // concrete in clean captures. In play it has the same locator as a street
+  // hidden by a high-rise. Once the tower rolls clear, its pad is open.
+  town.siteOccludes = (x, y) => {
+    const s = tower.monument!;
+    return s.phase !== 'gone' && s.progress < 0.9 && Math.hypot(x - seat.x, y - seat.y) < 5.45;
+  };
   const angles = Array.from({ length: 10 }, (_, i) => [Math.cos((i * Math.PI) / 5), Math.sin((i * Math.PI) / 5)]);
   town.placeDecor = (_, _dozer, clock) => {
-    const pieces = beams.filter(({ p, q }) => !p.broken && !q.broken).map((b) => b.piece);
-    if (tower.powerOut || tower.monument!.phase !== 'standing' || water.fired || town.weatherDetail === 'off')
-      return pieces;
+    const pieces: DecorPiece[] = [];
+    works.paintWorks(pieces);
+    const opacity = works.shell.pressure;
+    if (!opacity || town.weatherDetail === 'off') return pieces;
     pieces.push({
       x: seat.x - 5,
       y: seat.y - 10,
@@ -203,7 +180,7 @@ function dressSkyline(town: Town) {
               g,
               points,
               i % 3 ? 0xf7f9ec : 0xd7e5e5,
-              0.32 * Math.sin(t * Math.PI) ** 0.65 * (1 - 0.68 * t),
+              opacity * 0.32 * Math.sin(t * Math.PI) ** 0.65 * (1 - 0.68 * t),
             );
           }
         },
@@ -211,9 +188,13 @@ function dressSkyline(town: Town) {
     });
     return pieces;
   };
+  return works;
 }
 
 export function dressCampus(town: Town, streets: readonly CityPlanStreet[]) {
+  // An inholding inside the reserved equipment pad. A new generator lot would
+  // re-roll Clearwater's existing businesses, driveways and the quote tour.
+  town.buildings.push(createBuildingFromArchetype('farmhouse-rear-wing', 'LAST HOLDOUT', 96, 79));
   town.batchOverview = true;
   town.placeGround = ground;
   town.placeCover = topSurface(town, streets);
@@ -230,13 +211,6 @@ export function dressCampus(town: Town, streets: readonly CityPlanStreet[]) {
   for (const x of [71, 79]) {
     add('traffic-barrel', x, 104.3);
   }
-  board(town, 66, 101.5, 8.6, 'THE CLOUD', 0x006e7c);
-  board(town, 85, 101.5, 8.6, '12 JOBS', 0x9c382a);
-  board(town, 51.5, 84.5, 6, 'YOUR PARK', 0x477632);
-  board(town, 109, 44, 10, 'COMING SOON', 0x2a536c);
-  board(town, 15, 89, 7, 'SELL NOW', 0x983d2e);
-  add('picnic-table', 50.6, 81);
-  add('sapling', 53, 81);
   parkFleet(town);
   for (const x of [65, 69, 73, 77, 81, 85]) {
     for (const y of [54, 58]) add('switchyard-bay', x, y);
@@ -256,19 +230,21 @@ export function dressCampus(town: Town, streets: readonly CityPlanStreet[]) {
     p.d = 1.2;
     p.drawSiteProp = manifold;
   }
-  for (const x of [51, 54, 57, 60]) add('utility-cabinet', x, 12, 3, 1.2, manifold);
+  for (const x of [51, 54, 57, 60]) water.triggers.push(add('utility-cabinet', x, 12, 3, 1.2, manifold));
   for (const x of [34, 37, 40, 46, 49, 52]) add('utility-cabinet', x, 51.5, 3, 1.2, manifold);
   for (const x of [99, 102, 105, 108, 111, 114, 117]) add('utility-cabinet', x, 70.5, 3, 1.2, manifold);
-  dressSkyline(town);
+  const works = dressSkyline(town);
   fitLandscape(town);
   const community = dressClearwater(town);
-  shore(town, community.boat);
+  shore(town, community.boat, community.mooring);
   const yard = equip(town);
+
   townDetails(town);
   layStreets(town, streets);
+  const entrance = frontage(town);
   detailStreetObjects(town.props);
   town.wreckage = wreckageArt(town);
-  animate(new Campus(town, yard, community));
+  animate(new Campus(town, yard, community, works, entrance));
   town.overviewProps = town.props.filter(
     (p) =>
       p.drawSiteProp ||

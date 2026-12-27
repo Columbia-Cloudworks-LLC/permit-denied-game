@@ -1,3 +1,4 @@
+import { rod } from './metal';
 import type { Graphics } from 'pixi.js';
 import { box } from '../../render/uraniumSigns';
 import { drawWorldPoly } from '../../render/drawIso';
@@ -7,7 +8,7 @@ import { createVehicle } from '../../vehicle/runtime';
 import { allotments, bleachers } from './park';
 import type { Town } from '../town';
 import { depthKey } from '../iso';
-import { board, sign as signArt, stand, fence, slab, stripe, piece, label, pavement, cream, type Painter } from './art';
+import { stand, fence, slab, stripe, piece, label, pavement, cream, type Painter } from './art';
 
 const indigo = 0x254666,
   rust = 0x983d2e,
@@ -43,6 +44,15 @@ export function clearwaterGround(g: Graphics) {
       stripe(g, x + 0.6, y - 0.29, x + 1.28, y + 0.05, 0.034, 0x906449);
       if (i % 3) stripe(g, x + 0.6, y - 0.29, x + 0.72, y + 0.6, 0.04, 0x926b4d);
     }
+  for (let j = 0; j < 95; j++) {
+    const u = 44.9 + (j % 12) * 1.22,
+      v = 4.99 + Math.floor(j / 12) * 0.99;
+    const k = Math.sin(j * 5.04) * 0.31;
+    stripe(g, u, v + k, u + 0.61, v + 0.44, 0.072, 0x604735);
+    stripe(g, u + 0.61, v + 0.44, u + 1.22, v + Math.sin((j + 1) * 5.04) * 0.31, 0.059, 0x654333);
+    if (j % 4 !== 0)
+      stripe(g, u + 0.61, v + 0.44, u + 1.22, v + 0.99 + Math.sin((j + 13) * 5.04) * 0.31, 0.047, 0x614530);
+  }
   // Old channel at the end of the wharf.
   for (const [i, col] of [0x718870, 0x41867e, 0x27676d].entries()) {
     pavement(
@@ -204,7 +214,7 @@ export function dressClearwater(t: Town) {
     }
   }
   const add = stand.bind(null, t);
-  const sign = board.bind(null, t);
+
   const storefronts: { host: Town['buildings'][number]; canopy: ReturnType<typeof stand> }[] = [];
   const canopy = (id: string, x: number, y: number, w: number, title: string, c: number, closed = false) => {
     const host = t.buildings.find((b) => b.archetypeId === id)!;
@@ -221,19 +231,9 @@ export function dressClearwater(t: Town) {
   canopy('brick-brewpub', 44.6, 149.79, 8.95, 'LOCAL 208', 0x794833);
   canopy('hardware-store', 31.9, 150.98, 5.6, 'HARDWARE', 0x336e58);
   canopy('roadside-diner', 66.6, 147.41, 10.8, 'BLUE HERON DINER', indigo);
-  sign(40.9, 129.4, 10.9, 'CLEARWATER', indigo);
-  sign(93.83, 130.76, 8.36, 'TOOL AND DIE', 0x874131);
-  sign(121.5, 128, 6, 'FOR SALE', rust);
-  const lab = sign(4.46, 105.37, 6.55, 'LAB CLOSED', rust);
-  sign(90.96, 16.38, 6.8, 'BAIT SHOP', 0x526844);
-  const bait = sign(14.7, 15.1, 6.5, 'NO WATER', rust);
-  const lake = sign(52, 17.5, 8, 'LAKE CLOSED', rust);
-  sign(164, 129, 11, 'LAST HARVEST', 0x986139);
-  sign(139.5, 128, 9, 'WATER LIMIT', 0x596c42);
-  sign(33, 17.5, 7, 'NO DIVING', indigo);
   add('crate-stack', 40.6, 15.3);
   // The tackle box and rod ride the outer section and disappear with it.
-  for (let j = 0; j < 4; j++)
+  const pierDecks = Array.from({ length: 4 }, (_, j) =>
     add('fence', 43, 15.56 - j * 2.2, 2.8, 2.2, (g, deck) => {
       pier(g, deck);
       if (j !== 3) return;
@@ -254,7 +254,8 @@ export function dressClearwater(t: Town) {
       );
       box(g, a - 0.55, b - 2.4, 0.08, 0.017, 0.023, 2.33, cream);
       box(g, a - 0.59, b - 2.46, 0.095, 0.14, 0.14, 0.16, rust);
-    });
+    }),
+  );
   for (const [x, y] of [
     [26, 5],
     [30, 2.7],
@@ -280,6 +281,7 @@ export function dressClearwater(t: Town) {
       }
     });
   }
+  const mooring = pierDecks[1];
   const boat = add('fence', 38.4, 12.2, 4.3, 1.8, () => {});
   // Bent depth markers on the silt line and long-abandoned bus stops.
   for (const x of [29, 47, 58])
@@ -306,7 +308,7 @@ export function dressClearwater(t: Town) {
   ])
     add('clothesline', x, y);
   for (const [x, y] of [
-    [10, 49],
+    [3.77, 50.42],
     [17.2, 78],
     [3.43, 92.51],
     [25.47, 128.2],
@@ -373,13 +375,14 @@ export function dressClearwater(t: Town) {
   for (const x of [159, 161.8, 164.5, 169, 171.8, 174.6])
     for (const y of [98.6, 102.7]) add('sandbag-wall', x, y, 0.75, 0.46, memorial);
   for (const x of [156, 177.5])
-    for (let j = 0; j < 4; j++) add('chain-link-gate', x, 97.25 + j * 2.5, 0.17, 2.5, fence);
+    for (let j = 0; j < 4; j++)
+      add('chain-link-gate', x === 177.5 && j > 0 ? 178.72 : x, 97.25 + j * 2.5, 0.17, 2.5, fence);
   for (const y of [96, 106])
     for (let i = 0; i < 8; i++) {
       const width = (177.5 - 156 - 0.17) / 8;
       if (y === 96 || i !== 4) add('chain-link-gate', 156.085 + (i + 0.5) * width, y, width, 0.17, fence);
     }
-  sign(161, 105, 7, 'PIONEERS', indigo);
+
   for (const tree of t.props)
     if ((tree.assetId === 'oak' || tree.assetId === 'mature-tree') && !tree.crown) {
       dressCanopy(
@@ -421,7 +424,7 @@ export function dressClearwater(t: Town) {
     add('fence', x, y, 1.33, 0.78, (g, p) => {
       box(g, p.x, p.y, 0, 1.33, 0.78, 0.46, 0xa76c4a);
       box(g, p.x - 0.07, p.y - 0.05, 0.46, 1.47, 0.88, 0.12, 0xdf9660);
-      box(g, p.x + 0.08, p.y + 0.05, 0.58, 1.17, 0.68, 0.2, 0x53702d);
+      box(g, p.x + 0.08, p.y + 0.05, 0.58, 1.17, 0.68, 0.2, 0x725933);
       for (let k = 0; k < 7; k++)
         box(
           g,
@@ -431,23 +434,21 @@ export function dressClearwater(t: Town) {
           0.15,
           0.15,
           0.08 + (k % 3) * 0.06,
-          [cream, rust, 0xffb53f][k % 3],
+          [0x927039, 0x704532, 0xa48242][k % 3],
         );
     });
   }
   const waterGardens = allotments(t);
   return {
     boat,
+    mooring,
     storefronts,
     reopenBeach() {
       waterGardens();
-      if (!lake.broken) lake.drawSiteProp = signArt('LAKE OPEN', 0x19634f, lake.w);
-      if (!bait.broken) bait.drawSiteProp = signArt('LIVE BAIT', indigo, bait.w);
     },
     reopenTown() {
       playBall();
       if (!ruth.broken) ruth.drawSiteProp = awning(rust, 'RUTHS', false, true);
-      if (!lab.broken) lab.drawSiteProp = signArt('LAB OPEN', 0x19634f, lab.w);
       stalls.forEach((s, i) => {
         if (!s.broken) s.drawSiteProp = kiosk(i, true);
       });
@@ -536,7 +537,7 @@ function reeds(g: Graphics, x: number, y: number, time: number) {
 }
 
 /** The town bird, outlined against the setting sun, follows the tank's curved plating. */
-function heron(g: Graphics, tank: ReturnType<typeof tankPose>) {
+function heron(g: Graphics, tank: ReturnType<typeof tankPose>, level: number) {
   const paint = (points: number[][], color: number) =>
     drawWorldPoly(
       g,
@@ -546,6 +547,34 @@ function heron(g: Graphics, tank: ReturnType<typeof tankPose>) {
         return { x: tank.x + Math.cos(a) * r, y: tank.y + Math.sin(a) * r, z: tank.z + v * tank.height };
       }),
       color,
+    );
+  paint(
+    [
+      [0.76, 0.09],
+      [0.86, 0.09],
+      [0.86, 0.94],
+      [0.76, 0.94],
+    ],
+    0x30404a,
+  );
+  paint(
+    [
+      [0.77, 0.1],
+      [0.85, 0.1],
+      [0.85, 0.19 + level * 0.73],
+      [0.77, 0.19 + level * 0.73],
+    ],
+    0x52deff,
+  );
+  for (let i = 0; i < 6; i++)
+    paint(
+      [
+        [0.74, 0.16 + i * 0.14],
+        [0.8, 0.16 + i * 0.14],
+        [0.8, 0.18 + i * 0.14],
+        [0.74, 0.18 + i * 0.14],
+      ],
+      cream,
     );
   paint(
     Array.from({ length: 20 }, (_, i) => [
@@ -591,7 +620,7 @@ function heron(g: Graphics, tank: ReturnType<typeof tankPose>) {
   );
 }
 
-export function shore(t: Town, boat: ReturnType<typeof stand>) {
+export function shore(t: Town, boat: ReturnType<typeof stand>, mooring: ReturnType<typeof stand>) {
   const tank = t.buildings.find((b) => b.archetypeId === 'elevated-water-tower')!;
   const water = t.planGimmicks![0];
   const before = t.placeDecor!;
@@ -600,7 +629,7 @@ export function shore(t: Town, boat: ReturnType<typeof stand>) {
     const phase = tank.elevatedTank?.phase;
     if (phase === 'standing' || phase === 'warning') {
       const p = tankPose(tank);
-      pieces.push(piece(tank.x, tank.y, 6, 6, p.z + p.height, (g) => heron(g, p)));
+      pieces.push(piece(tank.x, tank.y, 6, 6, p.z + p.height, (g) => heron(g, p, water.level)));
     }
     const l = water.level,
       time = t.weatherDetail === 'on' ? clock : 0;
@@ -659,6 +688,10 @@ export function shore(t: Town, boat: ReturnType<typeof stand>) {
           const x = boat.x,
             y = boat.y,
             z = 0.05 + l * (0.32 + 0.085 * Math.sin(time * 2.1));
+          if (!mooring.broken) {
+            rod(g, [x + 4.05, y + 0.88, z + 0.52], [41, y + 0.93, 0.16 + l * 0.24], 0.058, 0x60432b);
+            rod(g, [41, y + 0.93, 0.16 + l * 0.24], [41.81, 13.04, 0.9], 0.058, 0x60432b);
+          }
           if (l > 0)
             pavement(
               g,

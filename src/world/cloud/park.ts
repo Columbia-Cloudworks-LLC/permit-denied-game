@@ -9,12 +9,12 @@ const pine = 0x265548,
 
 // Home plate faces up the diamond toward the water tower. The local team is
 // the same one that painted its name on the tower.
-export function heronPark(g: Graphics) {
+export function heronPark(g: Graphics, watered = false) {
   const x = 37.9,
     y = 173.4;
   slab(g, 24.32, 161.14, 24.7, 14.41, 0x92804e);
-  slab(g, 24.55, 161.29, 24.24, 14.08, 0x72813f);
-  for (let i = 0; i < 6; i++) slab(g, 24.74 + 4 * i, 161.5, 2.03, 13.68, 0x7f9146);
+  slab(g, 24.55, 161.29, 24.24, 14.08, watered ? 0x72813f : 0xaa924e);
+  for (let i = 0; i < 6; i++) slab(g, 24.74 + 4 * i, 161.5, 2.03, 13.68, watered ? 0x7f9146 : 0xbca15c);
   const arc = (r: number, c: number) =>
     pavement(
       g,
@@ -35,9 +35,9 @@ export function heronPark(g: Graphics) {
       c,
     );
   arc(11.6, 0xc19660);
-  arc(11, 0x62853d);
+  arc(11, watered ? 0x62853d : 0xa88a4b);
   arc(6.08, dirt);
-  slab(g, x - 3.82, y - 3.82, 3.32, 3.32, 0x668841);
+  slab(g, x - 3.82, y - 3.82, 3.32, 3.32, watered ? 0x668841 : 0xab9850);
   circle(x - 2.16, y - 2.16, 0.69, dirt);
   circle(x, y, 0.87, dirt);
   for (const [u, v] of [

@@ -96,6 +96,9 @@ export interface Town {
   victoryFocus?: { x: number; y: number; z: number };
   /** Local depth-sorted scenery. The fitted surface and structural cells own all collisions. */
   stepSite?: (dozer: import('../vehicle/dozer').Dozer, dt: number, particles: import('../fx/particles').ParticlePool, events: import('../structure/types').WorldEvent[]) => number;
+  /** A tall foreground structure can mask the machine. Use the driver locator in play. */
+  siteOccludes?: (x:number,y:number)=>boolean;
+  placeShade?: (layer: import('../render/shadowLayer').ShadowLayer) => void;
   placeDecor?: (town: Town, dozer: { x: number; y: number }, clock: number) => import('../render/cityDecor').DecorPiece[];
   /** The surface of an authored slab or apron over the underlying terrain. */
   placeCover?: (x: number, y: number) => import('../structure/types').CoverKind | undefined;

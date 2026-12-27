@@ -1,41 +1,92 @@
 import { FLOOR_Z } from '../../game/constants';
 import { drawFaceWindow, drawTopCap } from '../../render/drawIso';
-import { LETTERS } from '../../render/facadeDetails';
-import { box, lettering } from '../../render/uraniumSigns';
+import { box } from '../../render/uraniumSigns';
 import { salvageCash } from '../../structure/cellCash';
 import { ROOFTOP_KINDS } from '../../structure/rooftop';
 import type { Building } from '../../structure/types';
 
-const steel = 0x324858,
-  supply = 0x0985c3,
-  drain = 0xe55c3a;
-const stripe = (b: Building) => (b.campaignLandmark ? 0x007c89 : 0x64539b);
+import type { RooftopKind } from '../../structure/types';
+import { enamel as supply, oxide as drain } from './metal';
+const steel = 0x36464c;
+function vintage(b: Building) {
+  return b.campaignLandmark ? 'mill' : b.archetypeId === 'cloud-factory' ? 'glass' : b.x < 60 ? 'retrofit' : 'bunker';
+}
 
-/** The letters and coolant lines are painted only on surviving deck rectangles. */
-function roofMark(b: Building): Building['placeRoof'] {
-  const plant = b.archetypeId === 'cloud-factory';
-  const text = plant ? (b.campaignLandmark ? 'THE CLOUD' : 'REPLY ALL') : b.x < 60 ? 'SCROLL' : 'COMPLETE';
-  const left = (24 - (text.length * 4 - 1) * 0.6) / 2;
-  return (g, deck, alpha) => {
+// Clipped to real deck fragments so neither the penthouse nor the catwalk
+// survives the supporting roof. The individual machines use rooftop physics.
+function plantRoof(b: Building): Building['placeRoof'] {
+  const type = vintage(b),
+    mill = type === 'mill',
+    glass = type === 'glass',
+    bunker = type === 'bunker';
+  const skin = mill ? 0x81776c : glass ? 0xdce2de : bunker ? 0x8e938f : 0xadaba1;
+  const service = mill ? 9 : glass ? 5 : bunker ? 7 : 11;
+  return (g, deck, a) => {
     const { x0, x1, y0, y1, z } = deck;
-    const paint = (x: number, y: number, w: number, d: number, color: number) => {
-      const u = Math.max(x, x0),
-        v = Math.max(y, y0);
-      const right = Math.min(x + w, x1),
-        end = Math.min(y + d, y1);
-      if (u < right && v < end) drawTopCap(g, u, v, right - u, end - v, z + 0.06, color, alpha);
+    const part = (u: number, v: number, base: number, w: number, d: number, h: number, c: number) => {
+      const x = Math.max(b.x + u, x0),
+        y = Math.max(b.y + v, y0);
+      w = Math.min(b.x + u + w, x1) - x;
+      d = Math.min(b.y + v + d, y1) - y;
+      if (w > 0.001 && d > 0.001) {
+        if (h) box(g, x, y, z + base, w, d, h, c, a);
+        else drawTopCap(g, x, y, w, d, z + base, c, a);
+      }
     };
-    for (const offset of [4.16, 11.32]) {
-      paint(b.x + 0.25, b.y + offset, 23.5, 0.17, supply);
-      paint(b.x + 0.25, b.y + offset + 0.28, 23.5, 0.17, drain);
+    part(0, 0, 0.045, 24, 16, 0, skin);
+    for (let i = 1; i < 12; i++) part(2 * i, 0, 0.05, 0.044, 16, 0, glass ? 0xbecbc9 : 0x686c69);
+    for (let i = 0; i < (glass ? 3 : 14); i++) {
+      part(
+        (i * 7.33) % 21,
+        (i * 4.85) % 14,
+        0.052,
+        1 + (i % 3) * 0.5,
+        0.65 + (i % 2),
+        0,
+        glass ? 0xe9efeb : i % 2 ? 0x77776e : 0x959285,
+      );
     }
-    if (y1 <= b.y + 6 || y0 >= b.y + 10) return;
-    paint(b.x, b.y + 6, 24, 4, b.powerOut ? 0x435258 : plant ? stripe(b) : b.x < 60 ? 0x33678a : 0x9e5237);
-    for (let i = 0; i < text.length; i++) {
-      const glyph = LETTERS[text[i]];
-      for (let k = 0; k < 15; k++)
-        if (glyph[k] === '1') {
-          paint(b.x + left + (i * 4 + (k % 3)) * 0.6, b.y + 6.44 + Math.floor(k / 3) * 0.62, 0.61, 0.63, 0xf5fff9);
+    for (const y of [0, 15.85]) part(0, y, 0.05, 24, 0.15, 0.27, steel);
+    for (const x of [0, 23.85]) part(x, 0, 0.05, 0.15, 16, 0.27, steel);
+    // Roof walk, handrail and a lagged return alongside the grating.
+    part(0.4, service - 0.8, 0.06, 23.2, 1.35, 0.17, steel);
+    part(0.4, service - 0.7, 0.23, 23.2, 0.8, 0.09, 0x95a09b);
+    const rail = glass ? 0x92b8c0 : 0xdba040;
+    for (let i = 0; i < 16; i++) {
+      const x = 0.58 + i * 1.51;
+      part(x, service - 0.82, 0.19, 0.064, 0.074, 0.87, rail);
+      part(x, service + 0.22, 0.29, 0.13, 0.36, 0.33, 0xccccbe);
+    }
+    part(0.5, service - 0.82, 1.02, 23, 0.072, 0.079, rail);
+    part(0.4, service + 0.2, 0.22, 23.2, 0.38, 0.32, supply);
+    // Equipment rooms break the parapet line, each with a different section.
+    const rooms = mill
+      ? [
+          [1, 2, 6, 4, 3],
+          [7, 2, 3, 4, 1.8],
+        ]
+      : glass
+        ? [[15, 7, 8, 4, 2.35]]
+        : bunker
+          ? [
+              [2, 0.4, 7, 3.5, 4],
+              [12, 0.4, 9, 3.5, 3.25],
+            ]
+          : [[9, 3, 6, 7, 2.6]];
+    for (const [x, y, w, d, h] of rooms) {
+      part(x, y, 0.06, w, d, h, glass ? 0xddebe6 : mill ? 0xa56649 : bunker ? 0x838989 : 0x768281);
+      part(x + 0.2, y + d, 0.55, w - 0.4, 0.05, h - 0.78, glass ? 0x366879 : steel);
+      for (let i = 0; i < 7; i++)
+        part(x + 0.25, y + d + 0.06, 0.67 + (i * (h - 0.92)) / 7, w - 0.5, 0.04, 0.055, 0x859497);
+      for (let i = 0; i < d; i++) part(x + w, y + i + 0.2, 0.13, 0.1, 0.12, h - 0.12, 0x525e60);
+      part(x - 0.12, y - 0.12, h, w + 0.24, d + 0.24, 0.18, 0xcbd1c9);
+      part(x + 0.12, y + 0.12, h + 0.18, w - 0.24, d - 0.24, 0.04, glass ? 0xe9efeb : steel);
+      if (mill || bunker)
+        for (let i = 0; i < 2; i++) {
+          const u = x + 0.55 + i * 1.36;
+          part(u, y + 0.45, h + 0.2, 0.82, 0.84, mill ? 2.5 : 1, 0x697571);
+          part(u - 0.1, y + 0.36, h + (mill ? 2.68 : 1.18), 1, 1, 0.15, 0x9bada9);
+          part(u + 0.06, y + 0.52, h + (mill ? 2.83 : 1.33), 0.7, 0.67, 0.04, 0x283134);
         }
     }
   };
@@ -65,28 +116,82 @@ const factoryWall: NonNullable<Building['placeWall']> = (g, b, s, alpha, detail)
       c,
       alpha,
     );
-  panel(0, 0, n, 1, south ? 0xdde2df : 0xb4c3c6);
-  panel(0, 0, n, 0.1, steel);
-  panel(0, 0.86, n, 0.14, stripe(b));
+  const type = vintage(b),
+    mill = type === 'mill',
+    glass = type === 'glass',
+    bunker = type === 'bunker';
+  panel(
+    0,
+    0,
+    n,
+    1,
+    mill
+      ? south
+        ? 0xa05b40
+        : 0x794432
+      : glass
+        ? south
+          ? 0xf2f2e6
+          : 0xbdcbcd
+        : bunker
+          ? south
+            ? 0x949890
+            : 0x696e6b
+          : 0xaaa99e,
+  );
+  panel(0, 0, n, 0.095, steel);
+  panel(0, 0.92, n, 0.08, glass ? 0x509994 : 0x495453);
   for (let i = 0; i < n; i++) {
     const bay = first + i;
-    panel(i, 0.1, 0.033, 0.76, 0x899a9d);
-    if (south && !s.floor && bay === 5) {
-      panel(i, 0, 1, 0.89, steel);
-      panel(i + 0.09, 0, 0.82, 0.78, 0x839fa8);
-      for (let r = 1; r < 6; r++) panel(i + 0.09, r * 0.12, 0.82, 0.025, 0x485967);
-      panel(i + 0.28, 0.78, 0.44, 0.05, b.powerOut ? drain : 0x67ffd6);
-    } else if (!south || bay < 3 || bay > 8) {
-      panel(i + 0.1, 0.22, 0.83, 0.52, steel);
-      if (detail) for (let r = 0; r < 5; r++) panel(i + 0.13, 0.25 + r * 0.1, 0.77, 0.04, 0x799098);
-    } else if (s.floor) {
-      panel(i, 0.14, 1, 0.61, stripe(b));
-      const name = b.campaignLandmark ? 'SLOP01' : 'SPAM02';
-      lettering(g, x + (i + 0.21) * cs, y + 0.02, z + 0.54, name[bay - 3], 0.145, 0xf5f4e2, alpha);
+    const dock = south && !s.floor && (bay === 5 || (!glass && bay === 6));
+    if (mill && detail) for (let j = 1; j < 7; j++) panel(i, j * 0.13, 1, 0.014, 0x804735);
+    if (dock) {
+      panel(i + 0.02, 0, 0.96, 0.91, steel);
+      panel(i + 0.09, 0, 0.82, 0.77, 0x899693);
+      for (let j = 1; j < 7; j++) panel(i + 0.09, j * 0.11, 0.82, 0.03, 0x44535a);
+      for (const dx of [0.03, 0.9]) for (let j = 0; j < 3; j++) panel(i + dx, j * 0.2, 0.065, 0.1, 0xf7b239);
+      panel(i + 0.27, 0.8, 0.46, 0.045, b.powerOut ? 0x502f26 : 0xffdfa0);
+    } else if (glass) {
+      if (south || bay % 3 === 1) {
+        panel(i + 0.018, 0.12, 0.964, 0.65, b.powerOut ? 0x263641 : 0x255063);
+        panel(i + 0.05, 0.56, 0.89, 0.19, b.powerOut ? 0x394748 : 0x5a899c);
+        panel(i + 0.48, 0.12, 0.024, 0.65, steel);
+      }
+    } else if (mill && south) {
+      panel(i + 0.08, 0.2, 0.84, 0.58, 0xd1986b);
+      panel(i + 0.12, 0.21, 0.76, 0.52, 0x283c43);
+      if (detail)
+        for (let j = 0; j < 3; j++)
+          for (let k = 0; k < 2; k++) {
+            if ((bay * 7 + j + 3 * k) % 11)
+              panel(
+                i + 0.14 + j * 0.25,
+                0.25 + k * 0.23,
+                0.21,
+                0.2,
+                b.powerOut ? 0x364041 : (bay + j) % 3 ? 0x58767b : 0x82959a,
+              );
+          }
+    } else if (!bunker || bay % 5 === 1) {
+      panel(i + 0.1, 0.19, 0.81, 0.63, steel);
+      for (let r = 0; r < 6; r++) panel(i + 0.13, 0.24 + r * 0.093, 0.75, 0.03, 0x809292);
     } else {
-      panel(i + 0.2, 0.21, 0.1, 0.47, 0xadbec0);
-      panel(i + 0.2, 0.56, 0.1, 0.12, 0xffb646);
+      panel(i + 0.17, 0.28, 0.04, 0.51, 0x777e7a);
+      panel(i + 0.54, 0.65, 0.21, 0.03, 0x575d5c);
     }
+    const thick = bunker ? 0.21 : 0.115;
+    if (!glass)
+      box(
+        g,
+        x + (south ? i * cs : 0),
+        y + (south ? 0 : i * cs),
+        z,
+        south ? thick : 0.18,
+        south ? 0.18 : thick,
+        FLOOR_Z,
+        mill ? 0x995135 : 0x8b928a,
+        alpha,
+      );
   }
   // Paired insulated returns and service collars are attached to each surviving east bay.
   if (!south)
@@ -137,37 +242,74 @@ const hardware: NonNullable<Building['placeFixture']> = (g, b, f, z, alpha) => {
 };
 
 export function dressPlant(b: Building) {
-  if (b.archetypeId === 'cloud-factory') {
-    b.placeWall = factoryWall;
-    b.placeFixture = hardware;
-    b.trimStoreys = true;
-  } else if (b.archetypeId !== 'data-hall') return;
-  b.placeRoof = roofMark(b);
-  // Real two-cell dead loads. Each machine sags, falls and pays salvage separately.
+  if (b.archetypeId !== 'data-hall' && b.archetypeId !== 'cloud-factory') return;
+  b.placeWall = factoryWall;
+  if (b.archetypeId === 'cloud-factory') b.placeFixture = hardware;
+  b.trimStoreys = true;
+  b.placeRoof = plantRoof(b);
+  b.placeRoofHeight = 6.5;
   b.rooftop = [];
-  const kind = b.archetypeId === 'cloud-factory' ? 'chiller' : 'condenser-bank';
-  const def = ROOFTOP_KINDS[kind];
-  for (const gy of [0, 1, 5, 6])
-    for (let gx = 0; gx < b.w; gx += 2) {
-      const id = b.rooftop.length + 1,
-        floor = b.floors - 1;
-      b.rooftop.push({
-        id,
-        kind,
-        floor,
-        gx,
-        gy,
-        axis: 'x',
-        span: def.span,
-        mass: def.mass,
-        heavy: def.heavy,
-        salvage: def.salvage,
-        value: def.salvage ? salvageCash(def.salvage, def.scrap ?? def.mass) : 0,
-        state: 'mounted',
-        fallFloor: floor,
-        fallT: 0,
-        fallen: 0,
-        seed: b.id * 100 + id,
-      });
-    }
+  const mount = (gx: number, gy: number, kind: RooftopKind, axis: 'x' | 'y' = 'x') => {
+    const def = ROOFTOP_KINDS[kind];
+    const id = b.rooftop.length + 1,
+      floor = b.floors - 1;
+    b.rooftop.push({
+      id,
+      kind,
+      floor,
+      gx,
+      gy,
+      axis,
+      span: def.span,
+      mass: def.mass,
+      heavy: def.heavy,
+      salvage: def.salvage,
+      value: def.salvage ? salvageCash(def.salvage, def.scrap ?? def.mass) : 0,
+      state: 'mounted',
+      fallFloor: floor,
+      fallT: 0,
+      fallen: 0,
+      seed: b.id * 100 + id,
+    });
+  };
+  const line = (y: number, start: number, end: number, kind: RooftopKind) => {
+    for (let x = start; x < end; x += 2) mount(x, y, kind);
+  };
+  // Each drawing leaves a full row open for the service walk.
+  switch (vintage(b)) {
+    case 'mill':
+      line(0, 0, 12, 'rtu-large');
+      line(1, 6, 12, 'duct-run');
+      line(2, 6, 12, 'cooling-tower');
+      line(5, 0, 6, 'chiller');
+      line(6, 2, 8, 'chiller');
+      line(6, 8, 12, 'rtu-large');
+      line(7, 6, 12, 'exhaust-hood');
+      mount(0, 6, 'comms-mast');
+      break;
+    case 'glass':
+      line(0, 0, 12, 'chiller');
+      line(1, 0, 8, 'chiller');
+      line(3, 0, 6, 'rtu-large');
+      mount(9, 1, 'comms-mast');
+      mount(10, 1, 'roof-hatch');
+      line(6, 2, 12, 'duct-run');
+      line(7, 4, 12, 'condenser-bank');
+      break;
+    case 'bunker':
+      line(2, 0, 12, 'duct-run');
+      line(4, 0, 12, 'cooling-tower');
+      line(5, 0, 12, 'cooling-tower');
+      line(7, 0, 4, 'bulkhead');
+      line(7, 4, 10, 'rtu-large');
+      mount(11, 7, 'comms-mast');
+      break;
+    case 'retrofit':
+      for (const x of [0, 1, 2, 9, 10, 11])
+        for (const y of [0, 2]) mount(x, y, x % 2 ? 'chiller' : 'condenser-bank', 'y');
+      line(0, 4, 8, 'rtu-large');
+      line(6, 0, 12, 'duct-run');
+      line(7, 0, 8, 'rtu-large');
+      break;
+  }
 }

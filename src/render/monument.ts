@@ -24,7 +24,7 @@ const FACE = ISO_Z / (ISO_W * Math.SQRT2);
  */
 export function monumentCommands(b: Building, view: DebugView, time = 0): Cmd[] {
   const s = b.monument!;
-  if (s.phase === 'gone' || !view.walls || view.maxFloor < b.floors - 1) return [];
+  if (s.shell || s.phase === 'gone' || !view.walls || view.maxFloor < b.floors - 1) return [];
   const seat = monumentSeat(b);
   const pose = monumentPose(b), cos = Math.cos(pose.theta), sin = Math.sin(pose.theta);
   // A crumbling figure sags and spreads; a rolling one turns about its own centre in the plane of travel.
@@ -781,7 +781,9 @@ const FIGURES: Readonly<Record<MonumentFigure, (add: Add, height: number, color:
   smokestack: smokestackFigure,
   'cooling-tower'(add, height, concrete) {
     // The open throat, shell and diagonal supports all follow the same rigid fall.
-    const ring = (z: number, r: number): Ring => ({ up: z * height, r: r * height });
+    // Keep the feet on the original foundation as the shell grows taller.
+    const radius = Math.min(height, 25);
+    const ring = (z: number, r: number): Ring => ({ up: z * height, r: r * radius });
     const rim = ring(1, .139), skirt = ring(.09, .21);
     tube(add, ring(0, .18), ring(.09, .16), 0x354750, 20);
     for (let i = 0; i < 20; i++) {
@@ -791,11 +793,54 @@ const FIGURES: Readonly<Record<MonumentFigure, (add: Add, height: number, color:
         add([foot, { ...foot, side: foot.side + .22 }, { ...head, side: head.side + .22 }, head], 0xb1b3a7, 1);
       }
     }
+    const nearArc = (a: Ring, b: Ring, color: number, order: number) => {
+      for (let k = 0; k < 12; k++)
+        add([ringPoint(a, k, 24), ringPoint(a, k + 1, 24), ringPoint(b, k + 1, 24), ringPoint(b, k, 24)], color, order);
+    };
     let last = skirt;
     for (let i = 1; i <= 15; i++) {
-      const z = .09 + i * .06;
-      const next = ring(z, Math.hypot(.117, .25 * (z - .79)));
-      tube(layer(add, 2), last, next, i === 13 || i === 15 ? 0xc24b30 : concrete, 24);
+      const z = 0.09 + i * 0.06;
+      const next = ring(z, Math.hypot(0.117, 0.25 * (z - 0.79)));
+      const color = i === 14 ? 0xb45538 : i < 4 ? 0x9da396 : i % 3 ? concrete : 0xbdbfb3;
+      for (let k = 0; k < 24; k++) {
+        const stain = (k * 7 + 2) % 11;
+        const toned = shade(color, (stain === 0 || stain === 4 ? 0.91 : 0.98) + 0.025 * Math.sin(i * k));
+        const point = (r: Ring, n: number) => ringPoint(r, n, 24);
+        add([point(last, k), point(last, k + 1), point(next, k + 1), point(next, k)], lit(toned, k, 24), 2);
+        if (k < 12 && (i + k) % 3 === 1) {
+          const toe = { r: last.r * 0.54 + next.r * 0.46, up: last.up * 0.54 + next.up * 0.46 };
+          add([point(next, k + 0.35), point(next, k + 0.51), point(toe, k + 0.39)], lit(shade(toned, 0.84), k, 24), 3);
+        }
+      }
+      if (i % 3 === 0) nearArc(next, { r: next.r, up: next.up + 0.07 }, 0x838b82, 3);
+      // A caged service ladder climbs the curved shell. All rungs topple with it.
+      for (const k of [8.5, 9.1]) {
+        const a = { r: last.r + 0.08, up: last.up },
+          b = { r: next.r + 0.08, up: next.up };
+        add(
+          [ringPoint(a, k, 24), ringPoint(a, k + 0.09, 24), ringPoint(b, k + 0.09, 24), ringPoint(b, k, 24)],
+          0x494e44,
+          4,
+        );
+      }
+      for (let j = 0; j < 3; j++) {
+        const a = { r: last.r + ((next.r - last.r) * j) / 3 + 0.11, up: last.up + ((next.up - last.up) * j) / 3 },
+          b = { ...a, up: a.up + 0.07 };
+        add([ringPoint(a, 8.5, 24), ringPoint(a, 9.2, 24), ringPoint(b, 9.2, 24), ringPoint(b, 8.5, 24)], 0x896538, 4);
+      }
+      if (i === 6 || i === 13) {
+        nearArc(next, { r: next.r + 0.3, up: next.up + 0.12 }, 0x414b49, 4);
+        nearArc({ r: next.r + 0.3, up: next.up + 0.54 }, { r: next.r + 0.3, up: next.up + 0.61 }, 0xc18d3f, 4);
+        for (let j = 0; j < 12; j++) {
+          const a = { r: next.r + 0.3, up: next.up + 0.11 },
+            b = { ...a, up: next.up + 0.54 };
+          add(
+            [ringPoint(a, j, 24), ringPoint(a, j + 0.07, 24), ringPoint(b, j + 0.07, 24), ringPoint(b, j, 24)],
+            0x554e3c,
+            4,
+          );
+        }
+      }
       last = next;
     }
     tube(layer(add, 3), last, rim, 0x838d89, 24);
