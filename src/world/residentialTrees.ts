@@ -15,6 +15,7 @@ export interface ResidentialCrown {
   girth: number;
   bark: number;
   sparse: boolean;
+  drought?: 'dry' | 'bare';
 }
 
 const forms: Record<string, ResidentialCrown["form"]> = {
@@ -66,6 +67,8 @@ export function stemLength({ form, height }: ResidentialCrown): number {
 /** Absent colour means bare wood. The same tint reaches the leaf fragments. */
 export function leafTone(c: ResidentialCrown, look: SeasonId): number | undefined {
   const { form, seed } = c;
+  if (c.drought === "bare") return;
+  if (c.drought === "dry") return seed & 16 ? 0x9e8543 : 0x89813b;
   if (form === "pine" || form === "fir") return seed & 16 ? 0x458460 : 0x397769;
   if (form === "palm" || form === "banyan" || form === "fruit") return 0x51934a;
   if (form === "mesquite") return 0x909b56;

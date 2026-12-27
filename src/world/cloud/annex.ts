@@ -4,7 +4,7 @@ import { drawFaceWindow, drawWorldPoly } from '../../render/drawIso';
 import { box } from '../../render/uraniumSigns';
 import type { Building, Prop } from '../../structure/types';
 import type { Town } from '../town';
-import { stand, board, label, slab, steel, silver, paint, cream, type Painter } from './art';
+import { stand, label, slab, steel, silver, paint, cream, type Painter } from './art';
 
 const timber = 0x735035,
   rust = 0x98432c,
@@ -13,13 +13,13 @@ const timber = 0x735035,
   ink = 0x203242,
   gold = 0xe6a233;
 const service = {
-  print: ['printing-works', 'CONTENT FARM', 0x8e4274, 140, 40.8],
-  art: ['branch-library', 'COMMONS EXTRACTION', 0x097c8b, 165, 41.4],
-  jobs: ['public-works-office', 'HUMAN REPLACEMENT', 0x3e588e, 139, 67.3],
-  call: ['community-hall', 'CUSTOMER SERVICE', 0x376954, 165, 67.2],
-  data: ['telephone-exchange', 'PERSONALIZATION', 0x673c8e, 33, 90.5],
-  truth: ['warehouse', 'TRUTH REFINERY', 0x9b382d, 117.6, 13.3],
-  permit: ['permit-office', 'COUNTY PROCESSING', 0x9d3628, 102.5, 14],
+  print: ['printing-works', 0x8e4274, 140, 40.8],
+  art: ['branch-library', 0x097c8b, 165, 41.4],
+  jobs: ['public-works-office', 0x3e588e, 139, 67.3],
+  call: ['community-hall', 0x376954, 165, 67.2],
+  data: ['telephone-exchange', 0x673c8e, 33, 90.5],
+  truth: ['warehouse', 0x9b382d, 117.6, 13.3],
+  permit: ['permit-office', 0x9d3628, 102.5, 14],
 } as const;
 
 export type Department = keyof typeof service;
@@ -101,7 +101,7 @@ function facade(color: number, kind: Department): NonNullable<Building['placeWal
 /** The ground-floor work cells are physical fixtures. They come away with their floor. */
 const shop: (kind: Department) => NonNullable<Building['placeFixture']> = (kind) => (g, b, f, z, a) => {
   const { x, y, w, d, h } = f,
-    color = service[kind][2];
+    color = service[kind][1];
   const r = (u: number, v: number, k: number, l: number, m: number, n: number, c: number) =>
     box(g, x + u * w, y + v * d, z + h * k, w * l, d * m, h * n, c, a);
   if (kind === 'print' || kind === 'art') {
@@ -126,7 +126,7 @@ const shop: (kind: Department) => NonNullable<Building['placeFixture']> = (kind)
 function machine(kind: Department): Painter {
   return (g, p) => {
     const { x, y, w, d } = p,
-      color = service[kind][2];
+      color = service[kind][1];
     box(g, x, y, 0, w, d, 0.26, steel);
     if (kind === 'permit') {
       for (const u of [0, w - 0.36]) {
@@ -189,20 +189,10 @@ export function annexGround(g: Graphics) {
     }
   slab(g, 95.5, 2.6, 28, 14.1, 0x908e83);
   slab(g, 96, 3, 27, 13.3, 0xbdbeb6);
-  // Accept All has six lanes. The neighbouring opt-out turnstile is barely a metre wide.
-  slab(g, 95.5, 99.72, 24.2, 6.35, 0x505d5c);
-  for (let j = 0; j < 6; j++) {
-    const x = 97.5 + 4 * j;
-    slab(g, x + 1.85, 100, 0.1, 6, cream);
-    slab(g, x, 101.2, 0.16, 2.8, cream);
-    for (let i = 0; i < 5; i++) slab(g, x - i * 0.15, 101 + i * 0.14, i * 0.3 + 0.16, 0.15, cream);
-  }
   // Irrigated grounds below the glinting ESG office and a white reflecting pool.
   slab(g, 44, 86, 12, 14.6, 0x679743);
   for (let i = 0; i < 6; i++) slab(g, 44 + 2 * i, 86, 0.93, 14.6, 0x78a948);
-  slab(g, 45, 95.9, 9, 4.05, cream);
-  slab(g, 45.36, 96.27, 8.28, 3.3, 0x3389a3);
-  slab(g, 45.68, 96.55, 7.64, 2.76, 0x38b9c6);
+  slab(g, 45, 95.9, 8.4, 4.05, cream);
 }
 
 /** The scanner swallows originals from the Clearwater fair. Drive through
@@ -266,29 +256,15 @@ function originals(town: Town) {
 }
 
 export function equip(town: Town) {
-  const add = stand.bind(null, town),
-    post = board.bind(null, town);
+  const add = stand.bind(null, town);
   const stations = (Object.keys(service) as Department[]).map((kind) => {
-    const [id, title, color, x, y] = service[kind];
+    const [id, color, x, y] = service[kind];
     const host = town.buildings.find((b) => b.archetypeId === id)!;
     host.placeWall = facade(color, kind);
     host.placeFixture = shop(kind);
     host.trimStoreys = true;
     const unit = add('utility-cabinet', x, y, 4.8, 2.18, machine(kind));
     unit.hp = unit.maxHp = kind === 'permit' ? 32 : 21;
-    const w = kind === 'data' ? 10.4 : kind === 'truth' ? 10.8 : kind === 'permit' ? 11.5 : 15;
-    // Put the header above the conveyor. It can shear off without destroying the machinery.
-    const header = add('billboard', x, y - 1.55, w, 0.36, (g, p) => {
-      const z = kind === 'permit' ? 5.68 : 4.16;
-      for (const u of [0.3, w - 0.53]) {
-        box(g, p.x + u - 0.16, p.y - 0.14, 0, 0.58, 0.62, 0.47, steel);
-        box(g, p.x + u, p.y, 0, 0.23, 0.31, z, silver);
-      }
-      box(g, p.x, p.y, z, w, 0.4, 1.93, color);
-      box(g, p.x - 0.05, p.y - 0.04, z + 1.93, w + 0.1, 0.49, 0.1, cream);
-      label(g, p.x + 0.15, p.y + 0.43, z + 0.96, w - 0.3, title, cream, 0.193);
-    });
-    header.siteFront = x + y + 3.68;
     unit.siteFront = x + y + 3.72;
     return { kind, host, machine: unit, x, y, age: -1 };
   });
@@ -313,8 +289,6 @@ export function equip(town: Town) {
       box(g, p.x + 0.34, p.y + 0.42, 1.15, 0.37, 0.23, 0.06, j === 3 ? rust : gold);
     });
   }
-  post(166, 95.25, 12, 'EXECUTIVES ONLY', 0x574381);
-  post(148.5, 89, 4.3, 'STAFF', blue);
   add('fence', 148.9, 89.96, 3.1, 0.56, (g, p) => {
     for (let j = 0; j < 6; j++) {
       box(g, p.x + j * 0.56, p.y, 0, 0.07, 0.08, 1, steel);
@@ -330,19 +304,12 @@ export function equip(town: Town) {
     box(g, x - 0.1, y - 0.12, 2.61, 5.5, 2.64, 0.17, steel);
     box(g, x + 0.35, y + 2.4, 0.6, 1.1, 0.05, 1.92, 0x836643);
     box(g, x + 1.74, y + 2.4, 1.53, 3.22, 0.05, 0.79, blue);
-    label(g, x + 1.74, y + 2.47, 1.94, 3.22, 'ETHICS', cream, 0.1);
   });
   const office = town.buildings.find((b) => b.archetypeId === 'campus-office')!;
   office.trimStoreys = true;
-  office.placeWall = facade(blue, 'call');
-  post(49.6, 87.2, 11, 'SUSTAINABILITY', blue);
-  post(107.5, 99.26, 11, 'ACCEPT ALL', 0x377139);
-  post(120.43, 99.26, 5.4, 'OPT OUT', rust);
-  post(49.3, 41.98, 7.8, 'NET ZERO', 0x467844);
-  post(74.5, 70.5, 10, 'RENEWABLE', 0x456042);
-  post(104, 24.9, 10, 'HUMAN FIRST', blue);
-  for (let j = 0; j < 6; j++) {
-    const x = 97.5 + j * 4;
+  office.placeWall = facade(0x2c5b59, 'call');
+  for (let j = 0; j < 4; j++) {
+    const x = 103.5 + j * 4;
     add('chain-link-gate', x, 103, 3.89, 0.39, (g, p) => {
       box(g, p.x, p.y, 0, 0.51, 0.47, 1.48, steel);
       box(g, p.x, p.y, 1.48, 0.51, 0.47, 0.2, 0xa6f86e);
@@ -363,7 +330,8 @@ export function equip(town: Town) {
         add('bridge-pier', x, y, 0.62, 0.62, (g, p) => {
           box(g, p.x - 0.21, p.y - 0.21, 0, 1.04, 1.04, 0.4, steel);
           box(g, p.x, p.y, 0.4, 0.62, 0.62, 4.32, silver);
-          for (let i = 0; i < 4; i++) box(g, p.x - 0.03, p.y - 0.03, 0.68 + i * 0.34, 0.68, 0.68, 0.17, paint);
+          for (let i = 0; i < 4; i++)
+            box(g, p.x - 0.03, p.y - 0.03, 0.68 + i * 0.34, 0.68, 0.68, 0.17, i % 2 ? 0x4b5149 : 0xb79a52);
           box(g, p.x - 0.59, p.y - 0.59, 4.72, 1.8, 1.8, 0.31, steel);
         });
       feet.set(x + ',' + y, p);
@@ -421,23 +389,6 @@ export function equip(town: Town) {
       box(g, p.x - 0.18, p.y - 0.18, 3.74, 0.66, 0.66, 0.15, ink);
     }),
   );
-  const screens = [
-    [66, 114.7],
-    [45, 24.5],
-    [144.8, 77.6],
-    [155.3, 15.6],
-    [13.64, 47.5],
-    [119.5, 163],
-  ].map(([x, y]) => {
-    const p = add('billboard', x, y, 10, 0.47, (g, p) => {
-      for (const u of [1, 8.4]) box(g, p.x + u, p.y, 0, 0.45, 0.34, 3.75, steel);
-      box(g, p.x, p.y, 2.58, p.w, 0.49, 3.38, ink);
-      box(g, p.x - 0.1, p.y, 5.96, 10.2, 0.7, 0.19, silver);
-    });
-    p.siteFront = p.x + p.w + p.y + p.d;
-    p.parcelAligned = true;
-    return p;
-  });
-  return { stations, spans, cameras, screens, office, ethics, gallery: originals(town) };
+  return { stations, spans, cameras, office, ethics, gallery: originals(town) };
 }
 export type Equipment = ReturnType<typeof equip>;

@@ -1,3 +1,5 @@
+import type { frontage } from './frontage';
+import type { Works } from './works';
 import type { ParticlePool } from '../../fx/particles';
 import { destroyProp } from '../../sim/assets';
 import { spawnFixtureFrags } from '../../sim/worldSim';
@@ -20,7 +22,7 @@ const messages: Record<Department, string> = {
   art: 'COMMONS · The originals are back in circulation.',
   jobs: 'HUMAN REPLACEMENT · The chairs have walked out.',
   call: 'CUSTOMER SERVICE · Your call is no longer important to us.',
-  truth: 'TRUTH REFINERY · The signs disagree.',
+  truth: 'TRUTH REFINERY · The spin cycle has stopped.',
   data: 'PERSONALIZATION · We have lost track of you.',
   permit: 'APPEAL GRANTED · Demolition permit APPROVED. Retroactively.',
 };
@@ -60,7 +62,10 @@ export type Hall = ReturnType<typeof bank>;
 export class Campus {
   readonly sound = new Soundscape();
   readonly record: CloudRecord;
-  readonly hud = createCloudHud(() => this.output(), () => this.report());
+  readonly hud = createCloudHud(
+    () => this.output(),
+    () => this.report(),
+  );
   readonly halls: Hall[];
   readonly tower: Building;
   readonly generators: Prop[];
@@ -77,6 +82,12 @@ export class Campus {
   backup = -1;
   silence = -1;
   answer = -1;
+  irrigation = -1;
+  spray = -1;
+  returning = 0;
+  rupture?: { x: number; y: number };
+  private budded = false;
+  private green = false;
   survey?: Prop;
   private readonly delivered = new Set<string>();
   private readonly notices: (readonly [() => boolean, string])[];
@@ -89,26 +100,32 @@ export class Campus {
     readonly town: Town,
     readonly yard: Equipment,
     readonly community: Community,
+    readonly works: Works,
+    readonly entrance: ReturnType<typeof frontage>,
   ) {
-    this.halls = town.buildings.filter((b) => b.archetypeId === 'cloud-factory' || b.archetypeId === 'data-hall').map(bank);
+    this.halls = town.buildings
+      .filter((b) => b.archetypeId === 'cloud-factory' || b.archetypeId === 'data-hall')
+      .map(bank);
     this.record = new CloudRecord(town.buildings, down);
     this.total = this.halls.reduce((n, h) => n + h.racks.length, 0);
     this.tower = town.buildings.find((b) => b.monument?.definition.figure === 'cooling-tower')!;
     this.gas = town.buildings.find((b) => b.archetypeId === 'ccgt-hall')!;
     this.generators = town.props.filter((p) => p.assetId === 'backup-generator');
     this.bays = town.props.filter((p) => p.assetId === 'switchyard-bay');
-    this.homes = town.buildings.filter((b) =>
-      [
-        'cottage',
-        'ranch',
-        'manufactured-home',
-        'side-by-side-duplex',
-        'roadside-diner',
-        'bakery',
-        'elementary-school',
-        'sawtooth-factory',
-        'corner-shop',
-      ].includes(b.archetypeId),
+    this.homes = town.buildings.filter(
+      (b) =>
+        b.name === 'LAST HOLDOUT' ||
+        [
+          'cottage',
+          'ranch',
+          'manufactured-home',
+          'side-by-side-duplex',
+          'roadside-diner',
+          'bakery',
+          'elementary-school',
+          'sawtooth-factory',
+          'corner-shop',
+        ].includes(b.archetypeId),
     );
     this.station = Object.fromEntries(yard.stations.map((s) => [s.kind, s])) as Record<Department, Station>;
     [this.water, this.coolant, this.fuel] = town.planGimmicks!;
@@ -117,16 +134,29 @@ export class Campus {
       [() => true, 'THE CLOUD · Your feedback has been forwarded to the bulldozer.'],
       [() => this.answer >= 0, 'SURVEY · One response recorded. Five tons.'],
       [() => this.station.permit.age >= 0, messages.permit],
-      [() => this.survey !== undefined && this.answer < 0, 'ONE LAST QUESTION · Visit the battery kiosk by the south gate.'],
+      [
+        () => this.survey !== undefined && this.answer < 0,
+        'ONE LAST QUESTION · Visit the battery kiosk by the south gate.',
+      ],
       [() => this.output() === 0, 'THE CLOUD IS OFFLINE · Listen to Clearwater.'],
+      [
+        () => this.entrance.roadWall.broken && this.entrance.closedRoad.every((p) => p.broken),
+        'CLEARWATER · County road reopened.',
+      ],
       [() => this.water.fired, 'CLEARWATER · Water returned to its original owners.'],
       [() => this.tower.monument?.phase === 'falling', 'NET ZERO · Now measured in storeys.'],
       [() => this.coolant.fired && this.silence < 0, 'COOLANT LEAK · Fans at maximum. Roof supports failing.'],
       [() => this.blackoutCause === 'gas', 'GAS PLANT · The temporary power supply has expired.'],
-      [() => this.blackoutCause === 'grid' && this.silence < 0, 'SWITCHYARD · Travelling blackout. Standby power failing.'],
+      [
+        () => this.blackoutCause === 'grid' && this.silence < 0,
+        'SWITCHYARD · Travelling blackout. Standby power failing.',
+      ],
       [
         () =>
-          this.halls.some((h) => h.broken >= 5 && h.heat > 0) && !this.water.fired && !this.coolant.fired && this.silence < 0,
+          this.halls.some((h) => h.broken >= 5 && h.heat > 0) &&
+          !this.water.fired &&
+          !this.coolant.fired &&
+          this.silence < 0,
         'RACKS DOWN · Cooling loop ruptured. Watch the roof.',
       ],
       [
@@ -138,7 +168,7 @@ export class Campus {
       [() => yard.ethics.broken, 'ETHICS COMMITTEE · Meeting adjourned.'],
       [
         () => this.clock > 12 && this.output() > 0 && this.bays.every((p) => !p.broken),
-        'Follow the blue mains north to the lake or hit three switch bays.',
+        'Follow the overhead mains north to the lake or hit three switch bays.',
       ],
       [
         () => this.silence > 8 && this.homes.some((h) => h.archetypeId === 'bakery' && !down(h)),
@@ -282,7 +312,13 @@ export class Campus {
       if (stage > 4 && h.count < h.supports.length && h.count * 0.18 < stage - 4) {
         const c = h.supports[h.count++];
         if (cellPresent(c)) cash += applyCellDamage(b, c, c.hp + 12, 0, 1, particles, events);
-        particles.burst('steam', b.x + (c.gx + 0.5) * b.cellSize, b.y + (c.gy + 0.5) * b.cellSize, b.floors * 2.35, 1.1);
+        particles.burst(
+          'steam',
+          b.x + (c.gx + 0.5) * b.cellSize,
+          b.y + (c.gy + 0.5) * b.cellSize,
+          b.floors * 2.35,
+          1.1,
+        );
       }
       if (stage > 9) this.trip(h, particles, events);
     }
@@ -317,13 +353,27 @@ export class Campus {
 
   private step(dozer: Dozer, dt: number, particles: ParticlePool, events: WorldEvent[]) {
     this.clock += dt;
+    if (this.output() <= 50 || this.water.level > 0.96) this.returning += dt;
     this.record.step(dt);
     let cash = 0;
-    if (!this.beachOpen && this.water.level === 1) {
+    this.works.shell.steam(dt, this.drawingWater);
+    cash += this.works.step(dt, particles, events, (b) => {
+      const hall = this.halls.find((h) => h.b === b);
+      if (hall && !down(b)) this.trip(hall, particles, events);
+    });
+    if (this.irrigation < 0 && this.entrance.sprinkler.broken) {
+      this.irrigation = 0;
+      particles.burst('steam', 51.43, 101.96, 0.3, 1.1);
+    }
+    if (this.irrigation >= 0) this.irrigation += dt;
+    if (!this.beachOpen && (this.water.level >= 0.48 || this.irrigation >= 0.7)) {
       this.beachOpen = true;
       this.community.reopenBeach();
     }
-    if (this.blackout < 0 && (this.bays.filter((p) => p.broken).length >= 3 || down(this.gas))) {
+    if (
+      this.blackout < 0 &&
+      (this.bays.filter((p) => p.broken).length >= 3 || down(this.gas) || this.works.towers[0].foot.broken)
+    ) {
       this.blackout = 0;
       this.blackoutCause = down(this.gas) ? 'gas' : 'grid';
     }
@@ -347,7 +397,7 @@ export class Campus {
             layer: 'remnant',
             shape: 'beam',
             elev: 5,
-            tint: offset > 0 ? supply : silver,
+            tint: offset > 0 ? 0x397772 : silver,
             thickness: 0.32,
             vz: -1,
             omega: offset,
@@ -358,8 +408,7 @@ export class Campus {
         if (!valve.broken) cash += destroyProp(this.town, valve, particles, events, x, y);
       }
     for (const { host, canopy } of this.community.storefronts) {
-      if (!canopy.broken && down(host))
-        cash += destroyProp(this.town, canopy, particles, events, dozer.x, dozer.y);
+      if (!canopy.broken && down(host)) cash += destroyProp(this.town, canopy, particles, events, dozer.x, dozer.y);
     }
     for (const s of this.yard.stations) {
       if (s.age >= 0) s.age += dt;
@@ -368,10 +417,32 @@ export class Campus {
         this.spill(s, particles, events);
       }
     }
+    if (!this.rupture && (this.coolant.fired || this.water.fired)) {
+      const p = (this.coolant.fired ? this.coolant : this.water).triggers.find((p) => p.broken);
+      this.rupture = p ? { x: p.x + p.w / 2, y: p.y + p.d / 2 } : { x: 65, y: 12 };
+      this.spray = 0;
+    }
+    if (this.rupture) this.spray += dt;
     if (this.water.fired || this.tower.monument!.phase === 'falling' || this.tower.monument!.phase === 'gone')
       this.drySeconds += dt;
     for (let i = 0; i < this.halls.length; i++) cash += this.stepHall(this.halls[i], i, dt, particles, events);
     const out = this.output();
+    if (!this.water.fired && out > 0) {
+      // Reduced demand leaves a trickle in the river even if the intake is intact.
+      const target = out <= 25 ? 0.8 : out <= 50 ? 0.52 : out <= 75 ? 0.16 : 0;
+      this.water.level = Math.max(this.water.level, Math.min(target, this.water.level + dt * 0.12));
+    }
+    if (!this.entrance.pools[1].broken && down(this.yard.office))
+      cash += destroyProp(this.town, this.entrance.pools[1], particles, events, 49, 98);
+    if (!this.budded && out <= 50) {
+      this.budded = true;
+      for (const p of this.entrance.townside.stressed)
+        if (!p.broken && p.crown && p.crown.drought === 'dry') delete p.crown.drought;
+    }
+    if (!this.green && out <= 25) {
+      this.green = true;
+      for (const p of this.entrance.townside.stressed) if (!p.broken && p.crown) delete p.crown.drought;
+    }
     if (out === 0) {
       if (this.silence < 0) {
         this.silence = 0;
@@ -394,7 +465,9 @@ export class Campus {
       }
       this.silence += dt;
       if (this.silence > 4 && !this.survey) {
-        this.survey = stand(this.town, 'vending', 81, 99, 2.6, 1.4, (g, p) => box(g, p.x, p.y, 0, p.w, p.d, 0.17, steel));
+        this.survey = stand(this.town, 'vending', 81, 99, 2.6, 1.4, (g, p) =>
+          box(g, p.x, p.y, 0, p.w, p.d, 0.17, steel),
+        );
         this.survey.hp = this.survey.maxHp = 4;
         particles.burst('steam', 81, 99, 0.25, 0.5);
       }

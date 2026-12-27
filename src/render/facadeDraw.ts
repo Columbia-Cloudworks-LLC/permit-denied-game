@@ -61,11 +61,10 @@ function drawBladeMarks(g: Graphics, b: Building, span: WallSpan, alpha: number)
 }
 
 function finishWall(g: Graphics, b: Building, span: WallSpan, alpha: number, detail: boolean, roofs: boolean, display?: number): void {
-  if (storeys(b)?.wall(g, b, span, alpha, detail)) {
+  if (storeys(b)?.wall(g, b, span, alpha, detail) || utilities?.wall(g, b, span, alpha, detail)) {
     if (b.trimStoreys && span.visual === 'intact') b.placeWall?.(g, b, span, alpha, detail, display);
     return;
   }
-  if (utilities?.wall(g, b, span, alpha, detail)) return;
   if (farms?.wall(g, b, span, alpha, detail)) return;
   paintWall(g, b, span, alpha, detail, roofs);
   const stripe = serviceColor(b.archetypeId) ?? dockColor(b);

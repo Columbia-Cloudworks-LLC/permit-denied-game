@@ -8,7 +8,7 @@ export function createCloudHud(output: () => number, stats: () => [string, strin
     return value ? 'Slop output ' + value + '%' : 'Offline · Clearwater';
   }
   return {
-    objective: 'Cut slop output to zero. Break the racks, cut the power or follow the blue pipes to the lake. No time limit.',
+    objective: 'Cut slop output to zero. Break the racks, cut the power or follow the overhead pipes to the lake. No time limit.',
     get mobileJob() { return 'The Cloud · ' + status(); },
     paint(root: HTMLElement) {
       const name = root.querySelector<HTMLElement>('#hud-level-name')!;

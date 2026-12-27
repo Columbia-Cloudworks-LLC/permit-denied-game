@@ -1,3 +1,5 @@
+import { dryGround, wear } from './drought';
+import { jobsBanner, frontageGround } from './frontage';
 import type { Graphics } from 'pixi.js';
 import type { Town } from '../town';
 import type { CityPlanStreet } from '../cityPlan';
@@ -6,7 +8,7 @@ import { createVehicle } from '../../vehicle/runtime';
 import { box } from '../../render/uraniumSigns';
 import { cream, fence, paint, pavement, slab, stand, stripe, steel } from './art';
 
-// The six access arms and the south gate are deliberate barriers. Through streets, their
+// The four access arms and the south gate are deliberate barriers. Through streets, their
 // footways and the plant service drive get real openings between the fence panels.
 export function perimeter(t: Town) {
   function run(horizontal: boolean, at: number, a: number, b: number) {
@@ -42,8 +44,8 @@ export function perimeter(t: Town) {
       run(true, y, left + 0.085, 56.05);
       run(true, y, 62.95, 72.6);
       run(true, y, 77.4, 88.05);
-      run(true, y, 94.95, 95.5);
-      run(true, y, 119.5, 121.075);
+      stand(t, 'fence', 98.225, 103, 6.55, 0.17, jobsBanner);
+      run(true, y, 117.5, 121.075);
     }
   }
   // Each open freight entrance has its own pair of striped, breakable bollards.
@@ -67,12 +69,6 @@ export function perimeter(t: Town) {
       });
     }
   }
-  stand(t, 'chain-link-gate', 122.32, 103, 2.49, 0.34, (g, p) => {
-    for (const dx of [0.05, 2.1]) box(g, p.x + dx, p.y, 0, 0.3, 0.32, 1.24, steel);
-    box(g, p.x + 0.88, p.y, 0, 0.28, 0.29, 1.32, steel);
-    for (const z of [0.48, 1.08]) box(g, p.x + 0.13, p.y + 0.06, z, 1.85, 0.115, 0.13, cream);
-    box(g, p.x + 0.87, p.y - 0.21, 0.86, 0.28, 0.7, 0.14, paint);
-  });
 }
 
 const ink = 0x414b4c;
@@ -81,8 +77,8 @@ const lanes = [79, 87.35, 91.35];
 
 export function parkFleet(t: Town) {
   for (const [row, slot, model, color] of [
-    [0, 0, 'car', 0],
-    [0, 1, 'hatchback', 1],
+    [0, 6, 'car', 0],
+    [0, 7, 'hatchback', 1],
     [1, 5, 'car', 1],
     [2, 8, 'panel-van', 0],
   ] as const) {
@@ -111,7 +107,7 @@ function arrow(g: Graphics, x: number, y: number, dir: number) {
 
 export function parking(g: Graphics) {
   slab(g, 95, 78, 27, 23.5, 0x5d6666);
-  // A pair of opposing rows share the middle curb. The southern aisle feeds the six gates.
+  // A pair of opposing rows share the middle curb. The southern aisle feeds the four gates.
   for (const [row, y] of lanes.entries()) {
     const back = row === 1 ? y + 3.78 : y;
     slab(g, 96, back, 25, 0.078, cream);
@@ -133,11 +129,6 @@ export function parking(g: Graphics) {
   }
   slab(g, 96.04, 91.18, 24.92, 0.2, 0xb2aa93);
   for (const y of [85, 97.25]) for (const x of [98, 118]) arrow(g, x, y, y === 85 ? 1 : -1);
-  for (let i = 0; i < 6; i++) {
-    const x = 97.5 + 4 * i;
-    slab(g, x - 0.15, 98.87, 0.3, 0.75, 0x515859);
-    for (const k of [-1, 1]) slab(g, x + 0.63 * k, 98.8, 0.17, 1.25, 0x495455);
-  }
   // Loading apron, reversing marks and striped keep-clear boundaries under the trailer.
   slab(g, 31, 96.65, 15, 4.15, 0x737e7d);
   for (const y of [96.8, 100.48]) {
@@ -232,9 +223,6 @@ export function layStreets(t: Town, streets: readonly Way[]) {
   t.streetPaint = (g, town) => {
     // Connect the exposed approach aprons before painting the curb.
     slab(g, 71.7, 105.8, 6.6, 1.6, 0x626c6b);
-    slab(g, 95.5, 105.85, 24.2, 1.65, 0x505d5c);
-    slab(g, 121.1, 99.76, 2.34, 6.25, 0xaaa592);
-    for (let j = 0; j < 4; j++) slab(g, 121.1, 100.88 + j * 1.48, 2.34, 0.055, 0x887e71);
     for (const s of streets) {
       const ew = s.axis === 'x';
       const block = (a: number, v: number, w: number, d: number, c: number) => {
@@ -267,8 +255,11 @@ export function layStreets(t: Town, streets: readonly Way[]) {
     ]) {
       apron(g, { x, y, dx, dy, width }, false);
     }
-    for (let i = 0; i < 6; i++) apron(g, { x: 97.5 + 4 * i, y: 109, dx: 0, dy: -1, width: 3.25 }, false);
+    for (let i = 0; i < 4; i++) apron(g, { x: 103.5 + 4 * i, y: 109, dx: 0, dy: -1, width: 3.25 }, false);
     for (const r of ramps) apron(g, r, true);
+    frontageGround(g);
+    dryGround(g);
+    wear(g);
     // Repaired service cuts and inspection covers are flush with the street.
     for (const [i, n] of turns.entries()) {
       const x = n.x + 0.62,

@@ -158,7 +158,7 @@ function drawLandmarkShade(g: Graphics, b: Building, maxFloor: number): void {
     const p = tankPose(b);
     cast(g, sweep(p.x, p.y, p.radius * 1.85, p.radius * 1.85, 0, p.z, p.z + p.height));
   }
-  if (b.monument && b.monument.phase !== "gone") {
+  if (b.monument && !b.monument.shell && b.monument.phase !== "gone") {
     const p = monumentPose(b);
     const h = p.height * (1 - .88 * p.squash), reach = Math.sin(p.theta) * h;
     const figure = b.monument.definition.figure;

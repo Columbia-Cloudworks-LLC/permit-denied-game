@@ -1699,6 +1699,7 @@ export class WorldRenderer {
       frame.total++;
       if (this.visibleBox(piece.x, piece.y, piece.w, piece.d, 0, piece.h)) this.pushShown(frame, [piece.cmd]);
     }
+    if (!frame.hideDressing) town.placeShade?.(this.shadows);
     if (town.cityDecor) cityArt?.submitDecor(frame, this.decorClock, visible, show);
   }
 
@@ -1775,6 +1776,7 @@ export class WorldRenderer {
   }
 
   private pushDebris(frame: RenderFrame, r: Rubble, debrisPoses: Map<number, string>): void {
+    if (r.siteMesh) return;
     frame.total++;
     const f = frame.town.network.grade, base = f ? heightAt(f, r.x, r.y) : 0;
     if (!this.visibleBox(r.x - r.w, r.y - r.d, r.w * 2, r.d * 2, base + r.elev, base + r.elev + r.thickness + 0.25)) return;
@@ -1819,7 +1821,8 @@ export class WorldRenderer {
     // At the foot of a high-rise even a second street can be hidden by
     // the facade. Reuse the real track pose in a small locator above it.
     // Submit the vehicle only once, leaving its shadow on the road.
-    const locator = !this.noHud && !dozer.fall && ((frame.occluded && !!frame.town.perimeter) || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
+    const sheltered = frame.town.siteOccludes?.(dozer.x, dozer.y);
+    const locator = !this.noHud && !dozer.fall && (sheltered || (frame.occluded && !!frame.town.perimeter) || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
     const emphasis = !this.noHud && !locator && (frame.hideDressing || this.zoom < 0.7);
     const loose = dozer.deckId || dozer.fall || this.divine?.rise ? undefined : frame.town.loose;
     const bed = loose?.support(dozer);
@@ -1851,7 +1854,7 @@ export class WorldRenderer {
       mobile: true,
       version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, Math.floor(dozer.motorTime * 30), dozer.odo, dozer.elev, bed?.z, loose?.rearLoad, loose?.bladeLoad, bed?.pitch, bed?.roll, dozer.fall?.angle, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, cityArt?.lookKey(dozer)].join(":"),
       // Keep the entire pose above foreground foliage, elevated structures and debris.
-      depth: !frame.view.overview ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4) + (dozer.fall ? 46000 : dozer.deckId ? dozer.layer! * 17000 + 4500 : 0),
+      depth: !frame.view.overview && !(sheltered && this.noHud) ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4) + (dozer.fall ? 46000 : dozer.deckId ? dozer.layer! * 17000 + 4500 : 0),
       run: paint,
     });
   }

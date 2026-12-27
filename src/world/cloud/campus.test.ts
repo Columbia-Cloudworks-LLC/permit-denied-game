@@ -1,3 +1,4 @@
+import { MONUMENT_BALL_GIRTH } from '../../structure/monument';
 import { expect, it } from 'vitest';
 import quotes from './quotes.json';
 import people from './portraits.json';
@@ -121,6 +122,8 @@ it('tips the cooling tower toward the damaged side and strikes the ground once',
     const step = stepStructures([tower], 1 / 60, fx, []);
     for (const impact of step.monumentImpacts) {
       expect(impact.x1).toBeLessThan(impact.x0);
+      expect(Math.hypot(impact.x1 - impact.x0, impact.y1 - impact.y0)).toBeCloseTo(31 * MONUMENT_BALL_GIRTH);
+      expect(impact.radius).toBeCloseTo(4.25);
       impacts++;
     }
     meter.record.step(1 / 60);
@@ -422,7 +425,7 @@ it('disconnects wires at a fallen pole and only revives surviving gardens and si
   expect(decor()).toBe(wired - 4);
   hit(poles[5]);
   expect(decor()).toBe(wired - 6);
-  const beds = town.props.filter((p) => p.assetId === 'raised-bed' && p.x > 97 && p.x < 106);
+  const beds = town.props.filter((p) => p.assetId === 'raised-bed' && p.y > 160 && p.x > 97 && p.x < 106);
   expect(beds).toHaveLength(8);
   const saved = beds.map((p) => p.drawSiteProp);
   hit(beds[0]);
@@ -502,7 +505,8 @@ it('keeps the blade from mining gravel through paved surfaces and retired floors
   expect(coverAtPoint(t, 111, 14)).toBe('concrete');
   expect(coverAtPoint(t, 75, 104)).toBe('concrete');
   expect(coverAtPoint(t, 52, 82)).toBe('grass');
-  expect(coverAtPoint(t, 105, 92)).toBe('parking');
+  expect(coverAtPoint(t, 105, 92)).toBe('grass');
+  expect(coverAtPoint(t, 110, 92)).toBe('parking');
   for (const b of t.buildings.splice(0)) {
     expect(['concrete', 'parking']).toContain(
       coverAtPoint(t, b.x + b.w * b.cellSize * 0.5, b.y + b.d * b.cellSize * 0.5),
@@ -567,7 +571,7 @@ it('paints every campus foundation and salvage profile with finite, repeatable g
     for (let m = 0; m < 5; m++) for (const h of [0.1, 0.6, 1.8]) art.deposit(g, 4, 4, h, 1, m, 3563 + m);
     return [faces, hash];
   };
-  expect(footprints).toHaveLength(49);
+  expect(footprints).toHaveLength(50);
   expect(paint()).toEqual(paint());
   expect(faces).toBeGreaterThan(footprints.length * 20);
   const types = new Set<string>();
@@ -579,4 +583,157 @@ it('paints every campus foundation and salvage profile with finite, repeatable g
     town.rubble.length = 0;
   }
   expect(types.size).toBeGreaterThan(50);
+});
+
+it('keeps the original town and the occupied inholding distinct from the employee lot', () => {
+  const { site, town } = visiting();
+  const house = town.buildings.find((b) => b.name === 'LAST HOLDOUT')!;
+  expect(house.floors).toBeGreaterThan(1);
+  expect(house.cells.some((c) => c.hp > 0)).toBe(true);
+  expect(house.fixtures.length).toBeGreaterThan(0);
+  expect(new Set(town.buildings.map((b) => b.id)).size).toBe(town.buildings.length);
+  const boards = town.props.filter((p) => p.assetId === 'billboard');
+  expect(boards).toHaveLength(1);
+  expect(boards[0].y).toBeGreaterThan(160); // Herons scoreboard
+  expect(town.props.filter((p) => p.assetId === 'chain-link-gate' && p.w === 3.89)).toHaveLength(4);
+  expect(site.entrance.closedRoad).toHaveLength(2);
+  const plans = site.halls.map(({ b }) => {
+    const occupied = new Set<number>();
+    for (const f of b.rooftop) {
+      for (let i = 0; i < f.span; i++) {
+        const x = f.gx + (f.axis === 'x' ? i : 0),
+          y = f.gy + (f.axis === 'y' ? i : 0);
+        expect(x).toBeLessThan(b.w);
+        expect(y).toBeLessThan(b.d);
+        expect(occupied.has(y * b.w + x)).toBe(false);
+        occupied.add(y * b.w + x);
+      }
+    }
+    return [...occupied].sort().join(',');
+  });
+  expect(new Set(plans).size).toBe(4);
+});
+
+it('drops only unsupported steel, then the falling crane sweeps the expansion once', () => {
+  const { site, hit, run, town } = visiting();
+  const { posts, girders, mast } = site.works;
+  hit(posts[0].p);
+  run(0.1);
+  expect(girders.filter((s) => s.down)).toHaveLength(2);
+  expect(posts.filter((a) => a.p.broken)).toHaveLength(1);
+  hit(mast);
+  run(0.46);
+  expect(posts.filter((a) => a.p.broken)).toHaveLength(1);
+  run(0.25);
+  expect(posts.find((a) => a.i === 0 && a.j === 2)?.p.broken).toBe(true);
+  expect(posts.find((a) => a.i === 4 && a.j === 0)?.p.broken).toBe(false);
+  run(0.49);
+  const cut = posts.filter((a) => a.p.broken).length;
+  expect(cut).toBeGreaterThan(1);
+  expect(cut).toBeLessThan(posts.length);
+  run(1.35);
+  expect(posts.every((a) => a.p.broken)).toBe(true);
+  expect(girders.every((s) => s.down)).toBe(true);
+  expect(town.rubble.some((r) => r.shape === 'beam')).toBe(true);
+  run(2);
+  expect(site.works.crane.members.every((m) => m.released && !m.airborne)).toBe(true);
+  expect(town.rubble.filter((r) => r.siteMesh).length).toBeGreaterThan(80);
+  const count = town.rubble.length;
+  run(1);
+  expect(town.rubble.length).toBe(count);
+  expect(site.output()).toBe(100);
+});
+
+it('trips individual feeds and reduces extraction before the final shutdown', () => {
+  const { site, hit, run } = visiting();
+  const { towers } = site.works;
+  const dead = site.entrance.townside.stressed.find((p) => p.crown?.drought === 'bare')!;
+  const live = site.entrance.townside.stressed.find((p) => p !== dead && p.crown?.drought === 'bare')!;
+  hit(dead);
+  hit(towers[4].foot);
+  run(2);
+  expect(site.halls[2].b.powerOut).toBe(true);
+  expect(site.output()).toBe(60);
+  expect(site.water.level).toBeCloseTo(0.16);
+  expect(site.water.fired).toBe(false);
+  hit(towers[1].foot);
+  run(4);
+  expect(site.output()).toBe(50);
+  expect(site.water.level).toBeCloseTo(0.52);
+  expect(live.crown?.drought).toBe('bare');
+  hit(towers[5].foot);
+  run(3);
+  expect(site.output()).toBe(10);
+  expect(live.crown?.drought).toBeUndefined();
+  expect(dead.broken).toBe(true);
+  expect(site.water.level).toBeCloseTo(0.8);
+  hit(towers[6].foot);
+  run(7);
+  expect(site.output()).toBe(0);
+  expect(site.water.level).toBe(1);
+});
+
+it('releases the garden line and reopens the old road only after both barriers fall', () => {
+  const { site, town, hit, run } = visiting();
+  const { roadWall, closedRoad, sprinkler, solar, pools, townside } = site.entrance;
+  const bed = town.props.find((p) => p.assetId === 'raised-bed' && p.y > 160 && p.x > 97 && p.x < 106)!;
+  const dry = bed.drawSiteProp;
+  site.next();
+  hit(roadWall);
+  hit(closedRoad[0]);
+  hit(sprinkler);
+  run(1);
+  expect(site.next()).toBeUndefined();
+  expect(bed.drawSiteProp).not.toBe(dry);
+  expect(site.water.fired).toBe(false);
+  hit(closedRoad[1]);
+  expect(site.next()).toContain('County road reopened');
+  for (const p of [...pools, townside.windmill, townside.trailer, site.entrance.bench, site.entrance.wall]) hit(p);
+  site.generators.forEach(hit);
+  run(1);
+  expect(solar.broken).toBe(false);
+  hit(solar);
+  hit(site.water.triggers[1]);
+  run(22);
+  expect(site.water.level).toBe(1);
+  expect(site.output()).toBe(0);
+  expect(
+    [solar, ...pools, townside.windmill, townside.trailer, site.entrance.bench, site.entrance.wall].every(
+      (p) => p.broken,
+    ),
+  ).toBe(true);
+});
+
+it('sheds the footing before the rim and keeps the shell attached to movable rubble', () => {
+  const { site, town, fx, dozer } = visiting();
+  const {
+    tower,
+    works: { shell },
+  } = site;
+  const state = tower.monument!;
+  state.phase = 'falling';
+  state.dx = -0.6;
+  state.dy = 0.8;
+  let brokenLegs = 0,
+    brokenRim = 0;
+  for (let tick = 0; tick < 290; tick++) {
+    stepStructures([tower], 1 / 60, fx, []);
+    town.stepSite!(dozer, 1 / 60, fx, []);
+    if (tick === 104) {
+      for (const s of shell.sections)
+        if (s.mesh.released) {
+          if (!s.course) brokenLegs++;
+          if (s.course === 5) brokenRim++;
+        }
+    }
+  }
+  expect(brokenLegs).toBeGreaterThan(0);
+  expect(brokenRim).toBe(0);
+  expect(shell.sections.every((s) => s.mesh.released && !s.mesh.airborne)).toBe(true);
+  const debris = town.rubble.filter((r) => r.siteMesh && r.material === 'concrete');
+  expect(debris).toHaveLength(60);
+  const before = shell.sections.map((s) => s.mesh.center[0]);
+  debris[0].x += 1;
+  town.stepSite!(dozer, 1 / 60, fx, []);
+  expect(shell.sections.filter((s, i) => Math.abs(s.mesh.center[0] - before[i] - 1) < 0.001)).toHaveLength(1);
 });

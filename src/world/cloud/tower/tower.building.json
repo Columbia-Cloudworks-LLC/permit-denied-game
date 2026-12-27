@@ -10,7 +10,7 @@
   ],
   "openings": [{"floor":0,"side":"south","at":0.5,"kind":"door"}],
   "monument": {
-    "figure":"cooling-tower","fall":"topple","height":23,"minimumSupport":0.89,
+    "figure":"cooling-tower","fall":"topple","height":31,"minimumSupport":0.89,
     "warningDuration":1.05,"fallDuration":2.2,"bonus":1600,"color":14342103,"girth":0.4,"crush":330
   }
 }

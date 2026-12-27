@@ -80,6 +80,8 @@ export interface MonumentState {
   rollX?: number;
   rollY?: number;
   struck?: boolean;
+  /** A place-owned shell supplies the mesh, shadow and individual fragments. */
+  shell?: { reach: number; pivot: number; radius: number };
 }
 
 /**
@@ -377,8 +379,14 @@ function land(b: Building, result: StructureStepResult, particles: ParticlePool,
   const s = b.monument!, def = s.definition, pose = monumentPose(b);
   s.phase = 'gone';
   if (def.span) releaseSpan(b, result, events);
-  const tipX = pose.x + s.dx * def.height, tipY = pose.y + s.dy * def.height;
-  const pieces = topplePieces(def), foot = monumentGirth(def);
+  const reach = s.shell?.reach ?? def.height;
+  if (s.shell) {
+    const seat = monumentSeat(b);
+    pose.x = seat.x + s.dx * s.shell.pivot;
+    pose.y = seat.y + s.dy * s.shell.pivot;
+  }
+  const tipX = pose.x + s.dx * reach, tipY = pose.y + s.dy * reach;
+  const pieces = s.shell ? 0 : topplePieces(def), foot = monumentGirth(def);
   for (let i = 0; i < pieces; i++) {
     const t = (i + 0.5) / pieces;
     // Robe plates low on the figure are the widest; the arm and torch break small.
@@ -399,5 +407,5 @@ function land(b: Building, result: StructureStepResult, particles: ParticlePool,
   events.push({ kind: 'snap', x: tipX, y: tipY, z: 0, mag: 2.2, material: 'metal' });
   result.cash += def.bonus;
   events.push({ kind: 'cash', x: (pose.x + tipX) / 2, y: (pose.y + tipY) / 2, z: 2, mag: 2.6, cash: def.bonus });
-  result.monumentImpacts.push({ building: b, x0: pose.x, y0: pose.y, x1: tipX, y1: tipY, radius: foot * 0.8 + 0.8, crush: def.crush });
+  result.monumentImpacts.push({ building: b, x0: pose.x, y0: pose.y, x1: tipX, y1: tipY, radius: s.shell?.radius ?? (foot * 0.8 + 0.8), crush: def.crush });
 }

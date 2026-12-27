@@ -15,18 +15,6 @@ export const steel = 0x465966,
 export const supply = 0x0784c6,
   hot = 0xdf5237;
 
-export function sign(text: string, color: number, width: number): Painter {
-  return (g, p) => {
-    const { x, y, elev: z } = p,
-      unit = Math.min(0.24, (width - 0.6) / (4 * text.length - 1));
-    for (const u of [0.55, width - 0.7]) box(g, x + u, y, z, 0.15, 0.18, 2.3, steel);
-    box(g, x, y, z + 1.13, width, 0.29, 1.95, steel);
-    box(g, x + 0.08, y + 0.3, z + 1.2, width - 0.16, 0.04, 1.82, color);
-    box(g, x, y, z + 3.08, width, 0.38, 0.13, cream);
-    lettering(g, x + (width - (4 * text.length - 1) * unit) / 2, y + 0.36, z + 2.11 - 3.63 * unit, text, unit, cream);
-  };
-}
-
 export const fence: Painter = (g, p) => {
   const horizontal = p.w > p.d;
   const rail = (u: number, z: number, w: number, h: number, c: number) =>
@@ -57,15 +45,6 @@ export function stand(town: Town, id: string, x: number, y: number, w?: number, 
   return p;
 }
 
-export function board(town: Town, x: number, y: number, w: number, text: string, color = 0x165562) {
-  const p = stand(town, 'billboard', x, y, w, 0.4, sign(text, color, w));
-  p.fragmentColor = color;
-  // Sort a full-width panel at the near post, so the host wall cannot cut through the lettering.
-  p.siteFront = p.x + p.w + p.y + p.d;
-  p.parcelAligned = true;
-  return p;
-}
-
 export function piece(
   x: number,
   y: number,
@@ -92,7 +71,16 @@ export function pavement(g: Graphics, path: number[][], color: number, z = 0.025
   );
 }
 
-export function stripe(g: Graphics, x: number, y: number, u: number, v: number, width: number, color: number, z = 0.04) {
+export function stripe(
+  g: Graphics,
+  x: number,
+  y: number,
+  u: number,
+  v: number,
+  width: number,
+  color: number,
+  z = 0.04,
+) {
   const length = Math.hypot(u - x, v - y) || 1,
     dx = ((y - v) * width) / length,
     dy = ((u - x) * width) / length;
@@ -109,7 +97,16 @@ export function stripe(g: Graphics, x: number, y: number, u: number, v: number, 
   );
 }
 
-export function label(g: Graphics, x: number, y: number, z: number, w: number, text: string, color = cream, cap = 0.24) {
+export function label(
+  g: Graphics,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  text: string,
+  color = cream,
+  cap = 0.24,
+) {
   const unit = Math.min(cap, (w - 0.28) / (4 * text.length - 1));
   lettering(g, x + (w - (4 * text.length - 1) * unit) / 2, y, z - 3.625 * unit, text, unit, color);
 }
