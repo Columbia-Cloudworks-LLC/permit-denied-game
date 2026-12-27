@@ -90,7 +90,7 @@ function dropBreachedCell(b: Building, c: Cell, result: StructureStepResult): vo
   result.cash += cashFor(c, 'collapse');
   c.state = 'gone'; b.visualRevision++; b.collisionDirty = true;
   result.rubbleSpawns.push({ x: b.x + (c.gx + .5) * b.cellSize, y: b.y + (c.gy + .5) * b.cellSize,
-    aggregate: true, dx: c.lastHitNx, dy: c.lastHitNy, material: c.material, floor: c.floor, cellSize: b.cellSize });
+    aggregate: true, wreckRule: c.wreckRule, dx: c.lastHitNx, dy: c.lastHitNy, material: c.material, floor: c.floor, cellSize: b.cellSize });
 }
 
 /** Share of support weight still standing; dropping under the threshold starts the warning. */

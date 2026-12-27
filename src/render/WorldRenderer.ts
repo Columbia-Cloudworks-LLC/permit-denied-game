@@ -837,6 +837,8 @@ export class WorldRenderer {
         }
       } else this.drawBuilding(frame, b);
 
+      if (b.directedLean && !b.monument && !b.fullyDown) b.directedLean.paint(this.cmds, firstPiece);
+
       // Move the projected pieces together. The original footprint stays reserved,
       // and no retained command or physical building is edited by the renderer.
       const rise = this.divine?.active && this.divine.lift(b);

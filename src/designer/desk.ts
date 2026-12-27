@@ -16,6 +16,7 @@ export const root = '@asset';
 
 export class Desk {
   history!: Commands;
+  wreck?: import('./wreck').WreckDesk;
   drawer: Drawer = '';
   tool: Tool = 'Select';
   kind: BlockKind = 'wall';
@@ -80,6 +81,7 @@ export class Desk {
     return list;
   }
   open(d: DraftPackage, saved = false, selected = '') {
+    this.wreck?.dispose();
     const subject = readSubject(d);
     window.clearTimeout(this.timer);
     this.timer = 0;

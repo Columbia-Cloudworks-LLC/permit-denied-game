@@ -198,9 +198,10 @@ export function hitVehicle(v: VehicleState, contacts: readonly VehicleContact[])
             continue;
         if (!d.crushable)
             applyContact(v, d, nearest, c);
-        else if (detachedRoot(v, nearest) === undefined)
-            crushContact(v, d, c);
-        else {
+        else if (detachedRoot(v, nearest) === undefined) {
+            const resistance = v.parts[nearest].resistance;
+            crushContact(v, d, resistance ? { ...c, impulse: c.impulse / resistance, load: (c.load ?? 0) / resistance } : c);
+        } else {
             // A wheel that already rolled off is only knocked along.
             pushAssembly(v, d, nearest, c);
             v.revision++;
@@ -321,9 +322,9 @@ function partTargetBias(p: PartDef, s: PartState): number {
     return p.role === 'glass' && s.damage >= 1 ? 2 : 0;
 }
 /** Damage, bend and crush the struck part, pass some damage up its parents, detach it if its mount fails, and push its assembly. */
-function applyContact(v: VehicleState, d: VehicleDef, nearest: number, c: VehicleContact): void {
+export function applyContact(v: VehicleState, d: VehicleDef, nearest: number, c: VehicleContact): void {
     const p = d.parts[nearest]!, s = v.parts[nearest]!, pose = partPose(v, nearest);
-    const amount = Math.max(0, c.impulse - .45) * 6 + Math.max(0, c.load ?? 0) * Math.max(0, c.dt ?? 0);
+    const amount = (Math.max(0, c.impulse - .45) * 6 + Math.max(0, c.load ?? 0) * Math.max(0, c.dt ?? 0)) / (s.resistance ?? 1);
     const nx = Math.cos(pose.heading) * c.nx + Math.sin(pose.heading) * c.ny, ny = -Math.sin(pose.heading) * c.nx + Math.cos(pose.heading) * c.ny;
     s.damage = clamp(s.damage + amount / p.strength, 0, 1);
     s.mountDamage += amount / p.mount;
@@ -366,7 +367,7 @@ function pushAssembly(v: VehicleState, d: VehicleDef, nearest: number, c: Vehicl
     v.rest = 0;
 }
 /** A wrecked frame or mostly ruined mass wrecks the vehicle; a dead engine or half the running gear disables it. */
-function updateVehicleStatus(v: VehicleState, d: VehicleDef): void {
+export function updateVehicleStatus(v: VehicleState, d: VehicleDef): void {
     if (v.wreckAfterHits !== undefined) {
         if ((v.hits ?? 0) >= v.wreckAfterHits)
             v.status = 'wreck';

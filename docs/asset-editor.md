@@ -10,6 +10,10 @@ Open [Asset Editor](/designer/) online. To run it locally, use `npm run designer
 4. Use **Supports** to see load paths. Mint marks bearing parts. Red pulses flag unsupported parts. Select a warning in **Checks** to frame the part. Add a pillar or move the unsupported part.
 5. Choose **Test Smash**. Drive with WASD or the arrow keys and hold Space for the blade. On touchscreens, hold the on-screen arrows and Blade. **Freeze** pauses the simulation. **Step frame** advances one sixtieth of a second. **Reset** resets the run. **Stop** or Escape restores your selection and design.
 
+## Author destruction
+
+Choose **Wreck** above the lot to test an impact, paint weak points, set debris or choreograph a collapse. The [Wreck mode guide](wreck-mode.md) walks through a timed sequence, reactive triggers, replay and comparison. **Build** returns to the intact design.
+
 ## Work on details
 
 - Use **Components** to search by name, room, floor, material or part ID. Selecting a result reveals it on its floor. The floor picker controls how high you can see. Choose **All floors** to restore the roof.
@@ -33,4 +37,4 @@ Building packages can include a `blockPlan` with an optional grid origin, an ord
 
 ## Verification
 
-Run `npm test -- src/designer` for the package, edit and simulation tests. With Vite running, use `node scripts/verify-asset-editor.mjs` and `node scripts/verify-map-editor.mjs` for browser coverage. Set `ASSET_TEST_URL` and `MAP_TEST_URL` to the server origin if using a port other than 5173.
+Run `npm test -- src/designer` for the package, edit and simulation tests. With Vite running, use `node scripts/verify-asset-editor.mjs`, `node scripts/verify-wreck.mjs` and `node scripts/verify-map-editor.mjs` for browser coverage. Set `ASSET_TEST_URL` and `MAP_TEST_URL` to the server origin if using a port other than 5173.

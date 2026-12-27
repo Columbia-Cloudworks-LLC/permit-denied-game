@@ -108,6 +108,7 @@ export interface ViewportStatus {
  */
 export class Viewport {
   readonly view = defaultViewState();
+  replay?: import('./wreckReplay').Replay;
   mode: 'edit' | 'smash' = 'edit';
   lot: IsolateLot | undefined;
   onStatus: ((status: ViewportStatus) => void) | undefined;
@@ -247,7 +248,7 @@ export class Viewport {
     const { width, height } = this.size();
     if (this.app.renderer.width !== width || this.app.renderer.height !== height)
       this.app.renderer.resize(width, height);
-    const lot = this.lot;
+    const lot = this.replay?.lot ?? this.lot;
     if (!lot) {
       this.renderer.root.visible = false;
       this.app.render();
@@ -258,7 +259,7 @@ export class Viewport {
       this.fit();
       return;
     }
-    for (const vehicle of bayVehicles(lot.bay)) {
+    if (!this.replay) for (const vehicle of bayVehicles(lot.bay)) {
       const heading = (this.view.facing * Math.PI) / 2;
       if (vehicle.heading !== heading || vehicle.debugParts !== this.view.parts) {
         vehicle.heading = heading;
@@ -270,7 +271,7 @@ export class Viewport {
     this.applyCamera();
     this.renderer.invalidate();
     this.renderer.layout(width, height, 0, 0);
-    this.renderer.draw(lot.town, lot.dozer, this.particles, [], 10, false);
+    this.renderer.draw(lot.town, lot.dozer, this.replay?.fx ?? this.particles, [], 10, !!this.replay && !this.replay.trial.parked);
     this.app.render();
     this.report();
   }
@@ -383,6 +384,15 @@ export class Viewport {
     this.camera.y += oy / this.camera.zoom - oy / zoom;
     this.camera.zoom = zoom;
     if (this.mode === 'edit') this.render();
+  }
+
+  /** Review contact sheet, read from the isolated renderer with no editor overlays. */
+  testPicture(): string {
+    const capture = document.createElement('canvas');
+    capture.width = 384;
+    capture.height = Math.round((384 * this.app.canvas.height) / this.app.canvas.width);
+    capture.getContext('2d')!.drawImage(this.app.canvas, 0, 0, capture.width, capture.height);
+    return capture.toDataURL();
   }
 
   /** The view as it is drawn now, as a PNG. */

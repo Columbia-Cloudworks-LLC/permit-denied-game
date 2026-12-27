@@ -1,3 +1,4 @@
+import { bindWreck } from '../wreck/runtime';
 import { createTown, type Town } from '../world/town';
 import { createBuilding, createBuildingFromDefinition, buildingBonus } from '../structure/building';
 import { cashFor, rooftopSalvage } from '../structure/cellCash';
@@ -174,6 +175,7 @@ export function compileMap(
           seatOnTerrain(grade, v);
           owners.set('vehicle:' + v.id, id);
           t.vehicles.push(v);
+          if (a.wreck) bindWreck(t, { vehicle: v }, a.wreck, o.turn);
           values.set(id, a.vehicle.cash);
         } else if (a?.prop) {
           const p = spawnAssetDefinition(a.prop, o.x, o.y, (o.turn * Math.PI) / 2, o.variant ?? 0, { w: o.w, d: o.d });
@@ -181,6 +183,7 @@ export function compileMap(
           p.elev = z;
           owners.set('prop:' + p.id, id);
           t.props.push(p);
+          if (a.wreck) bindWreck(t, { prop: p }, a.wreck, o.turn);
           values.set(id, a.prop.cash);
         } else {
           let b: Building;
@@ -210,6 +213,7 @@ export function compileMap(
           owners.set('building:' + b.id, id);
           buildings.set(id, b);
           t.buildings.push(b);
+          if (a?.wreck) bindWreck(t, { building: b }, a.wreck, o.turn);
           values.set(id, salvage(b));
         }
       }

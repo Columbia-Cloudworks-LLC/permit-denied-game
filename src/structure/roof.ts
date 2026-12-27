@@ -6,6 +6,7 @@ import type { Building, Material, RoofAxis, RoofSection, RoofStyle, WorldEvent }
 import { cellPresent } from "./types";
 
 export interface RoofDebrisSpawn {
+  wreckRule?: import("../wreck/plan").Rule;
   x: number;
   y: number;
   dx: number;
@@ -1476,7 +1477,7 @@ export function roofHandoffPose(roof: RoofSection): {
   };
 }
 
-function startRoofFall(building: Building, roof: RoofSection, particles: ParticlePool, events: WorldEvent[]): void {
+export function startRoofFall(building: Building, roof: RoofSection, particles: ParticlePool, events: WorldEvent[]): void {
   if (roof.state === "falling" || roof.state === "gone") return;
   updateRoofHinge(building, roof);
   roof.state = "falling";
@@ -1542,7 +1543,7 @@ export function stepRoofs(
   let total = 0;
   const bearingCounts = new Map<string, { have: number; total: number }>();
   for (const roof of building.roofs) {
-    if (roof.state === "gone") continue;
+    if (roof.state === "gone" || (building.directedPanels && roof.state !== "falling")) continue;
     const frac = roofBearing(building, roof, bearingCounts);
     present += frac.have;
     total += frac.total;
@@ -1583,6 +1584,7 @@ function stepFallingRoof(building: Building, roof: RoofSection, dt: number, part
   roof.state = "gone";
   building.roofDirty = true;
   rubbleSpawns.push({
+    wreckRule: roof.wreckRule,
     x: pose.x,
     y: pose.y,
     dx: roof.fallDx,
@@ -1616,7 +1618,7 @@ function stepStandingRoof(
     if (roof.unsupportedTime <= 1e-4) roof.state = "intact";
     return;
   }
-  roof.unsupportedTime += roof.block ? dt * 3 / roof.block.strength : dt;
+  roof.unsupportedTime += (roof.block ? dt * 3 / roof.block.strength : dt) / (roof.wreckRule?.strength ?? 1);
   const delay = roof.bay ? industrialFailureDelay(building, roof) : 0;
   const localTime = Math.max(0, roof.unsupportedTime - delay);
   roof.sag = Math.min(1, localTime / 0.26);

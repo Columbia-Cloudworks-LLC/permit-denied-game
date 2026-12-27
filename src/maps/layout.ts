@@ -37,14 +37,14 @@ export function catalogFor(assets: Record<string, DraftPackage> = {}): Catalog {
     if (s.kind === 'prop') {
       registerDraftProp(s.definition);
       const [prop] = discoverYardAssets([s.definition], [], [], []);
-      if (prop) catalog.set(id, { ...prop, name: s.source.name });
+      if (prop) catalog.set(id, { ...prop, name: s.source.name, wreck: s.wreck });
       continue;
     }
     const [asset] =
       s.kind === 'building'
         ? discoverYardAssets([], [s.definition], [], [])
         : discoverYardAssets([], [], [], [s.definition]);
-    if (asset) catalog.set(id, asset);
+    if (asset) catalog.set(id, s.wreck ? { ...asset, wreck: s.wreck } : asset);
   }
   return catalog;
 }

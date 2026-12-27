@@ -1,6 +1,14 @@
 import { pretty } from './parts';
 
 const icons: Record<string, string> = {
+  Fracture: 'M10 3H3v18h6l4-7-5-2 6-9h7v18h-8M8 12l-5 2m10 0 4-3 4 1',
+  Debris: 'm4 3 9 2-3 6-7-2zM3 14l5-1 3 7-8 1zM13 15l7-8 1 12-5 1Z',
+  Effects: 'm10 4 2 7 7 2-7 2-2 7-2-7-7-2 7-2zM19 2v6m-3-3h6M20 17v4m-2-2h4',
+  Impact: 'M2 21l9-9M7 12h4v4M14 8l-1-6M17 10l5-5M18 13l4 2M6 3l4 5',
+  Sequence: 'M2 7h20M2 17h20M7 4l3 3-3 3-3-3zM15 14l3 3-3 3-3-3z',
+  BackFrame: 'M5 5v14M19 5 9 12l10 7Z',
+  NextFrame: 'M19 5v14M5 5l10 7-10 7Z',
+  Pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
   Building: 'M3 21V9l9-7 9 7v12H3ZM9 21v-8h6v8M2 10l10-8 10 8M16 5V3h3v5',
   Prop: 'm12 2 10 5v10l-10 5-10-5V7l10-5Zm0 20V12l10-5M2 7l10 5m-5-7.5 10 5',
   Landmark: 'M2 9h20L12 3 2 9ZM3 19h18M1 22h22M5 12v4m5-4v4m4-4v4m5-4v4',

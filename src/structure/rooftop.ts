@@ -468,7 +468,7 @@ function fixtureCenter(building: Building, fixture: RooftopFixture): { x: number
   return { x: box.x + box.w / 2, y: box.y + box.d / 2 };
 }
 
-function startDeadLoad(building: Building, fixture: RooftopFixture): void {
+export function startDeadLoad(building: Building, fixture: RooftopFixture): void {
   fixture.state = "falling";
   fixture.fallFloor = fixture.floor;
   fixture.fallT = 0;

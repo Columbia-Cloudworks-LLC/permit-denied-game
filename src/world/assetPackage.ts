@@ -7,6 +7,7 @@ import {
   type Shape,
 } from './archetypes';
 import { buildVehicle, type VehicleSource } from '../vehicle/definitions';
+import { parsePlan, type Plan } from '../wreck/plan';
 import type { VehicleDefinition } from '../vehicle/types';
 
 export const VEHICLE_FAMILIES = ['passenger', 'truck', 'tractor', 'machine', 'rail', 'boat'] as const;
@@ -143,10 +144,10 @@ export interface DraftPackage {
 }
 
 /** What a valid draft compiles to: the definition the game's own constructors take. */
-export type Subject =
+export type Subject = { wreck?: Plan } & (
   | { kind: 'building'; definition: Archetype }
   | { kind: 'prop'; definition: AssetDef; source: PropSource }
-  | { kind: 'vehicle'; definition: VehicleDefinition; source: VehicleSource };
+  | { kind: 'vehicle'; definition: VehicleDefinition; source: VehicleSource });
 
 export type DraftResult = { ok: true; subject: Subject } | { ok: false; issues: string[] };
 
@@ -231,6 +232,24 @@ export function parseVehicleSource(input: unknown, label = 'vehicle'): VehicleDe
 
 /** Parse a draft of either kind into the definition its constructor takes, or the reasons it was rejected. */
 export function parseDraft(draft: DraftPackage, files: Record<string, unknown> = BUILDING_FILES): DraftResult {
+  try {
+    const file = primaryFile(draft);
+    const raw = JSON.parse(file.text);
+    if (raw && Object.hasOwn(raw, 'destruction')) {
+      const wreck = parsePlan(raw.destruction);
+      delete raw.destruction;
+      const stripped = draft.files.map((f) => (f === file ? { ...f, text: JSON.stringify(raw) } : f));
+      const base = parseBase({ ...draft, files: stripped }, files);
+      if (base.ok) base.subject.wreck = wreck;
+      return base;
+    }
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) return { ok: false, issues: [String(e)] };
+  }
+  return parseBase(draft, files);
+}
+
+function parseBase(draft: DraftPackage, files: Record<string, unknown>): DraftResult {
   if (draft.kind === 'building') {
     const result = parseDraftPackage(draft, files);
     return result.ok

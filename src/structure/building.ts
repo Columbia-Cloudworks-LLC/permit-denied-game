@@ -340,7 +340,13 @@ export function createBuilding(spec: BuildingSpec, definition?: Archetype): Buil
     roofDirty: false,
   };
   initializeAssemblies(building, archetype);
-  if(archetype?.blockPlan) installBlocks(building,archetype.blockPlan);
+  if (archetype?.blockPlan) installBlocks(building, archetype.blockPlan);
+  // A custom tower can start from an empty footprint. Read its final bearings and slabs
+  // after the editor blocks are installed. Explicit tower definitions retain their tuning.
+  if (!building.coreCollapse && building.floors > DETAILED_FLOORS && !building.elevatedTank && !building.openDecks) {
+    const core = automaticCore(building);
+    if (core.supports.length) initializeCore(building, core);
+  }
   return building;
 }
 
@@ -446,7 +452,6 @@ function initializeAssemblies(building: Building, archetype: Archetype | undefin
   if(archetype?.elevatedTank) initializeElevatedTank(building, archetype.elevatedTank);
   else initializeEnclosure(building, archetype);
   if (archetype?.coreCollapse) initializeCore(building, archetype.coreCollapse);
-  else if (building.floors > DETAILED_FLOORS && !building.elevatedTank && !building.openDecks) initializeCore(building, automaticCore(building));
   // Two three-cell hay galleries flank the clear aisle. Each joist lands
   // on the side wall at its own station, independently of the gambrel.
   if (building.archetypeId === "gable-barn" && building.w === 8 && building.floors === 1) {
@@ -732,7 +737,7 @@ function leanFor(building: Building, cell: Cell): { dx: number; dy: number } {
   return { dx: dx / l, dy: dy / l };
 }
 
-function startFall(
+export function startFall(
   building: Building,
   cell: Cell,
   particles: ParticlePool,
@@ -773,6 +778,7 @@ export interface StructureStepResult {
   ruptures: { z?: number; side?:boolean; bin?: import("./silos").SiloState; building?: Building; kind: "silo" | "water" | "cistern" | "leak"; x: number; y: number; dirX: number; dirY: number; radius: number }[];
   cash: number;
   rubbleSpawns: {
+    wreckRule?: import("../wreck/plan").Rule;
     x: number;
     y: number;
     dx: number;
@@ -856,6 +862,16 @@ function stepBuildingStructure(
     const phase = building.coreCollapse.phase;
     if (!building.structureDirty && (phase === 'settled' || phase === 'standing')) return false;
     stepCoreCollapse(building, dt, result, particles, events);
+    // Keep the bounded tower simulation. Only parts released by a cue need
+    // an independent descent before the whole shell starts falling.
+    const next = building.coreCollapse.phase;
+    if (building.directedPanels && (next === 'standing' || next === 'warning')) {
+      stepFloorTiles(building, dt, result, undefined, building.floorTiles);
+      result.cash += stepRoofs(building, dt, particles, events, roofSpawns);
+      if (building.rooftop.length) stepRooftop(building, dt, particles, events, result, DEAD_LOAD_DAMAGE);
+      building.structureDirty ||= building.roofDirty || rooftopNeedsStep(building);
+      building.directedPanels = building.structureDirty;
+    }
     return true;
   }
   if (!buildingNeedsStructureStep(building)) return false;
@@ -938,6 +954,7 @@ function stepFallingCell(building: Building, cell: Cell, dt: number, result: Str
   const c = cellCenter(building, cell);
   const disp = 0.65 + cell.floor * 0.55;
   result.rubbleSpawns.push({
+    wreckRule: cell.wreckRule,
     x: c.x + cell.fallDx * disp,
     y: c.y + cell.fallDy * disp,
     dx: cell.fallDx,
@@ -995,16 +1012,17 @@ function buildingStillUnsettled(building: Building): boolean {
 }
 
 /** Ground slabs persist. Upper slabs fall only when their authored bearing line is lost. */
-function stepFloorTiles(building: Building, dt: number, result: StructureStepResult, grounded: boolean[], tiles: Building["floorTiles"]): void {
+function stepFloorTiles(building: Building, dt: number, result: StructureStepResult, grounded: boolean[] | undefined, tiles: Building["floorTiles"]): void {
   for (const tile of tiles) {
     if (tile.void || tile.floor === 0 || tile.state === "gone") continue;
     if (tile.state === "intact") {
+      if (!grounded) continue;
       if (carried(building, tile, tile.floor, tile.support, grounded)) {
         tile.strain = 0;
         continue;
       }
       // Stagger the break across a bay. Until release the tile still carries contents.
-      tile.strain = (tile.strain ?? 0) + (tile.block ? dt * 3 / tile.block.strength : dt);
+      tile.strain = (tile.strain ?? 0) + (tile.block ? dt * 3 / tile.block.strength : dt) / (tile.wreckRule?.strength ?? 1);
       if (tile.strain < (building.openDecks ? .13 * tile.floor : .14) + .025 * ((tile.gx + 2 * tile.gy) % 5)) continue;
       tile.strain = 0;
       building.collisionDirty = true;
@@ -1038,7 +1056,7 @@ function stepFloorTiles(building: Building, dt: number, result: StructureStepRes
     result.rubbleSpawns.push({
       x: building.x + (tile.gx + .5) * building.cellSize,
       y: building.y + (tile.gy + .5) * building.cellSize,
-      dx: .2, dy: 1, material: tile.block?.material ?? building.construction.floor,
+      wreckRule: tile.wreckRule, dx: .2, dy: 1, material: tile.block?.material ?? building.construction.floor,
       floor: tile.floor, cellSize: building.cellSize,
     });
   }

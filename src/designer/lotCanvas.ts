@@ -118,7 +118,7 @@ export class LotCanvas {
       local = this.local(p),
       children = e.view.renderer.paintedObjects.children;
     const items = e.parts.filter(
-      (o) => visible(e.view.view, o) && (!(e.tool === 'Erase' && e.filtered) || o.p.floor === e.floor),
+      (o) => visible(e.view.view, o) && (!(e.tool === 'Erase' && e.filtered && !e.wreck) || o.p.floor === e.floor),
     );
     const hits = items.filter((o) =>
       o.faces.some((face) => this.pen.isPointInPath(path(face.map(this.screen)), p.x, p.y)),
@@ -185,6 +185,11 @@ export class LotCanvas {
   }
   private preview(p: Point) {
     const e = this.desk;
+    if (e.wreck) {
+      e.wreck.brush.sample(p, this.local(p), this.pick(p), this.screen, !!this.stroke && !this.stroke.pan);
+      this.draw();
+      return;
+    }
     this.mouse = p;
     this.ghost = undefined;
     this.hover = undefined;
@@ -244,6 +249,10 @@ export class LotCanvas {
       batch: new Map(),
     };
     if (pan) return;
+    if (e.wreck) {
+      this.preview(p);
+      return;
+    }
     if (e.tool === 'Build' && e.building) this.stroke.brush = this.build(p);
     if (e.tool === 'Paint' || e.tool === 'Erase') this.sample(p);
     this.preview(p);
@@ -275,6 +284,13 @@ export class LotCanvas {
       view.camera.x += (s.last.x - p.x) / view.camera.zoom;
       view.camera.y += (s.last.y - p.y) / view.camera.zoom;
       view.render();
+    } else if (e.wreck) {
+      const samples = Math.min(48, Math.max(1, Math.ceil(distance(p, s.last) / 9)));
+      for (let i = 1; i <= samples; i++) {
+        const at = { x: s.last.x + ((p.x - s.last.x) * i) / samples, y: s.last.y + ((p.y - s.last.y) * i) / samples };
+        e.wreck.brush.sample(at, this.local(at), this.pick(at), this.screen, true);
+      }
+      this.draw();
     } else if (e.tool === 'Select' && s.drag && s.item && e.building) {
       const old = s.item.p,
         now = this.square(p, old.floor);
@@ -302,6 +318,10 @@ export class LotCanvas {
     }
     if (!s) return;
     this.stroke = undefined;
+    if (e.wreck) {
+      if (!s.pan) e.wreck.brush.finish(p, this.screen);
+      return;
+    }
     const ghost = this.ghost,
       reason = this.reason;
     this.clear();
@@ -330,6 +350,7 @@ export class LotCanvas {
     }
   }
   clear() {
+    this.desk.wreck?.brush.clear();
     this.ghost = this.mouse = this.hover = undefined;
     this.reason = '';
     this.draw();
@@ -353,6 +374,7 @@ export class LotCanvas {
       this.top.width,
       this.top.height,
       e.grid,
+      !!e.wreck,
       e.floor,
       e.view.view.facing,
       e.draft.id,
@@ -398,6 +420,7 @@ export class LotCanvas {
     const o = source(e.draft).blockPlan?.origin ?? { x: 0, y: 0 },
       a = at(o.x, o.y);
     this.origin = { point: a, label: o.x + ', ' + o.y };
+    if (e.wreck) return;
     c.font = 'bold 12px system-ui';
     c.textAlign = 'center';
     const i = at(w / 2, d + 0.63),
@@ -444,6 +467,12 @@ export class LotCanvas {
       }
     };
     const b = e.building;
+    if (e.wreck) {
+      this.spin.hidden = this.tooltip.hidden = true;
+      t.style.cursor = this.space ? 'grab' : e.wreck.tool === 'Inspect' ? 'default' : 'crosshair';
+      e.wreck.brush.draw(c, this.screen, rim);
+      return;
+    }
     if (b && e.grid && e.tool === 'Build' && (e.floor || e.kind === 'roof' || e.kind === 'unit')) {
       const z = (e.floor + Number(e.kind === 'roof' || e.kind === 'unit')) * FLOOR_Z,
         xy = (i: number, j: number) => this.screen({ x: b.x + i * b.cellSize, y: b.y + j * b.cellSize, z });

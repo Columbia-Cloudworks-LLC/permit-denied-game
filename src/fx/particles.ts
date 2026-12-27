@@ -115,12 +115,18 @@ export class ParticlePool {
     up = 3.2,
     owner?: string,
     tint?: number,
+    size = 1,
+    linger = 1,
+    source?: Particle['wreckSource'],
   ): void {
     let n = 0;
     for (const p of this.items) {
       if (n >= count) return;
       if (p.alive && !p.settled) continue;
       this.launch(p, kind, x, y, z, speed, up, owner, tint);
+      p.size *= size;
+      p.life = p.maxLife *= linger;
+      p.wreckSource = source;
       n++;
     }
   }
@@ -144,6 +150,7 @@ export class ParticlePool {
     p.yardOwner = owner ?? this.ownerAt?.(x, y);
     p.alive = true;
     p.kind = kind;
+    p.wreckSource = undefined;
     p.shape = undefined;
     p.x = x + this.rng.range(-0.15, 0.15);
     p.y = y + this.rng.range(-0.15, 0.15);
@@ -170,7 +177,7 @@ export class ParticlePool {
       if (n >= count) break;
       if (p.alive && !p.settled) continue;
       const a = this.rng.range(0, Math.PI * 2), speed = this.rng.range(3, 7);
-      Object.assign(p, { alive: true, settled: false, kind: 'dust', shape: undefined, yardOwner: owner ?? this.ownerAt?.(x, y),
+      Object.assign(p, { alive: true, settled: false, wreckSource: undefined, kind: 'dust', shape: undefined, yardOwner: owner ?? this.ownerAt?.(x, y),
         x: x + Math.cos(a) * radius, y: y + Math.sin(a) * radius, z: this.rng.range(.3, 1.5),
         vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: 2.2,
         life: 1.1, maxLife: 1.1, size: this.rng.range(.5, 1.1), rot: a, spin: .3, tint: undefined });

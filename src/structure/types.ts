@@ -127,6 +127,7 @@ export interface RooftopFixture {
 }
 
 export interface Cell {
+  wreckRule?: import('../wreck/plan').Rule;
   finish?: import('./blockPlan').Block;
   block?: import('./blockPlan').Block;
   salvageMultiplier?: number;
@@ -172,6 +173,7 @@ export interface RoofVertex {
 }
 
 export interface RoofSection {
+  wreckRule?: import('../wreck/plan').Rule;
   block?: import('./blockPlan').Block;
   /** Original tooth boundaries survive structural/panel clipping. */
   tooth?: { axis: RoofAxis; minX: number; maxX: number; minY: number; maxY: number; eaveZ: number };
@@ -246,6 +248,9 @@ export interface InteriorFixture {
 }
 
 export interface Building {
+  directedLean?: import('../wreck/pose').Lean;
+  /** A cue released a roof, rooftop load or upper slab independently of the tower. */
+  directedPanels?: boolean;
   authoredBlocks?: boolean;
   salvageMultiplier?: number;
   /** Authored hardware supplies its own per-cell paint through Town.placeDecor or yardDisplays. */
@@ -343,6 +348,7 @@ export interface Building {
 }
 
 export interface FloorTile {
+  wreckRule?: import('../wreck/plan').Rule;
   block?: import('./blockPlan').Block;
   strain?: number;
   /** Envelope occupancy retained for roof generation; this location has no physical slab. */
@@ -389,6 +395,7 @@ export type DebrisSkin = "porcelain" | "cushion" | "icebox" | "drawer" | "mattre
 export type GroundKind = "chip" | "splinter" | "dust" | "glass" | "scrape" | "oil" | "crack" | "tire" | "season-track" | "scorch";
 
 export interface Rubble {
+  wreckStay?: number;
   /** A place-owned rigid mesh draws this body and its shadow. */
   siteMesh?: boolean;
   /** Source prop for the town's wreckage painter, fixed at release. */
@@ -636,6 +643,8 @@ export interface BirdFlush {
 export type ParticleKind = "brick" | "concrete" | "wood" | "glass" | "metal" | "dust" | "crop" | "spark" | "steam" | "soot" | "arc" | "flame";
 
 export interface Particle {
+  /** Optional source for picking an authored effect on the test lot. */
+  wreckSource?: { target: string; cue?: string };
   plume?: boolean;
   paper?: boolean;
   shape?: 'ball' | 'foam' | 'ticket' | 'strip' | 'drop' | 'sheet';

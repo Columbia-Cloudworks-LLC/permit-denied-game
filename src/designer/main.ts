@@ -1,5 +1,8 @@
 import '../site/page.css';
 import './style.css';
+import './wreck.css';
+import { WreckDesk } from './wreck';
+import { modeSwitch, renderWreck } from './wreckUi';
 import { initPrivacy } from '../privacy/privacy';
 import { siteFooterMarkup } from '../site/chrome';
 import { BLOCK_KINDS } from '../structure/blockPlan';
@@ -269,6 +272,16 @@ function driving(e: Desk) {
 function refresh() {
   const e = desk!;
   if (!e.active || !stage.isConnected) return;
+  host.classList.toggle('ad-wreck', !!e.wreck);
+  if (e.wreck) {
+    e.wreck.sync();
+    stage.classList.remove('ad-open');
+    renderWreck(e.wreck, top, tools, footer, status, actions);
+    e.status();
+    canvas?.draw();
+    return;
+  }
+  stage.classList.remove('wr-panel');
   host.classList.toggle('ad-playing', e.playing);
   if (e.playing) {
     stage.classList.remove('ad-open');
@@ -405,7 +418,10 @@ function refresh() {
     );
   }
   const bottom = row('ad-bottom', context, dock);
-  tools.append(nav, camera, bottom, help);
+  tools.append(nav, camera, bottom, help, modeSwitch(false, () => {
+    canvas?.cancel();
+    new WreckDesk(e);
+  }));
   if (p) {
     tools.append(p);
     if (old?.querySelector('h2')?.textContent === p.querySelector('h2')?.textContent) p.scrollTop = scroll;
@@ -432,6 +448,10 @@ window.addEventListener('keydown', (ev) => {
   const e = desk,
     key = ev.key.toLowerCase();
   if (modal.open || !e?.active || !stage.isConnected) return;
+  if (e.wreck) {
+    e.wreck.key(ev);
+    return;
+  }
   if (e.playing) {
     if (key === 'escape') e.stop();
     else if (key === 'r') {

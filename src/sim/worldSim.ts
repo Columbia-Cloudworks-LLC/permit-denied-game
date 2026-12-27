@@ -337,6 +337,7 @@ export function stepWorld(
     cash += pieces.cash;
     if (pieces.added) invalidateWorldCollision();
   }
+  if (town.wrecks) for (const run of town.wrecks) cash += run.step(town, dt, particles, events);
   cash += town.stepSite?.(dozer, dt, particles, events) ?? 0;
   if (!dozer.fall && !dozer.deckId) applyGroundDrag(town, dozer, dt);
   stepTrees(town, dt, particles, events);
@@ -852,7 +853,12 @@ export function spawnStructurePiece(town:Town, spawn:StructureStepResult['rubble
       sheet.pitch=-.63;
       return;
     }
-    const pieces=spawnCollapseDebris(town, spawn, spawn.aggregate ? DEBRIS.activeCap : bodyLimit);
+    const cap = spawn.aggregate ? DEBRIS.activeCap : bodyLimit;
+    if (spawn.wreckRule?.debris && town.wreckSpawn) {
+      town.wreckSpawn(town, spawn, cap, spawn.wreckRule);
+      return;
+    }
+    const pieces=spawnCollapseDebris(town, spawn, cap);
     if (spawn.wall && pieces.length) {
       const tone=(spawn.material!=="glass"?spawn.wall.wallColor:undefined) ?? regionalWallPaint(spawn.wall,spawn.material)?.tone;
       if (tone!==undefined) for (const piece of pieces) {

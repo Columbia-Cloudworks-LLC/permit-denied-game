@@ -48,6 +48,7 @@ export interface VehicleDefinition {
     };
 }
 export interface PartState {
+    resistance?: number;
     damage: number;
     mountDamage: number;
     bendX: number;

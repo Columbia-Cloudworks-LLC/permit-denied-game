@@ -14,6 +14,7 @@ import { CONTENT_ASSETS } from './contents';
 import { BUILDING_SITES, instantiateBuildingSite, type BuildingSite } from './buildingSites';
 
 export interface YardAsset {
+  wreck?: import('../wreck/plan').Plan;
   id: string; name: string; category: string; material: string; destruction: string;
   variants: number; w: number; d: number; clearance: number;
   vehicle?: VehicleDefinition;
