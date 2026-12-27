@@ -42,6 +42,8 @@ Linux CI is five parallel jobs so the wall time is the slowest job, not their su
 
 The previous Vitest worker-source rewrite (`scripts/vitest-rpc-timeout*.mjs`) is gone. Unit and integration files run in parallel across the runner's cores, in CI as well as locally. Soak and bench keep a single worker so their timings are not starved by sibling files. The unit project uses `scripts/unit-progress.mjs` to yield between cases after a second of work. A whole file of synchronous cases can otherwise starve worker acknowledgements, even when each case passes. Any case that computes for most of a minute must yield with `pumpVitestRpc()`, as soak and the long campaign-generation matrices do, so birpc ACKs stay under 60s.
 
+Run local gameplay capture and video encoding separately from `npm test`. When both share the CPU, the county and replay cases in `src/game/Game.test.ts` can exceed their 30-second limit. If that happens, check the file once the machine is idle with `npm test -- src/game/Game.test.ts --maxWorkers=1`.
+
 Expected local budgets: unit cases finish in seconds; integration can take a few minutes; soak is the long simulation; bench is measurement-only.
 
 `npm run health` collects V8 coverage (Vitest for `src/`, c8 for `scripts/` and `.claude/hooks/`), merges it into `coverage/coverage-final.json`, and runs `fallow health --coverage` on it. Without coverage, fallow estimates it and flags any untested function at cyclomatic 5 or more. A full run takes about 15 minutes; `-- --quick` collects unit coverage only, and `-- --reuse` rescores the last coverage after an edit. A few timing-bounded generation tests time out under instrumentation; that does not affect the scores, and `npm test` stays the correctness gate.
