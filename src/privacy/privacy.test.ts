@@ -1,12 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
-import { analyticsPage, parseChoice, safeReferrer, sendableEvent, withoutQueuedEvents } from './state';
+import { analyticsPage, parseChoice, safeReferrer, sendableEvent, speedInsightsPage, withoutQueuedEvents } from './state';
 import { RunAnalytics } from './privacy';
 
 describe('analytics privacy boundary', () => {
   it('requires the explicit adult choice, rejecting stale and malformed values', () => {
-    for (const value of [null, '', 'true', 'allowed', '13', '{}', 'adult-allowed', 'adult-v2', 'test-v2-iPad', 'test-v2-Personal name']) expect(parseChoice(value)).toBeNull();
-    expect(parseChoice('adult-v3')).toBe('adult-v3');
+    for (const value of [null, '', 'true', 'allowed', '13', '{}', 'adult-allowed', 'adult-v2', 'adult-v3', 'test-v2-iPad', 'test-v2-Personal name']) expect(parseChoice(value)).toBeNull();
+    expect(parseChoice('adult-v4')).toBe('adult-v4');
     expect(parseChoice('declined')).toBe('declined');
+  });
+  it('excludes debug and verification sessions from Speed Insights, and removes game parameters', () => {
+    for (const flag of ['performanceTest', 'debug', 'diagnostics', 'map', 'lab', 'replay', 'terrainStudy', 'testAsset', 'capture', 'perf']) {
+      expect(speedInsightsPage('https://permitdenied.app/?' + flag + '=1')).toBeNull();
+    }
+    expect(speedInsightsPage('not a URL')).toBeNull();
+    expect(speedInsightsPage('https://preview.vercel.app/')).toBeNull();
+    expect(speedInsightsPage('https://permitdenied.app/?seed=123#hidden')).toBe('https://permitdenied.app/');
   });
   it('reports only authored paths and never query strings or fragments', () => {
     expect(analyticsPage('https://permitdenied.app/catalog/?q=email@example.com&asset=x#secret')).toBeNull();

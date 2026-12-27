@@ -1,4 +1,4 @@
-import { ANALYTICS_KEY, TERMS_KEY, TERMS_VERSION, analyticsPage, parseChoice, safeReferrer, sendableEvent, withoutQueuedEvents, type AnalyticsChoice } from './state';
+import { ANALYTICS_KEY, TERMS_KEY, TERMS_VERSION, analyticsPage, parseChoice, safeReferrer, sendableEvent, speedInsightsPage, withoutQueuedEvents, type AnalyticsChoice } from './state';
 import './style.css';
 
 function read(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
@@ -15,12 +15,33 @@ export const termsAccepted = () => accepted;
 export const privacyOpen = () => !!active?.open;
 export function setAnalyticsTestSession(value: boolean): void { if (testSession !== value) consentEpoch++; testSession = value; }
 function allowed(): boolean {
-  return import.meta.env.PROD && choice === 'adult-v3' && !testSession && !!analyticsPage(location.href) && safeReferrer(document.referrer, location.origin);
+  return import.meta.env.PROD && choice === 'adult-v4' && !testSession && !!analyticsPage(location.href) && safeReferrer(document.referrer, location.origin);
 }
 export const reportingEpoch = () => consentEpoch;
 export function reportingGroup(): string | null {
   if (!allowed() || !accepted) return null;
   return verification ? 'verification' : 'normal';
+}
+// Web Vitals can include work from the start of the document. Never initialize
+// partway through a session or resume after a test world or consent change.
+function startSpeedInsights(): void {
+  if (import.meta.env.VITE_DEPLOY_ENV !== 'production' || verification || !allowed()) return;
+  const epoch = consentEpoch;
+  const eligible = () => epoch === consentEpoch && allowed() && !!speedInsightsPage(location.href);
+  if (!eligible()) return;
+  void import('@vercel/speed-insights').then(({ injectSpeedInsights }) => {
+    if (!eligible()) return;
+    injectSpeedInsights({
+      sampleRate: 1,
+      softNavs: false, // Changing seeds and game modes is not a new page.
+      beforeSend(event) {
+        if (!eligible()) return null;
+        const url = speedInsightsPage(event.url);
+        if (!url || (event.route && event.route !== new URL(url).pathname)) return null;
+        return { ...event, url };
+      },
+    });
+  }).catch(() => { /* Optional reporting must never block play. */ });
 }
 let sdk: Promise<typeof import('@vercel/analytics')> | undefined;
 function activate() {
@@ -64,9 +85,9 @@ function openPrivacySettings(): void {
   if (active?.open) return;
   const { dialog, close } = modal('Help improve PERMIT DENIED', `
     <p>Allow Vercel analytics to help us understand how people play and improve performance and reliability?</p>
-    <p>We report visits, gameplay, loading times, frame rates, simulation and rendering costs, and technical failures. We automatically estimate device type and report broad hardware and memory ranges when available.</p>
+    <p>We use Vercel Web Analytics and Speed Insights to report visits, page responsiveness, layout shifts, gameplay, loading times, frame rates, simulation and rendering costs, and technical failures. We automatically estimate device type and report broad hardware and memory ranges when available.</p>
     <p>You can play without analytics. Players under 18 must decline. No advertising or player profiles.</p>
-    <p>Current choice: <strong>${choice === 'adult-v3' ? 'Allowed' : choice === 'declined' ? 'Declined' : 'Not chosen — off'}</strong></p>
+    <p>Current choice: <strong>${choice === 'adult-v4' ? 'Allowed' : choice === 'declined' ? 'Declined' : 'Not chosen — off'}</strong></p>
     <label class="privacy-check"><input type="checkbox" id="analytics-adult"> I am 18 or older</label>
     <div class="privacy-actions"><button id="analytics-allow" disabled>Allow analytics</button><button id="analytics-decline">Decline</button></div>
     <p><a href="/privacy" target="_blank" rel="noopener noreferrer">Read the Privacy Policy</a> · <button class="privacy-link" id="privacy-close">Close</button></p>
@@ -75,7 +96,7 @@ function openPrivacySettings(): void {
   adult.onchange = () => { allow.disabled = !adult.checked; };
   allow.onclick = () => {
     if (!adult.checked) return;
-    choose('adult-v3');
+    choose('adult-v4');
     close();
   };
   dialog.querySelector<HTMLButtonElement>('#analytics-decline')!.onclick = () => { choose('declined'); close(); };
@@ -110,6 +131,7 @@ export function initPrivacy(prompt = false): void {
   activate();
   // Keep the marker even if the game replaces its URL. It grants no permissions.
   verification = new URLSearchParams(location.search).get('performanceTest') === '1';
+  startSpeedInsights();
   // Existing terms can outlive an analytics revision. Never prompt on disclosure pages.
   const returning = accepted && analyticsPage(location.href) === 'https://permitdenied.app/';
   if (!choice && (prompt || returning)) openPrivacySettings();

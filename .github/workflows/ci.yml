@@ -9,6 +9,7 @@ on:
 
 env:
   FACEBOOK_PAGE_URL: ${{ vars.FACEBOOK_PAGE_URL }}
+  DEPLOY_TARGET: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
   DEPLOY_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 permissions:
@@ -45,6 +46,8 @@ jobs:
       - run: npm run check
       # check already typechecked; build:dist bundles and enforces the JS budget.
       - run: npm run build:dist
+        env:
+          VERCEL_ENV: ${{ env.DEPLOY_TARGET }}
       - run: node scripts/verify-pwa.mjs
       - uses: actions/upload-artifact@v7.0.1
         with:
@@ -101,6 +104,8 @@ jobs:
           path: dist
       - uses: ./.github/actions/setup-playwright
       - run: node scripts/verify-privacy.mjs
+        env:
+          VERCEL_ENV: ${{ env.DEPLOY_TARGET }}
 
   windows:
     runs-on: windows-latest
@@ -167,7 +172,6 @@ jobs:
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       FACEBOOK_APP_ID: ${{ vars.FACEBOOK_APP_ID }}
       REQUIRE_FACEBOOK_APP_ID: '1'
-      DEPLOY_TARGET: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
