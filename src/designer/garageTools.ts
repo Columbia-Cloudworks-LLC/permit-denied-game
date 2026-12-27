@@ -22,6 +22,7 @@ import {
 import { simplify, visibleOn, panelPaint, drawLayer, flipShape, size } from '../garage/livery';
 import type { VehicleSource } from '../vehicle/definitions';
 import { source, editSource, stockCopy, type Source } from './documents';
+import { pretty } from './parts';
 import type { Desk } from './desk';
 import type { DraftPackage } from './package';
 
@@ -513,7 +514,7 @@ export class GarageTools {
       } else if (this.tool === 'Explode') {
         d.parts.forEach((part, i) => {
           const q = position(v, d, i);
-          this.pins.push({ ...screen({ ...q, z: q.z + q.height }), key: part.id, label: part.id });
+          this.pins.push({ ...screen({ ...q, z: q.z + q.height }), key: part.id, label: pretty(part.id) });
         });
       } else {
         pin('roof', 0, 0, 1);

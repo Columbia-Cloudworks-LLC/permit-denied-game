@@ -18,8 +18,17 @@ try {
   await p.keyboard.press('e');
   assert.match(await select('.vg-turn').innerText(), /2 \/ 16/);
   await p.keyboard.press('q');
+  await click('Explode');
+  for (const axle of ['Front', 'Rear'])
+    for (const side of ['Left', 'Right'])
+      assert.equal(await p.getByRole('button', { name: axle + ' ' + side + ' Wheel', exact: true }).count(), 1);
+  await click('Sculpt');
   await click('Fleet');
   await click('County Sheriff');
+  await p.getByLabel('Fleet model').selectOption('pickup');
+  await p.getByLabel('Copies', { exact: true }).selectOption('2');
+  await click('Add numbered copies');
+  await select('.ad-toast').filter({ hasText: 'Saved 2 numbered vehicles' }).waitFor({ timeout: 60000 });
   await p.keyboard.press('Escape');
   await click('Paint');
   await p.getByLabel('Paint view').selectOption('left');

@@ -6,7 +6,7 @@ import { stampHazard } from '../designer/crashLab';
 import { emptyPlan, defaultAim } from '../wreck/plan';
 import { design, enable, fleetCar } from '../designer/garageTools';
 import { blank, readMap, writeMap, key } from '../maps/document';
-import { catalogFor, bindVehicles, stamp } from '../maps/layout';
+import { catalogFor, bindVehicles, stamp, placement, place } from '../maps/layout';
 import { makeRun } from '../maps/run';
 import { compileMap } from '../maps/compile';
 import { templates, validateGarage, put, mount, derby, livery, era, layer, type Garage } from './design';
@@ -104,8 +104,13 @@ describe('Vehicle workshop', () => {
     const catalog = catalogFor(doc.assets);
     const reset = bindVehicles(catalog);
     try {
+      const car = stamp(catalog.get(assetId)!, { x: 19, y: 19 });
+      expect(placement(doc, { ...car, assetId: 'building:ranch' }).blocked).toContain('route');
+      doc.tiles[key(9, 9)].rail = true;
+      expect(placement(doc, car).blocked).toContain('route');
+      delete doc.tiles[key(9, 9)].rail;
       for (const role of ['civilian_traffic', 'pr_van'] as const) {
-        doc.objects.unit = { ...stamp(catalog.get(assetId)!, { x: 19, y: 19 }), role };
+        expect(place(doc, doc, 'unit', { ...car, role })).toBeUndefined();
         const { town } = compileMap(doc, catalog, true);
         const v = town.vehicles.find((v) => v.definitionId === draft.id)!;
         expect(v.traffic?.role).toBe('civilian');
