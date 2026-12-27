@@ -1,9 +1,9 @@
 export const TERMS_VERSION = '2026-12-24';
 export const TERMS_KEY = 'pd.terms';
 export const ANALYTICS_KEY = 'pd.analytics';
-export type AnalyticsChoice = 'adult-v3' | 'declined' | null;
+export type AnalyticsChoice = 'adult-v4' | 'declined' | null;
 export function parseChoice(value: string | null): AnalyticsChoice {
-  return value === 'adult-v3' || value === 'declined' ? value : null;
+  return value === 'adult-v4' || value === 'declined' ? value : null;
 }
 export function analyticsPage(href: string): string | null {
   const url = new URL(href);
@@ -13,6 +13,15 @@ export function analyticsPage(href: string): string | null {
   if (!['/', '/designer', '/privacy', '/terms'].includes(path)) return null;
   return 'https://permitdenied.app' + (path === '/designer' ? '/designer/' : path);
 }
+/** Verification links may still use the existing, separately labeled game counters. */
+export function speedInsightsPage(href: string): string | null {
+  try {
+    const url = new URL(href);
+    if (['performanceTest', 'debug', 'diagnostics', 'map', 'lab', 'replay', 'terrainStudy'].some(key => url.searchParams.has(key))) return null;
+    return analyticsPage(href);
+  } catch { return null; }
+}
+
 /** The vendor sends external referrers separately from beforeSend's URL. Drop
  * analytics for unusual full-path referrers rather than leak their contents. */
 export function safeReferrer(referrer: string, origin: string): boolean {

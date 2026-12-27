@@ -28,6 +28,7 @@ async function deployFirstCounty(page) {
 const output = process.env.PRIVACY_OUTPUT || 'artifacts/privacy';
 await mkdir(output, { recursive: true });
 const VENDOR_STUB = '/* analytics vendor stub: requests are counted, nothing is sent */';
+const SPEED_SCRIPT = '/_vercel/speed-insights/script.js';
 const VENDOR_SCRIPT = /\/_vercel\/insights\/script\.js$/;
 const browser = await chromium.launch({ headless: true });
 const errors = [], evidence = [];
@@ -89,7 +90,7 @@ async function context(options = {}) {
   const scripts = [];
   await ctx.route('https://permitdenied.app/**', async route => {
     const url = new URL(route.request().url());
-    if (url.pathname.startsWith('/_vercel/insights/')) await serveInsights(route, url, scripts);
+    if (url.pathname.startsWith('/_vercel/insights/') || url.pathname.startsWith('/_vercel/speed-insights/')) await serveInsights(route, url, scripts);
     else if (url.pathname === '/sw.js') await route.fulfill({ status: 404, body: '' });
     else await serveDist(route, url.pathname);
   });
@@ -145,11 +146,19 @@ try {
   const loaded = Promise.all([settings.waitForRequest(VENDOR_SCRIPT), page.waitForRequest(VENDOR_SCRIPT)]);
   await settings.locator('#analytics-allow').click();
   await loaded;
+  assert.ok(!scripts.includes(SPEED_SCRIPT), 'No buffered vitals from before consent');
   await page.setViewportSize({ width: 640, height: 420 });
   await page.goto(origin + '/?mode=sandbox&district=classic&seed=123456');
   await page.waitForFunction(() => document.querySelector('.airlift button') || window.vaq?.some(([, e]) => e?.name === 'performance_startup'));
   await page.evaluate(() => document.querySelector('.airlift button')?.click());
   await page.waitForFunction(() => window.vaq?.some(([kind, event]) => kind === 'event' && event.name === 'performance_workload' && event.data.phase === 'initial'), null, { timeout: 90000 });
+  const speedEnabled = process.env.VERCEL_ENV === 'production';
+  assert.equal(scripts.filter(script => script === SPEED_SCRIPT).length, speedEnabled ? 1 : 0);
+  if (speedEnabled) {
+    assert.equal(await page.locator(`script[src="${SPEED_SCRIPT}"]`).getAttribute('data-sample-rate'), '1');
+    const url = await page.evaluate(() => window.siq[0][1]({ type: 'vital', url: location.origin + '/?seed=123#private' }).url);
+    assert.equal(url, origin + '/');
+  }
   const reports = await page.evaluate(() => window.vaq.filter(([kind, e]) => kind === 'event' && e.name.startsWith('performance_')).map(([, e]) => e));
   assert.equal(reports[0].name, 'performance_startup');
   const initial = reports.find(e => e.name === 'performance_initial').data;
@@ -167,6 +176,9 @@ try {
   await settings.getByRole('button', { name: 'Privacy Settings', exact: true }).first().click();
   await settings.locator('#analytics-decline').click();
   await page.waitForFunction(() => window.vaq.every(([kind]) => kind === 'beforeSend'));
+  if (speedEnabled) {
+    assert.equal(await page.evaluate(() => window.siq[0][1]({ type: 'vital', url: location.href })), null);
+  }
   await ctx.close();
   evidence.push('Automatic device classification, startup and timing summaries, seed exclusion and cross-tab withdrawal.');
 
@@ -207,7 +219,7 @@ try {
   evidence.push('Mobile portrait/landscape disclosure and consent layout; Escape handling; gameplay with unavailable browser storage.');
   await denied.close();
   const { ctx: yard, scripts: yardScripts } = await context();
-  await yard.addInitScript(({ version }) => { try { localStorage.setItem('pd.terms', version); localStorage.setItem('pd.analytics', 'adult-v3'); } catch {} }, { version: TERMS_VERSION });
+  await yard.addInitScript(({ version }) => { try { localStorage.setItem('pd.terms', version); localStorage.setItem('pd.analytics', 'adult-v4'); } catch {} }, { version: TERMS_VERSION });
   const yp = await yard.newPage(); await yp.goto(origin + '/?testAsset=vehicle:bus'); await yp.waitForFunction(() => window.__pd?.version === 1);
   await yp.waitForTimeout(300); assert.equal(yardScripts.length, 0); await yard.close();
   evidence.push('Focused test map excluded even with a stored adult opt-in.');

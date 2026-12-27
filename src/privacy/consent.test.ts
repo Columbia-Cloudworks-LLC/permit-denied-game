@@ -31,7 +31,7 @@ describe('privacy choices', () => {
     tick('analytics-adult');
     expect(button('analytics-allow').disabled).toBe(false);
     button('analytics-allow').click();
-    expect(localStorage.getItem(ANALYTICS_KEY)).toBe('adult-v3');
+    expect(localStorage.getItem(ANALYTICS_KEY)).toBe('adult-v4');
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(document.querySelector('#previous'));
   });
@@ -74,7 +74,7 @@ describe('privacy choices', () => {
     expect(button('analytics-allow').disabled).toBe(true);
     tick('analytics-adult');
     button('analytics-allow').click();
-    expect(localStorage.getItem(ANALYTICS_KEY)).toBe('adult-v3');
+    expect(localStorage.getItem(ANALYTICS_KEY)).toBe('adult-v4');
   });
 
   it('keeps analytics off outside production whatever the choice', () => {
