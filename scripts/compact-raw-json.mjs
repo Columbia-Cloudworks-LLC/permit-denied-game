@@ -117,7 +117,8 @@ function encodeRuns(text) {
       const key = text.slice(i, i + min);
       const entries = last.get(key) ?? [];
       entries.unshift(i);
-      if (entries.length > 24) entries.pop();
+      // Common prefixes recur across many layouts in the wider lookback window.
+      if (entries.length > 128) entries.pop();
       last.set(key, entries);
     }
   }

@@ -39,4 +39,9 @@ The attachmentActions chunk keeps the Skunkworks state machines with the lazy eq
 
 The relief chunk contains elevation, the survey and the lattice operations that fit roads and shared building pads. The layout packer also compresses frequent room identifiers and coordinate runs. Its build-time packing pass skips previous tokens, and the content suite checks lossless decoding. The initial yard layout lives in `yardLayout.ts`. The interactive tools in `testYard.ts` and geography panel remain lazy. The production minifier targets ES2022 and performs three compression passes. Both existing byte limits still apply.
 
-For release checks, set `FACEBOOK_PAGE_URL` to the public page URL from the repository variables before running `npm run build`. An empty value lets the minifier remove the menu link and understates the production size.
+For release checks, set `FACEBOOK_PAGE_URL` to the public page URL from the repository variables before running `npm run build`. An empty value lets the minifier remove the menu link and understates the production size. With an authenticated GitHub CLI, reproduce the CI setting from the repository root in Bash.
+
+```bash
+FACEBOOK_PAGE_URL="$(gh api repos/{owner}/{repo}/actions/variables/FACEBOOK_PAGE_URL --jq .value)" &&
+  FACEBOOK_PAGE_URL="${FACEBOOK_PAGE_URL:?Missing public page URL}" npm run build
+```
