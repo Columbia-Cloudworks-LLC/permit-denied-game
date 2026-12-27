@@ -2529,8 +2529,7 @@ private authorityHud(): HudState["authority"] {
       heat: this.dozer.heat,
       track: this.dozer.track,
       pauseRun: this.mode === "pause" ? {
-        cloud: this.rules.cloud,
-        cloudStats: this.campus?.report(),
+        cloud: this.campus?.hud,
         divine: this.divine?.balance(),
         escrow: this.rampage?.gross ?? this.escrow,
         bank: this.rampage ? this.rampage.gross : !this.settled && this.runPays() && this.escrow > 0 ? this.quoteSettlement("bailout").payout : 0,
@@ -2541,7 +2540,7 @@ private authorityHud(): HudState["authority"] {
       home: !!this.rules.home,
       death: this.death,
       won: this.mode === "results" && (this.campaign ? this.campaign.complete : this.cash >= CASH_TARGET && !this.death),
-      cloudOutput: this.campus?.output(),
+      cloud: this.campus?.hud,
       fieldNotice: this.fieldNotice,
       authority: this.authorityHud(),
       season: this.town.season,

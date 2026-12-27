@@ -23,8 +23,7 @@ type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'cities' | 
 
 /** The running game's setup, adopted when the pause menu opens. */
 export interface MenuSetup {
-  cloud?: boolean;
-  cloudStats?: [string, string][];
+  cloud?: import('../world/cloud/status').CloudHud;
   divine?: string;
   checklist?: import('../game/objectives').Checklist;
   session: SessionKind;
@@ -855,15 +854,13 @@ export class OperatorMenu {
       <div><strong>${dollars(setup.escrow)}</strong>Earned</div></header>
       ${setup.checklist ? checklistHtml(setup.checklist) : ''}
       ${setup.divine ? '<div class="divine-summary">' + setup.divine + '</div>' : ''}
-      ${setup.cloudStats ? `<section class="cloud-report"><h3>Clearwater <span>Impact report</span></h3>
-        <dl>${setup.cloudStats.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>` : ''}
+      ${setup.cloud?.report() ?? ''}
       <button class="primary menu-resume" data-menu-action="resume">Resume</button>
-      <div class="desk-actions mission-exits">${setup.cloud ?
-        `<button data-menu-action="restart">Restart Map</button><button data-menu-action="title">${L.mainMenu}</button>` : setup.overtime ?
+      <div class="desk-actions mission-exits">${setup.cloud?.exits ?? (setup.overtime ?
         '<button data-menu-action="end-rampage">End Rampage &amp; Cash Out</button>' :
         `${setup.checklist ? '<button data-menu-action="restart">Restart Map</button>' : ''}<button data-menu-action="abort-yard">Abort Mission – Return to Home Yard</button>
          <button data-menu-action="abort-world">Abort Mission – Return to World Map</button>
-         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to '+(setup.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map')+'</button>' : ''}`}
+         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to '+(setup.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map')+'</button>' : ''}`)}
       </div>
       <nav class="desk-tools">${setup.checklist ? '' : '<button data-nav="equipment">Equipment &amp; Objective</button>'}<button data-nav="settings">Options</button><button data-nav="controls">Controls</button><button data-nav="about">About</button></nav>`;
     return `<header class="pause-ledger">

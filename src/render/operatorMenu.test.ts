@@ -87,7 +87,9 @@ it('only the A.I. Slop text on the main menu opens The Cloud', async () => {
   button('[data-nav=controls]').click();
   expect(button('.slop-stamp')).toBeNull();
   expect(button('.cloud-report')).toBeNull();
-  menu.show('pause', { session: 'sandbox', cloud: true, place: 'The Cloud', cloudStats: [['Reservoir','8%']] });
+  const { createCloudHud } = await import('../world/cloud/status');
+  const cloud = createCloudHud(() => 100, () => [['Reservoir', '8%']]);
+  menu.show('pause', { session: 'sandbox', cloud, place: 'The Cloud' });
   expect(button('.cloud-report dd').textContent).toBe('8%');
   expect(button('.slop-stamp')).toBeNull();
   expect(button('.pause-place').textContent).toBe('The Cloud');

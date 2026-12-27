@@ -65,12 +65,15 @@ it('tracks working racks and announces the last shutdown once, even without a co
     meter = dispatch(town);
   const racks = town.buildings.flatMap((b) => b.fixtures.filter((f) => f.placementId.includes('rack')));
   expect(meter.output()).toBe(100);
+  expect(meter.hud.mobileJob).toBe('The Cloud · Slop output 100%');
   expect(meter.next()).toContain('feedback');
   racks[0].broken = true;
   expect(meter.output()).toBeLessThan(100);
   expect(meter.next()).toBeUndefined();
   for (const rack of racks) rack.broken = true;
   expect(meter.output()).toBe(0);
+  expect(meter.hud.mobileJob).toBe('The Cloud · Offline · Clearwater');
+  expect(meter.hud.report()).toContain('<dt>Slop output</dt><dd>0%</dd>');
   expect(meter.next()).toContain('OFFLINE');
   expect(meter.next()).toBeUndefined();
 });

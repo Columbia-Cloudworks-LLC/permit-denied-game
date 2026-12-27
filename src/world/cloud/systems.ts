@@ -13,6 +13,7 @@ import { hot, silver, stand, supply, steel } from './art';
 import { box } from '../../render/uraniumSigns';
 import { Soundscape } from './sound';
 import { CloudRecord } from './record';
+import { createCloudHud } from './status';
 
 const messages: Record<Department, string> = {
   print: 'CONTENT FARM · The internet is now three pages shorter.',
@@ -59,6 +60,7 @@ export type Hall = ReturnType<typeof bank>;
 export class Campus {
   readonly sound = new Soundscape();
   readonly record: CloudRecord;
+  readonly hud = createCloudHud(() => this.output(), () => this.report());
   readonly halls: Hall[];
   readonly tower: Building;
   readonly generators: Prop[];
