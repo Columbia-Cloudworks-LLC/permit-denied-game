@@ -1,3 +1,4 @@
+import { roles } from '../../garage/design';
 import { COVERS, PINS, TILE, centre } from '../../maps/document';
 import { ZONES, builtins, stamp, place, placement, type Zone } from '../../maps/layout';
 import { Editor, TOOLS, type Drawer } from './editor';
@@ -198,6 +199,21 @@ function inspector(e: Editor, body: HTMLElement) {
       button('Rotate 90°', () => e.rotate()),
       button('Pick up a copy', () => e.choose(o.assetId), '', 'Place another copy'),
     );
+    if (a?.vehicle)
+      body.append(
+        field(
+          'Traffic role',
+          choice(
+            roles,
+            o.role ?? a.vehicle.garage?.design.role ?? 'parked',
+            (role) =>
+              e.change('traffic role', () => {
+                e.doc.objects[id] = { ...o, role };
+              }),
+            'Traffic role',
+          ),
+        ),
+      );
     if (a && a.variants > 1)
       slider(
         'Variant',

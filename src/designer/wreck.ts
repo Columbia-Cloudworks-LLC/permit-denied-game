@@ -11,6 +11,10 @@ import {
 } from '../wreck/plan';
 import type { Moment } from '../wreck/runtime';
 import { whole } from '../wreck/targets';
+import { worldToScreen } from '../world/iso';
+import { stats } from './crashLab';
+import { fresh } from '../garage/design';
+import { registerVehicle } from './smash';
 import { partPose } from '../vehicle/runtime';
 import type { DriveInput } from '../vehicle/dozer';
 import type { Desk } from './desk';
@@ -76,8 +80,12 @@ export class WreckDesk {
   rate = 1;
   limit = 300;
   follow = false;
+  trackVehicle = false;
+  private camera?: Desk['view']['camera'];
   baseline = false;
   reference?: Plan;
+  private comparison?: DraftPackage;
+  softness: import('../garage/design').Sector['softness'] = 'standard';
   playing = false;
   recording = false;
   busy = false;
@@ -88,6 +96,8 @@ export class WreckDesk {
   pin?: { event: Moment; delta: number };
   replay!: Replay;
   private loaded?: DraftPackage;
+  private useCleanCheckpoint = false;
+  private livePaint = false;
   private generation = 0;
   private pending = 0;
   private detach?: () => void;
@@ -99,6 +109,10 @@ export class WreckDesk {
   refreshEvents = () => {};
   constructor(readonly e: Desk) {
     this.selected = e.part?.p.id ?? '';
+    if (e.view.lot?.bay.vehicle?.custom) {
+      this.trackVehicle = true;
+      this.camera = { ...e.view.camera };
+    }
     this.pane = this.selected ? 'Inspect' : '';
     e.drawer = '';
     e.wreck = this;
@@ -143,7 +157,12 @@ export class WreckDesk {
     return out.sort((a, b) => Number(b.startsWith('@')) - Number(a.startsWith('@')));
   }
   private build() {
-    const subject = this.subject;
+    const subject = this.baseline && this.comparison ? readSubject(this.comparison) : this.subject;
+    if (this.baseline && !this.reference && subject.kind === 'vehicle' && subject.definition.garage) {
+      const g = subject.definition.garage.design;
+      g.sectors = fresh(subject.source).sectors;
+      g.joints = {};
+    }
     if (this.baseline && this.reference) subject.wreck = this.reference;
     else if (this.previewPlan) subject.wreck = this.previewPlan;
     this.replay = new Replay(subject, this.e.view.view, {
@@ -159,6 +178,15 @@ export class WreckDesk {
   sync() {
     if (this.loaded === this.e.draft) return;
     const first = !this.loaded;
+    if (this.loaded && this.replay?.lot.bay.vehicle?.custom && !this.baseline && !this.follow) {
+      const before = source(this.loaded),
+        after = source(this.e.draft);
+      const physics = (s: typeof before) => {
+        const g = s.garage as import('../garage/design').Garage | undefined;
+        return JSON.stringify({ ...s, garage: g && { ...g, sectors: null, joints: null } });
+      };
+      this.useCleanCheckpoint = physics(before) === physics(after);
+    }
     this.loaded = this.e.draft;
     this.index.clear();
     for (const item of this.e.parts) this.index.set(item.p.id, item);
@@ -169,7 +197,12 @@ export class WreckDesk {
     this.baseline = false;
     this.photos = [];
     if (!this.cue) this.cueId = '';
-    this.seek(first ? 0 : this.frame, true, !!this.pin && this.follow, true);
+    if (this.livePaint && !first) {
+      this.livePaint = false;
+      this.replay.run.plan.cues = structuredClone(this.plan.cues);
+      this.replay.checkpoints.clear();
+      this.show();
+    } else this.seek(first ? 0 : this.frame, true, !!this.pin && this.follow, true);
     if (!this.parts.has(this.selected)) this.selected = this.parts.size === 1 ? whole : '';
     if (first && innerWidth < 781) this.e.view.fit();
   }
@@ -209,6 +242,30 @@ export class WreckDesk {
   }
   setCue(values: Partial<Cue>) {
     if (values.target) this.selected = values.target;
+    const current = this.cue;
+    if (
+      current &&
+      this.replay.lot.bay.vehicle?.custom &&
+      !this.playing &&
+      !this.busy &&
+      !this.baseline &&
+      ['dust', 'smoke', 'sparks'].includes(current.action) &&
+      Object.keys(values).every((k) => k === 'tint' || k === 'scale')
+    ) {
+      const c = this.replay.run.plan.cues.find((c) => c.id === this.cueId)!;
+      const scale = (values.scale ?? c.scale ?? 1) / (c.scale ?? 1);
+      for (const particle of this.replay.fx.items)
+        if (particle.alive && particle.wreckSource?.cue === c.id) {
+          particle.size *= scale;
+          if ('tint' in values) particle.tint = values.tint ? parseInt(values.tint.slice(1), 16) : undefined;
+        }
+      Object.assign(c, values);
+      if (this.previewing) {
+        this.show();
+        return;
+      }
+      this.livePaint = true;
+    }
     this.edit((p) => {
       const c = p.cues.find((c) => c.id === this.cueId);
       if (c) Object.assign(c, values);
@@ -309,6 +366,27 @@ export class WreckDesk {
   }
   private show() {
     this.frame = this.replay.frame;
+    const car = this.replay.lot.bay.vehicle;
+    if (car && this.trackVehicle && this.camera) {
+      if (!this.frame) this.e.view.camera = { ...this.camera };
+      else {
+        const centre = worldToScreen(car.x, car.y, car.elev + 0.44);
+        const size = this.e.view.size(),
+          d = this.replay.lot.bay.asset.vehicle!;
+        const zoom = Math.max(
+          1,
+          Math.min(
+            this.camera.zoom,
+            (size.width - 70) / (24 * (d.length + d.width + 2)),
+            (size.height - 215) / (14 * (d.length + d.width + d.height + 1)),
+          ),
+        );
+        this.e.view.camera = { ...centre, zoom };
+      }
+    }
+    const results = document.querySelector('.vg-results'),
+      v = this.replay.lot.bay.vehicle;
+    if (results && v) results.textContent = (this.baseline ? 'Reference · ' : 'Current · ') + stats(v);
     this.e.view.replay = this.replay;
     this.e.view.render();
     this.update();
@@ -342,7 +420,18 @@ export class WreckDesk {
       pin = follow ? this.pin : undefined;
     if (rebuild) this.events = [];
     let goal = Math.max(0, Math.min(this.limit, Math.round(target)));
-    if (rebuild || !this.replay || goal < this.replay.frame) this.build();
+    const reuse = this.useCleanCheckpoint;
+    this.useCleanCheckpoint = false;
+    if (rebuild || !this.replay || goal < this.replay.frame) {
+      if ((!rebuild || reuse) && this.replay?.checkpoints.restore(this.replay, goal, reuse)) {
+        this.observed = 0;
+        if (reuse) {
+          const body = this.e.view.lot!.bay.asset.vehicle!;
+          this.replay.lot.bay.asset = { ...this.replay.lot.bay.asset, vehicle: body };
+          registerVehicle(body);
+        }
+      } else this.build();
+    }
     const run = this.replay;
     this.busy = true;
     const advance = () => {
@@ -390,6 +479,7 @@ export class WreckDesk {
   toggleReference() {
     this.pause(false);
     this.reference = this.reference ? undefined : structuredClone(this.plan);
+    this.comparison = this.reference ? structuredClone(this.e.draft) : undefined;
     if (this.baseline) this.compare();
     else this.e.refresh();
   }
@@ -438,6 +528,15 @@ export class WreckDesk {
         if (performance.now() >= deadline) break;
       }
       if (this.frame !== this.replay.frame) {
+        const v = this.replay.lot.bay.vehicle;
+        if (v?.custom) {
+          const cue = this.replay.lastCue(this.frame);
+          const card = cue && this.plan.cues.find((c) => c.id === cue.cue);
+          if (card?.punch) {
+            previous += card.punch * (1000 / 60);
+            owed = 0;
+          }
+        }
         this.remember();
         this.show();
       }
@@ -496,6 +595,9 @@ export class WreckDesk {
     this.cancel();
     this.e.wreck = undefined;
     this.e.view.replay = undefined;
+    if (this.camera) this.e.view.camera = this.camera;
+    const body = this.e.view.lot?.bay.asset.vehicle;
+    if (body) registerVehicle(body);
     document.removeEventListener('visibilitychange', this.observer);
     window.removeEventListener('resize', this.resize);
   }
@@ -507,6 +609,20 @@ export class WreckDesk {
   }
   key(ev: KeyboardEvent) {
     const k = ev.key.toLowerCase();
+    if (
+      this.e.draft.kind === 'vehicle' &&
+      !this.recording &&
+      !ev.ctrlKey &&
+      !ev.metaKey &&
+      (k === 'q' || k === 'e') &&
+      !(ev.target instanceof Element && ev.target.closest('input,textarea,select'))
+    ) {
+      this.e.view.view.facing = (this.e.view.view.facing + (k === 'q' ? 3.75 : 0.25)) % 4;
+      this.seek(this.frame, true);
+      this.e.refresh();
+      ev.preventDefault();
+      return;
+    }
     if (k === 'escape') {
       if (this.playing || this.busy || this.testing) this.pause();
       else if (this.pane) {

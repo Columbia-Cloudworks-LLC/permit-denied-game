@@ -1,0 +1,275 @@
+.vg-turn,
+.vg-mini,
+.vg-slide,
+.vg-wrap,
+.vg-colors,
+.vg-models {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vg-mini,
+.vg-turn {
+  position: absolute;
+  border-radius: 13px;
+  padding: 4px;
+  background: #102522;
+  border: 1px solid #d9ffe330;
+  box-shadow: var(--ad-shadow);
+  font-size: 12px;
+}
+.vg-turn {
+  bottom: 16px;
+  left: 74px;
+  font-variant-numeric: tabular-nums;
+}
+.ad .vg-turn button {
+  font-size: 22px;
+  line-height: 1;
+  padding: 5px 12px;
+}
+.vg-mini {
+  top: 16px;
+  right: 16px;
+  width: 138px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+.vg-mini:has(canvas) {
+  padding: 4px;
+}
+.vg-mini canvas {
+  border-radius: 9px;
+  display: block;
+}
+.ad .vg-mini button {
+  font-size: 11px;
+  padding: 4px;
+  min-height: 28px;
+  flex: 1;
+}
+.ad-open .vg-mini {
+  display: none;
+}
+.vg-models,
+.vg-wrap {
+  flex-wrap: wrap;
+}
+.vg-models .ad-option {
+  flex: 1 1 42%;
+}
+.ad .vg-panel button {
+  font-size: 13px;
+  min-height: 36px;
+  padding: 7px 10px;
+}
+.ad .vg-panel .ad-field {
+  grid-template-columns: minmax(72px, 37%) 1fr;
+}
+.vg-slide input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #94dfac;
+}
+.vg-slide output {
+  font-size: 11px;
+  min-width: 29px;
+  text-align: right;
+}
+.vg-colors {
+  justify-content: center;
+  gap: 4px;
+}
+.ad .vg-colors :is(button, input) {
+  min-width: 23px;
+  width: 23px;
+  min-height: 23px;
+  height: 23px;
+  padding: 0;
+  border: 1px solid #ffffff4a;
+  border-radius: 50%;
+}
+.ad .vg-colors button[aria-pressed='true'] {
+  outline: 2px solid #aff1e0;
+}
+.ad .vg-context {
+  max-width: 100%;
+  overflow-x: auto;
+  display: flex;
+  align-items: center;
+}
+.ad .vg-context select {
+  width: auto;
+  max-width: 126px;
+}
+.ad .vg-bottom .ad-dock {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.ad .vg-bottom .ad-dock button {
+  padding: 9px 12px;
+  min-width: max-content;
+  min-height: 40px;
+}
+.ad .vg-meter {
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1200px) {
+  .ad-open .vg-turn,
+  .ad:has(.vg-context) .vg-turn {
+    bottom: 160px;
+    left: 15px;
+  }
+}
+@media (max-width: 900px) {
+  .ad .vg-turn {
+    bottom: 150px;
+    left: 8px;
+  }
+  .ad .vg-mini {
+    display: none;
+  }
+  .ad .vg-bottom {
+    max-width: calc(100% - 90px);
+    left: calc(50% + 28px);
+  }
+  .ad .vg-bottom .ad-dock button {
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 670px) {
+  .ad .ad-tools .vg-switch {
+    left: 50%;
+    top: 8px;
+    transform: translateX(-50%);
+    display: flex;
+  }
+  .ad .ad-tools:has(.vg-switch) .ad-nav {
+    top: 58px;
+    left: 8px;
+  }
+  .ad .ad-tools:has(.vg-switch) .ad-nav button span {
+    display: inline;
+  }
+  .ad .vg-panel {
+    z-index: 3;
+  }
+  .ad .vg-context {
+    justify-content: flex-start;
+  }
+  .ad .vg-bottom .ad-dock {
+    justify-content: flex-start;
+  }
+  .ad .vg-turn {
+    bottom: 134px;
+  }
+  .ad .vg-meter {
+    font-size: 10px;
+  }
+}
+
+.ad:not(.ad-wreck):has(.vg-switch) .ad-top .ad-badge span {
+  display: inline;
+}
+@media (max-width: 900px) {
+  .ad:not(.ad-wreck) .ad-tools:has(.vg-switch) .ad-camera {
+    left: auto;
+    right: 8px;
+    top: 58px;
+    bottom: auto;
+    flex-direction: row;
+    display: flex;
+  }
+  .ad:not(.ad-wreck) .ad-tools:has(.vg-switch) .ad-nav {
+    left: 8px;
+    right: auto;
+    top: 58px;
+  }
+  .ad:not(.ad-wreck) .ad-tools:has(.vg-switch) .ad-nav button span {
+    display: inline;
+  }
+  .ad:not(.ad-wreck) .ad-tools:has(.vg-switch) .ad-nav button {
+    min-width: auto;
+    width: auto;
+    padding: 5px 8px;
+  }
+  .ad .ad-tools .vg-bottom {
+    max-width: calc(100% - 16px);
+    left: 50%;
+    bottom: 8px;
+  }
+  .ad .vg-turn {
+    left: 10px;
+    bottom: 121px;
+  }
+  .ad .vg-mini {
+    display: flex;
+    top: auto;
+    bottom: 121px;
+    right: 10px;
+    width: auto;
+  }
+  .ad .vg-mini:has(canvas) {
+    width: 106px;
+  }
+  .ad .vg-mini canvas {
+    width: 96px;
+    height: 96px;
+  }
+  .ad .ad-open .vg-mini {
+    display: none;
+  }
+  .ad .vg-mini button {
+    min-height: 34px;
+    font-size: 11px;
+  }
+  .ad .vg-mini button span {
+    white-space: nowrap;
+  }
+  .ad .vg-mini:has(canvas) button {
+    padding: 2px;
+    font-size: 10px;
+  }
+  .ad .vg-context,
+  .ad .vg-bottom .ad-dock {
+    scrollbar-width: thin;
+    scrollbar-color: #618679 transparent;
+  }
+  .ad .vg-context > * {
+    flex-shrink: 0;
+  }
+  .ad .vg-panel {
+    max-height: 46%;
+    height: auto;
+  }
+  .ad-open:has(.vg-panel) .ad-bottom,
+  .ad-open:has(.vg-panel) .vg-turn {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .ad:not(.ad-wreck) .ad-tools:has(.vg-switch) .ad-nav button svg {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  .ad .vg-mini,
+  .ad:not(.ad-wreck) .ad-tools:has(.vg-switch) .ad-camera {
+    display: none;
+  }
+  .ad .vg-turn {
+    bottom: auto;
+    top: 8px;
+    left: auto;
+    right: 8px;
+  }
+  .ad .ad-tools .vg-bottom .ad-dock button {
+    min-height: 28px;
+  }
+  .ad .vg-bottom {
+    bottom: 4px;
+  }
+}

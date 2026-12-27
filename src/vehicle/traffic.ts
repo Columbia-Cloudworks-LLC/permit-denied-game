@@ -453,7 +453,7 @@ function replan(town: Town, state: TrafficState, v: VehicleState, a: TrafficAgen
 }
 
 /** The reachable lane passing closest to a point. */
-function laneNearest(network: RoadNetwork, x: number, y: number, reachable: ReadonlyMap<string, number>): string | undefined {
+export function laneNearest(network: RoadNetwork, x: number, y: number, reachable: ReadonlyMap<string, number>): string | undefined {
   let best: string | undefined, bestD = Infinity;
   for (const id of reachable.keys()) {
     const lane = indexNetwork(network).laneById.get(id);
@@ -476,7 +476,7 @@ function turnsOnto(network: RoadNetwork, fromId: string, toId: string): boolean 
   return Math.abs(wrapAngle(Math.atan2(q[1]!.y - q[0]!.y, q[1]!.x - q[0]!.x) - out)) > 0.35;
 }
 
-function setPath(network: RoadNetwork, v: VehicleState, a: TrafficAgent, lanes: string[], fresh: boolean): void {
+export function setPath(network: RoadNetwork, v: VehicleState, a: TrafficAgent, lanes: string[], fresh: boolean): void {
   const path: TrafficAgent['path'] = [];
   const idx = indexNetwork(network), hw = vehicleDefinition(v.definitionId).width * v.scale * 0.5;
   lanes.forEach((id, li) => {
@@ -534,7 +534,7 @@ function pickUnit(state: TrafficState): string {
 
 const unitOf = (v: VehicleState) => AUTHORITY_UNITS[v.definitionId] ?? AUTHORITY_UNITS['police-cruiser']!;
 
-function newAgent(role: TrafficRole, exitLane: string, cruise: number): TrafficAgent {
+export function newAgent(role: TrafficRole, exitLane: string, cruise: number): TrafficAgent {
   return {
     role, mode: role === 'police' ? 'pursue' : 'cruise', lanes: [], path: [], pathIndex: 0, exitLane, cruise,
     modeT: 0, turnStartHeading: 0, sawX: 0, sawY: 0, sawAt: -Infinity, repathAt: 0, stuckT: 0, jamT: 0, hitCd: 0,
@@ -551,7 +551,7 @@ function spotClear(town: Town, x: number, y: number, radius: number, onLane = fa
 
 /** Pick among reachable, clear destinations only. Avoiding trivial returns at entry and
  * precomputing the route here saves the old second whole-network search after each spawn. */
-function trip(network: RoadNetwork, state: TrafficState, lane: string): string[] | undefined {
+export function trip(network: RoadNetwork, state: TrafficState, lane: string): string[] | undefined {
   if (state.laneBlocked.has(lane)) { state.stats.blockedOrigins++; return; }
   if (!canSearch(network, state, lane)) return;
   const { dist, prev } = routeFrom(network, lane, { police: false, state, requireClear: true });

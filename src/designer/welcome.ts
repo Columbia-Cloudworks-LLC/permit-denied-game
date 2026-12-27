@@ -1,3 +1,5 @@
+import { templates } from '../garage/design';
+import { enable } from './garageTools';
 import { siteFooterMarkup } from '../site/chrome';
 import { brand, btn, el, filter, heading, icon, row, tabs, toggled } from './ui';
 import {
@@ -36,7 +38,7 @@ const cards: Card[] = [
         : a.group === 'special' || a.tags.includes('landmark')
           ? 'Landmark'
           : 'Building',
-    draft: () => stockCopy(a.id),
+    draft: () => (a.group === 'vehicles' ? enable(stockCopy(a.id)) : stockCopy(a.id)),
   })),
   ...props.map((a) => ({
     id: a.id,
@@ -201,7 +203,23 @@ export function welcome(host: HTMLElement, a: LibraryActions, browse: (mine: boo
     const name = kind === 'Landmark' ? 'Landmark' : kind;
     const b = btn(
       name,
-      () => a.open(newAsset(kind)),
+      () => {
+        if (kind !== 'Vehicle') return a.open(newAsset(kind));
+        const picks = row('vg-models');
+        for (const [id, model] of templates)
+          picks.append(btn(model, () => a.open(enable(stockCopy(id))), 'ad-option', 'Vehicle'));
+        intro.replaceChildren(
+          el('div', 'ad-eyebrow', 'Vehicle workshop'),
+          el('h1', '', 'Choose a body'),
+          el('p', '', 'Start with a template, then shape it, paint it and try a crash test.'),
+          picks,
+          row(
+            'ad-links',
+            btn('All built-in vehicles', () => browse(false), 'accent', 'Clone'),
+            btn('Back', () => welcome(host, a, browse, back)),
+          ),
+        );
+      },
       'ad-option',
       '',
       kind === 'Landmark' ? 'Landmark / Monument' : 'New ' + kind,

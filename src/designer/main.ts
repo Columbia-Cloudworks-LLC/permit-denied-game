@@ -1,6 +1,9 @@
 import '../site/page.css';
 import './style.css';
 import './wreck.css';
+import './garage.css';
+import { garage } from './garageTools';
+import { renderGarage, modes } from './garageUi';
 import { WreckDesk } from './wreck';
 import { modeSwitch, renderWreck } from './wreckUi';
 import { initPrivacy } from '../privacy/privacy';
@@ -77,6 +80,9 @@ function resize() {
   if (desk.playing) return;
   desk.view.fit();
 }
+window.addEventListener('resize', () => {
+  if (desk?.history && desk.draft.kind === 'vehicle' && !desk.wreck) resize();
+});
 function resume() {
   if (!desk) return;
   desk.active = true;
@@ -277,6 +283,7 @@ function refresh() {
     e.wreck.sync();
     stage.classList.remove('ad-open');
     renderWreck(e.wreck, top, tools, footer, status, actions);
+    if (e.draft.kind === 'vehicle') tools.querySelector('.wr-switch')?.replaceWith(modes(e));
     e.status();
     canvas?.draw();
     return;
@@ -293,6 +300,7 @@ function refresh() {
     scroll = old?.scrollTop ?? 0;
   const p = panel(e, actions);
   tools.replaceChildren();
+  if (e.draft.kind === 'vehicle') return renderGarage(e, tools, footer, status, p, scroll);
   stage.classList.toggle('ad-open', !!p);
   const v = e.view.view;
   const nav = row(
@@ -418,10 +426,16 @@ function refresh() {
     );
   }
   const bottom = row('ad-bottom', context, dock);
-  tools.append(nav, camera, bottom, help, modeSwitch(false, () => {
-    canvas?.cancel();
-    new WreckDesk(e);
-  }));
+  tools.append(
+    nav,
+    camera,
+    bottom,
+    help,
+    modeSwitch(false, () => {
+      canvas?.cancel();
+      new WreckDesk(e);
+    }),
+  );
   if (p) {
     tools.append(p);
     if (old?.querySelector('h2')?.textContent === p.querySelector('h2')?.textContent) p.scrollTop = scroll;
@@ -463,6 +477,7 @@ window.addEventListener('keydown', (ev) => {
   if (key === 'escape') {
     canvas?.cancel();
     if (e.drawer) e.toggle(e.drawer);
+    else if (e.draft.kind === 'vehicle') garage(e).open();
     else e.select('');
     return;
   }
@@ -471,7 +486,11 @@ window.addEventListener('keydown', (ev) => {
     if (key === 'z' || key === 'y') e.undo(key === 'y' || ev.shiftKey);
     else if (key === 's') void e.publish();
     else return;
-  } else if (key === 'g') e.view.fit();
+  } else if (e.draft.kind === 'vehicle' && (key === 'q' || key === 'e' || key === 'r'))
+    garage(e).turn(key === 'q' ? -1 : 1);
+  else if (e.draft.kind === 'vehicle' && key === 'delete' && (garage(e).vinyl || garage(e).inspector === 'Mount'))
+    garage(e).remove();
+  else if (key === 'g') e.view.fit();
   else if (key === 'r') e.rotate();
   else if (key === 'delete' || key === 'backspace') e.remove();
   else if (key === ' ' && canvas) {

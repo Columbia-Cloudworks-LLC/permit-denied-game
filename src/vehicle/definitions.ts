@@ -332,7 +332,7 @@ export function validateVehicle(d: VehicleDefinition): void {
     const fail = (reason: string): never => { throw new Error(`Vehicle ${d.id}: ${reason}`); };
     if (!d.id || !d.name || ![d.length, d.width, d.height, d.mass, d.drive.speed, d.drive.accel, d.drive.wheelbase].every(v => Number.isFinite(v) && v > 0))
         fail('invalid dimensions or movement');
-    if (d.parts.length > 16 || d.parts.length < 2)
+    if (d.parts.length > (d.garage ? 36 : 16) || d.parts.length < 2)
         fail('expected 2–16 damage regions');
     if (new Set(d.parts.map(p => p.id)).size !== d.parts.length)
         fail('duplicate part');

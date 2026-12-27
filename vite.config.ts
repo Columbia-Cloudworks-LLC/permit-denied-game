@@ -91,6 +91,7 @@ export default defineConfig({
         '**/terms/**',
         '**/social/**',
         '**/assets/designer-*',
+        '**/assets/logo-*',
         '**/assets/designerMap-*',
         '**/assets/storage-*',
         // The game imports privacy-*.js and its CSS at boot. Only the standalone
@@ -111,7 +112,7 @@ export default defineConfig({
     devOptions: { enabled: false },
   })],
   // Generated capture galleries are not application entry points.
-  optimizeDeps: { entries: ["index.html"] },
+  optimizeDeps: { entries: ["index.html"], include: ["dompurify"] },
   server: {
     watch: { ignored: ["**/artifacts/**", "**/docs/visual-verification/**"] },
     host: true,

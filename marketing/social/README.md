@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Vehicle Editor | [Last Ride](vehicle-editor/last-ride.mp4) | [Rotate a sheriff cruiser and interceptor, then ram a derby pickup with volatile cargo](vehicle-editor/last-ride-gameplay.mp4) |
 | Wreck Editor | [Take Two](wreck-editor/take-two.mp4) | [Rewind a dozer strike and replay it with a timed six-storey collapse](wreck-editor/take-two-gameplay.mp4) |
 | The Cloud | [Losing its footing](the-cloud/footing.mp4) | [Bring the cooling tower down across the compute hall](the-cloud/footing-gameplay.mp4) |
 | The Cloud | [Clearwater](the-cloud/clearwater.mp4) | [Breach the Slop Factory, topple Net Zero Cooling and watch the lake refill](the-cloud/clearwater-gameplay.mp4) |
