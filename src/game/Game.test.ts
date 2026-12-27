@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import '../render/domTestShims';
 import { TERMS_KEY, TERMS_VERSION } from '../privacy/state';
 import { CAMPAIGN_LEVELS } from './campaign';
 import { ArcadeRun } from './arcade';
 import { CLEAR_BONUS } from './rampage';
 import { createBuildingFromArchetype } from '../structure/building';
-import { countySeed, countyWeather } from '../world/counties';
+import * as rural from '../world/rural';
+import { createTown } from '../world/town';
+import { countySeed, countyWeather } from './overworld';
 import { COPY, MATCH_SECONDS, SIM_DT } from './constants';
 
 // The game boots against a stand-in Pixi application: no GPU, no ticker. Frames are driven by hand.
@@ -344,6 +346,19 @@ function lastRoof() {
   return roof;
 }
 
+// Each debug flow builds four towns. Use the three-building showcase for the
+// layout only. The game still resolves the county, seed, level and weather on
+// each reset. Real neighborhood generation runs in destinationGeometry.test.ts.
+function useSmallCountyLayouts() {
+  const layout = vi.spyOn(rural, 'generateRuralLayout').mockImplementation(
+    (district, seed, topology = 'county', campaign, environment) => {
+      const town = createTown({ district: 'classic', seed, showcase: true, season: environment?.season });
+      return { ...town, district, topology, campaignLevel: campaign?.id, biome: environment?.biome ?? town.biome };
+    },
+  );
+  onTestFinished(() => { layout.mockRestore(); });
+}
+
 describe('time challenge', () => {
   beforeEach(() => {
     game.setSession('challenge');
@@ -516,6 +531,7 @@ describe('time challenge', () => {
   });
 
   it('moves an overworld run to the matching county when the debug bar jumps levels', async () => {
+    useSmallCountyLayouts();
     await internal.hud.onStart!({ kind: 'challenge', season: 'spring', regionId: 'US-IA', countyIndex: 2, weather: 'storm', effects: 'on', mapSeed: 9 });
     game.jumpCampaignLevel('city-downtown');
     expect(internal.campaign?.levelIndex).toBe(5);
@@ -535,16 +551,19 @@ describe('time challenge', () => {
   });
 
   it('keeps an overworld county when Debug switches Sandbox to Time Challenge', async () => {
+    useSmallCountyLayouts();
     await internal.hud.onStart!({ kind: 'sandbox', season: 'winter', regionId: 'US-OR', countyIndex: 3, weather: 'fog', effects: 'on', mapSeed: 21 });
     internal.frame(5);
+    const township = { regionId: 'US-OR', campaignLevel: 'township', seed: countySeed('US-OR', 3) };
+    expect(internal.town).toMatchObject(township);
     expect((await import('./lastStop')).lastStop()).toMatchObject({ regionId: 'US-OR', index: 3 });
     key('n'); frames(1);
-    expect(internal.town.seed).not.toBe(countySeed('US-OR', 3));
+    expect(internal.town.seed).not.toBe(township.seed);
     game.setSession('challenge');
     expect(internal.campaign?.levelIndex).toBe(2);
     expect(internal.campaign?.county).toEqual({ regionId: 'US-OR', index: 3, destinationId: 'gn-5747882', weather: 'fog', mapSeed: 21 });
     expect(internal.campaign?.season).toBe('winter');
-    expect(internal.town.seed).toBe(countySeed('US-OR', 3));
+    expect(internal.town).toMatchObject(township);
     expect(internal.town.weather).toMatchObject({ condition: 'fog' });
     const progress = (internal as unknown as { countyProgress: { isCleared(region: string, index: number): boolean } }).countyProgress;
     internal.campaign!.complete = true;
@@ -552,6 +571,7 @@ describe('time challenge', () => {
     expect(progress.isCleared('US-OR', 3)).toBe(true);
     game.setSession('sandbox');
     expect(internal.campaign).toBeNull();
+    expect(internal.town).toMatchObject(township);
     expect(location.search).toContain('region=US-OR');
     expect(location.search).toContain('county=3');
   });
