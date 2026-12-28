@@ -18,6 +18,7 @@ export async function staticDeploymentFiles(directory) {
       { src: '/assets/(.*)', headers: { 'cache-control': 'public, max-age=31536000, immutable' }, continue: true },
       { src: '/designer', status: 308, headers: { Location: '/designer/' } },
       { src: '/designer/', dest: '/designer/index.html', headers: { 'cache-control': 'no-cache' } },
+      { src: '/(index\\.html)?', headers: { 'cache-control': 'no-cache' }, continue: true },
       { src: '/build.json', headers: { 'cache-control': 'no-store' }, continue: true },
       { src: '/sw.js', headers: { 'cache-control': 'no-cache', 'content-type': 'application/javascript; charset=utf-8' }, continue: true },
       { src: '/workbox-(.*)\\.js', headers: { 'cache-control': 'public, max-age=31536000, immutable' }, continue: true },

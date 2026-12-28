@@ -59,11 +59,13 @@ npm run preview          # serve the production build
 
 Mobile UI verification: with the Vite dev server running and Playwright Chromium installed (`npx playwright install chromium`), run `npm run test:mobile`. Set `MOBILE_TEST_URL` if using another port. The check covers phone/tablet geometry, an installed-display landscape viewport, PWA manifest/icon discovery, multi-touch resets, menus, warnings and permit resubmission; screenshots go to the ignored `docs/visual-verification/mobile-ui/` directory. Service-worker registration is verified from the production bundle by `npm run test:pwa` after `npm run build`. Point `MOBILE_TEST_URL` at `npm run preview` to also fetch `/sw.js` from that mobile pass.
 
+To check installed updates locally, keep the previous production build in `artifacts/previous`, build the new revision into `dist` and run `node scripts/verify-pwa-updates.mjs artifacts/previous dist`. Use different release versions or `DEPLOY_SHA` values. Append `--legacy` when starting with 2.0.6 or earlier. The test serves both builds at one local origin and uses an isolated Chromium profile.
+
 ## Play
 
 https://permitdenied.app (also https://www.permitdenied.app)
 
-On current Android Chrome, open the site and use **Install app**. That installs PERMIT DENIED as an application, not a browser bookmark: the home screen and launcher show the game icon, and launch opens `https://permitdenied.app/` fullscreen in landscape without browser tabs or the address bar. After one successful online load, the installed app can reopen its cached shell while briefly offline. Catalog, designer, privacy, and terms pages are not part of that shell and fail clearly without a network. A newer release does not replace code during an active demolition; the title screen and pause menu show **Reload Latest Build** when a waiting worker is ready.
+On current Android Chrome, open the site and use **Install app**. That installs PERMIT DENIED as an application, not a browser bookmark: the home screen and launcher show the game icon, and launch opens `https://permitdenied.app/` fullscreen in landscape without browser tabs or the address bar. After one successful online load, the installed app can reopen its cached shell while briefly offline. Catalog, designer, privacy, and terms pages are not part of that shell and fail clearly without a network. Online launches request the current game first. If the connection fails or stalls, the last installed build remains playable. The game checks again when it comes back online, returns to the foreground or reaches the title screen. A newer release loads automatically at the title. An active or paused run can finish without interruption.
 
 Source: https://github.permitdenied.app (permanent redirect to the GitHub repository)
 

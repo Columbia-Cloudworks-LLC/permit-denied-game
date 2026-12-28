@@ -44,6 +44,9 @@ test('designer routes stay isolated from the game fallback', async () => {
     assert.equal(config.routes[missing].status, 404);
     assert.ok(missing < config.routes.length - 1);
     assert.ok(!config.routes.some(route => route.src?.startsWith('/catalog')));
+    const shell = config.routes.find(route => route.src === '/(index\\.html)?');
+    assert.equal(shell.headers['cache-control'], 'no-cache');
+    assert.equal(config.routes.find(route => route.src === '/build.json').headers['cache-control'], 'no-store');
     assert.equal(config.routes.find(route => route.src === '/sw.js').headers['cache-control'], 'no-cache');
     assert.equal(config.routes.find(route => route.src === '/workbox-(.*)\\.js').headers['cache-control'], 'public, max-age=31536000, immutable');
     assert.equal(config.routes.find(route => route.src === '/manifest.webmanifest').headers['content-type'], 'application/manifest+json');

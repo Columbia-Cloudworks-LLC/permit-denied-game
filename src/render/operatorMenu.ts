@@ -1,3 +1,4 @@
+import { gameUpdates } from '../pwa/update';
 import { OTTAWA_ID, isNationalCapital } from '../game/nationalCapital';
 import { cityContract } from '../game/cityContracts';
 import { TRIP_LIGHT, tripLight } from './tripLight';
@@ -69,7 +70,6 @@ export interface MenuActions {
   click(): void;
   unlockSound(): Promise<void>;
   titleSound(kind: PermitSound, index: number): void;
-  pwaUpdate?(): void;
   /** Main menu → Clear Progress, after the player confirms: erase county clears and the career profile. */
   clearProgress?(): void;
   /** Title: roll into the Home Yard. Pause during a run: bail out to it. */
@@ -146,7 +146,6 @@ export class OperatorMenu {
   private runMap = false;
   private muted = false;
   private home = false;
-  private updateAvailable = false;
   private readonly intro = new PermitIntro();
   private introVersion = 0;
 
@@ -235,7 +234,6 @@ export class OperatorMenu {
     debug: () => this.actions.debug?.(),
     title: () => this.checkOut('Return to main menu?', 'Leave', () => this.actions.title()),
     mute: () => this.actions.mute(),
-    'pwa-update': () => this.checkOut('Reload the game?', 'Reload', () => this.actions.pwaUpdate?.(), true),
     revisit: () => this.openMap(true),
     gazetteer: () => this.world.findPlace(this.world.sharedCountyProgress(), this.session, place => {
       this.regionId = place.regionId;
@@ -463,7 +461,7 @@ export class OperatorMenu {
   }
 
   /** Keep the paused atlas mounted so cancel restores the same view, selection and focus. */
-  private checkOut(question: string, label: string, action: () => void, reload = false): void {
+  private checkOut(question: string, label: string, action: () => void): void {
     if (!this.paused || this.home) { action(); return; }
     if (this.confirm) return;
     this.confirm = { action, focus: document.activeElement };
@@ -474,7 +472,7 @@ export class OperatorMenu {
     dialog.setAttribute('aria-labelledby', 'exit-title');
     dialog.setAttribute('aria-describedby', 'exit-message');
     dialog.innerHTML = `<section><h2 id="exit-title">${question}</h2>
-      <p id="exit-message">This run will end. ${reload ? 'Unbanked cash will be lost.' : "You'll bank <b>" + dollars(this.paused.bank) + "</b>."}</p>
+      <p id="exit-message">This run will end. You'll bank <b>${dollars(this.paused.bank)}</b>.</p>
       <div><button class="primary" data-menu-action="stay">Stay</button><button data-menu-action="leave">${label}</button></div></section>`;
     this.mapRequest++;
     this.root.querySelector('.console-panel')!.setAttribute('inert', '');
@@ -637,6 +635,7 @@ export class OperatorMenu {
 
   /** Hand focus back to an open debug binder, else to the game canvas. */
   private close(): void {
+    gameUpdates?.setTitle(false);
     this.root.classList.remove('map-open');
     this.actions.page?.(null);
     this.atlasView?.reset();
@@ -668,12 +667,6 @@ export class OperatorMenu {
       button.setAttribute('aria-pressed', String(!muted));
       button.setAttribute('aria-label', muted ? L.soundOff : L.soundOn);
     }
-  }
-
-  setUpdateAvailable(pending: boolean): void {
-    if (this.updateAvailable === pending) return;
-    this.updateAvailable = pending;
-    this.syncUpdatePrompt();
   }
 
   private atlasState(): AtlasState {
@@ -727,8 +720,9 @@ export class OperatorMenu {
     this.actions.page?.(null);
     this.mapRequest++;
     this.page = page;
-    this.root.classList.toggle('title-open', this.mode === 'title' && page === 'home');
     const titlePage = this.mode === 'title' && page === 'home';
+    this.root.classList.toggle('title-open', titlePage);
+    gameUpdates?.setTitle(titlePage);
     const mapPage = page === 'overworld' || page === 'region';
     // Map pages carry their own Back in the bottom action bar.
     this.root.querySelector<HTMLButtonElement>('.menu-heading [data-nav="back"]')!.hidden = page === 'home' || mapPage;
@@ -845,7 +839,7 @@ export class OperatorMenu {
         <button class="yard-key" data-menu-action="home-yard">${MENU_ICONS.yard} Home Yard</button>
         ${tools}
         <div class="slop-stamp"><span>Warning: This Game is <button type="button" data-menu-action="cloud">A.I. Slop</button>!</span></div>
-        <div role="status" class="cloud-status"></div>${this.updatePromptHtml()}</div>`;
+        <div role="status" class="cloud-status"></div></div>`;
     }
     const setup = this.paused!;
     const clock = clockValue(setup.clock ?? 0, !!setup.elapsedClock);
@@ -877,18 +871,7 @@ export class OperatorMenu {
       ${tile('data-menu-action="title"', MENU_ICONS.exit, L.mainMenu)}
     </div>
     <div class="desk-extras">${this.running ? tile('data-menu-action="world-map"', MENU_ICONS.globe, L.worldMap) : ''}<button data-nav="equipment" aria-label="Equipment & Objective">${MENU_ICONS.clipboard}<span>Equipment &amp; Objective</span></button></div>
-    ${tools}${this.updatePromptHtml()}`;
-  }
-
-  private updatePromptHtml(): string {
-    if (!this.updateAvailable) return '';
-    return `<div class="pwa-update"><button type="button" data-menu-action="pwa-update">${L.reloadBuild}</button><p class="fine-print">${L.reloadBuildHelp}</p></div>`;
-  }
-
-  private syncUpdatePrompt(): void {
-    if (this.page !== 'home' || !this.mode) return;
-    this.body.querySelector('.pwa-update')?.remove();
-    if (this.updateAvailable && (this.mode === 'title' || this.home)) this.body.insertAdjacentHTML('beforeend', this.updatePromptHtml());
+    ${tools}`;
   }
 }
 
