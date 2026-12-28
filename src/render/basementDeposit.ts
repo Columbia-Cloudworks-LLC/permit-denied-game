@@ -1,3 +1,4 @@
+import { cityArt } from './cityArt';
 import type { Graphics } from 'pixi.js';
 import type { BasementDeposit } from '../game/basementDeposit';
 import { depthKey } from '../world/iso';
@@ -15,14 +16,7 @@ export function drawDeposit(run: BasementDeposit): DecorPiece[] {
     pieces.push({x,y,w,d,h:z+2,cmd:{depth:depthKey(x+w,y+d,z),run:draw}});
   const { x:tx,y:ty,z:tz } = run.flatbed;
   add(tx-2,ty-1,4,2,tz+1,g => {
-    for (const x of [tx-1.55,tx+1]) for (const y of [ty-.92,ty+.56])
-      box(g,x,y,.62,.36,tz,.58,0x25282c);
-    box(g,tx-2,ty-.85,4,1.7,tz+.48,.18,0x594636);
-    box(g,tx+.87,ty-.85,1.15,1.7,tz+.66,.65,0xe79720);
-    box(g,tx+.9,ty-.8,.98,1.6,tz+1.31,.45,0x284956);
-    box(g,tx+.82,ty-.86,1.17,1.72,tz+1.76,.1,0xffc333);
-    for (let i=0; i<run.delivered; i++)
-      box(g,tx-2,ty-.7+i%4*.35,2.8,.28,tz+.66+Math.floor(i/4)*.26,.24,0xe9af66);
+    cityArt?.lumberTruck(g, tx, ty, tz, run.delivered);
   });
   for (const lot of run.lots) {
     const b=lot.house, x=b.x, y=b.y, z=b.elev, w=b.w*b.cellSize, d=b.d*b.cellSize;

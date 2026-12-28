@@ -1,3 +1,4 @@
+import '../render/farms/install';
 import '../render/installCityArt';
 import { Application } from 'pixi.js';
 import { WorldRenderer } from '../render/WorldRenderer';

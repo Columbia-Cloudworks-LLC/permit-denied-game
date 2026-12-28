@@ -1,4 +1,4 @@
-import type { Shop } from './equipment';
+import type { EquipmentPainter } from './equipment';
 import { shade } from '../palette';
 import { ivory, iron, zinc } from './style';
 type V = [number, number, number];
@@ -9,7 +9,17 @@ const tau = Math.PI * 2,
   red = 0xb54229;
 // The same model supplies the live paint and projected shadow. The tank's
 // gauge, draw-off and blue enamel band stay legible at driving zoom.
-export function supply(m: Shop, id: string) {
+export const waterPaint = [0x418a9d, 0x347592, 0x47908a];
+const tankSides = 20;
+function enamelBand(col: number, angle: number, i: number) {
+  return shade(col, 0.84 + 0.19 * Math.cos(angle + 0.67) + 0.04 * (i % 2));
+}
+const tankRoof = (c: number) => shade(c, 1.15);
+export function waterBodyColors(c: number) {
+  return [c,tankRoof(c)].flatMap(col => Array.from({length:tankSides}, (_,i) =>
+    enamelBand(col, ((i + .5) * tau) / tankSides, i)));
+}
+export function supply(m: EquipmentPainter, id: string, color?: number) {
   const raised = id === 'farm-standpipe',
     process = id === 'process-reservoir',
     trailer = id === 'water-trailer',
@@ -19,7 +29,7 @@ export function supply(m: Shop, id: string) {
   const ry = trailer ? 0.49 : oval ? 0.8 : rx;
   const h = raised ? 2.49 : process ? 3.11 : trailer ? 0.98 : oval ? 1.43 : 1.76;
   const x0 = trailer ? -0.21 : 0;
-  const paint = [0x418a9d, 0x347592, 0x47908a][m.variant % 3]!;
+  const paint = color ?? waterPaint[m.variant % waterPaint.length]!;
   const enamel = oval || trailer ? paint : [0xc3d5d6, 0xeadfc5, 0xc8d4d1][m.variant % 3]!;
   const belt = oval || trailer ? ivory : paint;
   const top = base + h;
@@ -47,7 +57,7 @@ export function supply(m: Shop, id: string) {
     m.rod([0.88, 0, 0], [0.88, 0, 0.3], 0.034, iron);
     m.drum(-0.25, -0.545, 0.31, 0.31, 0.18, rubber);
   } else m.box(0, 0, 0, rx * 1.66, ry * 1.66, 0.15, steel);
-  const n = m.shadow ? 10 : 20;
+  const n = m.shadow ? 10 : tankSides;
   const rim = (a: number, z: number, r = 1): V => {
     const k =
       r * (1 - m.wear * 0.16 * Math.max(0, Math.cos(a - 0.8)) ** 6 * Math.sin(((z - base) * Math.PI) / h));
@@ -60,7 +70,7 @@ export function supply(m: Shop, id: string) {
         t = (a + b) / 2;
       if (end === r && !m.shadow && (Math.cos(t) * m.front) / rx + (Math.sin(t) * m.side) / ry < 0) continue;
       m.face(
-        shade(col, 0.84 + 0.19 * Math.cos(t + 0.67) + 0.04 * (i % 2)),
+        enamelBand(col,t,i),
         rim(a, z, r),
         rim(b, z, r),
         rim(b, to, end),
@@ -76,10 +86,33 @@ export function supply(m: Shop, id: string) {
     if (oval || process)
       for (const v of [0.41, 0.55, 0.69]) wrap(base + h * v, base + h * v + 0.028, shade(enamel, 0.76), 1.012);
   }
-  wrap(top, roof, m.winter ? 0xf6f4eb : shade(enamel, 1.15), 1.014, 0.18);
+  wrap(top, roof, m.winter ? 0xf6f4eb : tankRoof(enamel), 1.014, 0.18);
   m.box(x0, 0, roof - 0.01, 0.31, 0.24, 0.084, iron);
   if (m.shadow) return;
   if (trailer) m.drum(-0.25, 0.545, 0.31, 0.31, 0.18, rubber);
+  if (trailer) {
+    // Protected feed hose, rear pump and sight glass follow the existing Shop pose.
+    const s=Math.sign(m.side)||1;
+    m.box(-.252,s*.545,.635,.762,.25,.054,iron);
+    m.box(-.252,s*.551,.684,.56,.075,.092,ivory);
+    m.box(-.25,s*.562,.798,.428,.065,.106,rust);
+    m.box(-.25,s*.601,.831,.253,.014,.037,ivory);
+    m.box(x0,0,roof+.076,.24,.197,.05,zinc);
+    m.box(x0,0,roof+.126,.167,.133,.036,iron);
+    for(const j of [-1,1]){
+      m.rod([.61,j*.312,.309],[1.096,0,.288],.044,zinc);
+      const u=x0+j*.39;
+      // Only the near strap crosses the visible side of the vessel.
+      m.rod([u,s*.447,base+.055],[u,s*.447,top],.027,iron);
+      for(const y of [-.447,.447])m.rod([u,y,top],[u,0,roof-.039],.027,zinc);
+    }
+    for(let j=0;j<14;j++){
+      const pt=(i:number):V=>[.378+.156*Math.cos(i*tau/14),s*.427,.971+.22*Math.sin(i*tau/14)];
+      m.rod(pt(j),pt(j+1),.027,rubber);
+    }
+    m.rod([.534,s*.427,.971],[.723,s*.322,.649],.033,rubber);
+    m.box(.719,s*.327,.574,.123,.137,.18,red);
+  }
   const x = x0 + rx * 0.74,
     y = ry * 0.69;
   if (raised || process) {

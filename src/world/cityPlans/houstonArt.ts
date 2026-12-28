@@ -1,3 +1,5 @@
+import { crane as gantry } from '../../render/scenery/cranes';
+import { drawModel } from '../../render/scenery/model';
 import { FLOOR_Z } from '../../game/constants';
 import { wallPen } from '../../render/boulevards';
 import { flatRoofDecks } from '../../render/buildingSurfaces';
@@ -258,29 +260,7 @@ function overpass(supports: Building[]): NonNullable<Town['placeDecor']> {
 // destructible prop so a broken pier never leaves a floating load.
 const crane: NonNullable<Prop['drawSiteProp']> = (g,p) => {
   const x = p.x+p.w/2, y = p.y+p.d/2, direction = x < 285 ? 1 : -1;
-  const red = 0xcf4825;
-  const box = (u: number, v: number, z: number, w: number, d: number, h: number, c: number) =>
-    drawIsoBox(g,x+direction*u-w/2,y+v-d/2,w,d,p.elev+z,h,c,shade(c,.63),shade(c,.84));
-  for (const v of [-.72,.72]) {
-    box(0,v,0,2.4,.34,.32,steel);
-    for (const u of [-1,1]) box(u,v,.32,.31,.31,4.36,red);
-    box(0,v,2.5,2.15,.17,.15,red);
-  }
-  box(0,0,4.62,2.52,1.9,.38,red);
-  box(0,0,5,.39,.4,2.4,red);
-  box(-1.6,0,5,1.6,1.22,1.04,ivory);
-  box(2.4,0,5.12,10,.56,.2,red);
-  box(2.4,0,5.76,10,.56,.18,red);
-  const truss = new DetailPen(g,(u,v) => ({x:x+direction*u,y:y+.29,z:p.elev+v}),1,10);
-  for (let i=0; i<12; i++) {
-    const u = -2.6 + i*10/12, v = i%2 ? 5.25 : 5.81;
-    truss.poly([[u,v],[u+.84,11.06-v],[u+.84,11.2-v],[u,v+.14]],red);
-  }
-  for (const end of [-2.5,3,7.35]) truss.poly([[0,7.4],[end,5.93],[end,5.8],[0,7.27]],steel);
-  box(.93,.45,5,1.08,.93,1.12,0xfbb339);
-  box(.93,.45,5.43,1.1,.95,.5,0x2f5059);
-  for (const u of [5.6,6.4]) box(u,0,2.1,.08,.08,3.05,steel);
-  box(6,0,1.94,1.48,.43,.23,0xfbb339);
+  drawModel(g,'channel',x,y,p.elev,m=>gantry(m,'channel'),{angle:direction===1?0:Math.PI});
 };
 
 const tank: NonNullable<Prop['drawSiteProp']> = (g,p) => {

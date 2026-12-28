@@ -8,7 +8,9 @@ import type { PlanGimmickState } from '../sim/planGimmick';
 import type { WeatherConditionId } from '../world/season';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { ferryLeadingSide } from '../vehicle/ferry';
-import { FERRY } from '../vehicle/runtime';
+import { vehicleFaces } from './modularVehicle';
+import { daylight } from './lighting';
+import { displayVehicle, FERRY } from '../vehicle/runtime';
 import type { VehicleState } from '../vehicle/types';
 import { MONORAIL_BEAM, RAIL_BED, type CityPlanCanopy, type CityPlanFountain, type CityPlanRail, type PlanFluid } from '../world/cityPlan';
 import { depthKey } from '../world/iso';
@@ -111,7 +113,17 @@ export function railChunkCommand(rail: CityPlanRail, chunk: { from: number; to: 
 
 const BEAM_CHUNK = 2.4;
 const BEAM_CONCRETE = 0xcfcdc5;
-const CAR_GLASS = 0x2c3e4c;
+// Riding and falling cars share the landed car's silhouette. Resolve depth
+// once per axis and light setting, then only translate each ordered panel.
+const trainSkins = new Map<string, { sun: string; faces: ReturnType<typeof vehicleFaces> }>();
+function trainSkin(axis: 'x' | 'y') {
+  const sun = daylight().key;
+  const cached = trainSkins.get(axis);
+  if (cached?.sun === sun) return cached.faces;
+  const faces = vehicleFaces(displayVehicle(MONORAIL.car, axis === 'x' ? 0 : Math.PI / 2));
+  trainSkins.set(axis, { sun, faces });
+  return faces;
+}
 
 /** A drawn piece of a beamway with the ground box it stands over, for culling. */
 export interface DecorPiece { x: number; y: number; w: number; d: number; h: number; cmd: Cmd }
@@ -159,23 +171,21 @@ export function monorailPieces(state: MonorailState, near: (x: number, y: number
       pieces.push({ ...box(a0, a1, half), h: Math.max(z0, z1), cmd: { depth: depthKey(far.x, far.y, Math.max(z0, z1)), run: g => slab(g, quad, MONORAIL_BEAM.depth, BEAM_CONCRETE, alpha) } });
     }
   }
-  const car = vehicleDefinition(MONORAIL.car), paint = car.paints[0], wide = car.width / 2, tall = car.height - 0.5;
+  const car = vehicleDefinition(MONORAIL.car), wide = car.width / 2, tall = car.height - 0.5;
   for (const riding of state.cars) {
     if (riding.phase === 'down') continue;
     const p = riding.phase === 'falling' ? Math.min(1, riding.t / MONORAIL.fall) : 0;
     const shift = riding.side * MONORAIL.offset * p, floor = rail(riding.span, riding.along) + MONORAIL_BEAM.height * (1 - p * p), top = floor + tall;
     const a0 = riding.along - riding.length / 2, a1 = riding.along + riding.length / 2, mid = monorailPoint(line, riding.along, shift);
     const body = corners(a0, a1, shift - wide, shift + wide, top, top), far = body[2];
-    const band = corners(a0 + 0.5, a1 - 0.5, shift - wide - 0.01, shift + wide + 0.01, floor + tall * 0.78, floor + tall * 0.78);
     const alpha = near(mid.x, mid.y) ? 0.5 : 1;
     pieces.push({ ...box(a0, a1, wide + MONORAIL.offset), h: top, cmd: {
       depth: depthKey(far.x, far.y, top) + 1,
       run: g => {
-        // The skirts hang down either side of the beam; the glazing is a dark band along the body.
-        slab(g, body, tall + 0.35, paint, alpha);
-        const [, ne, se, sw] = band, drop = (q: Point): Point => ({ ...q, z: q.z - tall * 0.34 });
-        drawWorldPoly(g, [drop(ne), drop(se), se, ne], CAR_GLASS, alpha);
-        drawWorldPoly(g, [drop(sw), drop(se), se, sw], shade(CAR_GLASS, 0.8), alpha);
+        for (const face of trainSkin(line.axis)) {
+          const points = face.points.map(p => ({ x: p.x + mid.x, y: p.y + mid.y, z: p.z + floor - .5 }));
+          drawWorldPoly(g, points, face.color, alpha);
+        }
       },
     } });
   }

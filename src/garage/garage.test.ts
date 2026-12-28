@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { source, editSource, stock, stockCopy, readSubject, writeAsset, readAsset } from '../designer/documents';
+import {
+  source,
+  editSource,
+  stock,
+  stockCopy,
+  readSubject,
+  writeAsset,
+  readAsset,
+} from '../designer/documents';
 import { defaultViewState } from '../designer/preview';
 import { Replay } from '../designer/wreckReplay';
 import { stampHazard } from '../designer/crashLab';
@@ -9,16 +17,16 @@ import { blank, readMap, writeMap, key } from '../maps/document';
 import { catalogFor, bindVehicles, stamp, placement, place } from '../maps/layout';
 import { makeRun } from '../maps/run';
 import { compileMap } from '../maps/compile';
-import { templates, validateGarage, put, mount, derby, livery, era, layer, type Garage } from './design';
+import { validateGarage, put, mount, derby, livery, era, layer, type Garage } from './design';
 import { flipShape, simplify } from './livery';
 import { parseDraft } from '../world/assetPackage';
 const original = () => enable(stockCopy('police-cruiser', 'custom-test'));
 const car = (fn: (g: Garage) => void) => editSource(original(), (s) => fn(design(s)));
 describe('Vehicle workshop', () => {
-  it('opens all templates and every clone without mutating stock', () => {
+  it('opens every catalog model without mutating stock', () => {
     const vehicles = stock.filter((s) => s.group === 'vehicles');
     expect(vehicles.length).toBeGreaterThanOrEqual(23);
-    for (const id of [...templates.map((t) => t[0]), ...vehicles.map((v) => v.id)]) {
+    for (const { id } of vehicles) {
       const before = stockCopy(id, 'original-car');
       const s = readSubject(enable(before));
       expect(s.kind).toBe('vehicle');
@@ -61,11 +69,14 @@ describe('Vehicle workshop', () => {
     expect(() => validateGarage({ ...g, hardpoints: [mount('hood', 'bad')] })).toThrow();
     expect(parseDraft(car((g) => (g.morphs.noseLength = 9))).ok).toBe(false);
     expect(
-      parseDraft(car((g) => (g.layers = Array.from({ length: 65 }, (_, i) => layer('text', 'left', String(i))))))
-        .ok,
+      parseDraft(
+        car((g) => (g.layers = Array.from({ length: 65 }, (_, i) => layer('text', 'left', String(i))))),
+      ).ok,
     ).toBe(false);
     expect(
-      parseDraft(car((g) => (g.layers = [layer('logo', 'left', '0', { image: 'data:image/svg+xml,<svg/>' })]))).ok,
+      parseDraft(
+        car((g) => (g.layers = [layer('logo', 'left', '0', { image: 'data:image/svg+xml,<svg/>' })])),
+      ).ok,
     ).toBe(false);
   });
   it('keeps a saved unit parked while editing and deploys its existing road agent in play', () => {
@@ -123,7 +134,8 @@ describe('Vehicle workshop', () => {
   it('keeps wheel and FX budgets while letting ordinary legacy cars load', () => {
     const empty = car((g) => (g.hardpoints = []));
     const result = readSubject(empty);
-    if (result.kind === 'vehicle') expect(result.definition.parts.some((p) => p.role === 'wheel')).toBe(false);
+    if (result.kind === 'vehicle')
+      expect(result.definition.parts.some((p) => p.role === 'wheel')).toBe(false);
     const fx = editSource(original(), (s) => {
       s.destruction = {
         rules: [],
@@ -163,7 +175,9 @@ describe('Vehicle workshop', () => {
     expect(cues[2].frame - cues[0].frame).toBe(28);
   });
   it('resumes a 15-frame checkpoint with the same contact history and loose parts', () => {
-    const r = new Replay(readSubject(original()), defaultViewState(), { aim: { ...defaultAim, side: 'east' } });
+    const r = new Replay(readSubject(original()), defaultViewState(), {
+      aim: { ...defaultAim, side: 'east' },
+    });
     r.until(91);
     const poses = structuredClone(r.lot.bay.vehicle!.parts),
       moments = structuredClone(r.run.moments);

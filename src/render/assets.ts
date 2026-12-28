@@ -7,7 +7,7 @@ import { getAsset, treeOf } from "../world/catalog";
 import { drawResidentialTree } from "./residentialTrees";
 import { treeTilt } from "../sim/trees";
 import type { SeasonId } from "../world/season";
-import { drawCar } from "./parkedCar";
+import { cityArt } from "./cityArt";
 import { drawOrientedIsoBox, mixHex, PAL } from "./drawIso";
 import { daylight } from "./lighting";
 import { shade } from "./palette";
@@ -49,12 +49,20 @@ function samePaint(a: Prop, b: Prop): boolean {
       c.radius === d.radius && c.girth === d.girth && c.height === d.height && c.bark === d.bark);
 }
 
+export function vehiclePlacement(p: Prop, def: import("../world/catalog").AssetDef) {
+  const art = def.vehicleArt;
+  return art ? { ...p, assetId: art.base, heading: p.heading + art.turn * Math.PI / 2 } : p;
+}
+
 export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer", field?: Relief): void {
   if (p.ridgePanel) return drawRidgePanel(g, p, field);
   if (p.drawSiteProp) return p.drawSiteProp(g, p);
-  if (farms?.equipment(g, p, season)) return;
   if (p.crown) return drawResidentialTree(g, p, season);
   const def = getAsset(p.assetId);
+  p = vehiclePlacement(p, def);
+  if (cityArt && p.assetId === "interior-kart") return cityArt.bayVehicle(g, p, p.elev, 1, false);
+  if (cityArt?.yardVehicle(g, p, season === "winter", def.vehicleArt)) return;
+  if (farms?.equipment(g, p, season, false, def.vehicleArt)) return;
   if (def.family === "residential" && drawResidential(g, p, season)) return;
   const lean = p.pose.lean * 0.35;
   const pose: PropPose = {
@@ -67,8 +75,8 @@ export function drawCatalogProp(g: Graphics, p: Prop, season: SeasonId = "summer
     season,
     pine: def.id.startsWith("pine"),
   };
-  if (def.id === "car") {
-    drawCar(g, p);
+  if (cityArt && (p.assetId === "car" || p.assetId === "parked-school-bus" || p.assetId === "interior-show-car")) {
+    cityArt.drawParkedProp(g, p, def.vehicleArt);
     return;
   }
   const deciduous = def.id.startsWith("oak") || def.id === "mature-tree" || def.id === "shrub";

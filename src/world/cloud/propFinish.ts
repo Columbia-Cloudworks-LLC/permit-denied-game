@@ -51,6 +51,8 @@ export function identifySalvage(r: Rubble, p: Prop) {
  * Work in the same pose for the fasteners, feet, enamel and worn edges. */
 export function finishProp(g: Graphics, p: Prop) {
   if (p.broken || p.tree || p.crown) return;
+  // Parked vehicle windows, rails and lamps already follow the body pose.
+  if (p.assetId === 'parked-school-bus' || p.assetId === 'fuel-bowser') return;
   const { w, d, assetId: id } = p;
   const a = p.heading + p.pose.roll,
     co = Math.cos(a),
@@ -98,13 +100,6 @@ export function finishProp(g: Graphics, p: Prop) {
     part(-0.05, 0.218, 0.62, 0.43, 0.034, 0.195, paint);
     part(-0.05, 0.24, 0.68, 0.26, 0.024, 0.062, soot);
     for (let k = 0; k < 3; k++) part(0.07, 0.226, 0.22 + k * 0.094, 0.39, 0.039, 0.035, steel);
-  } else if (id === 'fuel-bowser') {
-    for (const u of [-0.79, 0.58]) {
-      part(u, 0, 1.28, 0.091, 0.934, 0.045, steel);
-      part(u, 0.47, 0.46, 0.088, 0.057, 0.85, steel);
-    }
-    part(-0.08, 0.472, 0.7, 0.4, 0.046, 0.37, hot);
-    part(-0.08, 0.502, 0.78, 0.17, 0.038, 0.17, cream);
   } else if (id === 'billboard' && p.d === 0.4 && p.drawSiteProp) {
     for (const u of [0.625 - w / 2, w / 2 - 0.625]) {
       part(u, -0.1, 0, 0.39, 0.43, 0.16, steel);
@@ -131,10 +126,6 @@ export function finishProp(g: Graphics, p: Prop) {
   } else if (id === 'mailbox') {
     part(0, 0, 0.065, 0.187, 0.187, 0.052, steel);
     part(0, 0, 0.117, 0.165, 0.165, 0.033, silver);
-  } else if (id === 'parked-school-bus') {
-    for (let j = 0; j < 6; j++) part(-1.28 + j * 0.411, 0.596, 0.772, 0.32, 0.032, 0.31, 0x29434d);
-    part(-0.236, 0.595, 0.637, 2.72, 0.031, 0.055, soot);
-    for (const u of [-1.71, 1.67]) part(u, 0.6, 0.43, 0.12, 0.056, 0.101, hot);
   } else if (id === 'fence' && p.drawSiteProp) {
     // Site-specific awnings, paintings, docks and benches share this collision fixture.
     if (p.w < 1.5 && p.d < 1.5) pad(w * 0.86, d * 0.9, soot, 0.17);

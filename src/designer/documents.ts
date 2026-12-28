@@ -1,3 +1,5 @@
+import { chassisId, stockVehicleSource } from '../vehicle/definitions';
+import { propModel } from '../garage/specialModels';
 import { ASSET_CATALOG } from '../world/catalog';
 import { listCatalog, openCatalogItem } from './catalog';
 import {
@@ -14,7 +16,9 @@ import { canonicalJson, canonicalize, fileKind } from './schema';
 import type { Block, BlockPlan } from '../structure/blockPlan';
 
 export const stock = listCatalog();
-export const props = ASSET_CATALOG.filter((a) => !a.id.startsWith('interior-') && !a.immovable && a.boxes.length);
+export const props = ASSET_CATALOG.filter(
+  (a) => !a.id.startsWith('interior-') && !a.immovable && a.boxes.length && !propModel(a.id),
+);
 export const categories = ['Building', 'Prop', 'Landmark', 'Vehicle'] as const;
 export type Category = (typeof categories)[number];
 export interface Source {
@@ -31,7 +35,13 @@ export interface Source {
 export const source = (d: DraftPackage) => JSON.parse(primaryFile(d).text) as Source;
 export const title = (d: DraftPackage) => String(source(d)[d.kind === 'building' ? 'label' : 'name'] ?? d.id);
 export const category = (d: DraftPackage): Category =>
-  d.kind === 'prop' ? 'Prop' : d.kind === 'vehicle' ? 'Vehicle' : source(d).monument ? 'Landmark' : 'Building';
+  d.kind === 'prop'
+    ? 'Prop'
+    : d.kind === 'vehicle'
+      ? 'Vehicle'
+      : source(d).monument
+        ? 'Landmark'
+        : 'Building';
 export function readSubject(d: DraftPackage): Subject {
   const result = parseDraft(d);
   if (!result.ok) throw Error(result.issues.join(' · '));
@@ -50,6 +60,11 @@ export function stockCopy(id: string, customId = nextDraftId(id)) {
   const item = stock.find((i) => i.id === id);
   if (!item) throw Error('Unknown asset ' + id);
   const draft = canonical(cloneDraft(openCatalogItem(item), customId));
+  // Keep the model separate from the editable package name, id and fleet number.
+  if (draft.kind === 'vehicle') {
+    const file = stockVehicleSource(id);
+    return editSource(draft, (s) => (s.modelId ??= file ? chassisId(file) : id));
+  }
   return draft.kind === 'building'
     ? editSource(draft, (s) => {
         s.blockPlan ??= { origin: { x: s.w! / 2, y: s.d! / 2 }, blocks: [], removed: [] };
@@ -57,7 +72,8 @@ export function stockCopy(id: string, customId = nextDraftId(id)) {
     : draft;
 }
 export function newProp(base = 'crate-stack', id = nextDraftId('prop')) {
-  const p = props.find((p) => p.id === base) ?? props[0];
+  // Older prop packages can still be opened, resized and saved.
+  const p = (propModel(base) ? ASSET_CATALOG : props).find((p) => p.id === base) ?? props[0];
   const { w: width, d: depth, h: height } = p.footprint;
   const entry = {
     id,
@@ -105,8 +121,15 @@ export function newAsset(kind: Category, id = nextDraftId(kind.toLowerCase())) {
 export function editSource(d: DraftPackage, mutate: (s: Source) => void) {
   const f = primaryFile(d),
     s = source(d);
+  const { modelId, body, family, steering } = s;
   mutate(s);
-  return { ...d, files: d.files.map((file) => (file === f ? { ...file, text: canonicalJson(file.name, s) } : file)) };
+  // A freeform change to a different chassis must not claim the old body.
+  if (modelId && modelId === s.modelId && (body !== s.body || family !== s.family || steering !== s.steering))
+    delete s.modelId;
+  return {
+    ...d,
+    files: d.files.map((file) => (file === f ? { ...file, text: canonicalJson(file.name, s) } : file)),
+  };
 }
 export function resize(s: Source, w: number, d: number, floors: number) {
   if (![w, d, floors].every((x) => Number.isInteger(x) && x > 0 && x <= 64) || w * d * floors > 8192)
@@ -145,7 +168,11 @@ export function changeBlocks(d: DraftPackage, upsert: Block[], remove: string[] 
 export function writeAsset(d: DraftPackage) {
   const files = Object.fromEntries(canonical(d).files.map((f) => [f.name, JSON.parse(f.text)]));
   return (
-    JSON.stringify({ ...(canonicalize(d.extensions, undefined) as object), schemaVersion: 1, files }, null, 2) + '\n'
+    JSON.stringify(
+      { ...(canonicalize(d.extensions, undefined) as object), schemaVersion: 1, files },
+      null,
+      2,
+    ) + '\n'
   );
 }
 export function importFiles(picked: { name: string; text: string }[]) {

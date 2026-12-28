@@ -1,3 +1,4 @@
+import { wagon } from './scenery/cargo';
 import type { Graphics } from 'pixi.js';
 import type { HomeYardLayoutInputs } from '../game/session';
 import type { Town } from '../world/town';
@@ -33,18 +34,10 @@ function rack(g: Graphics, x: number, y: number, n: number, stage: number) {
 
 function trailer(g: Graphics, label: string) {
   drawGroundPoly(g,45.4,14,5.2,2.3,0x191720,.35);
-  drawIsoBox(g,45.5,14,5.5,2,.36,.36,brass,0x9a5222,0xe5a22c);
-  for(const x of [46.3,47.2,49.8]){
-    const p=worldToScreen(x,16,.4);
-    g.ellipse(p.x,p.y,8,10).fill(0x23292c).ellipse(p.x,p.y,4,5).fill(0x97978e);
-  }
+  wagon(g,48.25,15,0,label!=='Pocket Holstein');
   if(label==='Pocket Holstein'){
     const p=worldToScreen(48,15,1);
     drawCow(g,p.x,p.y,.43);
-  }else{
-    drawIsoBox(g,46.4,14.25,2.9,1.5,.73,1.75,cream,0xa97740,0xc5955d);
-    for(const x of [46.7,48.85]) drawIsoBox(g,x,14.21,.16,1.58,.73,1.79,red,red,red);
-    drawIsoBox(g,47.4,15.77,1,.07,1.25,.55,cream,cream,cream);
   }
 }
 

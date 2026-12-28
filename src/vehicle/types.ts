@@ -21,6 +21,7 @@ export interface VehiclePart {
     shape: 'box' | 'slope' | 'wheel' | 'track';
 }
 export interface VehicleDefinition {
+    modelId?: string;
     garage?: import('../garage/assembly').Assembly;
     id: string;
     name: string;

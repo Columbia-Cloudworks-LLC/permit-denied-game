@@ -91,15 +91,15 @@ it('tracks first play, authored promotion and last city changes separately', () 
   }
   const versions = (id: string) => Array.from(byId.get(id)!.cells).slice(5).map(c=>c.textContent);
   expect(cityHistory(destinationById('gn-4140963')!)).toEqual({
-    introduced: '1.1.16', firstPlan: '1.1.16', updated: '1.1.16',
+    introduced: '1.1.16', firstPlan: '1.1.16', updated: '2.0.6',
   });
   expect(cityHistory(destinationById('gn-6094817')!)).toEqual({
     introduced: '1.0.60', firstPlan: '2.0.0', updated: '2.0.0',
   });
   expect(versions('gn-6094817')).toEqual(['1.0.60', '2.0.0']);
-  expect(versions('gn-4140963')).toEqual(['1.1.16', '1.1.16']);
+  expect(versions('gn-4140963')).toEqual(['1.1.16', '2.0.6']);
   expect(versions('gn-5734089')).toEqual(['1.0.59','1.1.1']);
-  expect(versions('gn-4699066')).toEqual(['1.0.60','1.1.0']);
+  expect(versions('gn-4699066')).toEqual(['1.0.60','2.0.6']);
   expect(versions('gn-5368361')).toEqual(['1.0.59','1.0.93']);
   expect(compareVersions('1.1.10','1.1.9')).toBeGreaterThan(0);
   for (const key of ['introduced','updated']) {

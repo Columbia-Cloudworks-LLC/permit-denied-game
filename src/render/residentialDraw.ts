@@ -188,29 +188,6 @@ function goal({ winter, line }: Pen) {
   line(post, 2.2, [-.74, .3, 0], [-.74, .3, .96], [.74, .3, .96], [.74, .3, 0]);
 }
 
-/** Upright rims project to slanted ellipses, unlike a tire stack on the ground. */
-function bicycle({ color, box, line, cap, ny }: Pen) {
-  for (const x of [-.32, .32]) {
-    const ring: Point[] = Array.from({ length: 17 }, (_, i) => {
-      const a = Math.PI * i / 8;
-      return [x + .2 * Math.cos(a), 0, .222 + .2 * Math.sin(a)];
-    });
-    for (let i = 0; i < 8; i += 2) line(zinc, .49, ring[i], ring[i + 8]);
-    line(0x272728, 1.95, ...ring);
-    line(zinc, .64, ...ring);
-  }
-  const rear: Point = [-.32, 0, .222], seat: Point = [-.118, 0, .499];
-  const head: Point = [.203, 0, .528], crank: Point = [-.027, 0, .19];
-  line(color, 1.54, rear, seat, head, crank, seat);
-  line(iron, 1.13, rear, crank, [.074, .052 * ny, 0]);
-  line(color, 1.62, [.32, 0, .222], head, [.18, 0, .641]);
-  line(zinc, 1.32, [.143, -.171, .652], [.18, 0, .641], [.143, .171, .652]);
-  line(iron, 1.12, seat, [-.139, 0, .57]);
-  box(cap(iron), -.139, 0, .565, .164, .092, .045);
-  for (const i of sides) box(iron, .143, .15 * i, .628, .058, .078, .054);
-  box(iron, -.026, .048 * ny, .145, .085, .063, .085);
-}
-
 /** The little houses share a gable frame. Doors only appear on the actual
  * front. The potting house shows rows of starts through a translucent shell. */
 function outbuilding({ p, v, color, nx, ny, winter, box, line, face, cap }: Pen) {
@@ -436,53 +413,7 @@ function sign({ g, v, world, ny, box }: Pen) {
   });
 }
 
-/** A flat transom and outboard distinguish the trailer from the two pointed
- * ends and small cockpit of a kayak. Front end of the trailer is the hitch. */
-function watercraft({ p, ny, v, color, box, line, face, cap, winter }: Pen) {
-  const boat = p.assetId === "boat-trailer";
-  if (boat) {
-    box(zinc, .1, 0, .23, 3.5, .095, .104);
-    box(iron, 1.79, 0, .23, .15, .16, .12);
-    for (const y of sides) {
-      box(zinc, -.39, y * .38, .29, 2.32, .08, .13);
-      box(iron, -.51, y * .61, 0, .58, .211, .52);
-      box(zinc, -.51, y * .71, .11, .27, .033, .27);
-      line(zinc, 2.2, [.58, y * .45, .29], [1.53, 0, .29]);
-    }
-    box(iron, -1.68, 0, .09, .12, .15, .92);
-  } else {
-    for (const x of sides) {
-      box(cedar, x * .72, 0, 0, .082, .105, 1.12);
-      for (const z of [.2, .78]) box(cedar, x * .72, 0, z, .082, .94, .08);
-    }
-  }
-  for (const layer of boat ? [0] : [0, 1]) {
-    const z = boat ? .403 : .28 + .58 * layer, h = boat ? .58 : .26;
-    const paint = layer ? [yellow, coral, aqua][v] : color;
-    const rim: Point[] = boat ?
-      [[-1.58, -.52, 1], [.48, -.61, 1], [1.08, -.36, 1.07], [1.39, 0, 1.14], [1.08, .36, 1.07], [.48, .61, 1], [-1.58, .52, 1]] :
-      [[-1.31, 0, z + .32], [-.61, -.31, z + h], [.61, -.31, z + h], [1.31, 0, z + .32], [.61, .31, z + h], [-.61, .31, z + h]];
-    const hull: Point[] = rim.map(([x, y]) => [x * .78, y * .68, z]);
-    rim.forEach((a, i) => {
-      const j = (i + 1) % rim.length;
-      face(shade(paint, .78), [a, rim[j], hull[j], hull[i]]);
-    });
-    face(boat ? cap(0x56696d) : cap(paint), rim);
-    line(boat ? ivory : iron, boat ? 1.85 : .88, ...rim, rim[0]);
-    if (winter) continue;
-    if (boat) {
-      for (const x of [-1.02, -.2, .63]) box(zinc, x, 0, 1, .234, 1.06, .066);
-      box(iron, -1.677, 0, .86, .307, .35, .32);
-      line(ivory, 1.14, [-1.83, ny * .18, 1.02], [-1.53, ny * .18, 1.02]);
-    } else {
-      box(iron, 0, 0, z + h, .56, .36, .036);
-      box(soil, -.2, 0, z + h, .08, .34, .111);
-      for (const i of sides) line(iron, 1, [i * .65, .18, z + h], [i * .92, -.12, z + h]);
-    }
-  }
-}
-
-type ModelId = ResidentialId | "doghouse" | "swing-set" | "clothesline" | "woodpile";
+type ModelId = Exclude<ResidentialId, "bicycle" | "wheelbarrow" | "boat-trailer" | "kayak-rack"> | "doghouse" | "swing-set" | "clothesline" | "woodpile";
 
 const models: Record<ModelId, (pen: Pen) => void> = {
   "swing-set": ({ box, line, color, cap }) => {
@@ -551,7 +482,7 @@ const models: Record<ModelId, (pen: Pen) => void> = {
     }
     box(ivory,0,y,.01,.43,.06,.04);
   },
-  trampoline, hoop, goal, bicycle, playhouse: outbuilding,
+  trampoline, hoop, goal, playhouse: outbuilding,
   sandbox: ({ box, drum, line, winter }) => {
     box(cedar, 0, 0, 0, 1.45, 1.15, .19);
     box(0xeecd8c, 0, 0, .19, 1.25, .95, .037, true);
@@ -653,7 +584,6 @@ const models: Record<ModelId, (pen: Pen) => void> = {
     box(zinc, .48, .08, .86, .29, .083, .031);
     box(coral, -.33, 0, .68, .32, .19, .134);
   },
-  "boat-trailer": watercraft, "kayak-rack": watercraft,
   cooler: ({ box, color, ny }) => {
     box(color, 0, 0, 0, .59, .39, .33);
     box(ivory, 0, 0, .33, .62, .42, .09, true);
@@ -681,16 +611,6 @@ const models: Record<ModelId, (pen: Pen) => void> = {
       box(paint, i * .329, .073, .28, .636, .47, .147, true);
       box(paint, i * .709, .073, .28, .124, .49, .312, true);
     }
-  },
-  wheelbarrow: ({ color, line, box }) => {
-    box(iron, .34, 0, 0, .28, .104, .28);
-    for (const y of sides) {
-      line(zinc, 1.58, [.34, y * .081, .13], [-.53, y * .2, .421]);
-      line(iron, 1.52, [-.218, y * .16, .28], [-.193, y * .16, .02]);
-    }
-    box(color, .06, 0, .27, .56, .44, .19);
-    box(color, .06, 0, .46, .74, .54, .16);
-    box(soil, .06, 0, .62, .61, .43, .034, true);
   },
   "recycling-bin": ({ box, ny, v }) => {
     box(0x3776af, 0, 0, .066, .429, .438, .701);

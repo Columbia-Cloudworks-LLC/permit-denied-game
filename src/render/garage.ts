@@ -2,11 +2,11 @@ import type { Graphics } from "pixi.js";
 import type { Building, InteriorFixture } from "../structure/types";
 import { FLOOR_Z } from "../game/constants";
 import { drawIsoBox, drawSlopedQuad, drawTopCap } from "./drawIso";
+import { drawParkedFixture } from "./parkedCar";
 import { shade } from "./palette";
 
 const bands = [0x167497, 0x239787, 0xcd692e, 0x24739b];
 const paint = 0xf2e7c4, gold = 0xffbd38, steel = 0x394853, glass = 0x284253;
-const hues = [0xa3372b, 0xe7e5d9, 0x307199, 0x56616b, 0xd19a39, 0x627c61];
 
 function painter(g: Graphics, x: number, y: number, z: number, alpha: number) {
   return (u: number, v: number, w: number, d: number, base: number, height: number, color: number) =>
@@ -105,20 +105,8 @@ export function garageFixture(g: Graphics, f: InteriorFixture, z: number, alpha:
     return;
   }
   if(id.startsWith("auto-")) {
-    const color = hues[(f.id+f.floor*2)%hues.length]!;
     drawTopCap(g,x-.16,y-.08,f.w+.25,f.d+.25,z,0x182632,alpha*.36);
-    box(.04,.05,w-.08,d-.1,.06,.22,steel);
-    box(0,0,w,d,.21,.26,color);
-    box(.46,.06,w-.92,d-.12,.47,.3,glass);
-    box(.59,.07,w-1.18,d-.14,.77,.08,color);
-    box(.62,.14,w-1.23,d-.28,.85,.02,shade(color,1.14));
-    box(.46,.06,.02,d-.12,.47,.24,0x608398);
-    box(w*.5,d-.055,.07,.025,.47,.31,color);
-    for(const u of [.27,w-.58]) {
-      box(u,d-.04,.31,.07,.01,.32,0x1a2227);
-      box(u+.07,d+.03,.17,.02,.09,.16,0x949c9c);
-    }
-    for(const v of [.08,d-.3]) box(w,v,.03,.22,.29,.13,f.id%2 ? 0xe23820 : 0xffefbc);
+    drawParkedFixture(g,f,z,alpha);
   } else if(id==="stairs") {
     box(0,0,w,d,0,1.77,0xc5bda7);
     box(0,0,w,d,1.28,.3,0x1c788a);

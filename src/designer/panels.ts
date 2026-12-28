@@ -71,7 +71,13 @@ function toggle(label: string, on: boolean, fn: (v: boolean) => void) {
 function slider(e: Desk, name: string, value: number, fn: (n: number) => void, sturdy = false) {
   const n = el('input'),
     out = el('output');
-  Object.assign(n, { type: 'range', min: sturdy ? 1 : 0, max: sturdy ? 5 : Math.max(200, value), step: 1, value });
+  Object.assign(n, {
+    type: 'range',
+    min: sturdy ? 1 : 0,
+    max: sturdy ? 5 : Math.max(200, value),
+    step: 1,
+    value,
+  });
   n.setAttribute('aria-label', name);
   const update = () => (out.textContent = sturdy ? rangeLabels[n.valueAsNumber - 1] : '$' + n.value);
   update();
@@ -289,7 +295,8 @@ function editRoot(e: Desk, a: Actions) {
         ),
       );
     }
-    const m = s.monument as { figure: string; fall?: string; height: number; color: number; bonus: number } | undefined;
+    const m = s.monument as
+      { figure: string; fall?: string; height: number; color: number; bonus: number } | undefined;
     if (m) {
       const edit = (v: object, live = false) => set('monument', { ...m, ...v }, live);
       panel.append(
@@ -337,7 +344,7 @@ function editRoot(e: Desk, a: Actions) {
           'Shape',
           menu(
             'Shape',
-            props.map((p) => p.id),
+            Array.from(new Set([String(s.base), ...props.map((p) => p.id)])),
             String(s.base),
             (v) => {
               const shape = source(newProp(v, d.id));
@@ -437,7 +444,11 @@ function tree(e: Desk, panel: HTMLElement) {
     const ordered = [...e.parts].sort((a, b) => a.p.floor - b.p.floor || a.p.kind.localeCompare(b.p.kind));
     for (const { p, label, room } of ordered) {
       const name =
-        label + ' · ' + (p.x + 1).toFixed(1).replace(/\.0$/, '') + ', ' + (p.y + 1).toFixed(1).replace(/\.0$/, '');
+        label +
+        ' · ' +
+        (p.x + 1).toFixed(1).replace(/\.0$/, '') +
+        ', ' +
+        (p.y + 1).toFixed(1).replace(/\.0$/, '');
       const key = 'Floor ' + (p.floor + 1) + ' / ' + (room ?? pretty(p.kind));
       if (![key, p.id, name, p.material, p.kind].join(' ').toLowerCase().includes(term)) continue;
       let section = groups.get(key);
@@ -533,7 +544,9 @@ export function panel(e: Desk, a: Actions) {
     p.append(
       field(
         'Season',
-        menu('Season', SEASONS, v.season, (season) => update({ season, climateId: v.climateId || 'temperate' })),
+        menu('Season', SEASONS, v.season, (season) =>
+          update({ season, climateId: v.climateId || 'temperate' }),
+        ),
       ),
       field(
         'Climate',
@@ -627,7 +640,10 @@ export function panel(e: Desk, a: Actions) {
   }
   if (tab === 'Help') {
     for (const [key, label] of [
-      ['Choose Build', 'Tap to place. Drag to grow a wall, slab, room or roof. Use Repeat or hold Shift to stamp.'],
+      [
+        'Choose Build',
+        'Tap to place. Drag to grow a wall, slab, room or roof. Use Repeat or hold Shift to stamp.',
+      ],
       ['Select', 'Tap a part to change it. Drag to move. Tap the asset name for its size and JSON.'],
       ['Floors', 'Step up to build higher. Choose a cutaway or hide the roof to furnish a room.'],
       ['Supports', 'Mint shows bearing parts. Red needs support. Test Smash starts with a fresh copy.'],

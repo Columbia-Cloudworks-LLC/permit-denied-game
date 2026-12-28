@@ -44,7 +44,18 @@ export interface DebrisRecipe {
   shape: DebrisShape;
 }
 
+/** A pre-workshop prop copy keeps its own gameplay data and references the live vehicle art. */
+export interface VehicleArt {
+  base: string;
+  turn: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  color?: number;
+}
+
 export interface AssetDef {
+  vehicleArt?: VehicleArt;
   id: string;
   family: AssetFamily;
   tags: readonly AssetTag[];
@@ -412,14 +423,7 @@ const AUTHORITY_ASSETS: readonly AssetDef[] = [
   },
   // Motor-pool fuel: a towed tank trailer parked against the Command HQ.
   {
-    ...barrier("fuel-bowser", 2.6, 1.1, 1.5, "metal", 34, 3.2, 140, "explosive", [
-      box(0, 0, 0.32, 2.5, 0.16, 0.12, DARK.t, DARK.l, DARK.r),
-      box(-0.75, 0, 0, 0.5, 1.05, 0.5, DARK.t, DARK.l, DARK.r),
-      box(1.15, 0, 0.2, 0.5, 0.1, 0.1, MET.t, MET.l, MET.r),
-      box(-0.1, 0, 0.44, 2.1, 0.9, 0.85, OLIVE.t, OLIVE.l, OLIVE.r),
-      box(-0.1, 0, 1.29, 0.5, 0.4, 0.14, GALV.t, GALV.l, GALV.r),
-      box(-0.1, 0, 0.78, 2.12, 0.92, 0.12, FUEL_BAND.t, FUEL_BAND.l, FUEL_BAND.r),
-    ]),
+    ...barrier("fuel-bowser", 2.6, 1.1, 1.5, "metal", 34, 3.2, 140, "explosive", []),
     tags: ["roadside", "explosive"], fireball: "bowser", explodeRadius: 5.8, explodeImpulse: 6.5, explodeDamage: 60,
   },
   // Helipad fuel: a collapsible bladder in a sandbag berm.
@@ -526,13 +530,7 @@ const ISLAND_ASSETS: readonly AssetDef[] = [
     box(0, 0, 1.44, 0.24, 0.24, 0.24, THATCH.t, THATCH.l, THATCH.r),
     box(0, 0, 1.68, 0.14, 0.14, 0.24, LAVA_GLOW.t, LAVA_GLOW.l, LAVA_GLOW.r),
   ], { torch: 1.3, minClear: 0.15 }),
-  islandProp("outrigger-canoe", { w: 3.8, d: 1.3, h: 0.7 }, "wood", 16, 1.6, 60, "crush", debris(2, 3, 8, 0.8, 0.3, "beam"), [
-    box(0, -0.2, 0.12, 3.8, 0.44, 0.42, 0xb04a34, 0x5e2218, 0x8e3828),
-    box(0, -0.2, 0.5, 3.2, 0.3, 0.06, WOOD.t, WOOD.l, WOOD.r),
-    box(0, 0.5, 0.1, 2.6, 0.16, 0.16, BAMBOO.t, BAMBOO.l, BAMBOO.r),
-    box(-0.8, 0.14, 0.44, 0.1, 0.9, 0.08, BAMBOO.t, BAMBOO.l, BAMBOO.r),
-    box(0.8, 0.14, 0.44, 0.1, 0.9, 0.08, BAMBOO.t, BAMBOO.l, BAMBOO.r),
-  ]),
+  islandProp("outrigger-canoe", { w: 3.8, d: 1.3, h: 0.7 }, "wood", 16, 1.6, 60, "crush", debris(2, 3, 8, 0.8, 0.3, "beam"), []),
   islandProp("shave-ice-stand", { w: 2, d: 1.5, h: 2.5 }, "wood", 22, 2, 85, "panel-collapse", debris(2, 4, 10, 0.8, 0.5, "panel"), [
     box(0, 0, 0, 1.9, 1.4, 1, 0xf2ead0, 0x8e8668, 0xd4c8a4),
     box(0, 0.5, 1, 1.9, 0.3, 0.1, WOOD.t, WOOD.l, WOOD.r),
@@ -610,15 +608,7 @@ const ISLAND_ASSETS: readonly AssetDef[] = [
     box(0, 0, 0.14, 0.34, 0.34, 0.5, DARK.t, DARK.l, DARK.r),
     box(0, 0, 0.6, 0.56, 0.56, 0.18, FUEL_BAND.t, FUEL_BAND.l, FUEL_BAND.r),
   ]),
-  islandProp("pier-crane", { w: 2.4, d: 1.8, h: 7.4 }, "metal", 110, 14, 320, "bend-snap", debris(4, 8, 16, 1, 1.4, "beam"), [
-    ...[[-1, -0.7], [1, -0.7], [-1, 0.7], [1, 0.7]].map(([along, across]) => box(along!, across!, 0, 0.2, 0.2, 4.6, RED.t, RED.l, RED.r)),
-    box(0, 0, 2.2, 2.2, 0.12, 0.14, RED.t, RED.l, RED.r),
-    box(0, 0, 4.6, 2.4, 1.8, 0.5, RED.t, RED.l, RED.r),
-    box(0.2, 0, 5.1, 1.2, 1.2, 1, 0xe8e4d8, 0x8a877c, 0xc8c4b6),
-    box(1.6, 0, 5.6, 3.6, 0.3, 0.3, RED.t, RED.l, RED.r),
-    box(0, 0, 6.1, 0.2, 0.2, 1.3, RED.t, RED.l, RED.r),
-    box(3.1, 0, 4.4, 0.06, 0.06, 1.2, DARK.t, DARK.l, DARK.r),
-  ], { minClear: 0.8 }),
+  islandProp("pier-crane", { w: 2.4, d: 1.8, h: 7.4 }, "metal", 110, 14, 320, "bend-snap", debris(4, 8, 16, 1, 1.4, "beam"), [], { minClear: 0.8 }),
   // Orchard trees, planted in rows by `plantOrchard` (`landforms.ts`). The trunk is the first box and the fruit comes last.
   wildPlant("banana-plant", 1.4, 2.5, 12, 1.2, 8, "topple", [
     box(0, 0, 0, 0.26, 0.26, 1.5, 0x9aa85a, 0x566030, 0x7c8a46),
@@ -717,23 +707,7 @@ const schoolEquipmentCatalog = [
       ...[-.36, .36].map(y => box(-.36 + .18 * i, y, 1.11 - i * .084, .2, .08, .14, 0xf26133, 0xc5471c, 0xdc4421)),
     ]).flat(),
   ]),
-  schoolEquipment("parked-school-bus", 3.8, 1.18, 1.47, [
-    ...[-1.25, 1.23].map(x => box(x, -.49, 0, .44, .2, .44, 0x313338, 0x16171b, 0x23242a)),
-    box(0, 0, .28, 3.8, 1.08, .47, 0xffbf1f, 0xd58308, 0xffaa04),
-    box(-.22, 0, .57, 3.36, 1.1, .08, 0x242527, 0x13151a, 0x1f2326),
-    box(-.22, 0, .75, 3.34, 1.06, .53, 0x425663, 0x1e3749, 0x325369),
-    ...Array.from({ length: 8 }, (_, i) => box(-1.85 + i * .464, 0, .75, .065, 1.1, .53, 0xffc321, 0xce800d, 0xffaf02)),
-    box(-.22, 0, 1.28, 3.36, 1.12, .14, 0xffcf35, 0xd5890c, 0xffae0d),
-    box(1.87, 0, .32, .06, .66, .32, 0x525965, 0x16171b, 0x303234),
-    ...[-1.25, 1.23].flatMap(x => [
-      box(x, .52, 0, .46, .12, .44, 0x313338, 0x16171b, 0x23242a),
-      box(x, .58, .11, .22, .02, .22, 0x9a9c99, 0x80838a, 0x33343a),
-    ]),
-    ...[-.42, .42].map(y => box(1.88, y, .46, .04, .14, .13, 0xfff298, 0xf8dfa2, 0xfff9bf)),
-    box(1.18, .55, .34, .4, .04, .93, 0x373d41, 0x212e39, 0x313d48),
-    box(1.18, .58, .36, .04, .02, .9, 0xa0a5a9, 0x80838a, 0x63686d),
-    ...[-1.24, .54].map(x => box(x, 0, 1.42, .39, .56, .045, 0xf1e6bf, 0x8a8270, 0x948a6c)),
-  ]),
+  schoolEquipment("parked-school-bus", 3.8, 1.18, 1.47, []),
 ];
 
 /** One fenced step-up bay. The portal and bushings fall with its transformer. */
@@ -771,7 +745,7 @@ export const ASSET_CATALOG: readonly AssetDef[] = [
     footprint: { w, d, h }, collision: { w, d }, material: "metal",
     hp: volume > 8 ? 28 : 17, mass: 1.1 + volume * .19, resistance: .64, bladeMul: 1, trackHazard: 0,
     cash: Math.round(14 + volume), destruction: "crush", debris: debris(2, 2, 6, .72, .4, "panel"),
-    variants: 3, boxes: [box(0, 0, 0, w, d, h, MET.t, MET.l, 0x4a6a88)],
+    variants: 3, boxes: id === "water-trailer" ? [] : [box(0, 0, 0, w, d, h, MET.t, MET.l, 0x4a6a88)],
     zones: id === "process-reservoir" ? ["utility", "yard"] : ["agricultural", "yard"],
     roadsideOk: false, minClear: .35, sparks: false, birdGag: false, explodeRadius: 0, explodeImpulse: 0,
     explodeDamage: 0, yawResist: .3,
@@ -1346,12 +1320,7 @@ export const ASSET_CATALOG: readonly AssetDef[] = [
     destruction: "crush",
     debris: debris(1, 2, 6, 0.85, 0.9, "beam"),
     variants: 2,
-    boxes: [
-      box(0, 0, 0.22, 1.7, 0.7, 0.28, MET.t, MET.l, MET.r),
-      box(-0.6, 0.38, 0, 0.35, 0.16, 0.32, DARK.t, DARK.l, DARK.r),
-      box(-0.6, -0.38, 0, 0.35, 0.16, 0.32, DARK.t, DARK.l, DARK.r),
-      box(0.55, 0, 0.18, 0.16, 0.88, 0.42, 0x6a5410, 0x3a3010, 0x8a6a18),
-    ],
+    boxes: [],
     zones: ["agricultural"],
     roadsideOk: false,
     minClear: 0.55,

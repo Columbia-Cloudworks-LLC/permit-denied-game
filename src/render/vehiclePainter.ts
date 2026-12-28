@@ -8,6 +8,7 @@ export interface VehicleFace {
     points: Vertex[];
     color: number;
     part: string;
+    modelPoints?: [number,number,number][];
     surface?: { panel: import('../garage/design').Panel; matrix: import('pixi.js').Matrix };
     /** Only valid on original, unsplit panels while assembling the BSP. */
     plane?: Plane;

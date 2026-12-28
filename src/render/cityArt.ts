@@ -4,6 +4,9 @@ type CityArt = typeof import('./deluge') &
   typeof import('./coreCollapseDraw') &
   typeof import('./coveredDamage') &
   typeof import('./damageView') &
+  Pick<typeof import('./scenery/yard'), 'yardVehicle'> &
+  Pick<typeof import('./scenery/service'), 'bayVehicle' | 'lumberTruck'> &
+  typeof import('./parkedCar') &
   typeof import('./garage') &
   Pick<typeof import('./entryWear'), 'mountDamage'> &
   Pick<typeof import('./wallHits'), 'drawWallHits'> &
@@ -16,6 +19,8 @@ type CityArt = typeof import('./deluge') &
   Pick<typeof import('./vehicles'), 'drawDozer' | 'lookKey'> &
   typeof import('./effectsDraw') &
   typeof import('./cityDecor') &
+  typeof import('./civilianCars') &
+  typeof import('./fleetArt') &
   typeof import('./monument') &
   typeof import('./silos') &
   typeof import('./fractureDraw') &

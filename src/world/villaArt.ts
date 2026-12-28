@@ -1,3 +1,5 @@
+import { drawModel } from '../render/scenery/model';
+import { smoker } from '../render/scenery/street';
 import { hashSeed } from '../game/rng';
 import type { CachedDraw } from "../render/drawCache";
 import type { Graphics } from 'pixi.js';
@@ -537,20 +539,9 @@ export function finishVilla(t:Town,stage:number,state:Renewal,works:Building[],o
         box(g,a,pit.x+tile.gx,pit.y+tile.gy,1,1,.02,.7,iron);
       return;
     }
-    // El Buen Corte's trailer has triple axles and a split horizontal steel pit.
-    box(g,a,199.6,123.5,11,3,.66,.46,gold);
-    for(const x of [200.7,201.9,203.1,209.4]){
-      box(g,a,x-.48,126.35,.96,.33,.03,.95,iron);
-      box(g,a,x-.22,126.68,.44,.05,.3,.43,0x97978a);
-    }
+    drawModel(g,'pit',205,125,0,m=>smoker(m,true),{alpha:a});
     for(let i=0;i<2;i++) {
       const x=200+i*4.8;
-      const p=(u:number,n:number)=>({x:x+u,y:125+1.24*Math.cos(n*Math.PI/6),z:2.38+1.24*Math.sin(n*Math.PI/6)});
-      for(let j=-3;j<9;j++)
-        drawWorldPoly(g,[p(0,j),p(4.76,j),p(4.76,j+1),p(0,j+1)],shade(iron,1+.62*Math.sin(j*.51)),a);
-      drawWorldPoly(g,Array.from({length:12},(_,k)=>p(4.76,k)),0x202629,a);
-      box(g,a,x+.63,126.21,3.42,.16,2.7,.15,0x985236);
-      box(g,a,x+.43,124.8,.4,.4,3.53,1.83,iron);
       for(let k=0;k<4;k++) {
         const u=(tick*.46+k*.25)%1;
         drawWorldPoly(g,ring(x+.62+1.7*u,125+.34*Math.sin(5*u),.21+.65*u,5.32+2*u,9),0xd7d0c5,a*.5*(1-u));

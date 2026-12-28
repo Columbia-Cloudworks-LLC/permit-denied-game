@@ -1,3 +1,6 @@
+import { smoker, tacos, scooter } from '../../../render/scenery/street';
+import { crane } from '../../../render/scenery/cranes';
+import { drawModel } from '../../../render/scenery/model';
 import { wallPen } from '../../../render/boulevards';
 import { shade } from '../../../render/palette';
 import { drawIsoBox, drawWorldPoly } from '../../../render/drawIso';
@@ -149,11 +152,7 @@ function artwork(kind:Spot):Artist {
         }
         break;
       case 'scooter':
-        for(const u of [-.61,.54]) box(u,0,0,.2,.17,.24,black);
-        box(-.53,0,.18,1.17,.14,.09,0x86e351);
-        face(black,[[.53,.24],[.62,.24],[.49,1.41],[.39,1.41]]);
-        box(.39,-.23,1.39,.11,.62,.09,black);
-        box(.42,0,.8,.13,.12,.43,0x93db44);
+        drawModel(g,'scooter',cx,cy,p.elev,scooter);
         break;
       case 'wire':
         for(const x of [-3,3]) box(x,-.08,0,.13,.16,4.8,0x664633);
@@ -169,22 +168,10 @@ function artwork(kind:Spot):Artist {
         box(-.3,-.24,.48,.6,.07,.52,0x327481);
         break;
       case 'smoker':
-        for(const x of [-.83,.62]) box(x,-.24,0,.12,.55,.63,black);
-        box(-.96,-.41,.55,1.93,.82,.81,0x383b3e);
-        box(-.83,-.2,1.36,.19,.21,1.13,black);
-        box(.12,.41,1.04,.48,.1,.06,cream);
-        box(.95,-.33,.42,.49,.69,.62,black);
+        drawModel(g,'smoker',cx,cy,p.elev,m=>smoker(m,false));
         break;
       case 'tacos':
-        for(const x of [-1.2,.8]) box(x,-.7,0,.44,1.44,.52,black);
-        box(-1.83,-.69,.37,3.66,1.38,1.94,0x16988c);
-        for(const u of [-1.2,.8]) box(u,.74,.09,.44,.08,.44,black);
-        box(-.63,-.39,2.42,.74,.71,.36,0x858d8a);
-        box(-1.86,-.72,2.3,3.72,1.44,.13,cream);
-        box(-1.34,.7,.99,2.28,.08,1.06,black);
-        box(-1.39,.71,.94,2.39,.36,.11,cream);
-        for(let i=0;i<9;i++) box(-1.44+i*.28,.65,2.04,.28,.68,.12,i%2?cream:0xe84127);
-        for(let i=0;i<6;i++) box(1.06+(i%2)*.29,.71,.91+Math.floor(i/2)*.36,.24,.03,.31,i===2?orange:cream);
+        drawModel(g,'tacos',cx,cy,p.elev,tacos);
         break;
       case 'guitar':
         box(-.09,-.07,0,.18,.16,4,black);
@@ -203,18 +190,8 @@ function artwork(kind:Spot):Artist {
         for(let i=0;i<4;i++) box(.93+i*.2,.46,3.43,.09,.03,.11,cream);
         break;
       case 'crane':
-        box(-.62,-.62,0,1.24,1.24,.52,0x928876);
-        for (let n=0;n<10;n++) {
-          const z=n*1.2+.52;
-          face(0xe49226,[[-.37,z],[-.22,z],[.37,z+1.2],[.22,z+1.2]]);
-          box(-.38,-.21,z,.76,.42,.1,orange);
-        }
-        for (const x of [-.38,.29]) box(x,-.2,.52,.1,.4,12,orange);
-        box(-3,-.27,12.4,9.4,.54,.46,0xf5a722);
-        box(-3,-.31,11.46,1.42,.62,.94,0x787c7a);
-        box(.48,-.36,11.36,.98,.72,1,0x537a82);
-        box(5.39,0,8.11,.05,.04,4.32,black);
-        box(5.19,-.14,7.86,.42,.28,.29,orange);
+        drawModel(g,'tower',cx,cy,p.elev,m=>crane(m,'tower'));
+        break;
     }
   };
 }

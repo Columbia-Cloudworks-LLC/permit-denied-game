@@ -7,7 +7,8 @@ import { privacyTestSetup } from './privacy-test-setup.mjs';
 const base=process.env.VEHICLE_TEST_URL||'http://127.0.0.1:5178';
 const output=process.argv.includes('--controls-only')?'artifacts/debug-binder/vehicle-controls':'artifacts/vehicle-verification';
 await mkdir(output,{recursive:true});
-const browser=await chromium.launch({headless:true,args:['--enable-precise-memory-info']});
+const launch=()=>chromium.launch({headless:true,args:['--enable-precise-memory-info']});
+let browser=await launch();
 const report={hardware:{cpu:os.cpus()[0]?.model,logicalCpus:os.cpus().length,ramGB:Math.round(os.totalmem()/2**30),platform:os.platform(),browser:browser.version()},errors:[],layouts:[],performance:null,heap:[]};
 try{
   for(const [name,width,height,mobile] of [['desktop',1440,1000,false],['portrait',390,844,true],['landscape',844,390,true]]){
@@ -33,6 +34,12 @@ try{
       assert.equal(report.performance.vehicles,132);assert.ok(report.performance.stats.detached<=72);
     }
     await page.close();
+    if (name === 'desktop' && report.performance) {
+      // The stress run submits 180 frames synchronously. Its queued GPU work can
+      // outlive the page and stall unrelated phone and heap checks in Chromium.
+      await browser.close();
+      browser = await launch();
+    }
   }
   const page=await browser.newPage();await page.goto(base+'/?capture=1');await page.waitForFunction(()=>window.__assetCapture);
   const session=await page.context().newCDPSession(page);

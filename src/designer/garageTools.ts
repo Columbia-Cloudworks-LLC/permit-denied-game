@@ -1,6 +1,8 @@
 import { Matrix } from 'pixi.js';
-import { PartSkin } from '../render/modularVehicle';
-import { position, projection, panelOf } from '../garage/paint';
+import { hasAxles } from '../garage/specialAssembly';
+import { panelFaces } from '../garage/bodywork';
+import { partFaces } from '../render/modularVehicle';
+import { position } from '../garage/paint';
 import { worldToScreen } from '../world/iso';
 import {
   fresh,
@@ -36,12 +38,15 @@ export function garage(e: Desk) {
   return session;
 }
 export function design(s: Source) {
-  return (s.garage ??= fresh(s as unknown as VehicleSource)) as Garage;
+  return (s.garage ??= fresh(
+    s as unknown as VehicleSource,
+    hasAxles(s.modelId as string | undefined),
+  )) as Garage;
 }
 export function enable(d: DraftPackage) {
   return editSource(d, design);
 }
-export function fleetCar(id: string, kit: Garage, unit: string) {
+export function fleetCar(id: string, kit: Garage, unit: string, from?: string) {
   return editSource(stockCopy(id), (s) => {
     const g = design(s);
     Object.assign(
@@ -55,20 +60,51 @@ export function fleetCar(id: string, kit: Garage, unit: string) {
         role: kit.role,
       }),
     );
+    if (id === from) g.style = kit.style;
+    else for (const key of Object.keys(g.panels)) if (key.startsWith('ink-')) delete g.panels[key];
     s.name = kit.fleet + ' ' + unit + ' · ' + s.name;
   });
 }
 export const uid = () => crypto.randomUUID().slice(0, 12);
 type Pt = { x: number; y: number };
 type Pin = Pt & { key: string; label: string };
-type Surface = { key: Panel; map: Matrix; depth: number };
+type Surface = { key: Panel; map: Matrix; depth: number; polygon?: Pt[] };
+function contains(s: Surface, p: Pt) {
+  if (!s.polygon) return inside(hit(s.map, p));
+  const path = s.polygon;
+  let odd = false;
+  for (let i = 0, j = path.length - 1; i < path.length; j = i++) {
+    const a = path[i],
+      b = path[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) odd = !odd;
+  }
+  return odd;
+}
+function trace(c: CanvasRenderingContext2D, s: Surface) {
+  c.beginPath();
+  if (s.polygon) for (const q of s.polygon) c.lineTo(q.x, q.y);
+  else
+    for (const [x, y] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ]) {
+      const q = point(s.map, x, y);
+      c.lineTo(q.x, q.y);
+    }
+  c.closePath();
+}
 type Grip = { center: Pt; corner: Pt; surface: Surface };
 export const shapeTools = ['Sculpt', 'Mounts', 'Edges', 'Explode', 'Erase'] as const;
 export const paintTools = ['Select', 'Fill', 'Brush', 'Stripe', 'Decal', 'Text', 'Wear', 'Erase'] as const;
 type Tool = (typeof shapeTools)[number] | (typeof paintTools)[number];
 const dist = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
 const nice = (s: string) => s.replace(/([A-Z])/g, ' $1').replaceAll('-', ' ');
-const point = (m: Matrix, x: number, y: number) => ({ x: m.a * x + m.c * y + m.tx, y: m.b * x + m.d * y + m.ty });
+const point = (m: Matrix, x: number, y: number) => ({
+  x: m.a * x + m.c * y + m.tx,
+  y: m.b * x + m.d * y + m.ty,
+});
 const hit = (map: Matrix, p: Pt) => map.applyInverse(p);
 const inside = (p: Pt) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
 export class GarageTools {
@@ -205,7 +241,7 @@ export class GarageTools {
     return this.pins.filter((a) => dist(p, a) < 22).sort((a, b) => dist(p, a) - dist(p, b))[0];
   }
   private surface(p: Pt) {
-    return this.surfaces.find((s) => inside(hit(s.map, p)));
+    return this.surfaces.find((s) => contains(s, p));
   }
   private pick(p: Pt, s: Surface) {
     const q = hit(s.map, p);
@@ -238,7 +274,8 @@ export class GarageTools {
               ex = bx - ax,
               ey = by - ay;
             const t = clamp(((px - ax) * ex + (py - ay) * ey) / (ex * ex + ey * ey || 1));
-            if (Math.hypot(px - ax - ex * t, py - ay - ey * t) <= (Math.min(w, h) * l.scale) / 2 + 5) return true;
+            if (Math.hypot(px - ax - ex * t, py - ay - ey * t) <= (Math.min(w, h) * l.scale) / 2 + 5)
+              return true;
             ax = bx;
             ay = by;
           }
@@ -445,6 +482,10 @@ export class GarageTools {
       const m = s.map,
         [, , w, h] = size[s.key];
       c.save();
+      if (s.polygon) {
+        trace(c, s);
+        c.clip();
+      }
       c.transform(m.a / w, m.b / w, m.c / h, m.d / h, m.tx, m.ty);
       c.beginPath();
       c.rect(0, 0, w, h);
@@ -505,7 +546,7 @@ export class GarageTools {
         pin('cabinLength', -0.45, -0.78 * side, 0.86);
         pin('trunkLength', -1, 0, 0.54);
         pin('bodyWidth', 0, 1.13 * side, 0.3);
-        pin('wheelbaseScale', 0.65, side, 0.08);
+        if (hasAxles(d.modelId)) pin('wheelbaseScale', 0.65, side, 0.08);
       } else if (this.tool === 'Edges') {
         pin('hood', 0.73, 0, 0.5);
         pin('rear', -0.78, 0, 0.47);
@@ -525,7 +566,7 @@ export class GarageTools {
         pin('hood', 0.66, 0, 0.62);
         pin('deck', -0.72, 0, 0.6);
         pin('rear', -1.09, 0, 0.26);
-        pin('axles', 0.62, side, 0.13);
+        if (hasAxles(d.modelId)) pin('axles', 0.62, side, 0.13);
         for (const k of [-1, 1]) {
           const a = k > 0 ? 'right' : 'left';
           pin(a, 0, k, 0.6);
@@ -533,7 +574,8 @@ export class GarageTools {
           pin('bed-' + a, -0.84, k * 0.78, 0.53);
         }
       }
-      if (this.tool === 'Erase') this.pins = this.pins.filter((a) => g.hardpoints.some((m) => m.socket === a.key));
+      if (this.tool === 'Erase')
+        this.pins = this.pins.filter((a) => g.hardpoints.some((m) => m.socket === a.key));
       const near = this.hover && this.near(this.hover);
       for (const a of this.pins) {
         const key = a.key as Socket,
@@ -616,15 +658,29 @@ export class GarageTools {
               this.pins.push({ ...screen({ ...q, z: q.z + q.height / 2 }), key: name, label: nice(name) });
             }
           }
-          const key = panelOf(part.id);
-          if (!key || (key === 'left' && side > 0) || (key === 'right' && side < 0)) return;
-          const q = position(v, d, i),
-            m = projection(new PartSkin(d, part, v.parts[i], q, v), key);
-          const cam = e.view.camera;
-          m.translate(-cam.x, -cam.y)
-            .scale(cam.zoom, cam.zoom)
-            .translate(w / 2, h / 2);
-          this.surfaces.push({ key, map: m, depth: q.z + q.height });
+          const model = d.garage?.model;
+          if (model) {
+            if (
+              part.role === 'wheel' ||
+              part.role === 'track' ||
+              part.role === 'glass' ||
+              part.id.startsWith('mount-')
+            )
+              return;
+            for (const f of partFaces(v, i, false, position(v, d, i))) {
+              for (const patch of panelFaces(f, model, g, true)) {
+                if (!patch.surface) continue;
+                const { panel: key, matrix: m } = patch.surface,
+                  cam = e.view.camera;
+                m.translate(-cam.x, -cam.y)
+                  .scale(cam.zoom, cam.zoom)
+                  .translate(w / 2, h / 2);
+                const polygon = patch.points.map(screen);
+                const depth = patch.points.reduce((n, q) => n + q.x + q.y + q.z, 0) / polygon.length;
+                this.surfaces.push({ key, map: m, polygon, depth });
+              }
+            }
+          }
         });
         this.surfaces.sort((a, b) => b.depth - a.depth);
       }
@@ -645,18 +701,7 @@ export class GarageTools {
         c.fillText(target.label, target.x, target.y - 33);
       }
       if (hover) {
-        const m = hover.map;
-        c.beginPath();
-        for (const [x, y] of [
-          [0, 0],
-          [1, 0],
-          [1, 1],
-          [0, 1],
-        ]) {
-          const q = point(m, x, y);
-          c.lineTo(q.x, q.y);
-        }
-        c.closePath();
+        trace(c, hover);
         c.strokeStyle = '#b5fff9';
         c.lineWidth = 1.5;
         c.stroke();
@@ -675,10 +720,9 @@ export class GarageTools {
         for (const s of this.surfaces)
           if (s.key === hover.key) {
             c.save();
-            const m = s.map;
-            c.transform(m.a, m.b, m.c, m.d, m.tx, m.ty);
+            trace(c, s);
             c.fillStyle = this.ink + '80';
-            c.fillRect(0, 0, 1, 1);
+            c.fill();
             c.restore();
           }
       } else if (this.hover && this.tool !== 'Select' && this.tool !== 'Fill') {
@@ -691,6 +735,7 @@ export class GarageTools {
         for (const s of this.surfaces)
           if (visibleOn(l, s.key)) {
             const q = point(s.map, l.panel === s.key ? l.u : 1 - l.u, l.v);
+            if (s.polygon && !contains(s, q)) continue;
             if (this.tool === 'Select') {
               const mirror = l.panel === s.key ? 1 : -1;
               const angle = Math.atan2(s.map.b, s.map.a) + (mirror * l.angle * Math.PI) / 180;
@@ -715,7 +760,9 @@ export class GarageTools {
     }
     if (this.pip) {
       const mini = document.querySelector<HTMLCanvasElement>('.vg-mini canvas');
-      const base = c.canvas.parentElement!.querySelector<HTMLCanvasElement>('canvas[aria-label="Asset canvas"]');
+      const base = c.canvas.parentElement!.querySelector<HTMLCanvasElement>(
+        'canvas[aria-label="Asset canvas"]',
+      );
       if (mini && base) {
         const m = mini.getContext('2d')!,
           a = worldToScreen(v.x, v.y),

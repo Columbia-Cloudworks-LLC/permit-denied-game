@@ -1,3 +1,4 @@
+import '../render/farms/install';
 import '../render/installCityArt';
 import { Application } from 'pixi.js';
 import { SIM_DT } from '../game/constants';
@@ -137,7 +138,11 @@ export class Viewport {
     app.stage.addChild(this.renderer.root);
     app.canvas.setAttribute('aria-label', 'Asset canvas');
     new ResizeObserver(() => {
-      if (this.mode === 'edit' && host.isConnected && host.clientWidth) this.render();
+      if (this.mode !== 'edit' || !host.isConnected || !host.clientWidth) return;
+      // On phones opening a garage panel changes the canvas height, even
+      // though the browser viewport itself has not resized.
+      if (this.lot?.bay.vehicle && !this.replay && window.innerWidth <= 760) this.fit();
+      else this.render();
     }).observe(host);
   }
 
@@ -217,12 +222,19 @@ export class Viewport {
       ),
     };
     const car = this.lot.bay.vehicle, model = this.lot.bay.asset.vehicle;
+    let offset = 14;
     if (car && model && !this.replay) {
       const centre = worldToScreen(car.x, car.y, model.height * .42);
       const span = model.length + model.width;
-      this.camera = { ...centre, zoom: Math.max(1,Math.min(8, (width - 96) / (span * 24), (height - 190) / (span * 12 + model.height * 15))) };
+      const sheet = window.matchMedia('(max-width: 760px) and (min-height: 521px)').matches &&
+        this.host.closest('.ad-open')?.querySelector('.vg-panel');
+      // On a short canvas reserve the two tool rows above the model.
+      if (sheet) offset = -52;
+      const available = Math.max(65, height - (sheet ? 124 : 190));
+      const zoom = Math.min(8, (width - (sheet ? 40 : 96)) / (span * 24), available / (span * 12 + model.height * 15));
+      this.camera = { ...centre, zoom: Math.max(0.25, zoom) };
     }
-    this.camera.y += 14 / this.camera.zoom;
+    this.camera.y += offset / this.camera.zoom;
     this.framed = true;
     if (this.mode === 'edit') this.render();
   }
@@ -392,7 +404,7 @@ export class Viewport {
 
   /** Scale the view about a point given in pixels from the canvas centre. */
   zoomBy(factor: number, ox = 0, oy = 0): void {
-    const zoom = Math.min(8, Math.max(this.lot?.bay.vehicle && !this.replay ? 1 : 0.25, this.camera.zoom * factor));
+    const zoom = Math.min(8, Math.max(0.25, this.camera.zoom * factor));
     this.camera.x += ox / this.camera.zoom - ox / zoom;
     this.camera.y += oy / this.camera.zoom - oy / zoom;
     this.camera.zoom = zoom;
