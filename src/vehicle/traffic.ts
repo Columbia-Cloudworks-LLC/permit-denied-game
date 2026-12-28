@@ -30,6 +30,10 @@ import type { TrafficAgent, TrafficPost, TrafficRole, VehicleState } from './typ
  */
 
 export interface TrafficConfig {
+  /** Opt-in Sandbox street rally, independent of the vehicle budget. */
+  maximumOccupancy?: boolean;
+  /** Accept the local wildlife contract for this Sandbox dispatch. */
+  legends?: true;
   /** Most civilian cars on the map at once. */
   civilians: number;
   /** Buses join the mix on city streets. */
@@ -148,10 +152,10 @@ export function trafficConfigFor(town: Pick<Town, 'campaignLevel' | 'district'>)
   return { civilians, city };
 }
 
-/** Traffic for a generated town; null when it has no road out to the edge. */
-export function createTraffic(town: Town, config: TrafficConfig, hasPatrolPins = false): TrafficState | null {
+/** Closed networks can retain a local obstacle snapshot for walkers and patrols. */
+export function createTraffic(town: Town, config: TrafficConfig, keepLocal = false): TrafficState | null {
   const exits = trafficGateways(town);
-  if (!exits.length && !hasPatrolPins) return null;
+  if (!exits.length && !keepLocal) return null;
   const state: TrafficState = {
     stats: trafficStats(), cuts: new Map(), congestion: new Map(), closed: new Set(), barriers: [], tick: 0, queues: new Map(),
     samples: [], sampleGrid: new SpatialHash(8), pileRevision: -1, roadsRevision: -1, searchTick: -1,
@@ -167,7 +171,7 @@ export function createTraffic(town: Town, config: TrafficConfig, hasPatrolPins =
     }
   }
   refreshBlocked(town, state);
-  seedTraffic(town, state);
+  if (exits.length) seedTraffic(town, state);
   // Crossing distances depend on route geometry. Resolve them with the
   // seeded route, before the first control tick examines the intersection.
   for (const v of town.vehicles) if (v.traffic?.role === 'civilian') routeCrossings(town, v, v.traffic);
@@ -1681,7 +1685,7 @@ function checkRoute(town: Town, state: TrafficState, v: VehicleState, a: Traffic
 }
 
 /** Drivers perceive, decide and set their controls for this step. */
-export function stepTraffic(town: Town, dozer: Dozer, dt: number): void {
+export function stepTraffic(town: Town, dozer: Dozer, dt: number, solids?: SpatialHash<import('../sim/worldSim').SolidRef>): void {
   const state = town.traffic;
   if (!state) return;
   state.time += dt;
@@ -1696,6 +1700,8 @@ export function stepTraffic(town: Town, dozer: Dozer, dt: number): void {
   }
   stepSpawns(town, state, dozer, dt);
   const obs = obstacles(town, dozer, state);
+  if (solids) town.authority?.mounted?.step(town, dozer, solids, obs, dt);
+  town.pedestrians?.step(town, obs, dt);
   const gone = new Set<VehicleState>();
   for (const v of town.vehicles) {
     const a = v.traffic;

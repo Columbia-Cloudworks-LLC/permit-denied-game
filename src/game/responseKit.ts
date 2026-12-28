@@ -10,12 +10,27 @@ import '../render/estate/install';
 // The fixed-step world (including water, materials and fire spread) is
 // needed for playable sessions only. Load alongside their presentation.
 export { planConfluence } from '../world/confluence';
+import { CiaDetail } from '../sim/cia';
+import { MountedPatrol } from '../sim/mounted';
+import { Pedestrians } from '../sim/pedestrians';
+export { submitAgents } from '../render/cia';
+export { submitMounted } from '../render/mounted';
+export { legendHud } from '../render/legendHud';
+export { submitPedestrians } from '../render/pedestrians';
 import { prepareRoadArt } from '../render/roadAhead';
 import { prepareWorld as prepareContacts } from '../sim/worldSim';
 
-export function prepareWorld(...args: Parameters<typeof prepareRoadArt>) {
-  prepareContacts(args[0]);
-  prepareRoadArt(...args);
+export function prepareWorld(
+  ...[town, driver, preset, device, mapSeed]: [...Parameters<typeof prepareRoadArt>, mapSeed?: number]
+) {
+  if (town.traffic?.config.civilians && !town.pedestrians)
+    town.pedestrians = new Pedestrians(town, town.traffic.config, mapSeed);
+  if (town.authority) {
+    town.authority.mounted ??= MountedPatrol.forTown(town);
+    town.authority.cia ??= CiaDetail.forTown(town);
+  }
+  prepareContacts(town);
+  prepareRoadArt(town, driver, preset, device);
 }
 export { prepareImpacts } from './galenaImpact';
 export { prepareEffects } from '../render/warmEffects';

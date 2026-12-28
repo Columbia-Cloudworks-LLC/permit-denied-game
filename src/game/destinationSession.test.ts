@@ -15,6 +15,17 @@ const link = (search: string) => {
 };
 
 describe('destination setup', () => {
+  it('keeps a separate encounter roll on both district and exact destination links', () => {
+    for (const mode of ['sandbox', 'challenge']) {
+      expect(link('?mode=' + mode + '&destination=' + aurora + '&mapSeed=0').mapSeed).toBe(0);
+      expect(link('?mode=' + mode + '&region=US-IL&county=6&mapSeed=4294967295').mapSeed).toBe(0xffffffff);
+    }
+    for (const invalid of ['', 'x', '-7', '1.5', '4294967296']) {
+      expect(link('?destination=' + aurora + '&mapSeed=' + invalid).mapSeed).toBeUndefined();
+    }
+    expect(link('?destination=unknown&mapSeed=15').mapSeed).toBeUndefined();
+  });
+
   it('resolves exact, original and rerolled links and disallows cross-district IDs', () => {
     expect(startsAtTitle('?destination=' + aurora)).toBe(false);
     expect(link('?region=US-IL&county=6').destinationId).toBe(chicago);

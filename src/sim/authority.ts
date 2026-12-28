@@ -37,6 +37,8 @@ export interface LineSlot { post: TrafficPost; unit: number }
 export interface DefenceLine { target: Building; bearing: number; slots: LineSlot[] }
 
 export interface AuthorityState {
+  cia?: import('./cia').CiaDetail;
+  mounted?: import('./mounted').MountedPatrol;
   profile: AuthorityProfile;
   rng: Rng;
   time: number;
@@ -98,7 +100,7 @@ export function createAuthority(town: Town, profile: AuthorityProfile): Authorit
   return state;
 }
 
-function cue(state: AuthorityState, kind: AuthorityCue): void {
+export function cue(state: AuthorityState, kind: AuthorityCue): void {
   if (state.cues.length < CUE_BACKLOG) state.cues.push(kind);
 }
 
@@ -495,6 +497,7 @@ export function stepAuthority(town: Town, dozer: Dozer, dt: number): void {
 
   if (state.spotterUp && state.station?.broken) { state.spotterUp = false; cue(state, 'spotter-down'); }
   stepLines(town, state, dozer, dt);
+  state.cia?.step(town, dozer, dt);
 
   if (state.relief === 'pending') {
     if (state.level === 'offline') { state.relief = 'beaten'; cue(state, 'relief-beaten'); }

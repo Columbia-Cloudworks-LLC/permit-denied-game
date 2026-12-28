@@ -74,6 +74,9 @@ export function resolveCountyLink(rules: SessionRules, search: string): void {
     delete rules.destinationId;
     return;
   }
+  // The layout seed and the map's wildlife/weather roll are independent.
+  const mapSeed = params.get('mapSeed');
+  if (mapSeed && /^\d{1,10}$/.test(mapSeed) && Number(mapSeed) <= 0xffffffff) rules.mapSeed = Number(mapSeed);
   rules.regionId = site.regionId;
   rules.countyIndex = site.index;
   rules.destinationId = site.id;

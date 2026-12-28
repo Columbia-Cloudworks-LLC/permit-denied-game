@@ -1,3 +1,4 @@
+import { hardscape, legacyJunctions, legacyStripe } from "../world/streetSurvey";
 import { bridgeFloodBox } from "../sim/roadBridge";
 import type { Graphics } from "pixi.js";
 import { worldToCell, intersectsWater, surfaceAt, supportedInterval, traversalAt } from "../world/terrain";
@@ -5,7 +6,7 @@ import { Rng } from "../game/rng";
 import { drape } from "./groundProjection";
 import { heightAt } from "../world/elevation";
 import { worldToScreen } from "../world/iso";
-import { indexNetwork, pointOnRoad, type RoadPoint } from "../world/roads";
+import { pointOnRoad, type RoadPoint } from "../world/roads";
 import type { Town } from "../world/town";
 import { drawGroundPoly, drawOrientedGround } from "./drawIso";
 
@@ -81,10 +82,6 @@ export function retainingWalls(g: Graphics, town: Town) {
       }
     }
   }
-}
-
-function hardscape(town: Town) {
-  return town.pavedWalks ?? town.biome.id === "temperate-broadleaf";
 }
 
 /** Form the hard shoulder in deep blocks. Keep the driveway finish and crossings above it. */
@@ -167,16 +164,11 @@ export function crossingEdges(g: Graphics, town: Town) {
 }
 
 export function pedestrianCrossings(g: Graphics, town: Town) {
-  if (!hardscape(town)) return;
-  const { segmentById } = indexNetwork(town.network);
-  for (const n of town.network.nodes) {
-    if (n.segmentIds.length < 3) continue;
-    const streets = n.segmentIds.map(id => segmentById.get(id)!).filter(s => s.roadClass !== "driveway");
-    if (streets.length < 3 || town.perimeter && streets.some(s => s.roadClass === "highway" || s.roadClass === "ramp")) continue;
+  for (const [n, streets] of legacyJunctions(town)) {
     for (const s of streets) {
       const p = n.id === s.startId ? s.points.at(-1)! : s.points[0];
       const h = Math.atan2(p.y - n.y, p.x - n.x), c = Math.cos(h), u = Math.sin(h);
-      const x = n.x + c * (s.width / 2 + .93), y = n.y + u * (s.width / 2 + .93);
+      const x = n.x + c * legacyStripe(s), y = n.y + u * legacyStripe(s);
       for (let i = -3; i <= 3; i++) {
         drawOrientedGround(g, x-u*i*.46, y+c*i*.46, h, .91, .21, 0xe7ddc4, .77);
       }

@@ -4,6 +4,7 @@ Use the finished posts for sharing. Each includes original sound effects, the st
 
 | Clip | Ready to post | Gameplay only |
 | --- | --- | --- |
+| Street life | [Right of Way](street-life/right-of-way.mp4) | [A Chicago crossing, a storefront collapse, Mounties and moose, a DC agent and Mothman](street-life/right-of-way-gameplay.mp4) |
 | Vehicle Editor | [Motor Pool](vehicle-editor/motor-pool.mp4) | [Turn the fire engine and No. 7 kart, then hit a loaded pickup in Wreck mode](vehicle-editor/motor-pool-gameplay.mp4) |
 | Vehicle Editor | [Last Ride](vehicle-editor/last-ride.mp4) | [Rotate a sheriff cruiser and interceptor, then ram a derby pickup with volatile cargo](vehicle-editor/last-ride-gameplay.mp4) |
 | Wreck Editor | [Take Two](wreck-editor/take-two.mp4) | [Rewind a dozer strike and replay it with a timed six-storey collapse](wreck-editor/take-two-gameplay.mp4) |

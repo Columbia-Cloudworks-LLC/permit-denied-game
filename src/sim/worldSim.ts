@@ -327,7 +327,7 @@ export function stepWorld(
   const roadCar = town.roadCar;
   if(roadCar?.roadDemo && roadCar.autonomous && !roadCar.waypoints.length && roadCar.status==='operational') stepRoadVehicle(roadCar,town,0);
   stepAuthority(town, dozer, dt);
-  stepTraffic(town, dozer, dt);
+  stepTraffic(town, dozer, dt, hash);
   cash += stepVehicleWorld(town,dozer,particles,events,dt,bladeMul,engineMul);
   cash += applyRailHits(town, particles, events);
   cash += stepMonorails(town, dozer, dt, particles, events);

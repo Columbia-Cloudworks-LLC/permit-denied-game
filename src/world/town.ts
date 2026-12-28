@@ -136,6 +136,7 @@ export interface Town {
   vehicles: VehicleState[];
   /** Through traffic and police; set by the session, absent in tests, yards and captures. */
   traffic?: TrafficState | null;
+  pedestrians?: import('../sim/pedestrians').Pedestrians;
   /** The county's authority response; set by the session with the traffic. */
   authority?: import('../sim/authority').AuthorityState | null;
   /** Lit fuses and fires; created by the first fuel prop that goes up. */

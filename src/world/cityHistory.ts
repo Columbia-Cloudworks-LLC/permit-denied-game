@@ -29,7 +29,7 @@ const authored: Record<string, [Version, Version]> = {
   'gn-4893384': ['1.0.82', '1.0.90'], // Galena
   'gn-6172763': ['1.0.92', '2.0.6'], // Uranium City
   'gn-6094817': ['2.0.0', '2.0.0'], // Ottawa
-  'gn-4140963': ['1.1.16', '2.0.6'], // Washington, D.C.
+  'gn-4140963': ['1.1.16', '2.0.8'], // Washington, D.C.
   'gn-4378219': ['1.1.3', '2.0.6'], // Branson
   'gn-4699066': ['1.1.0', '2.0.6'], // Houston
   'gn-5734089': ['1.1.1', '1.1.1'], // Jordan Valley

@@ -468,5 +468,7 @@ export class AtlasView {
     if (weather && s.view.selected) weather.value = s.view.weather(s.view.selected);
     const traffic = this.body.querySelector<HTMLSelectElement>('#county-traffic');
     if (traffic) traffic.value = s.view.traffic ?? 'normal';
+    const legends = this.body.querySelector<HTMLSelectElement>('#county-legends');
+    if (legends) legends.value = s.view.legends ? '1' : '0';
   }
 }

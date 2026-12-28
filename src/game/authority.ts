@@ -218,6 +218,7 @@ export function frontState(outer: number, capitolCleared: boolean): FrontState {
 
 /** One-shot radio traffic from dispatch (`sim/authority.ts` raises them, the session voices them). */
 export type AuthorityCue =
+  | 'cia-report' | 'lasso' | 'mountie-beaten'
   | 'wave' | 'roadblock' | 'hq-hit' | 'degraded' | 'offline'
   | 'spotter-up' | 'spotter-down' | 'relief-beaten' | 'relief-arrived' | 'line-held' | 'line-breach' | 'line-moving';
 
@@ -232,6 +233,9 @@ const WAVE_NOTICE: Record<ThreatTier, string> = {
 export function authorityNotice(cue: AuthorityCue, profile: AuthorityProfile): string {
   const hq = profile.hq.short;
   switch (cue) {
+    case 'cia-report': return 'CIA · POSITION REPORTED';
+    case 'lasso': return 'MOUNTIES · TRACKS SNARED';
+    case 'mountie-beaten': return 'MOUNTED PATROL · RIDER SHAKEN OFF';
     case 'wave': return WAVE_NOTICE[profile.tier];
     case 'roadblock': return 'DOT · ROADBLOCK SET';
     case 'hq-hit': return `${hq} HIT · DISPATCH HOLDING`;
