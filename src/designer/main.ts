@@ -65,10 +65,10 @@ function dialog(...nodes: Node[]) {
   modal.replaceChildren(...nodes);
   if (!modal.open) modal.showModal();
 }
-function browse(mine = false) {
+function browse(mine = false, vehicles = false) {
   dialog();
   modal.classList.add('ad-catalog');
-  void library(modal, { ...actions, open }, close, mine).catch((err) => say(String(err)));
+  void library(modal, { ...actions, open }, close, mine, vehicles).catch((err) => say(String(err)));
 }
 function home() {
   if (desk) desk.active = false;

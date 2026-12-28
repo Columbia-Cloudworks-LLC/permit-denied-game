@@ -1,3 +1,4 @@
+import "./installCityArt";
 import { ISO_W } from "../game/constants";
 import { Graphics } from "pixi.js";
 import { afterEach, describe, expect, it } from "vitest";

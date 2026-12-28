@@ -1,11 +1,23 @@
-import { buildVehicle, validateVehicle, type VehicleSource } from '../vehicle/definitions';
+import { specialModels } from './specialModels';
+import { specialBody, drawSpecial, hasAxles } from './specialAssembly';
+import {
+  buildChassis,
+  installWorkshop,
+  chassisId,
+  validateVehicle,
+  type VehicleSource,
+} from '../vehicle/definitions';
 import type { VehicleDefinition, VehiclePart } from '../vehicle/types';
-import { type Garage, type Zone, type Mount, validateGarage } from './design';
+import { type Garage, type Zone, type Mount, fresh, validateGarage } from './design';
 import { customVehicle } from '../vehicle/runtime';
-import { paintGarage } from './paint';
+import { profile } from './bodywork';
+import { paintGarage, drawMount } from './paint';
 import { installDamage } from './damage';
 
 export interface Assembly {
+  special?: boolean;
+  /** Original body dimensions, independent of the collision bounds of fitted equipment. */
+  model: VehicleDefinition;
   design: Garage;
   road: boolean;
   flashing: boolean;
@@ -23,11 +35,27 @@ export function sector(id: string): Zone {
   if (/rear|bed|deck|cargo|trailer|trunk/.test(id)) return 'rear';
   return 'cabin';
 }
-export function outfit(s: VehicleSource, raw: unknown): VehicleDefinition {
+// Smash and Wreck use structuredClone on the assembled subject. Keep render
+// functions outside the definition and derive them from each copy's design.
+const profiles = new WeakMap<Garage, ReturnType<typeof profile>>();
+function shapeFor(g: Garage) {
+  if (!profiles.has(g)) profiles.set(g, profile(g));
+  return profiles.get(g);
+}
+
+export function outfit(
+  source: VehicleSource,
+  raw: unknown = fresh(source, hasAxles(source.modelId)),
+): VehicleDefinition {
+  const s = { ...source };
+  if (s.body === 'special') {
+    if (!s.modelId) throw Error('missing vehicle model');
+    const model = specialModels.get(s.modelId);
+    if (!model || model.family !== s.family || s.steering !== 'front')
+      throw Error('incompatible vehicle model');
+  } else s.modelId = chassisId(s);
   const g = validateGarage(raw),
     m = g.morphs;
-  installDamage();
-  customVehicle.paint = paintGarage;
   const road = (s.family === 'passenger' || s.family === 'truck') && s.body !== 'trailer';
   const cabOver = s.body === 'van' || s.body === 'bus';
   const pickup = s.body === 'pickup' || s.body === 'box';
@@ -36,20 +64,36 @@ export function outfit(s: VehicleSource, raw: unknown): VehicleDefinition {
   const nose = s.length * f * m.noseLength,
     tail = s.length * r * m.trunkLength,
     cabin = s.length * (1 - f - r) * m.cabinLength;
-  const length = nose + cabin + tail,
+  const roof = g.hardpoints.find((a) => a.socket === 'roof');
+  const stockBar =
+    s.lightbar &&
+    roof?.part === 'led-bar' &&
+    roof.u === 0.5 &&
+    roof.v === 0.5 &&
+    roof.scale === 1 &&
+    !roof.offset &&
+    roof.flash === 'alternating' &&
+    roof.color === '#25313d';
+  const length =
+      s.length * (1 + f * (m.noseLength - 1) + r * (m.trunkLength - 1) + (1 - f - r) * (m.cabinLength - 1)),
     width = s.width * m.bodyWidth,
-    height = Math.max(0.84, s.height * m.roofHeight);
+    height = Math.max(s.body === 'special' ? 0.06 : 0.84, s.height * m.roofHeight);
   if (Math.max(length, width, height) > 54 || Math.min(width, length) < 0.1)
     throw Error('Vehicle outside the garage size limit.');
-  const d = buildVehicle({
+  const resized: VehicleSource = {
     ...s,
     length,
     width,
     height,
-    lightbar: false,
+    lightbar: !!stockBar,
     paints: [parseInt(g.panels.body.color.slice(1), 16), s.paints[1]],
-  });
+  };
+  const d = s.body === 'special' ? specialBody(resized, g) : buildChassis(resized);
+  const wheels = g.hardpoints.find((x) => x.socket === 'axles');
+  if (!wheels && (road || s.body === 'special')) d.parts = d.parts.filter((p) => p.role !== 'wheel');
   const spec: Assembly = {
+    model: { ...d, id: s.modelId! },
+    special: s.body === 'special',
     design: g,
     road,
     flashing: g.hardpoints.some((m) => /led|rotators|beacon|rally/.test(m.part) && m.flash !== 'off'),
@@ -58,32 +102,22 @@ export function outfit(s: VehicleSource, raw: unknown): VehicleDefinition {
     armor: { front: 1, hood: 1, cabin: 1, left: 1, right: 1, rear: 1 },
   };
   d.garage = spec;
-  const L = length,
-    W = width,
-    H = height,
+  const L = d.length,
+    W = d.width,
+    H = d.height,
     ride = (m.rideHeight - 1) * H * 0.36,
     mid = (tail - nose) / 2;
   const sill = 0.19 * H + ride,
     belt = 0.56 * H + ride;
-  const wheels = g.hardpoints.find((x) => x.socket === 'axles');
-  const body = d.parts.filter((p) => p.role === 'frame' || p.role === 'engine' || (p.role === 'wheel' && wheels));
-  if (road) {
-    d.parts = body;
-    Object.assign(body[0], { length: L * 0.94, width: W * 0.83, height: H * 0.22, z: sill });
-    Object.assign(body[1], { x: L * 0.5 - nose * 0.65, z: sill + 0.02, length: nose * 0.94, height: H * 0.24 });
-  }
   for (const p of d.parts) {
-    if (p.role === 'wheel' && !p.id.startsWith('trailer')) {
-      p.x = Math.sign(p.x) * Math.min(0.405 * L, 0.315 * L * m.wheelbaseScale);
-      const diameter = Math.min(
-        L * 0.24,
-        H * 0.39 * (wheels?.scale ?? 1) * (wheels?.part === 'knobby' ? 1.14 : 1),
-      );
-      if (road) p.height = p.length = diameter;
-      p.y = Math.sign(p.y) * W * (0.435 + 0.14 * (m.fenderFlare - 1));
-      p.width = W * (0.14 + 0.013 * ['boxy', 'beveled', 'smooth', 'rounded'].indexOf(g.edges.arches));
-    }
-    if (!road && p.role !== 'wheel' && p.role !== 'track') p.z = Math.max(0, p.z + ride);
+    if (p.role === 'wheel') {
+      if (!p.id.startsWith('trailer')) p.x *= m.wheelbaseScale;
+      p.y *= 1 + 0.28 * (m.fenderFlare - 1);
+      const k = (wheels?.scale ?? 1) * (wheels?.part === 'knobby' ? 1.14 : 1);
+      p.height *= k;
+      p.length *= k;
+      p.width *= 1 + 0.07 * (['boxy', 'beveled', 'smooth', 'rounded'].indexOf(g.edges.arches) - 3);
+    } else if (p.role !== 'track' && ride) p.z = Math.max(0, p.z + ride);
     spec.zones.push(sector(p.id));
     spec.mounts.push(p.role === 'wheel' ? wheels : undefined);
   }
@@ -95,9 +129,8 @@ export function outfit(s: VehicleSource, raw: unknown): VehicleDefinition {
     l: number,
     w: number,
     h: number,
-    role: VehiclePart['role'] = 'panel',
-    parent = 'frame',
-    attachment?: Mount,
+    parent: string,
+    attachment: Mount,
   ) => {
     const p: VehiclePart = {
       id,
@@ -108,12 +141,12 @@ export function outfit(s: VehicleSource, raw: unknown): VehicleDefinition {
       width: w,
       height: h,
       parent,
-      role,
+      role: 'equipment',
       shape: 'box',
-      color: role === 'glass' ? 'glass' : 'paint',
-      mass: d.mass * (role === 'cab' ? 0.15 : 0.016),
-      strength: role === 'glass' ? 22 : 50,
-      mount: role === 'cab' ? 360 : 55,
+      color: 'paint',
+      mass: d.mass * 0.016,
+      strength: 50,
+      mount: 55,
       deform: 0.72,
     };
     d.parts.push(p);
@@ -121,56 +154,15 @@ export function outfit(s: VehicleSource, raw: unknown): VehicleDefinition {
     spec.mounts.push(attachment);
     return p;
   };
-  if (road) {
-    const rise = H + ride - belt,
-      hoodH = H * 0.36;
-    const rake = cabin * (1.35 - m.windshieldRake) * 0.33,
-      rear = cabin * (1.35 - m.rearSlope) * 0.3;
-    add('cab', mid, 0, sill, cabin, W * 0.9, belt - sill, 'cab');
-    add('glass', mid + (cabin - rake) * 0.5, 0, belt, Math.max(0.018, rake), W * 0.88, rise, 'glass', 'cab');
-    add(
-      'roof',
-      mid + (rear - rake) * 0.5,
-      0,
-      H + ride - 0.048,
-      cabin - rake - rear,
-      W * 0.88,
-      0.055,
-      'panel',
-      'cab',
-    );
-    for (const side of [-1, 1])
-      add(
-        'door-' + (side < 0 ? 'left' : 'right'),
-        mid,
-        side * W * 0.466,
-        sill,
-        cabin,
-        W * 0.058,
-        belt - sill,
-        'panel',
-        'cab',
-      );
-    const hood = add('hood', (L - nose) / 2, 0, sill, nose, W * 0.965, hoodH);
-    hood.pitch = -(m.hoodSlope - 0.7) * 0.24;
-    add(
-      pickup ? 'cargo' : 'rear-deck',
-      (tail - L) / 2,
-      0,
-      sill,
-      tail,
-      W * 0.96,
-      (s.body === 'box' ? 0.82 : s.body === 'pickup' ? 0.32 : 0.38) * H,
-      'equipment',
-    );
-    for (const side of [-1, 1])
-      add('bumper-' + (side > 0 ? 'front' : 'rear'), side * (L * 0.5 - 0.025), 0, sill, 0.075, W, 0.11);
-  }
-  const cab = d.parts.find((p) => p.id === 'roof') ?? d.parts.find((p) => p.id === 'cab') ?? d.parts[0];
+  const cab =
+    d.parts.find((p) => p.id === 'roof') ??
+    d.parts.find((p) => p.id === 'cab') ??
+    d.parts.find((p) => p.id === 'cabin' || p.id === 'tank') ??
+    d.parts[0];
   const trunk = d.parts.find((p) => p.id === 'cargo' || p.id === 'rear-deck') ?? d.parts[0];
   for (const a of g.hardpoints) {
     const slot = a.socket;
-    if (slot === 'axles') continue;
+    if (slot === 'axles' || (slot === 'roof' && stockBar)) continue;
     const front = slot === 'front' || slot === 'grille',
       back = slot === 'rear',
       side = slot.endsWith('left') ? -1 : 1;
@@ -230,25 +222,37 @@ export function outfit(s: VehicleSource, raw: unknown): VehicleDefinition {
       y = side * (W * 0.5 + w * 0.45 + a.offset);
       z = (a.part === 'window-bars' || a.part === 'mirror' ? belt : sill) + (a.v - 0.5) * H * 0.22;
     }
-    const part = add('mount-' + slot, x, y, z, l, w, h, 'equipment', parent.id, a);
+    const part = add('mount-' + slot, x, y, z, l, w, h, parent.id, a);
     if (a.align === 'body') part.pitch = parent.pitch;
     if (/armor|push-bar|plow|steel-bumper|cage|guard/.test(a.part)) spec.armor[sector(part.id)] *= 1.65;
   }
-  let lengthBound = L,
-    widthBound = W,
-    high = 0,
+  let lengthBound = d.length,
+    widthBound = d.width,
+    high = d.height,
     total = 0;
   for (const p of d.parts) {
+    total += p.mass;
+    // The body plan can have outboard parts (trailer, forks, boom). Retain its
+    // gameplay footprint until the user actually adds equipment.
+    if (!p.id.startsWith('mount-')) continue;
     lengthBound = Math.max(lengthBound, 2 * Math.abs(p.x) + p.length);
     widthBound = Math.max(widthBound, 2 * Math.abs(p.y) + p.width);
     high = Math.max(high, p.z + p.height);
-    total += p.mass;
   }
   for (const p of d.parts) p.mass *= s.mass / total;
   d.length = lengthBound;
   d.width = widthBound;
   d.height = high;
-  d.drive.wheelbase = L * Math.min(0.81, 0.63 * m.wheelbaseScale);
+  d.drive.wheelbase *= m.wheelbaseScale;
+  if (spec.special && Math.max(d.length, d.width, d.height) > 54)
+    throw Error('Vehicle outside the garage size limit.');
   validateVehicle(d);
   return d;
 }
+
+installDamage();
+customVehicle.paint = paintGarage;
+customVehicle.profile = shapeFor;
+customVehicle.special = drawSpecial;
+customVehicle.mount = drawMount;
+installWorkshop(outfit);

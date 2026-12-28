@@ -1,39 +1,92 @@
 import type { Graphics } from 'pixi.js';
-import type { Prop } from '../structure/types';
-import { drawOrientedIsoBox, headingOffset, PAL } from './drawIso';
+import type { InteriorFixture, Prop } from '../structure/types';
+import { displayVehicle } from '../vehicle/runtime';
+import { vehicleDefinition } from '../vehicle/definitions';
+import { drawWorldPoly } from './drawIso';
+import { daylight } from './lighting';
+import { vehicleFaces } from './modularVehicle';
+import { shade } from './palette';
 
-// The prop catalogue is available at startup. Keep it independent of
-// the playable dozer, its attachments and the airlift painter.
-const CAR_BODY = [0x3d5c8a, 0x7a3a32, 0xc4bba4, 0x3a5a38] as const;
-const CAR_DARK = [0x243850, 0x4a221c, 0x8a8270, 0x243824] as const;
-const CAR_TOP = [0x4a74a4, 0x9a4a42, 0xd8d0b8, 0x4a7848] as const;
-
-export function drawCar(g: Graphics, p: Prop): void {
-  const cx = p.x + p.w * 0.5;
-  const cy = p.y + p.d * 0.5;
-  const h = p.heading;
-  const len = Math.max(p.w, p.d);
-  const wid = Math.min(p.w, p.d);
-  const idx = Math.abs(p.id) % CAR_BODY.length;
-  const body = CAR_BODY[idx]!;
-  const dark = CAR_DARK[idx]!;
-  const top = CAR_TOP[idx]!;
-
-  for (const along of [-len * 0.32, len * 0.3]) {
-    for (const across of [-wid * 0.42, wid * 0.42]) {
-      const w = headingOffset(cx, cy, h, along, across);
-      drawOrientedIsoBox(g, w.x, w.y, h, 0.32, 0.16, 0.0, 0.22, 0x1a1a1c, 0x0c0c0e, 0x2a2a2e, 1);
-    }
+// Parked props retain their original supports, impact boxes and salvage rules.
+// Only the artwork is shared. Resolve depth once for repeated parking stalls.
+const hues = [0xa3372b, 0xe7e5d9, 0x307199, 0x56616b, 0xd19a39, 0x627c61];
+const cache = new Map<string, ReturnType<typeof vehicleFaces>>();
+let light = '';
+function parked(
+  g: Graphics,
+  id: 'car' | 'hatchback' | 'pickup' | 'bus',
+  heading: number,
+  paint: number | undefined,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  height: number,
+  crush: number,
+  alpha: number,
+  tint = 1,
+) {
+  const sun = daylight().key;
+  if (light !== sun) {
+    cache.clear();
+    light = sun;
   }
+  const key = [id, heading, paint].join(':');
+  let faces = cache.get(key);
+  if (!faces) {
+    const model = displayVehicle(id, heading);
+    if (paint !== undefined) model.residential = { paint, project: false, snow: false };
+    faces = vehicleFaces(model, undefined, true);
+    // Props can be nudged to arbitrary angles. Keep only a small set of stills.
+    if (cache.size >= 32) cache.delete(cache.keys().next().value!);
+    cache.set(key, faces);
+  }
+  const body = vehicleDefinition(id),
+    k = Math.min(Math.max(w, d) / body.length, Math.min(w, d) / body.width),
+    up = Math.min(k, height / body.height) * (1 - crush * 0.55);
+  for (const face of faces) {
+    const corners = face.points.map((p) => ({ x: x + p.x * k, y: y + p.y * k, z: z + p.z * up }));
+    drawWorldPoly(g, corners, tint === 1 ? face.color : shade(face.color, tint), alpha);
+  }
+}
 
-  const hull = headingOffset(cx, cy, h, -0.02, 0);
-  drawOrientedIsoBox(g, hull.x, hull.y, h, len * 0.92, wid * 0.78, 0.16, 0.28, top, dark, body, 1);
-  const hood = headingOffset(cx, cy, h, len * 0.28, 0);
-  drawOrientedIsoBox(g, hood.x, hood.y, h, len * 0.28, wid * 0.7, 0.4, 0.1, top, dark, body, 1);
-  const cabin = headingOffset(cx, cy, h, -0.06, 0);
-  drawOrientedIsoBox(g, cabin.x, cabin.y, h, len * 0.42, wid * 0.68, 0.42, 0.38, PAL.cabGlass, 0x1a2830, 0x3a5060, 1);
-  const roof = headingOffset(cx, cy, h, -0.08, 0);
-  drawOrientedIsoBox(g, roof.x, roof.y, h, len * 0.36, wid * 0.62, 0.78, 0.08, dark, 0x141820, body, 1);
-  const bumper = headingOffset(cx, cy, h, len * 0.46, 0);
-  drawOrientedIsoBox(g, bumper.x, bumper.y, h, 0.1, wid * 0.72, 0.18, 0.16, PAL.blade, 0x3a3c40, 0x8a9094, 1);
+export function drawParkedProp(g: Graphics, p: Prop, art?: import('../world/catalog').VehicleArt) {
+  const school = p.assetId === 'parked-school-bus',
+    display = p.assetId === 'interior-show-car';
+  const h = p.heading + p.pose.roll + (display ? Math.PI / 2 : 0);
+  parked(
+    g,
+    school ? 'bus' : 'car',
+    h,
+    art?.color ?? (school ? undefined : display ? 0xb52c26 : hues[Math.abs(p.id) % hues.length]),
+    p.x + p.w / 2 + p.pose.leanX * p.pose.lean * 0.35,
+    p.y + p.d / 2 + p.pose.leanY * p.pose.lean * 0.35,
+    p.elev,
+    p.w,
+    p.d,
+    (school ? 1.47 : display ? 1.5 : 0.9) * (art?.sz ?? 1),
+    p.pose.crush,
+    1,
+    p.scorched ? 0.31 : 1,
+  );
+}
+export function drawParkedFixture(g: Graphics, f: InteriorFixture, z: number, alpha: number) {
+  const display = f.kind === 'show-car',
+    n = Math.abs(f.id + f.floor * 2);
+  const heading = display ? f.heading + Math.PI / 2 : (f.d > f.w ? Math.PI / 2 : 0) + (n % 2 ? 0 : Math.PI);
+  parked(
+    g,
+    display ? 'car' : n % 3 === 0 ? 'pickup' : n % 3 === 1 ? 'car' : 'hatchback',
+    heading,
+    display ? 0xb52c26 : hues[n % hues.length],
+    f.x + f.w / 2,
+    f.y + f.d / 2,
+    z,
+    f.w,
+    f.d,
+    f.h,
+    f.pose.crush,
+    alpha,
+  );
 }

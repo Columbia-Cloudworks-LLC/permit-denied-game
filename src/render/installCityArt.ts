@@ -1,3 +1,6 @@
+import '../garage/assembly';
+import { yardVehicle } from './scenery/yard';
+import { bayVehicle, lumberTruck } from './scenery/service';
 import * as garage from './garage';
 import { damageView } from './damageView';
 import { courtSpall, buckledPost } from './coveredDamage';
@@ -12,7 +15,10 @@ import { OverviewMesh } from './overviewMesh';
 import { RoofJobs } from './roofJobs';
 import { drawDebugOverlay } from './debugOverlay';
 import * as decor from './cityDecor';
+import { drawFleetPart } from './fleetArt';
+import { drawCivilianPart } from './civilianCars';
 import { monumentCommands } from './monument';
+import * as parked from './parkedCar';
 import { registerCityArt } from './cityArt';
 import * as silos from './silos';
 import * as fracture from './fractureDraw';
@@ -23,6 +29,9 @@ import * as effects from './effectsDraw';
 import { drawDozer, lookKey } from './vehicles';
 
 registerCityArt({
+  yardVehicle,
+  bayVehicle, lumberTruck,
+  ...parked,
   ...garage,
   damageView, courtSpall, buckledPost,
   mountDamage,
@@ -39,6 +48,8 @@ registerCityArt({
   lookKey,
   ...effects,
   ...decor,
+  drawCivilianPart,
+  drawFleetPart,
   monumentCommands,
   ...silos,
   drawDebris,

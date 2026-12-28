@@ -6,33 +6,15 @@ import {
   type Archetype,
   type Shape,
 } from './archetypes';
-import { outfit } from '../garage/assembly';
+import '../garage/assembly';
+import { propModel } from '../garage/specialModels';
 import { effects as vehicleEffects } from '../wreck/plan';
-import { buildVehicle, type VehicleSource } from '../vehicle/definitions';
+import { buildVehicle, VEHICLE_BODIES, type VehicleSource } from '../vehicle/definitions';
 import { parsePlan, type Plan } from '../wreck/plan';
 import type { VehicleDefinition } from '../vehicle/types';
 
 export const VEHICLE_FAMILIES = ['passenger', 'truck', 'tractor', 'machine', 'rail', 'boat'] as const;
-export const VEHICLE_BODIES = [
-  'sedan',
-  'hatchback',
-  'pickup',
-  'humvee',
-  'van',
-  'box',
-  'bus',
-  'tractor',
-  'combine',
-  'forklift',
-  'skid',
-  'excavator',
-  'trailer',
-  'locomotive',
-  'boxcar',
-  'tanker',
-  'monorail',
-  'ferry',
-] as const;
+export { VEHICLE_BODIES };
 export const VEHICLE_STEERING = ['front', 'rear', 'tracks'] as const;
 
 import { ASSET_CATALOG, type AssetDef } from './catalog';
@@ -125,6 +107,7 @@ function parseProp(input: unknown): Subject {
       footprint,
       collision: { w: footprint.w, d: footprint.d },
       boxes,
+      ...(propModel(base.id) && { vehicleArt: { base: base.id, turn, sx, sy, sz, color: source.color } }),
       cash: source.cash,
       hp: base.hp * [0.35, 0.6, 1, 1.6, 2.5][source.strength - 1],
     },
@@ -209,12 +192,13 @@ const vehicleShape: Shape = {
   paints: ['number'],
   speed: 'number',
   steering: 'string',
+  'modelId?': 'string',
   'lightbar?': 'boolean',
   'crushable?': 'boolean',
 };
 
 /** Check a vehicle source and build it with the game's own body-plan builder, which validates the assembly. */
-export function parseVehicleSource(input: unknown, label = 'vehicle'): VehicleDefinition {
+export function parseVehicleSource(input: unknown, label = 'vehicle', design?: unknown): VehicleDefinition {
   checkShape(input, vehicleShape, label);
   const source = input as VehicleSource;
   const issues: string[] = [];
@@ -230,7 +214,7 @@ export function parseVehicleSource(input: unknown, label = 'vehicle'): VehicleDe
   if (!/^[a-z0-9][a-z0-9-]*$/.test(source.id)) issues.push('id must be lower-case letters, digits and dashes');
   if (!Number.isFinite(source.cash) || source.cash < 0) issues.push('cash must be zero or more');
   if (issues.length) throw new Error(`${label}: ${issues.join('; ')}`);
-  return buildVehicle(structuredClone(source));
+  return buildVehicle({ ...structuredClone(source), garage: design });
 }
 
 /** Parse a draft of either kind into the definition its constructor takes, or the reasons it was rejected. */
@@ -267,17 +251,16 @@ function parseBase(draft: DraftPackage, files: Record<string, unknown>): DraftRe
   }
   const file = primaryFile(draft);
   try {
-    let source: unknown;
+    let source: unknown, design: unknown;
     try {
       source = JSON.parse(file.text);
+      design = (source as { garage?: unknown }).garage;
       if (draft.kind === 'prop') return { ok: true, subject: parseProp(source) };
       if (draft.schemaVersion === 1 || Object.hasOwn(source as object, 'garage')) source = known(source, vehicleShape);
     } catch (error) {
       throw new Error(`${file.name}: malformed JSON: ${String(error)}`);
     }
-    const base = parseVehicleSource(source, file.name);
-    const design = JSON.parse(file.text).garage;
-    const definition = design === undefined ? base : outfit(source as VehicleSource, design);
+    const definition = parseVehicleSource(source, file.name, design);
     return { ok: true, subject: { kind: 'vehicle', definition, source: source as VehicleSource } };
   } catch (error) {
     return { ok: false, issues: splitIssues(error instanceof Error ? error.message : String(error)) };

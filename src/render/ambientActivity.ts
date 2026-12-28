@@ -1,3 +1,4 @@
+import { AIRLINER } from "./scenery/airframe";
 import { Graphics } from "pixi.js";
 import { windHeading } from "../fx/seasonWeather";
 import { ISO_H, ISO_W, ISO_Z } from "../game/constants";
@@ -166,13 +167,6 @@ function birds(g: Graphics, flock: Flock, t: number, x: number, y: number, z: nu
   }
 }
 
-// A small twin jet in plan view. Shadow crosses the ground beneath all bodies.
-const AIRLINER = [
-  [5, 0], [4.4, .32], [1.2, .37], [-.59, 4.6], [-1.04, 4.6], [-.33, .35],
-  [-3.45, .21], [-4.25, 1.65], [-4.65, 1.65], [-4.35, 0], [-4.65, -1.65],
-  [-4.25, -1.65], [-3.45, -.21], [-.33, -.35], [-1.04, -4.6], [-.59, -4.6],
-  [1.2, -.37], [4.4, -.32],
-];
 
 function aircraft(g: Graphics, town: Town, camera: Camera, time: number, stress: boolean): boolean {
   const sun = daylight();

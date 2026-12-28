@@ -11,8 +11,32 @@ try {
   await p.goto((process.env.ASSET_TEST_URL || 'http://127.0.0.1:5173') + '/designer/');
   await click('Decline');
   await select('.ad-new [title="New Vehicle"]').click();
-  assert.equal(await p.locator('.vg-models button').count(), 6);
-  await click('Sedan / Cruiser');
+  await select('.ad-catalog .ad-thumb').waitFor();
+  assert.equal(await p.locator('.ad-catalog .ad-thumb').count(), 59);
+  assert.equal(await p.locator('.ad-catalog .dz-card').count(), 1);
+  const profile = () => p.evaluate(() => localStorage.getItem('permit_denied_profile_v1'));
+  const career = await profile();
+  await click('Player bulldozer');
+  await select('.dz-view canvas').waitFor();
+  const original = await p.getByLabel('Body color').inputValue();
+  await click('Timber');
+  await click('Save to player');
+  await p.reload();
+  await select('.ad-new [title="New Vehicle"]').click();
+  await click('Player bulldozer');
+  assert.equal(await p.getByLabel('Body color').inputValue(), '#006660');
+  assert.equal(await p.getByLabel('Roof pattern').inputValue(), 'Chevron');
+  await click('Dusk');
+  await click('Revert');
+  assert.equal(await p.getByLabel('Body color').inputValue(), '#006660');
+  await click('Use shop paint');
+  await click('Save to player');
+  await select('.dz-editor [title="Close"]').click();
+  await click('Player bulldozer');
+  assert.equal(await p.getByLabel('Body color').inputValue(), original);
+  assert.equal(await profile(), career);
+  await select('.dz-editor [title="Close"]').click();
+  await p.locator('.ad-catalog .ad-thumb').filter({ hasText: 'Sedan' }).click();
   await select('#mode-paint').waitFor();
   assert.equal(await p.locator('.ad-panel, input[type=range]').count(), 0);
   await p.keyboard.press('e');
@@ -81,7 +105,40 @@ try {
   await p.getByLabel('Paint view').selectOption('right');
   await select('#mode-shape').tap();
   assert.deepEqual(errors, []);
-  console.log('Vehicle template, touch lettering, logo validation, Wreck, catalog save and mobile passed');
+  await p.setViewportSize({ width: 1320, height: 850 });
+  const card = (name) => p.locator('.ad-catalog .ad-thumb').filter({ hasText: name }).first();
+  for (const [name, version, expected] of [
+    [/fire engine/i, '2', '#d52a21'],
+    [/indoor kart/i, '1', '#0fa7df'],
+  ]) {
+    await p.reload();
+    await select('.ad-new [title="New Vehicle"]').click();
+    await card(name).click();
+    await click('Details');
+    await p.getByLabel('Version', { exact: true }).selectOption(version);
+    assert.equal(await p.getByLabel('Custom color', { exact: true }).inputValue(), expected);
+    const detail = p.getByLabel('Detail color 1', { exact: true });
+    await detail.fill('#90aacc');
+    await detail.dispatchEvent('change');
+    await p.keyboard.press('Escape');
+    await click('Save to catalog');
+    await select('.ad-toast').filter({ hasText: 'Saved to catalog' }).waitFor();
+    await p.reload();
+    await click('My assets');
+    await card(name).click();
+    await click('Details');
+    assert.equal(await p.getByLabel('Version', { exact: true }).inputValue(), version);
+    assert.equal(await detail.inputValue(), '#90aacc');
+    assert.equal(await p.getByLabel('Custom color', { exact: true }).inputValue(), expected);
+    await p.keyboard.press('Escape');
+    await click('Wreck');
+    await select('.wr-dock [aria-label=Impact]').waitFor();
+    await select('#mode-shape').click();
+    await click('Test Smash');
+    await click('Stop');
+  }
+  assert.deepEqual(errors, []);
+  console.log('Player paint, garage, touch, lettering, logos, Wreck and catalog reloads passed');
 } finally {
   await browser.close();
 }

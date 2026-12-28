@@ -6,7 +6,7 @@ import { drawTrim } from "./trim";
 import { depthKey } from "../world/iso";
 import { daylight } from "./lighting";
 import { flightPainter } from "./freewayFlight";
-import { drawOrientedIsoBox, headingOffset, mixHex, PAL } from "./drawIso";
+import { drawOrientedIsoBox, drawWorldPoly, headingOffset, mixHex, PAL } from "./drawIso";
 
 export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 1): void {
   const flight = d.fall ? flightPainter(d) : undefined;
@@ -14,6 +14,8 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   const h = d.heading;
   const look = d.look;
   const [paint, dark, top] = liveryColors(look);
+  const finish = look?.paint;
+  const roofColor = finish ? mix(finish.roof, 0x5a4a30, (look?.wear ?? 0)*.42) : top;
   const sun = daylight();
   const facing = Math.max(0, Math.cos(h) * sun.x + Math.sin(h) * sun.y);
   const flash = Math.min(1, facing * sun.direct);
@@ -32,18 +34,38 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   for (const side of [-1, 1]) {
     const track = headingOffset(d.x, d.y, h, -0.08, side * 0.62);
     box(g, track.x, track.y, h, 2.15, 0.4, 0.0, 0.3, PAL.dozerTrack, 0x151514, 0x33332e, 1);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       const travel = (d.odo - side * .62 * h) * .55;
-      const grouserAlong = -1.08 + i * .36 + (travel - Math.floor(travel / .36) * .36);
+      const grouserAlong = -1.075 + i * .215 + (travel - Math.floor(travel / .215) * .215);
       const wrap = Math.max(0, Math.abs(grouserAlong) - .88);
       const pad = headingOffset(track.x, track.y, h, grouserAlong, 0);
-      box(g, pad.x, pad.y, h, 0.16, 0.44, 0.22 - wrap, 0.1, 0x4a4a44, 0x1a1a18, 0x3a3a36, 1);
+      box(g, pad.x, pad.y, h, 0.17, 0.434, 0.24 - wrap, 0.09, 0x51585b, 0x1b242a, 0x33393c, 1);
       if (flight) box(g, pad.x, pad.y, h, .13, .43, -.043, .05, 0x43433f, 0x48463e, 0x24241e);
     }
     const idlerF = headingOffset(track.x, track.y, h, 0.88, 0);
     const idlerR = headingOffset(track.x, track.y, h, -0.88, 0);
     box(g, idlerF.x, idlerF.y, h, 0.28, 0.36, 0.08, 0.22, 0x5a5a54, 0x2a2a26, 0x44443e, 1);
     box(g, idlerR.x, idlerR.y, h, 0.28, 0.36, 0.08, 0.22, 0x5a5a54, 0x2a2a26, 0x44443e, 1);
+  }
+
+  // Exposed rollers sit inside the moving belt. Draw only the outward
+  // sidewall. Flight uses the tumbling box painter for all its parts.
+  if (!flight) {
+    const side = Math.sign(Math.cos(h) - Math.sin(h));
+    const roller = (x: number, r: number, color: number) => {
+      const points = Array.from({ length: 12 }, (_, i) => {
+        const t = i * Math.PI / 6;
+        return { ...headingOffset(d.x, d.y, h, x + Math.cos(t) * r, side * .827), z: .153 + Math.sin(t) * r };
+      });
+      drawWorldPoly(g, points, color);
+    };
+    if (side) for (let i = -3; i <= 3; i++) {
+      const x = -.08 + i * .307, radius = Math.abs(i) === 3 ? .147 : .122;
+      roller(x, radius, 0x151d25);
+      roller(x, radius * .8, Math.abs(i) === 3 ? finish?.accent ?? paint : 0x646f74);
+      roller(x, radius * .46, 0x212b31);
+      roller(x, radius * .215, steel);
+    }
   }
 
   // Hull pitch, roll and impact compression ride on the tracks; the tracks stay on the ground.
@@ -63,15 +85,33 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       box(g, axle.x, axle.y, h, .23, 1.12, .06, .1, 0x635637, 0x292922, 0x393934);
     }
   }
+  const deck = headingOffset(d.x, d.y, h, .141, 0);
+  box(g, deck.x, deck.y, h, 1.051, 1.049, zAt(deck,.367), .234, paint, dark, top);
   const engine = headingOffset(d.x, d.y, h, -0.52, 0.04);
   box(g, engine.x, engine.y, h, 1.05, 1.08, zAt(engine, 0.38), 0.58, paint, dark, top, 1);
   // Recessed access vent and the folded edge of the engine cover.
+  const intake = headingOffset(d.x, d.y, h, -.821, .04);
+  box(g, intake.x, intake.y, h, .393, .855, zAt(intake, .96), .019, 0x18242a, dark, dark);
+  for (const side of [-1, 1]) {
+    const rail = headingOffset(d.x, d.y, h, -.558, .04 + side * .483);
+    box(g, rail.x, rail.y, h, .973, .049, zAt(rail, .956), .043, top, dark, paint);
+  }
   for (let i = 0; i < 4; i++) {
     const p = headingOffset(engine.x, engine.y, h, -.37 + i * .083, 0);
-    box(g, p.x, p.y, h, .039, .63, zAt(p, .959), .014, 0x353831, dark, dark, 1);
+    box(g, p.x, p.y, h, .031, .788, zAt(p, .98), .018, 0x626e70, 0x263641, 0x3c4e56, 1);
   }
   const grill = headingOffset(d.x, d.y, h, -1.02, 0.04);
   box(g, grill.x, grill.y, h, 0.12, 0.86, zAt(grill, 0.42), 0.42, 0x3a3a36, 0x1a1a18, 0x555550, 1);
+  if (Math.cos(h) + Math.sin(h) < 0) {
+    for (let j = 0; j < 4; j++) {
+      const f = headingOffset(d.x, d.y, h, -1.088, .04);
+      box(g, f.x, f.y, h, .024, .78, zAt(f, .485 + .087 * j), .031, 0x76868f, 0x283640, steel);
+    }
+    for (const side of [-1, 1]) {
+      const tail = headingOffset(d.x, d.y, h, -1.059, .04 + side * .475);
+      box(g, tail.x, tail.y, h, .066, .131, zAt(tail,.721), .108, 0xff7954, 0xa82c25, 0xff4627);
+    }
+  }
   // Segmented blue-steel guards retreat from the engine as plating breaks away.
   const damage = look?.engineDamage ?? 0;
   if (damage) {
@@ -89,10 +129,10 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   if (look?.plates !== undefined) {
     for (const side of [-1,1]) {
       const rail = headingOffset(d.x,d.y,h,-.49,side*.61);
-      box(g,rail.x,rail.y,h,1.15,.1,zAt(rail,.54),.12,steel,dark,steel,1);
+      box(g,rail.x,rail.y,h,1.15,.15,zAt(rail,.54),.12,steel,dark,steel,1);
       for (let i=look.plates;i<4;i++) {
         const lug=headingOffset(d.x,d.y,h,-.9+i*.275,side*.62);
-        box(g,lug.x,lug.y,h,.17,.21,zAt(lug,.64),.19,0x874521,dark,0xffdc89,1);
+        box(g,lug.x,lug.y,h,.14,.174,zAt(lug,.64),.095,0x505d68,0x212b34,0x43505b,1);
       }
     }
     const thick = look.reinforced ? .27 : .21;
@@ -106,9 +146,13 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   }
   const stack = headingOffset(d.x, d.y, h, -0.72, 0.28);
   box(g, stack.x, stack.y, h, 0.12, 0.12, zAt(stack, 0.94), 0.55, 0x4a4844, 0x2a2824, 0x6a6864, 1);
+  const muffler = headingOffset(stack.x, stack.y, h, 0, 0);
+  box(g, muffler.x, muffler.y, h, .169, .164, zAt(muffler, .998), .319, steel, 0x36404a, 0x687883);
   const cap = headingOffset(stack.x, stack.y, h, 0, 0);
   box(g, cap.x, cap.y, h, 0.18, 0.18, zAt(cap, 1.46 + .045 * (pulse + 1) + .07 * Math.abs(d.throttle ?? 0)), 0.08, 0x2a2824, 0x1a1814, 0x3a3834, 1);
 
+  const hitch = headingOffset(d.x, d.y, h, -1.129, 0);
+  box(g, hitch.x, hitch.y, h, .232, .34, zAt(hitch,.29), .198, 0x677881, 0x283338, 0x455461);
   const ripper = headingOffset(d.x, d.y, h, -1.28, 0);
   if (look?.aux === 'seismic_ripper') {
     // A heavier shank; down, it bites into the ground.
@@ -120,6 +164,12 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
     }
   } else box(g, ripper.x, ripper.y, h, 0.22, 0.18, zAt(ripper, 0.18), 0.42, PAL.blade, 0x4a4c50, 0x8a9094, 1);
   drawRearAttachment(g, d, h, zAt, box);
+  if (look?.aux === 'wrecking_harpoon') {
+    for (let i=0;i<5;i++) {
+      const spool=headingOffset(d.x,d.y,h,-1.171,-.494+.077*i);
+      box(g,spool.x,spool.y,h,.045,.04,zAt(spool,.919),.252,steel,0x21252a,steel);
+    }
+  }
 
   const bladeCenter = headingOffset(d.x, d.y, h, reach, 0);
   const cabCenter = headingOffset(d.x, d.y, h, 0.02, -0.16);
@@ -128,22 +178,27 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   const drawArmsAndBlade = () => {
     for (const side of [-1, 1]) {
       const root = headingOffset(d.x, d.y, h, 0.28, side * 0.42);
-      const mid = headingOffset(d.x, d.y, h, 0.72, side * 0.5);
+      const mid = headingOffset(d.x, d.y, h, (reach + .36) / 2, side * .5);
       box(g, root.x, root.y, h, 0.55, 0.13, zAt(root, 0.28), 0.16, dark, 0x6a5410, paint, 1);
       // A two-stage ram, with more chrome exposed as the blade drops.
       const rod = headingOffset(d.x, d.y, h, .66, side * .55);
       box(g, rod.x, rod.y, h, .12, .12, zAt(rod, bladeZ + .28), .38 - .27*d.lift, steel, 0x738190, 0xf4faff, 1);
       box(g, rod.x, rod.y, h, .16, .16, zAt(rod, .69), .2, top, dark, paint, 1);
-      box(g, mid.x, mid.y, h, 0.7, 0.1, zAt(mid, bladeZ + 0.18), 0.12, PAL.blade, 0x4a4c50, 0x8a9094, 1);
+      box(g, mid.x, mid.y, h, reach - .36, .114, zAt(mid, bladeZ + .218), .123, steel, 0x35404d, 0x8a9094);
+      const joint = headingOffset(d.x, d.y, h, reach - .153, side * .5);
+      box(g, joint.x, joint.y, h, .19, .173, zAt(joint, bladeZ + .165), .248, paint, dark, top);
     }
-    for (let i = -2; i <= 2; i++) {
-      const t = i / 2;
-      const yaw = h + t * 0.38;
-      const p = headingOffset(d.x, d.y, h, reach + Math.abs(t) * 0.14, t * DOZER.bladeHalf * bladeWidth * 0.9);
-      box(g, p.x, p.y, yaw, 0.2, DOZER.bladeHalf * bladeWidth * 0.46, zAt(p, bladeZ), 0.58, steel, 0x414b5b, mixHex(0x788791, steel, .74), 1);
+    const half = DOZER.bladeHalf * bladeWidth;
+    if (flight) {
+      // The flight painter rotates and clips its own boxes.
+      for (let i = -2; i <= 2; i++) {
+        const t = i / 2;
+        const p = headingOffset(d.x, d.y, h, reach + Math.abs(t) * .14, t * half * .9);
+        box(g, p.x, p.y, h + t * .38, .2, half * .46, zAt(p, bladeZ), .58, steel, 0x414b5b, steel);
+      }
+    } else {
+      drawBlade(g, d, zAt, reach, bladeZ, half, finish ? mix(finish.blade, sun.highlight, flash * .48) : steel, paint, finish?.accent ?? top);
     }
-    const lip = headingOffset(d.x, d.y, h, reach + 0.06, 0);
-    box(g, lip.x, lip.y, h, 0.08, DOZER.bladeHalf * bladeWidth * 1.72, zAt(lip, bladeZ + 0.5), 0.1, mixHex(0xcbd6de, sun.highlight, flash), 0x525960, steel, 1);
     if (look?.blade) {
       // Shaped-charge pucks along the blade top: cold while charging, hot orange when ready.
       const hot = look.blade === 'armed' ? (look.flicker ? 0xfff2a0 : 0xff9a30) : look.blade === 'ready' ? 0xff7a1e : 0x5a4636;
@@ -158,14 +213,29 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
 
   const drawCab = () => {
     const cab = headingOffset(d.x, d.y, h, 0.02, -0.16);
-    box(g, cab.x, cab.y, h, 0.78, 0.74, zAt(cab, 0.72), 0.7, PAL.dozerCabin, 0x1a2830, 0x3a5568, 1);
-    const glass = headingOffset(d.x, d.y, h, 0.18, -0.16);
-    box(g, glass.x, glass.y, h, 0.53, 0.758, zAt(glass, 0.92), 0.38, PAL.cabGlass, 0x1a3040, mixHex(0x5084a3, sun.highlight, flash * .69), .96);
-    box(g, glass.x, glass.y, h, .54, .76, zAt(glass, 1.21), .054, steel, 0x477083, steel, .78);
-    for (const side of [-1, 1]) {
-      const post = headingOffset(cab.x, cab.y, h, .35, side * .365);
-      box(g, post.x, post.y, h, .054, .065, zAt(post, .85), .52, paint, dark, paint, 1);
+    box(g, cab.x, cab.y, h, .874, .824, zAt(cab, .562), .36, paint, dark, top);
+    box(g, cab.x, cab.y, h, .846, .819, zAt(cab, .908), .488, 0x304f63, 0x213a4b, 0x365c70);
+    box(g, cab.x, cab.y, h, .852, .823, zAt(cab, 1.222), .117, 0x315062, 0x406880, mixHex(0x5c8496, sun.highlight, flash * .52));
+    // Keep the far-side pillars behind the glass at every heading.
+    const front = Math.sign(Math.cos(h) + Math.sin(h)), side = Math.sign(Math.cos(h) - Math.sin(h));
+    for (const end of [-1, 1]) for (const flank of [-1, 1]) {
+      if (!flight && end !== front && flank !== side) continue;
+      const post = headingOffset(cab.x, cab.y, h, end * .403, flank * .386);
+      box(g, post.x, post.y, h, .081, .078, zAt(post, .878), .536, top, dark, paint);
     }
+    if (!flight) {
+      for (const end of [true,false]) {
+        const pane = (u:number,z:number) => {
+          const p=headingOffset(cab.x,cab.y,h,end?front*.429:u,end?u:side*.416);
+          return {...p,z:zAt(p,z)};
+        };
+        drawWorldPoly(g,[pane(-.324,.953),pane(-.251,.953),pane(-.063,1.319),pane(-.139,1.319)],0x50768b);
+        drawWorldPoly(g,[pane(-.222,.953),pane(-.201,.953),pane(-.011,1.319),pane(-.033,1.319)],0x698c9c);
+        drawWorldPoly(g,[pane(-.366,.918),pane(.366,.918),pane(.366,.945),pane(-.366,.945)],0x142732);
+      }
+    }
+    const divider = headingOffset(cab.x, cab.y, h, -.115, side * .414);
+    box(g, divider.x, divider.y, h, .043, .037, zAt(divider, .918), .451, steel, 0x151f25, 0x17242b);
     for (const s of [-1, 1]) {
       const mirror = headingOffset(cab.x, cab.y, h, .25, s * (.5 + rumble * .6));
       box(g, mirror.x, mirror.y, h, .06, .23, zAt(mirror, 1.25), .045, dark, dark, dark, 1);
@@ -176,11 +246,52 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       }
     }
     const roof = headingOffset(d.x, d.y, h, 0.02, -0.16);
-    box(g, roof.x, roof.y, h, 0.82, 0.78, zAt(roof, 1.38), 0.1, paint, dark, top, 1);
+    box(g, roof.x, roof.y, h, .957, .942, zAt(roof, 1.35), .066, 0x34434f, 0x131c26, 0x243443);
+    box(g, roof.x, roof.y, h, .918, .907, zAt(roof, 1.416), .064, roofColor, dark, paint);
+    for (const s of [-1, 1]) {
+      const ridge = headingOffset(roof.x, roof.y, h, -.017, s * .359);
+      box(g, ridge.x, ridge.y, h, .754, .037, zAt(ridge, 1.479), .015, mixHex(roofColor, 0xffffff, .28), dark, paint);
+      if (front > 0 || flight) {
+        const beam = headingOffset(roof.x, roof.y, h, .471, s * .235);
+        box(g, beam.x, beam.y, h, .099, .214, zAt(beam, 1.306), .114, 0x3f4b56, 0x121e24, 0x24343d);
+        const face = headingOffset(beam.x, beam.y, h, .049, 0);
+        box(g, face.x, face.y, h, .021, .166, zAt(beam, 1.318), .071, 0xfff6d7, 0xffe991, 0xfffdf4);
+      }
+    }
+    if (finish && !flight) {
+      const mark = (x:number, y:number, w:number, size:number, skew=0) => {
+        const points = [[x,y],[x+w,y],[x+w+skew,y+size],[x+skew,y+size]].map(([a,b])=>{
+          const q = headingOffset(roof.x,roof.y,h,a,b);
+          return {...q,z:zAt(q,1.482)};
+        });
+        drawWorldPoly(g,points,finish.accent);
+      };
+      if(finish.pattern==='Twin stripes') for(const y of [-.15,.04])mark(-.45,y,.9,.11);
+      if(finish.pattern==='Checker') for(let i=0;i<6;i++)for(let j=0;j<4;j++){
+        if((i+j)%2===0)mark(-.45+i*.15,-.30+j*.15,.15,.15);
+      }
+      if(finish.pattern==='Chevron')for(const x of [-.41,-.14,.13]){
+        mark(x,-.315,.133,.315,.157);
+        mark(x+.157,0,.133,.315,-.157);
+      }
+    } else if (look?.livery === 'livery:hazard') {
+      for (const s of [-1,1]) {
+        const stripe = (x:number, y:number) => {
+          const p = headingOffset(roof.x,roof.y,h,x,y*s);
+          return {...p,z:zAt(p,1.481)};
+        };
+        for (let i=0;i<5;i++) {
+          const x=-.392+i*.156;
+          drawWorldPoly(g,[stripe(x,.304),stripe(x+.072,.304),stripe(x+.16,.194),stripe(x+.088,.194)],0x30291d);
+        }
+      }
+    }
     const lightL = headingOffset(d.x, d.y, h, 0.42, -0.38);
     const lightR = headingOffset(d.x, d.y, h, 0.42, 0.08);
-    box(g, lightL.x, lightL.y, h, 0.08, 0.1, zAt(lightL, 0.86), 0.1, PAL.asphaltLine, 0x8a7a30, 0xf0e080, 1);
-    box(g, lightR.x, lightR.y, h, 0.08, 0.1, zAt(lightR, 0.86), 0.1, PAL.asphaltLine, 0x8a7a30, 0xf0e080, 1);
+    if (front > 0 || flight) {
+      box(g, lightL.x, lightL.y, h, 0.08, 0.1, zAt(lightL, 0.86), 0.1, PAL.asphaltLine, 0x8a7a30, 0xf0e080, 1);
+      box(g, lightR.x, lightR.y, h, 0.08, 0.1, zAt(lightR, 0.86), 0.1, PAL.asphaltLine, 0x8a7a30, 0xf0e080, 1);
+    }
     if (look?.blade === 'ready' || look?.blade === 'armed') {
       // ROPS amber beacon.
       const lit = look.blade === 'ready' || look.flicker;
@@ -201,11 +312,58 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   if (look?.cable && !flight) drawCable(g, d, look.cable);
 }
 
+// A shallow U in plan and a rolled section in elevation. Every segment
+// shares its edges with its neighbours, including at maximum blade width.
+function drawBlade(g: Graphics, d: Dozer, zAt: (p: {x:number; y:number}, z:number)=>number,
+  reach: number, lift: number, half: number, steel: number, paint: number, top: number) {
+  const h = d.heading;
+  const along = Math.cos(h) + Math.sin(h), across = Math.cos(h) - Math.sin(h);
+  const right = Math.cos(h) > Math.sin(h);
+  const pt = (u: number, z: number, x: number) => {
+    const p = headingOffset(d.x, d.y, h, reach + .165 * u * u + x, half * u);
+    return { ...p, z: zAt(p, lift + z) };
+  };
+  const band = (a:number,b:number,z:number,t:number,x:number,r:number,color:number) =>
+    drawWorldPoly(g,[pt(a,z,x),pt(b,z,x),pt(b,t,r),pt(a,t,r)],color);
+  const side = (s:number) => {
+    const outline = [[.165,0],[.096,.129],[.062,.409],[.125,.627],[-.087,.627],[-.119,.06]];
+    drawWorldPoly(g, outline.map(([x,z])=>pt(s,z,x)),paint);
+    drawWorldPoly(g,[pt(s,.526,-.092),pt(s,.526,.098),pt(s,.627,.125),pt(s,.627,-.087)],top);
+  };
+
+  for (let i=0;i<6;i++) {
+    const a = (right ? i : 5-i)/3 - 1, b=a+1/3;
+    const front = along - across * .165 * (a+b) / half > 0;
+    const wall = mixHex(steel,0x34485a,(right ? b : -a)*.1+.189);
+    // The lower bevel remains visible looking along the width of the blade.
+    if (Math.abs(along) < .65) {
+      drawWorldPoly(g,[pt(a,0,.165),pt(b,0,.165),pt(b,.627,-.087),pt(a,.627,-.087)],0x536472);
+    }
+    if (front) {
+      band(a,b,.09,.273,.104,.055,wall);
+      band(a,b,.273,.481,.055,.078,mixHex(wall,0xffffff,.22));
+      band(a,b,.481,.614,.078,.12,wall);
+      band(a,b,0,.102,.165,.108,0x465767);
+      band(a,b,0,.044,.17,.148,0xe2e8e6);
+      const u=(a+b)/2;
+      band(u-.024,u+.024,.052,.089,.147,.12,0x162737);
+    } else {
+      band(a,b,0,.612,-.119,-.087,0x435461);
+      band(a,b,.041,.143,-.129,-.129,steel);
+      band(a+.03,a+.069,.121,.549,-.127,-.101,0xa6b9bf);
+    }
+    band(a,b,.567,.627,front?.109:-.099,front?.125:-.087,0x627485);
+    drawWorldPoly(g,[pt(a,.627,-.087),pt(b,.627,-.087),pt(b,.627,.125),pt(a,.627,.125)],0xd7e3e4);
+    if (a<-.65 || b>.65) drawWorldPoly(g,[pt(a,.627,-.083),pt(b,.627,-.083),pt(b,.627,.06),pt(a,.627,.06)],top);
+  }
+  if (Math.abs(across) > .001) side(right ? 1 : -1);
+}
+
 const LIVERIES: Record<string, readonly [number, number, number]> = {
-  'livery:hazard': [0x24241f, 0x12120f, 0xf2c218],
+  'livery:hazard': [0xcb481d, 0x632619, 0xff8419],
   'livery:black-ops': [0x2c2f2c, 0x171917, 0x3e423e],
   'livery:chrome': [0xc2c7cc, 0x737a80, 0xf4f8fa],
-  'livery:gold': [0xe2b02c, 0x8a6410, 0xffe27a],
+  'livery:gold': [0x443523, 0x201e1e, 0xffdb74],
 };
 
 function mix(a: number, b: number, t: number): number {
@@ -215,8 +373,10 @@ function mix(a: number, b: number, t: number): number {
 }
 
 /** Paint for the hull, its shaded side and its lit top, dulled by stage grime. */
-function liveryColors(look: Dozer['look']): [number, number, number] {
-  const base = (look && LIVERIES[look.livery]) ?? [PAL.dozer, PAL.dozerDark, 0xf0cc42];
+export function liveryColors(look: Dozer['look']): [number, number, number] {
+  const body=look?.paint?.body;
+  const base = body===undefined ? (look && LIVERIES[look.livery]) ?? [PAL.dozer, PAL.dozerDark, 0xf0cc42]
+    : [body,mix(body,0x0c151d,.43),mix(body,0xffffff,.19)];
   const grime = Math.max(0, Math.min(1, look?.wear ?? 0)) * 0.42;
   return [mix(base[0], 0x4a3d2a, grime), mix(base[1], 0x2a2218, grime), mix(base[2], 0x5a4a30, grime)];
 }
@@ -226,7 +386,8 @@ export function lookKey(d: Dozer): string {
   const l = d.look;
   if (!l) return '';
   const c = l.cable;
-  return [l.engineDamage, l.bladePucks, l.reload, l.plates, l.dentedPlate, l.reinforced, l.outfit?.hat, l.outfit?.eyes, l.outfit?.nose, l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
+  const p=l.paint;
+  return [p && [p.body,p.roof,p.blade,p.accent,p.pattern].join(','),l.engineDamage, l.bladePucks, l.reload, l.plates, l.dentedPlate, l.reinforced, l.outfit?.hat, l.outfit?.eyes, l.outfit?.nose, l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
     c ? `${c.x.toFixed(1)},${c.y.toFixed(1)}` : ''].join('/');
 }
 

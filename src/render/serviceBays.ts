@@ -1,6 +1,6 @@
 import { FLOOR_Z } from "../game/constants";
 import type { Graphics } from "pixi.js";
-import type { Building, InteriorFixture, RoofSection } from "../structure/types";
+import type { Building, RoofSection } from "../structure/types";
 import type { FlatDeck } from "./buildingSurfaces";
 import { drawIsoBox, drawTopCap } from "./drawIso";
 import { shade } from "./palette";
@@ -17,32 +17,6 @@ export function serviceColor(id: string) {
 function painter(g: Graphics, x: number, y: number, z: number, alpha: number) {
   return (u: number,v: number,w: number,d: number,h: number,t: number,c: number) =>
     drawIsoBox(g,x+u,y+v,w,d,z+h,t,c,shade(c,.67),shade(c,.86),alpha);
-}
-
-// The entire parked engine belongs to one breakable machine in the apparatus room.
-export function fireEngine(g: Graphics, f: InteriorFixture, z: number, alpha: number) {
-  const {x,y,w,d} = f, box = painter(g,x,y,z,alpha);
-  drawTopCap(g,x-.12,y-.14,w+.26,d+.26,z,steel,alpha*.52);
-  box(.09,.05,w-.18,d-.1,.12,.33,steel);
-  box(0,0,w,d,.39,.82,red);
-  box(0,0,w,d,.78,.1,cream);
-  for (const v of [.22,d-1.02]) {
-    box(w-.07,v,.11,.56,.04,.56,0x18212b);
-    box(w+.04,v+.13,.03,.30,.17,.30,0xadb8b4);
-  }
-  for (let i=0;i<3;i++) box(w,.12+i*.8,.03,.72,.61,.53,0xabb5b2);
-  box(.1,.1,w-.2,d-1.59,1.21,.035,steel);
-  for (const u of [.27,w-.38]) box(u,.09,.1,d-1.6,1.21,.11,cream);
-  for (let j=0;j<8;j++) box(.32,.18+.29*j,w-.64,.07,1.25,.05,0xbcc7c7);
-  box(.05,d-1.39,w-.10,1.33,1,.54,0x395467);
-  box(w*.49,d-.06,.05,.02,1,.54,steel);
-  box(0,d-1.44,w,1.44,1.54,.1,cream);
-  box(.23,d-.5,w-.46,.16,1.64,.12,red);
-  box(.62,d-.50,w-1.24,.16,1.64,.12,0xffd998);
-  box(.58,d,w-1.16,.04,.47,.48,steel);
-  for(let i=0;i<3;i++) box(.62,d+.04,w-1.24,.025,.53+i*.14,.04,cream);
-  for(const u of [.12,w-.41]) box(u,d,.29,.05,.63,.16,0xffec99);
-  box(0,d,w,.08,.24,.16,0xb1bfbe);
 }
 
 /** Roof furniture stays within surviving merged slabs. */

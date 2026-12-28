@@ -12,7 +12,6 @@ import { civicFloor, civicFixture, civicLining } from "./civicInterior";
 import { elevation } from "./homeStyles";
 import { homeFixture, roomSurface, lining } from "./homeInterior";
 import { dockColor, dockFloor, industrialMachine } from "./industrial";
-import { fireEngine } from "./serviceBays";
 import { drawFloorDesigns } from './floorDesigns';
 import { Graphics } from "pixi.js";
 import { paintsFloorSlab } from "../structure/coreCollapse";
@@ -339,8 +338,10 @@ export function drawInteriorFixture(g: Graphics, b: Building, fixture: InteriorF
   if (art?.fixture(g,b,fixture,z0,alpha)) return;
   if (utilities?.fixture(g, b, fixture, z0, alpha)) return;
   if (farms?.fixture(g, b, fixture, z0, alpha)) return;
+  if (fixture.kind === "show-car" && cityArt) return cityArt.drawParkedFixture(g, fixture, z0, alpha);
   if (b.archetypeId === "parking-garage") cityArt?.garageFixture(g, fixture, z0, alpha);
-  else if (b.archetypeId === "fire-station" && fixture.kind === "machine") fireEngine(g, fixture, z0, alpha);
+  else if (cityArt && (fixture.kind === "kart" || (b.archetypeId === "fire-station" && fixture.kind === "machine")))
+    cityArt.bayVehicle(g, fixture, z0, alpha, fixture.kind === "machine");
   else if (fixture.kind === "machine" && dockColor(b)) industrialMachine(g,b,fixture,z0,alpha);
   else {
     const painted = estate?.style(b) ? estate.fixture(g,b,fixture,z0,alpha) : civic(b) ? civicFixture(g, b, fixture, z0, alpha) : elevation(b) && homeFixture(g, b, fixture, z0, alpha);

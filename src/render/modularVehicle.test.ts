@@ -1,3 +1,4 @@
+import './installCityArt';
 import { describe, expect, it } from 'vitest';
 import { VEHICLES, vehicleDefinition } from '../vehicle/definitions';
 import { createVehicle, hitVehicle, partPose, stepDetached, stepVehicle } from '../vehicle/runtime';
@@ -8,8 +9,8 @@ import { cross, orderVehicleFaces, type VehicleFace, type Vertex } from './vehic
 const subtract = (a: Vertex, b: Vertex): Vertex => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const dot = (a: Vertex, b: Vertex) => a.x * b.x + a.y * b.y + a.z * b.z;
 // Independent pixel-ray check of painter output. Later paint must be nearer the camera.
-function sample(face: VehicleFace, x: number, y: number): number | undefined {
-    const points = face.points.map(p => worldToScreen(p.x, p.y, p.z));
+const project = (face: VehicleFace) => face.points.map(p => worldToScreen(p.x, p.y, p.z));
+function sample(face: VehicleFace, x: number, y: number, points = project(face)): number | undefined {
     let inside = false;
     for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
         const a = points[i]!, b = points[j]!;
@@ -105,19 +106,46 @@ describe('vehicle surface rendering', () => {
             for (let heading = 0; heading < 8; heading++) {
                 const v = createVehicle(d.id, 0, 0, heading * Math.PI / 4), faces = vehicleFaces(v);
                 largest = Math.max(largest, faces.length);
-                const projected = faces.flatMap(f => f.points.map(p => worldToScreen(p.x, p.y, p.z)));
+                // Each of the 187 pixel rays tests the same projected polygons.
+                const polygons = faces.map(project), projected = polygons.flat();
                 const minX = Math.min(...projected.map(p => p.x)), maxX = Math.max(...projected.map(p => p.x));
                 const minY = Math.min(...projected.map(p => p.y)), maxY = Math.max(...projected.map(p => p.y));
                 for (let ix = 0; ix < 17; ix++)
                     for (let iy = 0; iy < 11; iy++) {
                         const x = minX + (maxX - minX) * (ix + .37) / 17, y = minY + (maxY - minY) * (iy + .61) / 11;
-                        const hits = faces.map(f => sample(f, x, y)).filter((t): t is number => t !== undefined && Number.isFinite(t));
+                        const hits = faces.map((f, i) => sample(f, x, y, polygons[i])).filter((t): t is number => t !== undefined && Number.isFinite(t));
                         if (hits.length > 1)
                             expect(hits.at(-1), `${d.id} heading ${heading} pixel ${ix},${iy}`).toBeCloseTo(Math.max(...hits), 4);
                     }
                 expect(faces.every(f => f.points.every(p => [p.x, p.y, p.z].every(Number.isFinite)))).toBe(true);
             }
         expect(largest).toBeLessThan(1500);
+    });
+    it('keeps the pickup bed recessed and its liner removable', () => {
+        const truck = createVehicle('pickup', 0, 0), d = vehicleDefinition('pickup');
+        const floor = d.parts.findIndex(p => p.id === 'bed-floor');
+        for (const road of [false, true]) {
+            const faces = vehicleFaces(truck, undefined, road);
+            const top = (id: string) => Math.max(...faces.filter(f => f.part === id).flatMap(f => f.points.map(v => v.z)));
+            expect(top('bed-floor')).toBeGreaterThan(0);
+            expect(top('cargo') - top('bed-floor')).toBeGreaterThan(.2);
+        }
+        truck.parts[floor].detached = true;
+        expect(vehicleFaces(truck).some(f => f.part === 'bed-floor')).toBe(false);
+        expect(vehicleFaces(truck, floor).some(f => f.part === 'bed-floor')).toBe(true);
+    });
+    it.each(['car', 'hatchback', 'pickup'])('keeps %s bodywork attached to the original damage regions', id => {
+        const v = createVehicle(id, 0, 0), d = vehicleDefinition(id);
+        const pane = d.parts.findIndex(p => p.id === 'glass');
+        const cab = d.parts.findIndex(p => p.id === 'cab');
+        const top = () => Math.max(...vehicleFaces(v).filter(f => f.part === 'glass').flatMap(f => f.points.map(p => p.z)));
+        const height = top();
+        expect(height).toBeGreaterThan(0);
+        v.parts[cab].crush = .5;
+        expect(top()).toBeLessThan(height);
+        v.parts[pane].damage = .8;
+        expect(vehicleFaces(v).some(f => f.part === 'glass')).toBe(false);
+        expect(vehicleFaces(v).some(f => f.part === 'roof')).toBe(true);
     });
     it('paints an excavator scoop mouth instead of a single slab at every heading', () => {
         for (let heading = 0; heading < 4; heading++) {

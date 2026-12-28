@@ -1,9 +1,35 @@
 import type { PartRole, VehicleDefinition, VehiclePart } from './types';
+/** Standard body plans and the art each accepts, in body-picker order.
+ * The first model is the default for older, resized files without modelId. */
+const bodies = {
+    sedan: ['car', 'police-cruiser', 'state-interceptor'],
+    hatchback: ['hatchback'],
+    pickup: ['pickup'],
+    humvee: ['guard-humvee'],
+    van: ['panel-van', 'tactical-van'],
+    box: ['box-truck', 'dot-dump-truck', 'guard-troop-truck'],
+    bus: ['bus'],
+    tractor: ['tractor'],
+    combine: ['combine'],
+    forklift: ['forklift'],
+    skid: ['skid-steer'],
+    excavator: ['excavator'],
+    trailer: ['tractor-trailer'],
+    locomotive: ['freight-locomotive'],
+    boxcar: ['boxcar'],
+    tanker: ['tank-car'],
+    monorail: ['monorail-car'],
+    ferry: ['state-ferry'],
+    special: [], // Scenery models are registered by the workshop.
+};
+export const VEHICLE_BODIES = Object.keys(bodies) as (keyof typeof bodies)[];
 export interface VehicleSource {
+    /** The workshop keeps the body identity when the saved asset receives a new id. */
+    modelId?: string;
     id: string;
     name: string;
     family: 'passenger' | 'truck' | 'tractor' | 'machine' | 'rail' | 'boat';
-    body: 'sedan' | 'hatchback' | 'pickup' | 'humvee' | 'van' | 'box' | 'bus' | 'tractor' | 'combine' | 'forklift' | 'skid' | 'excavator' | 'trailer' | 'locomotive' | 'boxcar' | 'tanker' | 'monorail' | 'ferry';
+    body: keyof typeof bodies;
     length: number;
     width: number;
     height: number;
@@ -50,7 +76,8 @@ class PartList {
 /** Shared proportions every body plan builds from. */
 interface Chassis { s: VehicleSource; l: number; w: number; h: number; tracked: boolean; tractor: boolean; cabX: number; cabL: number; cabW: number; cabH: number }
 /** Assemblies use local +X forward. Children are placed in vehicle space, then inherit parent displacement. */
-export function buildVehicle(s: VehicleSource): VehicleDefinition {
+export function buildChassis(s: VehicleSource): VehicleDefinition {
+    if (s.body === 'special') throw Error('A special model requires its workshop assembly.');
     if (s.family === 'rail')
         return buildRailCar(s);
     if (s.family === 'boat')
@@ -362,18 +389,62 @@ function validatePart(d: VehicleDefinition, p: VehiclePart, fail: (reason: strin
         parent = q!.parent;
     }
 }
-const sources = import.meta.glob<VehicleSource>('../world/data/vehicles/**/*.vehicle.json', { eager: true, import: 'default' });
-export const VEHICLES = Object.entries(sources).sort(([a], [b]) => a.localeCompare(b)).map(([path, s]) => {
-    try {
-        return buildVehicle(s);
+export type VehicleFile = VehicleSource & { garage?: unknown };
+export const vehicleFiles = import.meta.glob<VehicleFile>('../world/data/vehicles/**/*.vehicle.json', { eager: true, import: 'default' });
+const files = Object.entries(vehicleFiles).sort(([a], [b]) => a.localeCompare(b));
+const sources = new Map<string, VehicleFile>();
+for (const [, file] of files) {
+    if (sources.has(file.id)) throw Error('Duplicate vehicle definition ID: ' + file.id);
+    sources.set(file.id, file);
+}
+export function stockVehicleSource(id: string) {
+    return sources.get(id);
+}
+
+/** Preserve the chassis of a renamed package. Pre-modelId files can be
+ * disambiguated by factory dimensions and the original lightbar option. */
+export function chassisId(s: VehicleSource): string {
+    const ids: string[] = bodies[s.body];
+    if (!Array.isArray(ids)) throw Error('Unknown vehicle body');
+    const matches = ids.map(stockVehicleSource).filter((v): v is VehicleFile =>
+        !!v && v.body === s.body && v.family === s.family && v.steering === s.steering);
+    const model = s.modelId !== undefined ? matches.find(v => v.id === s.modelId) :
+        matches.find(v => v.id === s.id) ??
+        matches.find(v => v.length === s.length && v.width === s.width && v.height === s.height && !!s.lightbar === !!v.lightbar) ??
+        matches.find(v => !!v.lightbar === !!s.lightbar) ?? matches[0];
+    if (!model) throw Error('incompatible vehicle model');
+    return model.id;
+}
+
+// The title screen only needs standard chassis. Resolve authored packages
+// when the gameplay art loads, before maps or the designer can open them.
+type Workshop = (source: VehicleSource, design?: unknown) => VehicleDefinition;
+let workshop: Workshop | undefined;
+function needsWorkshop(s: VehicleFile) {
+    return s.garage !== undefined || s.body === 'special';
+}
+export function buildVehicle(file: VehicleFile): VehicleDefinition {
+    if (!needsWorkshop(file)) {
+        const modelId = chassisId(file);
+        return buildChassis(modelId === file.id ? file : { ...file, modelId });
     }
-    catch (e) {
-        throw new Error(`${path}: ${String(e)}`);
-    }
-});
+    if (!workshop) throw Error('Load vehicle artwork before opening ' + file.id);
+    const { garage, ...source } = file;
+    return workshop(source, garage);
+}
+function loadVehicle([path, source]: [string, VehicleFile]) {
+    try { return buildVehicle(source); }
+    catch (error) { throw Error(path + ': ' + String(error)); }
+}
+export const VEHICLES = files.filter(([, s]) => !needsWorkshop(s)).map(loadVehicle);
 const byId = new Map(VEHICLES.map(d => [d.id, d]));
-if (byId.size !== VEHICLES.length)
-    throw new Error('Duplicate vehicle definition ID');
+export function installWorkshop(assemble: Workshop) {
+    if (workshop) return;
+    workshop = assemble;
+    const installed = files.filter(([, s]) => needsWorkshop(s)).map(loadVehicle);
+    VEHICLES.push(...installed);
+    refreshVehicleIndex();
+}
 /** Reindex the active Designer roster after installing or restoring draft packages. */
 export function refreshVehicleIndex() {
     byId.clear();

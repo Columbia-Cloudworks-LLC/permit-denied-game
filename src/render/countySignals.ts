@@ -1,3 +1,4 @@
+import { salvage } from './scenery/cargo';
 import type { Dozer } from '../vehicle/dozer';
 import { forecastEntrance, lanePoints, policeActive } from '../vehicle/traffic';
 import { waveStrength } from '../game/authority';
@@ -49,30 +50,6 @@ function barricade(g: Graphics, x: number, y: number) {
   for (let i = -2; i <= 2; i++) bar(g, x + i * 8 - 2, y + i * 4 - 8, x + i * 8 + 2, y + i * 4 - 12, ivory, 4);
 }
 
-function trailer(g: Graphics, { x, y }: Point, load: number) {
-  g.ellipse(x, y, 40, 14).fill({ color: ink, alpha: 0.32 });
-
-  g.poly([x - 34, y - 19, x - 18, y - 27, x + 34, y - 1, x + 18, y + 7]).fill(ink);
-  for (let i = 0; i < Math.floor(load * 20); i++) {
-    const u = x + ((i % 5) - 2) * 10,
-      v = y + ((i % 5) - 2) * 5 - 12 - Math.floor(i / 5) * 5;
-    g.rect(u - 6, v - 4, 13, 8)
-      .fill([steel, 0x99452e, ivory][i % 3])
-      .stroke({ color: ink, width: 1 });
-  }
-  g.poly([x - 34, y - 24, x + 18, y + 2, x + 18, y + 13, x - 34, y - 13])
-    .fill(yellow)
-    .stroke({ color: ink, width: 2 });
-  for (const i of [-1, 1]) {
-    const u = x - 9 + i * 13,
-      v = y + 1 + i * 6.5;
-    g.circle(u, v, 7).fill(ink).circle(u, v, 3).fill(steel);
-    bar(g, u - 5, v - 12, u + 4, v - 7, ivory, 2);
-  }
-  bar(g, x - 34, y - 24, x + 18, y + 2, steel, 2);
-  bar(g, x + 18, y + 11, x + 34, y + (load >= 1 ? -13 : 17), ink, 6);
-  bar(g, x + 18, y + 11, x + 34, y + (load >= 1 ? -13 : 17), yellow, 3);
-}
 const steel = 0x8396a3;
 
 // A swiveling survey pennant on the cab carries the same cross as the site mast.
@@ -260,7 +237,10 @@ export function submitCounty(
     if (site && !site.retired && !site.fullyDown) surveyVane(driver, site, remaining, submit);
     const { x: sx, y: sy } = staging(town);
     place(sx, sy, ground(sx, sy), (g, p) => {
-      if (list.salvageGoal) trailer(g, p, Math.min(1, list.salvage / list.salvageGoal));
+      if (list.salvageGoal) {
+        g.ellipse(p.x,p.y,40,14).fill({color:ink,alpha:.29});
+        salvage(g,sx,sy,ground(sx,sy),Math.min(1,list.salvage / list.salvageGoal));
+      }
       if (!remaining) return;
       // Group the tally on one ballasted rack. Individual site masts stand alone.
       const base = p.y - (list.salvageGoal ? 10 : 0);

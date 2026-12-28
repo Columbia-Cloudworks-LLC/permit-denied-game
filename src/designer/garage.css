@@ -2,8 +2,7 @@
 .vg-mini,
 .vg-slide,
 .vg-wrap,
-.vg-colors,
-.vg-models {
+.vg-colors {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -52,12 +51,8 @@
 .ad-open .vg-mini {
   display: none;
 }
-.vg-models,
 .vg-wrap {
   flex-wrap: wrap;
-}
-.vg-models .ad-option {
-  flex: 1 1 42%;
 }
 .ad .vg-panel button {
   font-size: 13px;
@@ -92,6 +87,34 @@
 }
 .ad .vg-colors button[aria-pressed='true'] {
   outline: 2px solid #aff1e0;
+}
+.vg-details {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.vg-chip {
+  display: flex;
+  padding-left: 10px;
+  border: 1px solid #ffffff4a;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ad .vg-chip input[type='color'] {
+  width: 100%;
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #ffffff75;
+  border-radius: 0;
+  cursor: pointer;
+}
+.vg-chip input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.vg-chip input::-webkit-color-swatch {
+  border: 0;
 }
 .ad .vg-context {
   max-width: 100%;
@@ -250,7 +273,7 @@
     display: none;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 385px) {
   .ad:not(.ad-wreck) .ad-tools:has(.vg-switch) .ad-nav button svg {
     display: none;
   }

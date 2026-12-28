@@ -9,7 +9,7 @@ const iron = 0x353934,
   ivory = 0xfff2cb;
 export function machine(m: PartSkin) {
   const { p, q, s, d } = m;
-  if ((d.id !== "combine" && d.id !== "tractor") || s.damage > 0.8) return;
+  if ((d.id !== "combine" && d.id !== "tractor" && d.id !== "tractor-trailer") || s.damage > 0.8) return;
   const a = q.length / 2,
     b = q.width / 2,
     h = q.height;
@@ -113,13 +113,14 @@ export function machine(m: PartSkin) {
     box(-0.07, 0, 0.96, 0.76, 0.82, 0.21, 0xb6b48a, 0x585944, 0.15);
     box(-0.07, 0, 1.17, 0.8, 0.86, 0.004, 0x383626, iron);
     // Uneven grain bank inside the raised extensions, below the freeboard.
-    const edge = (i: number) => {
-      const t = (i * Math.PI) / 7;
-      return at(-0.09 + 0.73 * Math.cos(t), 0.03 + 0.75 * Math.sin(t), 1.175);
+    const grain = (i: number, j: number) => {
+      const ridge = Math.sin(Math.PI * i / 5) * Math.sin(Math.PI * j / 4);
+      return at(-.84 + i * .308, -.832 + j * .416, 1.176 + ridge * (.147 + .032 * Math.sin(i * 3 + j)));
     };
-    for (let i = 0; i < 14; i++) {
-      const tint = [0xc39748, 0xe3b861, 0xf3cc77, 0xd9a451][Math.floor(i / 4)]!;
-      m.poly([edge(i), edge(i + 1), at(-0.2, 0.14, 1.303)], tint);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) {
+      const a = grain(i, j), b = grain(i + 1, j), c = grain(i + 1, j + 1), d = grain(i, j + 1);
+      m.poly([a, b, c], i < 2 ? 0xefbe56 : 0xe4ad45);
+      m.poly([a, c, d], j < 2 ? 0xf1cb79 : 0xce9037);
     }
     for (const side of sides) {
       m.strip(at(-0.94, side * 1.01, 0.78), at(0.95, side * 1.01, 0.78), point(0, side, 0), ivory, 0.085);

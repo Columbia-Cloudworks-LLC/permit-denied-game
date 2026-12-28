@@ -8,8 +8,10 @@ import { addPackage, get, save } from './maps/storage';
 import { captureThumbnail } from './thumbnail';
 import { garage, design, uid, shapeTools, paintTools, fleetCar, type GarageTools } from './garageTools';
 import {
+  put,
+  mount,
   parts,
-  templates,
+  colorHex,
   morphKeys,
   baseMorph,
   edges,
@@ -36,6 +38,8 @@ import {
   type Socket,
   type Vinyl,
 } from '../garage/design';
+import { detailColors, hasAxles } from '../garage/specialAssembly';
+import { factoryPaint, specialModels } from '../garage/specialModels';
 import { panelOf } from '../garage/paint';
 import { prepareLogo } from '../garage/livery';
 
@@ -95,6 +99,67 @@ function swatches(color: string, change: (s: string) => void) {
     c,
   );
 }
+function clearDetails(g: Garage) {
+  for (const key of Object.keys(g.panels)) if (key.startsWith('ink-')) delete g.panels[key];
+}
+
+function details(t: GarageTools, p: HTMLElement) {
+  const { g } = t;
+  const spec = specialModels.get(t.d.modelId ?? '');
+  if (!spec) return;
+  const version = g.style ?? 0;
+  const original = colorHex(factoryPaint(spec, version));
+  if (spec.styles) {
+    const versions = spec.styles.map((_, i) => String(i));
+    const choose = (v: string) =>
+      t.edit((next) => {
+        if (next.panels.body.color === original) next.panels.body.color = colorHex(factoryPaint(spec, +v));
+        next.style = +v;
+      });
+    p.append(
+      group(
+        'Configuration',
+        field('Version', menu('Version', versions, String(version), choose, spec.styles)),
+      ),
+    );
+  }
+  const colors = detailColors(spec, version);
+  const materials = colors.map((hex, i) => {
+    const key = 'ink-' + hex.slice(1);
+    const input = el('input');
+    input.type = 'color';
+    input.value = g.panels[key]?.color ?? hex;
+    input.setAttribute('aria-label', 'Detail color ' + (i + 1));
+    input.title = hex + ' → ' + input.value;
+    input.onchange = () =>
+      t.edit((d) => {
+        if (input.value === hex) delete d.panels[key];
+        else d.panels[key] = { color: input.value, finish: 'gloss' };
+      });
+    const chip = el('label', 'vg-chip');
+    chip.style.backgroundColor = hex;
+    chip.append(input);
+    return chip;
+  });
+  p.append(
+    group(
+      'Body paint',
+      swatches(g.panels.body.color, (x) => t.edit((d) => (d.panels.body.color = x))),
+    ),
+    group(
+      'Detail colors',
+      el('small', '', 'Pick a color to repaint matching parts. The left edge shows the original.'),
+      row('vg-details', ...materials),
+      btn('Reset body and details', () =>
+        t.edit((d) => {
+          d.panels.body.color = original;
+          clearDetails(d);
+        }),
+      ),
+    ),
+  );
+}
+
 function fleet(t: GarageTools, p: HTMLElement) {
   const { g, e } = t;
   const set = (s: string) => t.edit((d) => (d.unit = s));
@@ -107,13 +172,19 @@ function fleet(t: GarageTools, p: HTMLElement) {
         'Map role',
         menu('Map role', roles, g.role, (r) => t.edit((d) => (d.role = r))),
       ),
-      wrap(...Object.keys(fleets).map((n) => btn(n, () => t.edit((d) => livery(d, n as keyof typeof fleets))))),
+      wrap(
+        ...Object.keys(fleets).map((n) => btn(n, () => t.edit((d) => livery(d, n as keyof typeof fleets)))),
+      ),
       btn('Convert to derby', () => t.edit(derby), 'accent', 'Impact'),
       el('small', '', 'Derby adds armor, a plow, a cage, stripped windows, welded doors and race paint.'),
     ),
     group(
       'Shared paint kit',
-      el('small', '', 'Units use {unit} in text. Apply this paint, lettering and vinyl to any other vehicle.'),
+      el(
+        'small',
+        '',
+        'Units use {unit} in text. Apply this paint, lettering and vinyl to any other vehicle.',
+      ),
       wrap(
         btn('Save kit', async () => {
           try {
@@ -140,7 +211,7 @@ function fleet(t: GarageTools, p: HTMLElement) {
   const pick = menu(
     'Fleet model',
     ids.map((a) => a.id),
-    'pickup',
+    t.d.modelId ?? 'pickup',
     () => {},
     ids.map((a) => a.label),
   );
@@ -155,7 +226,7 @@ function fleet(t: GarageTools, p: HTMLElement) {
       try {
         for (let k = 1; k <= n; k++) {
           const next = String(start + k).padStart(g.unit.length, '0');
-          const draft = fleetCar(pick.value, g, next),
+          const draft = fleetCar(pick.value, g, next, t.d.modelId),
             s = readSubject(draft);
           await addPackage(draft, await captureThumbnail(s));
           done++;
@@ -174,7 +245,8 @@ function fleet(t: GarageTools, p: HTMLElement) {
 }
 function contour(t: GarageTools, p: HTMLElement) {
   const { g, e } = t;
-  const keys = morphKeys.slice(),
+  const models = stock.filter((item) => item.group === 'vehicles');
+  const keys = morphKeys.filter((k) => k !== 'wheelbaseScale' || hasAxles(t.d.modelId)),
     key = t.selected as Morph;
   if (keys.includes(key)) keys.unshift(...keys.splice(keys.indexOf(key), 1));
   p.append(
@@ -191,17 +263,32 @@ function contour(t: GarageTools, p: HTMLElement) {
     ),
     group(
       'Change body',
-      wrap(
-        ...templates.map(([id, name]) =>
-          btn(name, () => {
-            const base = source(stockCopy(id, e.draft.id));
-            e.edit((s) => {
-              const name = s.name;
-              Object.assign(s, base, { name });
-              design(s);
-            });
-          }),
-        ),
+      menu(
+        'Change body',
+        models.map((v) => v.id),
+        t.d.modelId ?? '',
+        (id) => {
+          if (id === t.d.modelId) return;
+          const base = source(stockCopy(id, e.draft.id));
+          e.edit((s) => {
+            const name = s.name;
+            delete s.lightbar;
+            delete s.crushable;
+            Object.assign(s, base, { name });
+            const next = design(s);
+            delete next.style;
+            clearDetails(next);
+            // Preserve the user's kit. Only the stock fittings follow a change of chassis.
+            if (!base.lightbar)
+              next.hardpoints = next.hardpoints.filter((a) => a.socket !== 'roof' || a.part !== 'led-bar');
+            if (base.lightbar && !next.hardpoints.some((a) => a.socket === 'roof')) put(next, mount('roof'));
+            if (base.steering === 'tracks' || base.family === 'boat' || !hasAxles(id))
+              next.hardpoints = next.hardpoints.filter((a) => a.socket !== 'axles');
+            else if (!next.hardpoints.some((a) => a.socket === 'axles')) put(next, mount('axles'));
+          });
+          e.view.fit();
+        },
+        models.map((v) => v.label),
       ),
     ),
   );
@@ -254,6 +341,7 @@ function mounts(t: GarageTools, p: HTMLElement) {
     el('small', '', 'Select a part and tap a green socket, or tap any amber socket to fit its first option.'),
   );
   for (const s of sockets) {
+    if (s === 'axles' && !hasAxles(t.d.modelId)) continue;
     if (s === 'right' || s === 'bed-right' || s === 'skirt-right') continue;
     p.append(
       group(
@@ -371,7 +459,9 @@ function vinyl(t: GarageTools, p: HTMLElement, l: Vinyl) {
       ),
       input('Group', l.group, (group) => t.patch({ group, cutout: !!group && l.cutout })),
       toggled(
-        btn('Cut out group', () => (l.group ? t.patch({ cutout: !l.cutout }) : t.e.toast('Name a group first'))),
+        btn('Cut out group', () =>
+          l.group ? t.patch({ cutout: !l.cutout }) : t.e.toast('Name a group first'),
+        ),
         l.cutout,
       ),
       btn('Save group', () => {
@@ -400,9 +490,14 @@ function layers(t: GarageTools, p: HTMLElement) {
     group(
       'Panels',
       wrap(
-        ...['body', ...panels, 'glass', 'rims', 'trim', 'bumper-front', 'bumper-rear'].map((s) =>
-          btn(label(s), () => t.open('Panel', s)),
-        ),
+        ...[
+          'body',
+          ...panels,
+          'glass',
+          ...(hasAxles(t.d.modelId) ? ['rims'] : []),
+          'trim',
+          ...(t.d.garage?.special ? [] : ['bumper-front', 'bumper-rear']),
+        ].map((s) => btn(label(s), () => t.open('Panel', s))),
       ),
     ),
     group(
@@ -411,7 +506,9 @@ function layers(t: GarageTools, p: HTMLElement) {
         .slice()
         .reverse()
         .map((l) =>
-          btn((l.kind === 'text' ? l.text : label(l.kind)) + ' · ' + label(l.panel), () => t.open('Layer', l.id)),
+          btn((l.kind === 'text' ? l.text : label(l.kind)) + ' · ' + label(l.panel), () =>
+            t.open('Layer', l.id),
+          ),
         ),
     ),
   );
@@ -436,6 +533,7 @@ function inspector(t: GarageTools) {
     { g, selected: k } = t;
   p.append(heading(t.inspector, () => t.open()));
   if (t.inspector === 'Fleet') fleet(t, p);
+  else if (t.inspector === 'Details') details(t, p);
   else if (t.inspector === 'Contour') contour(t, p);
   else if (t.inspector === 'Profile') {
     const key = k as keyof Garage['edges'];
@@ -487,11 +585,20 @@ function inspector(t: GarageTools) {
         }),
         field(
           'Finish',
-          menu('Finish', finishes, paint.finish, (finish) => t.edit((d) => (d.panels[k] = { ...paint, finish }))),
+          menu('Finish', finishes, paint.finish, (finish) =>
+            t.edit((d) => (d.panels[k] = { ...paint, finish })),
+          ),
         ),
         btn('Reset paint', () =>
           t.edit((d) => {
-            if (k !== 'body' && k !== 'glass') delete d.panels[k];
+            if (k === 'body') {
+              const spec = specialModels.get(t.d.modelId ?? '');
+              const original = spec
+                ? factoryPaint(spec, d.style ?? 0)
+                : (source(t.e.draft).paints as number[])[0];
+              d.panels.body = { color: colorHex(original), finish: 'gloss' };
+            } else if (k === 'glass') d.panels.glass = { color: '#34586b', finish: 'smoked' };
+            else delete d.panels[k];
           }),
         ),
         btn('All panels', () => t.open('Layers')),
@@ -628,6 +735,7 @@ export function renderGarage(
     btn(shape ? 'Parts' : 'Layers', () => t.open(shape ? 'Components' : 'Layers'), '', 'Layers'),
     btn('Fleet', () => t.open('Fleet'), '', 'Clone'),
   );
+  if (e.view.lot?.bay.asset.vehicle?.garage?.special) nav.append(btn('Details', () => t.open('Details')));
   const dock = row(
     'ad-dock',
     ...(shape ? shapeTools : paintTools).map((tool) =>

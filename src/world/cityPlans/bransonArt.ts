@@ -1,3 +1,4 @@
+import { landmarkTop, officeWall, bransonGold as gold, linerPaint as cream, bransonGlass as glass, officeSign } from '../../render/scenery/landmarks';
 import { DetailPen } from '../../render/facadeDetails';
 import { FLOOR_Z } from '../../game/constants';
 import { wallPen } from '../../render/boulevards';
@@ -8,9 +9,9 @@ import type { Building } from '../../structure/types';
 import { depthKey } from '../iso';
 import type { Town } from '../town';
 
-const gold = 0xe6a73d, cream = 0xffefce, glass = 0x183547, velvet = 0x8e153b, lamp = 0xfffaad;
+const velvet = 0x8e153b, lamp = 0xfffaad;
 const titles: Record<string,string> = {
-  trailer: 'PHASE TWO', booth: 'FREE', club: 'TRAVEL CLUB', palace: 'VELVET PALACE',
+  trailer: officeSign.text, booth: 'FREE', club: 'TRAVEL CLUB', palace: 'VELVET PALACE',
   porcelain: 'RESTROOMS', liner: 'OZARK QUEEN', inverted: 'TOPSY', guitar: 'TWANG',
   annex: 'CONVENTIONS', shop: 'LANDING', box: 'TICKETS', pump: 'FOUNTAIN', police: 'POLICE',
 };
@@ -22,6 +23,13 @@ const wall: NonNullable<Building['placeWall']> = (g,b,s,alpha,detail) => {
   const full = w >= (south ? b.w : b.d)*cs-.01;
   const palace = id === 'palace', marble = id === 'porcelain', show = id === 'show' || palace;
   const accent = marble ? 0x006961 : show ? velvet : id === 'booth' ? 0xe72b29 : glass;
+  if (id === 'trailer') {
+    officeWall(p,w,full,south,()=>{
+      const {x,width,text,z,height,offset}=officeSign;
+      p.plane((u,v,o)=>p.point(u+x,v,o),width).label(text,z,height,cream,offset,1);
+    });
+    return;
+  }
   for (let i=0; i<w-.01; i+=cs) {
     p.rect(i+.1,.11,cs-.2,1.67,marble ? 0x34807a : glass);
     p.rect(i+.12,1.21,cs-.24,.29,marble ? 0xa7e9ce : 0x467691);
@@ -123,16 +131,8 @@ function drawTop(g: Graphics,b: Building,z: number,alpha: number,fall: number) {
         box(u-.51,n-.04,1.14,.25,3.14,.09,gold);
       }
       break;
-    case 'liner':
-      box(0,0,w,d,0,.49,0xc53739);
-      for (let i=0;i<3;i++) {
-        box(.5+i,.4+i*.4,w-1-2*i,d-.8-i*.8,.49+i,1,cream);
-        for (let j=1+i;j<w-1-i;j++) box(j,d-.39-i*.4,.55,.07,.84+i,.38,glass);
-      }
-      for (let i=0;i<3;i++) {
-        box(3.4+i*3,n-.7,1.14,1.4,3.49,2.58,0xef9131);
-        box(3.4+i*3,n-.7,1.14,1.4,6.07,.78,glass);
-      }
+    case 'trailer': case 'liner':
+      landmarkTop(b.archetypeId==='bmo-liner'?'liner':'trailer',w,d,box,face);
       break;
     case 'inverted':
       face(0x963934,[m,n,0],[0,0,3],[w,0,3],[w,d,3]);

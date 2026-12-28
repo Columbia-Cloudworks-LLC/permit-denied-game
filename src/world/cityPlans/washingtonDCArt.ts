@@ -1,3 +1,4 @@
+import { reflection } from '../../render/scenery/street';
 import { poolDecor } from './districtWater';
 import { depthKey } from '../iso';
 import type { Town } from '../town';
@@ -226,7 +227,7 @@ export function dress(town: Town) {
           cmd: {
             depth: depthKey(1082, 155, 4),
             run: (g) => {
-              const p = new Masonry(
+              const panes = new Masonry(
                 g,
                 1062,
                 154.63,
@@ -235,14 +236,8 @@ export function dress(town: Town) {
                 19.45 / 9,
                 1,
                 1.8,
-              ).panel(0, 0, 0, 9);
-              for (let j = 0; j < 60; j++) {
-                const u = f * 12 - 3.5 + j * 0.067;
-                if (u < 1.52 || u > 7.5 || u % 1 < 0.1) continue;
-                p.rect(u, 0.43, 0.07, 0.85, 0xe13f38);
-                if (j % 10 > 1) p.rect(u, 0.76, 0.07, 0.39, 0xbde2e8);
-                p.rect(u, 0.44, 0.07, 0.13, 0xffecbd);
-              }
+              );
+              reflection(panes,f);
             },
           },
         });

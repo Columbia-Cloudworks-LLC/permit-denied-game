@@ -9,6 +9,8 @@ import { dozerSpeed, stepDozer } from '../vehicle/dozer';
 import { groundState } from '../world/groundCondition';
 import { roadSurfaceAt } from '../world/roads';
 import type { WorldEvent } from '../structure/types';
+import { sharedCareer } from '../game/career';
+import { playerPaint } from '../vehicle/playerPaint';
 import { compileMap } from './compile';
 import type { MapFile } from './document';
 import type { Catalog } from './layout';
@@ -17,6 +19,8 @@ import type { Catalog } from './layout';
 export function makeRun(source: MapFile, catalog: Catalog) {
   const doc = structuredClone(source);
   const scene = compileMap(doc, catalog, true);
+  const {livery,outfit}=sharedCareer().loadout(), paint=playerPaint(livery);
+  if (paint) scene.dozer.look={livery,paint,outfit,wear:0};
   const { town, dozer, buildings } = scene;
   const input = new Input(),
     particles = new ParticlePool();

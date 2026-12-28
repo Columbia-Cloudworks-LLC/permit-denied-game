@@ -233,19 +233,7 @@ export function drawParticle(g: Graphics, p: Particle): void {
   drawOrientedIsoBox(g, p.x, p.y, p.rot, len, wid, p.z, p.shape==="foam" ? .24 : Math.max(.055, p.size * .27), color, dark, shade(color,.8), .92 * fade, false, p.settled ? 0 : Math.sin(p.rot) * .85);
 }
 
-/** The spotter helicopter: a hull, a tail boom and a rotor disc, with its shadow on the ground under it. */
-export function drawSpotter(g: Graphics, s: { x: number; y: number; z: number; heading: number; rotor: number }): void {
-  const c = worldToScreen(s.x, s.y, s.z), shade = worldToScreen(s.x, s.y, 0);
-  const nose = worldToScreen(s.x + Math.cos(s.heading), s.y + Math.sin(s.heading), s.z);
-  const dx = nose.x - c.x, dy = nose.y - c.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
-  g.ellipse(shade.x, shade.y, 16, 7).fill({ color: 0x000000, alpha: 0.2 });
-  g.moveTo(c.x - ux * 6, c.y - uy * 6).lineTo(c.x - ux * 26, c.y - uy * 26 - 3).stroke({ color: 0x263026, width: 3 });
-  g.ellipse(c.x, c.y, 12, 6.5).fill(0x34402f);
-  g.ellipse(c.x + ux * 6, c.y + uy * 6 - 1, 5, 3.4).fill(0x9fc4d0);
-  g.ellipse(c.x, c.y - 8, 24, 9).fill({ color: 0xdfe6e0, alpha: 0.16 });
-  const bx = Math.cos(s.rotor) * 24, by = Math.sin(s.rotor) * 9;
-  g.moveTo(c.x - bx, c.y - 8 - by).lineTo(c.x + bx, c.y - 8 + by).stroke({ color: 0x1b211f, width: 2, alpha: 0.75 });
-}
+export { drawSpotter } from './scenery/air';
 
 const BAT_COLOR = 0x1c1a22;
 

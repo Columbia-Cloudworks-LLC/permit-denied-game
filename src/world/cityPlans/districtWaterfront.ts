@@ -1,3 +1,4 @@
+import { marina } from '../../render/scenery/boats';
 import { Masonry, ivory, stone, slate, glass } from './districtStone';
 export type AddSite = (
   x: number,
@@ -9,47 +10,7 @@ export type AddSite = (
   offset?: number,
 ) => void;
 type P = [number, number, number];
-const decks = [0xb08a66, 0xc9a886, 0xb1977b],
-  sails = [0x1c4c60, 0xe9dfd1, 0x8c3531, 0x364855, 0xf3ead6];
-function vessel(m: Masonry, kind: number, length: number, axis: boolean) {
-  // The hull follows the slip, with a pointed bow and an open stern cockpit.
-  const L = length,
-    B = L * 0.272;
-  const p = (x: number, y: number, z: number): P => (axis ? [x * B, y * L, z] : [y * L, x * B, z]);
-  const hull = (s: number, z: number) =>
-    [
-      [0.5, -0.02],
-      [0.93, 0.16],
-      [1, 0.37],
-      [0.91, 0.97],
-      [0.09, 0.97],
-      [0, 0.37],
-      [0.07, 0.16],
-    ].map(([a, b]) => p(0.5 + (a - 0.5) * s, b, z));
-  const cut = hull(0.81, 0),
-    upper = hull(1, 0.46);
-  for (let i = 0; i < 7; i++) {
-    const j = (i + 1) % 7;
-    m.face(i > 3 ? 0x415561 : 0x304557, cut[i], cut[j], upper[j], upper[i]);
-  }
-  m.face(ivory, ...upper);
-  m.face(sails[kind % 5], ...hull(0.86, 0.51));
-  const box = (x: number, y: number, w: number, d: number, z: number, h: number, c: number) => {
-    if (axis) m.box(x * B, y * L, w * B, d * L, z, h, c);
-    else m.box(y * L, x * B, d * L, w * B, z, h, c);
-  };
-  box(0.13, 0.29, 0.74, 0.39, 0.5, 0.51, stone);
-  box(0.16, 0.34, 0.68, 0.31, 1, 0.43, glass);
-  box(0.11, 0.32, 0.78, 0.36, 1.42, 0.17, ivory);
-  box(0.21, 0.74, 0.58, 0.17, 0.51, 0.08, 0x6c7572);
-  if (kind % 3 === 1) {
-    const h = 0.89 * L;
-    box(0.48, 0.45, 0.044, 0.016, 1.58, h, ivory);
-    box(0.47, 0.44, 0.052, 0.42, 2, 0.1, slate);
-    m.face(0xb5bec2, p(0.49, 0.45, h + 1.55), p(0.51, 0.45, h + 1.55), p(0.5, 0.89, 0.71));
-    m.face(ivory, p(0.49, 0.45, h + 1.55), p(0.51, 0.45, h + 1.55), p(0.5, 0.09, 0.71));
-  } else if (kind % 3 === 0) box(0.19, 0.39, 0.62, 0.24, 1.58, 0.23, slate);
-}
+const decks = [0xb08a66, 0xc9a886, 0xb1977b];
 export function waterfront(add: AddSite) {
   // A continuous boardwalk along the Washington Channel and the Anacostia.
   const quay = (line: number[][], width: number) => {
@@ -166,7 +127,7 @@ export function waterfront(add: AddSite) {
         l = 6.3 + (k % 4) * 0.68;
       for (const v of [y - l - 0.32, y + 2.61]) {
         if ((v > y && i === 1) || k % 8 === 0) continue;
-        add(x + i * 5 + 0.49, v, l * 0.272, l, 11, (m) => vessel(m, k + (v > y ? 1 : 0), l, true));
+        add(x + i * 5 + 0.49, v, l * 0.272, l, 11, (m) => marina(m, k + (v > y ? 1 : 0), l, true));
       }
     }
   }
@@ -187,7 +148,7 @@ export function waterfront(add: AddSite) {
       const l = 6.9 + ((x + i) % 4) * 0.72;
       for (const u of [x - l - 0.35, x + 2.6]) {
         if ((x + i) % 6 === 0) continue;
-        add(u, y + 4 + i * 4.25, l, l * 0.272, 11, (m) => vessel(m, x + y + i + (u > x ? 2 : 0), l, false));
+        add(u, y + 4 + i * 4.25, l, l * 0.272, 11, (m) => marina(m, x + y + i + (u > x ? 2 : 0), l, false));
       }
     }
   }

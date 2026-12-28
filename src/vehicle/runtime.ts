@@ -6,13 +6,23 @@ export const customVehicle = {} as {
     impact(v:VehicleState,d:VehicleDef,c:VehicleContact,nearest:number):number;
     step(v:VehicleState,d:VehicleDef,dt:number):void;
     paint?: typeof import('../garage/paint').paintGarage;
+    profile: typeof import('../garage/bodywork').profile;
+    special: typeof import('../garage/specialAssembly').drawSpecial;
+    mount: typeof import('../garage/paint').drawMount;
 };
 // Traffic uses its ID for decisions such as police flanking. Never consume those IDs for driveway cars.
 let sequence = 1, householdSequence = -1;
 export function resetVehicleIds(): void { sequence = 1; householdSequence = -1; }
 export function createVehicle(id: string, x: number, y: number, heading = 0, variant = 0, residential?: VehicleState['residential']): VehicleState {
+    return vehicleState(id, x, y, heading, variant, residential, false);
+}
+/** Static artwork must never allocate traffic IDs, even after a lighting change. */
+export function displayVehicle(id: string, heading: number): VehicleState {
+    return vehicleState(id, 0, 0, heading, 0, undefined, true);
+}
+function vehicleState(id: string, x: number, y: number, heading: number, variant: number, residential: VehicleState['residential'], display: boolean): VehicleState {
     const d = vehicleDefinition(id);
-    return { custom:d.garage ? {crush:new Float32Array(6),hinges:new Float32Array(d.parts.length),clock:0,flash:0}:undefined, scale: 1, id: residential ? householdSequence-- : sequence++, residential, definitionId: id, variant: ((variant % 2) + 2) % 2, lotId: null, x, y, heading, vx: 0, vy: 0, omega: 0, elev: 0,
+    return { custom:d.garage ? {crush:new Float32Array(6),hinges:new Float32Array(d.parts.length),clock:0,flash:0}:undefined, scale: 1, id: display ? 0 : residential ? householdSequence-- : sequence++, residential, definitionId: id, variant: ((variant % 2) + 2) % 2, lotId: null, x, y, heading, vx: 0, vy: 0, omega: 0, elev: 0,
         alive: true, layer: 0, odo: 0, laneId: null, route: [], routeIndex: 0, waitT: 0, reversing: false,
         status: 'operational', paid: false, pendingCash: 0, pitch: 0, roll: 0, steer: 0, waypoints: [], waypoint: 0, autonomous: false,
         routeStatus: 'parked', reverseRemaining: 0, delay: 0, retries: 0, sleeping: true, rest: 0, revision: 0, debugParts: false,

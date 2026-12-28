@@ -356,7 +356,9 @@ function useSmallCountyLayouts() {
       return { ...town, district, topology, campaignLevel: campaign?.id, biome: environment?.biome ?? town.biome };
     },
   );
-  onTestFinished(() => { layout.mockRestore(); });
+  const restore = () => { layout.mockRestore(); };
+  onTestFinished(restore);
+  return restore;
 }
 
 describe('time challenge', () => {
@@ -711,6 +713,11 @@ describe('playthrough record and replay', () => {
   });
 
   it('records from the debug binder, then replays the demolition to the same end state without live input', () => {
+    // Exercise every simulation step and the actual binder and badge. The
+    // headless Pixi application discards all 600+ world draws in this replay.
+    const draw = vi.spyOn(internal.renderer as import('../render/WorldRenderer').WorldRenderer, 'draw')
+      .mockImplementation(() => {});
+    onTestFinished(() => { draw.mockRestore(); });
     internal.hud.openDebug();
     expect(hud('#debug-panel').hidden).toBe(false);
     hud('.debug-playthrough [data-pt=record]').click();
@@ -820,7 +827,11 @@ describe('playthrough record and replay', () => {
   });
 
   it('rebuilds a county recording with its regional flavor in a fresh game on a legacy level link', async () => {
+    // Recording and replay both rebuild the town. Only the two throwaway
+    // layouts before these resets can use the showcase.
+    const restoreForRecording = useSmallCountyLayouts();
     await internal.hud.onStart!({ kind: 'sandbox', season: 'summer', regionId: 'US-IA', countyIndex: 1, weather: 'clear', effects: 'on', mapSeed: 5 });
+    restoreForRecording();
     pd().startRecording();
     frames(1);
     const recorded = pd().stopRecording()!;
@@ -831,7 +842,9 @@ describe('playthrough record and replay', () => {
     history.replaceState(null, '', '/?mode=challenge&level=county');
     document.body.innerHTML = '<div id="game-root"></div><div id="hud-root"></div>';
     game.destroy();
+    const restoreForReplay = useSmallCountyLayouts();
     game = await boot();
+    restoreForReplay();
     internal = game as unknown as GameInternals;
     expect((internal as unknown as { overworld?: unknown }).overworld).toBeUndefined();
     pd().replayPlaythrough(JSON.stringify(recorded));

@@ -1,3 +1,4 @@
+import { skiff } from '../../render/scenery/boats';
 import { rod } from './metal';
 import type { Graphics } from 'pixi.js';
 import { box } from '../../render/uraniumSigns';
@@ -707,15 +708,7 @@ export function shore(t: Town, boat: ReturnType<typeof stand>, mooring: ReturnTy
               0.085,
               0.64 * l,
             );
-          for (let j = 0; j < 9; j++) {
-            const d = Math.min(1.72, (j + 1) * 0.68, (9 - j) * 0.57);
-            const u = x + j * 0.46,
-              v = y + (1.8 - d) / 2;
-            box(g, u, v, z, 0.465, d, 0.28, indigo);
-            box(g, u, v, z + 0.28, 0.465, d, 0.12, 0xd6a571);
-            for (const a of [v, v + d - 0.09]) box(g, u, a, z + 0.4, 0.465, 0.09, 0.23, rust);
-            if (j % 3 === 1) box(g, u, v, z + 0.46, 0.34, d, 0.12, cream);
-          }
+          skiff(g,x,y,z);
         }),
       );
     return pieces;

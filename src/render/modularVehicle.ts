@@ -1,5 +1,6 @@
 import { farms } from "./farms/registry";
 import { vehiclePanel } from './solidFace';
+import { cityArt } from './cityArt';
 import { daylight, illuminate, sideLight } from "./lighting";
 import type { Graphics } from 'pixi.js';
 import { ISO_W, ISO_Z } from '../game/constants';
@@ -86,6 +87,7 @@ const PROJECT = Math.SQRT2 * ISO_W * ROAD_ZOOM;
  * height and every physical input stay exact. */
 export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number; y: number }): VehiclePaint {
     const d = vehicleDefinition(v.definitionId);
+    // The civilian trim package still differs when a driveway or traffic agent overrides the paint.
     const paint = v.residential?.paint ?? v.traffic?.paint ?? d.paints[v.variant];
     // Keep full detail inside the interaction radius, including the moment before a hit.
     if (v.custom || !v.traffic || zoom > ROAD_ZOOM || (player && (v.x - player.x) ** 2 + (v.y - player.y) ** 2 < 25) ||
@@ -93,7 +95,7 @@ export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number
         (d.family !== 'passenger' && d.family !== 'truck') || (!v.grade && (v.roll || v.pitch)) || v.compact.target ||
         v.parts.some(p => p.detached || p.damage || p.bendX || p.bendY || p.crush)) {
         return { model: v, offsetX: 0, offsetY: 0,
-            version: [v.definitionId, paint, v.revision, v.x, v.y, v.heading, v.elev, v.pitch, v.roll, v.steer, v.scale, v.odo, v.debugParts].join(':') };
+            version: [v.definitionId, v.variant, paint, v.revision, v.x, v.y, v.heading, v.elev, v.pitch, v.roll, v.steer, v.scale, v.odo, v.debugParts].join(':') };
     }
 
     // Integer divisions of a right angle keep cardinal headings exact. At
@@ -124,8 +126,8 @@ export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number
     }
     const at = worldToScreen(v.x, v.y, v.elev - base);
     const version = v.grade
-        ? ['slope', v.definitionId, paint, bin, wheel, base, v.scale, pitch, roll].join(':')
-        : ['lane', v.definitionId, paint, bin, wheel, base, v.scale].join(':');
+        ? ['slope', v.definitionId, v.variant, paint, bin, wheel, base, v.scale, pitch, roll].join(':')
+        : ['lane', v.definitionId, v.variant, paint, bin, wheel, base, v.scale].join(':');
     if (pose?.version !== version) {
         const model = { ...v, x: 0, y: 0, elev: base, pitch, roll, heading: bin * (Math.PI / 2) / divisions, steer: wheel / (v.scale * 60) };
         projectedRoad.set(model, { panels: [], clearance: Infinity });
@@ -144,6 +146,7 @@ const PART_COLORS: Record<string, number> = { glass: 0x588695, dark: 0x292e2b, b
 const frontNormal = vertex(1, 0, 0), topNormal = vertex(0, 0, 1);
 /** Faces of one part in its posed, deformed frame: a along its length, b across, z up. */
 export class PartSkin {
+    readonly sculpt?: ReturnType<typeof customVehicle.profile>;
     readonly faces: VehicleFace[] = [];
     readonly color: number;
     readonly snow: boolean;
@@ -151,6 +154,10 @@ export class PartSkin {
     private readonly sin: number;
     private readonly road?: RoadPanels;
     constructor(readonly d: VehicleDef, readonly p: PartDef, readonly s: VehicleState['parts'][number], readonly q: ReturnType<typeof partPose>, v: VehicleState) {
+        if (v.custom) {
+            const a = vehicleDefinition(v.definitionId).garage;
+            if (a) this.sculpt = customVehicle.profile(a.design);
+        }
         this.cos = Math.cos(q.heading);
         this.sin = Math.sin(q.heading);
         this.road = projectedRoad.get(v);
@@ -181,8 +188,22 @@ export class PartSkin {
         return { x: q.x + this.cos * x - this.sin * y,
             y: q.y + this.sin * x + this.cos * y, z: height };
     }
-    poly(points: Vertex[], tint: number): void {
+    poly(points: Vertex[], tint: number, modelPoints?: [number,number,number][]): void {
+        const start = this.faces.length;
         this.worldPoly(points.map(point => this.transform(point)), tint);
+        if (this.d.modelId && this.faces.length > start) {
+            // Shared farm machinery still builds in the damage part's local space.
+            const { d, p, q } = this;
+            if (!modelPoints && p.id === 'hopper' && p.role === 'equipment') {
+                modelPoints = points.map(({x,y,z}) => [
+                    2 * (p.x + x*p.length/q.length)/d.length, 2 * (p.y + y*p.width/q.width)/d.width,
+                    (p.z + z*p.height/q.height)/d.height,
+                ]);
+                // The raised grain bank sits above the steel extension.
+                if (modelPoints.every(([, , z]) => z > (p.z+1.171*p.height)/d.height)) return;
+            }
+            if (modelPoints) this.faces[start].modelPoints = modelPoints;
+        }
     }
     worldPoly(world: Vertex[], tint: number): void {
         const plane = facingPlane(world);
@@ -209,7 +230,18 @@ export function partFaces(v: VehicleState, i: number, hubcaps: boolean, pose = p
     const d = vehicleDefinition(v.definitionId), p = d.parts[i]!, s = v.parts[i]!;
     if (p.role === 'glass' && s.damage > .7)
         return [];
-    const part = new PartSkin(d, p, s, pose, v);
+    if (d.garage && p.id.startsWith('mount-')) {
+        const mount = new PartSkin(d, p, s, pose, v);
+        customVehicle.mount(mount, i, v);
+        return mount.faces;
+    }
+    const body = d.garage?.model ?? (d.modelId ? { ...d, id: d.modelId } : d);
+    const part = new PartSkin(body, p, s, pose, v);
+    if (d.garage?.special) {
+        customVehicle.special(part, d.garage.design);
+        return part.faces;
+    }
+    if (cityArt?.drawCivilianPart(part, v, hubcaps) || cityArt?.drawFleetPart(part, v, hubcaps)) return part.faces;
     if (p.shape === 'wheel' || p.shape === 'track') {
         drawRunningGear(part, hubcaps ? undefined : v.odo);
         farms?.machine(part);

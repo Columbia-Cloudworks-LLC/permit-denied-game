@@ -17,12 +17,11 @@ import { bladePoints, type Dozer } from './dozer';
 import { createVehicle, hitVehicle, wreckFromAbove, onDriveway, partPose, detachedRoot, pushMass, stepVehicle, stepDetached, FERRY, RAIL } from './runtime';
 import { ferryShore, noteFerryHit, stepFerries } from './ferry';
 import { noteRailHit, stepRailCars } from './rail';
-import { vehicleDefinition, VEHICLES } from './definitions';
+import { vehicleDefinition, stockVehicleSource } from './definitions';
 import type { VehicleState, VehicleContact } from './types';
-const vehicleIds = new Set(VEHICLES.map(v => v.id));
 export function migrateVehicles(town: Town): void {
-    if (town.props.some(p => vehicleIds.has(p.assetId))) town.props = town.props.filter(p => {
-        if (!vehicleIds.has(p.assetId))
+    if (town.props.some(p => stockVehicleSource(p.assetId))) town.props = town.props.filter(p => {
+        if (!stockVehicleSource(p.assetId))
             return true;
         const v = createVehicle(p.assetId, p.x + p.w / 2, p.y + p.d / 2, p.heading, p.variant);
         const def = vehicleDefinition(p.assetId);
@@ -55,13 +54,12 @@ export interface VehicleBox {
 // exact, immutable part boxes until a pose input changes. A correction after
 // posing can change x/y without bumping revision. Detached and articulated
 // assemblies have additional pose inputs, so always rebuild their geometry.
-const articulated = new Set(VEHICLES.filter(d => d.parts.some(p => p.role === 'trailer')).map(d => d.id));
 const posedBoxes = new WeakMap<VehicleState, {
     x: number; y: number; heading: number; elev: number; scale: number; pitch: number; roll: number; steer: number;
     revision: number; definitionId: string; boxes: VehicleBox[];
 }>();
 export function vehicleBoxes(v: VehicleState): VehicleBox[] {
-    const rigid = !articulated.has(v.definitionId) && !v.parts.some(p => p.detached);
+    const rigid = !vehicleDefinition(v.definitionId).parts.some(p => p.role === 'trailer') && !v.parts.some(p => p.detached);
     const old = rigid && posedBoxes.get(v);
     if (old && old.x === v.x && old.y === v.y && old.heading === v.heading && old.elev === v.elev &&
         old.revision === v.revision && old.scale === v.scale && old.steer === v.steer &&

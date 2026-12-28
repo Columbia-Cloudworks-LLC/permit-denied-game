@@ -1,4 +1,4 @@
-import { templates } from '../garage/design';
+import { driverCard, dozerWorkshop } from './dozerWorkshop';
 import { enable } from './garageTools';
 import { siteFooterMarkup } from '../site/chrome';
 import { brand, btn, el, filter, heading, icon, row, tabs, toggled } from './ui';
@@ -59,7 +59,9 @@ async function drain() {
     queue.delete(img);
     if (!img.isConnected) continue;
     try {
-      let data = card.local ? await get<Blob>('picture:' + card.local) : cache.get(card.category + ':' + card.id);
+      let data = card.local
+        ? await get<Blob>('picture:' + card.local)
+        : cache.get(card.category + ':' + card.id);
       if (!data) {
         const draft = card.local
           ? card.draft()
@@ -127,19 +129,27 @@ export interface LibraryActions {
   pick: () => void;
   map: () => void;
 }
-export async function library(host: HTMLElement, a: LibraryActions, close: () => void, local = false) {
+export async function library(
+  host: HTMLElement,
+  a: LibraryActions,
+  close: () => void,
+  local = false,
+  vehicles = false,
+) {
   const list = el('div', 'ad-list'),
-    header = heading(local ? 'My assets' : 'Clone built-in asset', close);
+    header = heading(vehicles ? 'Choose a vehicle' : local ? 'My assets' : 'Clone built-in asset', close);
   const controls = row('ad-filters');
   host.replaceChildren(header, controls, list);
   const data = local ? await locals() : cards;
-  let current = 'All',
+  let current = vehicles ? 'Vehicle' : 'All',
     term = '';
   function show() {
     const found = data.filter(
       (card) =>
         (current === 'All' || current === card.category) &&
-        term.split(/\s+/).every((word) => (card.id + ' ' + card.tags + ' ' + card.label).toLowerCase().includes(word)),
+        term
+          .split(/\s+/)
+          .every((word) => (card.id + ' ' + card.tags + ' ' + card.label).toLowerCase().includes(word)),
     );
     releasePictures(list);
     list.replaceChildren(
@@ -149,17 +159,31 @@ export async function library(host: HTMLElement, a: LibraryActions, close: () =>
         return button;
       }),
     );
-    if (!found.length)
+    if (vehicles && term.split(/\s+/).every((word) => 'player bulldozer dozer paint'.includes(word))) {
+      list.prepend(
+        driverCard(() => {
+          releasePictures(list);
+          dozerWorkshop(host, () => {
+            host.className = 'ad-modal ad-catalog';
+            host.replaceChildren(header, controls, list);
+            show();
+          });
+        }),
+      );
+    }
+    if (!list.childElementCount)
       list.append(
         el(
           'p',
           '',
-          local && !data.length ? 'Save an asset to the catalog to see it here.' : 'No matches. Try a shorter name.',
+          local && !data.length
+            ? 'Save an asset to the catalog to see it here.'
+            : 'No matches. Try a shorter name.',
         ),
       );
     list.scrollTop = 0;
   }
-  const search = filter('Search by name, type or material', (value) => {
+  const search = filter(vehicles ? 'Search vehicles' : 'Search by name, type or material', (value) => {
     term = value;
     show();
   });
@@ -178,12 +202,18 @@ export async function library(host: HTMLElement, a: LibraryActions, close: () =>
       ),
     );
   }
-  controls.append(search, filters);
+  controls.append(search);
+  if (!vehicles) controls.append(filters);
   chips();
   show();
   if (!matchMedia('(pointer:coarse)').matches) search.focus();
 }
-export function welcome(host: HTMLElement, a: LibraryActions, browse: (mine: boolean) => void, back?: () => void) {
+export function welcome(
+  host: HTMLElement,
+  a: LibraryActions,
+  browse: (mine: boolean, vehicles?: boolean) => void,
+  back?: () => void,
+) {
   const top = row(
     'ad-top',
     brand(),
@@ -204,21 +234,8 @@ export function welcome(host: HTMLElement, a: LibraryActions, browse: (mine: boo
     const b = btn(
       name,
       () => {
-        if (kind !== 'Vehicle') return a.open(newAsset(kind));
-        const picks = row('vg-models');
-        for (const [id, model] of templates)
-          picks.append(btn(model, () => a.open(enable(stockCopy(id))), 'ad-option', 'Vehicle'));
-        intro.replaceChildren(
-          el('div', 'ad-eyebrow', 'Vehicle workshop'),
-          el('h1', '', 'Choose a body'),
-          el('p', '', 'Start with a template, then shape it, paint it and try a crash test.'),
-          picks,
-          row(
-            'ad-links',
-            btn('All built-in vehicles', () => browse(false), 'accent', 'Clone'),
-            btn('Back', () => welcome(host, a, browse, back)),
-          ),
-        );
+        if (kind === 'Vehicle') browse(false, true);
+        else a.open(newAsset(kind));
       },
       'ad-option',
       '',

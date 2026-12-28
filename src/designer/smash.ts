@@ -73,7 +73,7 @@ export function lotBounds(lot: IsolateLot): ScreenAabb {
     if (span) grow(b.x, b.y, b.w * b.cellSize + span.reach, b.d * b.cellSize, 0);
   }
   for (const v of bayVehicles(lot.bay)) {
-    const d = VEHICLES.find(def => def.id === v.definitionId), reach = (d?.length ?? 4) * (d?.id === 'tractor-trailer' ? 1.6 : 0.75);
+    const d = VEHICLES.find(def => def.id === v.definitionId), reach = (d?.length ?? 4) * ((d?.modelId ?? d?.id) === 'tractor-trailer' ? 1.6 : 0.75);
     grow(v.x - reach, v.y - reach, reach * 2, reach * 2, (d?.height ?? 2) + 0.4);
   }
   if(lot.bay.prop) {

@@ -1,3 +1,4 @@
+import './installCityArt';
 import { Graphics } from 'pixi.js';
 import { expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
@@ -202,4 +203,21 @@ it('preserves every panel through a translation, turn and lighting change', () =
         v.parts[0]!.damage = .2;
         expect(vehiclePaint(v,.1).model).toBe(v);
     } finally { setSunlight(sun); }
+});
+
+it.each(['car', 'hatchback', 'pickup'])('retains the trim of a repainted %s across road and close views', id => {
+    const v = moving(id);
+    const first = vehiclePaint(v, 1);
+    const laneKey = first.version, closeKey = vehiclePaint(v, 2).version;
+    const road = vehicleFaces(first.model, undefined, true), full = vehicleFaces(v);
+    // Both variants use the same traffic paint. The sunroof, roof bars or toolbox must still differ.
+    v.variant = 1;
+    const second = vehiclePaint(v, 1);
+    expect(second.version).not.toBe(laneKey);
+    expect(vehiclePaint(v, 2).version).not.toBe(closeKey);
+    const trim = id === 'pickup' ? 'cargo' : 'roof';
+    const finish = (faces: typeof full) => faces.filter(f => f.part === trim).map(f => f.color);
+    expect(finish(road)).not.toEqual(finish(vehicleFaces(second.model, undefined, true)));
+    expect(finish(full)).not.toEqual(finish(vehicleFaces(v)));
+    expect(road.length).toBeLessThan(full.length);
 });

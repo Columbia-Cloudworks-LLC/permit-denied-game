@@ -1,3 +1,4 @@
+import { drawModel, gold, type Model } from "../scenery/model";
 import { supply } from "./supply";
 import { tankSizes } from "../../world/waterAssets";
 import type { Graphics } from "pixi.js";
@@ -366,9 +367,10 @@ function windpump(m: Shop) {
   if (n > 0) wheel();
 }
 
-function implement(m: Shop) {
-  const color = m.variant ? 0x4b805f : red,
-    near = Math.sign(m.side) || 1;
+export type EquipmentPainter = Pick<Shop, 'side'|'front'|'shadow'|'winter'|'variant'|'wear'|'box'|'drum'|'rod'|'face'>;
+export const implementPaint = [red, 0x4b805f];
+export function implement(m: EquipmentPainter, color = implementPaint[m.variant ? 1 : 0]) {
+  const near = Math.sign(m.side) || 1;
   const wheel = (j: number) => m.drum(-0.5, j * 0.402, 0.252, 0.247, 0.153, rubber);
   wheel(-near);
   for (const k of [-1, 1]) {
@@ -386,12 +388,28 @@ function implement(m: Shop) {
   for (const i of [-0.7, -0.2, 0.29]) m.box(i, 0, 0.351, 0.109, 0.851, 0.125, color);
   m.box(-0.27, 0, 0.46, 0.58, 0.78, 0.223, color);
   m.box(-0.27, 0, 0.68, 0.655, 0.83, 0.06, iron);
-  if (m.wear < 0.5) m.box(-0.27, 0, 0.74, 0.647, 0.815, 0.049, sun);
+  if (m.wear < 0.5) {
+    // Split hopper with a seed feed and fluted side guards.
+    const lid = m.winter ? ivory : sun;
+    for(const x of [-.431,-.109]){
+      m.box(x,0,.74,.304,.813,.052,lid);
+      m.box(x,0,.79,.184,.574,.061,iron);
+      m.box(x,0,.853,.146,.53,.012,m.variant?0xad8346:0xd2a357);
+      for(const y of [-.177,0,.177])m.box(x,y,.867,.179,.019,.013,zinc);
+      for(const y of [-.316,.316])m.box(x,y,.79,.118,.044,.047,steel)
+    }
+    m.box(-.269,0,.798,.027,.79,.064,color);
+    for(let j=0;j<5;j++)m.box(-.491+j*.112,near*.398,.48,.021,.034,.19,steel)
+  }
   else m.box(-0.27, 0, 0.738, 0.55, 0.697, 0.02, ink);
   m.box(-0.27, near * 0.4, 0.537, 0.36, 0.013, 0.082, ivory);
   if (m.wear >= 0.5)
     for (let k = 0; k < 4; k++)
       m.rod([-0.57 + k * 0.17, 0.38, 0.46], [-0.57 + k * 0.17, -0.38, 0.46], 0.012, steel);
+  for(const x of [-.739,-.504,-.269,-.034,.201]){
+    m.rod([x,.322,.454],[x+.072,.273,.177],.019,zinc);
+    m.box(x+.058,.306,.137,.068,.29,.052,color);
+  }
   wheel(near);
 }
 
@@ -444,22 +462,55 @@ export function dropStandpipe(g: Graphics, s: import("../../sim/deluge").Outlet,
   supply(new Shop(g,[s.x,s.y,0],0,false,f*.58,winter,s.standpipe,0,0,1,buckle),"farm-standpipe");
 }
 
-export function equipment(g: Graphics, p: Prop, season: SeasonId, shadow = false) {
+// Intact props and workshop vehicles use the same full mesh, including
+// both sides of the tank, the pump, hitch, wheel hubs and tyre profiles.
+export function fieldEquipment(m: Model, variant: number, water: boolean, winter=false, wear=0, paint?:number) {
+  const painter: EquipmentPainter = {
+    side: 1,
+    front: 0,
+    shadow: false,
+    wear,
+    winter,
+    variant,
+    box: (...args) => m.box(...args),
+    rod: (...args) => m.rod(...args),
+    drum: (x, y, z, r, w) => m.wheel(x, y, z, r, w, gold),
+    face: (c, ...p) => m.face(c, p),
+  };
+  // Include the far side of the tank for the orbit camera.
+  if (water) supply({ ...painter, side: 0 }, 'water-trailer', paint);
+  else implement(painter, paint);
+}
+
+export function equipment(g: Graphics, p: Prop, season: SeasonId, shadow = false, art?: import("../../world/catalog").VehicleArt) {
   if (!ids.has(p.assetId)) return false;
   if (p.broken) return true;
   const wear = 1 - p.hp / p.maxHp;
   const tilt = p.pose.lean * 0.235;
+  const x = p.x + p.w * .5, y = p.y + p.d * .5, angle = p.heading + p.pose.roll;
+  const height = 1 - p.pose.crush * .67 - tilt * tilt * .5, winter = season === "winter";
+  const leanX = p.pose.leanX * tilt, leanY = p.pose.leanY * tilt;
+  const water = p.assetId === "water-trailer";
+  if (!shadow && (water || p.assetId === "farm-implement")) {
+    drawModel(g, [p.assetId, p.variant, winter, wear, art?.color].join(":"), x, y, p.elev,
+      m => fieldEquipment(m, p.variant, water, winter, wear, art?.color), {
+        angle, sx: art?.sx, sy: art?.sy, sz: height * (art?.sz ?? 1),
+        leanX: leanX / height, leanY: leanY / height,
+      });
+    return true;
+  }
   const m = new Shop(
     g,
-    [p.x + p.w * 0.5, p.y + p.d * 0.5, p.elev],
-    p.heading + p.pose.roll,
+    [x, y, p.elev],
+    angle,
     shadow,
     wear,
-    season === "winter",
+    winter,
     p.variant,
-    p.pose.leanX * tilt,
-    p.pose.leanY * tilt,
-    1 - p.pose.crush * 0.67 - tilt * tilt * 0.5,
+    leanX,
+    leanY,
+    height,
+    art && (([x, y, z]) => [x * art.sx, y * art.sy, z * art.sz]),
   );
   switch (p.assetId) {
     case "propane-tank":
@@ -472,14 +523,14 @@ export function equipment(g: Graphics, p: Prop, season: SeasonId, shadow = false
       solar(m);
       break;
     case "farm-implement":
-      implement(m);
+      implement(m, art?.color);
       break;
     case "hay-bale-square":
     case "hay-bale-round":
       bale(m, p.assetId === "hay-bale-round");
       break;
     default:
-      if (tankSizes.some(([id]) => id === p.assetId)) supply(m, p.assetId);
+      if (tankSizes.some(([id]) => id === p.assetId)) supply(m, p.assetId, art?.color);
       else tank(m, p.assetId === "grain-bin", p.assetId === "water-trough");
   }
   return true;

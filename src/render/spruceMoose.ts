@@ -11,6 +11,8 @@ const cream = 0xffedd1,
   red = 0xc54a2b,
   gold = 0xffb643;
 
+export { cream as moosePaint };
+export const porthole = {x:2.53,z:3.34,frame:navy,glass:0x80a8b4};
 // The open stern faces the yard aisle. The aircraft and its shadow live in
 // the same isometric display list as the depot and trophy cabinets.
 export function installMoose(home: HomeYardLayout) {
@@ -41,6 +43,18 @@ function paint(g: Graphics, cx: number, cy: number) {
     }
     g.stroke({ width: w, color, cap: 'round', join: 'round' });
   }
+  mooseGeometry(polygon,line,y=>{
+    const p = project([porthole.x, y, porthole.z]);
+    g.ellipse(p.x, p.y, 6.7, 8.7).fill(navy).stroke({ color: cream, width: 1.6 });
+    g.ellipse(p.x - 1, p.y - 2, 3.5, 3).fill(porthole.glass);
+  });
+}
+
+export function mooseGeometry(
+  polygon: (color:number, verts:Point[], alpha?:number)=>void,
+  line: (color:number, width:number,...pts:Point[])=>void,
+  porthole: (y:number)=>void,
+) {
   function disk(x: number, y: number, z: number, r: number, color: number, alpha = 1) {
     polygon(
       color,
@@ -87,6 +101,11 @@ function paint(g: Graphics, cx: number, cy: number) {
     line(silver, 1.4, pt(2, 1.16), pt(17, 0.57));
     polygon(red, [pt(15, -1.18), pt(17, -1), pt(18, -0.6), pt(18, 0.4), pt(17, 1), pt(15, 1.13)]);
     polygon(navy, [pt(14, -1.25), pt(14.55, -1.21), pt(14.55, 1.17), pt(14, 1.2)]);
+    // Rescue bands and removable inspection covers over the four nacelles.
+    for(const d of [7.9,8.54])polygon(red,[pt(d,-1.697),pt(d+.314,-1.65),pt(d+.314,1.53),pt(d,1.55)]);
+    polygon(navy,[pt(3.16,.94),pt(13.44,.584),pt(13.33,.907),pt(3.16,1.344)]);
+    line(gold,2.6,pt(3.16,1.348),pt(13.33,.909));
+    line(silver,1.8,pt(3,-2.09),pt(14,-1.18));
     // Suspended float and crossed struts under each outer wing.
     for (const v of [12.8, 14.5]) {
       line(navy, 3, pt(v, 0, -0.15), pt(13.6, 0.14, -3.4));
@@ -98,6 +117,10 @@ function paint(g: Graphics, cx: number, cy: number) {
       pt(13.6, 1.8, -3.7),
       pt(13.2, 1.5, -3.4),
     ]);
+    for (const d of [4,6.85,9.7,12.55]) {
+      polygon(navy,[pt(d-.54,-1.46),pt(d+.54,-1.46),pt(d+.48,-.072),pt(d-.48,-.072)]);
+      for(let j=0;j<4;j++)line(silver,2.1,pt(d-.39,-1.29+j*.307),pt(d+.39,-1.29+j*.307));
+    }
     for (const d of s === 1 ? [4, 6.85, 9.7, 12.55] : [12.55, 9.7, 6.85, 4])
       engine(s * d, -9.05 + 0.15 * d, 4.36 + 0.03 * d, 0.62);
   }
@@ -168,9 +191,7 @@ function paint(g: Graphics, cx: number, cy: number) {
     line(0xa0a79c, 0.85, ...b.slice(1, 6));
   }
   for (let y = -11.8; y < -0.6; y += 1.05) {
-    const p = project([2.53, y, 3.34]);
-    g.ellipse(p.x, p.y, 6.7, 8.7).fill(navy).stroke({ color: cream, width: 1.6 });
-    g.ellipse(p.x - 1, p.y - 2, 3.5, 3).fill(0x80a8b4);
+    porthole(y);
   }
   polygon(0x214356, [
     [1.55, -16.4, 3.03],
@@ -181,6 +202,18 @@ function paint(g: Graphics, cx: number, cy: number) {
     [1.25, -16.4, 3.33],
   ]);
   line(cream, 2.5, [2.22, -14.7, 3.43], [1.86, -14.7, 4.03]);
+  // Twin skylights just behind the flight deck, with a service hatch between.
+  for(const y of [-13.75,-12.98]){
+    for(const s of [-1,1]){
+      const x=s*.578;
+      polygon(navy,[[x-.419,y,4.121],[x+.419,y,4.121],[x+.419,y+.49,4.23],[x-.419,y+.49,4.23]]);
+    }
+  }
+  line(cream,2.5,[2.47,-13.7,3.491],[2.13,-13.68,4.112]);
+  line(gold,2.8,[2.34,-13.67,2.733],[2.517,-2.31,2.833]);
+  polygon(navy,[[-.74,-5.855,4.96],[.74,-5.855,4.96],[.74,-3.702,4.851],[-.74,-3.702,4.851]]);
+  for(const x of [-.324,.324])line(silver,6,[x,-5.685,4.98],[x,-3.884,4.872]);
+  line(red,4,[0,-11.573,4.714],[0,-6.037,4.98]);
   wing(1);
   // Split empennage leaves clearance over the loading door.
   for (const s of [-1, 1]) {

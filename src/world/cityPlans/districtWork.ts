@@ -1,10 +1,8 @@
+import { courier, foodCart } from '../../render/scenery/street';
 import type { Building } from '../../structure/types';
 import { glass, ivory, Masonry, slate, stone } from './districtStone';
-import { shade } from '../../render/palette';
 import { wallPen } from '../../render/boulevards';
 import { FLOOR_Z } from '../../game/constants';
-import type { Graphics } from 'pixi.js';
-import { drawWorldPoly } from '../../render/drawIso';
 
 const ink = 0x202a31,
   brick = 0x994c35,
@@ -207,17 +205,7 @@ export const localBuildings: Record<string, (m: Masonry, b: Building) => void> =
   },
   corner: (m) => shop(m, 'corner'),
   bens: (m) => shop(m, 'bens'),
-  cart(m) {
-    m.box(0, 0, 3, 2, 0.35, 1.14, 0xb8c4c1);
-    m.box(0, 0, 3, 2, 1.5, 0.14, slate);
-    m.box(0.16, 0.09, 0.07, 0.07, 1.5, 1.48, slate);
-    m.box(2.75, 0.11, 0.07, 0.07, 1.5, 1.48, slate);
-    for (let i = 0; i < 8; i++) m.box(i * 0.4 - 0.1, -0.1, 0.4, 2.17, 2.87, 0.22, i % 2 ? red : ivory);
-    const p = m.panel(0, 2, 0, 3);
-    p.rect(0.07, 0.46, 2.86, 1, ink);
-    p.label('DOGS 3', 1.02, 0.36, ivory, 0.08, 1);
-    p.label('SODA 1', 0.56, 0.36, ivory, 0.08, 1);
-  },
+  cart: foodCart,
   price(m) {
     for (const x of [0.2, 1.62]) m.box(x, 0.5, 0.14, 0.1, 0, 2.44, slate);
     m.box(-0.29, 0.5, 2.58, 0.14, 0.76, 1.79, 0x24201e);
@@ -253,67 +241,7 @@ export const localBuildings: Record<string, (m: Masonry, b: Building) => void> =
   },
 };
 
-export function van(g: Graphics, b: Building, phase: number) {
-  const reverse = b.x > 1069,
-    angle = reverse ? Math.PI + 0.31 : 0,
-    c = Math.cos(angle),
-    s = Math.sin(angle);
-  const at = ([u, v, z]: number[]) => ({
-    x: b.x + (2 + (u - 2) * c - (v - 1) * s) * b.cellSize,
-    y: b.y + (1 + (v - 1) * c + (u - 2) * s) * b.cellSize,
-    z: b.elev + z * 0.7,
-  });
-  const f = (k: number, ...ps: number[][]) => drawWorldPoly(g, ps.map(at), k);
-  const box = (x: number, y: number, z: number, w: number, d: number, h: number, color: number) => {
-    const u = x + w,
-      v = y + d,
-      r = z + h;
-    const a = reverse ? y : v,
-      j = reverse ? x : u;
-    f(shade(color, 0.73), [x, a, z], [u, a, z], [u, a, r], [x, a, r]);
-    f(shade(color, 0.87), [j, y, z], [j, v, z], [j, v, r], [j, y, r]);
-    f(color, [x, y, r], [u, y, r], [u, v, r], [x, v, r]);
-  };
-  const alive = (x: number) => b.cells.some((a) => a.gx === x && a.state !== 'gone' && a.state !== 'falling');
-  const lamp = phase % 2 ? 0xffaf28 : 0x813d25;
-  for (const i of reverse ? [3, 2, 1, 0] : [0, 1, 2, 3])
-    if (alive(i)) {
-      box(i, 0.09, 0.27, 1, 1.82, 0.24, ink);
-      box(i, 0.1, 0.51, 1, 1.8, i === 3 ? 0.56 : 1.38, ivory);
-      for (const y of [0.04, 1.69]) {
-        if (i === 0 || i === 3) {
-          const x = i + 0.5;
-          for (const [r, color] of [
-            [0.34, 0x1b2529],
-            [0.19, 0x92a3a8],
-          ]) {
-            f(
-              color,
-              ...Array.from({ length: 14 }, (_, j) => [
-                x + r * Math.cos(j * 0.449),
-                reverse ? y - 0.04 : y + 0.27,
-                0.37 + r * Math.sin(j * 0.449),
-              ]),
-            );
-          }
-          box(i === 3 ? 3.86 : 0.02, y, 0.86, 0.14, 0.28, 0.15, lamp);
-        }
-      }
-      if (reverse && i === 0) {
-        box(-0.04, 0.14, 0.51, 0.04, 1.72, 1.37, ivory);
-        box(-0.09, 0.97, 0.53, 0.05, 0.05, 1.32, slate);
-        for (const y of [0.17, 1.62]) box(-0.11, y, 0.78, 0.07, 0.17, 0.32, lamp);
-      }
-      if (i < 3) {
-        box(i + 0.035, 0.07, 1.03, 0.93, 1.86, 0.67, i === 2 ? glass : 0xd3d4cd);
-        for (const y of [0.4, 0.88, 1.41]) box(i, y, 1.89, 0.99, 0.047, 0.04, stone);
-      } else {
-        f(glass, [3, 0.15, 1.84], [3, 1.85, 1.84], [3.65, 1.85, 1.09], [3.65, 0.15, 1.09]);
-        box(3.99, 0.23, 0.53, 0.025, 1.54, 0.36, slate);
-        box(4, 0.65, 0.63, 0.025, 0.7, 0.32, ink);
-      }
-    }
-}
+export const van = courier;
 
 export function speaker(m: Masonry, t: number) {
   m.box(0, 0, 1, 1, 0, 1.91, ink);

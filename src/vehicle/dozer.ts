@@ -74,6 +74,7 @@ export interface DozerLook {
   reload?: number;
   reinforced?: boolean;
   outfit?: import('../game/career').Outfit;
+  paint?: import('./playerPaint').PlayerPaint;
   livery: string;
   wear: number;
   blade?: 'charging' | 'ready' | 'armed';

@@ -1,3 +1,5 @@
+import { drawModel } from './scenery/model';
+import { skip } from './scenery/cargo';
 import type { Graphics } from 'pixi.js';
 import type { Prop } from '../structure/types';
 import { drawWorldPoly } from './drawIso';
@@ -28,15 +30,7 @@ export function drawTownProp(g: Graphics, p: Prop) {
       lettering(g,x+.12,y+.56,z+1.07,'04',.024,ivory);
       break;
     case 'skip':
-      for (const dx of [-.55,.52]) {
-        put(dx,-.36,.14,.13,.72,.1,steel);
-        for (const [r,c] of [[.22,steel],[.1,rust]]) disc(g,x+dx,y+.43,z+.22,r,c);
-      }
-      put(-.72,-.41,.39,1.44,.82,.24,steel);
-      put(-.82,-.45,.63,1.64,.9,.4,rust);
-      put(-.9,-.51,1.03,1.8,1.02,.24,0xc78b34);
-      put(-.82,-.43,1.27,1.64,.86,.035,steel);
-      for (const dx of [-.68,-.08,.56]) put(dx,.46,.61,.09,.095,.59,0x703627);
+      drawModel(g,'ore-skip',x,y,z,skip);
       break;
     case 'reel':
       disc(g,x,y-.52,z+.83,.83,rust);

@@ -1,13 +1,5 @@
 import type { VehicleSource } from '../vehicle/definitions';
 
-export const templates = [
-  ['car', 'Sedan / Cruiser'],
-  ['state-interceptor', 'Interceptor / Coupe'],
-  ['tactical-van', 'Tactical / PR van'],
-  ['pickup', 'Pickup / Technical'],
-  ['guard-humvee', 'SUV / Humvee'],
-  ['guard-troop-truck', 'Troop / Box truck'],
-] as const;
 export const roles = ['parked', 'civilian_traffic', 'authority_pursuit', 'heavy_blockade', 'pr_van'] as const;
 export type Role = (typeof roles)[number];
 export const zones = ['front', 'hood', 'cabin', 'left', 'right', 'rear'] as const;
@@ -123,10 +115,17 @@ export type Joint = {
   debris: 'metal' | 'plastic' | 'steel' | 'glass';
   pairLoss: boolean;
 };
-export const defaultJoint = (): Joint => ({ bolts: 'standard', style: 'fly', debris: 'metal', pairLoss: true });
+export const defaultJoint = (): Joint => ({
+  bolts: 'standard',
+  style: 'fly',
+  debris: 'metal',
+  pairLoss: true,
+});
 export type Sector = { softness: (typeof softness)[number]; maxCrush: number; crease: number };
 export type Garage = {
   version: 1;
+  /** Factory configuration of the selected body (e.g. fire bay or kart number). */
+  style?: number;
   role: Role;
   morphs: typeof baseMorph;
   edges: Record<(typeof profiles)[number], (typeof edges)[number]>;
@@ -185,7 +184,7 @@ export function layer(kind: Vinyl['kind'], panel: Panel, id: string, patch: Part
     ...patch,
   };
 }
-export function fresh(s: VehicleSource): Garage {
+export function fresh(s: VehicleSource, wheelSet = true): Garage {
   const g: Garage = {
     version: 1,
     role: 'parked',
@@ -205,7 +204,7 @@ export function fresh(s: VehicleSource): Garage {
     joints: {},
     groups: [],
   };
-  if (s.steering !== 'tracks') put(g, mount('axles'));
+  if (wheelSet && s.steering !== 'tracks' && s.family !== 'boat') put(g, mount('axles'));
   if (s.lightbar) put(g, mount('roof'));
   return g;
 }
@@ -240,9 +239,18 @@ export const fleets = {
 export function livery(g: Garage, name: keyof typeof fleets) {
   const [body, door, belt, text, stamp] = fleets[name];
   g.fleet = name;
-  for (const [key, color] of Object.entries({ body, left: door, right: door, roof: door, hood: body, rear: body }))
+  for (const [key, color] of Object.entries({
+    body,
+    left: door,
+    right: door,
+    roof: door,
+    hood: body,
+    rear: body,
+  }))
     g.panels[key] = { color, finish: 'gloss' };
-  g.layers = g.layers.filter((l) => l.group !== 'fleet' && l.id !== 'derby-rust' && !l.id.startsWith('fleet-'));
+  g.layers = g.layers.filter(
+    (l) => l.group !== 'fleet' && l.id !== 'derby-rust' && !l.id.startsWith('fleet-'),
+  );
   const add = (kind: Vinyl['kind'], p: Panel, settings: Partial<Vinyl>) =>
     g.layers.push(layer(kind, p, 'fleet-' + g.layers.length, { ...settings, group: 'fleet' }));
   add('stripe', 'left', {
@@ -254,13 +262,13 @@ export function livery(g: Garage, name: keyof typeof fleets) {
     scale: 0.085,
     color: belt,
   });
-  add('decal', 'left', { u: 0.19, v: 0.4, scale: 0.25, stamp, color: body });
-  add('text', 'left', { text, u: 0.61, v: 0.43, color: body, scale: 0.55 });
+  add('decal', 'left', { u: 0.66, v: 0.46, scale: 0.09, stamp, color: body });
+  add('text', 'left', { text, u: 0.455, v: 0.47, color: body, scale: 0.29 });
   add('text', 'roof', {
     text: '{unit}',
     angle: 180,
-    v: 0.68,
-    scale: 0.51,
+    v: 0.72,
+    scale: 0.32,
     color: body,
     font: 'stencil',
     symmetry: 'single',
@@ -354,6 +362,7 @@ function validateLayers(layers: Vinyl[]) {
 export function validateGarage(raw: unknown): Garage {
   const g = raw as Garage;
   valid(g && g.version === 1 && roles.includes(g.role) && short(g.unit, 8) && short(g.fleet));
+  valid(g.style === undefined || (Number.isInteger(g.style) && g.style >= 0 && g.style < 16));
   for (const k of morphKeys) valid(number(g.morphs[k], 0.7, 1.35));
   for (const k of profiles) valid(edges.includes(g.edges[k]));
   valid(Array.isArray(g.hardpoints) && g.hardpoints.length <= 16);

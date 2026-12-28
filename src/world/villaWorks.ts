@@ -1,3 +1,4 @@
+import { marisol } from '../render/scenery/street';
 import type { Graphics } from 'pixi.js';
 import { drawIsoBox, drawWorldPoly } from '../render/drawIso';
 import { DetailPen } from '../render/facadeDetails';
@@ -129,21 +130,7 @@ export function reopening(piece:Piece,b:Building,count:number) {
 export function foodTrailer(piece:Piece,body:Building) {
   const {x,y}=body;
   piece(x+3,y+1,7.1,2.5,5,g=>{
-    for(let i=0;i<body.w;i++){
-      if(!solid(body,i,0)&&!solid(body,i,1))continue;
-      const u=x+i;
-      box(g,u,y,.58,1,2,.25,steel);
-      box(g,u,y,.83,1,1.96,.83,0xb52e56);
-      if(i===1||i===4){
-        box(g,u+.08,y+1.95,.04,.84,.25,.84,steel);
-        box(g,u+.27,y+2.21,.23,.46,.06,.46,0xb9b9b6);
-      }
-      box(g,u,y,1.66,1,.17,1.25,0x895645);
-      box(g,u,y+1.75,1.66,1,.51,.12,cream);
-      box(g,u+.23,y+1.87,1.78,.24,.24,.31,i%2?red:green);
-      box(g,u,y,2.9,1,2.62,.23,i%2?red:cream);
-      if(i===0||i===5)box(g,u+.05,y+1.74,1.66,.14,.21,1.24,steel);
-    }
+    marisol(g,x+3,y+1,Array.from({length:body.w},(_,i)=>solid(body,i,0)||solid(body,i,1)));
     if (body.cells.filter(cellPresent).length>=body.cells.length*.65)
       banner(g,x-.57,y+1.84,3.12,7.14,0x912f56,['SAME GREAT TACOS','TEMPORARILY DIFFERENT BUILDING']);
   },false,body);

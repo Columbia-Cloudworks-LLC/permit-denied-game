@@ -94,6 +94,13 @@ export function wallPlaneDepth(b: Building, span: WallSpan): number {
     b.y + (south ? span.gy0 + 1 : span.gy1 + .5) * b.cellSize, span.floor * FLOOR_Z);
 }
 
+export function labelPixels(w:number,text:string,v:number,height:number,fill:number,pixel:(x:number,y:number,size:number)=>void) {
+    const unit = Math.min((w - .2) / (text.length * 4), height / 5), left = (w - (text.length * 4 - 1) * unit) / 2;
+    [...text].forEach((ch, i) => [...LETTERS[ch]!].forEach((bit, j) => {
+      if (bit === '1') pixel(left + (i * 4 + j % 3) * unit, v + (4 - Math.floor(j / 3)) * unit, unit * fill);
+    }));
+}
+
 /** World-space drawing on one detail's plane. */
 export class DetailPen {
   constructor(private readonly g: Graphics, readonly point: PlanePoint, private readonly alpha: number, readonly w: number) {}
@@ -123,11 +130,7 @@ export class DetailPen {
   }
 
   label(text: string, v: number, height: number, color: number, out: number, fill = .85): void {
-    const w = this.w;
-    const unit = Math.min((w - .2) / (text.length * 4), height / 5), left = (w - (text.length * 4 - 1) * unit) / 2;
-    [...text].forEach((ch, i) => [...LETTERS[ch]!].forEach((bit, j) => {
-      if (bit === '1') this.rect(left + (i * 4 + j % 3) * unit, v + (4 - Math.floor(j / 3)) * unit, unit * fill, unit * fill, color, out);
-    }));
+    labelPixels(this.w, text, v, height, fill, (x,y,size)=>this.rect(x,y,size,size,color,out));
   }
 }
 

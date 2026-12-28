@@ -17,7 +17,8 @@ export function visibleOn(l: Vinyl, p: Panel) {
 }
 export function flipShape(l: Vinyl, p: Panel) {
   return (
-    p !== l.panel && (l.symmetry === 'mirror' || l.kind === 'brush' || l.kind === 'stripe' || l.kind === 'wear')
+    p !== l.panel &&
+    (l.symmetry === 'mirror' || l.kind === 'brush' || l.kind === 'stripe' || l.kind === 'wear')
   );
 }
 /** Strip redundant points once on commit. A bounded stack avoids recursion on imported strokes. */
@@ -57,7 +58,8 @@ function stroke(c: C, points: Pair[], w: number, h: number) {
   c.beginPath();
   c.moveTo(p[0][0], p[0][1]);
   if (p.length === 1) c.lineTo(p[0][0] + 0.1, p[0][1]);
-  const delta = (a: number[], b: number[]) => Math.max(0.001, Math.sqrt(Math.hypot(a[0] - b[0], a[1] - b[1])));
+  const delta = (a: number[], b: number[]) =>
+    Math.max(0.001, Math.sqrt(Math.hypot(a[0] - b[0], a[1] - b[1])));
   for (let i = 1; i < p.length; i++) {
     const b = p[i - 1],
       a = p[i - 2] ?? b,
@@ -66,7 +68,8 @@ function stroke(c: C, points: Pair[], w: number, h: number) {
     const u = delta(a, b),
       v = delta(b, d),
       t = delta(d, e);
-    const left = (k: number) => b[k] + (v / 3) * ((b[k] - a[k]) / u - (d[k] - a[k]) / (u + v) + (d[k] - b[k]) / v);
+    const left = (k: number) =>
+      b[k] + (v / 3) * ((b[k] - a[k]) / u - (d[k] - a[k]) / (u + v) + (d[k] - b[k]) / v);
     const right = (k: number) =>
       d[k] - (v / 3) * ((d[k] - b[k]) / v - (e[k] - b[k]) / (v + t) + (e[k] - d[k]) / t);
     c.bezierCurveTo(left(0), left(1), right(0), right(1), d[0], d[1]);
@@ -208,10 +211,12 @@ export function drawLayer(c: C, l: Vinyl, p: Panel, g: Garage, w: number, h: num
   }
   c.restore();
 }
-export function panelPaint(c: C, g: Garage, p: Panel, w: number, h: number) {
+export function panelPaint(c: C, g: Garage, p: Panel, w: number, h: number, overlay = false) {
   const paint = g.panels[p] ?? g.panels.body;
-  c.fillStyle = paint.color;
-  c.fillRect(0, 0, w, h);
+  if (!overlay) {
+    c.fillStyle = paint.color;
+    c.fillRect(0, 0, w, h);
+  }
   const scratch = document.createElement('canvas');
   scratch.width = w;
   scratch.height = h;
@@ -229,6 +234,7 @@ export function panelPaint(c: C, g: Garage, p: Panel, w: number, h: number) {
       if (l.group === child.group && visibleOn(child, p)) drawLayer(ctx, child, p, g, w, h);
     c.drawImage(scratch, 0, 0);
   }
+  if (overlay) return;
   const gloss = c.createLinearGradient(0, 0, 0, h);
   const shine =
     paint.finish === 'chrome'
@@ -258,7 +264,8 @@ export function bake(g: Garage) {
     ctx.beginPath();
     ctx.rect(0, 0, w, h);
     ctx.clip();
-    panelPaint(ctx, g, p, w, h);
+    ctx.clearRect(0, 0, w, h);
+    panelPaint(ctx, g, p, w, h, !g.panels[p]);
     ctx.restore();
   }
   const base = Texture.from(canvas, true);
@@ -274,7 +281,8 @@ export function bake(g: Garage) {
           ctx.beginPath();
           ctx.rect(0, 0, w, h);
           ctx.clip();
-          panelPaint(ctx, g, p, w, h);
+          ctx.clearRect(0, 0, w, h);
+          panelPaint(ctx, g, p, w, h, !g.panels[p]);
           ctx.restore();
         }
         base.source.update();

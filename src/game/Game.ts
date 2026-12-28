@@ -125,6 +125,7 @@ import { loadOverworld, type OverworldModule } from "./overworldLoader";
 import type { CountyProgress } from "./countyProgress";
 import type { CountyDeployment } from "./session";
 import { homeYardRules, type HomeYardLayoutInputs } from "./session";
+import { playerPaint } from "../vehicle/playerPaint";
 import { sharedCareer, settleRun, SalvageCombo, STOCK_LOADOUT, type DozerLoadout, type Settlement, type SettlementOutcome } from "./career";
 import type { AttachmentRig } from "../vehicle/attachments";
 import type { CareerStrip, CareerStripState } from "../render/careerStrip";
@@ -1046,6 +1047,7 @@ class Game {
       plates: this.survival && Math.ceil(4 * this.survival.armor / this.survival.maxArmor),
       dentedPlate: this.survival && (4 * this.survival.armor) % this.survival.maxArmor !== 0,
       reinforced: (this.loadout.survival?.armor ?? 0) >= 5,
+      paint: playerPaint(this.loadout.livery),
       livery: this.loadout.livery,
       outfit: this.loadout.outfit,
       wear: this.rules.home ? this.career.profile.wearLevel : Math.min(1, this.runCells / 600),

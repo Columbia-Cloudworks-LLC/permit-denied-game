@@ -2,6 +2,7 @@ import type { ShopCue } from '../audio/synth';
 import './garage.css';
 import { Graphics, Rectangle, type Renderer } from 'pixi.js';
 import { createDozer, stepDozer } from '../vehicle/dozer';
+import { playerPaint } from '../vehicle/playerPaint';
 import { drawDozer } from './vehicles';
 import { SLOTS, ATTACHMENT_IDS, CORE_MAX_LEVEL, CORE_TRACKS, skunkworksUnlocked, type AttachmentId, type AttachmentTier, type CareerStore } from '../game/career';
 import {
@@ -82,6 +83,7 @@ export class HeavyShop {
     const d = createDozer(0,0,0);
     d.look = !slot || slot === 'yard' ? {livery, wear:0, outfit} : slot === 'livery' ? { livery:id, wear:0, outfit } :
       { livery, wear:0, outfit: { ...outfit, [slot]: id.split(':')[1] } };
+    d.look.paint = playerPaint(d.look.livery);
     d.look.blade = attachment === 'explosive_blade' || blade ? 'ready' : undefined;
     d.look.aux = attachment === 'jato_thrusters' || attachment === 'seismic_ripper' || attachment === 'wrecking_harpoon' ? attachment : aux?.id;
     d.look.plates = core === 'armor' || levels.armor ? 4 : undefined;
