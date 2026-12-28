@@ -8,6 +8,7 @@ export const TRAFFIC = {
   busy: ['Busy', 1.25, 'More cars on the main roads.'],
   rush: ['Rush Hour', 1.5, 'Expect lines at busy crossings.'],
   gridlock: ['Gridlock', 3, 'Heavy queues. May reduce frame rate.'],
+  maximum: ['Maximum Occupancy', 1, 'A rally of up to 2,500 people with normal traffic. May reduce frame rate.'],
 } as const;
 export type Density = keyof typeof TRAFFIC;
 const KEY = 'pd.sandboxTraffic';

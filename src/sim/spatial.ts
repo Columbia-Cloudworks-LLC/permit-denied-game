@@ -76,6 +76,22 @@ export class SpatialHash<T> {
     return out;
   }
 
+  /** For indexes containing a single, zero-area insertion per item. No item
+   * can occur in two buckets, so a point query needs no deduplication set. */
+  queryPoints(x: number, y: number, w: number, d: number, out: T[]): T[] {
+    out.length = 0;
+    const size = this.cellSize;
+    const x0 = Math.floor(x / size), x1 = Math.floor((x + w) / size);
+    const y0 = Math.floor(y / size), y1 = Math.floor((y + d) / size);
+    for (let iy = y0; iy <= y1; iy++) {
+      for (let ix = x0; ix <= x1; ix++) {
+        const bucket = this.cells.get((ix + BIAS) * SPAN + (iy + BIAS));
+        if (bucket) for (let i = 0; i < bucket.length; i++) out.push(bucket[i]!);
+      }
+    }
+    return out;
+  }
+
   /** Append a bucket's items not yet reported in this query. */
   private collect(bucket: T[] | undefined, out: T[]): void {
     if (!bucket) return;

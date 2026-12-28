@@ -529,6 +529,21 @@ export class WorldRenderer {
     this.passCityDecor(frame);
     this.shadows.groupParked = batch;
     this.passDynamics(frame);
+    if (town.authority?.cia && frame.view.vehicles && !frame.view.overview) {
+      this.response?.submitAgents(town.authority.cia, this.preset,
+        (x, y, z) => this.visibleBox(x - .6, y - .6, 1.2, 1.2, z, z + 2),
+        cmd => this.cmds.push(cmd));
+    }
+    if (town.authority?.mounted && frame.view.vehicles && !frame.view.overview) {
+      this.response?.submitMounted(town.authority.mounted, frame.dozer,
+        (x, y, z) => this.visibleBox(x - 1.3, y - 1.3, 2.6, 2.6, z, z + 3.6),
+        cmd => this.cmds.push(cmd));
+    }
+    if (town.pedestrians && frame.view.vehicles && !frame.view.overview) {
+      this.response?.submitPedestrians(town.pedestrians, this.zoom,
+        (x, y, z, r = .4, h = 1.5) => this.visibleBox(x - r, y - r, 2 * r, 2 * r, z, z + h),
+        cmd => this.cmds.push(cmd));
+    }
     if (town.loose && frame.view.debris) cityArt?.submitLoose(town.loose, field, frame.view.overview,
       (...args) => this.visibleBox(...args), cmd => this.cmds.push(cmd), this.zoom < 1.55);
     if (frame.showPlayer && !this.airlift?.active && !this.encore && (this.tasks || town.authority)) {

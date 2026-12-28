@@ -873,6 +873,28 @@ it('keeps snow and blizzards on a Michigan winter sheet', async () => {
   expect(menu.root.querySelector('.trip-risk')!.textContent).toContain('+20% HAZARD PAY');
 });
 
+it('offers Local Legends per site in inhabited Sandbox counties', async () => {
+  menu.show('title');
+  await openMap();
+  openRegion('US-KS');
+  tap(county(1));
+  const choice = () => menu.root.querySelector<HTMLSelectElement>('#county-legends');
+  expect(choice()).toBeNull();
+  mode('sandbox');
+  expect(choice()?.value).toBe('0');
+  select('county-legends', '1');
+  expect(choice()?.selectedOptions[0].textContent).toBe('Right of Herd');
+  go().click();
+  expect(actions.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'sandbox', legends: true }));
+  tap(county(2));
+  expect(choice()?.value).toBe('0');
+  select('county-legends', '1');
+  select('county-traffic', 'deserted');
+  expect(choice()).toBeNull();
+  go().click();
+  expect(actions.start.mock.calls.at(-1)![0].legends).toBeUndefined();
+});
+
 it('keeps traffic demand in Sandbox across county changes and out of Time Challenge', async () => {
   menu.show('title');
   await openMap();
@@ -881,7 +903,11 @@ it('keeps traffic demand in Sandbox across county changes and out of Time Challe
   expect(menu.root.querySelector('#county-traffic')).toBeNull();
   mode('sandbox');
   const choice = () => menu.root.querySelector<HTMLSelectElement>('#county-traffic')!;
-  expect(choice().options).toHaveLength(6);
+  expect(choice().options).toHaveLength(7);
+  select('county-traffic', 'maximum');
+  expect(choice().selectedOptions[0].textContent).toBe('Maximum Occupancy');
+  expect(menu.root.querySelector('#traffic-hint')!.textContent).toContain('2,500');
+  expect(localStorage.getItem('pd.sandboxTraffic')).toBe('maximum');
   select('county-traffic', 'gridlock');
   expect(menu.root.querySelector('#traffic-hint')!.textContent).toContain('frame rate');
   expect(localStorage.getItem('pd.sandboxTraffic')).toBe('gridlock');

@@ -2,6 +2,69 @@
 
 Through traffic and police live in `src/vehicle/traffic.ts`. The session attaches a `TrafficState` to `town.traffic` after it builds the town (`Game.attachTraffic`). Test maps, the tower test, demos, the brick job, and headless sim tests get no traffic unless they create it.
 
+## Life on the Street
+
+Populated runs use the civilian traffic setting to seed ordinary pedestrians. In Sandbox the same density choice controls both. The regular sidewalk population is capped at 420. It runs off camera from a separate seed so zooming or watching a particular intersection cannot change a trip. Pedestrians add no score, vehicle impulses or dispatch calls.
+
+- `src/world/footpaths.ts` builds curb paths and connects actual painted crossings using the same street geometry as the renderer. Walkers can use intact ground-floor walk-in doors with a clear path from the street. They fade at the threshold, spend a few seconds inside, then leave through the same entrance.
+- `src/sim/pedestrians.ts` checks approaching vehicles before stepping off a curb. A walker already in the road can retreat or hurry across. Dozers and nearby destruction send people running. Rubble and failed entrances can divert a trip.
+- `src/render/pedestrians.ts` animates visible walkers in street view. Overview hides them and keeps the simulation running.
+
+### Coverage and performance
+
+A populated destination can support walkers and patrols on local streets even when no road reaches the edge. Through traffic still needs gateways. A few solo walkers can start on free sidewalks near arrival when the opening blocks would otherwise be quiet. This uses the existing population budget and leaves parties together. On older bridge maps, paved urban junctions can have painted crossings even outside the broadleaf biome. A street without a safe painted crossing or a reachable door gets no route of that kind.
+
+Galloping Mounties warn the next row of pedestrians and demonstrators. Large animals use the same local warning system. The rally keeps its starting positions clear of contract markers and crossing lanes. Neighbors are found through local grids. The renderer reuses unchanged pedestrian poses and skips a rally outside the view. Simulation time and encounter rolls are independent of that view.
+
+A shared district or exact destination link can carry `mapSeed` separately from the layout seed to preserve the encounter roll. To survey every destination, run `node_modules/.bin/vite-node scripts/perf/street-life.ts`. Set `SITES=gn-4140963,gn-5888081` for a subset or split the atlas using zero-based `SLOT` and `SLOTS`. The survey generates a clear Summer town, checks the Maximum Occupancy layout and any available job, and evaluates Summer and Autumn encounter rolls separately. It reports one JSON line per destination and flags missing walking groups, empty arrival blocks, missing entrances and missing crossings for review. A successful roll still requires enough room for the encounter. If a dead end forces the bison pen onto a side street, the herd can form along that street.
+
+### Walking groups and crowds
+
+Up to 40% of the existing population can walk in groups. Most travel in parties of two to four. At landmarks and larger venues, up to eight people can walk together in pairs when the approach has enough room. Companions share a route and adjust pace to stay together. Each still checks traffic independently. A leader waits on the far pavement if the others miss a crossing.
+
+At public entrances and fountains, up to three parties can share a gathering place. Visitors spread into separate standing spots, face companions, gesture, then walk on together. The town checks every approach against street, building, prop and water geometry. These paths stay separate from ordinary through routes. Towns without a suitable meeting place can still have strolling groups.
+
+A nearby dozer or collapse breaks up an affected party. Other parties at the same gathering react together. People take different clear exits where possible and continue as individual pedestrians once calm. Damage to the destination cancels incoming trips. Crowd movement uses its own seeded random stream in `src/sim/pedestrianGroups.ts`.
+
+### Maximum Occupancy
+
+Choose **Maximum Occupancy** in Sandbox traffic to start beside a demonstration. Cars keep the Normal budget. Up to 2,500 additional people gather on reachable streets and open ground near the arrival point. Small or heavily obstructed sites may fit fewer. People sway, raise signs, dodge vehicles, scatter in waves from impacts and return to their places. A fast blade scatters people and loose placards without awarding cash. This preset can be expensive on slower devices.
+
+The rally uses one local navigation field and a pool of positions, velocities and animation states. Perception runs at 60, 15 or 5 Hz according to proximity and danger. Movement runs on the game clock. Zoom affects drawing detail only. The local grid indexes neighbors, rejects blocked diagonals and refreshes when rubble changes. Ordinary towns without a rally or Halloween event skip this pool.
+
+Run `node_modules/.bin/vite-node scripts/perf/occupancy.ts` for repeatable simulation timings. It measures 500 and 2,500 demonstrators, a spreading outbreak and a synthetic worst case with 2,500 already infected. The last case exists only in the benchmark. These are step costs, excluding rendering and the rest of the world.
+
+### Hordes and creatures
+
+The game picks at most one encounter when a populated run starts. `src/sim/encounters.ts` combines the town seed with the recorded map seed. Direct links without a separate map seed use the town seed for both. A retry or replay gets the same roll. Changing the camera, pausing and waiting never roll again.
+
+- **Halloween** has a 1 in 64 chance per eligible Autumn seed. Only the calendar season counts, even if another season looks like Autumn. Up to 38 initial zombies move toward the dozer. A nearby collapse or blast diverts them for 3.2 seconds. The rare event adds up to 240 bystanders when there is no rally. Outdoor walkers and rallygoers can turn through close contact after a short incubation. Indoor and doorway pedestrians are protected. The horde and all infections fade out together by 48 seconds. Nothing respawns or carries into the next town. Choosing Maximum Occupancy never changes the event roll.
+- A dense horde around the tracks can cut forward speed by up to 28% and add heat under throttle. The extra heat stops at 80. A blade push or active JATO clears the drag and heat penalty. Civilians and wildlife never apply it.
+- **Moose** can appear only in a province or territory the atlas recognizes as Canadian. A quarter of the remaining Canadian rolls select a herd of up to four. They graze, stampede away from the dozer or loud impacts and settle once safe. Running moose can frighten nearby pedestrians.
+- **Raccoons** can appear in any season on one in eight remaining rolls. A band of up to seven forages together and runs for cover when disturbed.
+
+The simulation skips encounters without enough clear ground. A shared local navigation grid uses the town's obstacles, grade, water and rubble. Wildlife and hordes can leave the sidewalk. They stay in the arrival neighborhood. Contacts do not directly award cash, damage buildings or trigger police dispatch. The renderer in `src/render/encounters.ts` uses the street view's depth ordering and daylight.
+
+To see the encounters in Sandbox with normal traffic and default county seeds, try Montpelier (US-VT, 7) in Autumn, Terrace (CA-BC, 3) in Winter, or Marion (US-IL, 5) in Summer via a direct county link. Changing Montpelier to Summer rules out the horde with the same seed.
+
+### Local Legends
+
+In an eligible county, choose **Sandbox → Local Legends** to select a 60-second job before dispatch. Free roam is the default. The clock starts with the fixed simulation after landing. The progress card shows the next step and pays the listed amount once in Sandbox cash. Regular demolition earnings are separate. Restart the county to retry a timed-out job. Deserted suppresses every encounter. Local Legends never replaces a Time Challenge objective.
+
+| Job | Region | How to finish | Payout |
+| --- | --- | --- | ---: |
+| Right of Herd | CO, KS, MT, ND, NE, OK, SD, WY | Drive behind the bison until five reach the amber pen. | $650 |
+| The Honk Treaty | Canadian provinces and territories | Stop in the amber ring with the blade up until all six geese cross. | $350 |
+| Back It Up | AL, FL, GA, LA, MS | Approach the alligator, then reverse past the starting point to bring it into the blue pen. | $500 |
+| Camera Shy | AK, ID, OR, WA | Follow the two sets of tracks in order. Stop with the blade up at a distance of 4.3–12.5 units for a 1.6-second photo. | $750 |
+| The Red-Eye Shift | WV | Breach a nearby wall or cause a collapse or explosion. Stop and hold the blade down so Mothman can land. | $900 |
+
+**Secret sighting** — Keep the blade up and stay in the ring after the Canadian crossing. A seventh bird flies in after another 1.8 seconds. The Golden Goose gives no extra cash.
+
+The county link records `legends=1` for an explicit job. A job reserves the local encounter slot. Otherwise, the original Halloween, moose and raccoon rolls have priority. Eligible inhabited maps with a free slot have a separate deterministic chance of a sighting, one in eight for bison, geese or alligators and one in 32 for Bigfoot or Mothman. These encounters have no payout. A visitor still needs tracks or nearby damage to reveal it. Jobs and sightings need a usable route or, for Mothman, a building.
+
+`src/game/legendJobs.ts` defines the regions and jobs. `src/sim/legends.ts` shares the street encounter navigation field. Moving large animals startle nearby pedestrians. Demolition can drive a herd, interrupt a crossing, wake an alligator, spook Bigfoot or call Mothman. The simulation counts one tick after all blade substeps so faster dozers cannot advance the timer or reward twice. See `src/sim/legends.test.ts` and `src/render/operatorMenu.test.ts`.
+
 ## Entrances and destinations
 
 Procedural towns use `src/world/edgeRoads.ts`. It looks for a straight extension of a public road on each side, clear of lots, buildings, open spaces and other roads. It retains the original bounds. The normal edge test looks for a terminal within 1.5 units of the boundary. Authored city plans can instead mark a continuing street at its original terminal. This leaves narrow waterfronts and bridges where the designer put them.
@@ -30,6 +93,7 @@ The county dossier is the only preference editor. It saves `pd.sandboxTraffic` s
 | busy | Busy | 1.25 |
 | rush | Rush Hour | 1.5 |
 | gridlock | Gridlock | 3 |
+| maximum | Maximum Occupancy | 1 plus street rally |
 
 Round demand to the nearest whole civilian. Traffic can remain below demand on short roads, on a blocked network or when the arrival rate is lower than the exit rate. Time Challenge always uses its original cap. Restoring authored portals also activates the county's existing traffic-dependent dispatch and garrison code. This changes real encounters on formerly empty maps even at Normal. Timers, prices, objectives and authority profiles are unchanged.
 
@@ -71,6 +135,26 @@ A spatial hash of public lane samples is built once per traffic state. The route
 - **Hits:** the cruiser's nose is tested against the dozer's full footprint, blade included. Any touch ends the charge and sends the cruiser back to reverse. A collision with more than 2 u/s closing speed counts as one hit, from the cruiser ramming, the dozer ramming, or the blade at speed. Each hit folds the cruiser's nose in by a third; three wreck it (`wreckAfterHits`) and pay its bounty.
 - **Ram cost to the dozer:** heat `10 + 1.1·force` and track `7 + 0.8·force`, with force capped at 12. Both cool quickly, so one cruiser stings and two at once hurt. The dozer also takes a small velocity jolt.
 - **Push resistance:** the dozer's push mass is `8 × hit × (blade down ? hit : 1) × (1 + 0.5·speed/max)`, where `hit` is 1, or JATO's ×5 during a burn, (`dozerPushMass` in `vehicle/world.ts`). It decides how much each side gives in any dozer-vehicle contact, so the 5-mass cruiser shoves harder than a 2-mass sedan unless the dozer is under JATO, blade down, or moving. A crushed wreck counts for up to 3.5× its mass (`pushMass`), so the flattened cruiser is the hardest thing on the road to move.
+
+### Canadian mounted patrols
+
+Canadian counties with active authority and traffic can field two Mounties on horseback, even at Deserted civilian density. `MountedPatrol.forTown` uses the country in the region registry. California, unregistered regions and standalone maps have no mounted patrol. Season and wildlife rolls are independent.
+
+The lead rider screens the road and the second covers a flank. Riders predict the blade path from heading, yaw, current speed and blade width. They check both shoulders for walls, deep debris, water and steep drops before committing. Horses can jump low rubble. A driver can beat the sidestep with a direct pass at 24 units/s or more, or at 16 units/s with level 8 or higher hydraulics. The blade must still touch the rider. A beaten rider breaks away and a later dispatch wave can replace them. Taking headquarters offline sends both riders away.
+
+Watch for a rope circling above a rider on the flank. After a 0.92 s windup and throw, a clear throw within 6.6 units cuts top speed by 28% for up to 1.5 s. Pull beyond 8.4 units, break line of sight, or force another dodge to break the tether. The pair shares an 8.5 s cooldown. The radio reports a snare or a successful breakthrough. Neither awards cash nor deals damage.
+
+For a repeatable drive, use Ontario county 4 in summer and accelerate straight down the opening road. Compare a stock machine with level 10 drivetrain and hydraulics. `src/sim/mounted.test.ts` covers dispatch eligibility, sidesteps, blocked shoulders, blade overlap, release and withdrawal.
+
+### CIA surveillance in Washington, DC
+
+Two plainclothes agents patrol the sidewalks in Washington, DC (`US-DC`, destination `gn-4140963`). The District's authority director runs them independently of civilian traffic, even on Deserted streets. They can return on a later dispatch wave when the driver has left the block. Taking headquarters offline ends surveillance.
+
+Watch for an agent stopping and raising a hand to their earpiece. Once the dozer moves, a single agent needs a clear view within 14 units for 2.4 seconds. Buildings, piled rubble, leaving visual range or forcing the agent to run will interrupt the report. A completed report advances the next scheduled police wave by up to three seconds. The usual dispatch caps still apply. Both agents share a 16-second cooldown.
+
+The trip lighting controls the visual effect. Night adds a mint outline and a pool of light on the pavement. Sunrise and Sunset use 4% of the night opacity. Day and all other presets have no emission. Weather, season and camera zoom never trigger the glow or alter detection. Agents have no marker. The radio announces a successful report.
+
+Compare the same corner on the opening street in all four lighting settings. `src/sim/cia.test.ts` covers the region gate, surveillance and dispatch. `src/render/cia.test.ts` checks the trip presets, view culling and lighting changes on a cached pose.
 
 ## Measuring capacity
 

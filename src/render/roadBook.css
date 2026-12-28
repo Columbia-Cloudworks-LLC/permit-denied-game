@@ -275,7 +275,7 @@
 .trip-risk { color:#823522; text-align:center }
 .road-print .weather-print { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }
 .print-viewer .weather-print { display:block; width:100%; margin-bottom:6px; cursor:zoom-out }
-#hud-root .trip-controls #county-traffic { min-height:42px }
+#hud-root .trip-controls :is(#county-traffic,#county-legends) { min-height:42px; min-width:0; width:100% }
 @media(min-width:901px) and (min-height:551px) {
   #hud-root .atlas-sheet .county-card-host { width:clamp(330px,29vw,420px); top:10px; max-height:calc(100% - 20px) }
   .atlas-sheet .atlas-sheet-body:has(.county-card) { padding-right:clamp(350px,31vw,440px) }

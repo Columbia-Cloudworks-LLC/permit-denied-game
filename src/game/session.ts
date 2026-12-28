@@ -74,6 +74,7 @@ export interface SessionRules {
   cloud?: true;
   terrainStudy?: string;
   traffic?: Density;
+  legends?: true;
   testMap?: TestMapRequest;
   towerTest?: boolean;
   job?: boolean;
@@ -118,6 +119,7 @@ export interface SessionRules {
 export interface CountyDeployment {
   daylight?: import('../render/lighting').Daylight;
   traffic?: Density;
+  legends?: true;
   kind: SessionKind;
   season: SeasonId;
   regionId: string;
@@ -191,6 +193,7 @@ function applyLookLinks(rules: SessionRules, params: URLSearchParams): void {
   const effects = params.get("effects");
   const traffic = params.get('traffic');
   if (rules.kind === 'sandbox' && isDensity(traffic)) rules.traffic = traffic;
+  if (rules.kind === 'sandbox' && traffic !== 'deserted' && params.get('legends') === '1') rules.legends = true;
   if (effects && isWeatherDetail(effects)) rules.weatherDetail = effects;
 }
 

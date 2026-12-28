@@ -427,7 +427,7 @@ class Game {
       rules: this.rules,
       applyCampaign: (run) => {
         const { regionId, countyIndex } = this.rules;
-        if (run && regionId && countyIndex) run.county = { regionId, index: countyIndex, destinationId: this.rules.destinationId, weather: this.rules.weather ?? "clear", mapSeed: this.rules.seed };
+        if (run && regionId && countyIndex) run.county = { regionId, index: countyIndex, destinationId: this.rules.destinationId, weather: this.rules.weather ?? "clear", mapSeed: this.rules.mapSeed ?? this.rules.seed };
         if (run?.county) this.rules.weather = run.county.weather;
         this.campaign = run;
       },
@@ -610,7 +610,7 @@ class Game {
     this.refreshGeography?.();
     // Build the same contact indices used by the first drive before the
     // player gains control. No inputs, time or random numbers are consumed.
-    this.response?.prepareWorld(this.town, this.dozer, this.renderer.preset, this.app.renderer);
+    this.response?.prepareWorld(this.town, this.dozer, this.renderer.preset, this.app.renderer, this.rules.mapSeed);
     this.reports?.reset(performance.now() - setupStart);
     this.perf.reset();
     const spawn = cameraFocus(this.dozer.x, this.dozer.y, (this.dozer.elev ?? this.ground(this.dozer.x, this.dozer.y)) + .4, this.renderer.zoom);
@@ -846,6 +846,7 @@ class Game {
     Object.assign(this.rules, {
       contract: deploy.contract, seed: county.seed, season: deploy.season, seasonSelection: deploy.season, seasonExplicit: true,
       traffic: deploy.kind === "sandbox" ? deploy.traffic : undefined,
+      legends: deploy.kind === "sandbox" ? deploy.legends : undefined,
       weatherDetail: deploy.effects, weather: deploy.weather, mapSeed: deploy.mapSeed,
       regionId: region.id, countyIndex: county.index, destinationId: county.destinationId, ...countyEnvironment(region, county.index, county.destinationId),
     });
@@ -883,7 +884,10 @@ class Game {
     const traffic = trafficConfigFor(this.town);
     if (this.placement?.trafficScale) traffic.civilians = Math.round(traffic.civilians * this.placement.trafficScale);
     traffic.civilians = trafficDemand(traffic.civilians, this.rules.kind, this.rules.traffic);
-    this.town.traffic = createTraffic(this.town, traffic);
+    if (this.rules.kind === "sandbox" && this.rules.traffic === "maximum") traffic.maximumOccupancy = true;
+    if (this.rules.kind === "sandbox" && this.rules.legends && traffic.civilians) traffic.legends = true;
+    // Local streets still host walkers and patrols on a closed road network.
+    this.town.traffic = createTraffic(this.town, traffic, this.town.network.segments.length > 0);
     const level = CAMPAIGN_LEVELS.find(entry => entry.id === this.town.campaignLevel);
     if (!level) return;
     const profile = authorityProfile(level.index, { metro: !!this.town.cityDecor && level.id === "city-downtown", challenge: this.rules.kind === "challenge" });
@@ -897,7 +901,7 @@ class Game {
     for (const cue of authority.cues.splice(0)) {
       this.fieldNotice = authorityNotice(cue, authority.profile);
       this.fieldNoticeUntil = AUTHORITY_NOTICE_SECONDS;
-      this.audio.radio(cue === "offline" || cue === "spotter-down" || cue === "relief-beaten" || cue === "line-breach" ? "clear" : cue === "wave" || cue === "roadblock" ? "dispatch" : "alert");
+      this.audio.radio(cue === "offline" || cue === "spotter-down" || cue === "relief-beaten" || cue === "line-breach" || cue === "mountie-beaten" ? "clear" : cue === "wave" || cue === "roadblock" ? "dispatch" : "alert");
     }
   }
 
@@ -1302,11 +1306,13 @@ class Game {
       if (this.rules.biomeId) params.set('biome', this.rules.biomeId);
       if (this.rules.climateId) params.set('climate', this.rules.climateId);
       if (this.rules.kind === 'sandbox' && this.rules.traffic) params.set('traffic', this.rules.traffic);
+      if (this.rules.kind === 'sandbox' && this.rules.legends) params.set('legends', '1');
       if (this.rules.weatherDetail !== 'on') params.set('effects', this.rules.weatherDetail);
       if (this.rules.weather) params.set('weather', this.rules.weather);
       if (this.rules.regionId && this.rules.countyIndex) {
         params.set('region', this.rules.regionId);
         params.set('county', String(this.rules.countyIndex));
+        if (this.rules.mapSeed !== undefined) params.set('mapSeed', String(this.rules.mapSeed));
         if (cityContract(this.contract)) params.set('contract', this.contract);
         if (this.rules.destinationId) params.set('destination', this.rules.destinationId);
       }
@@ -1544,11 +1550,13 @@ class Game {
     const aux = rig?.aux;
     const burning = !!kit && aux?.id === "jato_thrusters" && aux.burn > 0;
     const slow = kit && aux?.id === "seismic_ripper" && aux.deployed ? kit.RIPPER_TIERS[aux.tier].slow : 0;
+    const snared = !!this.town.authority?.mounted?.bound;
+    const jam = burning || drive.blade || this.dozer.pushT > 0 ? 0 : this.town.pedestrians?.crowd?.load ?? 0;
     const driveInput = {
       throttle: drive.throttle,
       steer: drive.steer,
       blade: drive.blade,
-      topSpeed: this.loadout.topSpeed * (1 - slow),
+      topSpeed: this.loadout.topSpeed * (1 - slow) * (snared ? .72 : 1) * (1 - jam * .28),
       accel: this.loadout.accel,
       turnMul: this.loadout.turnMul,
       boost: burning && aux && kit ? { speed: kit.JATO_TIERS[aux.tier].speed, turn: kit.JATO_TURN } : undefined,
@@ -1583,6 +1591,9 @@ class Game {
       for (const b of out.birds) birds.push(b);
       this.lastMetrics = out.metrics;
     }
+    // A packed Halloween horde makes the tracks work harder. Clear it
+    // with a blade push. It cannot overheat the engine on its own.
+    if (jam && drive.throttle && this.dozer.heat < 80) this.dozer.heat = Math.min(80, this.dozer.heat + 10 * jam * dt);
     if (rig && kit) cash += kit.stepAttachmentEffects(this.town, this.dozer, this.particles, events, rig, dt);
     const risk = this.risk, dz = this.dozer;
     if (risk) {
@@ -1605,6 +1616,14 @@ class Game {
     this.runCells += cells;
     const credited = this.earn(cash);
     this.popCash(credited, events);
+    // Include destruction from attachments and survival after all sweep substeps.
+    if (events.length) this.town.pedestrians?.react(events);
+    // Count field orders once per fixed tick, after the entire blade sweep.
+    const bounty = this.town.pedestrians?.legend?.step(this.town, this.dozer, events, dt);
+    if (bounty && this.rules.kind === "sandbox") {
+      this.cash += bounty;
+      this.audio.milestone(8);
+    }
     this.react(events);
     this.consumeRigCues();
     this.syncFieldNotice(dt);
@@ -2351,6 +2370,7 @@ class Game {
     // The opaque atlas owns the frame. Keep HUD state fresh for departure.
     if (this.hud.root.getElementsByClassName("map-open").length) {
       this.divineHud?.hide();
+      this.response?.legendHud(this.hudRoot, undefined, 0);
       this.campus?.record.hide();
       this.homeYard?.hideGuide();
       this.hud.render(this.hudState());
@@ -2394,6 +2414,7 @@ class Game {
     const landing = !!this.renderer.airlift?.active;
     this.divineHud?.render(this.mode === 'play' && !landing ? this.divine : undefined, markerTop);
     this.campus?.record.render(this.hudRoot, this.mode, markerTop, this.noHud || landing);
+    this.response?.legendHud(this.hudRoot, this.mode === 'play' && !landing && !this.noHud ? this.town.pedestrians?.legend : undefined, markerTop);
     this.chicagoSigns?.render(markerTop, this.mode === 'play' && !this.rampage);
     // Wait for the dashboard to appear. At zero opacity the compositor
     // skips the blur and brightness filters until the first real payout.

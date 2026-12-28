@@ -14,6 +14,7 @@ import { OTTAWA_ID } from '../game/nationalCapital';
 import { capitalZone, ottawaZone } from '../game/districtReferences';
 import { destinationFor } from '../world/destinations';
 import { PENCIL } from './atlasPencil';
+import { legendFor, legendJobs } from '../game/legendJobs';
 import { TRAFFIC, type Density } from '../game/trafficPreference';
 import type { CountyProgress } from '../game/countyProgress';
 import type { SessionKind } from '../game/session';
@@ -50,6 +51,7 @@ export interface CountyViewState {
   contract?: import('../game/session').CountyDeployment['contract'];
   light?: TripLight;
   traffic?: Density;
+  legends?: boolean;
   kind: SessionKind;
   season: SeasonId;
   /** The selected county, if any. */
@@ -572,6 +574,15 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
 <select id="county-traffic" aria-describedby="traffic-hint traffic-start">${Object.entries(TRAFFIC).map(([id, [name]]) =>
     `<option value="${id}"${id === density ? ' selected' : ''}>${name}</option>`).join('')}</select>
 <p class="fine-print"><span id="traffic-hint" aria-live="polite">${TRAFFIC[density][2]}</span> <span id="traffic-start">${run.current ? 'Restart to apply.' : 'Applies on dispatch.'}</span></p></div>` : '';
+  const local = view.kind === 'sandbox' && density !== 'deserted' ? legendFor(region.id) : undefined;
+  const order = local && legendJobs[local];
+  const legends = order ? `<div class="traffic-choice">
+<label for="county-legends">Local Legends</label>
+<select id="county-legends" aria-describedby="legend-tip">
+<option value="0">Free roam</option>
+<option value="1"${view.legends ? ' selected' : ''}>${escapeHtml(order.title)}</option>
+</select>
+<p class="fine-print" id="legend-tip">${escapeHtml(order.tip)} · 60s · $${order.reward} in Sandbox</p></div>` : '';
   const light = view.light ?? 'midday';
   const times = Object.entries(TRIP_LIGHT).map(([id, name]) =>
     `<button type="button" data-pick="trip-light" data-value="${id}" aria-pressed="${light === id}">${name}</button>`).join('');
@@ -591,7 +602,7 @@ export function countyCardHtml(region: RegionDef, progress: CountyProgress, view
     <button type="button" data-menu-action="shuffle-trip" title="Random conditions">Shuffle</button></div>
     ${stakes ? `<div class="trip-risk" role="status">${stakes}</div>` : ''}
     ${run.current ? '<div class="trip-risk">Changes apply when you restart.</div>' : ''}
-    ${traffic}
+    ${traffic}${legends}
     </div>`;
   const photo = postcard(place);
   const favorite = journal().favorites.has(place.id);

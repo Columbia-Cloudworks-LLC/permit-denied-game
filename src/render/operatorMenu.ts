@@ -113,6 +113,7 @@ export class OperatorMenu {
   private light = tripLight(new URLSearchParams(location.search).get('daylight') ?? preference('daylight'));
   private season: SeasonId = 'summer';
   private traffic = preferredTraffic();
+  private legendSite?: string;
   display = displayMode(preference('display'));
   haptics = preference('haptics') === 'on';
   keepAwake = preference('keepAwake') !== 'off';
@@ -457,7 +458,8 @@ export class OperatorMenu {
 
   private countyView(): CountyViewState {
     const current = this.runCountyHere();
-    return { light: this.light, contract: this.contract, kind: this.session, traffic: this.traffic, season: this.season, selected: this.countyIndex, destinationId: this.destinationId, current, weather: index => this.countyWeather(index) };
+    return { light: this.light, contract: this.contract, kind: this.session, traffic: this.traffic,
+      legends: !!this.legendSite && this.legendSite === this.destinationId, season: this.season, selected: this.countyIndex, destinationId: this.destinationId, current, weather: index => this.countyWeather(index) };
   }
 
   /** Keep the paused atlas mounted so cancel restores the same view, selection and focus. */
@@ -499,6 +501,7 @@ export class OperatorMenu {
       daylight: this.light,
       kind: this.session, season: this.season, regionId: this.regionId, countyIndex: this.countyIndex, destinationId: this.destinationId,
       ...(this.session === 'sandbox' && this.traffic !== 'normal' ? { traffic: this.traffic } : {}),
+      ...(this.session === 'sandbox' && this.traffic !== 'deserted' && this.legendSite && this.legendSite === this.destinationId ? { legends: true as const } : {}),
       weather: this.countyWeather(this.countyIndex), effects: this.effects, mapSeed: this.mapSeed,
     };
     // The maps slide away and a loading card holds the screen until the level takes over.
@@ -543,10 +546,18 @@ export class OperatorMenu {
       if (isWeatherCondition(value) && this.regionId && this.countyIndex && this.legalWeather(this.countyIndex).includes(value)) this.weatherOverrides.set(this.world.countyId(this.regionId, this.countyIndex), value);
       this.refreshSheet('#county-weather');
     },
+    'county-legends': value => {
+      if (this.session !== 'sandbox' || this.traffic === 'deserted') return;
+      this.legendSite = value === '1' ? this.destinationId : undefined;
+      this.refreshSheet('#county-legends');
+    },
     'county-traffic': value => {
       if ((this.page !== 'settings' && this.session !== 'sandbox') || !isDensity(value)) return;
+      const availabilityChanged = (this.traffic === 'deserted') !== (value === 'deserted');
       this.traffic = value;
       rememberTraffic(value);
+      if (value === 'deserted') this.legendSite = undefined;
+      if (availabilityChanged) this.refreshSheet('#county-traffic');
       const note = this.body.querySelector('#traffic-hint');
       if (note) note.textContent = TRAFFIC[value][2];
     },
