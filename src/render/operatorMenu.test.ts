@@ -65,7 +65,7 @@ beforeEach(() => {
   parent = document.querySelector<HTMLElement>('#host')!;
   actions = {
     cloud: vi.fn(), abortMap: vi.fn(), cashOut: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
-    click: vi.fn(), unlockSound: vi.fn(() => Promise.resolve()), titleSound: vi.fn(), pwaUpdate: vi.fn(), homeYard: vi.fn(), clearProgress: vi.fn(),
+    click: vi.fn(), unlockSound: vi.fn(() => Promise.resolve()), titleSound: vi.fn(), homeYard: vi.fn(), clearProgress: vi.fn(),
   };
   menu = new OperatorMenu(parent, actions);
 });
@@ -717,17 +717,12 @@ it('toggles sound with M except while typing in a field', async () => {
   expect(actions.mute).toHaveBeenCalledOnce();
 });
 
-it('reflects mute state and the pending build on the home page', () => {
+it('reflects mute state on the home page', () => {
   menu.show('pause', yard);
   menu.syncMuted(true);
   expect(button('[data-menu-action="mute"]').getAttribute('aria-label')).toBe(L.soundOff);
   expect(button('[data-menu-action="mute"]').getAttribute('aria-pressed')).toBe('false');
-  menu.setUpdateAvailable(true);
-  button('[data-menu-action="pwa-update"]').click();
-
-  expect(actions.pwaUpdate).toHaveBeenCalledOnce();
-  menu.setUpdateAvailable(false);
-  expect(menu.root.querySelector('.pwa-update')).toBeNull();
+  expect(menu.root.textContent).not.toContain('Reload Latest Build');
 });
 
 it('hands focus back to the game when it closes', () => {

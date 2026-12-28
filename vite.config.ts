@@ -31,6 +31,7 @@ const INTEGRATION_TESTS = [
 
 const SOAK_TESTS = ["src/sim/soak.test.ts"];
 const BENCH_TESTS = ["src/sim/bench.test.ts", "src/render/denseCityBench.test.ts", "src/render/chugBench.test.ts"];
+const deploySha = process.env.DEPLOY_SHA || 'local';
 const NON_GAME_PAGES = ["/designer/", "/privacy/", "/terms/"];
 /** Vendor and data chunks, by the module paths that belong in each. */
 const VENDOR_CHUNKS: [string, string[]][] = [
@@ -56,12 +57,13 @@ const testShared = {
 
 export default defineConfig({
   define: {
+    "import.meta.env.VITE_DEPLOY_SHA": JSON.stringify(deploySha),
     "import.meta.env.VITE_DEPLOY_ENV": JSON.stringify(process.env.VERCEL_ENV ?? ""),
     "import.meta.env.VITE_FACEBOOK_PAGE_URL": JSON.stringify(facebookPageUrl(process.env.FACEBOOK_PAGE_URL, process.env.REQUIRE_FACEBOOK_APP_ID === "1")) },
   plugins: [compactRawJson(), {
     name: 'facebook-app-metadata',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ version, commit: process.env.DEPLOY_SHA || 'local' }) });
+      this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ version, commit: deploySha }) });
     },
     transformIndexHtml(_html, context) {
       // Only the game page carries the Facebook app metadata.
@@ -69,26 +71,15 @@ export default defineConfig({
       return facebookMetadata(process.env.FACEBOOK_APP_ID, process.env.REQUIRE_FACEBOOK_APP_ID === '1');
     },
   }, VitePWA({
-    registerType: 'prompt',
+    strategies: 'injectManifest',
+    srcDir: 'src/pwa',
     injectRegister: false,
     filename: 'sw.js',
     manifest: false,
     includeManifestIcons: false,
-    workbox: {
-      importScripts: ['/designer-offline.js'],
+    injectManifest: {
+      rollupFormat: 'iife',
       globPatterns: ['index.html', 'assets/**/*.{js,css}', 'pwa/*.png', 'messenger/*.webp', 'brand/favicon.ico', 'brand/Columbia-Cloudworks-Icon-Small.png', 'manifest.webmanifest', 'build.json', 'atlas/*.{json,webp,txt}', 'atlas/prints/*.webp'],
-      // Old print paths are content-revisioned by the precache. The generated
-      // collection keeps its query version and is fetched only on selection.
-      ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
-      runtimeCaching: [{
-        urlPattern: ({ sameOrigin, url }) => sameOrigin && /^\/atlas\/photos\/gn-\d+\.webp$/.test(url.pathname),
-        handler: 'CacheFirst',
-        options: {
-          cacheName: 'permit-denied-postcards-v1',
-          expiration: { maxEntries: 40 },
-          cacheableResponse: { statuses: [200] },
-        },
-      }],
       globIgnores: [
         '**/designer/**',
         '**/privacy/**',
@@ -105,12 +96,6 @@ export default defineConfig({
         '**/assets/isolateLot-*',
         '**/assets/chrome-*',
       ],
-      navigateFallback: 'index.html',
-      navigateFallbackAllowlist: [/^\/($|\?)/],
-      navigateFallbackDenylist: [/^\/designer(?:\/|$)/, /^\/privacy(?:\/|$)/, /^\/terms(?:\/|$)/],
-      cleanupOutdatedCaches: true,
-      skipWaiting: false,
-      clientsClaim: false,
       maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
     },
     devOptions: { enabled: false },

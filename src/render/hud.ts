@@ -20,7 +20,6 @@ import { climateById, type ClimateId } from "../world/climate";
 import type { SeasonId, WeatherConditionId, WeatherDetail } from "../world/season";
 import { weatherBadge, type WeatherBadge } from "./weatherBadge";
 import { createDebugBinderState, type BinderTab } from '../debug/binderState';
-import { applyPwaUpdate, onPwaUpdate } from '../pwa/update';
 
 export type OverlayMode = "none" | "title" | "pause" | "results";
 
@@ -257,14 +256,12 @@ export class Hud {
       title: () => this.onTitle?.(), mute: () => this.onMute?.(), click: () => this.onClick?.(),
       unlockSound: () => this.onUnlockSound?.() ?? Promise.resolve(),
       titleSound: (kind, index) => this.onTitleSound?.(kind, index),
-      pwaUpdate: () => { void applyPwaUpdate(); },
       abortMap: region => this.onResultMap?.(region),
       cashOut: () => this.onCashOut?.(),
       cloud: effects => this.onCloud?.(effects),
       homeYard: () => this.onHomeYard?.(),
       clearProgress: () => { void this.onClearProgress?.(); },
     });
-    onPwaUpdate(pending => this.menu.setUpdateAvailable(pending));
     root.querySelector('#debug-session')!.append(root.querySelector('#hud-session')!);
     this.overlay.addEventListener('keydown', e => {
       this.overlayShortcut(e);
