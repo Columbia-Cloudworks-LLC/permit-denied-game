@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { frames, game, hud, internal, key, setupGame } from './gameTestHarness';
+import { frames, game, hud, internal, key, setupGame, useSmallCountyLayouts } from './gameTestHarness';
 import { describe, expect, it, vi } from 'vitest';
 import { SIM_DT } from './constants';
 
@@ -35,8 +35,12 @@ describe('career: escrow settlement and the Home Yard', () => {
       settlement: import('./career').Settlement;
     };
     host.countyProgress = new CountyProgress(store);
+    // Drive the original Illinois link, store, deployment and payout. This
+    // check only consumes the district identity, never the Chicago skyline.
+    const restore = useSmallCountyLayouts();
     await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 6, destinationId: 'gn-4883817',
       weather: 'clear', effects: 'on', mapSeed: 9 });
+    restore();
     expect(host.countyProgress.isCleared('US-IL', 6)).toBe(false);
     const before = career().profile.walletBalance;
     inner().earn(1000);

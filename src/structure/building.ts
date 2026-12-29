@@ -9,7 +9,7 @@ import { siloAt, siloSupports, stepSilos } from './silos';
 import { initializeFacadeDetails } from './facadeDetails';
 import { CELL, FIRE, FLOOR_Z } from "../game/constants";
 import { cashFor } from "./cellCash";
-import { validateConstruction, validateLayout, roomAt, openingCell, type LayoutDef, type OpeningDef, type ConstructionDef } from "./construction";
+import { validateConstruction, validateLayout, assignTileRooms, openingCell, type LayoutDef, type OpeningDef, type ConstructionDef } from "./construction";
 import { wallStrength } from '../fx/wallHits';
 import { debrisKind, ParticlePool } from "../fx/particles";
 import { archetypeById, fullMask, occupiedMask, validateBuildingDefinition, type ArchetypeId, type Archetype } from "../world/archetypes";
@@ -467,7 +467,7 @@ function initializeAssemblies(building: Building, archetype: Archetype | undefin
 
 /** Rooms, roofs and fixtures for every building that is not a bare tank frame. */
 function initializeEnclosure(building: Building, archetype: Archetype | undefined): void {
-  for (const tile of building.floorTiles) tile.roomId = roomAt(building, tile.gx, tile.gy, tile.floor)!.id;
+  assignTileRooms(building);
   const allTiles=building.floorTiles;
   if(archetype?.silos)building.floorTiles=allTiles.filter(t=>!siloAt(archetype.silos!,t.gx,t.gy));
   building.roofs = archetype?.openDecks ? [] : generateRoofs(building);

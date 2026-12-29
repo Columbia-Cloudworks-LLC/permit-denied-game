@@ -119,6 +119,8 @@ it.each(MODE_SEEDS)('reproduces every campaign map in both modes for seed %i', a
     expect(definition).toBe(campaignLevelById(level.id));
     const a = createTown({ district: 'd30', seed: sandbox.seed, campaign: generationLevel(sandbox, null) });
     const b = createTown({ district: 'd30', seed: challenge.seed, campaign: definition });
+    expect(a.biome.id, level.id).toBe(run.biomeId);
+    expect(b.biome.id, level.id).toBe(run.biomeId);
     expect(geometry(b), level.id).toEqual(geometry(a));
     expect(a.lots.length).toBeGreaterThan(0);
     expect(b.lots.length).toBeGreaterThan(0);

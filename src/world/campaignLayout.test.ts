@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pumpVitestRpc } from '../sim/benchSupport';
 import { CAMPAIGN_LEVELS, type CampaignLevelDef } from '../game/campaign';
-import { landmarkDemolitionStatus } from '../game/campaignRun';
+import { landmarkDemolitionStatus, startCampaign } from '../game/campaignRun';
 import { campaignFamily, evaluateCampaignComposition } from './campaignComposition';
 import { generateCampaignLayout } from './campaignLayout';
 import { createTown } from './town';
@@ -11,6 +11,9 @@ import { expectPlayable, MODE_SEEDS } from './expectPlayable';
 function expectLandmarkLayout(level: CampaignLevelDef, seed: number) {
   const a = generateCampaignLayout(level, seed);
   const b = generateCampaignLayout(level, seed);
+  const biome = startCampaign(seed).biomeId;
+  expect(a.biome.id, level.id).toBe(biome);
+  expect(b.biome.id, level.id).toBe(biome);
   expect(a.buildings.map(building => `${building.archetypeId}:${building.x}:${building.y}`))
     .toEqual(b.buildings.map(building => `${building.archetypeId}:${building.x}:${building.y}`));
   const landmarks = a.buildings.filter(building => building.campaignLandmark);

@@ -20,6 +20,8 @@ function county(index: number, context: AuthorityContext = { challenge: true }) 
   return dispatch(town, index, context);
 }
 
+// Collisions and dispatch rules need a fresh garrison and real exits.
+// Keep placement, pursuit, convoy and seeded replay on generated counties.
 function post(index: number) {
   return dispatch(testCrossroads(CAMPAIGN_LEVELS[index - 1]!), index, { challenge: true });
 }
@@ -117,7 +119,7 @@ describe('defensive lines', () => {
   });
 
   it('stalls a slow dozer against a braced Guard truck and wears its tracks', () => {
-    const t = county(7);
+    const t = post(7);
     const truck = holders(t.town)[0]!;
     const at = { x: truck.x, y: truck.y };
     charge(t, truck, DOZER.maxSpeed * 0.3);
@@ -141,7 +143,7 @@ describe('defensive lines', () => {
   });
 
   it('knocks the truck off the line when the dozer hits it flat out, and it regroups once the dozer has gone', () => {
-    const t = county(7);
+    const t = post(7);
     const truck = holders(t.town)[0]!;
     charge(t, truck, DOZER.maxSpeed);
     expect(truck.traffic!.braced).toBe(false);
@@ -185,7 +187,7 @@ describe('defensive lines', () => {
   });
 
   it('holds against a flat-out dozer that has no run-up behind it', () => {
-    const t = county(7);
+    const t = post(7);
     const truck = holders(t.town)[0]!;
     charge(t, truck, DOZER.maxSpeed, 0);
     expect(truck.traffic!.braced).toBe(true);
@@ -195,7 +197,7 @@ describe('defensive lines', () => {
   });
 
   it('builds the run-up at speed and loses it quickly when the dozer slows', () => {
-    const t = county(7);
+    const t = post(7);
     t.authority.waveT = 999;
     run(t, 1, () => { t.dozer.x = t.town.minX + 30; t.dozer.vx = DOZER.maxSpeed; t.dozer.vy = 0; });
     expect(t.town.traffic!.runUp).toBeGreaterThan(RUN_SECONDS * 0.7);
@@ -205,7 +207,7 @@ describe('defensive lines', () => {
 
   it('breaks a tactical van line at a speed a Guard truck shrugs off', () => {
     const speed = DOZER.maxSpeed * 0.75;
-    const vans = county(5), trucks = county(7);
+    const vans = post(5), trucks = post(7);
     const van = holders(vans.town)[0]!, truck = holders(trucks.town)[0]!;
     charge(vans, van, speed);
     charge(trucks, truck, speed);
@@ -384,7 +386,7 @@ describe('authority response director', () => {
   });
 
   it('files the relief bonus when the Guard FOB falls before the clock', () => {
-    const t = county(7);
+    const t = post(7);
     expect(t.authority.relief).toBe('pending');
     run(t, 5);
     level(t.town);

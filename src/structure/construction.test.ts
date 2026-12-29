@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assignTileRooms, roomAt, validateLayout, type LayoutDef, type RoomRecipe } from "./construction";
 import { ParticlePool } from "../fx/particles";
 import { SIM_DT } from "../game/constants";
 import { applyCellDamage, createBuilding, createBuildingFromArchetype, stepStructures } from "./building";
@@ -19,6 +20,35 @@ function smash(b: Building, floor: number, gx: number, gy: number): void {
 }
 
 describe("shared building construction", () => {
+  it("walks reverse-ordered doors on interleaved floors and reports a broken chain", () => {
+    const room = (floor: number, i: number): RoomRecipe => ({
+      id: floor + "-" + i, floor, x: i / 4, y: 0, w: .25, d: 1,
+      kind: "living", finish: "plank", contents: [],
+    });
+    const rooms = [0, 1, 2, 3].flatMap(i => [room(0, i), room(1, i)]);
+    const connections = [2, 1, 0].flatMap(i => [0, 1].map(f => ({
+      a: f + "-" + i, b: f + "-" + (i + 1), at: .5, width: .5,
+    })));
+    const layout: LayoutDef = { rooms, partitions: true, connections };
+    const mask = [0, 1].map(() => [[true], [true], [true], [true]]);
+    const check = (plan: LayoutDef) => validateLayout(plan, 4, 1, 2, mask);
+    expect(check(layout)).toEqual([]);
+    expect(check({ ...layout, connections: connections.slice(1) })).toEqual(["Floor 0 contains rooms without a connected doorway"]);
+    const broken = { ...connections[0]!, b: "missing" };
+    expect(check({ ...layout, connections: [broken, ...connections.slice(1)] })).toEqual([
+      "Invalid or duplicate room connection 0-2:missing", "Floor 0 contains rooms without a connected doorway",
+    ]);
+  });
+
+  it("assigns each floor tile to its live room after a layout edit", () => {
+    const b = createBuildingFromArchetype("rivertown", "Survey", 0, 0);
+    const ids = () => b.floorTiles.map(t => roomAt(b, t.gx, t.gy, t.floor)!.id);
+    expect(b.floorTiles.map(t => t.roomId)).toEqual(ids());
+    b.layout = { ...b.layout, rooms: b.layout.rooms.map(r => ({ ...r, id: "edited-" + r.id })) };
+    assignTileRooms(b);
+    expect(b.floorTiles.map(t => t.roomId)).toEqual(ids());
+  });
+
   it("rejects invalid content recipes before generation", () => {
     const invalid = { ...brick.layout, rooms: [{ ...brick.layout.rooms[0]!, x: .95 }] };
     expect(() => createBuilding({ kind: "shop", name: "BAD", x: 0, y: 0, w: 5, d: 4, floors: 2,

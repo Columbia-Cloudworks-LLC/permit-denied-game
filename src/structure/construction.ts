@@ -66,10 +66,34 @@ export function openingCell(opening: OpeningDef, w: number, d: number, mask: boo
   const gx = opening.cell?.x ?? frontage[Math.min(frontage.length - 1, Math.floor(opening.at * frontage.length))];
   return gx !== undefined && frontage.includes(gx) ? { gx, gy, frontage } : undefined;
 }
+function containsCenter(r: RoomRecipe, x: number, y: number): boolean {
+  return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.d;
+}
+
 export function roomAt(b: Building, gx: number, gy: number, floor: number): RoomRecipe | undefined {
   const x = (gx + .5) / b.w, y = (gy + .5) / b.d;
-  return b.layout.rooms.find(r => r.floor === floor && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.d);
+  return b.layout.rooms.find(r => r.floor === floor && containsCenter(r, x, y));
 }
+
+// This index lives only through one pass. Layouts can be edited between builds.
+function roomsByFloor(rooms: readonly RoomRecipe[]) {
+  const levels = new Map<number, RoomRecipe[]>();
+  for (const room of rooms) {
+    const group = levels.get(room.floor);
+    if (group) group.push(room);
+    else levels.set(room.floor, [room]);
+  }
+  return levels;
+}
+
+export function assignTileRooms(b: Building): void {
+  const levels = roomsByFloor(b.layout.rooms);
+  for (const tile of b.floorTiles) {
+    const x = (tile.gx + .5) / b.w, y = (tile.gy + .5) / b.d;
+    tile.roomId = levels.get(tile.floor)!.find(r => containsCenter(r, x, y))!.id;
+  }
+}
+
 export function validateConstruction(def: ConstructionDef): string[] {
   const issues: string[] = [];
   if (!def.id || !['bearing', 'masonry', 'frame'].includes(def.walls)) issues.push('Invalid construction identity or wall assembly');
@@ -91,38 +115,49 @@ type Rect = { x: number; y: number; w: number; d: number };
 
 /** Validate the composed plan, including footprint holes, before allocating runtime state. */
 export function validateLayout(layout: LayoutDef, w: number, d: number, floors: number, mask: boolean[][][], openings?: readonly OpeningDef[]): string[] {
-  const issues: string[] = [], ids = new Set<string>();
-  for (const room of layout.rooms) roomIssues(room, ids, w, d, floors, mask, issues);
-  for (let i = 0; i < layout.rooms.length; i++) for (let j = i + 1; j < layout.rooms.length; j++) {
-    const a = layout.rooms[i]!, b = layout.rooms[j]!;
-    if (a.floor === b.floor && overlaps(a, b)) issues.push(`Overlapping ${a.kind}/${b.kind} rooms`);
+  const issues: string[] = [];
+  const byId = new Map<string, RoomDef>();
+  const levels = roomsByFloor(layout.rooms);
+  for (const room of layout.rooms) roomIssues(room, byId, w, d, floors, mask, issues);
+  // Keep the original diagnostic order even for interleaved floors.
+  const next = new Map<number, number>();
+  for (const a of layout.rooms) {
+    const group = levels.get(a.floor)!;
+    const start = (next.get(a.floor) ?? 0) + 1;
+    next.set(a.floor, start);
+    for (let j = start; j < group.length; j++) {
+      const b = group[j]!;
+      if (a.floor === b.floor && overlaps(a, b)) issues.push(`Overlapping ${a.kind}/${b.kind} rooms`);
+    }
   }
   for (let floor = 0; floor < floors; floor++) {
-    const area = layout.rooms.filter(r => r.floor === floor).reduce((n, r) => n + r.w * r.d, 0);
+    const area = (levels.get(floor) ?? []).reduce((n, r) => n + r.w * r.d, 0);
     const occupied = mask[floor]?.flat().filter(Boolean).length ?? 0;
     if (Math.abs(area - occupied / (w * d)) > 1e-6) issues.push(`Floor ${floor} must have complete room coverage`);
   }
-  connectionIssues(layout, issues);
-  stairIssues(layout, issues);
-  accessIssues(layout, w, d, floors, mask, openings, issues);
+  connectionIssues(layout, byId, issues);
+  stairIssues(layout, byId, issues);
+  accessIssues(layout, levels, w, d, floors, mask, openings, issues);
   return issues;
 }
 
 /** With stairs, every room must be reachable from a ground entrance; partitioned plans check each floor's doors. */
-function accessIssues(layout: LayoutDef, w: number, d: number, floors: number, mask: boolean[][][], openings: readonly OpeningDef[] | undefined, issues: string[]): void {
+function accessIssues(layout: LayoutDef, levels: ReadonlyMap<number, RoomDef[]>, w: number, d: number, floors: number, mask: boolean[][][], openings: readonly OpeningDef[] | undefined, issues: string[]): void {
   if (layout.stairs !== undefined && openings !== undefined) {
-    const reached = new Set(entranceRoomIds(openings, w, d, mask, layout.rooms.filter(r => r.floor === 0)));
-    floodLinks(reached, [...layout.connections ?? [], ...layout.stairs], layout.rooms.length);
+    const reached = new Set(entranceRoomIds(openings, w, d, mask, levels.get(0) ?? []));
+    const visit = connectedRooms([...(layout.connections ?? []), ...layout.stairs], issues.length === 0);
+    visit(reached, layout.rooms.length);
     if (layout.rooms.some(r => !reached.has(r.id))) issues.push('Rooms without exterior and stair access');
     return;
   }
   if (!layout.partitions) return;
-  for (let floor = 0; floor < floors; floor++) floorAccessIssues(layout, floor, w, d, mask, openings, issues);
+  const visit = connectedRooms(layout.connections ?? [], issues.length === 0);
+  for (let floor = 0; floor < floors; floor++) floorAccessIssues(levels.get(floor) ?? [], visit, floor, w, d, mask, openings, issues);
 }
 
-function roomIssues(room: RoomDef, ids: Set<string>, w: number, d: number, floors: number, mask: boolean[][][], issues: string[]): void {
+function roomIssues(room: RoomDef, ids: Map<string, RoomDef>, w: number, d: number, floors: number, mask: boolean[][][], issues: string[]): void {
   if (!room.id || ids.has(room.id)) issues.push(`Duplicate or missing room id ${room.id}`);
-  ids.add(room.id);
+  if (!ids.has(room.id)) ids.set(room.id, room);
   if (!kinds.includes(room.kind) || !finishes.includes(room.finish)) issues.push(`Unknown room kind or finish in ${room.id}`);
   if (!Number.isInteger(room.floor) || room.floor < 0 || room.floor >= floors || !inside(room.x, room.y, room.w, room.d)) {
     issues.push(`Invalid ${room.kind} room bounds`);
@@ -163,10 +198,10 @@ function slotIssues(room: RoomDef, slot: RoomDef['contents'][number], slots: Set
   } catch { issues.push(`Unknown object ${slot.kind} in ${room.id}`); }
 }
 
-function connectionIssues(layout: LayoutDef, issues: string[]): void {
+function connectionIssues(layout: LayoutDef, byId: ReadonlyMap<string, RoomDef>, issues: string[]): void {
   const pairs = new Set<string>();
   for (const door of layout.connections ?? []) {
-    const a = layout.rooms.find(r => r.id === door.a), b = layout.rooms.find(r => r.id === door.b);
+    const a = byId.get(door.a), b = byId.get(door.b);
     const edge = a && b && sharedRoomEdge(a, b);
     const pair = [door.a, door.b].sort().join(':');
     if (!edge || pairs.has(pair)) issues.push(`Invalid or duplicate room connection ${pair}`);
@@ -178,10 +213,10 @@ function connectionIssues(layout: LayoutDef, issues: string[]): void {
 
 type StairDef = NonNullable<LayoutDef['stairs']>[number];
 
-function stairIssues(layout: LayoutDef, issues: string[]): void {
+function stairIssues(layout: LayoutDef, byId: ReadonlyMap<string, RoomDef>, issues: string[]): void {
   const stairPairs = new Set<string>();
   for (const stair of layout.stairs ?? []) {
-    const a = layout.rooms.find(r => r.id === stair.a), b = layout.rooms.find(r => r.id === stair.b);
+    const a = byId.get(stair.a), b = byId.get(stair.b);
     const pair = `${stair.a}:${stair.b}`;
     if (!a || !b || stairPairs.has(pair) || !stairFits(stair, a, b)) {
       issues.push('Invalid stair connection ' + pair); continue;
@@ -211,21 +246,39 @@ function entranceRoomIds(openings: readonly OpeningDef[], w: number, d: number, 
   });
 }
 
-/** Spread reachability across links in both directions, `passes` times over. */
-function floodLinks(reached: Set<string>, links: readonly { a: string; b: string }[], passes: number): void {
-  for (let pass = 0; pass < passes; pass++) for (const link of links) {
-    if (reached.has(link.a)) reached.add(link.b);
-    if (reached.has(link.b)) reached.add(link.a);
+// Build the undirected door/stair graph once. Valid doors stay on one
+// floor, so each connected room is expanded at most once across the floors.
+function connectedRooms(links: readonly { a: string; b: string }[], valid: boolean) {
+  // Invalid links can name missing rooms or cross floors. Preserve the
+  // bounded propagation and diagnostic order for malformed editor input.
+  if (!valid) return (reached: Set<string>, passes: number) => {
+    for (let pass = 0; pass < passes; pass++) for (const link of links) {
+      if (reached.has(link.a)) reached.add(link.b);
+      if (reached.has(link.b)) reached.add(link.a);
+    }
+  };
+  const edges = new Map<string, string[]>();
+  function add(from: string, to: string) {
+    const adjacent = edges.get(from);
+    if (adjacent) adjacent.push(to);
+    else edges.set(from, [to]);
   }
+  for (const { a, b } of links) {
+    add(a, b);
+    add(b, a);
+  }
+  return (reached: Set<string>) => {
+    // Set iteration visits newly added neighbors, including around cycles.
+    for (const id of reached) for (const next of edges.get(id) ?? []) reached.add(next);
+  };
 }
 
-function floorAccessIssues(layout: LayoutDef, floor: number, w: number, d: number, mask: boolean[][][], openings: readonly OpeningDef[] | undefined, issues: string[]): void {
-  const floorRooms = layout.rooms.filter(r => r.floor === floor);
+function floorAccessIssues(floorRooms: RoomDef[], visit: ReturnType<typeof connectedRooms>, floor: number, w: number, d: number, mask: boolean[][][], openings: readonly OpeningDef[] | undefined, issues: string[]): void {
   // Ground-floor units can be independently reached from real exterior doors.
   // Templates have no building frontage; upper floors retain their existing
   // connected-floor contract until vertical circulation is explicitly authored.
   const entrances = floor === 0 && openings !== undefined ? entranceRoomIds(openings, w, d, mask, floorRooms) : floorRooms.slice(0, 1).map(r => r.id);
   const reached = new Set(entrances);
-  floodLinks(reached, layout.connections ?? [], floorRooms.length);
+  visit(reached, floorRooms.length);
   if (floorRooms.some(r => !reached.has(r.id))) issues.push(`Floor ${floor} contains rooms without a connected doorway`);
 }

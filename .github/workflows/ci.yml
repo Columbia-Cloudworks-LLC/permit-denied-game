@@ -44,8 +44,8 @@ jobs:
           git fetch --no-tags --depth=1 --filter=blob:none origin "$BASE_SHA"
           node scripts/check-version.mjs "$BASE_SHA"
       - run: npm ci
-      - run: npm run check
-      # check already typechecked; build:dist bundles and enforces the JS budget.
+      # Type checking reads the sources independently in linux-checks.
+      # Publish the bundle for browser checks as soon as it passes budget and PWA.
       - run: npm run build:dist
         env:
           VERCEL_ENV: ${{ env.DEPLOY_TARGET }}
@@ -103,6 +103,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run check
       - run: npm run test:soak
       - run: node --test scripts/*.test.mjs
 
@@ -195,10 +196,22 @@ jobs:
           name: game-build
           path: dist
       - uses: ./.github/actions/setup-playwright
-      - run: npm run test:startup
+      # The HUD fixture serves source on its own port. Startup uses a separate
+      # preview of the downloaded build. Join both before the GPU-heavy menus.
+      - name: Verify offline startup and HUD instruments
+        shell: bash
+        run: |
+          npm run test:startup &
+          startup=$!
+          node scripts/verify-hud-instruments.mjs &
+          hud=$!
+          status=0
+          wait "$startup" || status=1
+          wait "$hud" || status=1
+          exit "$status"
       - run: node scripts/verify-release.mjs
         env:
-          RELEASE_TEST_SUITE: menus,hud
+          RELEASE_TEST_SUITE: menus
       - uses: actions/upload-artifact@v7.0.1
         if: always()
         with:
