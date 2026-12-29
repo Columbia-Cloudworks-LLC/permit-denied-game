@@ -160,7 +160,10 @@ class Game {
 
   /** Mouse-only desktops need canvas resizing, but can defer the joystick until a touch device connects. */
   private async bindControls(root: HTMLElement): Promise<void> {
-    this.viewport = new ResizeObserver(() => this.app.resize());
+    this.viewport = new ResizeObserver(() => {
+      this.consentFrame = undefined;
+      this.app.resize();
+    });
     this.viewport.observe(root);
     const coarse = window.matchMedia('(any-pointer: coarse)');
     const signal = this.deviceEvents.signal;
@@ -210,8 +213,11 @@ class Game {
     }
   };
 
+  private consentFrame?: { width: number; height: number; resolution: number; mode: PlayMode; noHud: boolean };
+
   private bindDevice(): void {
     const signal = this.deviceEvents.signal;
+    this.app.canvas.addEventListener('webglcontextrestored', () => { this.consentFrame = undefined; }, { signal });
     const recover = () => { if (!document.hidden) void this.audio.recover(); };
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { this.reports?.pause(); this.interrupt(); }
@@ -592,6 +598,7 @@ class Game {
   }
 
   reset(kind: "same" | "new" = "same", replay = false): void {
+    this.consentFrame = undefined;
     this.reports?.finish();
     const setupStart = performance.now();
     this.homeBase?.flushRenewal();
@@ -1353,12 +1360,31 @@ class Game {
     this.hud.syncDebug(this.renderer.debug);
   }
 
-  private frame(realDt: number): void {
+  private frame(realDt: number): void | false {
     if (document.hidden) {
       if (this.mode === 'play') this.interrupt();
       return;
     }
-    if (this.blockedByTerms()) { this.reports?.pause(); this.syncDevice(false); this.meter?.interrupt(); return; }
+    if (this.blockedByTerms()) {
+      this.reports?.pause();
+      this.syncDevice(false);
+      this.meter?.interrupt();
+      // The dialog is HTML. Present the frozen world once and keep polling
+      // the gate, including keyboard release, on every real ticker update.
+      const { width, height, resolution } = this.app.renderer;
+      const last = this.consentFrame;
+      if (last && last.width === width && last.height === height && last.resolution === resolution &&
+          last.mode === this.mode && last.noHud === this.noHud) return false;
+      const map = this.hud.root.getElementsByClassName('map-open').length > 0;
+      this.draw(0);
+      // The initial pass can queue terrain uploads. Wait for a settled
+      // pass before holding the canvas. The atlas owns its own backdrop.
+      const { groundRebuilds, terrainChunksRebuilt } = this.renderer.stats;
+      this.consentFrame = map || groundRebuilds || terrainChunksRebuilt
+        ? undefined : { width, height, resolution, mode: this.mode, noHud: this.noHud };
+      return;
+    }
+    this.consentFrame = undefined;
     this.syncDevice(this.mode === 'play' && !this.renderer.debug.freeze && !this.playthrough.holds);
     const flight = this.renderer.airlift;
     if (flight?.playing(this.mode, this.elapsed)) {
@@ -1409,7 +1435,7 @@ class Game {
       void ensureTerms().then(yes => { if (!yes) this.mode = 'title'; });
     }
     if (!privacyOpen() && (termsAccepted() || this.mode === 'title')) return false;
-    this.releaseControls(); this.touch?.setBlocked(true); this.audio.hush(); this.acc = 0; this.draw(0);
+    this.releaseControls(); this.touch?.setBlocked(true); this.audio.hush(); this.acc = 0;
     return true;
   }
 

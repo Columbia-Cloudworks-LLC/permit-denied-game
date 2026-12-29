@@ -33,7 +33,9 @@ describe('playthrough record and replay', () => {
   };
 
   it('never banks a replay run, even after playback is exited mid-run', async () => {
-    // A real Sandbox county (the ranch link is a test map, which never pays anyway).
+    // Record and rebuild the same small, paying sandbox. The ranch test map
+    // would make the wallet assertion pass even if replay paid out.
+    useSmallCountyLayouts();
     history.replaceState(null, '', '/?mode=sandbox&level=county&seed=7');
     game.destroy();
     await bootGame();
@@ -43,6 +45,7 @@ describe('playthrough record and replay', () => {
     // Starting the replay settled the live run it replaced; nothing after that may pay.
     const wallet = careerHost().career.profile.walletBalance;
     finishReplay();
+    expect(status()).toMatchObject({ done: true, drift: [] });
     (internal as unknown as { earn(amount: number): number }).earn(400);
     pd().playthroughControl('exit');
     await careerHost().goHome();
@@ -73,10 +76,12 @@ describe('playthrough record and replay', () => {
     await careerHost().goHome();
     const recorded = recordDrive();
     expect(recorded.rules.home).toBe(true);
+    const restore = useSmallCountyLayouts();
     history.replaceState(null, '', '/?sandbox=1');
     document.body.innerHTML = '<div id="game-root"></div><div id="hud-root"></div>';
     game.destroy();
     await bootGame();
+    restore();
     // A range upgrade bought since the recording must not change the replayed lot.
     careerHost().career.profile.cosmetics.yardTier = 2;
     pd().replayPlaythrough(recorded);
@@ -167,6 +172,7 @@ describe('playthrough record and replay', () => {
   });
 
   it('replays the final recovery strike after the last control without paying again', () => {
+    useSmallCountyLayouts();
     game.setSession('challenge');
     pd().startRecording();
     frames(1);

@@ -56,6 +56,7 @@ describe('career: escrow settlement and the Home Yard', () => {
   });
 
   it('banks 20% of escrow when a Time Challenge run fails', async () => {
+    useSmallCountyLayouts();
     game.setSession('challenge');
     internal.mode = 'play';
     const before = career().profile.walletBalance;
@@ -74,6 +75,7 @@ describe('career: escrow settlement and the Home Yard', () => {
 
   it('never banks test-map, demo or brick-job escrow when the player switches to a real session', async () => {
     const before = career().profile.walletBalance;
+    useSmallCountyLayouts();
     game.loadTestMap({ kind: 'asset', assetId: 'building:ranch', variant: 0 });
     inner().earn(800);
     game.setSession('sandbox');
@@ -167,12 +169,16 @@ describe('career: escrow settlement and the Home Yard', () => {
 
 describe('county checklist', () => {
   it('starts the local attraction directly and restores it on retry', { timeout: 120_000 }, async () => {
+    // Full Clay City frontage, placement and damage run in world/exhibit.
+    // Exercise the real attraction installer and checklist on fresh lots here.
+    useSmallCountyLayouts('landmark');
     await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IL', countyIndex: 1,
       destinationId: 'gn-4243951', weather: 'clear', effects: 'on', mapSeed: 17 });
     frames(1);
     expect(internal.mode).toBe('play');
     expect(internal.town).toHaveProperty('exhibit.kind', 'cow');
-    const seed = internal.town.seed;
+    const original = internal.town;
+    const seed = original.seed;
     internal.frame(5);
     internal.hud.onMenu!();
     frames(1);
@@ -181,6 +187,8 @@ describe('county checklist', () => {
     internal.hud.onRestart!();
     frames(1);
     expect(internal.town).toHaveProperty('exhibit.kind', 'cow');
+    // Vitest also traverses both graphs for a negated toBe on objects.
+    expect(Object.is(internal.town, original)).toBe(false);
     expect(internal.town.seed).toBe(seed);
     expect(internal.mode).toBe('play');
   });

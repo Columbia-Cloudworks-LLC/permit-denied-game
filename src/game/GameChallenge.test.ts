@@ -6,16 +6,20 @@ import { CLEAR_BONUS } from './rampage';
 import { countySeed, countyWeather } from './overworld';
 import { COPY, MATCH_SECONDS, SIM_DT } from './constants';
 
-setupGame('showcase');
-
 describe('time challenge', () => {
+  // Start at the requested level. Booting a sandbox and immediately
+  // replacing its world doubled setup in every clock and ledger test.
+  setupGame('challenge');
   let restoreCounty: () => void;
   beforeEach(() => {
     restoreCounty = useSmallCountyLayouts();
-    game.setSession('challenge');
   });
 
   it('starts a campaign immediately with the list on pause', () => {
+    expect(internal.campaign?.levelIndex).toBe(0);
+    game.setSession('sandbox');
+    expect(internal.campaign).toBeNull();
+    game.setSession('challenge');
     expect(internal.mode).toBe('play');
     expect(internal.campaign?.levelIndex).toBe(0);
     frames(1);
@@ -77,7 +81,7 @@ describe('time challenge', () => {
     internal.hud.onSkip!();
     frames(1);
     const scene = internal.encore!.world!;
-    expect(scene.view).not.toBe(internal.town);
+    expect(Object.is(scene.view, internal.town)).toBe(false);
     const draw = vi.spyOn(internal.renderer as import('../render/WorldRenderer').WorldRenderer, 'draw');
     try {
       internal.hud.onTitle!();
@@ -234,6 +238,7 @@ describe('time challenge', () => {
 });
 
 describe('arcade challenge rules', () => {
+  setupGame('showcase');
   it('runs the county clock out', () => {
     history.replaceState(null, '', '/?mode=challenge&district=classic&seed=7');
     game.startJob();

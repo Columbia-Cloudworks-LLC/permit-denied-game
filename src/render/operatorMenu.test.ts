@@ -24,13 +24,14 @@ const waitForAtlas = (view: 'world' | 'region' = 'world') => vi.waitFor(() => {
 // Destination controls need only their own paths on the folded overview.
 // Atlas-wide navigation, accessibility, fetching and flap tests still render
 // all 63 regions. Always keep the actual state sheet, picker and progress.
+function showRegions(...overview: string[]) {
+  const draw = mapArt.atlasMacroHtml;
+  const macro = vi.spyOn(mapArt, 'atlasMacroHtml').mockImplementation((atlas, regions, progress, selected) =>
+    draw(atlas, regions.filter(r => overview.includes(r.id)), progress, selected));
+  onTestFinished(() => { macro.mockRestore(); });
+}
 const openMap = async (...overview: string[]) => {
-  if (overview.length) {
-    const draw = mapArt.atlasMacroHtml;
-    const macro = vi.spyOn(mapArt, 'atlasMacroHtml').mockImplementation((atlas, regions, progress, selected) =>
-      draw(atlas, regions.filter(r => overview.includes(r.id)), progress, selected));
-    onTestFinished(() => { macro.mockRestore(); });
-  }
+  if (overview.length) showRegions(...overview);
   button('[data-menu-action="open-map"]').click();
   await waitForAtlas();
 };
@@ -162,7 +163,7 @@ it('single-click selects a region and shows its seven county badges; Go opens th
   expect(menu.root.querySelector('.atlas-pencil')).toBeNull();
   expect(mark.hasAttribute('hidden')).toBe(true);
   ohio.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-  expect(menu.root.querySelector('.atlas-pencil')).not.toBe(stroke);
+  expect(Object.is(menu.root.querySelector('.atlas-pencil'), stroke)).toBe(false);
   for (const path of menu.root.querySelectorAll('[data-region-id]')) {
     path.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
     expect(menu.root.querySelectorAll('.atlas-pencil')).toHaveLength(1);
@@ -514,6 +515,7 @@ it('opens the state map over a paused run without ending it, and resumes from th
 });
 
 it('browses the world map from pause, warns before replacing the run, and steps back to the pause menu', async () => {
+  showRegions('US-MI', 'US-OH');
   menu.show('pause', running);
   await pauseMap('world-map');
   expect(heading()).toBe('North America');
@@ -576,6 +578,7 @@ it('restarts the running county from its card with the chosen weather', async ()
 });
 
 it('edits the season on the selected destination without modifying the paused run', async () => {
+  showRegions('US-MI');
   menu.show('pause', running);
   await pauseMap('world-map');
   expect(pressed('season')).toEqual([]);
@@ -765,7 +768,7 @@ it('reaches the Home Yard from the world and state maps and the title page', asy
   button('[data-menu-action=home-yard]').click();
   expect(actions.homeYard).toHaveBeenCalledOnce();
   actions.homeYard.mockClear();
-  await openMap();
+  await openMap('US-IL');
   expect(menu.root.querySelector('.atlas-back [data-menu-action="home-yard"]')).toBeNull();
   tap('.schematic [data-atlas-home]');
   expect(actions.homeYard).toHaveBeenCalledTimes(1);
@@ -777,6 +780,7 @@ it('reaches the Home Yard from the world and state maps and the title page', asy
 });
 
 it('inks the hometown without creating a region, confirms settlement and restores the paused map', async () => {
+  showRegions('US-MI', 'US-TX');
   menu.show('pause', { ...running, bank: 987 });
   await pauseMap('world-map');
   const home = menu.root.querySelector<SVGPathElement>('[data-atlas-home]')!;

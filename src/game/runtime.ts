@@ -2,15 +2,16 @@ import type { Application } from "pixi.js";
 import { UPDATE_PRIORITY } from "pixi.js";
 
 /** Pixi ticker registration for the simulation/render frame. */
-export function startRuntimeTicker(app: Application, frame: (dt: number) => void): void {
+export function startRuntimeTicker(app: Application, frame: (dt: number) => void | false): void {
+  // A held consent frame keeps processing input, but has no new pixels.
+  let present = true;
   app.ticker.add((ticker) => {
-    frame(Math.min(0.05, ticker.deltaMS / 1000));
+    present = frame(Math.min(0.05, ticker.deltaMS / 1000)) !== false;
   });
-  // Keep input, loading, HUD and game state alive. Skip only the GPU submission hidden
-  // behind the opaque atlas, retaining Pixi's normal post-update render priority.
+  // Retain Pixi's post-update priority. The opaque atlas also covers the canvas.
   const maps = document.getElementsByClassName("map-open");
   app.ticker.remove(app.render, app);
   app.ticker.add(() => {
-    if (!maps.length) app.render();
+    if (present && !maps.length) app.render();
   }, app, UPDATE_PRIORITY.LOW);
 }

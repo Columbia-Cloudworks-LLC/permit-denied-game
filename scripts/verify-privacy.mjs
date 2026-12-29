@@ -30,8 +30,12 @@ await mkdir(output, { recursive: true });
 const VENDOR_STUB = '/* analytics vendor stub: requests are counted, nothing is sent */';
 const SPEED_SCRIPT = '/_vercel/speed-insights/script.js';
 const VENDOR_SCRIPT = /\/_vercel\/insights\/script\.js$/;
+// Two active games can starve each other on software WebGL. CI assigns
+// these suites to separate runners. A local run executes both in sequence.
+const suite = process.argv[2] ?? 'all';
+assert.ok(['all', 'cross-tab', 'isolated'].includes(suite), 'Unknown privacy suite');
 const browser = await chromium.launch({ headless: true });
-const errors = [], evidence = [];
+const errors = [];
 const origin = 'https://permitdenied.app';
 async function shoot(page, path, options = {}) {
   let last;
@@ -97,23 +101,11 @@ async function context(options = {}) {
   ctx.on('page', page => page.on('pageerror', error => errors.push(error.message)));
   return { ctx, scripts };
 }
-try {
-  {
-    const { ctx: prod } = await context();
-    const prodPage = await prod.newPage();
-    await prodPage.goto(origin);
-    await prodPage.getByRole('button', { name: 'Play', exact: true }).waitFor();
-    await prodPage.getByRole('button', { name: 'Play', exact: true }).click();
-    await deployFirstCounty(prodPage);
-    await prodPage.locator('#terms-agree').waitFor();
-    const exposed = await prodPage.evaluate(() => {
-      const pd = window.__pd;
-      if (!pd) return null;
-      return { version: pd.version ?? null, town: Object.prototype.hasOwnProperty.call(pd, 'town') };
-    });
-    assert.equal(exposed, null);
-    await prod.close();
-  }
+
+// The game and settings tabs must share one context for storage events.
+// Keep the real reporting window and both tabs in the same browser.
+async function verifyCrossTabConsent() {
+  const evidence = [];
   const { ctx, scripts } = await context();
   const page = await ctx.newPage(); await page.goto(origin + '/?debug=1'); await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
   assert.equal(scripts.length, 0);
@@ -130,6 +122,9 @@ try {
   await page.locator('#analytics-allow').waitFor();
   assert.equal(await page.locator('#analytics-allow').isDisabled(), true);
   assert.equal(scripts.length, 0);
+  // Keep the full desktop capture and both consent dialogs. Switch to
+  // the reporting viewport before real-time gameplay starts on software WebGL.
+  await page.setViewportSize({ width: 640, height: 420 });
   await page.locator('#analytics-decline').click();
   // Standard dispatch proceeds directly to the drop after the consent gate.
   assert.equal(await page.locator('[data-act=begin]').isVisible(), false);
@@ -147,7 +142,6 @@ try {
   await settings.locator('#analytics-allow').click();
   await loaded;
   assert.ok(!scripts.includes(SPEED_SCRIPT), 'No buffered vitals from before consent');
-  await page.setViewportSize({ width: 640, height: 420 });
   await page.goto(origin + '/?mode=sandbox&district=classic&seed=123456');
   await page.waitForFunction(() => document.querySelector('.airlift button') || window.vaq?.some(([, e]) => e?.name === 'performance_startup'));
   await page.evaluate(() => document.querySelector('.airlift button')?.click());
@@ -183,6 +177,27 @@ try {
   evidence.push('Automatic device classification, startup and timing summaries, seed exclusion and cross-tab withdrawal.');
 
   evidence.push('First-play acknowledgment, keyboard isolation, refusal persistence, adult-only consent, cross-tab opt-in loads analytics.');
+  return evidence;
+}
+
+async function verifyIsolatedSessions() {
+  const evidence = [];
+  {
+    const { ctx: prod } = await context();
+    const prodPage = await prod.newPage();
+    await prodPage.goto(origin);
+    await prodPage.getByRole('button', { name: 'Play', exact: true }).waitFor();
+    await prodPage.getByRole('button', { name: 'Play', exact: true }).click();
+    await deployFirstCounty(prodPage);
+    await prodPage.locator('#terms-agree').waitFor();
+    const exposed = await prodPage.evaluate(() => {
+      const pd = window.__pd;
+      if (!pd) return null;
+      return { version: pd.version ?? null, town: Object.prototype.hasOwnProperty.call(pd, 'town') };
+    });
+    assert.equal(exposed, null);
+    await prod.close();
+  }
   // A prior approval with current terms still requires a new analytics choice.
   const { ctx: returning, scripts: returningScripts } = await context({ viewport: { width: 640, height: 420 } });
   await returning.addInitScript(version => {
@@ -210,19 +225,26 @@ try {
     await p.keyboard.press('Escape'); assert.equal(await p.locator('.privacy-dialog').count(), 0); assert.equal(mobileScripts.length, 0);
     await mobile.close();
   }
-  const { ctx: denied, scripts: deniedScripts } = await context();
+  const { ctx: denied, scripts: deniedScripts } = await context({ viewport: { width: 640, height: 420 } });
   await denied.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Unavailable', 'SecurityError'); } }); });
   const p = await denied.newPage(); await p.goto(origin + '/?mode=sandbox&debug=1');
   await p.locator('#terms-agree').check(); await p.locator('#terms-continue').click(); await p.locator('#analytics-decline').click();
   await skipDrop(p);
   await p.waitForFunction(() => window.__pd.snapshot().elapsed > 0); assert.equal(deniedScripts.length, 0);
-  evidence.push('Mobile portrait/landscape disclosure and consent layout; Escape handling; gameplay with unavailable browser storage.');
   await denied.close();
+  evidence.push('Mobile portrait/landscape disclosure and consent layout; Escape handling; gameplay with unavailable browser storage.');
   const { ctx: yard, scripts: yardScripts } = await context();
   await yard.addInitScript(({ version }) => { try { localStorage.setItem('pd.terms', version); localStorage.setItem('pd.analytics', 'adult-v4'); } catch {} }, { version: TERMS_VERSION });
   const yp = await yard.newPage(); await yp.goto(origin + '/?testAsset=vehicle:bus'); await yp.waitForFunction(() => window.__pd?.version === 1);
   await yp.waitForTimeout(300); assert.equal(yardScripts.length, 0); await yard.close();
   evidence.push('Focused test map excluded even with a stored adult opt-in.');
+  return evidence;
+}
+
+try {
+  const evidence = [];
+  if (suite !== 'isolated') evidence.push(...await verifyCrossTabConsent());
+  if (suite !== 'cross-tab') evidence.push(...await verifyIsolatedSessions());
   assert.deepEqual(errors, []);
   await writeFile(`${output}/report.json`, JSON.stringify({ evidence, errors, note: 'Browser emulation with a stub analytics script; collection requests intercepted, nothing ingested.' }, null, 2));
   console.log(evidence.join('\n'));

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { partition } from './unit-shards.mjs';
 
 const root = resolve('project');
-const files = ['a', 'b', 'c', 'd', 'new', 'another'].map(name => ({
+const files = ['a', 'b', 'c', 'd', 'new', 'another', 'untimed', 'last'].map(name => ({
   moduleId: resolve(root, 'src', name + '.test.ts'),
 }));
 const timings = {
@@ -17,7 +17,7 @@ const timings = {
 test('every discovered file runs once, even with new, removed and tied files', () => {
   const sample = files.slice(1);
   for (const windows of [false, true]) {
-    for (const count of [1, 3, 4]) {
+    for (const count of [1, 3, 4, 5, 6]) {
       const jobs = partition(sample, root, count, timings, windows);
       assert.deepEqual(jobs, partition([...sample].reverse(), root, count, timings, windows));
       assert.equal(jobs.length, count);

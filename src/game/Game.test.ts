@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { frames, game, hud, internal, key, setupGame } from './gameTestHarness';
+import { frames, game, hud, internal, key, setupGame, useSmallCountyLayouts } from './gameTestHarness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CAMPAIGN_LEVELS } from './campaign';
 import { countySeed } from './overworld';
@@ -23,6 +23,7 @@ describe('sandbox play', () => {
     expect(hud('#hud-landmark').textContent).toBe('Slop output 100%');
     game.reset('new');
     expect(internal.town.seed).toBe(0xc10d);
+    useSmallCountyLayouts();
     game.setSession('sandbox');
     internal.frame(5);
     frames(2);
@@ -52,6 +53,53 @@ describe('sandbox play', () => {
     expect(Math.hypot(internal.dozer.x - start.x, internal.dozer.y - start.y)).toBeGreaterThan(0.5);
     expect(hud('#hud-clock-label').textContent).toBe('Elapsed');
     expect(document.querySelector('#game-root canvas')).not.toBeNull();
+  });
+
+  it('holds the consent backdrop until a resize, context restore or resumption', async () => {
+    const { initPrivacy } = await import('../privacy/privacy');
+    initPrivacy();
+    const link = document.createElement('button');
+    link.dataset.privacySettings = '';
+    document.body.append(link);
+    link.click();
+    expect(document.querySelector('.privacy-dialog')).not.toBeNull();
+    const { app, renderer } = internal as unknown as {
+      app: { renderer: { width: number }; canvas: HTMLCanvasElement };
+      renderer: import('../render/WorldRenderer').WorldRenderer;
+    };
+    const originalDraw = renderer.draw.bind(renderer);
+    const draw = vi.spyOn(renderer, 'draw');
+    const before = game.snapshot();
+    try {
+      // An upload on the first pass must get another tick before holding.
+      draw.mockImplementationOnce((...args) => {
+        originalDraw(...args);
+        renderer.stats.terrainChunksRebuilt = 1;
+      });
+      frames(1);
+      key('w');
+      key('r');
+      frames(5);
+      expect(draw).toHaveBeenCalledTimes(2);
+      expect(game.snapshot().elapsed).toBe(before.elapsed);
+      expect(game.snapshot().dozer).toEqual(before.dozer);
+      app.renderer.width -= 10;
+      frames(3);
+      expect(draw).toHaveBeenCalledTimes(3);
+      app.canvas.dispatchEvent(new Event('webglcontextrestored'));
+      frames(3);
+      expect(draw).toHaveBeenCalledTimes(4);
+      document.querySelector<HTMLButtonElement>('#privacy-close')!.click();
+      frames(2);
+      expect(draw).toHaveBeenCalledTimes(6);
+      expect(game.snapshot().elapsed).toBeGreaterThan(before.elapsed);
+    } finally {
+      key('w', 'keyup');
+      key('r', 'keyup');
+      document.querySelector<HTMLButtonElement>('#privacy-close')?.click();
+      link.remove();
+      draw.mockRestore();
+    }
   });
 
   it('pauses on interruption, clears held inputs and waits for explicit resume', () => {
@@ -98,6 +146,7 @@ describe('sandbox play', () => {
   });
 
   it('answers the play keys: mute, restart, new layout, road car, overview, and perf', () => {
+    useSmallCountyLayouts();
     const seed = (game.snapshot() as { seed: number }).seed;
     key('m'); frames(1);
     key('n'); frames(1); internal.frame(5);
@@ -181,6 +230,9 @@ describe('sandbox play', () => {
     expect(internal.town.seed).toBe(countySeed('US-IA', 2));
     expect(internal.campaign).toBeNull();
     for (const part of ['effects=reduced', 'weather=storm', 'region=US-IA', 'county=2', 'level=village']) expect(location.search).toContain(part);
+    // The winter sandbox above exercises real regional geometry and weather.
+    // The second launch checks the campaign link and selected level.
+    useSmallCountyLayouts();
     await internal.hud.onStart!({ kind: 'challenge', season: 'summer', regionId: 'US-IA', countyIndex: 4, weather: 'clear', effects: 'on', mapSeed: 7 });
     expect(internal.campaign?.levelIndex).toBe(CAMPAIGN_LEVELS.findIndex(level => level.id === 'suburb'));
     expect(internal.campaign?.county).toEqual({ regionId: 'US-IA', index: 4, destinationId: 'gn-4862034', weather: 'clear', mapSeed: 7 });
@@ -188,6 +240,7 @@ describe('sandbox play', () => {
   });
 
   it('preserves the county on cancel and exits to the state map on confirmed abort', async () => {
+    useSmallCountyLayouts();
     await internal.hud.onStart!({ kind: 'challenge', season: 'autumn', regionId: 'US-WI', countyIndex: 2, weather: 'fog', effects: 'on', mapSeed: 11 });
     internal.frame(5);
     frames(5);
@@ -250,6 +303,14 @@ describe('test maps', () => {
     expect(internal.town.yard).toBeTruthy();
     expect(hud('#debug-reset-test').hidden).toBe(false);
   });
+
+  it('inspects a test yard and times its vehicle fleet', async () => {
+    game.setDemo('ranch');
+    expect(window.__pd!.yardInspect()).toBeTruthy();
+    const report = await window.__pd!.runVehiclePerfHarness();
+    expect(report.vehicles).toBeGreaterThan(0);
+    expect(report.simP95Ms).toBeGreaterThanOrEqual(0);
+  });
 });
 
 describe('debug bridge', () => {
@@ -262,13 +323,5 @@ describe('debug bridge', () => {
     expect(town.features.length).toBeGreaterThan(0);
     expect(pd.inspect()).toMatchObject({ mode: 'play' });
     expect(pd.cameraSnapshot().zoom).toBeGreaterThan(0);
-  });
-
-  it('inspects a test yard and times its vehicle fleet', async () => {
-    game.setDemo('ranch');
-    expect(window.__pd!.yardInspect()).toBeTruthy();
-    const report = await window.__pd!.runVehiclePerfHarness();
-    expect(report.vehicles).toBeGreaterThan(0);
-    expect(report.simP95Ms).toBeGreaterThanOrEqual(0);
   });
 });

@@ -22,8 +22,8 @@ function county(index: number, context: AuthorityContext = { challenge: true }) 
 
 // Collisions and dispatch rules need a fresh garrison and real exits.
 // Keep placement, pursuit, convoy and seeded replay on generated counties.
-function post(index: number) {
-  return dispatch(testCrossroads(CAMPAIGN_LEVELS[index - 1]!), index, { challenge: true });
+function post(index: number, context: AuthorityContext = { challenge: true }) {
+  return dispatch(testCrossroads(CAMPAIGN_LEVELS[index - 1]!), index, context);
 }
 
 function dispatch(town: Town, index: number, context: AuthorityContext) {
@@ -164,7 +164,7 @@ describe('defensive lines', () => {
   });
 
   it('sends only Humvees in Guard waves and orders a troop truck for each open slot', () => {
-    const t = county(7);
+    const t = post(7);
     const garrison = holders(t.town).length;
     run(t, 40);
     const hunting = units(t.town).filter(v => !v.traffic!.post);
@@ -216,7 +216,7 @@ describe('defensive lines', () => {
   });
 
   it('refills an open slot from the next wave while dispatch is up, and not once it is offline', () => {
-    const t = county(7);
+    const t = post(7);
     const [line] = t.authority.lines;
     const lost = t.town.vehicles.find(v => v.id === line!.slots[0]!.unit)!;
     lost.status = 'wreck';
@@ -229,7 +229,7 @@ describe('defensive lines', () => {
     expect(filled).not.toBe(lost.id);
     expect(t.town.vehicles.find(v => v.id === filled)!.traffic!.post).toBe(line!.slots[0]!.post);
 
-    const off = county(7);
+    const off = post(7);
     const [gap] = off.authority.lines;
     off.town.vehicles.find(v => v.id === gap!.slots[0]!.unit)!.status = 'wreck';
     level(off.town);
@@ -290,7 +290,7 @@ describe('defensive lines', () => {
   });
 
   it('stands the lines down to hunt once there is nothing left to guard', () => {
-    const t = county(5);
+    const t = post(5);
     expect(holders(t.town).length).toBeGreaterThan(0);
     level(t.town);
     const landmark = t.town.buildings.find(b => b.campaignLandmark)!;
@@ -409,7 +409,7 @@ describe('authority response director', () => {
   });
 
   it('runs the full Guard response in Sandbox with no relief clock', () => {
-    const t = county(7, { challenge: false });
+    const t = post(7, { challenge: false });
     expect(t.authority.relief).toBe('none');
     expect(t.authority.hq?.archetypeId).toBe('guard-fob');
     run(t, 30);

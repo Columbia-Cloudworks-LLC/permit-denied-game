@@ -18,7 +18,7 @@ export function partition(specs, root, count, timings, windows) {
   const queue = specs.map(spec => {
     const file = relative(root, spec.moduleId).replaceAll('\\', '/');
     const duration = timings[file]?.[windows ? 0 : 1] ?? 100;
-    return { spec, file, ms: duration + (windows ? 2300 : 1800) };
+    return { spec, file, ms: duration + (windows ? 2500 : 1300) };
   });
   // Resolve ties by path, never by discovery order, locale or a runner's cache.
   queue.sort((a, b) => b.ms - a.ms || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));

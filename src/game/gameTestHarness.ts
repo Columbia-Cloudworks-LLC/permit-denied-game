@@ -101,26 +101,33 @@ export async function bootGame() {
 }
 
 // These suites drive the real game, input and HUD. Build a fresh three-property
-// layout for control flows. Restore the generator before testing a destination,
-// a recording or a specific map. No mutable town or game survives a test.
-export function setupGame(layout: 'county' | 'showcase' | 'ranch') {
+// layout for control flows. Restore the generator for tests of regional
+// geometry and recorded map generation. No mutable town or game survives a test.
+export function setupGame(layout: 'county' | 'showcase' | 'ranch' | 'challenge') {
   beforeEach(async () => {
     if (layout === 'ranch') localStorage.removeItem('pd.playthrough.last');
-    history.replaceState(null, '', layout === 'ranch' ? '/?sandbox=1&ranch=1' : '/?mode=sandbox&level=county&seed=7');
+    const mode = layout === 'challenge' ? 'challenge' : 'sandbox';
+    history.replaceState(null, '', layout === 'ranch' ? '/?sandbox=1&ranch=1' : '/?mode=' + mode + '&level=county&seed=7');
     document.body.innerHTML = '<div id="game-root"></div><div id="hud-root"></div>';
     // Yield outside the simulation so Windows workers can acknowledge results.
     await new Promise<void>(resolve => setTimeout(resolve, 0));
-    const restore = layout === 'showcase' ? useSmallCountyLayouts() : undefined;
+    const restore = layout === 'showcase' || layout === 'challenge' ? useSmallCountyLayouts() : undefined;
     await bootGame();
     restore?.();
   });
   afterEach(() => game?.destroy());
 }
 
-export function useSmallCountyLayouts() {
+export function useSmallCountyLayouts(host?: 'landmark') {
   const layout = vi.spyOn(rural, 'generateRuralLayout').mockImplementation(
     (district, seed, topology = 'county', campaign, environment) => {
       const town = createTown({ district: 'classic', seed, showcase: true, season: environment?.season });
+      if (host === 'landmark') {
+        // Let the real exhibit installer refit a fresh commercial lot.
+        const shop = town.buildings[1]!;
+        shop.lotId = town.lots[1]!.id;
+        shop.campaignLandmark = true;
+      }
       return { ...town, district, topology, campaignLevel: campaign?.id, biome: environment?.biome ?? town.biome };
     },
   );
