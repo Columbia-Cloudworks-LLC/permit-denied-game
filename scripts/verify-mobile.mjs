@@ -137,6 +137,8 @@ try {
   // Hit-test the real button instead of waiting for two stable animation frames.
   // Initial county generation has a separate cold-start allowance on software WebGL.
   await arrival.waitFor({ state: 'attached', timeout: 90000 });
+  // Test the first exposed game control after the travel card gives way.
+  await page.locator('.travel-cover').waitFor({ state: 'hidden' });
   const skip = await arrival.locator('button').evaluate(button => {
     const rect = button.getBoundingClientRect();
     const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;

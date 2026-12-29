@@ -11,7 +11,6 @@ import { TITLE } from '../game/constants';
 import { PermitIntro, permitDocument, type PermitSound } from './permitIntro';
 import { type CountyDeployment, type SessionKind } from '../game/session';
 import type { CountyProgress } from '../game/countyProgress';
-import { loadOverworld, type OverworldModule } from '../game/overworldLoader';
 import { legalConditions } from '../world/climate';
 import { isWeatherCondition, isWeatherDetail, SEASONS, type SeasonId, type WeatherConditionId, type WeatherDetail } from '../world/season';
 import type { CountyViewState } from './overworldMap';
@@ -20,6 +19,7 @@ import type { AtlasState, AtlasView } from './atlasView';
 import { MENU_LABELS as L, MODE_LABELS } from '../game/menuLabels';
 import { labeledMenuButton, MENU_ICONS, soundButtonContent } from './menuIcons';
 
+type MapMenu = typeof import('../game/mapMenu');
 type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'cities' | 'equipment' | 'settings' | 'reset';
 
 /** The running game's setup, adopted when the pause menu opens. */
@@ -73,7 +73,7 @@ export interface MenuActions {
   unlockSound(): Promise<void>;
   titleSound(kind: PermitSound, index: number): void;
   /** Main menu → Clear Progress, after the player confirms: erase county clears and the career profile. */
-  clearProgress?(): void;
+  clearProgress?(): void | Promise<void>;
   /** Title: roll into the Home Yard. Pause during a run: bail out to it. */
   homeYard?(): void;
 }
@@ -124,8 +124,8 @@ export class OperatorMenu {
   /** One overworld visit: weather is rolled per county on map load; overrides live only here. */
   private mapSeed = 0;
   private readonly weatherOverrides = new Map<string, WeatherConditionId>();
-  /** The overworld chunk: prefetched when setup opens, required before the map pages render. */
-  private ow?: OverworldModule;
+  /** Atlas UI and district summaries, prefetched on intent to play. */
+  private ow?: MapMenu;
   private progress?: CountyProgress;
   private atlas?: AtlasData;
   /** The state or province picked on the continental atlas; none until the player picks one. */
@@ -270,8 +270,18 @@ export class OperatorMenu {
     'cycle-weather': () => this.cycleWeather(),
     deploy: () => this.deploy(),
     'home-yard': () => this.home ? this.actions.resume() : this.checkOut('Return to Home Yard?', 'Leave', () => this.actions.homeYard?.()),
-    'clear-progress': () => {
-      this.actions.clearProgress?.();
+    'clear-progress': async () => {
+      const button = this.body.querySelector<HTMLButtonElement>('[data-menu-action="clear-progress"]')!;
+      button.disabled = true;
+      try {
+        await this.actions.clearProgress?.();
+      } catch {
+        if (!button.isConnected) return;
+        button.disabled = false;
+        button.textContent = 'Could not clear progress. Try again';
+        return;
+      }
+      if (!button.isConnected) return;
       this.body.innerHTML = '<p class="reset-done" role="status">Progress cleared. The atlas is unmarked and the dozer is stock again.</p><button class="primary" data-nav="home">Back to the Main Menu</button>';
       this.body.querySelector<HTMLElement>('button')?.focus();
     },
@@ -328,12 +338,32 @@ export class OperatorMenu {
     return true;
   }
 
-  /** The overworld chunk and the road atlas, which falls back to the schematic map offline. */
-  private async loadMap(): Promise<OverworldModule> {
-    const ow = this.ow ?? await loadOverworld();
+  /** The map UI and road atlas, with a schematic fallback when the map data is unavailable. */
+  private async loadMap(): Promise<MapMenu> {
+    const ow = this.ow ?? await import('../game/mapMenu');
     this.ow = ow;
     this.atlas = await ow.loadAtlas();
     return ow;
+  }
+
+  /** A slow import should leave the menu usable. Navigation cancels its status too. */
+  private requestMap(show: (world: MapMenu) => void): void {
+    const request = ++this.mapRequest;
+    const status = this.body.querySelector<HTMLElement>('.cloud-status, .map-error');
+    const timer = setTimeout(() => {
+      if (status && request === this.mapRequest) status.textContent = 'Opening the atlas…';
+    }, 200);
+    void this.loadMap().then(world => {
+      clearTimeout(timer);
+      if (request === this.mapRequest && this.mode && this.page === 'home') show(world);
+    }, () => {
+      clearTimeout(timer);
+      if (request !== this.mapRequest) return;
+      const error = status ?? this.body.appendChild(document.createElement('p'));
+      error.classList.add('map-error');
+      error.setAttribute('role', 'alert');
+      error.textContent = 'Could not open the atlas. Check your connection and try again.';
+    });
   }
 
   /** A fresh map visit forgets the previous view and picks. */
@@ -350,11 +380,7 @@ export class OperatorMenu {
   }
 
   private openMap(revisit = false, finished?: MenuSetup): void {
-    const request = ++this.mapRequest;
-    void this.loadMap().then(() => {
-      // A double click, or Back and back again while the atlas loads, leaves only the newest
-      // request; and nothing changes unless the menu's home page is still showing.
-      if (request !== this.mapRequest || !this.mode || this.page !== 'home') return;
+    this.requestMap(() => {
       this.mapSeed = (this.actions.mapSeed?.() ?? Math.floor(Math.random() * 0x100000000)) >>> 0;
       this.weatherOverrides.clear();
       const last = preference('season');
@@ -388,11 +414,8 @@ export class OperatorMenu {
    * mode, season and weather roll, and the running county shows its actual weather.
    */
   private openRunMap(target: 'overworld' | 'region'): void {
-    const request = ++this.mapRequest;
-    void this.loadMap().then(ow => {
-      // Only if the pause menu's home page is still showing: a late load must not reset a New
-      // Game draft the player moved on to.
-      if (request !== this.mapRequest || this.mode !== 'pause' || this.page !== 'home') return;
+    this.requestMap(ow => {
+      if (this.mode !== 'pause') return;
       const run = this.running;
       if (this.runningSetup) ({ session: this.session, season: this.season, effects: this.effects } = this.runningSetup);
       this.weatherOverrides.clear();
@@ -436,7 +459,7 @@ export class OperatorMenu {
   }
 
   /** Only the map pages read this; they render after the chunk has loaded. */
-  private get world(): OverworldModule {
+  private get world(): MapMenu {
     if (!this.ow) throw new Error('Overworld map used before its chunk loaded');
     return this.ow;
   }

@@ -4,8 +4,6 @@ import type { Dozer } from '../vehicle/dozer';
 import type { AuthorityCue } from '../game/authority';
 import type { ShopCue } from './synth';
 import { cues, type Cue } from './cues';
-import { surfaceAt } from '../world/terrain';
-import { roadSurfaceAt } from '../world/roads';
 import { breaks, drive, groupEvents, listener, space, type View } from './acoustics';
 import { County } from './county';
 import { Mixer, unit } from './mix';
@@ -20,6 +18,9 @@ const calls: Partial<Record<AuthorityCue, Cue>> = {
   'line-breach': 'call8',
   'relief-arrived': 'call9',
 };
+
+// Surface sampling depends on the simulation. Only the game supplies it.
+type TrackSurface = (town: Town, d: Dozer) => { road: boolean; surface: string };
 
 export class Stage extends Mixer {
   private county?: County;
@@ -51,6 +52,7 @@ export class Stage extends Mixer {
   }
 
   async warm() {
+    this.inGame = true;
     await this.load('machine');
     await this.load('demolition');
     await this.load('county');
@@ -72,7 +74,7 @@ export class Stage extends Mixer {
     }
   }
 
-  step(town: Town, d: Dozer, view: View, load: number, remaining: number, city: string, campus: boolean) {
+  step(town: Town, d: Dozer, view: View, load: number, remaining: number, city: string, campus: boolean, trackSurface: TrackSurface) {
     if (!this.county || this.county.town !== town || this.ignition !== d) {
       this.hush();
       this.stopPreview();
@@ -88,7 +90,7 @@ export class Stage extends Mixer {
     this.running = true;
     if (this.ready('idle') && this.now >= this.nextMotor) {
       this.nextMotor = this.now + 0.033;
-      this.engine(town, d, view.zoom, load);
+      this.engine(town, d, view.zoom, load, trackSurface);
     }
     if (this.now >= this.nextCounty) {
       this.nextCounty = this.now + 0.095;
@@ -102,7 +104,7 @@ export class Stage extends Mixer {
     this.lastSecond = second;
   }
 
-  private engine(town: Town, d: Dozer, zoom: number, load: number) {
+  private engine(town: Town, d: Dozer, zoom: number, load: number, trackSurface: TrackSurface) {
     const { speed, pull, rpm, tracks, close, strain } = drive(d, load, zoom);
     const heat = unit((d.heat - 64) / 36),
       trouble = unit((d.track - 65) / 35);
@@ -148,8 +150,7 @@ export class Stage extends Mixer {
     this.bed('boost', 'fire', 'machine', aux === 'jato_thrusters' ? 1.45 : 0, 1.39);
     this.bed('ripper', 'ratchet', 'machine', aux === 'seismic_ripper' ? 0.6 : 0, 0.57);
     this.bed('winch', 'pump', 'machine', aux === 'wrecking_harpoon' ? 0.33 : 0, 0.43);
-    const road = roadSurfaceAt(town.network, d.x, d.y).on;
-    const surface = surfaceAt(town.surface, d.x, d.y);
+    const { road, surface } = trackSurface(town, d);
     const wet =
       surface === 'water' ||
       surface === 'wet-edge' ||

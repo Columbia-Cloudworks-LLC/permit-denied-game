@@ -1,4 +1,4 @@
-import { JOB_NAMES, type JobKind } from '../game/arcade';
+import { JOB_NAMES, type JobKind } from '../game/mapJobs';
 import { records, combine, TROPHIES, type Best } from '../game/recordBook';
 import { mysteries } from '../game/rewards';
 import { destinationById } from '../world/destinations';

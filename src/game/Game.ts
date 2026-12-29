@@ -44,13 +44,14 @@ import { cashAnchor } from "../render/cashPopups";
 import { lastDebrisStats, obstructionAt } from "../sim/debris";
 import type { Bird, BirdFlush, WorldEvent } from "../structure/types";
 import { batFromFlush, weaveBat } from "../fx/bats";
-import { createDozer, dozerForward, dozerSpeed, stepDozer } from "../vehicle/dozer";
+import { createDozer, dozerForward, dozerSpeed, stepDozer, type Dozer } from "../vehicle/dozer";
 import { createRoadVehicle, replaceRoadVehicle } from "../vehicle/roadVehicle";
 import { trafficDemand } from "./trafficPreference";
 import { createTraffic, requestPolice, trafficConfigFor } from "../vehicle/traffic";
 import { createAuthority, towAuthorityWrecks } from "../sim/authority";
 import { AUTHORITY_NOTICE_SECONDS, authorityNotice, authorityProfile, authorityReadout } from "./authority";
 import { roadSurfaceAt } from "../world/roads";
+import { surfaceAt } from "../world/terrain";
 import { weatherRisk, type WeatherRisk } from "./weatherRisk";
 import { pickVerificationRoute } from "../world/routing";
 import { worldBoundsToScreen, worldToScreen } from "../world/iso";
@@ -137,6 +138,16 @@ type AttachmentKit = typeof import("./attachmentKit");
 const CAPITOL_INDEX = 7;
 const SIGNATURE_CASH = "$" + SIGNATURE_BONUS.toLocaleString("en-US");
 
+function trackSurface(town: Town, d: Dozer) {
+  return { road: roadSurfaceAt(town.network, d.x, d.y).on, surface: surfaceAt(town.surface, d.x, d.y) };
+}
+
+/** Only a first visit from the menu has a destination before the game exists. */
+export type FirstTrip =
+  | { kind: 'county'; deployment: CountyDeployment }
+  | { kind: 'yard' }
+  | { kind: 'cloud'; effects: SessionRules['weatherDetail'] };
+
 class Game {
   private frameSteps = 0;
   private frameDropped = 0;
@@ -171,7 +182,7 @@ class Game {
     this.input.reset();
     this.touch?.reset();
   }
-  private readonly audio = new AudioBus();
+  constructor(private readonly audio = new AudioBus()) {}
   private readonly deviceEvents = new AbortController();
   private readonly awake = new ScreenAwake();
   private readonly haptics = new Haptics();
@@ -253,8 +264,9 @@ class Game {
   private rules: SessionRules = parseSessionFromSearch(
     typeof window === "undefined" ? "" : window.location.search,
   );
-  private town = createTown({ towerTest: this.rules.towerTest, district: this.rules.district, seed: this.rules.seed, showcase: !!this.rules.demo, testMap: this.rules.testMap, topology: this.rules.topology, season: this.rules.season, biome: biomeById(this.rules.biomeId), climate: climateById(this.rules.climateId), weatherDetail: this.rules.weatherDetail });
-  private dozer = createDozer(this.town.spawnX, this.town.spawnY, this.town.spawnHeading);
+  // reset() populates both from the actual destination before the ticker starts.
+  private town!: Town;
+  private dozer!: Dozer;
   private birds: Bird[] = [];
   private cash = 0;
   private campaign: CampaignRun | null = null;
@@ -315,7 +327,7 @@ class Game {
   /** Weather stakes for a Time Challenge county whose weather was set on the state sheet. */
   private risk: WeatherRisk | null = null;
   private runCountyCleared = false;
-  private settled = false;
+  private settled = true;
   /** This run was rebuilt from a recording; it stays non-paying for its whole life. */
   private replayRun = false;
   /** Real play (not the yard, a test map, a demo, the tower test, or the brick job), fixed at run start. */
@@ -332,7 +344,7 @@ class Game {
   /** Loaded beside the boot; presentation only, so a frame without it changes nothing. */
   private careerStrip?: CareerStrip;
 
-  async start(root: HTMLElement, hudRoot: HTMLElement): Promise<void> {
+  async start(root: HTMLElement, hudRoot: HTMLElement, trip?: FirstTrip): Promise<void> {
     document.title = TITLE;
     this.app = new Application();
     await this.app.init({
@@ -374,7 +386,6 @@ class Game {
       restart: () => this.playthroughControl("restart"),
       perf: () => { this.renderer.debug.perf = !this.renderer.debug.perf; this.syncDebug(); },
     });
-    if (this.rules.testMap) await this.ensureYardPanel();
     this.detachInput = this.input.attach();
     window.addEventListener('pagehide', this.cashOutOnExit);
     await this.bindControls(root);
@@ -421,7 +432,13 @@ class Game {
     if (this.rules.home) await this.ensureHomeBase();
     const startLoadout = this.career.loadout();
     if (startLoadout.blade || startLoadout.aux) await this.ensureKit();
-    bootOpenedSession({
+    if (trip) {
+      this.mode = 'title';
+      if (trip.kind === 'county') await this.deployCounty(trip.deployment);
+      else if (trip.kind === 'yard') await this.goHome();
+      else await this.enterCloud(trip.effects);
+      if (!this.town) throw new Error('Destination unavailable');
+    } else bootOpenedSession({
       rules: this.rules,
       applyCampaign: (run) => {
         const { regionId, countyIndex } = this.rules;
@@ -433,6 +450,8 @@ class Game {
       openDebug: () => this.hud.openDebug(),
       reset: (kind) => this.reset(kind),
     }, application ? '' : window.location.search);
+    // YardPanel.reset reads the selected town, which now exists only after reset().
+    if (this.rules.testMap) await this.ensureYardPanel();
     if (application) this.hud.menu.openResultsMap({
       ...application, session: this.rules.kind,
       season: this.rules.season, effects: this.rules.weatherDetail,
@@ -584,7 +603,7 @@ class Game {
     this.towerOverview = true;
     const keepSetup = !!this.rules.testMap || !!this.rules.cloud;
     const frameKey = this.yardFocus?.key;
-    const followKey = this.followRoadCamera ? this.town.roadCar?.yardOwner : undefined;
+    const followKey = this.followRoadCamera ? this.town?.roadCar?.yardOwner : undefined;
     this.releaseControls();
     this.followRoadCamera = true;
     this.restoreCollapseView();
@@ -1751,7 +1770,7 @@ class Game {
     if (stage && (stage.ready('idle') || stage.ready('rain'))) {
       stage.step(this.town, this.dozer, this.renderer, debrisLoad,
         !this.rampage && (this.campaign || sessionFailsOn(this.rules).clock) ? this.timeLeft : Infinity,
-        this.placement?.cityPlan?.id ?? '', !!this.campus);
+        this.placement?.cityPlan?.id ?? '', !!this.campus, trackSurface);
     }
     this.audio.engineLevel(dozerSpeed(this.dozer), this.dozer.heat, Math.min(1, debrisLoad * .45));
     this.audio.grindLevel(this.dozer.bladeDown ? 0.08 + this.grindAud : 0);
@@ -2827,11 +2846,11 @@ private authorityHud(): HudState["authority"] {
 
 }
 
-export async function boot(): Promise<Game> {
+export async function boot(trip?: FirstTrip, audio?: AudioBus): Promise<Game> {
   const root = document.querySelector<HTMLElement>("#game-root");
   const hud = document.querySelector<HTMLElement>("#hud-root");
   if (!root || !hud) throw new Error("Missing #game-root or #hud-root");
-  const game = new Game();
-  await game.start(root, hud);
+  const game = new Game(audio);
+  await game.start(root, hud, trip);
   return game;
 }

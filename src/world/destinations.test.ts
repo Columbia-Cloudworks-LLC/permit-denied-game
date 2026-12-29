@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { hashSeed } from '../game/rng';
 import { countyAt, countySeed } from './counties';
-import { DESTINATIONS, destinationById, destinationFor, destinationPlan } from './destinations';
+import { countyAt as countyCard } from './countyCards';
+import { DESTINATIONS, destinationById, destinationFor } from './destinations';
+import { destinationPlan } from './destinationPlans';
 import { REGIONS } from './regions';
 
 it('keeps an independent durable identity and the original campaign seed for every primary site', () => {
@@ -84,6 +86,11 @@ it('resolves each optional site independently and rejects mismatched IDs instead
     expect(seed).toBe(hashSeed(primary ? districtId : id));
     const county = countyAt(regionId, index, id)!;
     expect(county.destinationId).toBe(id);
+    const card = countyCard(regionId, index, id)!;
+    expect(card.shortName).toBe(county.shortName);
+    expect(card.level.landmark.label).toBe(county.level.landmark.label);
+    expect(card.level.timeLimit).toBe(county.level.timeLimit);
+    expect(card.level.dollarTarget).toBe(county.level.dollarTarget);
     expect(county.seed).toBe(seed);
     expect(county.shortName).toBe(site.name);
     sizes.set(districtId, (sizes.get(districtId) ?? 0) + 1);

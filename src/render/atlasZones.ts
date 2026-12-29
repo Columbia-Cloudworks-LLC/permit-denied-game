@@ -3,7 +3,7 @@ import { ottawaZone, type CanadaZone, capitalZone, visitedCounties, type Referen
 import type { CountyProgress } from '../game/countyProgress';
 import type { AtlasData } from '../world/atlas';
 import type { RegionDef } from '../world/regions';
-import { countyId } from '../world/counties';
+import { countyId } from '../world/districtInfo';
 import bands from '../world/timeZoneBands.json';
 import './atlasZones.css';
 

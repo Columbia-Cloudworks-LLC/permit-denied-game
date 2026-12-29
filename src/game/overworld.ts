@@ -54,9 +54,6 @@ export { countyAt, countyEnvironment, countyId, countySeed, countyWeather, regio
 export { countyClimate, regionClimate } from '../world/regionClimate';
 export { regionalPlacement } from '../world/regionalCatalog';
 export { regionById, REGIONS } from '../world/regions';
-export { loadAtlas, type AtlasData } from '../world/atlas';
-export { AtlasView } from '../render/atlasView';
-export type { CountyViewState } from '../render/overworldMap';
 
 /**
  * Resolve either an exact destination or an original district link. Sandbox re-rolls
@@ -98,8 +95,7 @@ export function placementForRules(rules: Pick<SessionRules, 'regionId' | 'county
   return applyProfile(regionalPlacement(region, rules.countyIndex), site);
 }
 
-export { recentPlaces, recordVisit } from './placeIndex';
-export { findPlace } from '../render/placeFinder';
+export { recordVisit } from './placeIndex';
 export { destinationById, destinationFor } from '../world/destinations';
 
 /** Validate before replacing a live run. Old district-only recordings resolve to the original site. */

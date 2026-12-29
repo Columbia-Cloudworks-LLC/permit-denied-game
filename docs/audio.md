@@ -11,7 +11,7 @@ Open **Settings → Sound mixer** during a pause or from the title. The six slid
 
 ## Audio path
 
-The game unlocks one Web Audio context. The sound engine and mixer panel load separately from the startup code. AudioBus retains lightweight synthesis for startup, unavailable banks and special effects. Stage reads the existing simulation events and clocks. It never writes simulation state or draws from the simulation random stream.
+The first menu gesture unlocks one Web Audio context and loads the machine bank for interface cues. The mixer loads other banks as needed for samples. Entering a site keeps that context and the saved mix, then prepares the remaining gameplay audio. The service worker caches all four files for offline play independently of decoding. AudioBus retains lightweight synthesis for startup, unavailable banks and special effects. Stage reads the existing simulation events and clocks. It never writes simulation state or draws from the simulation random stream.
 
 The machine follows throttle, track speed, resistance, steering, heat, blade load, ground and attachments. County checks local buildings, power, mounted equipment, weather, traffic, patrols, hazards and the visible spotter. Climate and selected city plans influence the shared regional sounds. The listener moves toward the camera at wide zoom. Walls attenuate and filter distant sources until they fall.
 

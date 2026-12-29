@@ -128,7 +128,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Player-facing menus and HUD only. Debug-binder, season, ice and performance suites
+    # Offline startup, player-facing menus and HUD. Debug-binder, season, ice and performance suites
     # stay runnable locally through verify-release.mjs; season/ice rules are unit-tested.
     steps:
       - uses: actions/checkout@v7.0.1
@@ -144,6 +144,7 @@ jobs:
           name: game-build
           path: dist
       - uses: ./.github/actions/setup-playwright
+      - run: npm run test:startup
       - run: node scripts/verify-release.mjs
         env:
           RELEASE_TEST_SUITE: menus,hud

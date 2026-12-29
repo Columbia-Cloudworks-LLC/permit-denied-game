@@ -1,16 +1,13 @@
-import { destinationFor, destinationPlan, type Destination } from './destinations';
+import { destinationFor, type Destination } from './destinations';
+import { destinationPlan } from './destinationPlans';
 import { campaignLevelById, type CampaignLevelDef } from '../game/campaign';
-import { hashSeed } from '../game/rng';
+export { CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, countyId, countySeed, countyWeather } from './districtInfo';
 import { COUNTY_ARCHETYPES, REGIONAL_FLAVORS, regionalLandmark, type CountyArchetype } from './regionalCatalog';
 import { profileFor } from './placeProfiles';
 import { regionalLevel } from './regionalPlacement';
 import { regionById, REGIONS, type RegionDef } from './regions';
 import { cityPlanFor } from './cityPlans';
 import { countyBiome as climateCountyBiome, countyClimate } from './regionClimate';
-import { rollWeatherCondition, type SeasonId, type WeatherConditionId } from './season';
-
-export const COUNTIES_PER_REGION = 7;
-export const CAPITOL_COUNTY_INDEX = 7;
 
 export interface CountyDef {
   destinationId: string;
@@ -27,14 +24,6 @@ export interface CountyDef {
   level: CampaignLevelDef;
   /** Original district seed or the selected sibling’s independent layout seed. */
   seed: number;
-}
-
-export function countyId(regionId: string, index: number): string {
-  return `${regionId}#${index}`;
-}
-
-export function countySeed(regionId: string, index: number): number {
-  return hashSeed(countyId(regionId, index));
 }
 
 const COUNTY_NAMES: Readonly<Record<CountyArchetype['id'], string>> = {
@@ -100,11 +89,6 @@ export function countyAt(regionId: string, index: number, destinationId?: string
 
 export function allCounties(): CountyDef[] {
   return REGIONS.flatMap(regionCounties);
-}
-
-/** Map-load weather roll: the map seed changes each time the overworld opens; the season never does. */
-export function countyWeather(mapSeed: number, season: SeasonId, regionId: string, index: number, destinationId?: string): WeatherConditionId {
-  return rollWeatherCondition(season, (mapSeed ^ countySeed(regionId, index)) >>> 0, countyClimate(regionId, index, destinationId));
 }
 
 /** The county's biome and climate zone: what its ground, sky and buildings are generated for. */

@@ -635,7 +635,7 @@ it('sweeps the maps away for a loading card, then starts the county once it has 
   }
 });
 
-it('clears progress only from the main menu, and only after a confirmation that says what goes', () => {
+it('clears progress only from the main menu, and only after a confirmation that says what goes', async () => {
   menu.show('pause', running);
   expect(menu.root.querySelector('[data-nav="reset"]')).toBeNull();
   menu.show(null);
@@ -659,6 +659,7 @@ it('clears progress only from the main menu, and only after a confirmation that 
   button('[data-nav="reset"]').click();
   button('[data-menu-action="clear-progress"]').click();
   expect(actions.clearProgress).toHaveBeenCalledOnce();
+  await Promise.resolve();
   expect(menu.root.querySelector('[role="status"]')!.textContent).toMatch(/Progress cleared/);
   expect(menu.root.querySelector('[data-menu-action="clear-progress"]')).toBeNull();
 });

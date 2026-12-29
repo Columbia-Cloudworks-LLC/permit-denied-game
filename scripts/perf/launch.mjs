@@ -34,7 +34,7 @@ export async function openGame(browser, options, query) {
     localStorage.setItem(terms, version);
     localStorage.setItem(analytics, "declined");
   }, [TERMS_KEY, TERMS_VERSION, ANALYTICS_KEY]);
-  await page.route(dev ? "**/src/main.ts*" : "**/assets/game-*.js", async route => {
+  await page.route(dev ? "**/src/main.ts*" : "**/assets/Game-*.js", async route => {
     const response = await route.fetch();
     const source = await response.text();
     entry = createHash("sha256").update(source).digest("hex");

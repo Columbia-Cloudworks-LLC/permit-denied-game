@@ -82,6 +82,7 @@ export class Mixer {
   private readonly last = new Map<string, number>();
   private readonly duck: GainNode;
   private preview?: Voice;
+  protected inGame = false;
 
   constructor(
     readonly ctx: AudioContext,
@@ -127,7 +128,7 @@ export class Mixer {
       } catch {
         /* Session only. */
       }
-      if (this.mix.dispatch && this.mix.voice) void this.load('dispatch');
+      if (this.inGame && this.mix.dispatch && this.mix.voice) void this.load('dispatch');
     }
   }
 

@@ -1,6 +1,6 @@
 import { cityHistory, compareVersions } from '../world/cityHistory';
 import { searchPlaces } from '../game/placeIndex';
-import { CAPITOL_COUNTY_INDEX } from '../world/counties';
+import { CAPITOL_COUNTY_INDEX } from '../world/districtInfo';
 import { DESTINATIONS, type Destination } from '../world/destinations';
 import { regionById } from '../world/regions';
 import './cityIndex.css';

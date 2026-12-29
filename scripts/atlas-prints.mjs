@@ -171,7 +171,8 @@ async function photograph({ site, preset }) {
 }
 
 try {
-  const { DESTINATIONS: sites, destinationPlan } = await server.ssrLoadModule('/src/world/destinations.ts');
+  const { DESTINATIONS: sites } = await server.ssrLoadModule('/src/world/destinations.ts');
+  const { destinationPlan } = await server.ssrLoadModule('/src/world/destinationPlans.ts');
   const { profileFor } = await server.ssrLoadModule('/src/world/placeProfiles.ts');
   const workers = Number(process.env.PHOTO_WORKERS || 2);
   if (!Number.isInteger(workers) || workers < 1 || workers > 8) throw Error('Choose 1–8 workers');
