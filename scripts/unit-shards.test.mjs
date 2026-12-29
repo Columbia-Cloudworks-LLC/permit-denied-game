@@ -37,3 +37,20 @@ test('long suites lead their own jobs and smaller suites fill the lightest job f
   assert.deepEqual(win.map(job => job.files), [[files[0], files[3]], [files[1], files[2]]]);
   assert.deepEqual(linux.map(job => job.files), [[files[1]], [files[0], files[2], files[3]]]);
 });
+
+test('the game suites share one compiler without starving filtered shards', () => {
+  const game = ['Game', 'GameChallenge', 'GameReplay', 'GameCareer']
+    .map(name => ({ moduleId: resolve(root, 'src/game/' + name + '.test.ts') }));
+  const all = files.concat(game);
+  for (const windows of [false, true]) {
+    const count = windows ? 6 : 5;
+    const jobs = partition([...all].reverse(), root, count, timings, windows);
+    assert.deepEqual(jobs, partition(all, root, count, timings, windows));
+    assert.deepEqual(jobs[0].files.slice(0, game.length), game);
+    assert.ok(jobs.every(job => job.files.length));
+    assert.deepEqual(new Set(jobs.flatMap(job => job.files)), new Set(all));
+    assert.equal(jobs.flatMap(job => job.files).length, all.length);
+    const filtered = partition(game, root, 4, timings, windows);
+    assert.ok(filtered.every(job => job.files.length === 1));
+  }
+});

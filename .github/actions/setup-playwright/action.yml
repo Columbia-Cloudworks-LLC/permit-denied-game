@@ -2,6 +2,9 @@ name: Prepare browser checks
 description: >-
   Prepare the pinned headless Chromium and FFmpeg with their system dependencies.
 inputs:
+  probe-runtime:
+    description: Use the cached shell if it can already launch and render on this runner.
+    default: 'false'
   wait-for-build:
     description: Require the current run's verified build before downloading it (needs actions read access).
     default: 'false'
@@ -16,12 +19,29 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-shell-${{ runner.os }}-${{ steps.version.outputs.version }}
-    - if: steps.cache.outputs.cache-hit != 'true'
+    # Functional checks can use a working browser on the hosted image.
+    # Keep full font provisioning for the published title screenshot.
+    - id: probe
+      if: inputs.probe-runtime == 'true' && steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        if node --input-type=module <<'JS'
+        import { chromium } from 'playwright';
+        const browser = await chromium.launch({ headless: true });
+        try {
+          const page = await browser.newPage();
+          await page.setContent('<h1>Permit Denied</h1>');
+          await page.screenshot();
+        } finally {
+          await browser.close();
+        }
+        JS
+        then
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        fi
+    - if: steps.probe.outputs.ready != 'true'
       shell: bash
       run: npx playwright install --with-deps --only-shell chromium
-    - if: steps.cache.outputs.cache-hit == 'true'
-      shell: bash
-      run: npx playwright install-deps chromium
 
     - name: Require the verified build from this workflow run
       if: inputs.wait-for-build == 'true'

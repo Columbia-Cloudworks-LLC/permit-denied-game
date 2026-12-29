@@ -154,6 +154,7 @@ jobs:
       - run: npm ci
       - uses: ./.github/actions/setup-playwright
         with:
+          probe-runtime: 'true'
           wait-for-build: 'true'
       - uses: actions/download-artifact@v8.0.1
         with:
@@ -231,6 +232,7 @@ jobs:
       - run: npm ci
       - uses: ./.github/actions/setup-playwright
         with:
+          probe-runtime: 'true'
           wait-for-build: 'true'
       - uses: actions/download-artifact@v8.0.1
         with:
