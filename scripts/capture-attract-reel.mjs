@@ -4,14 +4,17 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'vite';
 import { withGameCapture } from './capture/harness.mjs';
-import { atlas, selectBeats, resolveBeat, checkShot } from './attract/plan.mjs';
+import { atlas, selectBeats, resolveBeat } from './attract/plan.mjs';
+import { frameRange, joinWide, loadShot, wideRanges } from './attract/parts.mjs';
 import { captureBeat } from './attract/capture.mjs';
 import { encode, movie, poster } from './attract/encode.mjs';
 import { verify } from './attract/verify.mjs';
 
 const { values } = parseArgs({ options: {
+  'split-wide': { type: 'boolean' },
   plan: { type: 'boolean' }, built: { type: 'boolean' }, edge: { type: 'boolean' }, slot: { type: 'string' }, stitch: { type: 'boolean' },
 } });
+assert.ok(!values['split-wide'] || values.stitch, '--split-wide requires --stitch');
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const { version } = await json('package.json');
 const buildId = { version, commit: process.env.DEPLOY_SHA || 'local' };
@@ -28,7 +31,9 @@ async function record(choices, dir) {
     const results = [];
     for (const choice of choices) {
       const start = performance.now();
-      const shot = await resolveBeat(choice, beat => captureBeat(session, dir, beat));
+      const worker = values.slot ?? choice.pin.slot;
+      const shot = await resolveBeat(choice, beat =>
+        captureBeat(session, join(dir, 'reel-' + worker), beat, frameRange(worker, choice, beat)));
       const captureMs = Math.round(performance.now() - start);
       console.log(shot.beat.slot, { captureMs, renderMs: shot.evidence.renderMs });
       results.push({ ...shot, captureMs });
@@ -41,13 +46,17 @@ async function assemble() {
   await mkdir(out, { recursive: true });
   const dir = await mkdtemp(join(out, 'capture-'));
   try {
-    const shots = values.stitch ? await Promise.all(plan.map(async choice => {
-      const input = await json(join(parts, 'reel-' + choice.pin.slot, 'shot.json'));
-      return checkShot(input, buildId, choice);
+    const inputs = plan.map(({ pin }) => join(values.stitch ? parts : dir, 'reel-' + pin.slot));
+    const shots = values.stitch ? await Promise.all(plan.map((choice, i) => {
+      if (values['split-wide'] && choice.pin.slot === 'wide') {
+        inputs[i] = join(dir, 'reel-wide');
+        return joinWide(parts, inputs[i], buildId, choice);
+      }
+      return loadShot(inputs[i], buildId, choice);
     })) : await record(plan, dir);
     const beats = shots.map(shot => shot.beat);
     const start = performance.now();
-    encode(dir, beats, values.stitch ? parts : dir);
+    encode(dir, beats, inputs);
     const encoded = performance.now();
     const metrics = verify(dir, beats);
     const encodeMs = Math.round(encoded - start);
@@ -71,10 +80,11 @@ for (const { pin, pick, reason } of plan) {
   console.log(pin.slot, shot.source, shot.id, shot.label, 'fallback', pin.id, reason ?? '');
 }
 if (values.slot !== undefined) {
-  const choice = plan.find(item => item.pin.slot === values.slot);
+  const slot = wideRanges.has(values.slot) ? 'wide' : values.slot;
+  const choice = plan.find(item => item.pin.slot === slot);
   assert.ok(choice && !values.stitch && !values.plan, 'Select a single valid slot to record');
   const [shot] = await record([choice], parts);
-  await writeFile(join(parts, 'reel-' + choice.pin.slot, 'shot.json'), JSON.stringify({ buildId, shot }));
+  await writeFile(join(parts, 'reel-' + values.slot, 'shot.json'), JSON.stringify({ buildId, shot }));
 } else if (!values.plan) {
   await assemble();
 }

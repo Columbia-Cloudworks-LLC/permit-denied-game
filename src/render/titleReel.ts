@@ -25,11 +25,18 @@ export function mountTitleReel(root: HTMLElement): () => void {
   let ready = false;
   let frame = 0;
   let video: HTMLVideoElement | undefined;
+  let intro: MutationObserver | undefined;
+  let painted = false;
+  let started = false;
 
   function stop() {
     if (!video) return;
     const previous = video;
     video = undefined;
+    painted = started = false;
+    cancelAnimationFrame(frame);
+    previous.onloadeddata = null;
+    previous.onprogress = previous.oncanplay = previous.oncanplaythrough = null;
     previous.pause();
     previous.remove();
     previous.removeAttribute('src');
@@ -56,7 +63,22 @@ export function mountTitleReel(root: HTMLElement): () => void {
       clip.defaultMuted = clip.muted = true;
       clip.loop = true;
       clip.playsInline = true;
-      clip.preload = 'metadata';
+      // The URL is attached only after two paints and the motion checks.
+      // Let the browser buffer the opening shot while the permit is stamped.
+      clip.preload = 'auto';
+      clip.onprogress = clip.oncanplay = clip.oncanplaythrough = () => {
+        if (clip === video) sync();
+      };
+      // A transparent video can defer its first composite until play(),
+      // losing the opening frames even with the whole file buffered. Paint
+      // the matching, paused first frame before starting the media clock.
+      clip.onloadeddata = () => {
+        if (clip !== video) return;
+        clip.classList.add('decoded');
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => { painted = true; sync(); });
+        });
+      };
       clip.onplaying = () => clip.classList.add('playing');
       clip.ontimeupdate = () => {
         const label = locationAt(clip.currentTime);
@@ -67,6 +89,13 @@ export function mountTitleReel(root: HTMLElement): () => void {
       clip.src = '/atlas/title-reel.webm';
     }
     const current = video;
+    if (!started) {
+      const buffered = current.buffered;
+      if (!painted || intro || current.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ||
+          !buffered.length || buffered.start(0) > .05 || buffered.end(0) < 4.5) return;
+      started = true;
+      current.onprogress = current.oncanplay = current.oncanplaythrough = null;
+    }
     void current.play().catch(error => {
       // Hiding the tab can interrupt a pending play(). A policy or codec failure keeps the still.
       if (video === current && error?.name !== 'AbortError') stop();
@@ -76,7 +105,21 @@ export function mountTitleReel(root: HTMLElement): () => void {
   // No media request competes with the first paint, even on a cold connection.
   poster.onload = () => {
     frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => { ready = true; sync(); });
+      frame = requestAnimationFrame(() => {
+        const paper = root.querySelector('.permit-enter:not(.permit-ready)');
+        if (paper) {
+          // The intro can be skipped. Follow its actual end instead of a timer.
+          intro = new MutationObserver(() => {
+            if (!paper.classList.contains('permit-ready') && paper.classList.contains('permit-enter')) return;
+            intro?.disconnect();
+            intro = undefined;
+            sync();
+          });
+          intro.observe(paper, { attributes: true, attributeFilter: ['class'] });
+        }
+        ready = true;
+        sync();
+      });
     });
   };
   poster.src = '/atlas/title-poster.webp';
@@ -88,6 +131,7 @@ export function mountTitleReel(root: HTMLElement): () => void {
   return () => {
     events.abort();
     cancelAnimationFrame(frame);
+    intro?.disconnect();
     poster.onload = null;
     stop();
     poster.remove();

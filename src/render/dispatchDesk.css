@@ -235,7 +235,7 @@
   object-position: 50% 52%;
 }
 .title-open video.title-backdrop { opacity: 0; }
-.title-open video.title-backdrop.playing { opacity: 1; }
+.title-open video.title-backdrop.decoded { opacity: 1; }
 .operator-menu.title-open::before {
   content: '';
   z-index: -1;

@@ -42,8 +42,8 @@ export function encode(dir, beats, sources) {
   const { width, height, fps, frames } = limits;
   const raw = join(dir, 'cut.yuv');
   const output = join(dir, movie);
-  const inputs = beats.flatMap(beat => ['-framerate', String(fps), '-start_number', '0',
-    '-threads', '2', '-i', join(sources, 'reel-' + beat.slot, '%03d.jpg')]);
+  const inputs = sources.flatMap(folder => ['-framerate', String(fps), '-start_number', '0',
+    '-threads', '2', '-i', join(folder, '%03d.jpg')]);
   ffmpeg(['-filter_complex_threads', '3', ...inputs, '-filter_complex', transitions(beats),
     '-map', '[out]', '-an', '-fps_mode', 'passthrough', '-f', 'rawvideo', raw]);
   if (statSync(raw).size !== frames * width * height * 1.5) throw Error('Incomplete four-beat cut');

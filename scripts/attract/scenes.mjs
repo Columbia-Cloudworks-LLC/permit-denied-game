@@ -125,7 +125,7 @@ export async function prepareScene(beat) {
     } else throw Error('Unknown action ' + action);
   }
 
-  window.reelFrame = frame => {
+  window.reelFrame = (frame, capture = true) => {
     // A named replay can be featured in either of the last two slots.
     const duration = action === 'tower' ? 135 : action === 'bridge' ? 165 : frames;
     const i = frame < 0 ? frame : frame * duration / frames;
@@ -139,11 +139,25 @@ export async function prepareScene(beat) {
       renderer.draw(town, game.dozer, game.particles, game.birds, n > 1 ? 1 / 60 : 1 / 30, true);
       renderer.hudOverlay.visible = false;
       renderer.cashPopups.root.visible = action === 'tower' || action === 'ram';
-      game.app.render();
+      if (action === 'tower') {
+        // Keep the stacked scrap and cash rewards together as the camera
+        // pushes in. Reserve headroom for the title's 1199 × 630 cover crop.
+        const popups = renderer.cashPopups.root;
+        popups.y = 0;
+        const top = Math.min(...popups.children.filter(node => node.visible).map(node => node.getBounds().minY));
+        if (top < 80) popups.y = (80 - top) / renderer.zoom;
+      }
+      if (capture) game.app.render();
     }
+    if (!capture) return;
     const evidence = { tick, cells: game.runCells };
     if (action === 'bridge') evidence.dropped = dropped();
-    if (action === 'tower') evidence.phase = tower.coreCollapse.phase;
+    if (action === 'tower') {
+      evidence.phase = tower.coreCollapse.phase;
+      for (const node of renderer.cashPopups.root.children) {
+        if (node.visible && node.getBounds().minY < 79) throw Error('Clipped tower reward at frame ' + frame);
+      }
+    }
     return { evidence, image: game.app.canvas.toDataURL('image/jpeg', .978).split(',')[1] };
   };
 }

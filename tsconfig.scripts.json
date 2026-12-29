@@ -33,6 +33,7 @@
     "scripts/terms-version.mjs",
     "scripts/capture/harness.mjs",
     "scripts/attract/plan.mjs",
+    "scripts/attract/parts.mjs",
     "scripts/attract/encode.mjs",
     "scripts/attract/verify.mjs",
     "scripts/attract/pack.mjs",

@@ -38,24 +38,31 @@ await withGameCapture(async ({ browser, origin }) => {
   await play.hover();
   const cues = timeline(report.shots.map(s => s.beat));
   const result = await video.evaluate(async clip => {
-    const labels = [];
-    let last = 0, loops = 0;
+    const labels = [], dropped = [];
+    const buffered = clip.buffered.length ? clip.buffered.end(0) : 0;
+    let last = 0, loops = 0, previousDrops = 0;
     const end = performance.now() + 55_000;
     while (loops < 2) {
       if (performance.now() > end || clip.error) throw Error('Playback stalled');
       const label = clip.closest('.title-open').dataset.location;
       if (label !== labels.at(-1)) labels.push(label);
-      if (clip.currentTime < last - 10) loops++;
+      if (clip.currentTime < last - 10) {
+        const total = clip.getVideoPlaybackQuality().droppedVideoFrames;
+        dropped.push(total - previousDrops);
+        previousDrops = total;
+        loops++;
+      }
       last = clip.currentTime;
       await new Promise(resolve => setTimeout(resolve, 75));
     }
-    return { labels, muted: clip.muted, inline: clip.playsInline, loop: clip.loop, duration: clip.duration };
+    return { labels, buffered, dropped, muted: clip.muted, inline: clip.playsInline, loop: clip.loop, duration: clip.duration };
   });
   const labels = cues.map(cue => cue.label);
   const expected = [...labels, ...labels, labels[0]].filter((label, i, all) => i === 0 || label !== all[i - 1]);
   assert.deepEqual(result.labels, expected);
   assert.ok(result.muted && result.inline && result.loop);
   assert.equal(result.duration, 20);
+  assert.ok(result.buffered >= 4.5, 'Playback started without a buffered opening shot');
   assert.equal(new Set(requests).size, 1, 'Expected one reel URL');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await video.waitFor({ state: 'detached' });

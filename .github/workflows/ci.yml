@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slot: [origin, wide, gimmick, payoff]
+        slot: [origin, wide-1, wide-2, wide-3, wide-4, gimmick, payoff]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -79,7 +79,7 @@ jobs:
           pattern: reel-*
           path: artifacts/attract-shots
       - name: Stitch and verify the release cut
-        run: npm run capture:reel -- --stitch
+        run: npm run capture:reel -- --stitch --split-wide
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: attract-reel

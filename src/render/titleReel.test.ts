@@ -22,11 +22,27 @@ beforeEach(() => {
 
 afterEach(() => {
   stop();
+  root.replaceChildren();
   root.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+
+function buffer(end: number) {
+  const clip = video()!;
+  Object.defineProperties(clip, {
+    readyState: { value: 4, configurable: true },
+    buffered: { value: { length: 1, start: () => 0, end: () => end }, configurable: true },
+  });
+  clip.dispatchEvent(new Event('progress'));
+  if (!clip.classList.contains('decoded')) {
+    clip.dispatchEvent(new Event('loadeddata'));
+    expect(clip.play).not.toHaveBeenCalled();
+    expect(clip.classList.contains('decoded')).toBe(true);
+    vi.advanceTimersByTime(40);
+  }
+}
 
 function paintPoster() {
   poster().dispatchEvent(new Event('load'));
@@ -42,6 +58,12 @@ it('paints the poster before requesting a muted loop and follows the cut back to
   vi.advanceTimersToNextFrame();
   const clip = video()!;
   expect(clip.muted && clip.loop && clip.playsInline).toBe(true);
+  expect(clip.preload).toBe('auto');
+  buffer(.3);
+  clip.dispatchEvent(new Event('canplay'));
+  expect(clip.play).not.toHaveBeenCalled();
+  buffer(4.5);
+  buffer(20);
   expect(clip.play).toHaveBeenCalledOnce();
   expect(clip.classList.contains('playing')).toBe(false);
   clip.dispatchEvent(new Event('playing'));
@@ -51,6 +73,42 @@ it('paints the poster before requesting a muted loop and follows the cut back to
     clip.dispatchEvent(new Event('timeupdate'));
     expect(root.dataset.location).toContain(place);
   }
+});
+
+it('cancels the first decoded frame before its deferred play', () => {
+  paintPoster();
+  const clip = video()!;
+  clip.dispatchEvent(new Event('loadeddata'));
+  vi.advanceTimersToNextFrame();
+  stop();
+  vi.advanceTimersByTime(40);
+  expect(clip.play).not.toHaveBeenCalled();
+  expect(video()).toBeNull();
+});
+
+it('buffers behind the permit intro and starts once when the stamp finishes', async () => {
+  const paper = document.createElement('div');
+  paper.className = 'permit-enter';
+  root.append(paper);
+  paintPoster();
+  buffer(20);
+  expect(video()!.play).not.toHaveBeenCalled();
+  paper.classList.add('permit-ready');
+  await vi.advanceTimersByTimeAsync(1);
+  expect(video()!.play).toHaveBeenCalledOnce();
+});
+
+it('cancels a buffered start if the player leaves during the intro', async () => {
+  const paper = document.createElement('div');
+  paper.className = 'permit-enter';
+  root.append(paper);
+  paintPoster();
+  buffer(20);
+  stop();
+  paper.classList.add('permit-ready');
+  await vi.advanceTimersByTimeAsync(1);
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+  expect(video()).toBeNull();
 });
 
 it('never loads media in still mode and releases an active download when motion is reduced', () => {
@@ -88,6 +146,7 @@ it('keeps the same poster on a decode failure', () => {
 it('absorbs autoplay rejection without hiding the poster', async () => {
   vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'));
   paintPoster();
+  buffer(20);
   await Promise.resolve();
   expect(video()).toBeNull();
   expect(poster().isConnected).toBe(true);
