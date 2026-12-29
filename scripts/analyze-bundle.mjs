@@ -2,9 +2,16 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** Uncompressed JS listed by the game HTML (entry + modulepreload). */
-export const INITIAL_GAME_JS_BUDGET_BYTES = 1_880_000;
-/** Matches `build.chunkSizeWarningLimit` in vite.config.ts (kB → bytes). */
+/** Keep the title below 150 decimal KB, using uncompressed bytes. */
+export const INITIAL_GAME_JS_BUDGET_BYTES = 149_999;
+/** Cumulative JS requested by the page. Offline installation is measured separately. */
+export const PLAY_BUDGETS = {
+  title: INITIAL_GAME_JS_BUDGET_BYTES,
+  settings: 150_000,
+  atlas: 500_000,
+  gameplay: 3_750_000,
+};
+/** Per-chunk limit in bytes. */
 export const APP_CHUNK_BUDGET_BYTES = 650 * 1024;
 export const VENDOR_CHUNK_BUDGET_BYTES = 650 * 1024;
 
@@ -50,6 +57,14 @@ export async function analyzeGameBundle(root = "dist") {
   const html = await readFile(path.join(root, "index.html"), "utf8");
   const listed = listedJsFromHtml(html);
   if (listed.length === 0) throw new Error("Game HTML lists no JavaScript modules");
+  return measureScripts(root, listed);
+}
+
+/**
+ * @param {string} root
+ * @param {string[]} listed
+ */
+export async function measureScripts(root, listed) {
   const chunks = [];
   let initialBytes = 0;
   for (const href of listed) {
@@ -63,11 +78,13 @@ export async function analyzeGameBundle(root = "dist") {
 
 /**
  * @param {{ listed: string[], chunks: { href: string, bytes: number, vendor: boolean }[], initialBytes: number }} report
+ * @param {keyof PLAY_BUDGETS} [phase]
  */
-export function assertBundleBudget(report) {
+export function assertBundleBudget(report, phase) {
   const oversize = [];
-  if (report.initialBytes > INITIAL_GAME_JS_BUDGET_BYTES) {
-    oversize.push(`initial game JS ${report.initialBytes} bytes exceeds ${INITIAL_GAME_JS_BUDGET_BYTES}`);
+  const budget = phase ? PLAY_BUDGETS[phase] : INITIAL_GAME_JS_BUDGET_BYTES;
+  if (report.initialBytes > budget) {
+    oversize.push(`${phase ?? "initial game"} JS ${report.initialBytes} bytes exceeds ${budget}`);
   }
   for (const chunk of report.chunks) {
     const limit = chunk.vendor ? VENDOR_CHUNK_BUDGET_BYTES : APP_CHUNK_BUDGET_BYTES;

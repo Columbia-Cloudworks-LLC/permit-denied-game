@@ -927,6 +927,22 @@ dt { color: #d9b96f; font: bold 11px/1.5 var(--mono); } dd { margin: 0; color: #
 @keyframes atlas-leave-right { to { transform: translateX(115%) rotate(9deg); } }
 @keyframes atlas-leave-fade { to { opacity: 0; } }
 .atlas-splash { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; padding: 16px; animation: atlas-splash-in .3s ease-out .2s backwards; }
+/* Stay above the newly mounted game HUD until the first frame is ready. */
+.travel-cover {
+  --atlas-ink: #2c2520;
+  --pencil: #c4241c;
+  --paper: #e8dcc4;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background: radial-gradient(ellipse at center, #354137, #151e19);
+  padding: 20px;
+}
+.travel-cover .atlas-splash { animation: none; }
+.travel-cover .splash-card a { display: inline-block; padding: 12px; color: #7d1f17; font-weight: bold; }
 @keyframes atlas-splash-in { from { opacity: 0; transform: translateY(14px); } }
 .splash-card { width: min(520px, 100%); padding: 26px 28px 22px; text-align: center; color: var(--atlas-ink); background: #f3e9d3; border: 2px solid var(--atlas-ink); outline: 1px solid var(--atlas-ink); outline-offset: 4px; box-shadow: 0 18px 44px #000b; transform: rotate(-.6deg); }
 .splash-card p { margin: 0; }

@@ -1,3 +1,4 @@
+import { createServer, type Plugin, type ViteDevServer } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 import { facebookMetadata, facebookPageUrl } from "./scripts/facebook-metadata.mjs";
@@ -37,18 +38,46 @@ const NON_GAME_PAGES = ["/designer/", "/privacy/", "/terms/"];
 const VENDOR_CHUNKS: [string, string[]][] = [
   // Shared dynamic import helper must not pull Pixi into the legal pages.
   ["preload", ["vite/preload-helper"]],
-  ["pixi", ["node_modules/pixi.js", "node_modules/@pixi/"]],
+  // Keep common scene primitives together. Grouping all of Pixi here also
+  // pulls its optional WebGPU and Canvas renderers into every WebGL session.
+  ["pixi", ["node_modules/pixi.js/lib/scene/graphics/shared/Graphics.mjs", "node_modules/pixi.js/lib/scene/container/Container.mjs"]],
   ["analytics", ["node_modules/@vercel/analytics"]],
   ["buildings", ["/src/world/data/"]],
   // Dozer, road vehicles, traffic and rail cars: split from `town` to keep that chunk under its limit.
   ["vehicles", ["/src/vehicle/"]],
-  // Vertex sampling, drainage and pad fitting are shared by terrain planning, contact and rendering.
-  // Keep clamp and pointBounds here too. Otherwise relief imports them from vehicles,
-  // which already depends on the terrain samplers in relief.
-  ["relief", ["/src/game/math.ts", "/src/world/elevation.ts", "/src/world/geography.ts", "/src/world/terracing.ts", "/src/world/footprint.ts", "/src/world/groundCondition.ts", "/src/world/climate.ts"]],
+  // The atlas shows clock, payout and response information before any simulation.
+  ["districtRules", ["/src/game/campaign.ts", "/src/game/authority.ts"]],
+  // Title preferences use these helpers without loading traffic and demolition.
+  ["climate", ["/src/game/rng.ts", "/src/world/season.ts", "/src/world/biomes.ts", "/src/world/climate.ts"]],
+  // Keep clamp and pointBounds with terrain sampling to avoid a cycle with vehicles.
+  ["relief", ["/src/game/math.ts", "/src/world/elevation.ts", "/src/world/geography.ts", "/src/world/terracing.ts", "/src/world/footprint.ts", "/src/world/groundCondition.ts"]],
   // Building detail and paint helpers shared by the town renderer and gameplay artwork.
   ["finishes", ["/src/render/palette.ts", "/src/render/civicStyle.ts", "/src/render/buildingLod.ts", "/src/render/lighting.ts"]],
 ];
+
+/** Evaluate the small card data export using the same code as the tests. The
+ * browser gets only the facts, so a new plan never needs a second hand-edited
+ * entry and its rendering imports cannot become dependencies of the map. */
+function atlasCards(): Plugin {
+  let dev: ViteDevServer | undefined;
+  return {
+    name: 'atlas-plan-cards',
+    configureServer(server) { dev = server; },
+    async load(id, options) {
+      if (options?.ssr || !id.endsWith('/src/world/planCards.ts')) return;
+      const server = dev ?? await createServer({
+        configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true },
+        server: { middlewareMode: true, hmr: false, watch: null },
+      });
+      try {
+        const { planCards } = await server.ssrLoadModule('/src/world/planCards.ts');
+        return 'export const planCards = ' + JSON.stringify(planCards) + ';';
+      } finally {
+        if (!dev) await server.close();
+      }
+    },
+  };
+}
 
 const testShared = {
   environment: "node" as const,
@@ -60,7 +89,7 @@ export default defineConfig({
     "import.meta.env.VITE_DEPLOY_SHA": JSON.stringify(deploySha),
     "import.meta.env.VITE_DEPLOY_ENV": JSON.stringify(process.env.VERCEL_ENV ?? ""),
     "import.meta.env.VITE_FACEBOOK_PAGE_URL": JSON.stringify(facebookPageUrl(process.env.FACEBOOK_PAGE_URL, process.env.REQUIRE_FACEBOOK_APP_ID === "1")) },
-  plugins: [compactRawJson(), {
+  plugins: [atlasCards(), compactRawJson(), {
     name: 'facebook-app-metadata',
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ version, commit: deploySha }) });
@@ -100,8 +129,9 @@ export default defineConfig({
     },
     devOptions: { enabled: false },
   })],
-  // Generated capture galleries are not application entry points.
-  optimizeDeps: { entries: ["index.html"], include: ["dompurify"] },
+  // Keep galleries out of discovery. Prebundle Pixi on the dev server so the
+  // first trip doesn't trigger a dependency reload after leaving the title.
+  optimizeDeps: { entries: ["index.html"], include: ["dompurify", "pixi.js"] },
   server: {
     watch: { ignored: ["**/artifacts/**", "**/docs/visual-verification/**"] },
     host: true,
@@ -119,8 +149,7 @@ export default defineConfig({
     minify: "terser",
     terserOptions: { ecma: 2022, compress: { passes: 3 } },
     target: "es2022",
-    // Pixi (~579 kB) and authored building JSON (~624 kB) are the documented
-    // oversized-chunk exceptions; other application splits stay smaller.
+    // The browser budget also checks individual chunks on the route into play.
     chunkSizeWarningLimit: 650,
     rollupOptions: {
       input: { game: 'index.html', designer: 'designer/index.html', privacy: 'privacy/index.html', terms: 'terms/index.html' },

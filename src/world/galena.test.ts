@@ -9,7 +9,8 @@ import { GALENA } from './cityPlans/galena';
 import { createTown } from './town';
 import { validateTown } from './districts';
 import { publicStreetsReachable } from './roads';
-import { destinationFor, destinationPlan } from './destinations';
+import { destinationFor } from './destinations';
+import { destinationPlan } from './destinationPlans';
 
 it('plays the river valley in Galena from either the atlas or the original Illinois district link', () => {
   const region = regionById('US-IL')!;

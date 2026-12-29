@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 
 const vite = await createServer({ server: { middlewareMode: true, watch: null, hmr: false }, logLevel: 'error' });
 try {
-  const { DESTINATIONS, destinationPlan } = await vite.ssrLoadModule('/src/world/destinations.ts');
+  const { DESTINATIONS } = await vite.ssrLoadModule('/src/world/destinations.ts');
+  const { destinationPlan } = await vite.ssrLoadModule('/src/world/destinationPlans.ts');
   const { REGIONS, DISTRICT } = await vite.ssrLoadModule('/src/world/regions.ts');
   const regions = [...REGIONS, DISTRICT].map(({ id, name, kind }) => {
     const sites = DESTINATIONS.filter(site => site.regionId === id);

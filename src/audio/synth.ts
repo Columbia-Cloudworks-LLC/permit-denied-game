@@ -60,6 +60,15 @@ export class CueGate {
 export type ShopCue = 'wrench' | 'spray' | 'latch' | 'construction';
 
 export class AudioBus {
+  constructor(private gameplay = true) {}
+
+  /** Keep the context unlocked by the menu gesture, including its saved mix. */
+  enterGame() {
+    this.gameplay = true;
+    this.stage?.stopPreview();
+    void this.stage?.warm();
+  }
+
   private loading?: Promise<Stage | undefined>;
   private stage?: Stage;
   private get audible() {
@@ -86,7 +95,7 @@ export class AudioBus {
       .then(({ Stage }) => {
         const stage = (this.stage = new Stage(ctx, master));
         stage.connectSynth(this.engineGain, this.grindGain, this.ambientGain);
-        void stage.warm();
+        if (this.gameplay) void stage.warm();
         return stage;
       })
       .catch(() => undefined));

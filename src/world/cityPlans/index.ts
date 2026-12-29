@@ -11,7 +11,8 @@ import { OMAHA } from './omaha';
 import { SEATTLE } from './seattle';
 
 /** The Downtown county (County 6) is the one a city plan replaces. */
-export const CITY_PLAN_COUNTY_INDEX = 6;
+import { CITY_PLAN_COUNTY_INDEX } from '../districtInfo';
+export { CITY_PLAN_COUNTY_INDEX } from '../districtInfo';
 
 /**
  * Authored cities by region. To tailor a region's Downtown: write its plan here, add its landmark

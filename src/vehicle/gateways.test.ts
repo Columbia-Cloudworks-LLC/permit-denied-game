@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlanStreets, type CityPlan } from '../world/cityPlan';
 import { CITY_PLANS } from '../world/cityPlans';
-import { DESTINATIONS, destinationPlan } from '../world/destinations';
+import { DESTINATIONS } from '../world/destinations';
+import { destinationPlan } from '../world/destinationPlans';
 import { RoadBuilder } from '../world/roads';
 import { edgeExitNodes } from '../world/edgeRoads';
 import { trafficGateways, publicReach } from './gateways';

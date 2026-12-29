@@ -4,8 +4,8 @@ import { TITLE } from '../game/constants';
 import { MENU_LABELS as L } from '../game/menuLabels';
 import { OperatorMenu, type MenuActions } from './operatorMenu';
 import { resetSharedCountyProgress, sharedCountyProgress, type ProgressStore } from '../game/countyProgress';
-import { countyWeather } from '../world/counties';
-import { loadOverworld } from '../game/overworldLoader';
+import { countyWeather } from '../world/districtInfo';
+import { countyClimate } from '../world/regionClimate';
 import { resetAtlasCache, schematicAtlas } from '../world/atlas';
 
 let parent: HTMLElement;
@@ -15,14 +15,14 @@ const running = { session: 'challenge', season: 'winter', effects: 'reduced', re
 const heading = () => menu.root.querySelector('#operator-heading')!.textContent;
 const button = (selector: string) => menu.root.querySelector<HTMLButtonElement>(selector)!;
 const key = (target: Element, init: KeyboardEventInit) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
-/** The overworld chunk and atlas load on demand; let the imports, fetch and continuation run. */
-const settle = async () => {
-  await loadOverworld();
-  for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
-};
+// The atlas is independent of gameplay. Wait for the requested view to mount,
+// including on the first click when the map module still needs to load.
+const waitForAtlas = (view: 'world' | 'region' = 'world') => vi.waitFor(() => {
+  expect(menu.root.querySelector(view === 'world' ? '.atlas-macro' : '.atlas-sheet')).not.toBeNull();
+}, { timeout: 5000, interval: 10 });
 const openMap = async () => {
   button('[data-menu-action="open-map"]').click();
-  await settle();
+  await waitForAtlas();
 };
 /** Map shapes are SVG paths, which have no click(); dispatch the event the browser would. */
 const tap = (selector: string) => {
@@ -195,7 +195,7 @@ it('defaults to Time Challenge, switches mode on the state sheet, and deploys wh
   await openMap();
   tap(region('US-IL'));
   go().click();
-  await settle();
+  await waitForAtlas('region');
   expect(pressed('mode')).toEqual(['challenge']);
   expect(menu.root.querySelector('.trip-controls')).toBeNull();
   // Time Challenge keeps the capitol locked until Counties 1–6 clear.
@@ -280,7 +280,7 @@ it('circles the picked county and shows its facts as icon rows', async () => {
   await openMap();
   tap(region('US-IL'));
   go().click();
-  await settle();
+  await waitForAtlas('region');
   // Nothing picked yet: no card, and no circle.
   expect(menu.root.querySelector('.county-card')).toBeNull();
   expect(menu.root.querySelectorAll('[data-stop-id]')).toHaveLength(16);
@@ -388,12 +388,11 @@ it('keeps only the newest map request when Open Map is clicked again while the a
   let release!: (response: Response) => void;
   vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { release = resolve; })));
   menu.show('title');
-  await settle();
   button('[data-menu-action="open-map"]').click();
   button('[data-menu-action="open-map"]').click();
   await vi.waitFor(() => expect(release).toBeTypeOf('function'));
   release(new Response(JSON.stringify(schematicAtlas())));
-  await settle();
+  await waitForAtlas();
   expect(heading()).toBe('North America');
   expect(actions.mapSeed).toHaveBeenCalledOnce();
   // The mounted map's pan/zoom still works: no late request destroyed it.
@@ -413,7 +412,7 @@ it('keeps only the Dispatch map when it is asked for after a world map that is s
   button('[data-menu-action="open-map"]').click();
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
   release(new Response(JSON.stringify(schematicAtlas())));
-  await settle();
+  await waitForAtlas();
   expect(heading()).toBe('North America');
   // A fresh map: nothing preselected, and the season is free to change.
   expect(menu.root.querySelector('[data-region-id][aria-pressed="true"]')).toBeNull();
@@ -483,7 +482,7 @@ it('offers cash out while paused in overtime', () => {
 // Exercise the underlying paused atlas independently of the mission exit controls.
 const pauseMap = async (action: 'state-map' | 'world-map') => {
   menu['openRunMap'](action === 'state-map' ? 'region' : 'overworld');
-  await settle();
+  await waitForAtlas(action === 'state-map' ? 'region' : 'world');
 };
 
 it('opens the state map over a paused run without ending it, and resumes from the running county', async () => {
@@ -571,7 +570,7 @@ it('edits the season on the selected destination without modifying the paused ru
   await pauseMap('world-map');
   expect(pressed('season')).toEqual([]);
   go().click();
-  await settle();
+  await waitForAtlas('region');
   tap(county(7));
   expect(go().disabled).toBe(true);
   tap(county(3));
@@ -604,7 +603,7 @@ it('sweeps the maps away for a loading card, then starts the county once it has 
   vi.useFakeTimers();
   try {
     menu.show('title');
-    button('[data-menu-action="open-map"]').click();
+    await openMap();
     await vi.runAllTimersAsync();
     openRegion('US-OH');
     tap(county(2));
@@ -635,7 +634,7 @@ it('sweeps the maps away for a loading card, then starts the county once it has 
   }
 });
 
-it('clears progress only from the main menu, and only after a confirmation that says what goes', () => {
+it('clears progress only from the main menu, and only after a confirmation that says what goes', async () => {
   menu.show('pause', running);
   expect(menu.root.querySelector('[data-nav="reset"]')).toBeNull();
   menu.show(null);
@@ -659,6 +658,7 @@ it('clears progress only from the main menu, and only after a confirmation that 
   button('[data-nav="reset"]').click();
   button('[data-menu-action="clear-progress"]').click();
   expect(actions.clearProgress).toHaveBeenCalledOnce();
+  await Promise.resolve();
   expect(menu.root.querySelector('[role="status"]')!.textContent).toMatch(/Progress cleared/);
   expect(menu.root.querySelector('[data-menu-action="clear-progress"]')).toBeNull();
 });
@@ -761,7 +761,7 @@ it('reaches the Home Yard from the world and state maps and the title page', asy
   expect(actions.homeYard).toHaveBeenCalledTimes(1);
   tap(region('US-IL'));
   go().click();
-  await settle();
+  await waitForAtlas('region');
   button('.atlas-sheet ~ * [data-menu-action="home-yard"], [data-atlas-bar="sheet"] [data-menu-action="home-yard"]').click();
   expect(actions.homeYard).toHaveBeenCalledTimes(2);
 });
@@ -769,7 +769,6 @@ it('reaches the Home Yard from the world and state maps and the title page', asy
 it('inks the hometown without creating a region, confirms settlement and restores the paused map', async () => {
   menu.show('pause', { ...running, bank: 987 });
   await pauseMap('world-map');
-  await settle();
   const home = menu.root.querySelector<SVGPathElement>('[data-atlas-home]')!;
   expect(home.getAttribute('aria-label')).toContain('Villa Porvenir');
   home.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
@@ -788,7 +787,7 @@ it('inks the hometown without creating a region, confirms settlement and restore
 
 it('resumes the same yard when Mexico is picked during dispatch', async () => {
   menu.openDispatch({ session: 'sandbox', home: true });
-  await settle();
+  await waitForAtlas();
   tap('[data-atlas-home]');
   expect(actions.resume).toHaveBeenCalledOnce();
   expect(actions.homeYard).not.toHaveBeenCalled();
@@ -817,7 +816,6 @@ it('cycles only the skies a county\'s climate can roll: no snow or blizzard in a
   mode('sandbox');
   tap(county(2));
   season('winter');
-  const { countyClimate } = await loadOverworld();
   expect(countyClimate('US-AZ', 2).id).toBe('sonoran-desert');
   const weather = () => menu.root.querySelector<HTMLSelectElement>('#county-weather')!;
   const options = () => [...weather().options].map(option => ({ value: option.value, label: option.textContent! }));

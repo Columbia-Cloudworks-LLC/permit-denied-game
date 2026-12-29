@@ -26,11 +26,14 @@ Finish adding or moving package files before starting Vitest. A running worker c
 | `npm run test:bench` | `bench` | District sim timings and dense-city render samples | Manual / dispatch, not a merge gate |
 | `node --test scripts/*.test.mjs` | — | Operational script tests (paths, deploy helpers, capture harness, and a regeneration of every authored building package into a temp directory) | Linux + Windows |
 | `npm run check` | — | `tsc` for `src` and `checkJs` for operational scripts | Linux + Windows |
+| `npm run test:startup` | — | Built game in Chromium, offline from the title through the first county, including mixer settings and renderer selection | Linux |
 | `npm run build` | — | Typecheck, production bundle, initial-JS budget (`npm run build:dist` skips the typecheck when `check` already ran) | Linux + Windows |
 | `npx fallow dead-code` / `npx fallow dupes` | — | Unused files/exports, import cycles, copy-paste clones (should report none) | Manual |
 | `npm run health` | `unit` + `integration`, script tests | Function complexity and CRAP scored against real coverage (should report none) | Manual |
 
 For a production size check, set `FACEBOOK_PAGE_URL` to the public page URL, `DEPLOY_SHA` to the full commit hash and `VERCEL_ENV` to `production` before running `npm run build`. Without that value the bundler removes the menu link and its icon, so a local build can pass the initial JavaScript budget while the release fails.
+
+See [Production JavaScript budget](bundle-budget.md) for the title, mixer, atlas and gameplay limits. Run `npm run test:startup` after building to include deferred imports and verify that a fresh tab can play offline after installation.
 
 CI and the title-screenshot workflow run on every pull request, not only pull requests into `main`. A stack layer whose base is the previous feature branch still gets Linux and Windows checks and, for an internal PR, its own preview. Fork PRs are not deployed.
 

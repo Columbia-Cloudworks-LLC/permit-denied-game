@@ -263,7 +263,7 @@ export class Hud {
       cashOut: () => this.onCashOut?.(),
       cloud: effects => this.onCloud?.(effects),
       homeYard: () => this.onHomeYard?.(),
-      clearProgress: () => { void this.onClearProgress?.(); },
+      clearProgress: () => this.onClearProgress?.(),
     });
     root.querySelector('#debug-session')!.append(root.querySelector('#hud-session')!);
     this.overlay.addEventListener('keydown', e => {

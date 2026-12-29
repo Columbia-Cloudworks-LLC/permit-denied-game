@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   APP_CHUNK_BUDGET_BYTES,
   INITIAL_GAME_JS_BUDGET_BYTES,
+  PLAY_BUDGETS,
   VENDOR_CHUNK_BUDGET_BYTES,
   assertBundleBudget,
   isVendorChunk,
@@ -33,6 +34,21 @@ describe("bundle listing", () => {
 
 describe("assertBundleBudget", () => {
   const report = (initialBytes, chunks) => ({ listed: chunks.map((c) => c.href), chunks, initialBytes });
+
+  it("requires less than 150 decimal KB of uncompressed startup JavaScript", () => {
+    assert.doesNotThrow(() => assertBundleBudget(report(149_999, [])));
+    assert.throws(() => assertBundleBudget(report(150_000, [])), /initial game JS/);
+  });
+
+  it("checks cumulative imports and individual chunks on every screen", () => {
+    for (const [phase, limit] of Object.entries(PLAY_BUDGETS)) {
+      assert.doesNotThrow(() => assertBundleBudget(report(limit, []), phase));
+      assert.throws(() => assertBundleBudget(report(limit + 1, []), phase), new RegExp(phase + " JS"));
+    }
+    assert.throws(() => assertBundleBudget(report(1_000_000, [
+      { href: "assets/late.js", bytes: APP_CHUNK_BUDGET_BYTES + 1, vendor: false },
+    ]), "gameplay"), /late\.js/);
+  });
 
   it("passes a bundle inside every budget", () => {
     assert.doesNotThrow(() => assertBundleBudget(report(1000, [

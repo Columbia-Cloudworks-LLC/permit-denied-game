@@ -1,5 +1,5 @@
 import "./style.css";
-import { boot } from "./game/Game";
+import { enterSite as boot, openTitle, useTitle } from './game/title';
 import { initPrivacy } from './privacy/privacy';
 import { registerGamePwa } from './pwa/register';
 
@@ -25,4 +25,7 @@ if (customMap) {
     initPrivacy();
     void boot();
   })();
+} else if (useTitle(location.search)) {
+  initPrivacy();
+  openTitle();
 } else { initPrivacy(); void boot(); }

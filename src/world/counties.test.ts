@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN_LEVELS } from '../game/campaign';
 import { allCounties, countyAt, countySeed, countyWeather, regionCounties } from './counties';
-import { destinationFor, destinationPlan } from './destinations';
+import { destinationFor } from './destinations';
+import { destinationPlan } from './destinationPlans';
 import { COUNTY_ARCHETYPES } from './regionalCatalog';
 import { REGIONS, regionById } from './regions';
 import {

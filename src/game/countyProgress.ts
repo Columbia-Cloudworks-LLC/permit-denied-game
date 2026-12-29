@@ -4,7 +4,7 @@ import { parseAtlasRecord } from './atlasStorage';
 import { destinationById, destinationFor } from '../world/destinations';
 import { clearJournal } from './journal';
 import { rememberStop } from './lastStop';
-import { CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, countyId } from '../world/counties';
+import { CAPITOL_COUNTY_INDEX, COUNTIES_PER_REGION, countyId } from '../world/districtInfo';
 import type { SessionKind } from './session';
 
 /**

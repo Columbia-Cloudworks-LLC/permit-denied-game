@@ -26,7 +26,7 @@ await withGameCapture(async ({ openPage }) => {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.locator(".operator-menu.title-open .permit-paper.permit-ready").waitFor();
   await page.getByRole("button", { name: "Play", exact: true }).waitFor();
-  await page.locator("#game-root canvas").waitFor();
+  if (await page.locator("#game-root canvas").count()) throw new Error("Title loaded the game renderer");
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all([...document.images].map((image) => image.decode()));
