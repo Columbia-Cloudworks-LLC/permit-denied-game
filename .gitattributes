@@ -11,4 +11,4 @@
 *.woff2 binary
 *.ttf binary
 *.eot binary
-marketing/social/**/*.mp4 binary
+*.[mM][pP]4 binary

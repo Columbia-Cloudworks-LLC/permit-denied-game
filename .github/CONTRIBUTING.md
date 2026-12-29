@@ -15,7 +15,7 @@ Copy to keep: `PERMIT DENIED`, `The County Said No.`, `BLADE UP` / `BLADE DOWN`,
 
 ## Publishing a pull request
 
-Follow the [social kit instructions](../marketing/social/README.md) for every PR, including each stack layer. Commit new gameplay and finished posts under `marketing/social/` as an exception to the binary exclusion. Link the selected clips and reusable cards in the PR body. Label reused footage for changes without a visible effect.
+Follow the [social kit instructions](../marketing/social/README.md) for each PR, including stacked PRs. Back up footage in Google Drive and link only media approved for public sharing. Label reused clips. Keep social videos out of Git. An MP4 used by the game needs an exception for its exact path in `.gitignore`.
 
 ## Checks
 

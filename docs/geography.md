@@ -163,7 +163,7 @@ The [rendering tests](../src/render/exhibit.test.ts) exercise the exhibit callba
 | Belleville | The first walkway runs between pads at 0.593 and 2.708. Its deck joins the walls at 3.093 and 5.208. The sequence includes the high mount, partial drop and removal. |
 | Springfield | The original and revised flat office images match byte for byte. |
 
-The recorded positions, flight heights, collapse progress and heap counts matched in the original elevation comparison. The twelve views on raised sites changed. The gameplay [clip](../marketing/social/geography/exhibits-gameplay.mp4) shows both figures detaching. The new render checks complement the placement and gameplay tests. They make no claim about universal route clearance.
+The recorded positions, flight heights, collapse progress and heap counts matched in the original elevation comparison. The twelve views on raised sites changed. The gameplay [clip](https://github.com/Columbia-Cloudworks-LLC/permit-denied-game/blob/61f1d8affc88ab578c4bf448b8bd3fe906484b9b/marketing/social/geography/exhibits-gameplay.mp4) shows both figures detaching. The new render checks complement the placement and gameplay tests. They make no claim about universal route clearance.
 
 ### Revised performance measurements
 
@@ -194,7 +194,7 @@ OUT=artifacts/geography/exhibits node scripts/perf/geography-exhibits.mjs
 npx vitest run src/world/geography.test.ts src/world/geographyReview.test.ts src/world/exhibit.test.ts src/render/exhibit.test.ts src/render/drawPaths.test.ts
 ```
 
-The first script writes PNGs and sample JSON. The second writes the 40-seed data. The panel smoke verifies all eight layers, retry and new-seed controls, HUD placement, a saved survey and the live dozer crossing. The county check writes a row per launch to `counties.json` and fails on incomplete coverage or violations. The scene script captures matched cameras, both northern seasons, an Alabama bank approach and a HUD screenshot. The complete district sweep writes `128-towns.json` and fails on invalid or incomplete placement. Full-size comparisons are review artifacts outside Git. The repository includes [the crossing gameplay](../marketing/social/geography/crossing-gameplay.mp4).
+The first script writes PNGs and sample JSON. The second writes the 40-seed data. The panel smoke verifies all eight layers, retry and new-seed controls, HUD placement, a saved survey and the live dozer crossing. The county check writes a row per launch to `counties.json` and fails on incomplete coverage or violations. The scene script captures matched cameras, both northern seasons, an Alabama bank approach and a HUD screenshot. The complete district sweep writes `128-towns.json` and fails on invalid or incomplete placement. Full-size comparisons are review artifacts outside Git. Watch [the archived crossing gameplay](https://github.com/Columbia-Cloudworks-LLC/permit-denied-game/blob/61f1d8affc88ab578c4bf448b8bd3fe906484b9b/marketing/social/geography/crossing-gameplay.mp4).
 
 ## Phase 2 diagnostics
 
