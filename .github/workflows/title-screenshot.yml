@@ -33,7 +33,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - uses: ./.github/actions/setup-playwright
       - run: npm run build
       - run: npm run screenshot:title
       - uses: actions/upload-artifact@v7.0.1

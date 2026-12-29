@@ -132,7 +132,11 @@ jobs:
       - run: npm run test:integration
 
   privacy-browser:
-    needs: build
+    # Install Chromium while build runs. The composite waits for the same
+    # run's build before it downloads the verified artifact.
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -148,11 +152,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+        with:
+          wait-for-build: 'true'
       - uses: actions/download-artifact@v8.0.1
         with:
           name: game-build
           path: dist
-      - uses: ./.github/actions/setup-playwright
       - run: node scripts/verify-privacy.mjs ${{ matrix.suite }}
         env:
           VERCEL_ENV: ${{ env.DEPLOY_TARGET }}
@@ -205,7 +211,11 @@ jobs:
         run: test "${{ needs.windows-unit.result }}" = success && test "${{ needs.windows-checks.result }}" = success && test "${{ needs.windows-build.result }}" = success
 
   interface:
-    needs: build
+    # Install Chromium while build runs. The composite waits for the same
+    # run's build before it downloads the verified artifact.
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Offline startup, player-facing menus and HUD. Debug-binder, season, ice and performance suites
@@ -219,11 +229,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+        with:
+          wait-for-build: 'true'
       - uses: actions/download-artifact@v8.0.1
         with:
           name: game-build
           path: dist
-      - uses: ./.github/actions/setup-playwright
       # The HUD fixture serves source on its own port. Startup uses a separate
       # preview of the downloaded build. Join both before the GPU-heavy menus.
       - name: Verify offline startup and HUD instruments
@@ -270,10 +282,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          # The verified artifact supplies dist. Publishing needs only
+          # the operational scripts and the root version manifest.
+          sparse-checkout: scripts
       - uses: actions/setup-node@v7.0.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
       - name: Verify deployment configuration
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -289,7 +304,6 @@ jobs:
           if (!response.ok) throw new Error(`Vercel project access failed: HTTP ${response.status}, ${data.error?.code || 'unknown'}: ${data.error?.message || 'Check token scope'}`);
           console.log(`Vercel project access verified: ${data.name}`);
           NODE
-      - run: npm ci
       - uses: actions/download-artifact@v8.0.1
         with:
           name: game-build

@@ -110,6 +110,11 @@ export class OperatorMenu {
   private heading: HTMLElement;
   private mode: 'title' | 'pause' | null = null;
   private page: Page = 'home';
+
+  get equipmentDetails(): HTMLElement | null {
+    return this.page === 'equipment' ? this.body.querySelector<HTMLElement>('.equipment-details') : null;
+  }
+
   private session: SessionKind = 'sandbox';
   private contract?: CountyDeployment['contract'];
   private light = tripLight(new URLSearchParams(location.search).get('daylight') ?? preference('daylight'));

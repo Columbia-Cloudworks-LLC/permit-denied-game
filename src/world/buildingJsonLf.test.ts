@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildingPackages } from "./data/buildings/packages";
 import { BUILDING_FILES, parseContentFiles } from "./archetypes";
 
 const RAW_BUILDING_TEXT = import.meta.glob<string>(
@@ -7,6 +8,11 @@ const RAW_BUILDING_TEXT = import.meta.glob<string>(
 );
 
 describe("authored building JSON line endings", () => {
+  it("retains every raw building byte and path in Vite order", () => {
+    const expected = Object.entries(RAW_BUILDING_TEXT).filter(([file]) => /\.(building|layout)\.json$/.test(file));
+    expect(Object.entries(buildingPackages)).toEqual(expected);
+  });
+
   it("preserves every authored path and definition in the runtime catalog", () => {
     expect(BUILDING_FILES).toEqual(parseContentFiles(RAW_BUILDING_TEXT));
   });

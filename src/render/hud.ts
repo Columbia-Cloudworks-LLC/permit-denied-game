@@ -176,7 +176,9 @@ export class Hud {
   onTestYard?: () => void;
   onResetTest?: () => void;
 
-  constructor(root: HTMLElement) {
+  // Game owns the optional touch deck. Hosts that mount controls directly
+  // can still insert or replace a blade after the HUD has started.
+  constructor(root: HTMLElement, private readonly touchBlade?: () => HTMLButtonElement | undefined) {
     this.root = root;
     root.innerHTML = `
       <div class="top">
@@ -370,13 +372,14 @@ export class Hud {
     this.setNotice(mobile.warning, advisory);
     this.renderAuthority(mobile.authority, s);
     this.setNotice(mobile.job, mobileJob(s));
-    const blade = this.root.getElementsByClassName('touch-blade')[0] as HTMLButtonElement | undefined;
+    const blade = this.touchBlade ? this.touchBlade()
+      : this.root.getElementsByClassName('touch-blade')[0] as HTMLButtonElement | undefined;
     if (blade) {
       blade.classList.toggle('engaged', s.bladeDown);
       blade.setAttribute('aria-label', s.bladeDown ? 'Powered blade engaged; release to finish push' : 'Hold powered blade');
       setText(blade, s.bladeDown ? 'BLADE DOWN' : 'POWER BLADE');
     }
-    const details = this.menu.root.getElementsByClassName('equipment-details')[0];
+    const details = this.menu.equipmentDetails;
     if (details instanceof HTMLElement) setText(details, equipmentDetails(s));
   }
 

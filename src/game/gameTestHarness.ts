@@ -50,6 +50,7 @@ type GameModule = typeof import('./Game');
 type Game = Awaited<ReturnType<GameModule['boot']>>;
 /** Private game state the tests read and drive. */
 interface GameInternals {
+  readonly acc: number;
   frame(dt: number): void;
   checkCollapseView(): void;
   toggleOverview(): void;

@@ -1,3 +1,5 @@
+import { glob, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { createServer, type Plugin, type ViteDevServer } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
@@ -80,6 +82,36 @@ function atlasCards(): Plugin {
   };
 }
 
+/** A Vitest worker otherwise has to request and evaluate a separate module
+ * for every raw file, even when the Vite server has already transformed it.
+ * Transfer the two static dictionaries independently, preserving the lazy
+ * landmark boundary. All parsing, validation and registration stay in the
+ * worker. Keep ordinary Vite globs for the source-of-truth content tests. */
+function testPackages(): Plugin {
+  return {
+    name: "test-package-batches",
+    apply: "serve",
+    enforce: "pre",
+    async load(id) {
+      const building = id.endsWith("/src/world/data/buildings/packages.ts");
+      if (!building && !id.endsWith("/src/world/landmarkFiles.ts")) return;
+      const world = building ? join(dirname(id), "../..") : dirname(id);
+      const folder = building ? "data/buildings" : "landmarkData";
+      const files: string[] = [];
+      for await (const file of glob(folder + "/**/*.{building,layout}.json", { cwd: world })) {
+        files.push(file.replaceAll("\\", "/"));
+      }
+      const entries = await Promise.all(files.sort().map(async file => {
+        const path = join(world, file);
+        this.addWatchFile(path);
+        return ["./" + file, await readFile(path, "utf8")];
+      }));
+      const name = building ? "buildingPackages" : "landmarkPackages";
+      return "export const " + name + " = " + JSON.stringify(Object.fromEntries(entries)) + ";";
+    },
+  };
+}
+
 const testShared = {
   environment: "node" as const,
   pool: "forks" as const,
@@ -90,7 +122,7 @@ export default defineConfig({
     "import.meta.env.VITE_DEPLOY_SHA": JSON.stringify(deploySha),
     "import.meta.env.VITE_DEPLOY_ENV": JSON.stringify(process.env.VERCEL_ENV ?? ""),
     "import.meta.env.VITE_FACEBOOK_PAGE_URL": JSON.stringify(facebookPageUrl(process.env.FACEBOOK_PAGE_URL, process.env.REQUIRE_FACEBOOK_APP_ID === "1")) },
-  plugins: [atlasCards(), compactRawJson(), {
+  plugins: [process.env.VITEST && testPackages(), atlasCards(), compactRawJson(), {
     name: 'facebook-app-metadata',
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ version, commit: deploySha }) });

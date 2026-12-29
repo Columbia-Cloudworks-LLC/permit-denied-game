@@ -14,6 +14,8 @@ After `npm run build:dist`, run `node scripts/capture-visibility.mjs` to check r
 
 Finish adding or moving package files before starting Vitest. A running worker can retain the previous file list while a later glob sees a new layout. For a catalog mismatch, rerun the buildingJsonLf suite in a fresh process. If generation tests time out during a concurrent build or capture, finish the other work and rerun the affected files with `npm test -- --maxWorkers=1 <paths>` before diagnosing a regression.
 
+Vitest loads the building and landmark files as two separate batches to avoid a module request per file in each worker. The catalog tests compare paths, order and raw contents with ordinary Vite globs. Keep those independent comparisons when changing either loader.
+
 ## Automated suites
 
 `npm test` is the local presubmit: deterministic unit tests with a 30-second case budget. Heavyweight work is split so Linux and Windows no longer duplicate multi-minute generation and soak loops.
@@ -43,6 +45,10 @@ The Linux and Windows unit suites start alongside the builds. Five Linux and six
 
 Vitest discovers the files. The sequencer assigns the longest estimated file to the lightest runner, using the path to break ties. To rebalance, update `scripts/unit-durations.json` from the per-file times on both operating systems, in milliseconds as `[Windows, Linux]`. Keep files taking at least 1.5 seconds on either. New and shorter files get a default weight plus the cost of starting a worker and loading modules. Keep shard numbers consecutive from 1 in each matrix. When comparing changes, report both per-case warnings and the first-to-last test span for each OS. Check the longest required path through deploy separately. For Windows reruns, use the same directory and a direct npm install for both revisions. A directory junction changes import costs.
 
+The interface and privacy runners install the pinned Chromium headless shell, FFmpeg and Linux dependencies alongside compilation. They wait for the successful `build` job in the same workflow run before fetching `game-build`. Keep the check in both jobs when changing the composite action. The title screenshot builds its own game. Compare elapsed time through deployment, including queue time, since browser preparation now overlaps the build.
+
+Deployment uses the verified artifact, the scripts and the root version manifest. Keep publishing scripts usable with Node alone. Test in a fresh folder containing just `scripts/` and `package.json` with `node --test scripts/deploy-vercel.test.mjs scripts/configure-github-domain.test.mjs scripts/facebook-metadata.test.mjs scripts/github-redirect.test.mjs`.
+
 For identity assertions on large graphs, compare references with `Object.is`. Vitest 3 also attempts deep equality on different objects in a negated `toBe`, even when the assertion passes.
 
 Use fresh fixtures for the state a test mutates. Contract tests can stand just the real landmarks and transit with `missionTestTown`. Use full generation for geometry, site art, feature snapshots and regional recordings. Keep the complete catalog in discovery and capacity tests.
@@ -61,7 +67,7 @@ The `test` check requires all Linux unit jobs plus both TypeScript checks, soak 
 
 The previous Vitest worker-source rewrite (`scripts/vitest-rpc-timeout*.mjs`) is gone. Unit and integration files run in parallel across the runner's cores, in CI as well as locally. Soak and bench keep a single worker so their timings are not starved by sibling files. The unit project uses `scripts/unit-progress.mjs` to yield between cases after a second of work. A whole file of synchronous cases can otherwise starve worker acknowledgements, even when each case passes. Any case that computes for most of a minute must yield with `pumpVitestRpc()`, as soak and the long campaign-generation matrices do, so birpc ACKs stay under 60s.
 
-On slower machines, run gameplay capture and video encoding separately from `npm test` to reduce CPU contention. If county or replay checks time out, isolate them with `npm test -- src/game/Game.test.ts --maxWorkers=1` and compare with the clean Linux and Windows checks before diagnosing a regression.
+On slower machines, run gameplay capture and video encoding separately from `npm test` to reduce CPU contention. If county or replay checks time out, isolate them with `npm test -- src/game/Game.test.ts src/game/GameReplay.test.ts --maxWorkers=1` and compare with the clean Linux and Windows checks before diagnosing a regression.
 
 Expected local budgets: unit cases finish in seconds; integration can take a few minutes; soak is the long simulation; bench is measurement-only.
 
@@ -94,7 +100,7 @@ __pd.playthroughStatus();            // { state, step, steps, paused, done, drif
 __pd.playthroughControl('pause');    // 'play' | 'pause' | 'restart' | 'exit'
 ```
 
-`drift: []` once `done` is a match. `src/game/Game.test.ts` records a ranch demolition from the binder and checks that its replay matches.
+`drift: []` once `done` is a match. `src/game/GameReplay.test.ts` records a ranch demolition from the binder and checks that its replay matches. Long holds and playback can use several fixed ticks per display frame. Count actual simulation ticks at each input edge because the frame budget can drop time on a busy runner. Keep per-frame controls at 60 Hz and check for actions after the last recorded tick.
 
 ### Daylight captures
 

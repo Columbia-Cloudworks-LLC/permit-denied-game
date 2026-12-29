@@ -11,8 +11,26 @@ describe('playthrough record and replay', () => {
   type Status = ReturnType<NonNullable<typeof window.__pd>['playthroughStatus']>;
   const pd = () => window.__pd!;
   const status = (): Status => pd().playthroughStatus();
-  /** Run frames until the replay has run every recorded step. */
-  const finishReplay = () => { for (let i = 0; i < 2000 && !status().done; i++) internal.frame(SIM_DT); };
+  // Between input edges drive the real 60 Hz accumulator at a lower
+  // display rate. A busy frame can hit its CPU budget, so count actual
+  // steps, never requested time. Keep all frame-sensitive controls at 60 Hz.
+  function advanceTo(target: number) {
+    for (let i = 0; i < 2000; i++) {
+      const remaining = target - status().step;
+      if (remaining <= 0) break;
+      // A capped frame can carry a fractional step into this frame.
+      internal.frame(Math.max(0, Math.min(4, remaining) * SIM_DT - internal.acc));
+    }
+    expect(status().step).toBe(target);
+  }
+  const hold = (ticks: number) => advanceTo(status().step + ticks);
+  function finishReplay() {
+    const { steps } = status();
+    advanceTo(steps);
+    // An action can sit after the last recorded control (recovery strike).
+    if (!status().done) frames(1);
+    expect(status()).toMatchObject({ done: true, step: steps });
+  }
 
   type CareerHost = { career: import('./career').CareerStore; goHome(): Promise<void>; town: { home?: unknown } };
   const careerHost = () => internal as unknown as CareerHost;
@@ -21,7 +39,7 @@ describe('playthrough record and replay', () => {
     internal.hud.openDebug();
     hud('.debug-playthrough [data-pt=record]').click();
     frames(1);
-    key('w'); key(' '); frames(150); key(' ', 'keyup'); key('w', 'keyup'); frames(10);
+    key('w'); key(' '); hold(150); key(' ', 'keyup'); key('w', 'keyup'); hold(10);
     hud('#playthrough-badge [data-pt=stop]').click();
     return pd().lastPlaythrough()!;
   };
@@ -94,10 +112,10 @@ describe('playthrough record and replay', () => {
     frames(1);
     expect(hud('#playthrough-badge').hidden).toBe(false);
     expect(hud('#playthrough-badge').textContent).toContain('REC');
-    key('w'); frames(150);
-    key(' '); frames(20); key(' ', 'keyup');
-    key('a'); frames(40); key('a', 'keyup');
-    frames(60); key('w', 'keyup'); frames(30);
+    key('w'); hold(150);
+    key(' '); hold(20); key(' ', 'keyup');
+    key('a'); hold(40); key('a', 'keyup');
+    hold(60); key('w', 'keyup'); hold(30);
     expect(internal.cash).toBeGreaterThan(0);
     const fee = internal.hud.onResubmit!();
     frames(5);

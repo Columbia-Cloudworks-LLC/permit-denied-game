@@ -372,7 +372,7 @@ class Game {
     // Hide the empty dashboard while the county and its assets are loading.
     this.setHudHidden(this.noHud);
     window.addEventListener('keydown', this.toggleHud);
-    this.hud = new Hud(hudRoot);
+    this.hud = new Hud(hudRoot, () => this.touch?.blade);
     // A test-map link's climate preset carries into the binder, so the next asset keeps it.
     if (this.rules.testMap && this.rules.climateId) Object.assign(this.hud.binder, { climateId: this.rules.climateId, season: this.rules.season });
     this.bindHud();

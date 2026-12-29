@@ -94,6 +94,27 @@ describe('play readouts', () => {
     expect(root.querySelector('#mobile-heat')!.getAttribute('aria-valuenow')).toBe('0');
   });
 
+  it('uses the current game blade and refreshes equipment on the pause page', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    let blade: HTMLButtonElement | undefined;
+    const live = new Hud(host, () => blade);
+    live.render(state());
+    blade = document.createElement('button');
+    host.append(blade);
+    live.render(state({ bladeDown: true }));
+    expect(blade.textContent).toBe('BLADE DOWN');
+    expect(blade.classList.contains('engaged')).toBe(true);
+    const replacement = document.createElement('button');
+    blade.replaceWith(replacement);
+    blade = replacement;
+    live.render(state({ overlay: 'pause' }));
+    expect(blade.textContent).toBe('POWER BLADE');
+    host.querySelector<HTMLButtonElement>('[data-nav="equipment"]')!.click();
+    live.render(state({ overlay: 'pause' }));
+    expect(live.menu.equipmentDetails?.textContent).toBeTruthy();
+  });
+
   it('follows touch controls attached and replaced after the HUD boots', () => {
     hud.render(state());
     const first = document.createElement('button');
