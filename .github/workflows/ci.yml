@@ -94,6 +94,67 @@ jobs:
       - run: npm ci
       - run: npm test -- --config vitest.shards.config.mjs --maxWorkers=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
+  # Read completed job logs off the deployment path. The regular test and
+  # windows checks still require every shard. No timing warning fails a PR.
+  unit-performance:
+    if: github.event_name == 'pull_request'
+    needs: [linux-unit, windows-unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      preview: ${{ steps.summary.outputs.preview }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Compare Vitest warnings with successful main runs
+        id: summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/report-unit-performance.mjs
+
+  # Forks get the Actions summary only. No checkout or PR code in the
+  # write-capable job. Pass the rendered Markdown as data, never as shell.
+  unit-performance-comment:
+    needs: unit-performance
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Update the PR timing summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPORT: ${{ fromJSON(needs.unit-performance.outputs.preview) }}
+        run: |
+          set -eo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          marker='<!-- permit-denied-unit-performance -->'
+          comment=$(gh api --paginate "$repo/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- permit-denied-unit-performance -->"))) | .id')
+          # A late rerun for an older commit must not replace newer results.
+          test "$(gh api "$repo/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" || exit 0
+          method=POST
+          endpoint="$repo/issues/$PR/comments"
+          if [ -n "$comment" ]; then
+            method=PATCH
+            endpoint="$repo/issues/comments/${comment%%$'\n'*}"
+          fi
+          printf '%s\n%s\n\nCommit `%.7s`\n' "$marker" "$REPORT" "$HEAD_SHA" |
+            gh api "$endpoint" --method "$method" -F body=@- --silent
+
   linux-checks:
     runs-on: ubuntu-latest
     steps:
