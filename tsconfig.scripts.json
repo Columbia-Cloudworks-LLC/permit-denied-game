@@ -33,6 +33,8 @@
     "scripts/terms-version.mjs",
     "scripts/capture/harness.mjs",
     "scripts/verify-production.mjs",
+    "scripts/unit-performance.mjs",
+    "scripts/report-unit-performance.mjs",
     "scripts/unit-progress.mjs",
     "scripts/unit-shards.mjs",
     "scripts/window.d.ts"

@@ -83,6 +83,16 @@ DOM code (HUD, menus, binder panels, privacy dialogs, and the game shell) is tes
 
 `.fallowrc.jsonc` tells fallow which files run directly (`scripts/*.mjs`, `.claude/hooks/*.mjs`) so their exports count as used. When a new operational script is only invoked by path, it is covered by that glob; a script in a subdirectory needs its own entry.
 
+### Reading the PR timing report
+
+The unit performance job runs after the Windows and Linux unit jobs. It reads their Vitest logs and writes the comparison to the Actions run summary. Internal PRs also get one comment that updates with each tested head. It previews the ten slowest new warnings per OS and links to the complete tables. Forks get the Actions summary only. The report runs independently of deployment and warnings are advisory.
+
+A case is **newly slow** when Vitest flags it over 300 ms on one OS and the latest earlier successful sharded push to `main` did not flag the same file and full case name on that OS. Vitest decides before rounding the displayed milliseconds. A new or renamed case can appear here. A removed or renamed case can also leave the warning list, so check the test counts before interpreting a drop. A test changing shards keeps its identity.
+
+The history column counts warnings in up to three successful main runs. For cases flagged in all three, the report shows the five largest increases over their median. Faster cases have no individual timing in the default output. With no compatible baseline the report shows current totals only. Missing shards, repeated files and incomplete counts must be investigated before interpreting the comparison.
+
+Revisit the named cases first, especially ones newly slow on both systems. Reproduce with the unit command above and the file path, then compare the same CI shards. Keep the threshold and full assertions. If a Vitest upgrade changes output, update `scripts/unit-performance.mjs` and replay its tests with `node --test scripts/unit-performance.test.mjs` before relying on the report.
+
 ## Recorded playthroughs
 
 The Debug binder's **Record Playthrough** closes the binder, restarts the current site (a Time Challenge level restarts like Restart Site), and captures every fixed step from the first frame. A blinking **REC** badge stays on screen; **Stop** on the badge, **Stop Recording** in the binder, or any restart, new layout or site change finishes the capture. The payload (`src/debug/playthrough.ts`, format `permit-denied-playthrough` v1) holds:

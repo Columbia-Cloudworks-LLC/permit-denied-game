@@ -197,6 +197,7 @@ export default defineConfig({
   },
   test: {
     ...testShared,
+    slowTestThreshold: 300, // Keep local warnings and the PR report on the same boundary.
     // Off unless --coverage.enabled; scripts/fallow-health.mjs feeds it to `fallow health`.
     coverage: { provider: "v8", include: ["src/**"], reporter: ["json"], reportsDirectory: "coverage/vitest" },
     projects: [
