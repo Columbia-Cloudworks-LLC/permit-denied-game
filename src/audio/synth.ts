@@ -62,8 +62,18 @@ export type ShopCue = 'wrench' | 'spray' | 'latch' | 'construction';
 export class AudioBus {
   private loading?: Promise<Stage | undefined>;
   private stage?: Stage;
+  private get audible() {
+    return !this.muted && this.ctx?.state === 'running';
+  }
+
   get live() {
-    return !this.muted && this.ctx?.state === 'running' ? this.stage : undefined;
+    return this.audible ? this.stage : undefined;
+  }
+
+  // The machine bank also holds the desk and shop sounds.
+  private get machineStage() {
+    const stage = this.live;
+    return stage?.ready('idle') ? stage : undefined;
   }
 
   /** Never hold a gesture or the simulation while loading effects. If the device
@@ -75,15 +85,7 @@ export class AudioBus {
     return (this.loading ??= import('./stage')
       .then(({ Stage }) => {
         const stage = (this.stage = new Stage(ctx, master));
-        for (const node of [this.engineGain, this.grindGain, this.ambientGain]) {
-          node?.disconnect();
-          node?.connect(node === this.ambientGain ? stage.buses.world : stage.buses.machine);
-        }
-        void stage.load('machine').then((ready) => {
-          if (!ready) return;
-          this.engineGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
-          this.grindGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
-        });
+        stage.connectSynth(this.engineGain, this.grindGain, this.ambientGain);
         void stage.warm();
         return stage;
       })
@@ -112,12 +114,10 @@ export class AudioBus {
   private master: GainNode | null = null;
   private engine: OscillatorNode | null = null;
   private engineGain: GainNode | null = null;
-  private grind: AudioBufferSourceNode | null = null;
   private grindGain: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   muted = false;
   private started = false;
-  private ambient: AudioBufferSourceNode | null = null;
   private ambientGain: GainNode | null = null;
   private ambientFilter: BiquadFilterNode | null = null;
   private ambientKind: WeatherKind | 'off' = 'off';
@@ -151,49 +151,41 @@ export class AudioBus {
   private async startAudio(): Promise<void> {
     const Ctx =
       window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    this.ctx = new Ctx();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.22;
-    this.master.connect(this.ctx.destination);
-    this.noiseBuf = this.makeNoise(this.ctx);
-    this.engine = this.ctx.createOscillator();
+    const ctx = (this.ctx = new Ctx());
+    const master = (this.master = ctx.createGain());
+    master.gain.value = this.muted ? 0 : 0.22;
+    master.connect(ctx.destination);
+    this.noiseBuf = this.makeNoise(ctx);
+
+    // The three fallback beds start silent and share the same signal path.
+    const bed = (source: AudioScheduledSourceNode, type: BiquadFilterType, frequency: number) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = frequency;
+      if (type === 'bandpass') filter.Q.value = 0.7;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      source.start();
+      return { filter, gain };
+    };
+    const loop = () => {
+      const source = ctx.createBufferSource();
+      source.buffer = this.noiseBuf;
+      source.loop = true;
+      return source;
+    };
+    this.engine = ctx.createOscillator();
     this.engine.type = 'sawtooth';
     this.engine.frequency.value = 42;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 280;
-    this.engineGain = this.ctx.createGain();
-    this.engineGain.gain.value = 0.0;
-    this.engine.connect(filter);
-    filter.connect(this.engineGain);
-    this.engineGain.connect(this.master);
-    this.engine.start();
-    this.grindGain = this.ctx.createGain();
-    this.grindGain.gain.value = 0;
-    this.grind = this.ctx.createBufferSource();
-    this.grind.buffer = this.noiseBuf;
-    this.grind.loop = true;
-    const gFilter = this.ctx.createBiquadFilter();
-    gFilter.type = 'bandpass';
-    gFilter.frequency.value = 900;
-    gFilter.Q.value = 0.7;
-    this.grind.connect(gFilter);
-    gFilter.connect(this.grindGain);
-    this.grindGain.connect(this.master);
-    this.grind.start();
-    this.ambientGain = this.ctx.createGain();
-    this.ambientGain.gain.value = 0;
-    this.ambientFilter = this.ctx.createBiquadFilter();
-    this.ambientFilter.type = 'lowpass';
-    this.ambientFilter.frequency.value = 500;
-    this.ambient = this.ctx.createBufferSource();
-    this.ambient.buffer = this.noiseBuf;
-    this.ambient.loop = true;
-    this.ambient.connect(this.ambientFilter);
-    this.ambientFilter.connect(this.ambientGain);
-    this.ambientGain.connect(this.master);
-    this.ambient.start();
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    this.engineGain = bed(this.engine, 'lowpass', 280).gain;
+    this.grindGain = bed(loop(), 'bandpass', 900).gain;
+    const ambient = bed(loop(), 'lowpass', 500);
+    this.ambientGain = ambient.gain;
+    this.ambientFilter = ambient.filter;
+    if (ctx.state === 'suspended') await ctx.resume();
     void this.loadStage();
   }
 
@@ -334,8 +326,8 @@ export class AudioBus {
   }
 
   impact(mag: number): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       s.play('clack', 'wreck', 0.75 + 0.35 * mag, 0.6);
       return;
     }
@@ -373,8 +365,8 @@ export class AudioBus {
   }
 
   clatter(mag: number, material?: string): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       s.play(material === 'wood' ? 'knock' : 'clack', 'wreck', 0.54 + 0.45 * mag);
       return;
     }
@@ -385,8 +377,8 @@ export class AudioBus {
 
   /** The blade's cutting edge landing: a dull low thump with a short grit tail. */
   bladeThud(mag: number): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       s.bladeSound();
       return;
     }
@@ -395,8 +387,8 @@ export class AudioBus {
   }
 
   trackBind(mag: number): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       s.play('pump', 'machine', 0.25, 0.55);
       return;
     }
@@ -518,15 +510,15 @@ export class AudioBus {
 
   /** Two resonant steel notes. Higher tiers open the upper harmonic. */
   milestone(tier: number): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       if (s.gate('milestone', 0.36)) {
         s.desk('cash', 0.68);
         s.desk('bell', 0.89, tier > 8 ? 1.14 : 1, 0.19);
       }
       return;
     }
-    if (this.muted || this.ctx?.state !== 'running') return;
+    if (!this.audible) return;
     const note = tier === 1 ? 116 : tier < 5 ? 294 : tier < 12 ? 392 : tier < 20 ? 494 : 587;
     this.blip(note, 0.18, 0.11, 'triangle');
     this.blip(note * 1.5, 0.26, 0.075, 'sine');
@@ -535,12 +527,12 @@ export class AudioBus {
 
   /** Schedule on the audio clock so the last impact lands with the turntable. */
   install(kind: ShopCue): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       s.install(kind);
       return;
     }
-    if (this.muted || this.ctx?.state !== 'running') return;
+    if (!this.audible) return;
     if (kind === 'spray') {
       for (const t of [0, 0.24]) {
         this.noiseBurst(0.32, 0.13, 7400, t);
@@ -569,8 +561,8 @@ export class AudioBus {
   }
 
   cash(): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       if (s.gate('counter', 0.27)) s.desk('cash', 0.53, 1.32);
       return;
     }
@@ -584,8 +576,8 @@ export class AudioBus {
   }
 
   switchClick(): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       s.desk('button', 0.96);
       return;
     }
@@ -601,7 +593,7 @@ export class AudioBus {
       this.live.radio(kind, cue);
       return;
     }
-    if (this.muted || this.ctx?.state !== 'running') return;
+    if (!this.audible) return;
     const [a, b] = kind === 'dispatch' ? [980, 1320] : kind === 'alert' ? [620, 930] : [520, 390];
     this.noiseBurst(kind === 'clear' ? 0.16 : 0.09, 0.1, 2600);
     this.blip(a, 0.07, 0.06, 'square');
@@ -609,25 +601,25 @@ export class AudioBus {
   }
 
   permitStamp(): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       s.desk('stamp', 2.1, 0.82);
       s.desk('clack', 0.7, 1.15, 0.066);
       s.desk('page', 0.42, 0.95, 0.12);
       return;
     }
-    if (this.muted || this.ctx?.state !== 'running') return;
+    if (!this.audible) return;
     this.blip(85, 0.11, 0.25, 'sine');
     this.noiseBurst(0.075, 0.25, 850);
   }
 
   typewriterKey(index: number): void {
-    const s = this.live;
-    if (s?.ready('idle')) {
+    const s = this.machineStage;
+    if (s) {
       s.desk('key', 0.92, 0.83 + (index % 4) * 0.093);
       return;
     }
-    if (this.muted || this.ctx?.state !== 'running') return;
+    if (!this.audible) return;
     this.noiseBurst(0.026, 0.12, 2200 + (index % 3) * 240);
     this.blip(1250 + (index % 4) * 110, 0.018, 0.06, 'triangle');
     this.blip(165, 0.035, 0.07, 'square');
@@ -636,16 +628,9 @@ export class AudioBus {
   blip(freq: number, dur: number, gain: number, type: OscillatorType, delay = 0): void {
     if (this.muted || !this.ctx || !this.master) return;
     const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
     osc.type = type;
     osc.frequency.value = freq;
-    const start = this.ctx.currentTime + delay;
-    g.gain.setValueAtTime(gain, start);
-    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
-    osc.connect(g);
-    g.connect(this.stage?.buses.wreck ?? this.master);
-    osc.start(start);
-    osc.stop(start + dur + 0.02);
+    this.burst(osc, dur, gain, delay);
   }
 
   noiseBurst(dur: number, gain: number, freq: number, delay = 0): void {
@@ -655,15 +640,20 @@ export class AudioBus {
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = freq;
+    src.connect(filter);
+    this.burst(src, dur, gain, delay, filter);
+  }
+
+  private burst(source: AudioScheduledSourceNode, dur: number, gain: number, delay: number, output: AudioNode = source) {
+    if (!this.ctx || !this.master) return;
     const g = this.ctx.createGain();
     const start = this.ctx.currentTime + delay;
     g.gain.setValueAtTime(gain, start);
     g.gain.exponentialRampToValueAtTime(0.001, start + dur);
-    src.connect(filter);
-    filter.connect(g);
+    output.connect(g);
     g.connect(this.stage?.buses.wreck ?? this.master);
-    src.start(start);
-    src.stop(start + dur + 0.02);
+    source.start(start);
+    source.stop(start + dur + 0.02);
   }
 
   private makeNoise(ctx: AudioContext): AudioBuffer {

@@ -36,6 +36,20 @@ export class Stage extends Mixer {
   private lastFall = -10;
   private startTime = -10;
 
+  /** Route the startup sounds through the mixer. Keep them if the bank fails. */
+  connectSynth(engine: GainNode | null, grind: GainNode | null, ambient: GainNode | null) {
+    for (const node of [engine, grind, ambient]) {
+      if (!node) continue;
+      node.disconnect();
+      node.connect(node === ambient ? this.buses.world : this.buses.machine);
+    }
+    void this.load('machine').then((ready) => {
+      if (!ready) return;
+      engine?.gain.setTargetAtTime(0, this.now, 0.06);
+      grind?.gain.setTargetAtTime(0, this.now, 0.06);
+    });
+  }
+
   async warm() {
     await this.load('machine');
     await this.load('demolition');
