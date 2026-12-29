@@ -114,18 +114,22 @@ export function skipWorldPaint() {
 // These suites drive the real game, input and HUD. Build a fresh three-property
 // layout for control flows. Restore the generator for tests of regional
 // geometry and recorded map generation. No mutable town or game survives a test.
-export function setupGame(layout: 'county' | 'showcase' | 'ranch' | 'challenge') {
-  beforeEach(async () => {
-    if (layout === 'ranch') localStorage.removeItem('pd.playthrough.last');
-    const mode = layout === 'challenge' ? 'challenge' : 'sandbox';
-    history.replaceState(null, '', layout === 'ranch' ? '/?sandbox=1&ranch=1' : '/?mode=' + mode + '&level=county&seed=7');
-    document.body.innerHTML = '<div id="game-root"></div><div id="hud-root"></div>';
-    // Yield outside the simulation so Windows workers can acknowledge results.
-    await new Promise<void>(resolve => setTimeout(resolve, 0));
-    const restore = layout === 'showcase' || layout === 'challenge' ? useSmallCountyLayouts() : undefined;
-    await bootGame();
-    restore?.();
-  });
+type Layout = 'county' | 'showcase' | 'ranch' | 'challenge' | 'home';
+
+export async function startTestGame(layout: Layout) {
+  const mode = layout === 'challenge' ? 'challenge' : 'sandbox';
+  const url = layout === 'home' ? '/?home=1' : layout === 'ranch' ? '/?sandbox=1&ranch=1'
+    : '/?mode=' + mode + '&level=county&seed=7';
+  history.replaceState(null, '', url);
+  document.body.innerHTML = '<div id="game-root"></div><div id="hud-root"></div>';
+  // Yield outside the simulation so Windows workers can acknowledge results.
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+  const restore = layout === 'showcase' || layout === 'challenge' ? useSmallCountyLayouts() : undefined;
+  try { await bootGame(); } finally { restore?.(); }
+}
+
+export function setupGame(layout: Layout) {
+  beforeEach(() => startTestGame(layout));
   afterEach(() => game?.destroy());
 }
 

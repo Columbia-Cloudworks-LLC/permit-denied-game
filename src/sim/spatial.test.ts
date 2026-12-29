@@ -27,6 +27,19 @@ describe("SpatialHash", () => {
     expect(hash.hasCells(-4, -12, 4, 4)).toBe(false);
   });
 
+  it("rejects disjoint footprints in occupied buckets and keeps boundary contacts", () => {
+    const hash = new SpatialHash<{ x: number; end: number }>(4);
+    const curb = { x: -3, end: -2 };
+    const wall = { x: 3, end: 5 };
+    hash.insert(curb.x, 0, 1, 1, curb);
+    hash.insert(wall.x, 0, 2, 1, wall);
+    const hits = (end: number) => hash.hasCells(-1, 0, end, 1, b => b.end >= -1 && b.x <= end);
+    expect(hits(2.99)).toBe(false);
+    expect(hits(3)).toBe(true);
+    hash.remove(wall.x, 0, 2, 1, wall);
+    expect(hits(4)).toBe(false);
+  });
+
   it("does not collide distant cells onto the same key", () => {
     const hash = new SpatialHash<string>(1);
     hash.insert(0, 600, 0.2, 0.2, "far");

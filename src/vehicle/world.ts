@@ -49,6 +49,8 @@ export interface VehicleBox {
     part?: number;
     /** Static owners retain their relative position after localized replacement. */
     owner?: number;
+    /** Only fixed geometry stores the projected footprint between steps. */
+    footprint?: ReturnType<typeof boxBounds>;
 }
 // An active vehicle's final pose usually starts the next substep. Share the
 // exact, immutable part boxes until a pose input changes. A correction after
@@ -379,6 +381,7 @@ function removeFixed(hash: SpatialHash<VehicleBox>, box: VehicleBox): void {
 function insertFixed(hash: SpatialHash<VehicleBox>, box: VehicleBox, owner: number, replacing: boolean): void {
     const b = boxBounds(box);
     box.owner = owner;
+    box.footprint = b;
     const before = replacing ? (other: VehicleBox) => other.owner! > owner : undefined;
     hash.insert(b.x, b.y, b.w, b.d, box, before);
 }
@@ -536,10 +539,15 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
         const all = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
         boundBoxes(boxes, all);
         ctx.dynamic.grid.query(all.minX, all.minY, all.maxX - all.minX, all.maxY - all.minY, ctx.nearby);
-        // An empty street needs no per-part searches. For occupied cells
-        // keep the original contact order, including the moving dozer.
-        fixed = ctx.fixed.hasCells(all.minX, all.minY, all.maxX, all.maxY);
-        others = ctx.nearby.some(body => body.boxes[0]!.vehicle !== v);
+        // A shared bucket often holds a sidewalk or the next lane. If no
+        // footprint intersects the entire assembly, none of its parts can
+        // make contact. Keep the existing ordered queries on a possible hit.
+        fixed = ctx.fixed.hasCells(all.minX, all.minY, all.maxX, all.maxY, box => {
+            const b = box.footprint!;
+            return b.x <= all.maxX && b.y <= all.maxY && b.x + b.w >= all.minX && b.y + b.d >= all.minY;
+        });
+        others = ctx.nearby.some(body => body.boxes[0]!.vehicle !== v &&
+            body.minX <= all.maxX && body.minY <= all.maxY && body.maxX >= all.minX && body.maxY >= all.minY);
         const { x, y } = ctx.dozer;
         if (!fixed && !others && (x < all.minX - reach || x > all.maxX + reach ||
             y < all.minY - reach || y > all.maxY + reach)) {

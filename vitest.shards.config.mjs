@@ -4,7 +4,7 @@ import config from './vite.config';
 import { partition } from './scripts/unit-shards.mjs';
 import timings from './scripts/unit-durations.json';
 
-// CI #596 file timings in ms [Windows, Linux], retaining files >= 1.5 s on
+// CI #600-602 median file timings in ms [Windows, Linux], retaining files >= 1.5 s on
 // either OS. Estimates affect placement only, never membership.
 // Worker/import overhead is the average of collect + prepare + environment
 // per file across all shards on that OS, rounded to 100 ms.

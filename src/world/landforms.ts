@@ -4,7 +4,7 @@ import type { GroundPatch, Lot } from "../structure/types";
 import { speciesCompatible } from "./biomes";
 import { getAsset, spawnAsset } from "./catalog";
 import { aridLandscape, type ClimateEnvelope, type ClimateId, type Landscape } from "./climate";
-import { cellIndex, neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
+import { cellIndex, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
 import type { FeatureContext, MesaFeature, TerrainFeature } from "./terrainFeatures";
 
 /**
@@ -138,31 +138,37 @@ const cellOf = (grid: SurfaceGrid, x: number, y: number): number => cellIndex(gr
 function clearanceGrid(ctx: FeatureContext): Int16Array {
   const grid = ctx.surface;
   const clear = new Int16Array(grid.surface.length).fill(32767);
-  const queue: number[] = [];
-  const seed = (i: number): void => {
-    if (i < 0 || clear[i] === 0) return;
-    clear[i] = 0;
-    queue.push(i);
-  };
+  const { cols, rows } = grid;
   const seedBox = (x: number, y: number, w: number, d: number, pad: number): void => {
-    for (let iy = Math.floor(y - pad - grid.oy); iy <= Math.floor(y + d + pad - grid.oy); iy++) {
-      for (let ix = Math.floor(x - pad - grid.ox); ix <= Math.floor(x + w + pad - grid.ox); ix++) seed(cellIndex(grid, ix, iy));
+    const left = Math.max(0, Math.floor(x - pad - grid.ox));
+    const end = Math.min(cols, Math.floor(x + w + pad - grid.ox) + 1);
+    if (left >= end) return;
+    const bottom = Math.min(rows - 1, Math.floor(y + d + pad - grid.oy));
+    for (let row = Math.max(0, Math.floor(y - pad - grid.oy)); row <= bottom; row++) {
+      clear.fill(0, row * cols + left, row * cols + end);
     }
   };
-  for (let i = 0; i < grid.surface.length; i++) if (BLOCKING.has(grid.surface[i]!)) seed(i);
+  for (let i = 0; i < grid.surface.length; i++) if (BLOCKING.has(grid.surface[i]!)) clear[i] = 0;
   for (const b of ctx.buildings) seedBox(b.x, b.y, b.w * b.cellSize, b.d * b.cellSize, 1.4);
   for (const lot of ctx.lots) seedBox(lot.x, lot.y, lot.w, lot.d, 0);
   for (const p of ctx.props) seedBox(p.x, p.y, p.w, p.d, 0.4);
   for (const box of ctx.reserved ?? []) seedBox(box.x, box.y, box.w, box.d, 0);
   seedBox(ctx.spawnX, ctx.spawnY, 0, 0, SPAWN_KEEP);
   seedBox(ctx.roadSpawnX, ctx.roadSpawnY, 0, 0, SPAWN_KEEP);
-  for (let head = 0; head < queue.length; head++) {
-    const i = queue[head]!;
-    const next = clear[i]! + 1;
-    for (const j of neighbors4(grid, i)) {
-      if (clear[j]! <= next) continue;
-      clear[j] = next;
-      queue.push(j);
+  // Every cell participates in the four-way distance field. Two raster
+  // sweeps compute the exact Manhattan minimum without a frontier per cell.
+  for (let row = 0; row < rows; row++) {
+    const start = row * cols;
+    for (let i = start; i < start + cols; i++) {
+      if (i > start) clear[i] = Math.min(clear[i]!, clear[i - 1]! + 1);
+      if (row > 0) clear[i] = Math.min(clear[i]!, clear[i - cols]! + 1);
+    }
+  }
+  for (let row = rows - 1; row >= 0; row--) {
+    const end = (row + 1) * cols;
+    for (let i = end - 1; i >= end - cols; i--) {
+      if (i + 1 < end) clear[i] = Math.min(clear[i]!, clear[i + 1]! + 1);
+      if (row + 1 < rows) clear[i] = Math.min(clear[i]!, clear[i + cols]! + 1);
     }
   }
   return clear;
@@ -178,15 +184,27 @@ function floodOpen(grid: SurfaceGrid, start: number, rockOpen = false): Uint8Arr
       grid.oy + Math.floor(i / grid.cols) + .5) === "open";
     return id !== SURFACE_ID["forest-core"] && (rockOpen || id !== SURFACE_ID.rock);
   };
-  if (!passable(start)) return seen;
-  const queue = [start];
-  seen[start] = 1;
-  for (let head = 0; head < queue.length; head++) {
-    for (const j of neighbors4(grid, queue[head]!)) {
-      if (seen[j] || !passable(j)) continue;
-      seen[j] = 1;
-      queue.push(j);
-    }
+  // Mark an entire horizontal run on discovery. Only overlapping runs in
+  // the rows above and below can enlarge this four-connected component.
+  const runs: number[] = [];
+  const open = (i: number) => !seen[i] && passable(i);
+  function claim(i: number) {
+    const row = i - i % grid.cols;
+    let left = i, end = i + 1;
+    while (left > row && open(left - 1)) left--;
+    while (end < row + grid.cols && open(end)) end++;
+    seen.fill(1, left, end);
+    runs.push(left, end);
+    return end;
+  }
+  function scan(i: number, end: number) {
+    while (i < end) i = open(i) ? claim(i) : i + 1;
+  }
+  if (open(start)) claim(start);
+  while (runs.length) {
+    const end = runs.pop()!, left = runs.pop()!;
+    if (left >= grid.cols) scan(left - grid.cols, end - grid.cols);
+    if (end + grid.cols <= seen.length) scan(left + grid.cols, end + grid.cols);
   }
   return seen;
 }

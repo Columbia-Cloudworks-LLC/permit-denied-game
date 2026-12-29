@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
-import { bootGame, frames, game, hud, internal, key, lastRoof, setupGame, skipWorldPaint, useSmallCountyLayouts } from './gameTestHarness';
-import { describe, expect, it, vi } from 'vitest';
+import { bootGame, frames, game, hud, internal, key, lastRoof, skipWorldPaint, startTestGame, useSmallCountyLayouts } from './gameTestHarness';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SIM_DT } from './constants';
 
-setupGame('ranch');
+// Start on the site being recorded. Keep the fresh boots that test
+// playback across sessions, including the new career and legacy links.
+beforeEach(() => localStorage.removeItem('pd.playthrough.last'));
+afterEach(() => game?.destroy());
 
 describe('playthrough record and replay', () => {
   skipWorldPaint();
@@ -47,10 +50,8 @@ describe('playthrough record and replay', () => {
   it('never banks a replay run, even after playback is exited mid-run', async () => {
     // Record and rebuild the same small, paying sandbox. The ranch test map
     // would make the wallet assertion pass even if replay paid out.
+    await startTestGame('showcase');
     useSmallCountyLayouts();
-    history.replaceState(null, '', '/?mode=sandbox&level=county&seed=7');
-    game.destroy();
-    await bootGame();
     const recorded = recordDrive();
     pd().replayPlaythrough(recorded);
     await vi.waitFor(() => expect(status().state).toBe('replaying'));
@@ -65,7 +66,7 @@ describe('playthrough record and replay', () => {
   });
 
   it('records a T range reset as an action and replays it once, ignoring live T during playback', async () => {
-    await careerHost().goHome();
+    await startTestGame('home');
     internal.hud.openDebug();
     hud('.debug-playthrough [data-pt=record]').click();
     frames(1);
@@ -85,7 +86,7 @@ describe('playthrough record and replay', () => {
   });
 
   it('replays a Home Yard recording in a fresh game that never loaded the yard', async () => {
-    await careerHost().goHome();
+    await startTestGame('home');
     const recorded = recordDrive();
     expect(recorded.rules.home).toBe(true);
     const restore = useSmallCountyLayouts();
@@ -104,7 +105,8 @@ describe('playthrough record and replay', () => {
     expect(status()).toMatchObject({ done: true, drift: [] });
   });
 
-  it('records from the debug binder, then replays the demolition to the same end state without live input', () => {
+  it('records from the debug binder, then replays the demolition to the same end state without live input', async () => {
+    await startTestGame('ranch');
     internal.hud.openDebug();
     expect(hud('#debug-panel').hidden).toBe(false);
     hud('.debug-playthrough [data-pt=record]').click();
@@ -148,7 +150,8 @@ describe('playthrough record and replay', () => {
     expect(status().state).toBe('idle');
   });
 
-  it('pauses, resumes and restarts a replay from the badge', () => {
+  it('pauses, resumes and restarts a replay from the badge', async () => {
+    await startTestGame('ranch');
     pd().startRecording();
     key('w'); frames(40); key('w', 'keyup');
     pd().stopRecording();
@@ -183,7 +186,8 @@ describe('playthrough record and replay', () => {
     expect(status().step).toBe(status().steps);
   });
 
-  it('replays the final recovery strike after the last control without paying again', () => {
+  it('replays the final recovery strike after the last control without paying again', async () => {
+    await startTestGame('ranch');
     useSmallCountyLayouts();
     game.setSession('challenge');
     pd().startRecording();
@@ -204,15 +208,22 @@ describe('playthrough record and replay', () => {
     expect(internal.career.profile.walletBalance).toBe(wallet);
   });
 
-  it('records a Time Challenge level from active play and replays it on that level', () => {
+  it('records a Time Challenge level from active play and replays it on that level', async () => {
+    await startTestGame('ranch');
+    // The session switches are discarded by recording and replay. Both
+    // recorded runs still build independent full campaign counties.
+    const restoreForRecording = useSmallCountyLayouts();
     game.setSession('challenge');
+    restoreForRecording();
     expect(internal.mode).toBe('play');
     pd().startRecording();
     expect(internal.mode).toBe('play');
     key('w'); frames(30); key('w', 'keyup');
     const recorded = pd().stopRecording()!;
     expect(recorded.campaign).toMatchObject({ briefing: false, levelIndex: 0 });
+    const restoreForReplay = useSmallCountyLayouts();
     game.setSession('sandbox');
+    restoreForReplay();
     pd().replayPlaythrough(JSON.stringify(recorded));
     expect(internal.campaign?.levelIndex).toBe(0);
     expect(internal.mode).toBe('play');
@@ -221,6 +232,7 @@ describe('playthrough record and replay', () => {
   });
 
   it('rebuilds a county recording with its regional flavor in a fresh game on a legacy level link', async () => {
+    await startTestGame('ranch');
     // Recording and replay both rebuild the town. Only the two throwaway
     // layouts before these resets can use the showcase.
     const restoreForRecording = useSmallCountyLayouts();
@@ -248,6 +260,7 @@ describe('playthrough record and replay', () => {
   });
 
   it('saves a recording when the site is restarted, and reports a malformed replay file', async () => {
+    await startTestGame('ranch');
     pd().startRecording();
     key('w'); frames(20); key('w', 'keyup');
     key('r'); frames(1);

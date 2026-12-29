@@ -27,7 +27,7 @@ import { validateFeatureLayout, type FieldFeature } from './terrainFeatures';
 import { sceneryBudgetIssue, sceneryCounts } from './sceneryBudget';
 import { ORCHARD_TREES, PALM_GROVES } from './landforms';
 import { createTown, type Town } from './town';
-import { missionStreets } from './missionTestTown';
+import { missionOnSurvey } from './missionTestTown';
 import { heightAt } from './elevation';
 
 const PLANS = COUNTY_PLANS['US-HI']!;
@@ -49,14 +49,7 @@ const shared = (index: number): Town => towns.get(index) ?? (towns.set(index, bu
 // sites. Clone these together because the grade and the terrain can alias.
 function hazardSite(index: number) {
   const survey = shared(index);
-  const town = missionStreets(PLANS[index]!, survey.seed);
-  const ground = structuredClone({ surface: survey.surface, terrain: survey.terrain, grade: survey.network.grade });
-  town.surface = ground.surface;
-  town.terrain = ground.terrain;
-  town.network.grade = ground.grade;
-  town.biome = survey.biome;
-  town.climate = survey.climate;
-  return town;
+  return missionOnSurvey(PLANS[index]!, survey);
 }
 
 /** Let the world run with the dozer parked. Returns the cash paid. */
@@ -423,7 +416,7 @@ describe('Washington Place & ʻIolani Palace', () => {
   });
 
   it('brings Washington Place\'s roof down when its lanai columns are knocked out', () => {
-    const town = build(7), house = town.buildings.find(entry => entry.archetypeId === 'washington-place')!;
+    const town = hazardSite(7), house = town.buildings.find(entry => entry.archetypeId === 'washington-place')!;
     expect(house.campaignLandmark).toBe(true);
     expect(house.roofs.length).toBeGreaterThan(0);
     const particles = new ParticlePool();

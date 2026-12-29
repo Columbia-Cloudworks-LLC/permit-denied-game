@@ -5,7 +5,7 @@ import { emptyTerrain, RoadBuilder } from './roads';
 import { emptyGrassGrid } from './terrain';
 import { PileField } from '../sim/pile';
 import { buildPlanGimmicks, planGimmickProps } from '../sim/planGimmick';
-import { createTown } from './town';
+import { createTown, type Town } from './town';
 
 // Contract tests damage real structures. Only stand the authored sites and
 // transit they can damage. Layout tests separately exercise the dispatched
@@ -52,5 +52,18 @@ export function missionStreets(plan: CityPlan, seed: number) {
     town.planGimmicks = buildPlanGimmicks({ landmarks: plan.landmarks, gimmicks: plan.gimmicks }, town.buildings);
     town.props.push(...planGimmickProps(town.planGimmicks));
   }
+  return town;
+}
+
+// Copy the fitted ground as one graph so grade and terrain keep any aliases.
+// Mutable road, damage, pile and trigger state belongs to the new test.
+export function missionOnSurvey(plan: CityPlan, survey: Town) {
+  const town = missionStreets(plan, survey.seed);
+  const ground = structuredClone({ surface: survey.surface, terrain: survey.terrain, grade: survey.network.grade });
+  town.surface = ground.surface;
+  town.terrain = ground.terrain;
+  town.network.grade = ground.grade;
+  town.biome = survey.biome;
+  town.climate = survey.climate;
   return town;
 }

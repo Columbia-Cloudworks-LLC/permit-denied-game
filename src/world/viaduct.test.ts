@@ -12,6 +12,8 @@ import { regionalPlacement } from './regionalCatalog';
 import { regionById } from './regions';
 
 import { createTown } from './town';
+import { missionStreets } from './missionTestTown';
+import { CITY_PLANS } from './cityPlans';
 
 function city(id: string, index = 6) {
   const region = regionById(id)!,
@@ -25,6 +27,15 @@ function city(id: string, index = 6) {
     climate: climateById(e.climateId),
     regional: regionalPlacement(region, index),
   });
+}
+
+// The network checks keep each fully dispatched city. Destructive tests
+// need a fresh copy of its real street graph, terrain, piers and railings.
+function viaductSite(id: 'US-NE' | 'US-NV') {
+  const plan = CITY_PLANS[id]!;
+  const town = missionStreets(plan, countyAt(id, 6)!.seed);
+  plan.fitTerrain!(town);
+  return town;
 }
 
 it.each(['US-NE', 'US-NV', 'US-IL'])(
@@ -66,7 +77,7 @@ it.each(['US-IA', 'US-NV'])(
 );
 
 it('closes only the damaged I-480 span', () => {
-  const t = city('US-NE'),
+  const t = viaductSite('US-NE'),
     stack = t.network.interchange!,
     pier = stack.piers[0];
   const d = createDozer(pier.x, pier.y - 5, Math.PI / 2),
@@ -80,7 +91,7 @@ it('closes only the damaged I-480 span', () => {
 }, 60000);
 
 it('lands both ways after pushing through independent Vegas rails', () => {
-  const t = city('US-NV'),
+  const t = viaductSite('US-NV'),
     stack = t.network.interchange!,
     fx = new ParticlePool();
   const s = t.network.segments.find((s) => s.portals?.[0])!,

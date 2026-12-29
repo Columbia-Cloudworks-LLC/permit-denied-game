@@ -10,7 +10,8 @@ const files = ['a', 'b', 'c', 'd', 'new', 'another', 'untimed', 'last'].map(name
 const timings = {
   'src/a.test.ts': [10000, 5000],
   'src/b.test.ts': [5000, 10000],
-  'src/c.test.ts': [3000, 3000],
+  // The third file leaves a 1.5 s gap, between the two OS import costs.
+  'src/c.test.ts': [3500, 3500],
   'src/d.test.ts': [2000, 2000],
 };
 

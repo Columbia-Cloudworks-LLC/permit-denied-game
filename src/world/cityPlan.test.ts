@@ -36,12 +36,23 @@ function buildCity(regionId: string) {
   return { town, county, plan: CITY_PLANS[regionId]! };
 }
 
+// A single dispatched survey supplies all read-only inspections of a city.
+// The determinism case below always generates its second city from scratch.
+const surveys = new Map<string, ReturnType<typeof buildCity>>();
+function inspectCity(regionId: string) {
+  const prior = surveys.get(regionId);
+  if (prior) return prior;
+  const result = buildCity(regionId);
+  surveys.set(regionId, result);
+  return result;
+}
+
 it('lists a real-world site for every planned city, and no others', () => {
   expect(Object.keys(CITY_SITES).sort()).toEqual(Object.keys(CITY_PLANS).sort());
 });
 
 it('opens Mount Lee as Los Angeles from California Downtown', () => {
-  const { county, town } = buildCity('US-CA');
+  const { county, town } = inspectCity('US-CA');
   expect(county.mapName).toBe('Los Angeles');
   expect(town.network.grade).toBeDefined();
   expect(town.props.map(p => p.ridgePanel).filter(Boolean).join('')).toBe('HOLLYWOODmast');
@@ -49,7 +60,7 @@ it('opens Mount Lee as Los Angeles from California Downtown', () => {
 });
 
 describe.each(Object.keys(CITY_PLANS))('city plan %s', regionId => {
-  const { town, county, plan } = buildCity(regionId);
+  const { town, county, plan } = inspectCity(regionId);
 
   const elevation = (x: number, y: number) => heightAt(town.network.grade!, x, y);
   it('picks the graded survey and independent road decks at their rendered heights', () => {
@@ -212,7 +223,7 @@ describe('plan ground', () => {
 });
 
 describe('Las Vegas', () => {
-  const { town, plan } = buildCity('US-NV');
+  const { town, plan } = inspectCity('US-NV');
   const footprint = (id: string) => {
     const b = town.buildings.find(entry => entry.archetypeId === id)!;
     return { x: b.x, y: b.y, w: b.w * b.cellSize, d: b.d * b.cellSize };
@@ -326,7 +337,7 @@ describe('Las Vegas', () => {
 });
 
 describe('Milwaukee', () => {
-  const { town, plan } = buildCity('US-WI');
+  const { town, plan } = inspectCity('US-WI');
   const footprint = (id: string) => {
     const b = town.buildings.find(entry => entry.archetypeId === id)!;
     return { x: b.x, y: b.y, w: b.w * b.cellSize, d: b.d * b.cellSize };
@@ -396,7 +407,7 @@ describe('Milwaukee', () => {
 });
 
 describe('Omaha', () => {
-  const { town, plan } = buildCity('US-NE');
+  const { town, plan } = inspectCity('US-NE');
   const footprint = (id: string) => {
     const b = town.buildings.find(entry => entry.archetypeId === id)!;
     return { x: b.x, y: b.y, w: b.w * b.cellSize, d: b.d * b.cellSize };

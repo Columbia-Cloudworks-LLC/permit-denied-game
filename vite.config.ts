@@ -205,6 +205,10 @@ export default defineConfig({
         test: {
           ...testShared,
           name: "unit",
+          // The game suites drive happy-dom and the same simulation modules
+          // as the Node suites. Reuse the Node transform graph, including
+          // lazy imports, instead of transforming each module twice.
+          testTransformMode: { ssr: ["**/game/Game*.test.ts"] },
           setupFiles: ["./scripts/unit-progress.mjs"],
           include: ["src/**/*.test.ts"],
           exclude: [...INTEGRATION_TESTS, ...SOAK_TESTS, ...BENCH_TESTS],
