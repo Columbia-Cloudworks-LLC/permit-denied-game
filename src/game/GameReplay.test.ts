@@ -1,11 +1,19 @@
 // @vitest-environment happy-dom
 import { bootGame, frames, game, hud, internal, key, lastRoof, setupGame, useSmallCountyLayouts } from './gameTestHarness';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { SIM_DT } from './constants';
 
 setupGame('ranch');
 
 describe('playthrough record and replay', () => {
+  // Replay drives every frame through Game and the HUD, including games
+  // booted mid-test. The headless app never presents the Pixi world layer.
+  beforeEach(async () => {
+    const { WorldRenderer } = await import('../render/WorldRenderer');
+    const draw = vi.spyOn(WorldRenderer.prototype, 'draw').mockImplementation(() => {});
+    onTestFinished(() => { draw.mockRestore(); });
+  });
+
   type Status = ReturnType<NonNullable<typeof window.__pd>['playthroughStatus']>;
   const pd = () => window.__pd!;
   const status = (): Status => pd().playthroughStatus();
@@ -80,11 +88,6 @@ describe('playthrough record and replay', () => {
   });
 
   it('records from the debug binder, then replays the demolition to the same end state without live input', () => {
-    // Exercise every simulation step and the actual binder and badge. The
-    // headless Pixi application discards all 600+ world draws in this replay.
-    const draw = vi.spyOn(internal.renderer as import('../render/WorldRenderer').WorldRenderer, 'draw')
-      .mockImplementation(() => {});
-    onTestFinished(() => { draw.mockRestore(); });
     internal.hud.openDebug();
     expect(hud('#debug-panel').hidden).toBe(false);
     hud('.debug-playthrough [data-pt=record]').click();

@@ -163,6 +163,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: node --test scripts/*.test.mjs
+      - run: npm run test:integration -- src/world/campaignMaps.test.ts
       - run: npm run build:dist
       - run: node scripts/verify-pwa.mjs
 

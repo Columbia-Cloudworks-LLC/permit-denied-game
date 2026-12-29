@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import * as mapArt from './overworldMap';
 import { TITLE } from '../game/constants';
 import { MENU_LABELS as L } from '../game/menuLabels';
 import { OperatorMenu, type MenuActions } from './operatorMenu';
@@ -20,7 +21,16 @@ const key = (target: Element, init: KeyboardEventInit) => target.dispatchEvent(n
 const waitForAtlas = (view: 'world' | 'region' = 'world') => vi.waitFor(() => {
   expect(menu.root.querySelector(view === 'world' ? '.atlas-macro' : '.atlas-sheet')).not.toBeNull();
 }, { timeout: 5000, interval: 10 });
-const openMap = async () => {
+// Destination controls need only their own paths on the folded overview.
+// Atlas-wide navigation, accessibility, fetching and flap tests still render
+// all 63 regions. Always keep the actual state sheet, picker and progress.
+const openMap = async (...overview: string[]) => {
+  if (overview.length) {
+    const draw = mapArt.atlasMacroHtml;
+    const macro = vi.spyOn(mapArt, 'atlasMacroHtml').mockImplementation((atlas, regions, progress, selected) =>
+      draw(atlas, regions.filter(r => overview.includes(r.id)), progress, selected));
+    onTestFinished(() => { macro.mockRestore(); });
+  }
   button('[data-menu-action="open-map"]').click();
   await waitForAtlas();
 };
@@ -192,7 +202,7 @@ it('single-click selects a region and shows its seven county badges; Go opens th
 
 it('defaults to Time Challenge, switches mode on the state sheet, and deploys what is pressed', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-IL');
   tap(region('US-IL'));
   go().click();
   await waitForAtlas('region');
@@ -277,7 +287,7 @@ it('lays the maps flat at once when motion is reduced', async () => {
 
 it('circles the picked county and shows its facts as icon rows', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-IL');
   tap(region('US-IL'));
   go().click();
   await waitForAtlas('region');
@@ -296,7 +306,7 @@ it('circles the picked county and shows its facts as icon rows', async () => {
 
 it('double-click opens a region, and double-click on an open county deploys it', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-OH');
   tap(region('US-OH'));
   tap(region('US-OH'));
   expect(heading()).toBe('Ohio');
@@ -310,7 +320,7 @@ it('double-click opens a region, and double-click on an open county deploys it',
 
 it('deploys a sandbox county with its rolled weather, and only the sheet changes weather', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-TX');
   openRegion('US-TX');
   expect(heading()).toBe('Texas');
   mode('sandbox');
@@ -345,7 +355,7 @@ it('deploys a sandbox county with its rolled weather, and only the sheet changes
 
 it('locks the capitol in Time Challenge until Counties 1–6 are cleared', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('CA-ON');
   openRegion('CA-ON');
   expect(menu.root.querySelector(county(7))!.classList.contains('locked')).toBe(true);
   tap(county(7));
@@ -371,7 +381,7 @@ it('keeps same-session clears on the map when storage writes fail', async () => 
   const blocked: ProgressStore = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
   const progress = resetSharedCountyProgress(blocked);
   menu.show('title');
-  await openMap();
+  await openMap('US-GA');
   openRegion('US-GA');
   tap(county(7));
   expect(go().disabled).toBe(true);
@@ -427,7 +437,7 @@ it('offers no New Game during a run, and Dispatch only from the Home Yard', asyn
   menu.show(null);
   menu.show('pause', yard);
   expect(button('[data-menu-action="open-map"]').textContent).toBe('Dispatch');
-  await openMap();
+  await openMap('US-MI');
   openRegion('US-MI');
   tap(county(3));
   // Dispatching from the yard replaces nothing, so there is nothing to warn about.
@@ -603,7 +613,7 @@ it('sweeps the maps away for a loading card, then starts the county once it has 
   vi.useFakeTimers();
   try {
     menu.show('title');
-    await openMap();
+    await openMap('US-OH');
     await vi.runAllTimersAsync();
     openRegion('US-OH');
     tap(county(2));
@@ -710,7 +720,7 @@ it('toggles sound with M except while typing in a field', async () => {
   expect(actions.mute).toHaveBeenCalledOnce();
   key(menu.root, { key: 'M', repeat: true });
   expect(actions.mute).toHaveBeenCalledOnce();
-  await openMap();
+  await openMap('US-OH');
   openRegion('US-OH');
   tap(county(1));
   key(menu.root.querySelector('#county-weather')!, { key: 'm' });
@@ -811,7 +821,7 @@ it('quotes the current settlement and restores focus when a bailout is canceled'
 
 it('cycles only the skies a county\'s climate can roll: no snow or blizzard in a desert winter', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-AZ');
   openRegion('US-AZ');
   mode('sandbox');
   tap(county(2));
@@ -841,7 +851,7 @@ it('cycles only the skies a county\'s climate can roll: no snow or blizzard in a
 
 it('drops a picked sky when the season makes it illegal, and offers hazards in theirs', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-AZ');
   openRegion('US-AZ');
   tap(county(2));
   season('summer');
@@ -859,7 +869,7 @@ it('drops a picked sky when the season makes it illegal, and offers hazards in t
 
 it('keeps snow and blizzards on a Michigan winter sheet', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-MI');
   openRegion('US-MI');
   tap(county(3));
   season('winter');
@@ -873,7 +883,7 @@ it('keeps snow and blizzards on a Michigan winter sheet', async () => {
 
 it('offers Local Legends per site in inhabited Sandbox counties', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-KS');
   openRegion('US-KS');
   tap(county(1));
   const choice = () => menu.root.querySelector<HTMLSelectElement>('#county-legends');
@@ -895,7 +905,7 @@ it('offers Local Legends per site in inhabited Sandbox counties', async () => {
 
 it('keeps traffic demand in Sandbox across county changes and out of Time Challenge', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-IL');
   openRegion('US-IL');
   tap(county(6));
   expect(menu.root.querySelector('#county-traffic')).toBeNull();
@@ -953,7 +963,7 @@ it('remembers new-trip defaults and keeps the sandbox override out of challenge'
 
 it('keeps three Illinois stops distinct across marker picks, mode changes, dispatch and pause', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-IL');
   openRegion('US-IL');
   for (const [id, name] of [['4887398', 'Chicago'], ['4883817', 'Aurora'], ['4898015', 'Joliet']]) {
     tap(`[data-stop-id="gn-${id}"]`);
@@ -975,7 +985,7 @@ it('keeps three Illinois stops distinct across marker picks, mode changes, dispa
 
 it('closes the destination card in place without a contract selector', async () => {
   menu.show('title');
-  await openMap();
+  await openMap('US-IL');
   openRegion('US-IL');
   tap(county(2));
   button('[data-menu-action=clear-stop]').click();
@@ -989,7 +999,7 @@ it('closes the destination card in place without a contract selector', async () 
 
 it.each(['standard','water','deposit','shutdown'])('keeps the %s contract through changes to the trip', async job => {
   menu.show('title');
-  await openMap();
+  await openMap('CA-SK');
   openRegion('CA-SK');
   tap(county(1));
   const choice = () => menu.root.querySelector<HTMLInputElement>('input[name=uc-job][value=' + job + ']')!;
@@ -1005,7 +1015,7 @@ it.each(['standard','water','deposit','shutdown'])('keeps the %s contract throug
 
 it.each(['standard','ship','process','mercer','climate'])('deploys Seattle %s after changing season', async job => {
   menu.show('title');
-  await openMap();
+  await openMap('US-WA');
   openRegion('US-WA');
   tap(county(6));
   const choice = () => menu.root.querySelector<HTMLInputElement>('input[name=uc-job][value=' + job + ']')!;

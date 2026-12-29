@@ -21,7 +21,7 @@ Finish adding or moving package files before starting Vitest. A running worker c
 | Command | Project | What it covers | Where it runs |
 | --- | --- | --- | --- |
 | `npm test` | `unit` | Fast correctness, including classic/d10 generation smoke | Linux + Windows |
-| `npm run test:integration` | `integration` | d30/d100 and campaign generation matrices, renderer draw cache | Linux |
+| `npm run test:integration` | `integration` | d30/d100 and campaign generation matrices, renderer draw cache | Linux, plus campaignMaps on Windows |
 | `npm run test:soak` | `soak` | Accelerated 20-minute sandbox wreckage | Linux |
 | `npm run test:bench` | `bench` | District sim timings and dense-city render samples | Manual / dispatch, not a merge gate |
 | `node --test scripts/*.test.mjs` | — | Operational script tests (paths, deploy helpers, capture harness, and a regeneration of every authored building package into a temp directory) | Linux + Windows |
@@ -37,13 +37,17 @@ See [Production JavaScript budget](bundle-budget.md) for the title, mixer, atlas
 
 CI and the title-screenshot workflow run on every pull request, not only pull requests into `main`. A stack layer whose base is the previous feature branch still gets Linux and Windows checks and, for an internal PR, its own preview. Fork PRs are not deployed.
 
-Windows keeps the required check name `windows`. It is a representative smoke: unit tests, script tests, production build, PWA verification. That still catches numerical drift on the classic/d10 lots, path separators in Node scripts, and filesystem layout of `dist/`. It does not rerun d100 campaign matrices or the soak.
+Windows keeps the required check name `windows`. It is a representative smoke covering unit tests, script tests, the two-mode campaign matrix, production build and PWA verification. That still catches numerical drift on the classic/d10 lots, path separators in Node scripts, and filesystem layout of `dist/`. It does not rerun d100 campaign matrices or the soak.
 
 The Linux and Windows unit suites start alongside the builds. Three Linux and four Windows runners each take a share of the files for their OS. Every runner uses the same Vitest project, isolation, timeouts and slow-test warnings as local `npm test`. Reproduce one Linux share with `npm test -- --config vitest.shards.config.mjs --shard=1/3` or one Windows share with `npm test -- --config vitest.shards.config.mjs --shard=1/4` on that OS.
 
 Vitest discovers the files. The sequencer assigns the longest estimated file to the lightest runner, using the path to break ties. To rebalance, update `scripts/unit-durations.json` from the per-file times on both operating systems, in milliseconds as `[Windows, Linux]`. Keep files taking at least 1.5 seconds on either. New and shorter files get a default weight plus the cost of starting a worker and loading modules. Keep shard numbers consecutive from 1 in each matrix.
 
 Use fresh fixtures for the state a test mutates. Contract tests can stand just the real landmarks and transit with `missionTestTown`. Use full generation for geometry, site art, feature snapshots and regional recordings. Keep the complete catalog in discovery and capacity tests.
+
+A session test should verify the actual seed and level definition sent to generation. Keep paired builds, geometry, road reachability, headquarters, density and lot validation together in `campaignMaps.test.ts`. Reproduce the cross-platform subset with `npm run test:integration -- src/world/campaignMaps.test.ts`. The Linux campaign layout matrix separately checks the raw generator twice per unique input, plus full validation for the remaining seeds.
+
+Use `missionStreets` for destructive scenarios that need the real plan and roads. Use `testCrossroads` for dispatch or lane logic. Keep full maps for route, placement and replay assertions. Share a survey only between read-only checks. If the scenario changes the site, give it fresh state. Keep slow warnings visible at 300 ms.
 
 The `test` check requires all Linux unit jobs plus soak and script checks. The `windows` check requires all Windows unit jobs plus typechecks, scripts, build and PWA verification on Windows. Linux `integration` runs independently. The Linux `build` uploads `game-build` for `privacy` and `interface`. Deployment waits for all these checks. New PR pushes supersede running checks on the same PR. Pushes to `main` always finish.
 

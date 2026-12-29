@@ -5,11 +5,12 @@ import { facebookMetadata, facebookPageUrl } from "./scripts/facebook-metadata.m
 import { version } from './package.json';
 import { compactRawJson } from "./scripts/compact-raw-json.mjs";
 
-/** Heavy generation matrices: Linux CI only. */
+/** Heavy generation matrices. Windows also runs the cross-mode map checks. */
 const INTEGRATION_TESTS = [
   "src/world/seasonCoverage.test.ts",
   "src/world/district.test.ts",
   "src/world/campaignLayout.test.ts",
+  "src/world/campaignMaps.test.ts",
   "src/world/urbanGeography.test.ts",
   "src/world/terrain.test.ts",
   "src/world/terrainFeatures.test.ts",

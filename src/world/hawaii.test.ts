@@ -27,6 +27,7 @@ import { validateFeatureLayout, type FieldFeature } from './terrainFeatures';
 import { sceneryBudgetIssue, sceneryCounts } from './sceneryBudget';
 import { ORCHARD_TREES, PALM_GROVES } from './landforms';
 import { createTown, type Town } from './town';
+import { missionStreets } from './missionTestTown';
 import { heightAt } from './elevation';
 
 const PLANS = COUNTY_PLANS['US-HI']!;
@@ -43,6 +44,20 @@ function build(index: number): Town {
 const towns = new Map<number, Town>();
 /** The county as first built: for tests that only read it. */
 const shared = (index: number): Town => towns.get(index) ?? (towns.set(index, build(index)), towns.get(index)!);
+
+// Keep the actual island's ground and elevation under the destructible
+// sites. Clone these together because the grade and the terrain can alias.
+function hazardSite(index: number) {
+  const survey = shared(index);
+  const town = missionStreets(PLANS[index]!, survey.seed);
+  const ground = structuredClone({ surface: survey.surface, terrain: survey.terrain, grade: survey.network.grade });
+  town.surface = ground.surface;
+  town.terrain = ground.terrain;
+  town.network.grade = ground.grade;
+  town.biome = survey.biome;
+  town.climate = survey.climate;
+  return town;
+}
 
 /** Let the world run with the dozer parked. Returns the cash paid. */
 function wait(town: Town, dozer: Dozer, seconds: number): number {
@@ -228,7 +243,7 @@ describe('Hawaiʻi jungle', () => {
 
 describe('Hanalei Valley', () => {
   it('turns Loʻi Lane to mud when a dike gate goes, and the mud drags on the dozer', () => {
-    const town = build(1), west = piece(town, 'West loʻi dikes'), lane = { x: 40, y: 120 };
+    const town = hazardSite(1), west = piece(town, 'West loʻi dikes'), lane = { x: 40, y: 120 };
     expect(groundDragAt(town, lane.x, lane.y)).toBe(0);
     expect(floodCommand(west, 0)).toBeUndefined();
     west.triggers[0]!.broken = true;
@@ -263,7 +278,7 @@ describe('Hanalei Valley', () => {
 
 describe('Kalapana', () => {
   it('vents steam and drops basalt across the coast road when a lava crust is broken', () => {
-    const town = build(2), fissure = piece(town, 'Coast road fissure');
+    const town = hazardSite(2), fissure = piece(town, 'Coast road fissure');
     const before = count(town, PLAN_GIMMICK.boulder), fires = hazardsOf(town).pools.length;
     expect(fissure.triggers[0]!.assetId).toBe('lava-crust');
     const dozer = createDozer(60, 88.6, 0);
@@ -280,7 +295,7 @@ describe('Kalapana', () => {
   });
 
   it('drops a crag\'s rock without steam, and lays the lava field as drivable basalt', () => {
-    const town = build(2), crag = piece(town, 'Hākuma bluff'), dozer = createDozer(100, 80, 0);
+    const town = hazardSite(2), crag = piece(town, 'Hākuma bluff'), dozer = createDozer(100, 80, 0);
     crag.triggers[0]!.broken = true;
     wait(town, dozer, SIM_DT);
     expect(count(town, PLAN_GIMMICK.boulder)).toBe(3);
@@ -332,7 +347,7 @@ describe('Kailua & Lanikai', () => {
   });
 
   it('scatters burning torches when a beach pavilion comes down', () => {
-    const town = build(4), torches = piece(town, 'Pavilion torches 1'), fires = hazardsOf(town).pools.length;
+    const town = hazardSite(4), torches = piece(town, 'Pavilion torches 1'), fires = hazardsOf(town).pools.length;
     expect(torches.building!.archetypeId).toBe('beach-pavilion');
     expect(getAsset('tiki-torch').torch).toBeGreaterThan(0);
     wait(town, parked(town), 0.2);
@@ -347,7 +362,7 @@ describe('Kailua & Lanikai', () => {
 
 describe('Waikīkī & Diamond Head', () => {
   it('washes the Ala Wai across the boulevard when the canal wall is breached', () => {
-    const town = build(5), wall = piece(town, 'Ala Wai canal wall');
+    const town = hazardSite(5), wall = piece(town, 'Ala Wai canal wall');
     expect(surfaceAt(town.surface, 80, 32)).toBe('water');
     expect(wall.triggers.every(prop => prop.assetId === 'canal-wall')).toBe(true);
     wall.triggers[2]!.broken = true;
@@ -358,7 +373,7 @@ describe('Waikīkī & Diamond Head', () => {
   });
 
   it('sends scree onto Monsarrat Avenue when the crater-rim station comes down', () => {
-    const town = build(5), scree = piece(town, 'Crater-rim scree');
+    const town = hazardSite(5), scree = piece(town, 'Crater-rim scree');
     expect(scree.building!.archetypeId).toBe('crater-rim-bunker');
     expect(surfaceAt(town.surface, 171, 100)).toBe('rock');
     scree.building!.fullyDown = true;
@@ -399,7 +414,7 @@ describe('Honolulu', () => {
 
 describe('Washington Place & ʻIolani Palace', () => {
   it('floods the Capitol mall from a reflecting pool, slowing whatever crosses it', () => {
-    const town = build(7), pool = piece(town, 'West reflecting pool');
+    const town = hazardSite(7), pool = piece(town, 'West reflecting pool');
     expect(surfaceAt(town.surface, 65, 66)).toBe('water');
     pool.triggers[1]!.broken = true;
     wait(town, parked(town), PLAN_GIMMICK.rise + 0.2);

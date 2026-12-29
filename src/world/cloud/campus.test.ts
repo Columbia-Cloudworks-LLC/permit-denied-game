@@ -5,7 +5,8 @@ import people from './portraits.json';
 import { parseSessionFromSearch, sessionFailsOn } from '../../game/session';
 import { generationLevel } from '../../game/sessionTransition';
 import { regionalLevel } from '../regionalPlacement';
-import { createTown } from '../town';
+import { createTown, type Town } from '../town';
+import { missionStreets } from '../missionTestTown';
 import { biomeById } from '../biomes';
 import { climateById } from '../climate';
 import { ParticlePool } from '../../fx/particles';
@@ -37,6 +38,18 @@ function campus() {
   });
 }
 
+// Site logic runs on the real campus pins, utilities and public streets.
+// It does not need a randomly populated business district around the site.
+function utilities() {
+  const town = missionStreets(placement.cityPlan!, rules('on').seed);
+  placement.dressTown!(town);
+  return town;
+}
+
+// Only footprint, clearance and spawn inspections share this survey.
+let survey: Town | undefined;
+const surveyedCampus = () => survey ??= campus();
+
 it('has no level, seed or destination link into the secret sandbox', () => {
   expect(
     parseSessionFromSearch('?cloud=1&destination=the-cloud&level=the-cloud&mode=sandbox&seed=49421').cloud,
@@ -45,7 +58,7 @@ it('has no level, seed or destination link into the secret sandbox', () => {
 });
 
 it('builds the complete campus with a clear approach to the south gate', () => {
-  const town = campus();
+  const town = surveyedCampus();
   expect(town.diagnostic.issues).toEqual([]);
   expect(town.buildings.filter((b) => b.campaignLandmark || b.cityLandmark)).toHaveLength(
     placement.cityPlan!.landmarks.length,
@@ -62,7 +75,7 @@ it('builds the complete campus with a clear approach to the south gate', () => {
 });
 
 it('tracks working racks and announces the last shutdown once, even without a collapse', () => {
-  const town = campus(),
+  const town = utilities(),
     meter = dispatch(town);
   const racks = town.buildings.flatMap((b) => b.fixtures.filter((f) => f.placementId.includes('rack')));
   expect(meter.output()).toBe(100);
@@ -80,7 +93,7 @@ it('tracks working racks and announces the last shutdown once, even without a co
 });
 
 it('can shut down the entire campus by breaking switchyard equipment alone', () => {
-  const town = campus(),
+  const town = utilities(),
     meter = dispatch(town),
     fx = new ParticlePool();
   const bays = town.props.filter((p) => p.assetId === 'switchyard-bay');
@@ -92,7 +105,7 @@ it('can shut down the entire campus by breaking switchyard equipment alone', () 
 });
 
 it('returns water to the lake once when the intake is severed', () => {
-  const town = campus(),
+  const town = utilities(),
     fx = new ParticlePool(),
     meter = dispatch(town);
   const dozer = createDozer(town.spawnX, town.spawnY, town.spawnHeading);
@@ -136,9 +149,8 @@ it('tips the cooling tower toward the damaged side and strikes the ground once',
   expect(meter.record.history.map((r) => r.quote.by)).toEqual(['schmidt']);
 });
 
-function visiting() {
-  const town = campus(),
-    site = dispatch(town),
+function visiting(town = utilities()) {
+  const site = dispatch(town),
     fx = new ParticlePool();
   const dozer = createDozer(town.spawnX, town.spawnY, town.spawnHeading);
   const hit = (p: Prop) => destroyProp(town, p, fx, [], dozer.x, dozer.y);
@@ -189,7 +201,7 @@ it('drops the shared gantries once and overheats only the affected hall', () => 
 });
 
 it('cascades roof failures in the real simulation and brings the town back online', () => {
-  const { site, hit, town, dozer, fx } = visiting();
+  const { site, hit, town, dozer, fx } = visiting(campus());
   expect(site.homes.every((b) => b.powerOut)).toBe(true);
   hit(site.water.triggers[0]);
   for (let i = 0; i < 360; i++) stepWorld(town, dozer, fx, 1 / 60);
@@ -248,7 +260,7 @@ it('keeps departments separate and issues one retroactive demolition permit', ()
 });
 
 it('keeps every Clearwater building, school prop, storefront and street fixture in its own footprint', () => {
-  const town = campus();
+  const town = surveyedCampus();
   const areas = [
     ...town.buildings.map((b) => ({
       name: b.name,
@@ -322,7 +334,7 @@ it('removes only the awning of a fallen shop and keeps it down when Clearwater r
 });
 
 it('keeps the road, shoulders and zebra approaches clear, apart from the south security arm', () => {
-  const town = campus();
+  const town = surveyedCampus();
   const { drives, turns, ramps } = surveyStreets(town, placement.cityPlan!.streets);
   const publicIds = new Set(town.network.segments.filter((s) => s.roadClass !== 'driveway').map((s) => s.id));
   expect(publicIds.size).toBe(113);
@@ -359,7 +371,7 @@ it('keeps the road, shoulders and zebra approaches clear, apart from the south s
 });
 
 it('uses live vehicle bodies and gives every parked part room to spawn', () => {
-  const town = campus();
+  const town = surveyedCampus();
   const obstructions = [
     ...town.buildings.map((b) => ({
       name: b.name,
@@ -414,7 +426,7 @@ it('uses the same clear terrain for all six plots and blade damage', () => {
 });
 
 it('disconnects wires at a fallen pole and only revives surviving gardens and signs', () => {
-  const { town, dozer, site, hit } = visiting();
+  const { town, dozer, site, hit } = visiting(campus());
   const poles = town.props
     .filter((p) => p.assetId === 'power-pole' && Math.abs(p.y - 112.84) < 0.01)
     .sort((a, b) => a.x - b.x);
@@ -515,7 +527,7 @@ it('keeps the blade from mining gravel through paved surfaces and retired floors
 });
 
 it('paints every campus foundation and salvage profile with finite, repeatable geometry', () => {
-  const { town, hit } = visiting();
+  const { town, hit } = visiting(campus());
   const art = town.wreckage!;
   let faces = 0,
     hash = 0;
@@ -586,7 +598,7 @@ it('paints every campus foundation and salvage profile with finite, repeatable g
 });
 
 it('keeps the original town and the occupied inholding distinct from the employee lot', () => {
-  const { site, town } = visiting();
+  const { site, town } = visiting(campus());
   const house = town.buildings.find((b) => b.name === 'LAST HOLDOUT')!;
   expect(house.floors).toBeGreaterThan(1);
   expect(house.cells.some((c) => c.hp > 0)).toBe(true);
@@ -674,7 +686,7 @@ it('trips individual feeds and reduces extraction before the final shutdown', ()
 });
 
 it('releases the garden line and reopens the old road only after both barriers fall', () => {
-  const { site, town, hit, run } = visiting();
+  const { site, town, hit, run } = visiting(campus());
   const { roadWall, closedRoad, sprinkler, solar, pools, townside } = site.entrance;
   const bed = town.props.find((p) => p.assetId === 'raised-bed' && p.y > 160 && p.x > 97 && p.x < 106)!;
   const dry = bed.drawSiteProp;

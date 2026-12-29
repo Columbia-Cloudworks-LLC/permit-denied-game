@@ -1,6 +1,10 @@
 import { buildMonorail } from '../sim/monorail';
 import { createBuildingFromArchetype } from '../structure/building';
-import type { CityPlan } from './cityPlan';
+import { buildPlanStreets, type CityPlan } from './cityPlan';
+import { emptyTerrain, RoadBuilder } from './roads';
+import { emptyGrassGrid } from './terrain';
+import { PileField } from '../sim/pile';
+import { buildPlanGimmicks, planGimmickProps } from '../sim/planGimmick';
 import { createTown } from './town';
 
 // Contract tests damage real structures. Only stand the authored sites and
@@ -30,4 +34,23 @@ export function missionTestTown(plan: CityPlan, seed: number) {
       return town;
     },
   });
+}
+
+// Physics scenarios need the actual streets and trigger geometry. Each run
+// owns its damage, pile, network and vehicles, even for the same city.
+export function missionStreets(plan: CityPlan, seed: number) {
+  const town = missionTestTown(plan, seed);
+  town.maxX = plan.width;
+  town.maxY = plan.depth;
+  town.terrain = emptyTerrain(0, 0, plan.width, plan.depth);
+  town.surface = emptyGrassGrid(0, 0, plan.width, plan.depth);
+  town.pile = new PileField(0, 0, plan.width, plan.depth);
+  const streets = new RoadBuilder();
+  buildPlanStreets(streets, plan);
+  town.network = streets.finish();
+  if (plan.gimmicks) {
+    town.planGimmicks = buildPlanGimmicks({ landmarks: plan.landmarks, gimmicks: plan.gimmicks }, town.buildings);
+    town.props.push(...planGimmickProps(town.planGimmicks));
+  }
+  return town;
 }

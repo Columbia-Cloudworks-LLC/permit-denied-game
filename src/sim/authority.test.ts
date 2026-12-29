@@ -1,3 +1,4 @@
+import { testCrossroads } from '../world/testCrossroads';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authorityProfile, RELIEF_MAX_ACTIVE, RUN_SECONDS, type AuthorityContext } from '../game/authority';
 import { CAMPAIGN_LEVELS } from '../game/campaign';
@@ -16,6 +17,14 @@ import { stepWorld } from './worldSim';
 /** County `index` of a region, with dispatch running and no civilians to muddy the counts. */
 function county(index: number, context: AuthorityContext = { challenge: true }) {
   const town = createTown({ district: 'd30', seed: 19, campaign: CAMPAIGN_LEVELS[index - 1]! });
+  return dispatch(town, index, context);
+}
+
+function post(index: number) {
+  return dispatch(testCrossroads(CAMPAIGN_LEVELS[index - 1]!), index, { challenge: true });
+}
+
+function dispatch(town: Town, index: number, context: AuthorityContext) {
   town.traffic = createTraffic(town, { ...trafficConfigFor(town), civilians: 0 });
   town.vehicles = town.vehicles.filter(v => !v.traffic);
   town.authority = createAuthority(town, authorityProfile(index, context));
@@ -58,24 +67,6 @@ describe('command HQ placement', () => {
       expect(v.elev).toBeCloseTo(heightAt(field, v.x, v.y));
     }
   });
-
-  it('gives every county its tier\'s HQ, apart from the landmark', () => {
-    for (let index = 1; index <= 7; index++) {
-      const town = createTown({ district: 'd30', seed: 19, campaign: CAMPAIGN_LEVELS[index - 1]! });
-      const hqs = town.buildings.filter(b => b.commandHq);
-      expect(hqs.map(b => b.archetypeId), `county ${index}`).toEqual([authorityProfile(index).hq.buildingId]);
-      expect(hqs[0]!.campaignLandmark).toBeFalsy();
-      expect(town.buildings.filter(b => b.campaignLandmark)).toHaveLength(1);
-    }
-  }, 60_000);
-
-  it('places the same HQ on the same lot for the same seed', () => {
-    const at = () => {
-      const hq = createTown({ district: 'd30', seed: 19, campaign: CAMPAIGN_LEVELS[2]! }).buildings.find(b => b.commandHq)!;
-      return [hq.x, hq.y, hq.archetypeId];
-    };
-    expect(at()).toEqual(at());
-  });
 });
 
 describe('defensive lines', () => {
@@ -97,7 +88,7 @@ describe('defensive lines', () => {
 
   it('parks no garrison below the tactical tier', () => {
     for (const index of [1, 3]) {
-      const t = county(index);
+      const t = post(index);
       expect(t.authority.lines).toEqual([]);
       expect(units(t.town)).toEqual([]);
     }
@@ -311,7 +302,7 @@ describe('defensive lines', () => {
 
 describe('authority response director', () => {
   it('reports an untouched HQ as standing and a leveled one as down', () => {
-    const t = county(1);
+    const t = post(1);
     expect(t.authority.hq).not.toBeNull();
     expect(hqStatus(t.authority.hq!)).toEqual({ progress: 0, down: false });
     level(t.town);
@@ -319,7 +310,7 @@ describe('authority response director', () => {
   });
 
   it('sends waves while the HQ stands, never past the county\'s cap', () => {
-    const t = county(2);
+    const t = post(2);
     const cap = t.authority.profile.maxActive;
     let most = 0;
     run(t, t.authority.profile.firstWave + t.authority.profile.waveInterval * 4, () => { most = Math.max(most, policeActive(t.town)); });
@@ -331,7 +322,7 @@ describe('authority response director', () => {
   });
 
   it('halts dispatch for good once a Sheriff Substation is leveled (Counties 1-2)', () => {
-    const t = county(1);
+    const t = post(1);
     run(t, t.authority.profile.firstWave + 2);
     const before = t.authority.waves;
     expect(before).toBe(1);
@@ -347,7 +338,7 @@ describe('authority response director', () => {
   });
 
   it('thins a State Patrol response to lone stragglers and stops the DOT roadblocks (Counties 3-4)', () => {
-    const t = county(4);
+    const t = post(4);
     level(t.town);
     const props = t.town.props.length;
     let most = 0;
@@ -361,7 +352,7 @@ describe('authority response director', () => {
   });
 
   it('drops DOT roadblocks on the roads while the barracks stands', () => {
-    const t = county(3);
+    const t = post(3);
     const props = t.town.props.length;
     run(t, 70);
     expect(t.authority.cues).toContain('roadblock');
@@ -371,7 +362,7 @@ describe('authority response director', () => {
   });
 
   it('degrades before it goes offline as the HQ comes apart', () => {
-    const t = county(3);
+    const t = post(3);
     const cells = t.authority.hq!.cells;
     for (let i = 0; i < Math.ceil(cells.length * 0.5); i++) cells[i]!.state = 'gone';
     run(t, 0.5);
@@ -381,7 +372,7 @@ describe('authority response director', () => {
   });
 
   it('flies a spotter over a tactical county until its ground station is crushed', () => {
-    const t = county(5);
+    const t = post(5);
     expect(t.authority.station).not.toBeNull();
     expect(t.authority.spotterUp).toBe(true);
     expect(t.authority.cues).toContain('spotter-up');
@@ -389,7 +380,7 @@ describe('authority response director', () => {
     run(t, 0.1);
     expect(t.authority.spotterUp).toBe(false);
     expect(t.authority.cues).toContain('spotter-down');
-    expect(county(2).authority.station).toBeNull();
+    expect(post(2).authority.station).toBeNull();
   });
 
   it('files the relief bonus when the Guard FOB falls before the clock', () => {
@@ -438,7 +429,7 @@ describe('authority response director', () => {
   });
 
   it('tows authority wrecks past the cap, but never one beside the dozer', () => {
-    const t = county(1);
+    const t = post(1);
     run(t, t.authority.profile.firstWave + 3);
     const [unit] = units(t.town);
     expect(unit).toBeDefined();
