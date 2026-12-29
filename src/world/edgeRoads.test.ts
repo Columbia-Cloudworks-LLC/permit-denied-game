@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { aridRoadColor, dressAridRoads, lowWaterCrossings } from './edgeRoads';
+import { addEdgeRoads, aridRoadColor, dressAridRoads, lowWaterCrossings } from './edgeRoads';
 import { CLIMATES, SOILS } from './climate';
 import { biomeById } from './biomes';
 import { linePoints, RoadBuilder, type RoadSegment } from './roads';
 import { createTown } from './town';
+
+it('uses the first clear exit among equally short routes, even when a longer road was added first', () => {
+  const b = new RoadBuilder();
+  for (const y of [26, 10]) {
+    const a = b.node(0, y), z = b.node(40, y);
+    b.segment(a, z, linePoints({ x: 0, y, elev: 0 }, { x: 40, y, elev: 0 }), { roadClass: 'rural' });
+  }
+  // Block the first endpoint. The next eligible sample is five units in.
+  const bounds = { minX: 0, minY: 0, maxX: 40, maxY: 40 };
+  const exits = addEdgeRoads(b, bounds, [{ x: 0, y: 2, w: 1, d: 2 }]);
+  expect(exits.find(n => n.y === 0)?.x).toBeCloseTo(5);
+});
 
 describe('arid road edges', () => {
   const desert = CLIMATES['sonoran-desert'], canyon = CLIMATES.canyonlands, temperate = CLIMATES.temperate;

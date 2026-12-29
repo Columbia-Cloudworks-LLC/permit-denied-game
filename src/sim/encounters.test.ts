@@ -11,10 +11,23 @@ import { createTown } from '../world/town';
 import { encounterFor } from './encounters';
 import { Pedestrians } from './pedestrians';
 
-function street(regionId: string, county: number, season: SeasonId) {
+function surveyStreet(regionId: string, county: number, season: SeasonId) {
   const seed = hashSeed(regionId + '#' + county);
   const town = createTown({ district: 'd30', campaign: campaignLevelById('city-borough'), seed, season });
   town.regionId = regionId;
+  return town;
+}
+
+// The two horde cases read the same autumn streets and doorways. Each
+// gets its own fleet, traffic controller, agents, encounter and dozer.
+let autumn: ReturnType<typeof surveyStreet> | undefined;
+function hordeStreet() {
+  const base = autumn ??= surveyStreet('US-DE', 5, 'autumn');
+  const fleet = structuredClone({ vehicles: base.vehicles, roadCar: base.roadCar });
+  return startEncounter({ ...base, ...fleet });
+}
+
+function startEncounter(town: ReturnType<typeof surveyStreet>) {
   const config = { civilians: 12, city: true };
   town.traffic = createTraffic(town, config);
   const life = new Pedestrians(town, config);
@@ -58,7 +71,7 @@ describe('Street encounters', () => {
   });
 
   it('sends a finite horde after the driver, frightens nearby walkers, then ends the event without respawning', () => {
-    const { life, traffic, town, advance, config } = street('US-DE', 5, 'autumn');
+    const { life, traffic, town, advance, config } = hordeStreet();
     const event = life.encounter!;
     expect(event.kind).toBe('zombie');
     expect(event.members.length).toBeGreaterThanOrEqual(15);
@@ -85,7 +98,7 @@ describe('Street encounters', () => {
   });
 
   it('deflects the horde at the actual blade, never its forecast position', () => {
-    const { life, traffic, advance } = street('US-DE', 5, 'autumn');
+    const { life, traffic, advance } = hordeStreet();
     const member = life.encounter!.members[0];
     const at = { x: member.x - 0.6, y: member.y - 0.25, speed: 6, vx: 6, heading: 0 };
     traffic.all.push({ ...traffic.dozer, ...at });
@@ -99,7 +112,7 @@ describe('Street encounters', () => {
   });
 
   it('makes the moose herd stampede away from an approaching dozer and settle after it leaves', () => {
-    const { life, traffic, advance } = street('CA-BC', 3, 'winter');
+    const { life, traffic, advance } = startEncounter(surveyStreet('CA-BC', 3, 'winter'));
     const event = life.encounter!;
     expect(event.kind).toBe('moose');
     const herd = event.members;
@@ -119,7 +132,7 @@ describe('Street encounters', () => {
   });
 
   it('lets a nearby collapse scatter ordinary wildlife while ignoring a distant one', () => {
-    const { life, advance } = street('US-IL', 5, 'summer');
+    const { life, advance } = startEncounter(surveyStreet('US-IL', 5, 'summer'));
     const event = life.encounter!;
     expect(event.kind).toBe('raccoon');
     const { x, y } = event.members[0];

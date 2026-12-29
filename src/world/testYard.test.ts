@@ -96,11 +96,18 @@ describe('generated asset test yard', () => {
   });
   it('lays out deterministically with nonoverlapping demolition clearance and six-unit aisles', () => {
     const a = layoutYard(), b = layoutYard(); expect(a).toEqual(b);
+    // Check every unordered pair. Only failures need a Vitest diff.
+    const conflicts: [string, string][] = [];
     for (let i = 0; i < a.length; i++) {
       const bay = a[i]!;
-      for (const other of a.slice(i + 1)) expect(overlap({ ...bay, w: bay.w + 5.9, d: bay.d + 5.9 }, other)).toBe(false);
+      const aisle = { x: bay.x, y: bay.y, w: bay.w + 5.9, d: bay.d + 5.9 };
+      for (let j = i + 1; j < a.length; j++) {
+        const other = a[j]!;
+        if (overlap(aisle, other)) conflicts.push([bay.key, other.key]);
+      }
       if (bay.asset.prop) expect(bay.asset.clearance).toBeGreaterThan(bay.asset.prop.explodeRadius);
     }
+    expect(conflicts).toEqual([]);
   });
   it('spawns single, ten-copy, and expanded variants with unique IDs and rejects overlap', () => {
     const t = createTown({ yard: true }), asset = t.yard!.assets.find(a => a.id === 'vehicle:car')!;

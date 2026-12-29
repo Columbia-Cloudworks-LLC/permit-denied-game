@@ -176,7 +176,7 @@ describe('traffic', () => {
 
   /** One civilian on an otherwise empty map, a few seconds into its drive. */
   function loneDriver(seed = 19) {
-    const t = trafficTown('county', { civilians: 1 }, seed);
+    const t = withTraffic(testCrossroads(campaignLevelById('county')!, seed), { civilians: 1 });
     t.town.vehicles = t.town.vehicles.filter(v => !v.traffic);
     run(t, 4);
     const v = agents(t.town.vehicles)[0]!;

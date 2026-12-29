@@ -5,13 +5,13 @@ import { CAMPAIGN_LEVELS } from '../game/campaign';
 import { DOZER, SIM_DT } from '../game/constants';
 import { ParticlePool } from '../fx/particles';
 import { createDozer } from '../vehicle/dozer';
-import { createTraffic, policeActive, requestPolice, trafficConfigFor } from '../vehicle/traffic';
+import { createTraffic, policeActive, requestPolice, stepTraffic, trafficConfigFor } from '../vehicle/traffic';
 import { stepVehicleWorld } from '../vehicle/world';
 import { createTown, type Town } from '../world/town';
 import { gradeTown } from '../world/grading';
 import { traversalAt } from '../world/terrain';
 import { heightAt } from '../world/elevation';
-import { createAuthority, hqStatus, towAuthorityWrecks } from './authority';
+import { createAuthority, hqStatus, stepAuthority, towAuthorityWrecks } from './authority';
 import { stepWorld } from './worldSim';
 
 /** County `index` of a region, with dispatch running and no civilians to muddy the counts. */
@@ -41,6 +41,21 @@ function run(t: ReturnType<typeof county>, seconds: number, each?: () => void): 
   }
 }
 
+// Exercise every director and traffic tick, including real queue admission.
+// A new roadblock must be indexed by the world on its next tick. Keep the
+// full world driver for pursuit, collisions, line movement and Guard convoys.
+function runDispatch(t: ReturnType<typeof post>, seconds: number, each?: () => void): void {
+  for (let i = 0; i < Math.round(seconds / SIM_DT); i++) {
+    if (t.authority.propsAdded) {
+      stepWorld(t.town, t.dozer, t.particles, SIM_DT);
+    } else {
+      stepAuthority(t.town, t.dozer, SIM_DT);
+      stepTraffic(t.town, t.dozer, SIM_DT);
+    }
+    each?.();
+  }
+}
+
 /** Flatten the Command HQ the way a finished collapse leaves it. */
 function level(town: Town): void {
   const hq = town.authority!.hq!;
@@ -55,13 +70,20 @@ const units = (town: Town) => town.vehicles.filter(v => v.traffic?.role === 'pol
 
 describe('command HQ placement', () => {
   it.each([3, 5, 7])('seats post-survey additions on the fitted site in county %i', index => {
-    const town = createTown({ district: 'd30', seed: 19, campaign: CAMPAIGN_LEVELS[index - 1]! });
+    // Grade the real HQ and campaign landmark on clear, connected roads.
+    // The garrison, convoy and replay cases below still use full counties.
+    const town = testCrossroads(CAMPAIGN_LEVELS[index - 1]!);
     const slope = (x: number, y: number) => 8 + x * .04 + y * .015;
     const field = gradeTown(town, slope, slope);
+    // Without a traffic controller the garrison never deploys, leaving
+    // the vehicle elevation assertions below with no vehicles to inspect.
+    town.traffic = createTraffic(town, { ...trafficConfigFor(town), civilians: 0 });
     const props = town.props.length, fleet = town.vehicles.length;
     const authority = createAuthority(town, authorityProfile(index));
     expect(town.props.length).toBeGreaterThan(props);
     if (index === 5) expect(authority.station).not.toBeNull();
+    expect(authority.hq?.commandHq).toBe(true);
+    if (index > 3) expect(town.vehicles.length).toBeGreaterThan(fleet);
     for (const p of town.props.slice(props)) {
       expect(p.elev).toBeCloseTo(heightAt(field, p.x + p.w / 2, p.y + p.d / 2));
     }
@@ -315,26 +337,26 @@ describe('authority response director', () => {
     const t = post(2);
     const cap = t.authority.profile.maxActive;
     let most = 0;
-    run(t, t.authority.profile.firstWave + t.authority.profile.waveInterval * 4, () => { most = Math.max(most, policeActive(t.town)); });
+    runDispatch(t, t.authority.profile.firstWave + t.authority.profile.waveInterval * 4, () => { most = Math.max(most, policeActive(t.town)); });
     expect(t.authority.waves).toBeGreaterThanOrEqual(2);
-    expect(most).toBeGreaterThan(0);
-    expect(most).toBeLessThanOrEqual(cap);
+    expect(most).toBe(cap); // Every slot was admitted, without ever exceeding the cap.
     expect(t.authority.cues).toContain('wave');
     expect(t.authority.level).toBe('full-alert');
   });
 
   it('halts dispatch for good once a Sheriff Substation is leveled (Counties 1-2)', () => {
     const t = post(1);
-    run(t, t.authority.profile.firstWave + 2);
+    runDispatch(t, t.authority.profile.firstWave + 2);
     const before = t.authority.waves;
     expect(before).toBe(1);
     level(t.town);
-    run(t, 1);
+    runDispatch(t, 1);
     expect(t.authority.level).toBe('offline');
     expect(t.authority.cues).toContain('offline');
     expect(t.town.traffic!.policeQueued).toBe(0);
     const fielded = units(t.town).length;
-    run(t, 120);
+    expect(fielded).toBeGreaterThan(0);
+    runDispatch(t, 120);
     expect(t.authority.waves).toBe(before);
     expect(units(t.town).length).toBe(fielded);
   });
@@ -344,7 +366,7 @@ describe('authority response director', () => {
     level(t.town);
     const props = t.town.props.length;
     let most = 0;
-    run(t, 200, () => { most = Math.max(most, policeActive(t.town) + t.town.traffic!.policeQueued); });
+    runDispatch(t, 200, () => { most = Math.max(most, policeActive(t.town) + t.town.traffic!.policeQueued); });
     expect(t.authority.level).toBe('offline');
     expect(t.authority.waves).toBeGreaterThan(0);
     expect(most).toBe(1);
@@ -356,8 +378,9 @@ describe('authority response director', () => {
   it('drops DOT roadblocks on the roads while the barracks stands', () => {
     const t = post(3);
     const props = t.town.props.length;
-    run(t, 70);
+    runDispatch(t, 70);
     expect(t.authority.cues).toContain('roadblock');
+    expect(policeActive(t.town)).toBe(t.authority.profile.maxActive);
     expect(t.town.props.length).toBeGreaterThan(props);
     expect(t.authority.roadblocksLeft).toBeLessThan(t.authority.profile.roadblocks);
     expect(t.authority.propsAdded).toBe(false);

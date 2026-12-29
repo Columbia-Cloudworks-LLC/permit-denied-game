@@ -1,4 +1,8 @@
 import { expect, it } from 'vitest';
+import { createBuildingFromArchetype } from '../structure/building';
+import type { Lot } from '../structure/types';
+import { createSurfaceGrid, SURFACE_ID } from './terrain';
+import { validateFeatureLayout } from './terrainFeatures';
 import { makeCurveCrossFixture, makeRaisedRoadFixture, pointOnRoad, projectPointToPolyline, type RoadNetwork } from './roads';
 import { edgeDistance, terrainIndex, roadCoverage, terrainEdge } from './terrainIndex';
 
@@ -49,4 +53,22 @@ it('preserves closed lot edges, building scale and sample-dependent setbacks', (
   expect(inside(13.2, 0, 1.2)).toBe(true);
   expect(inside(13.2, 0, .35)).toBe(false);
   expect(inside(8 - 1.2, -8, 1.2)).toBe(true);
+});
+
+it('reports every footprint at a shared cell boundary in survey order, once per surface', () => {
+  const grid = createSurfaceGrid(-.5, -.5, 12, 6, 'dirt');
+  const { network } = makeRaisedRoadFixture();
+  // The centres (7,0) and (8,0) straddle index buckets. The second
+  // lies on the closed right edge of one lot and the start of the next.
+  grid.surface[7] = grid.surface[8] = SURFACE_ID.rock;
+  grid.surface[9] = SURFACE_ID.talus;
+  const house = createBuildingFromArchetype('ranch', 'HOUSE', 7, 0);
+  const lots = [{ id: 'west', x: 6, y: 0, w: 2, d: 2 }, { id: 'east', x: 8, y: 0, w: 2, d: 2 }] as Lot[];
+  const issues = () => validateFeatureLayout([], network, [house], 0, 4, 1, 4, grid, lots);
+  expect(issues()).toEqual([
+    'rock overlaps a road', 'rock overlaps HOUSE', 'rock overlaps lot west', 'rock overlaps lot east',
+    'talus overlaps a road', 'talus overlaps HOUSE', 'talus overlaps lot east',
+  ]);
+  lots[1]!.x = 10;
+  expect(issues().some(issue => issue.includes('lot east'))).toBe(false);
 });
