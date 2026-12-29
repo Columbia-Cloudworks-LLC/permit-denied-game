@@ -1,7 +1,7 @@
 {
   "name": "permit-denied",
   "private": true,
-  "version": "2.0.12",
+  "version": "2.0.13",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -25,6 +25,10 @@
     "test:privacy": "node scripts/verify-privacy.mjs",
     "screenshot:title": "node scripts/capture-title.mjs",
     "build:terrain-atlas": "node scripts/build-terrain-atlas.mjs",
+    "capture:reel": "node scripts/capture-attract-reel.mjs",
+    "test:reel": "node scripts/verify-attract-reel.mjs",
+    "build:with-reel": "node scripts/build-with-reel.mjs && node scripts/analyze-bundle.mjs",
+    "build:release": "npm run capture:reel && npm run build:with-reel && npm run test:pwa && npm run test:reel",
     "capture:terrain": "node scripts/capture-terrain.mjs",
     "capture:winter-lots": "node scripts/capture-winter-lots.mjs",
     "health": "node scripts/fallow-health.mjs"

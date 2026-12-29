@@ -1,6 +1,8 @@
 # Production JavaScript budget
 
-The ordinary title opens without a canvas. Measure unique, minified JavaScript bytes before transport compression. The HTML entry and module preloads have a build limit. The production browser test also measures dynamic imports cumulatively at each step.
+The ordinary title opens without a canvas. The service worker precaches `public/atlas/title-poster.webp` with the other atlas prints. The 20-second `title-reel.webm` stays outside the install. The desktop menu requests it after the poster paints, unless motion is reduced, data saving is enabled, or the browser is offline. The [release capture](attract-reel.md) supplies the matching poster, video and four location cues before Workbox builds the offline shell.
+
+Measure unique, minified JavaScript bytes before transport compression. The HTML entry and module preloads have a build limit. The production browser test also measures dynamic imports cumulatively at each step.
 
 | Limit | Value | What loads |
 | --- | --- | --- |
