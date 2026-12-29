@@ -8,10 +8,18 @@ const exec = promisify(execFile);
 const { GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_STEP_SUMMARY, GITHUB_OUTPUT } = process.env;
 const base = 'repos/' + GITHUB_REPOSITORY + '/actions/';
 
+// Newer gh refuses ANSI in a redirected response unless explicitly
+// requested. Older clients do not recognize the option. Only logs need
+// it, and readShard strips control codes before inspecting any text.
+const help = await exec('gh', ['api', '--help']);
+const logFlags = help.stdout.includes('--allow-escape-sequences') ? ['--allow-escape-sequences'] : [];
+
 // Only fetch logs for the finished unit jobs. No reporter, artifact upload
 // or additional test execution on the critical path.
 async function api(path) {
-  const { stdout } = await exec('gh', ['api', base + path], { maxBuffer: 8 * 1024 * 1024, timeout: 30000 });
+  const args = ['api', base + path];
+  if (path.endsWith('/logs')) args.push(...logFlags);
+  const { stdout } = await exec('gh', args, { maxBuffer: 8 * 1024 * 1024, timeout: 30000 });
   return stdout;
 }
 
