@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
 import { createBuildingFromArchetype, stepStructures } from '../structure/building';
 import { ARCHETYPES, archetypeById, validateBuildingDefinition } from './archetypes';
+import { landmarkPackages } from './landmarkFiles';
 import { LANDMARK_ARCHETYPES } from './landmarkPack';
 
 const RAW = import.meta.glob<string>('./landmarkData/**/*.json', { eager: true, query: '?raw', import: 'default' });
 
 describe('regional landmark pack', () => {
+  it('retains every raw landmark byte and path in Vite order', () => {
+    const expected = Object.entries(RAW).filter(([file]) => /\.(building|layout)\.json$/.test(file));
+    expect(Object.entries(landmarkPackages)).toEqual(expected);
+  });
+
   it('registers every package by id without joining the eager roster', () => {
     expect(LANDMARK_ARCHETYPES.length).toBeGreaterThanOrEqual(5);
     for (const a of LANDMARK_ARCHETYPES) {

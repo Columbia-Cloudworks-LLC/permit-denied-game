@@ -9,6 +9,9 @@ coverage/
 .ranch-frames/
 .construction-frames/
 
+# Keep captures and social videos out of Git. List exact in-game exceptions here.
+*.[mM][pP]4
+
 *.exe
 .env
 .env.*

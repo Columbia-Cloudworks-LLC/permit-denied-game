@@ -3,7 +3,8 @@
 import { build, preview } from 'vite';
 import { launch } from './perf/launch.mjs';
 import { privacyTestSetup } from './privacy-test-setup.mjs';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import archive from '../marketing/social/archive.json' with { type: 'json' };
 import { execFileSync } from 'node:child_process';
 
 const out = 'artifacts/downtown-v3';
@@ -41,6 +42,8 @@ const proof = process.argv.includes('--proof');
 if (proof) mkdirSync(out + '/proof', { recursive: true });
 else if (!process.env.DOWNTOWN_AUDIO) throw Error('Set DOWNTOWN_AUDIO to the approved 15-second WAV');
 
+// Resolve the card before the long capture. Proof frames never need video assets.
+const closingCard = proof ? undefined : resolveClosingCard();
 if (!process.argv.includes('--encode')) await shoot();
 if (!proof) exportFilm(process.env.DOWNTOWN_AUDIO);
 
@@ -257,6 +260,20 @@ async function shoot() {
   }
 }
 
+function resolveClosingCard() {
+  const file = 'marketing/social/cards/close.mp4';
+  if (existsSync(file)) return file;
+  let bytes;
+  try {
+    bytes = execFileSync('git', ['show', archive.revision + ':' + file], { stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (cause) {
+    throw new Error('Restore the closing card to ' + file + ' from the gallery in marketing/social/README.md.', { cause });
+  }
+  const restored = out + '/close.mp4';
+  writeFileSync(restored, bytes);
+  return restored;
+}
+
 function exportFilm(audio) {
   // Encode the source once, then append the complete card, including its audio.
   const filter = [
@@ -280,7 +297,7 @@ function exportFilm(audio) {
       '-i',
       audio,
       '-i',
-      'marketing/social/cards/close.mp4',
+      closingCard,
       '-filter_complex',
       filter,
       '-map',

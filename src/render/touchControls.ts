@@ -18,7 +18,7 @@ export class TouchControls {
   private bladePointer: number | null = null;
   private stick: HTMLElement;
   private knob: HTMLElement;
-  private blade: HTMLButtonElement;
+  readonly blade: HTMLButtonElement;
   private overview: HTMLButtonElement;
   private abort = new AbortController();
   private coarse = window.matchMedia('(any-pointer: coarse)');

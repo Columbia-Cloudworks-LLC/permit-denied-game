@@ -14,6 +14,8 @@ import { publicStreetsReachable } from './roads';
 import { validateTown } from './districts';
 import { createTown } from './town';
 import { BRANSON } from './cityPlans/branson';
+import { standPlanProp } from '../sim/planGimmick';
+import { missionTestTown } from './missionTestTown';
 
 const id = 'gn-4378219';
 function branson(mode = 'challenge', season = 'summer') {
@@ -23,8 +25,17 @@ function branson(mode = 'challenge', season = 'summer') {
   const county = countyAt('US-MO', 5, id)!;
   expect(rules.biomeId).toBe('agricultural-plain');
   expect(rules.climateId).toBe('temperate');
+  const regional = placementForRules(rules)!;
+  expect(regional.cityPlan).toBe(BRANSON);
+  // The two surveys check the full town. Each challenge must own its
+  // theatre damage and every one of the real barricade triggers.
+  if (mode === 'challenge') {
+    const town = missionTestTown(BRANSON, rules.seed);
+    town.props.push(...BRANSON.props!.map(standPlanProp));
+    return { town, county };
+  }
   const town = createTown({
-    seed: rules.seed, district: rules.district, campaign: county.level, regional: placementForRules(rules),
+    seed: rules.seed, district: rules.district, campaign: county.level, regional,
     season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId!), climate: climateById(rules.climateId!),
   });
   return { town, county };
@@ -33,6 +44,7 @@ function branson(mode = 'challenge', season = 'summer') {
 it.each(['summer', 'winter'])('connects the Strip to the Landing in %s', season => {
   const {town} = branson('sandbox', season);
   expect(town.season).toBe(season);
+  expect(projectsForCity('branson', town)!.projects).toHaveLength(5);
   expect(countyAt('US-MO',5)?.shortName).toBe('Republic');
   expect(planSurfaceAt(BRANSON)(250,88)).toBe('water');
   expect(traversalAt(town.surface,100,76)).toBe('open');

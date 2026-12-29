@@ -14,16 +14,23 @@ import { regionalPlacement } from './regionalCatalog';
 import { regionById } from './regions';
 import { traversalAt } from './terrain';
 import { createTown } from './town';
+import { missionTestTown } from './missionTestTown';
+import { NEW_YORK_CITY } from './cityPlans/newYorkCity';
 
 const region = regionById('US-NY')!, county = countyAt(region.id, 6)!;
 const environment = countyEnvironment(region, 6);
 
-function newYork() {
-  const town = createTown({
+function dispatchedCity() {
+  return createTown({
     district: 'd30', seed: county.seed, campaign: county.level,
     biome: biomeById(environment.biomeId), climate: climateById(environment.climateId),
     regional: regionalPlacement(region, 6),
   });
+}
+
+// The route case exercises the full dispatch and mission. Rebuild every
+// landmark, including all three sheds and both decks, for each damage case.
+function newYork(town = missionTestTown(NEW_YORK_CITY, county.seed)) {
   const mission = projectsForCity('new-york-city', town)!;
   const arcade = new ArcadeRun(town, 'standard', 'gn-5128581');
   const list = new MapObjectives(town, arcade, county.level, 'new-york-city', undefined, mission);
@@ -41,7 +48,7 @@ function clear(b: Building) {
 
 describe('New York City · Special Permit Expired', () => {
   it('faces the sheds and keeps the Brooklyn detour accessible across the river', () => {
-    const { town, mission, arcade, list, step } = newYork();
+    const { town, mission, arcade, list, step } = newYork(dispatchedCity());
     expect([town.spawnX, town.spawnY, town.spawnHeading]).toEqual([62, 177, 0]);
     for (let x = 126; x <= 189; x++) expect(traversalAt(town.surface, x, 220)).toBe('open');
     expect(mission).toBeInstanceOf(NewYorkMission);

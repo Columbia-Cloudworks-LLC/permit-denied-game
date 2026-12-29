@@ -1,3 +1,4 @@
+import { testCrossroads } from '../world/testCrossroads';
 import { describe, expect, it } from 'vitest';
 import { SIM_DT } from '../game/constants';
 import { campaignLevelById } from '../game/campaign';
@@ -13,6 +14,14 @@ import type { VehicleState } from './types';
 
 function trafficTown(level: Parameters<typeof campaignLevelById>[0], config?: Partial<TrafficConfig>, seed = 19) {
   const town = createTown({ district: 'd30', seed, campaign: campaignLevelById(level) });
+  return withTraffic(town, config);
+}
+
+function intersection(level: 'county' | 'suburb', config?: Partial<TrafficConfig>) {
+  return withTraffic(testCrossroads(campaignLevelById(level)!), config);
+}
+
+function withTraffic(town: ReturnType<typeof createTown>, config?: Partial<TrafficConfig>) {
   town.traffic = createTraffic(town, { ...trafficConfigFor(town), ...config });
   // Park the dozer in a far corner so it stays out of the way.
   const dozer = createDozer(town.minX + 1, town.minY + 1, 0);
@@ -77,7 +86,7 @@ describe('pursuit ram', () => {
 
 describe('traffic', () => {
   it('reuses only unchanged prop footprints when repricing lanes', () => {
-    const { town, dozer } = trafficTown('suburb', { civilians: 0 });
+    const { town, dozer } = intersection('suburb', { civilians: 0 });
     const t = town.traffic!, point = t.samples[0]!;
     const p = spawnAsset('mailbox', point.x, point.y);
     p.x = point.x - p.w / 2;
@@ -103,7 +112,7 @@ describe('traffic', () => {
   });
 
   it('keeps the first blocker across a cell boundary when a large parked population enables the index', () => {
-    const { town, dozer } = trafficTown('suburb');
+    const { town, dozer } = intersection('suburb');
     const v = agents(town.vehicles, 'civilian')[0]!;
     const a = v.traffic!;
     Object.assign(v, { x: 12, y: 16, vx: 5, vy: 0, heading: 0 });
@@ -152,7 +161,7 @@ describe('traffic', () => {
   });
 
   it('only sees the dozer inside the forward cone and not through buildings', () => {
-    const t = trafficTown('county');
+    const t = intersection('county');
     const v = agents(t.town.vehicles)[0] ?? (() => { run(t, 6); return agents(t.town.vehicles)[0]!; })();
     const f = Math.cos(v.heading), g = Math.sin(v.heading);
     const ahead = createDozer(v.x + f * 8, v.y + g * 8, 0);
@@ -167,7 +176,7 @@ describe('traffic', () => {
 
   /** One civilian on an otherwise empty map, a few seconds into its drive. */
   function loneDriver(seed = 19) {
-    const t = trafficTown('county', { civilians: 1 }, seed);
+    const t = withTraffic(testCrossroads(campaignLevelById('county')!, seed), { civilians: 1 });
     t.town.vehicles = t.town.vehicles.filter(v => !v.traffic);
     run(t, 4);
     const v = agents(t.town.vehicles)[0]!;
@@ -260,7 +269,7 @@ describe('traffic', () => {
   });
 
   it('keeps convoy contacts physical but charges one thermal shock per recovery window', () => {
-    const { town, dozer } = trafficTown('county', { civilians: 0 });
+    const { town, dozer } = intersection('county', { civilians: 0 });
     requestPolice(town.traffic!, 3);
     for (let tick = 0; tick < 360; tick++) stepTraffic(town, dozer, SIM_DT);
     const cars = town.vehicles.filter(v => v.traffic?.role === 'police');
@@ -286,7 +295,7 @@ describe('traffic', () => {
   });
 
   it('sends nobody until dispatch queues a wave, then brings in every unit of it', () => {
-    const t = trafficTown('county', { civilians: 0 });
+    const t = intersection('county', { civilians: 0 });
     t.town.vehicles = t.town.vehicles.filter(v => !v.traffic);
     t.dozer = createDozer((t.town.minX + t.town.maxX) / 2, (t.town.minY + t.town.maxY) / 2, 0);
     const units = () => t.town.vehicles.filter(v => v.traffic?.role === 'police').length;
@@ -299,7 +308,7 @@ describe('traffic', () => {
   });
 
   it('sends the units dispatch names, each with its own hit rating', () => {
-    const t = trafficTown('county', { civilians: 0 });
+    const t = intersection('county', { civilians: 0 });
     t.town.vehicles = t.town.vehicles.filter(v => !v.traffic);
     t.town.traffic!.dispatch = [['tactical-van', 1]];
     requestPolice(t.town.traffic!);
@@ -325,11 +334,10 @@ describe('traffic', () => {
   });
 
   it('treats rubble heaped between cruiser and dozer as cover, but not the dozer\'s own work face', () => {
-    const t = trafficTown('county', { civilians: 0 });
-    const x = (t.town.minX + t.town.maxX) / 2, y = (t.town.minY + t.town.maxY) / 2;
+    const x = 60, y = 60;
     const heights = new Map<string, number>();
     const pile = { heightAt: (px: number, py: number) => heights.get(`${Math.round(px)},${Math.round(py)}`) ?? 0 };
-    const town = { pile } as unknown as Pick<typeof t.town, 'pile'>;
+    const town = { pile } as unknown as Pick<ReturnType<typeof createTown>, 'pile'>;
     expect(rubbleBetween(town, x, y, x + 16, y)).toBe(false);
     heights.set(`${Math.round(x + 8)},${Math.round(y)}`, 1.2);
     expect(rubbleBetween(town, x, y, x + 16, y)).toBe(true);
@@ -339,7 +347,7 @@ describe('traffic', () => {
   });
 
   it('queues a sandbox police car on request', () => {
-    const t = trafficTown('county', { civilians: 0 });
+    const t = intersection('county', { civilians: 0 });
     requestPolice(t.town.traffic!);
     run(t, 1);
     expect(agents(t.town.vehicles, 'police')).toHaveLength(1);

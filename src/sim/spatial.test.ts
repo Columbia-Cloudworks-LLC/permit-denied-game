@@ -14,6 +14,32 @@ describe("SpatialHash", () => {
     expect(hash.query(8, 0, 1, 1, [])).toEqual([]);
   });
 
+  it("checks the whole assembly including exact cell edges and emptied buckets", () => {
+    const hash = new SpatialHash<number>(4);
+    hash.insert(4, -8, 1, 1, 9);
+    expect(hash.hasCells(-4, -12, 3.99, 0)).toBe(false);
+    expect(hash.hasCells(-4, -12, 4, -8)).toBe(true);
+    hash.remove(4, -8, 1, 1, 9);
+    expect(hash.hasCells(-4, -12, 4, -8)).toBe(false);
+    hash.insert(0, 0, 1, 1, 10);
+    expect(hash.hasCells(-4, -12, 4, 4)).toBe(true);
+    hash.clear();
+    expect(hash.hasCells(-4, -12, 4, 4)).toBe(false);
+  });
+
+  it("rejects disjoint footprints in occupied buckets and keeps boundary contacts", () => {
+    const hash = new SpatialHash<{ x: number; end: number }>(4);
+    const curb = { x: -3, end: -2 };
+    const wall = { x: 3, end: 5 };
+    hash.insert(curb.x, 0, 1, 1, curb);
+    hash.insert(wall.x, 0, 2, 1, wall);
+    const hits = (end: number) => hash.hasCells(-1, 0, end, 1, b => b.end >= -1 && b.x <= end);
+    expect(hits(2.99)).toBe(false);
+    expect(hits(3)).toBe(true);
+    hash.remove(wall.x, 0, 2, 1, wall);
+    expect(hits(4)).toBe(false);
+  });
+
   it("does not collide distant cells onto the same key", () => {
     const hash = new SpatialHash<string>(1);
     hash.insert(0, 600, 0.2, 0.2, "far");

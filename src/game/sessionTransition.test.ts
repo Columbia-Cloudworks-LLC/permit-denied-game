@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CAMPAIGN_LEVELS, campaignLevelById } from "./campaign";
+import { CAMPAIGN_LEVELS } from "./campaign";
 import { startCampaign } from "./campaignRun";
 import { debugMapLabel, debugSessionFacts, debugSessionPanels } from "./debugSession";
 import { parseSessionFromSearch } from "./session";
 import { generationLevel, rulesForTestMap, showCampaignHud } from "./sessionTransition";
-import { createTown } from "../world/town";
-import { pumpVitestRpc } from "../sim/benchSupport";
 
 describe("mode transitions", () => {
   it("clears campaign objectives when entering the asset yard from any challenge level", () => {
@@ -47,26 +45,20 @@ describe("mode transitions", () => {
     });
   });
 
-  it("uses one campaign level for sandbox and time challenge generation", async () => {
-    for (const level of CAMPAIGN_LEVELS) {
-      for (const seed of [19, 77]) {
-        const sandboxRules = parseSessionFromSearch(`?mode=sandbox&level=${level.id}&seed=${seed}`);
-        const challenge = startCampaign(seed);
-        challenge.levelIndex = level.index - 1;
-        const challengeRules = parseSessionFromSearch(`?mode=challenge&level=${level.id}&seed=${seed}`);
-        expect(generationLevel(sandboxRules, null)?.id).toBe(level.id);
-        expect(generationLevel(challengeRules, challenge)?.id).toBe(level.id);
-        expect(showCampaignHud(sandboxRules, null)).toBe(false);
-        expect(showCampaignHud(challengeRules, challenge)).toBe(true);
-        const map = createTown({ district: "d30", seed, campaign: campaignLevelById(level.id) });
-        const again = createTown({ district: "d30", seed, campaign: generationLevel(sandboxRules, null) });
-        expect(again.buildings.map((building) => [building.archetypeId, building.x, building.y])).toEqual(
-          map.buildings.map((building) => [building.archetypeId, building.x, building.y]),
-        );
-        expect(map.lots.length).toBeGreaterThan(0);
-        await pumpVitestRpc();
-      }
-    }
-    // Generates 28 full towns; under a parallel unit run this exceeds the 30s default.
-  }, 120_000);
+  // Check generation inputs here. campaignMaps exercises the resulting
+  // geometry, lots, roads and headquarters on both operating systems.
+  for (const level of CAMPAIGN_LEVELS) {
+    it.each([19, 77])(`uses the same ${level.id} definition in both modes for seed %i`, seed => {
+      const sandbox = parseSessionFromSearch(`?mode=sandbox&level=${level.id}&seed=${seed}`);
+      const challenge = parseSessionFromSearch(`?mode=challenge&level=${level.id}&seed=${seed}`);
+      const run = startCampaign(seed);
+      run.levelIndex = level.index - 1;
+      expect(sandbox.seed).toBe(seed);
+      expect(challenge.seed).toBe(seed);
+      expect(generationLevel(sandbox, null)).toBe(level);
+      expect(generationLevel(challenge, run)).toBe(level);
+      expect(showCampaignHud(sandbox, null)).toBe(false);
+      expect(showCampaignHud(challenge, run)).toBe(true);
+    });
+  }
 });

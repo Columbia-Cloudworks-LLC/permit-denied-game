@@ -9,13 +9,26 @@ import { survey, zebraAt } from '../world/streetSurvey';
 import { surfaceAt } from '../world/terrain';
 import { Pedestrians } from './pedestrians';
 
-function setup(civilians = 12) {
-  const town = createTown({
+function generateBlock() {
+  return createTown({
     district: 'd30',
     campaign: campaignLevelById('city-borough'),
     seed: 19,
     season: 'autumn',
   });
+}
+
+// The walking cases read the survey, lots and doorways. Only the three
+// damage cases edit them, and the traffic replay needs two independent
+// generations. Those request their own block below.
+let surveyed: ReturnType<typeof generateBlock> | undefined;
+function walkingBlock() {
+  const base = surveyed ??= generateBlock();
+  const fleet = structuredClone({ vehicles: base.vehicles, roadCar: base.roadCar });
+  return { ...base, ...fleet };
+}
+
+function setup(civilians = 12, town = walkingBlock()) {
   const config = { civilians, city: true };
   town.traffic = createTraffic(town, config);
   const life = (town.pedestrians = new Pedestrians(town, config));
@@ -114,7 +127,7 @@ describe('Life on the Street', () => {
   });
 
   it('responds to a collapse outside dozer range and cancels trips to a ruined meeting place', () => {
-    const { life, advance } = setup();
+    const { life, advance } = setup(12, generateBlock());
     const [a, b] = life.groups.filter((g) => g.place?.entrance && g.members[0].companion!.resting);
     const visitors = a.members.slice(),
       other = b.members.slice();
@@ -237,7 +250,7 @@ describe('Life on the Street', () => {
   });
 
   it('does not send a new pedestrian out through a collapsed facade', () => {
-    const { life, advance } = setup();
+    const { life, advance } = setup(12, generateBlock());
     const p = life.people.find((p) => p.inside > 0)!;
     p.path.door!.building.fullyDown = true;
     p.inside = 0.01;
@@ -246,7 +259,7 @@ describe('Life on the Street', () => {
   });
 
   it('turns around if the entrance is destroyed during an approach', () => {
-    const { life, advance } = setup();
+    const { life, advance } = setup(12, generateBlock());
     const p = life.people.find((p) => p.inside > 0)!;
     const exit = p.path;
     p.inside = 0;
@@ -274,8 +287,8 @@ describe('Life on the Street', () => {
   });
 
   it('reproduces trips off camera and never changes the car or dispatch random streams', () => {
-    const a = setup(),
-      b = setup();
+    const a = setup(12, generateBlock()),
+      b = setup(12, generateBlock());
     const control = new Pedestrians(b.town, b.town.traffic!.config);
     delete b.town.pedestrians;
     for (let i = 0; i < 720; i++) {

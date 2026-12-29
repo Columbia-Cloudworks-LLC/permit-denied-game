@@ -20,10 +20,11 @@ Fixes #
 ## Social media
 
 <!-- Every PR, including each stack layer. Follow marketing/social/README.md.
-Run node scripts/social-links.mjs folder/clip after pushing. Paste the links below.
+For archived clips run node scripts/social-links.mjs folder/clip.
+Keep social videos out of Git and private links out of public PRs.
 Label footage as new or reused and say what it shows. -->
 
-- [ ] Linked the finished post, clean gameplay, kit and shared cards
+- [ ] Linked public clips, kit and shared cards or noted private footage
 - [ ] Checked playback, text-free gameplay, end-card URL hold and links
 
 ## Test plan

@@ -62,10 +62,15 @@ try {
     await page.getByRole('tab', { name: 'Assets', exact: true }).click();
     await assertDebugControlsReachable(page, '#debug-panel .debug-toolbar');
     await assertDebugControlsReachable(page, '#debug-assets');
-    for (const selector of ['[data-category]', '[data-material]', '[data-profile]', '[data-assets]']) {
-      const field = page.locator(selector);
-      assert.notEqual(await field.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
-      assert.ok(await field.evaluate(el => el.labels.length > 0));
+    const fields = await page.evaluate(() => ['category', 'material', 'profile', 'assets'].map(name => {
+      const matches = document.querySelectorAll('[data-' + name + ']');
+      if (matches.length !== 1) throw new Error('Expected one select for ' + name);
+      const el = matches[0];
+      return { name, image: getComputedStyle(el).backgroundImage, labels: el.labels.length };
+    }));
+    for (const field of fields) {
+      assert.notEqual(field.image, 'none', field.name);
+      assert.ok(field.labels > 0, field.name);
     }
     await page.locator('[data-test]').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/assets-${size.width}.png` });

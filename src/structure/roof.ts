@@ -522,8 +522,15 @@ function gableColumnsAlongY(building: Building, cells: { gx: number; gy: number 
 export function generateRoofs(building: Building): RoofSection[] {
   const roofs: RoofSection[] = [];
   const occupied = new Set(building.floorTiles.map(t => t.floor * building.w * building.d + t.gx * building.d + t.gy));
+  // Each exposed tile belongs to exactly one roof layer. Keep the original
+  // order within a floor even when callers supply interleaved tile lists.
+  const layers = Array.from({ length: building.floors }, (): Building['floorTiles'] => []);
+  for (const tile of building.floorTiles) {
+    const above = (tile.floor + 1) * building.w * building.d + tile.gx * building.d + tile.gy;
+    if (!occupied.has(above)) layers[tile.floor]?.push(tile);
+  }
   for (let floor = 0; floor < building.floors; floor++) {
-    const exposed = building.floorTiles.filter(t => t.floor === floor && !occupied.has((floor + 1) * building.w * building.d + t.gx * building.d + t.gy));
+    const exposed = layers[floor]!;
     if (!exposed.length) continue;
     const layer = { ...building, floors: floor + 1, floorTiles: exposed };
     for (const roof of generateRoofLayer(layer)) roofs.push({ ...roof, floor, id: roofs.length + 1 });
@@ -647,20 +654,40 @@ function cellTile(
 function assignTiledSupport(building: Building, sections: RoofSection[]): RoofSection[] {
   const top = building.floors - 1;
   const topSupports = building.cells.filter((c) => c.floor === top && c.isSupport);
+  // Each clipped tile normally covers one cell. Index bearings in their
+  // original order once per layer. Frame supports span adjacent columns.
+  const frame = building.construction.walls === "frame";
+  const byTile = new Map<number, typeof topSupports>();
+  const key = (x: number, y: number) => frame ? x : x * building.d + y;
+  for (const cell of topSupports) {
+    const pad = frame ? 1 : 0;
+    for (let x = cell.gx - pad; x <= cell.gx + pad; x++) {
+      const k = key(x, cell.gy);
+      const list = byTile.get(k);
+      if (list) list.push(cell);
+      else byTile.set(k, [cell]);
+    }
+  }
+  // Siblings cut from the same plane inherit the same support candidates.
+  // Give each tile its own array as the damage model can change it.
+  const planes = new Map<RoofSection["support"], RoofSection["support"]>();
   return sections.map((section, i) => {
     const covered = roofCoverage(section);
-    const bearingPad = building.construction.walls === "frame" ? 1 : 0;
-    let support = topSupports
-      .filter((c) =>
-        covered.some((t) => Math.abs(t.gx - c.gx) <= bearingPad && (bearingPad > 0 || t.gy === c.gy)),
-      )
-      .map((c) => ({ gx: c.gx, gy: c.gy }));
+    const first = covered[0];
+    const local = first && covered.length === 1
+      ? byTile.get(key(first.gx, first.gy)) ?? []
+      : topSupports.filter(c => covered.some(t => frame ? Math.abs(t.gx - c.gx) <= 1 : t.gx === c.gx && t.gy === c.gy));
+    let support = local.map(c => ({ gx: c.gx, gy: c.gy }));
     if (!support.length) {
-      const inherited = section.support.filter((s) => {
-        const cell = building.grid[top]?.[s.gx]?.[s.gy];
-        return !!cell && cell.isSupport && cellPresent(cell);
-      });
-      support = inherited.length ? inherited : topSupports.map((c) => ({ gx: c.gx, gy: c.gy }));
+      let inherited = planes.get(section.support);
+      if (!inherited) {
+        inherited = section.support.filter(s => {
+          const cell = building.grid[top]?.[s.gx]?.[s.gy];
+          return !!cell && cell.isSupport && cellPresent(cell);
+        });
+        planes.set(section.support, inherited);
+      }
+      support = inherited.length ? inherited.slice() : topSupports.map(c => ({ gx: c.gx, gy: c.gy }));
     }
     return { ...section, id: i + 1, support, coverage: covered };
   });

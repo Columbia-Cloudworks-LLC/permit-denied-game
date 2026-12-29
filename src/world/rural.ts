@@ -1,3 +1,4 @@
+import { terrainIndex } from './terrainIndex';
 import { pickSchool } from "./schoolVariants";
 import { authorityProfile } from "../game/authority";
 import { campaignPaintsOpenFields, type CampaignLevelDef, type CampaignLevelId } from "../game/campaign";
@@ -332,10 +333,11 @@ function generateRuralLayoutInner(
   const { minX, minY, maxX, maxY } = bounds;
 
   const terrain = surface.geography?.relief ?? emptyTerrain(minX - 2, minY - 2, maxX - minX + 4, maxY - minY + 4);
-  enforceOpenCorridors(surface, network, kept, buildings);
-  stampDeveloped(surface, network, kept, ground);
+  const index = terrainIndex(network, kept, buildings);
+  enforceOpenCorridors(surface, network, kept, buildings, index);
+  stampDeveloped(surface, network, kept, ground, index.onRoad);
   // A plan's ground is authored: no biome quota repaints its parks and vacant blocks.
-  if (!plan) finalizeStampedSurface(surface, biome, seed, { network, lots: kept, buildings }, climate);
+  if (!plan) finalizeStampedSurface(surface, biome, seed, { network, lots: kept, buildings, index }, climate);
   if (campaign && urban) finalizeUrbanReport(campaign, urban, kept, network, !!plan);
 
   const roads = derivedRoadBoxes(network);
@@ -367,7 +369,7 @@ function generateRuralLayoutInner(
     climate,
     reserved: urban?.openSpaces,
     farms: plan?.farms,
-  });
+  }, index);
   // A plan's bluffs are already rock on the surface it painted; these are the same rock for the renderer.
   if (plan) features.push(...planBluffFeatures(plan, climate.geography.bedrock));
 
@@ -1373,13 +1375,19 @@ function pickSpawn(
   for (const seg of pool) {
     for (const t of [0.2, 0.35, 0.5, 0.65, 0.8]) {
       const p = samplePolyline(seg.points, t);
-      if (spawnOpen(p, buildings, props, avoid, grid)) candidates.push(p);
+      candidates.push(p);
     }
   }
-  if (prefer && candidates.length) {
-    candidates.sort((a, b) => len(a.x - prefer.x, a.y - prefer.y) - len(b.x - prefer.x, b.y - prefer.y));
+  // Rank first, then test clearance only until we have the requested
+  // open spot. Stable sorting retains the segment order for equal distances.
+  if (prefer) candidates.sort((a, b) => len(a.x - prefer.x, a.y - prefer.y) - len(b.x - prefer.x, b.y - prefer.y));
+  let chosen;
+  for (const p of candidates) {
+    if (!spawnOpen(p, buildings, props, avoid, grid)) continue;
+    chosen = p;
+    if (pick-- === 0) break;
   }
-  const chosen = candidates[Math.min(pick, Math.max(0, candidates.length - 1))];
+  // The second spawn falls back to the first if it is the only clear spot.
   if (chosen) return chosen;
   const scanned = grid ? scanForSpawn(pool, buildings, props, avoid, grid) : undefined;
   if (scanned) return scanned;

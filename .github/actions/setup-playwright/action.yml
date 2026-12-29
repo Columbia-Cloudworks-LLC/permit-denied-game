@@ -1,7 +1,13 @@
-name: Set up Playwright Chromium
+name: Prepare browser checks
 description: >-
-  Restores Chromium for the installed Playwright version from the Actions cache, then installs
-  the browser on a miss or only its system packages on a hit. Run after npm ci.
+  Prepare the pinned headless Chromium and FFmpeg with their system dependencies.
+inputs:
+  probe-runtime:
+    description: Use the cached shell if it can already launch and render on this runner.
+    default: 'false'
+  wait-for-build:
+    description: Require the current run's verified build before downloading it (needs actions read access).
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -12,10 +18,42 @@ runs:
       uses: actions/cache@v6.1.0
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.version.outputs.version }}
-    - if: steps.cache.outputs.cache-hit != 'true'
+        key: playwright-shell-${{ runner.os }}-${{ steps.version.outputs.version }}
+    # Functional checks can use a working browser on the hosted image.
+    # Keep full font provisioning for the published title screenshot.
+    - id: probe
+      if: inputs.probe-runtime == 'true' && steps.cache.outputs.cache-hit == 'true'
       shell: bash
-      run: npx playwright install --with-deps chromium
-    - if: steps.cache.outputs.cache-hit == 'true'
+      run: |
+        if node --input-type=module <<'JS'
+        import { chromium } from 'playwright';
+        const browser = await chromium.launch({ headless: true });
+        try {
+          const page = await browser.newPage();
+          await page.setContent('<h1>Permit Denied</h1>');
+          await page.screenshot();
+        } finally {
+          await browser.close();
+        }
+        JS
+        then
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        fi
+    - if: steps.probe.outputs.ready != 'true'
       shell: bash
-      run: npx playwright install-deps chromium
+      run: npx playwright install --with-deps --only-shell chromium
+
+    - name: Require the verified build from this workflow run
+      if: inputs.wait-for-build == 'true'
+      uses: actions/github-script@v9.0.0
+      with:
+        retries: 3
+        script: |
+          const { pathToFileURL } = require('node:url');
+          const { waitForBuild } = await import(pathToFileURL(process.env.GITHUB_WORKSPACE + '/scripts/wait-for-build.mjs'));
+          await waitForBuild(async () => {
+            const { data } = await github.rest.actions.listJobsForWorkflowRun({
+              ...context.repo, run_id: context.runId, filter: 'latest', per_page: 100,
+            });
+            return data.jobs;
+          });

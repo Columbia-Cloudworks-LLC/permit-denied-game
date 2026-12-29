@@ -7,6 +7,7 @@ import {
   completeLot,
   parcelFromFrontage,
   parcelHitsRoad,
+  indexParcelRoads,
   placeBuildingInLot,
   PARCEL,
 } from "./parcels";
@@ -98,6 +99,21 @@ describe("frontage parcels", () => {
       { x: 6, y: 14 },
     ];
     expect(parcelHitsRoad(clear, [seg])).toBe(false);
+  });
+
+  it("matches the full road scan at cell edges, shoulders and driveway crossings", () => {
+    const roads = new RoadBuilder();
+    const segments = Array.from({ length: 45 }, (_, i) => {
+      const x = (i - 22) * 16;
+      const a = roads.node(x, -35), b = roads.node(x, 35);
+      return roads.segment(a, b, linePoints(pt(a), pt(b)), { roadClass: i % 5 ? "rural" : "driveway", width: 4, shoulder: .4 });
+    });
+    const check = indexParcelRoads(segments);
+    for (const seg of segments) for (const dx of [0, 2.3999, 2.4, 2.4001, 4]) {
+      const x = seg.points[0]!.x + dx;
+      const boundary = [{ x, y: -32 }, { x: x + 3, y: -32 }, { x: x + 3, y: -30 }, { x, y: -30 }];
+      expect(check(boundary)).toBe(parcelHitsRoad(boundary, segments));
+    }
   });
 
   it("requires full envelope containment for buildings and decorative attachments", () => {

@@ -79,7 +79,7 @@ IONOS is only the registrar. Authoritative nameservers are Cloudflare (`dee.ns.c
 
 ## Publishing social clips with a PR
 
-Include the [social kit](marketing/social/README.md) with every pull request. Follow its capture, editing and linking instructions before opening the PR. The reusable cards and ready-to-post videos live in the repository outside the game build.
+Follow the [social kit instructions](marketing/social/README.md) for every pull request. Store social clips in Google Drive. Only commit videos used by the game itself.
 
 ## Automated title screenshot
 

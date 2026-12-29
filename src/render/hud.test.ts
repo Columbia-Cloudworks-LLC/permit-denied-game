@@ -69,6 +69,67 @@ describe('play readouts', () => {
     expect(document.querySelector<HTMLElement>('#game-root')!.inert).toBe(false);
   });
 
+  it('updates the live readouts without searching the binder or rebuilding an unchanged campaign', () => {
+    const run = campaign();
+    hud.render(state({ campaign: run }));
+    const dollars = root.querySelector('#hud-campaign-dollars')!.firstChild;
+    const target = root.querySelector('#cash-target')!.firstChild;
+    const find = vi.spyOn(root, 'querySelector');
+    const findAll = vi.spyOn(root, 'querySelectorAll');
+    try {
+      hud.render(state({ campaign: run, timeLeft: 299, heat: 65 }));
+      hud.render(state({ campaign: run, timeLeft: 298, heat: 65.1 }));
+      expect(find).not.toHaveBeenCalled();
+      expect(findAll).not.toHaveBeenCalled();
+    } finally {
+      find.mockRestore();
+      findAll.mockRestore();
+    }
+    expect(root.querySelector('#hud-campaign-dollars')!.firstChild).toBe(dollars);
+    expect(root.querySelector('#cash-target')!.firstChild).toBe(target);
+    expect(root.querySelector('#mobile-heat.warning output')!.textContent).toBe('65%');
+    run.levelEarned += 500;
+    hud.render(state({ campaign: run }));
+    expect(text('#hud-campaign-dollars')).toBe('$5,000');
+    expect(root.querySelector('#mobile-heat')!.getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  it('uses the current game blade and refreshes equipment on the pause page', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    let blade: HTMLButtonElement | undefined;
+    const live = new Hud(host, () => blade);
+    live.render(state());
+    blade = document.createElement('button');
+    host.append(blade);
+    live.render(state({ bladeDown: true }));
+    expect(blade.textContent).toBe('BLADE DOWN');
+    expect(blade.classList.contains('engaged')).toBe(true);
+    const replacement = document.createElement('button');
+    blade.replaceWith(replacement);
+    blade = replacement;
+    live.render(state({ overlay: 'pause' }));
+    expect(blade.textContent).toBe('POWER BLADE');
+    host.querySelector<HTMLButtonElement>('[data-nav="equipment"]')!.click();
+    live.render(state({ overlay: 'pause' }));
+    expect(live.menu.equipmentDetails?.textContent).toBeTruthy();
+  });
+
+  it('follows touch controls attached and replaced after the HUD boots', () => {
+    hud.render(state());
+    const first = document.createElement('button');
+    first.className = 'touch-blade';
+    root.append(first);
+    hud.render(state({ bladeDown: true }));
+    expect(first.textContent).toBe('BLADE DOWN');
+    const replacement = first.cloneNode() as HTMLButtonElement;
+    first.replaceWith(replacement);
+    hud.render(state());
+    expect(replacement.textContent).toBe('POWER BLADE');
+    expect(replacement.classList.contains('engaged')).toBe(false);
+    expect(first.textContent).toBe('BLADE DOWN');
+  });
+
   it('shows the Authority Response Level while a county has dispatch, and hides it otherwise', () => {
     hud.render(state());
     expect(hidden('#hud-authority')).toBe(true);

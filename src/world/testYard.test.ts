@@ -2,7 +2,7 @@ import "../grocers/install";
 import {grocerBuildings} from "../grocers/catalog";
 import '../churches/install';
 import { VEHICLES } from '../vehicle/definitions';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { FLOOR_Z } from '../game/constants';
 import { createTown } from './town';
 import { ASSET_CATALOG } from './catalog';
@@ -12,6 +12,7 @@ import '../libraries/install';
 import { libraryBuildings } from '../libraries/catalog';
 import { BUILDING_SITES } from './buildingSites';
 import { CONTENT_ASSETS } from './contents';
+import * as catalog from './yardCatalog';
 import { discoverYardAssets, layoutYard, instantiateBay, overlap } from './yardCatalog';
 import { clearBayDebris, clearTestArea, planBatch, placementError, removeBay, restoreBay, spawnBatch } from './testYard';
 import { destroyProp } from '../sim/assets';
@@ -23,11 +24,24 @@ import { applyCellDamage } from '../structure/building';
 import { applyFixtureDamage, fixtureSolid } from '../structure/interior';
 import { PileField } from '../sim/pile';
 
-const yard = () => createTown({ yard: true });
+// Exercise the real multi-bay layout, ownership and reset paths with only
+// the catalog entries these experiments need. Keep the full catalog for
+// discovery, clearance, capacity and expansion tests.
+function experimentYard() {
+  const ids = ['prop:dumpster', 'building:ranch', 'building:rivertown', 'fixture:interior-sofa', 'vehicle:car'];
+  const entries = discoverYardAssets().filter(a => ids.includes(a.id));
+  expect(entries).toHaveLength(ids.length);
+  const discover = vi.spyOn(catalog, 'discoverYardAssets').mockReturnValueOnce(entries);
+  try {
+    return createTown({ yard: true });
+  } finally {
+    discover.mockRestore();
+  }
+}
 const sum = (values: Float32Array) => values.reduce((a, b) => a + b, 0);
 describe('generated asset test yard', () => {
   it('preserves crushed fixture mass and ownership through yard destruction and restoration', () => {
-    const t = yard(), pool = new ParticlePool();
+    const t = experimentYard(), pool = new ParticlePool();
     pool.ownerAt = t.debrisOwnerAt;
     const bay = t.yard!.bays.find(b => b.asset.id === 'fixture:interior-sofa')!;
     const b = bay.building!;
@@ -41,7 +55,7 @@ describe('generated asset test yard', () => {
     expect(totalDebrisMass(t)).toBeCloseTo(0, 5);
   });
   it.each(['east', 'south'])('rejects debris extending into a bay from the %s', side => {
-    const t = yard();
+    const t = experimentYard();
     const plan = planBatch([t.yard!.assets[0]!], 1, false, 8, t.yard!.baselineEnd);
     const bay = plan[0]!;
     const r = addDebrisBody(t, { x: bay.x + bay.w / 2, y: bay.y + bay.d / 2,
@@ -55,7 +69,7 @@ describe('generated asset test yard', () => {
     expect(placementError(t, plan)).toBeUndefined();
   });
   it('covers every catalog and archetype, plus both floors of every fixture', () => {
-    const t = yard();
+    const t = createTown({ yard: true });
     expect(t.yard!.issues).toEqual([]);
     expect(t.yard!.bays).toHaveLength(ASSET_CATALOG.length - 2 + VEHICLES.length + churchBuildings.length + libraryBuildings.length + grocerBuildings.length + ARCHETYPES.length + CONTENT_ASSETS.length + BUILDING_SITES.length);
     expect(new Set(t.props.map(p => p.assetId))).toEqual(new Set(ASSET_CATALOG.filter(a=>!VEHICLES.some(v=>v.id===a.id)).map(a => a.id)));
@@ -82,14 +96,21 @@ describe('generated asset test yard', () => {
   });
   it('lays out deterministically with nonoverlapping demolition clearance and six-unit aisles', () => {
     const a = layoutYard(), b = layoutYard(); expect(a).toEqual(b);
+    // Check every unordered pair. Only failures need a Vitest diff.
+    const conflicts: [string, string][] = [];
     for (let i = 0; i < a.length; i++) {
       const bay = a[i]!;
-      for (const other of a.slice(i + 1)) expect(overlap({ ...bay, w: bay.w + 5.9, d: bay.d + 5.9 }, other)).toBe(false);
+      const aisle = { x: bay.x, y: bay.y, w: bay.w + 5.9, d: bay.d + 5.9 };
+      for (let j = i + 1; j < a.length; j++) {
+        const other = a[j]!;
+        if (overlap(aisle, other)) conflicts.push([bay.key, other.key]);
+      }
       if (bay.asset.prop) expect(bay.asset.clearance).toBeGreaterThan(bay.asset.prop.explodeRadius);
     }
+    expect(conflicts).toEqual([]);
   });
   it('spawns single, ten-copy, and expanded variants with unique IDs and rejects overlap', () => {
-    const t = yard(), asset = t.yard!.assets.find(a => a.id === 'vehicle:car')!;
+    const t = createTown({ yard: true }), asset = t.yard!.assets.find(a => a.id === 'vehicle:car')!;
     const plan = planBatch([asset], 10, false, 8, t.yard!.baselineEnd, 1);
     expect(placementError(t, plan)).toBeUndefined(); spawnBatch(t, plan);
     expect(plan.every(b => b.vehicle?.variant === 1)).toBe(true);
@@ -100,7 +121,7 @@ describe('generated asset test yard', () => {
     expect(() => planBatch([asset], 0, false, 0, 0)).toThrow();
   });
   it('cleans destroyed and moved debris while preserving neighboring experiments over repeated cycles', () => {
-    const t = yard(), pool = new ParticlePool(); pool.ownerAt = t.debrisOwnerAt;
+    const t = experimentYard(), pool = new ParticlePool(); pool.ownerAt = t.debrisOwnerAt;
     const bay = t.yard!.bays.find(b => b.asset.id === 'prop:dumpster')!;
     const plan = planBatch([bay.asset], 1, false, 8, t.yard!.baselineEnd); spawnBatch(t, plan);
     const experiment = plan[0]!.prop!;
@@ -125,7 +146,7 @@ describe('generated asset test yard', () => {
     expect(sum(t.pile.mass)).toBeCloseTo(0, 4);
   });
   it('restores collapsed structures and fixtures without removing other bays', () => {
-    const t = yard(), pool = new ParticlePool(), bay = t.yard!.bays.find(b => b.asset.id === 'building:ranch')!;
+    const t = experimentYard(), pool = new ParticlePool(), bay = t.yard!.bays.find(b => b.asset.id === 'building:ranch')!;
     const neighbor = t.yard!.bays.find(b => b.asset.id === 'building:rivertown')!.building!;
     const old = bay.building!;
     for (const c of old.cells) applyCellDamage(old, c, 10000, 1, 0, pool, []);
@@ -137,7 +158,7 @@ describe('generated asset test yard', () => {
     expect(bay.building!.cells.every(c => c.state === 'intact')).toBe(true);
   });
   it('grows pile coverage for large batches without losing existing mass', () => {
-    const t = yard(); const bay = t.yard!.bays[0]!;
+    const t = createTown({ yard: true }); const bay = t.yard!.bays[0]!;
     t.pile.addMass(bay.x + 2, bay.y + 2, 3, 'wood');
     const oldMax = t.maxY;
     spawnBatch(t, planBatch(t.yard!.assets.filter(a => a.archetype?.generationOrder !== undefined), 10, false, 8, t.yard!.baselineEnd));
@@ -154,7 +175,7 @@ describe('generated asset test yard', () => {
     p = p.grow(30, 30); p.removeOwner('a'); expect(sum(p.mass)).toBeCloseTo(3, 4); p.removeOwner('b'); expect(sum(p.mass)).toBeCloseTo(0, 4);
   });
   it('rejects obstructed placements and does not retain removed colliders', () => {
-    const t = yard(), asset = t.yard!.assets.find(a => a.id === 'prop:dumpster')!;
+    const t = experimentYard(), asset = t.yard!.assets.find(a => a.id === 'prop:dumpster')!;
     const plan = planBatch([asset], 1, false, 8, t.yard!.baselineEnd);
     const b = plan[0]!;
     t.pile.addMass(b.x + 2, b.y + 2, 1, 'wood', 'loose');
@@ -169,7 +190,7 @@ describe('generated asset test yard', () => {
     expect(free.x).toBe(x); expect(free.y).toBe(y);
   });
   it('leaves the world untouched if a batch constructor fails', () => {
-    const t = yard(), first = t.yard!.assets.find(a => a.id === 'prop:dumpster')!;
+    const t = experimentYard(), first = t.yard!.assets.find(a => a.id === 'prop:dumpster')!;
     const source = t.yard!.assets.find(a => a.id === 'building:rivertown')!;
     const invalid = { ...source, archetype: { ...source.archetype!, construction: { ...source.archetype!.construction!, fallDuration: -1 } } };
     const plan = planBatch([first, invalid], 1, false, 8, t.yard!.baselineEnd);
@@ -178,7 +199,7 @@ describe('generated asset test yard', () => {
     expect([t.props.length, t.buildings.length, t.yard!.bays.length]).toEqual(before);
   });
   it('clears a selected area without touching material or objects outside it', () => {
-    const t = yard(), a = t.yard!.bays[0]!, b = t.yard!.bays[1]!;
+    const t = experimentYard(), a = t.yard!.bays[0]!, b = t.yard!.bays[1]!;
     t.pile.addMass(a.x + 2, a.y + 2, 2, 'wood', b.key);
     t.pile.addMass(b.x + 2, b.y + 2, 3, 'metal', b.key);
     clearTestArea(t, a); expect(sum(t.pile.mass)).toBeCloseTo(3, 4);

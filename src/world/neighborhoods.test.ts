@@ -31,8 +31,13 @@ const geography = (t: Town) => ({
 });
 
 describe("residential composition", () => {
+  // Reuse only the untouched first input. Replay still generates an
+  // independent second county, including all parking and property rolls.
+  let original: Town | undefined;
+  const wisconsin = () => original ??= county("US-WI", 4);
+
   it("replays a lot without consuming town or parking randomness", () => {
-    const a = county("US-WI", 4), b = county("US-WI", 4);
+    const a = wisconsin(), b = county("US-WI", 4);
     expect(placements(a)).toEqual(placements(b));
     expect(a.lots.map(l => l.household)).toEqual(b.lots.map(l => l.household));
     const address = a.props.find(p => p.assetId === "grill" && a.lots.find(l => l.id === p.lotId)?.household)!.lotId!;
@@ -60,7 +65,7 @@ describe("residential composition", () => {
   });
 
   it("keeps discoveries exceptional and interests diverse across independent property keys", () => {
-    const t = county("US-WI", 4), lot = t.lots.find(l => l.household && !l.household.shared)!;
+    const t = wisconsin(), lot = t.lots.find(l => l.household && !l.household.shared)!;
     const b = t.buildings.find(b => b.lotId === lot.id)!;
     const rng = new Rng(17);
     const rolls = Array.from({ length: 4096 }, () =>

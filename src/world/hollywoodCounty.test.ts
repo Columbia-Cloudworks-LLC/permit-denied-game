@@ -25,6 +25,8 @@ import { regionalPlacement } from './regionalCatalog';
 import { regionById } from './regions';
 import { studies } from './terrainStudies';
 import { createTown } from './town';
+import { missionStreets } from './missionTestTown';
+import { LOS_ANGELES } from './cityPlans/losAngeles';
 
 // The development study and actual county have different seeds, towers,
 // traffic, props, grading, and campaign levels. Exercise the dispatched map.
@@ -40,6 +42,18 @@ function losAngeles() {
     climate: climateById(e.climateId),
     regional: regionalPlacement(region, 6),
   });
+}
+
+// Share only the two read-only inspections of the complete dispatched map.
+let survey: ReturnType<typeof losAngeles> | undefined;
+const inspectCity = () => survey ??= losAngeles();
+
+// The deck scenarios alter spans, vehicles and railings. Rebuild the
+// authored road system and its real fitted terrain for each impact.
+function interchange() {
+  const town = missionStreets(LOS_ANGELES, countyAt('US-CA', 6)!.seed);
+  LOS_ANGELES.fitTerrain!(town);
+  return town;
 }
 
 it('still climbs from the Hollywood studio block to the mast in the authored county', () => {
@@ -76,7 +90,7 @@ it('still climbs from the Hollywood studio block to the mast in the authored cou
 }, 30000);
 
 it('keeps the skyline, road graph and all physical objects within the LA survey', () => {
-  const town = losAngeles();
+  const town = inspectCity();
   const { network, buildings, pile, minX, minY, maxX, maxY } = town;
   expect(town.perimeter).toBeDefined();
   expect(validateTown(town).issues).toEqual([]);
@@ -247,7 +261,7 @@ it('drives up each LA connector, across the viaduct and around the full upper re
 }, 45000);
 
 it('covers the LA street grid, canyon, bridge approaches and all elevated ramps at the driven elevation', () => {
-  const town = losAngeles(),
+  const town = inspectCity(),
     { network, terrain } = town;
   expect(town.streetPaint).toBeDefined();
   expect(town.props.some((p) => p.assetId === 'billboard' && p.x < 174 && p.x + p.w > 158)).toBe(false);
@@ -345,7 +359,7 @@ it('covers the LA street grid, canyon, bridge approaches and all elevated ramps 
 }, 30000);
 
 it('guides the tracks around the upper hairpin without input and releases the portal onto the street', () => {
-  const { network } = losAngeles(),
+  const { network } = interchange(),
     stack = network.interchange!,
     fx = new ParticlePool();
   const s = network.segments.find((r) => r.layer === 2)!;
@@ -386,7 +400,7 @@ it('guides the tracks around the upper hairpin without input and releases the po
 }, 30000);
 
 it('chips a support, removes one span, drops its car and keeps independent routes open', () => {
-  const town = losAngeles(),
+  const town = interchange(),
     { network } = town,
     stack = network.interchange!,
     fx = new ParticlePool();
@@ -425,7 +439,7 @@ it('chips a support, removes one span, drops its car and keeps independent route
 }, 30000);
 
 it('drops straight through a failed low span, crushes the landing footprint once and spares the next lane', () => {
-  const town = losAngeles(),
+  const town = interchange(),
     { network } = town,
     stack = network.interchange!,
     fx = new ParticlePool();
@@ -440,8 +454,7 @@ it('drops straight through a failed low span, crushes the landing footprint once
   car.elev = p.base;
   beside.elev = p.base;
   town.vehicles.push(car, beside);
-  const prop =
-    town.props.find((o) => o.assetId === 'streetlight') ?? town.props.find((o) => o.assetId === 'chain-fence')!;
+  const prop = town.props.find(p => p.assetId === 'chain-fence')!;
   prop.x = d.x - prop.w / 2;
   prop.y = d.y - prop.d / 2;
   prop.elev = p.base;
@@ -467,7 +480,7 @@ it('drops straight through a failed low span, crushes the landing footprint once
 }, 30000);
 
 it('holds against casual contact, then opens only the pushed rail and lands forward and backward flips upright', () => {
-  const town = losAngeles(),
+  const town = interchange(),
     { network } = town,
     stack = network.interchange!,
     fx = new ParticlePool();
@@ -506,7 +519,7 @@ it('holds against casual contact, then opens only the pushed rail and lands forw
 }, 30000);
 
 it('lands on the first surviving deck and leaves the street underneath untouched', () => {
-  const town = losAngeles(),
+  const town = interchange(),
     { network } = town,
     stack = network.interchange!,
     fx = new ParticlePool();
@@ -539,7 +552,7 @@ it('lands on the first surviving deck and leaves the street underneath untouched
 }, 30000);
 
 function carport() {
-  const town = losAngeles();
+  const town = interchange();
   const mission = new LosAngelesMission(town);
   const arcade = new ArcadeRun(town, 'standard', 'gn-5368361');
   const list = new MapObjectives(town, arcade, countyAt('US-CA', 6)!.level, 'los-angeles', undefined, mission);

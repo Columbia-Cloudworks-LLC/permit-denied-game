@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { assignTileRooms, roomAt, validateLayout, type LayoutDef, type RoomRecipe } from "./construction";
 import { ParticlePool } from "../fx/particles";
 import { SIM_DT } from "../game/constants";
-import { applyCellDamage, createBuilding, createBuildingFromArchetype, stepStructures } from "./building";
+import { applyCellDamage, createBuilding, createBuildingFromArchetype, createBuildingFromDefinition, probeBuildingDecor, stepStructures } from "./building";
 import { archetypeById, ARCHETYPES } from "../world/archetypes";
 const brick = archetypeById("rivertown");
 import { fixtureExposed, fixtureSolid, fixtureSupported, interiorFloorCoverage } from "./interior";
@@ -19,6 +20,60 @@ function smash(b: Building, floor: number, gx: number, gy: number): void {
 }
 
 describe("shared building construction", () => {
+  it("walks reverse-ordered doors on interleaved floors and reports a broken chain", () => {
+    const room = (floor: number, i: number): RoomRecipe => ({
+      id: floor + "-" + i, floor, x: i / 4, y: 0, w: .25, d: 1,
+      kind: "living", finish: "plank", contents: [],
+    });
+    const rooms = [0, 1, 2, 3].flatMap(i => [room(0, i), room(1, i)]);
+    const connections = [2, 1, 0].flatMap(i => [0, 1].map(f => ({
+      a: f + "-" + i, b: f + "-" + (i + 1), at: .5, width: .5,
+    })));
+    const layout: LayoutDef = { rooms, partitions: true, connections };
+    const mask = [0, 1].map(() => [[true], [true], [true], [true]]);
+    const check = (plan: LayoutDef) => validateLayout(plan, 4, 1, 2, mask);
+    expect(check(layout)).toEqual([]);
+    expect(check({ ...layout, connections: connections.slice(1) })).toEqual(["Floor 0 contains rooms without a connected doorway"]);
+    const broken = { ...connections[0]!, b: "missing" };
+    expect(check({ ...layout, connections: [broken, ...connections.slice(1)] })).toEqual([
+      "Invalid or duplicate room connection 0-2:missing", "Floor 0 contains rooms without a connected doorway",
+    ]);
+  });
+
+  it("assigns each floor tile to its live room after a layout edit", () => {
+    const b = createBuildingFromArchetype("rivertown", "Survey", 0, 0);
+    const ids = () => b.floorTiles.map(t => roomAt(b, t.gx, t.gy, t.floor)!.id);
+    expect(b.floorTiles.map(t => t.roomId)).toEqual(ids());
+    b.layout = { ...b.layout, rooms: b.layout.rooms.map(r => ({ ...r, id: "edited-" + r.id })) };
+    assignTileRooms(b);
+    expect(b.floorTiles.map(t => t.roomId)).toEqual(ids());
+  });
+
+  it("preserves replay ids across a rejected footprint and validates edits with a catalog id", () => {
+    const first = createBuildingFromDefinition(brick, "A", 0, 0);
+    probeBuildingDecor("ranch");
+    expect(createBuildingFromDefinition(brick, "B", 0, 0).id).toBe(first.id + 2);
+    const layout = { ...brick.layout, rooms: [...brick.layout.rooms, brick.layout.rooms[0]!] };
+    expect(() => createBuildingFromDefinition({ ...brick, layout }, "edited", 0, 0)).toThrow("Invalid building");
+  });
+
+  it("keeps the ordered support line for inset floors and full-width decks", () => {
+    for (const a of [brick, ARCHETYPES.find(a => a.openDecks && a.floors > 1)!,
+      ARCHETYPES.find(a => a.sections && a.floors > 1)!]) {
+      const b = createBuildingFromDefinition(a, "Survey", 0, 0);
+      const lines = new Set<string>();
+      for (const tile of b.floorTiles) {
+        const key = tile.floor + "/" + tile.gx;
+        if (!tile.floor || lines.has(key)) continue;
+        lines.add(key);
+        const expected = b.cells.filter(c => c.floor === tile.floor - 1 && c.isSupport &&
+          (a.openDecks || Math.abs(c.gx - tile.gx) <= 1)).map(c => ({ gx: c.gx, gy: c.gy }));
+        expect(tile.support).toEqual(expected);
+      }
+      expect(lines.size).toBeGreaterThan(0);
+    }
+  });
+
   it("rejects invalid content recipes before generation", () => {
     const invalid = { ...brick.layout, rooms: [{ ...brick.layout.rooms[0]!, x: .95 }] };
     expect(() => createBuilding({ kind: "shop", name: "BAD", x: 0, y: 0, w: 5, d: 4, floors: 2,
@@ -148,6 +203,7 @@ describe("shared building construction", () => {
 
   it.each(ARCHETYPES.map(a => a.id))("settles complete %s demolition without floating contents or repeating spawns", id => {
     const b = createBuildingFromArchetype(id, "DOWN", 0, 0);
+    expect(probeBuildingDecor(id)).toEqual(b.decorBoxes);
     for (const c of b.cells) smash(b, c.floor, c.gx, c.gy);
     settle(b, b.coreCollapse ? 8 : 4);
     expect(b.fullyDown).toBe(true);

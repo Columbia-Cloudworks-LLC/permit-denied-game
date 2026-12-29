@@ -6,11 +6,9 @@
  * Never import this from the startup graph.
  */
 import { BUILDING_FILES, parseBuildingPackages, parseContentFiles, registerArchetypes, type Archetype } from './archetypes';
+import { landmarkPackages } from './landmarkFiles';
 
-const LANDMARK_FILES = parseContentFiles(import.meta.glob<string>(
-  ['./landmarkData/**/*.building.json', './landmarkData/**/*.layout.json'],
-  { eager: true, query: '?raw', import: 'default' },
-));
+const LANDMARK_FILES = parseContentFiles(landmarkPackages);
 
 /** Landmark packages reuse the shared constructions; only those ride along into the parse. */
 const SHARED_CONSTRUCTIONS = Object.fromEntries(Object.entries(BUILDING_FILES).filter(([file]) => file.endsWith('.construction.json')));

@@ -24,6 +24,7 @@
     "scripts/analyze-bundle.mjs",
     "scripts/compact-raw-json.mjs",
     "scripts/deploy-vercel.mjs",
+    "scripts/wait-for-build.mjs",
     "scripts/vercel-api.mjs",
     "scripts/github-redirect.mjs",
     "scripts/repo-preflight.mjs",
@@ -33,6 +34,7 @@
     "scripts/capture/harness.mjs",
     "scripts/verify-production.mjs",
     "scripts/unit-progress.mjs",
+    "scripts/unit-shards.mjs",
     "scripts/window.d.ts"
   ]
 }

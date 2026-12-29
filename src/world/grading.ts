@@ -1,3 +1,4 @@
+import { edgeDistance, terrainEdge } from './terrainIndex';
 import { forBox, terrace, weldPads } from "./terracing";
 import { clamp } from "../game/math";
 import { Grade, seatOnTerrain, createRelief, heightAt, updateBounds, type Relief } from "./elevation";
@@ -15,6 +16,10 @@ export const smooth = (v: number) => {
  * same profile keep T-junctions and split segments at matching elevations. */
 function ribbons(f: Relief, segments: RoadSegment[], profile: Profile, caps?: Float32Array) {
   const weights = new Float32Array(f.height.length);
+  // Accumulate the distance to this road only where an edge can reach.
+  // Preserve double precision until the final terrain write. Adjacent
+  // edges share vertices, so apply the closest one once in survey order.
+  const nearest = new Float64Array(f.height.length).fill(Infinity);
   for (const s of segments) {
     if (s.layer) continue;
     const half = s.width / 2 + s.shoulder + .65;
@@ -24,16 +29,25 @@ function ribbons(f: Relief, segments: RoadSegment[], profile: Profile, caps?: Fl
     const step = maxGrade(s.roadClass) * Math.SQRT1_2 - .0001;
     const apron = s.roadClass === "driveway" ? 2 : 4.5;
     const reach = half + apron;
+    for (let j = 1; j < s.points.length; j++) {
+      const a = s.points[j - 1]!, b = s.points[j]!;
+      const edge = terrainEdge(a, b);
+      forBox(f, Math.min(a.x, b.x) - reach, Math.min(a.y, b.y) - reach,
+        Math.max(a.x, b.x) + reach, Math.max(a.y, b.y) + reach, (i, x, y) => {
+          nearest[i] = Math.min(nearest[i], edgeDistance(edge, x, y));
+        });
+    }
     const xs = s.points.map(p => p.x), ys = s.points.map(p => p.y);
     forBox(f, Math.min(...xs) - reach, Math.min(...ys) - reach, Math.max(...xs) + reach, Math.max(...ys) + reach,
       (i, x, y) => {
-        const hit = projectPointToPolyline(s.points, x, y);
-        if (caps && hit.dist <= Math.max(half, Math.SQRT2)) caps[i] = Math.min(caps[i], step);
-        if (hit.dist >= reach || f.grade[i] === Grade.Water) return;
+        const distance = nearest[i];
+        nearest[i] = Infinity;
+        if (caps && distance <= Math.max(half, Math.SQRT2)) caps[i] = Math.min(caps[i], step);
+        if (distance >= reach || f.grade[i] === Grade.Water) return;
         // An apron weight within one float ULP of 1 can round up before the next
         // segment reaches the same vertex. The lock must still be recorded.
-        if (hit.dist <= half) f.grade[i] = Grade.Road;
-        const w = smooth((reach - hit.dist) / apron);
+        if (distance <= half) f.grade[i] = Grade.Road;
+        const w = smooth((reach - distance) / apron);
         if (w <= weights[i]) return;
         f.height[i] = f.natural[i] + w * (profile(x, y) - f.natural[i]);
         weights[i] = w;

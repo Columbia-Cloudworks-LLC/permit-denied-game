@@ -1,3 +1,5 @@
+import { SpatialHash } from "../sim/spatial";
+import { roadCoverage, terrainIndex, type TerrainIndex } from './terrainIndex';
 import { aabbOverlap, distToSegment, len, orientedRect, pointBounds, pointInAabb, pointInPoly } from "../game/math";
 import { mixSeed, Rng } from "../game/rng";
 import type { Building, GroundPatch, Lot, Prop } from "../structure/types";
@@ -18,7 +20,7 @@ import {
 } from "./fields";
 import { bedHeight, WATER_LEVEL } from "./geography";
 import { firstCell, wetEdge } from "./footprint";
-import { meshQuadPolygon, crossingKind, derivedRoadBoxes, pointOnRoad, type RoadNetwork } from "./roads";
+import { meshQuadPolygon, crossingKind, derivedRoadBoxes, indexNetwork, pointOnRoad, type RoadNetwork } from "./roads";
 import { developmentMask, supportedInterval, intersectsWater, neighbors4, SURFACE_ID, traversalAt, type SurfaceGrid } from "./terrain";
 import { aridLandscape, climateForBiome, type Bedrock, type ClimateEnvelope } from "./climate";
 import { aridLandUse, islandOrchardTree, landformIssues, mesaTierAt, placeLandforms, plantOrchard } from "./landforms";
@@ -419,7 +421,9 @@ function nearestRiverPoint(feature: RiverFeature, x: number, y: number): { x: nu
   return best;
 }
 
-export function deriveTerrainFeatures(ctx: FeatureContext): TerrainFeature[] {
+export function deriveTerrainFeatures(ctx: FeatureContext, index = terrainIndex(ctx.network, ctx.lots, ctx.buildings)): TerrainFeature[] {
+  // Authored orchards credit their trees back to ctx.propBudget. Keep the
+  // same mutable context through the later tree and landform passes.
   const grid = ctx.surface;
   const climate = ctx.climate ?? climateForBiome(ctx.biome);
   const features: TerrainFeature[] = [];
@@ -431,7 +435,7 @@ export function deriveTerrainFeatures(ctx: FeatureContext): TerrainFeature[] {
       seen[i] = 1;
       continue;
     }
-    const feature = featureFromBlob(grid, grid.surface[i]!, floodIds(grid, i, group, seen), ctx, features.length, climate);
+    const feature = featureFromBlob(grid, grid.surface[i]!, floodIds(grid, i, group, seen), ctx, index, features.length, climate);
     if (feature) features.push(feature);
   }
   promotePrimaryField(features, ctx);
@@ -457,19 +461,19 @@ function featureSurfaceGroup(id: number): readonly number[] | undefined {
  * field ground is put to dry-country use instead of row crops, and a tropical island's is planted
  * to pineapple, cane or taro, or to an orchard of fruit trees.
  */
-function featureFromBlob(grid: SurfaceGrid, id: number, cells: number[], ctx: FeatureContext, n: number, climate: ClimateEnvelope): TerrainFeature | undefined {
+function featureFromBlob(grid: SurfaceGrid, id: number, cells: number[], ctx: FeatureContext, index: TerrainIndex, n: number, climate: ClimateEnvelope): TerrainFeature | undefined {
   if (id === SURFACE_ID.water) return waterFromBlob(grid, cells, n);
   if (id === SURFACE_ID.wash) return washFromBlob(grid, cells, n);
   if (id !== SURFACE_ID.field) return forestFromBlob(grid, cells, n);
   if (aridLandscape(climate)) {
-    aridLandUse(ctx, climate, cells, openFieldCells(grid, cells, ctx), n);
+    aridLandUse(ctx, climate, cells, openFieldCells(grid, cells, ctx, index), n);
     return undefined;
   }
   const farm = planFarmOf(grid, cells, ctx);
-  if (!farm && climate.landscape !== "tropical-island") return fieldFromBlob(grid, cells, ctx, n, climate);
+  if (!farm && climate.landscape !== "tropical-island") return fieldFromBlob(grid, cells, ctx, index, n, climate);
   const tree = farm ? farm.orchard : islandOrchardTree(ctx, n);
-  if (tree && plantOrchard(ctx, cells, openFieldCells(grid, cells, ctx), n, tree, !!farm)) return undefined;
-  return fieldFromBlob(grid, cells, ctx, n, climate, farm);
+  if (tree && plantOrchard(ctx, cells, openFieldCells(grid, cells, ctx, index), n, tree, !!farm)) return undefined;
+  return fieldFromBlob(grid, cells, ctx, index, n, climate, farm);
 }
 
 /** The plan's farm block a blob of field ground lies in. */
@@ -570,33 +574,26 @@ function forestFromBlob(grid: SurfaceGrid, cells: number[], n: number): ForestFe
 }
 
 /** Roads, water, lots, and a 1.2-unit ring around buildings keep crops off a cell. */
-function fieldCellBlocked(grid: SurfaceGrid, ctx: FeatureContext, x: number, y: number): boolean {
-  if (pointOnRoad(ctx.network, x, y)) return true;
-  if (traversalAt(grid, x, y) === "water") return true;
-  if (ctx.lots.some((lot) => x >= lot.x && y >= lot.y && x <= lot.x + lot.w && y <= lot.y + lot.d)) return true;
-  return ctx.buildings.some((building) => {
-    const bw = building.w * building.cellSize;
-    const bd = building.d * building.cellSize;
-    return x >= building.x - 1.2 && y >= building.y - 1.2 && x <= building.x + bw + 1.2 && y <= building.y + bd + 1.2;
-  });
+function fieldCellBlocked(grid: SurfaceGrid, index: TerrainIndex, x: number, y: number): boolean {
+  return index.onRoad(x, y) || traversalAt(grid, x, y) === "water" || index.onLot(x, y, 0) || index.onBuilding(x, y, 1.2);
 }
 
 /** Centres of field cells inside the world margin and not blocked. */
-function openFieldCells(grid: SurfaceGrid, cells: readonly number[], ctx: FeatureContext): { x: number; y: number }[] {
+function openFieldCells(grid: SurfaceGrid, cells: readonly number[], ctx: FeatureContext, index: TerrainIndex): { x: number; y: number }[] {
   const open: { x: number; y: number }[] = [];
   for (const i of cells) {
     const x = grid.ox + (i % grid.cols) + 0.5;
     const y = grid.oy + ((i / grid.cols) | 0) + 0.5;
     if (x < ctx.minX + 1.2 || y < ctx.minY + 1.2 || x > ctx.maxX - 1.2 || y > ctx.maxY - 1.2) continue;
     if (grid.surface[i] !== SURFACE_ID.field) continue;
-    if (!fieldCellBlocked(grid, ctx, x, y)) open.push({ x, y });
+    if (!fieldCellBlocked(grid, index, x, y)) open.push({ x, y });
   }
   return open;
 }
 
-function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, n: number, climate: ClimateEnvelope, farm?: CityPlanFarm): FieldFeature | undefined {
+function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, index: TerrainIndex, n: number, climate: ClimateEnvelope, farm?: CityPlanFarm): FieldFeature | undefined {
   if (cells.length < 16) return undefined;
-  const open = openFieldCells(grid, cells, ctx);
+  const open = openFieldCells(grid, cells, ctx, index);
   if (open.length < 16) return undefined;
   const minX = Math.min(...open.map((p) => p.x)) - 0.5;
   const maxX = Math.max(...open.map((p) => p.x)) + 0.5;
@@ -614,7 +611,7 @@ function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, 
   // The field stream's first roll barely moves between neighbouring seeds, so an island draws its crop from a mixed one.
   if (climate.landscape === "tropical-island") feature.crop = new Rng(mixSeed((ctx.seed ^ FIELD_SALT ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0)).pick(TROPICAL_CROPS);
   if (farm?.crop) feature.crop = farm.crop;
-  feature.mask = fieldMask(grid, ctx, feature, open, { cx, cy, w, d, heading });
+  feature.mask = fieldMask(grid, index, feature, open, { cx, cy, w, d, heading });
   feature.valid = fieldValidCount(feature);
   if (feature.valid < 24) return undefined;
   feature.value = fieldValue(feature.valid * feature.cell * feature.cell);
@@ -630,7 +627,7 @@ function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, 
 }
 
 /** Field grid cells whose centres land on an open blob cell. */
-function fieldMask(grid: SurfaceGrid, ctx: FeatureContext, feature: FieldFeature, open: readonly { x: number; y: number }[], frame: { cx: number; cy: number; w: number; d: number; heading: number }): Uint8Array {
+function fieldMask(grid: SurfaceGrid, index: TerrainIndex, feature: FieldFeature, open: readonly { x: number; y: number }[], frame: { cx: number; cy: number; w: number; d: number; heading: number }): Uint8Array {
   const { cx, cy, w, d, heading } = frame;
   const occupied = new Set(open.map((p) => `${Math.floor(p.x)}:${Math.floor(p.y)}`));
   const mask = new Uint8Array(feature.cols * feature.rows);
@@ -638,7 +635,7 @@ function fieldMask(grid: SurfaceGrid, ctx: FeatureContext, feature: FieldFeature
     for (let col = 0; col < feature.cols; col++) {
       const px = cx + Math.cos(heading) * ((col + 0.5) * feature.cell - w * 0.5) - Math.sin(heading) * ((row + 0.5) * feature.cell - d * 0.5);
       const py = cy + Math.sin(heading) * ((col + 0.5) * feature.cell - w * 0.5) + Math.cos(heading) * ((row + 0.5) * feature.cell - d * 0.5);
-      if (!fieldCellBlocked(grid, ctx, px, py) && occupied.has(`${Math.floor(px)}:${Math.floor(py)}`)) mask[row * feature.cols + col] = 1;
+      if (occupied.has(`${Math.floor(px)}:${Math.floor(py)}`) && !fieldCellBlocked(grid, index, px, py)) mask[row * feature.cols + col] = 1;
     }
   }
   return mask;
@@ -771,20 +768,27 @@ function makeField(
   return feature;
 }
 
+type TreeSite = FeatureContext & { roadBoxes: SpatialHash<Box> };
+
 function placeEdgeTrees(ctx: FeatureContext, features: TerrainFeature[]): void {
   const rng = new Rng(ctx.seed ^ EDGE_SALT);
   const remaining = Math.max(0, ctx.propBudget - ctx.props.length);
   const cap = Math.min(remaining, 4 + Math.floor(ctx.lots.length * 0.18));
-  if (cap <= 0) return;
+  if (cap <= 0 || !features.some(f => f.kind === "forest")) return;
+  // The roads stay fixed through planting. Build their footprint once,
+  // only when we actually have a forest with room for trees.
+  const roadBoxes = new SpatialHash<Box>(8);
+  for (const b of derivedRoadBoxes(ctx.network)) roadBoxes.insert(b.x, b.y, b.w, b.d, b);
+  const site = { ...ctx, roadBoxes };
   let placed = 0;
   for (const feature of features) {
     if (feature.kind !== "forest" || placed >= cap) continue;
-    placed = ringForest(ctx, features, feature, rng, placed, cap);
+    placed = ringForest(site, features, feature, rng, placed, cap);
   }
 }
 
 /** Saplings, shrubs and trees just outside one forest's canopy; returns the running placed count. */
-function ringForest(ctx: FeatureContext, features: TerrainFeature[], feature: ForestFeature, rng: Rng, placed: number, cap: number): number {
+function ringForest(ctx: TreeSite, features: TerrainFeature[], feature: ForestFeature, rng: Rng, placed: number, cap: number): number {
   const ring = feature.canopyR + 0.55;
   const count = Math.min(6, cap - placed);
   for (let i = 0; i < count + 4 && placed < cap; i++) {
@@ -801,7 +805,7 @@ function ringForest(ctx: FeatureContext, features: TerrainFeature[], feature: Fo
 }
 
 /** Plant one edge tree centred on (x, y) when it fits inside the world and clear of everything. */
-function edgeTree(ctx: FeatureContext, features: TerrainFeature[], assetId: string, x: number, y: number, a: number, rng: Rng): boolean {
+function edgeTree(ctx: TreeSite, features: TerrainFeature[], assetId: string, x: number, y: number, a: number, rng: Rng): boolean {
   const def = getAsset(assetId);
   const px = x - def.footprint.w * 0.5;
   const py = y - def.footprint.d * 0.5;
@@ -871,7 +875,7 @@ function fieldCover(state: FieldState): GroundPatch["cover"] {
 
 
 function blocked(
-  ctx: FeatureContext,
+  ctx: TreeSite,
   features: readonly TerrainFeature[],
   x: number,
   y: number,
@@ -881,7 +885,7 @@ function blocked(
   ignoreForest = false,
   ignoreLots = false,
 ): boolean {
-  if (boxNearRoad(ctx.network, x, y, w, d, roadMargin)) return true;
+  if (boxNearRoad(ctx, x, y, w, d, roadMargin)) return true;
   if (hitsSpawn(ctx, x, y, w, d)) return true;
   const box = { x, y, w, d };
   if (!ignoreLots && ctx.lots.some((lot) => boxesOverlap(box, { x: lot.x - LOT_MARGIN, y: lot.y - LOT_MARGIN, w: lot.w + LOT_MARGIN * 2, d: lot.d + LOT_MARGIN * 2 }))) return true;
@@ -889,10 +893,9 @@ function blocked(
   return features.some((feature) => !(ignoreForest && feature.kind === "forest") && feature.kind !== "field" && feature.kind !== "wash" && boxesOverlap(box, featureBounds(feature)));
 }
 
-function boxNearRoad(network: RoadNetwork, x: number, y: number, w: number, d: number, margin: number): boolean {
-  for (const box of derivedRoadBoxes(network)) {
-    if (aabbOverlap(x - margin, y - margin, w + margin * 2, d + margin * 2, box.x, box.y, box.w, box.d)) return true;
-  }
+function boxNearRoad({ network, roadBoxes }: TreeSite, x: number, y: number, w: number, d: number, margin: number): boolean {
+  if (roadBoxes.hasCells(x - margin, y - margin, x + w + margin, y + d + margin, box =>
+    aabbOverlap(x - margin, y - margin, w + margin * 2, d + margin * 2, box.x, box.y, box.w, box.d))) return true;
   const samples = [
     { x: x + w * 0.5, y: y + d * 0.5 },
     { x, y },
@@ -908,7 +911,9 @@ function boxNearRoad(network: RoadNetwork, x: number, y: number, w: number, d: n
 
 function pointNearRoad(network: RoadNetwork, x: number, y: number, clearance: number): boolean {
   if (pointOnRoad(network, x, y)) return true;
-  for (const seg of network.segments) {
+  // The network index already includes the road width and shoulder.
+  const hash = indexNetwork(network).hash;
+  for (const seg of hash.query(x - clearance, y - clearance, clearance * 2, clearance * 2, [])) {
     if (seg.roadClass === "driveway" || seg.roadClass === "ramp") continue;
     for (let i = 1; i < seg.points.length; i++) {
       const a = seg.points[i - 1]!;
@@ -943,11 +948,12 @@ export function validateFeatureLayout(
   if (movementBlocked(terrainTraversalAt(features, spawnX, spawnY, grid), frozen)) issues.push("spawn blocked by terrain");
   if (terrainTraversalAt(features, roadSpawnX, roadSpawnY, grid) !== "open") issues.push("road spawn blocked by terrain");
   const report = new Set<string>();
+  const checkCell = surfaceOverlapCheck(network, buildings, lots, report);
   const nearby = grid.surface.length > 512 ** 2 ? developmentMask(grid, network, lots, buildings) : undefined;
   for (let iy = 0; iy < grid.rows; iy++) {
     for (let ix = 0; ix < grid.cols; ix++) {
       if (nearby && !nearby[iy * grid.cols + ix]) continue;
-      surfaceCellOverlaps(grid, ix, iy, network, buildings, lots, report);
+      checkCell(grid, ix, iy);
     }
   }
   // Legacy admission checks stay separate from the new diagnostic findings.
@@ -1017,20 +1023,24 @@ const OVERLAP_LABELS: Readonly<Record<number, string>> = {
   [SURFACE_ID.talus]: "talus",
 };
 
-/** Forest and rock cells may not sit on roads or buildings, and forest and rock may not sit on lots; each message once. */
-function surfaceCellOverlaps(grid: SurfaceGrid, ix: number, iy: number, network: RoadNetwork, buildings: readonly Building[], lots: readonly Lot[], report: Set<string>): void {
-  const id = grid.surface[iy * grid.cols + ix]!;
-  const label = OVERLAP_LABELS[id];
-  if (!label) return;
-  const x = grid.ox + (ix + 0.5) * grid.cell;
-  const y = grid.oy + (iy + 0.5) * grid.cell;
-  if (pointOnRoad(network, x, y)) report.add(`${label} overlaps a road`);
-  for (const building of buildings) {
-    if (pointInBox(x, y, buildingBox(building, 0))) report.add(`${label} overlaps ${building.name}`);
-  }
-
-  for (const lot of lots) {
-    if (pointInBox(x, y, lot)) report.add(`${label} overlaps lot ${lot.id}`);
-  }
+/** One snapshot per validation. A point reads one bucket in insertion
+ * order, so the original cell, road, building, lot diagnostic order holds. */
+function surfaceOverlapCheck(network: RoadNetwork, buildings: readonly Building[], lots: readonly Lot[], report: Set<string>) {
+  type Footprint = Box & { name: string };
+  const footprints = new SpatialHash<Footprint>(8);
+  const insert = ({ x, y, w, d }: Box, name: string) => footprints.insert(x, y, w, d, { x, y, w, d, name });
+  for (const b of buildings) insert(buildingBox(b, 0), b.name);
+  for (const lot of lots) insert(lot, `lot ${lot.id}`);
+  const nearby: Footprint[] = [];
+  const onRoad = roadCoverage(network);
+  return (grid: SurfaceGrid, ix: number, iy: number) => {
+    const label = OVERLAP_LABELS[grid.surface[iy * grid.cols + ix]!];
+    if (!label) return;
+    const x = grid.ox + (ix + 0.5) * grid.cell;
+    const y = grid.oy + (iy + 0.5) * grid.cell;
+    if (onRoad(x, y)) report.add(`${label} overlaps a road`);
+    for (const box of footprints.query(x, y, 0, 0, nearby)) {
+      if (pointInBox(x, y, box)) report.add(`${label} overlaps ${box.name}`);
+    }
+  };
 }
-

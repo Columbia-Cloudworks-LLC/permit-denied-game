@@ -59,6 +59,21 @@ export class SpatialHash<T> {
     }
   }
 
+  /** Conservative broad phase for an entire assembly. Use the actual
+   * extrema to include a part that ends exactly on a cell boundary.
+   * The optional overlap test must be pure: items can span several buckets. */
+  hasCells(minX: number, minY: number, maxX: number, maxY: number, overlaps?: (item: T) => boolean): boolean {
+    const x0 = Math.floor(minX / this.cellSize), x1 = Math.floor(maxX / this.cellSize);
+    const y0 = Math.floor(minY / this.cellSize), y1 = Math.floor(maxY / this.cellSize);
+    for (let iy = y0; iy <= y1; iy++) {
+      for (let ix = x0; ix <= x1; ix++) {
+        const bucket = this.cells.get((ix + BIAS) * SPAN + (iy + BIAS));
+        if (bucket && (!overlaps || bucket.some(overlaps))) return true;
+      }
+    }
+    return false;
+  }
+
   query(x: number, y: number, w: number, d: number, out: T[]): T[] {
     out.length = 0;
     const size = this.cellSize;

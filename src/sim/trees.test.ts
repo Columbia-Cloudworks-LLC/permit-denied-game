@@ -3,14 +3,24 @@ import { ParticlePool } from '../fx/particles';
 import { SIM_DT } from '../game/constants';
 import type { Prop, WorldEvent } from '../structure/types';
 import { ASSET_CATALOG, getAsset, spawnAsset, treeOf } from '../world/catalog';
+import { PileField } from './pile';
+import { emptyGrassGrid } from '../world/terrain';
+import { emptyTerrain } from '../world/roads';
 import { createTown, type Town } from '../world/town';
 import { applyAssetHit, destroyProp } from './assets';
 import { shakeTree, stepTrees, TREE, treeTilt } from './trees';
 
 function stand(assetId: string): { town: Town; tree: Prop } {
-  const town = createTown({ yard: true, seed: 3 });
-  town.props.length = 0;
-  town.rubble.length = 0;
+  // A clear pad around the original impact coordinates, with real debris storage.
+  const town = createTown({
+    seed: 3,
+    populate: base => ({
+      ...base, maxX: 80, maxY: 80,
+      surface: emptyGrassGrid(0, 0, 80, 80),
+      terrain: emptyTerrain(0, 0, 82, 82),
+      pile: new PileField(0, 0, 82, 82),
+    }),
+  });
   const tree = spawnAsset(assetId, 40, 40, 0, 0);
   town.props.push(tree);
   return { town, tree };

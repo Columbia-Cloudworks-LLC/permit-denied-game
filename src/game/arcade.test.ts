@@ -7,7 +7,7 @@ import { biomeById } from '../world/biomes';
 import { climateById } from '../world/climate';
 import { countyAt, countyEnvironment } from '../world/counties';
 import { destinationFor } from '../world/destinations';
-import { installExhibit } from '../world/exhibit';
+import { singleExhibit } from '../world/testExhibit';
 import { applyProfile } from '../world/placeProfiles';
 import { regionalPlacement } from '../world/regionalCatalog';
 import { regionById } from '../world/regions';
@@ -148,8 +148,7 @@ it.each(['standard', 'chain'] as const)('Chicago %s pays for a real domino once'
 
 it('requires three broken supports and a settled cow, never a hunt for the remaining columns', () => {
   const id = 'gn-4243951';
-  const town = build(1, id);
-  installExhibit(town, id, 'big');
+  const town = singleExhibit(id);
   const run = new ArcadeRun(town, 'big', id);
   const b = run.target!;
   const e = town.exhibit!;
@@ -179,8 +178,7 @@ it('requires three broken supports and a settled cow, never a hunt for the remai
 
 it('lets the stock grain crew substitute an actual blade push for a second demolition pass', () => {
   const id = 'gn-4235980';
-  const town = build(1);
-  installExhibit(town, id, 'big');
+  const town = singleExhibit(id);
   const run = new ArcadeRun(town, 'big', id);
   const b = run.target!;
   const e = town.exhibit!;

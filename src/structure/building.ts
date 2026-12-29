@@ -9,10 +9,10 @@ import { siloAt, siloSupports, stepSilos } from './silos';
 import { initializeFacadeDetails } from './facadeDetails';
 import { CELL, FIRE, FLOOR_Z } from "../game/constants";
 import { cashFor } from "./cellCash";
-import { validateConstruction, validateLayout, roomAt, openingCell, type LayoutDef, type OpeningDef, type ConstructionDef } from "./construction";
+import { validateConstruction, validateLayout, assignTileRooms, openingCell, type LayoutDef, type OpeningDef, type ConstructionDef } from "./construction";
 import { wallStrength } from '../fx/wallHits';
 import { debrisKind, ParticlePool } from "../fx/particles";
-import { archetypeById, fullMask, occupiedMask, validateBuildingDefinition, type ArchetypeId, type Archetype } from "../world/archetypes";
+import { archetypeById, isCatalogDefinition, fullMask, occupiedMask, validateBuildingDefinition, type ArchetypeId, type Archetype } from "../world/archetypes";
 import type {
   Building,
   BuildingFeatureSpec,
@@ -157,7 +157,7 @@ function placeOpenings(spec: BuildingSpec, grid: Cell[][][], occupied: boolean[]
   }
 }
 
-function makeDecor(spec: BuildingSpec, cellSize: number, features: BuildingFeatureSpec): DecorBox[] {
+function makeDecor(spec: Pick<BuildingSpec, "x" | "y" | "w" | "d">, cellSize: number, features: BuildingFeatureSpec): DecorBox[] {
   const boxes: DecorBox[] = [];
   const bw = spec.w * cellSize;
   const bd = spec.d * cellSize;
@@ -237,11 +237,12 @@ function checkFlatRoofAssembly(spec: BuildingSpec, a: Archetype, authored: boole
   if (a.elevatedTank && !(authored && flat && !spec.layout.rooms.length && !spec.layout.partitions && !spec.openings.length)) throw new Error('Elevated tanks require their authored frame dimensions and no enclosed rooms');
 }
 
-function featureFlag(spec: BuildingSpec, archetype: Archetype | undefined, key: keyof BuildingFeatureSpec, fallback: boolean): boolean {
+type ExteriorSpec = Pick<BuildingSpec, "features" | "kind" | "roof">;
+function featureFlag(spec: ExteriorSpec, archetype: Archetype | undefined, key: keyof BuildingFeatureSpec, fallback: boolean): boolean {
   return spec.features?.[key] ?? archetype?.features[key] ?? fallback;
 }
 
-function resolveFeatures(spec: BuildingSpec, archetype: Archetype | undefined): BuildingFeatureSpec {
+function resolveFeatures(spec: ExteriorSpec, archetype: Archetype | undefined): BuildingFeatureSpec {
   return {
     porch: featureFlag(spec, archetype, 'porch', false),
     awning: featureFlag(spec, archetype, 'awning', false),
@@ -249,6 +250,16 @@ function resolveFeatures(spec: BuildingSpec, archetype: Archetype | undefined): 
     chimney: featureFlag(spec, archetype, 'chimney', spec.kind === "house"),
     garage: featureFlag(spec, archetype, 'garage', false),
   };
+}
+
+/** The original placer consumed an id for every attempted footprint, even
+ * when the lot rejected it. Preserve that sequence for seeds and replays
+ * without assembling a throwaway town building for each candidate. */
+export function probeBuildingDecor(id: string): DecorBox[] {
+  const a = archetypeById(id);
+  if (!isCatalogDefinition(a)) return createBuildingFromDefinition(a, "probe", 0, 0).decorBoxes;
+  nextId++;
+  return makeDecor({ w: a.w, d: a.d, x: 0, y: 0 }, a.cellSize ?? CELL, resolveFeatures(a, undefined));
 }
 
 function resolveMask(spec: BuildingSpec, archetype: Archetype | undefined): boolean[][][] {
@@ -277,22 +288,24 @@ export function createBuilding(spec: BuildingSpec, definition?: Archetype): Buil
   const archetype = definition ?? (spec.archetypeId ? archetypeById(spec.archetypeId) : undefined);
   if (archetype) checkAuthoredFrame(spec, archetype);
   const construction = spec.construction;
-  const constructionIssues = validateConstruction(construction);
+  const catalog = archetype && isCatalogDefinition(archetype);
+  const constructionIssues = catalog && construction === archetype.construction ? [] : validateConstruction(construction);
   if (constructionIssues.length) throw new Error(`Invalid construction ${construction.id}: ${constructionIssues.join("; ")}`);
   const features = resolveFeatures(spec, archetype);
   const mask = resolveMask(spec, archetype);
   checkOpenings(spec);
   const { theme, roofAxis, windowStride } = resolveStyle(spec, archetype);
   const filled: BuildingSpec = { ...spec, theme, windowStride };
-  const layoutIssues = archetype?.elevatedTank ? [] : validateLayout(spec.layout, spec.w, spec.d, spec.floors, mask, spec.openings);
+  // The catalog validated this exact layout, footprint and openings once.
+  // Resized buildings, supplied masks and designer edits still need the full check.
+  const authored = catalog && sameFrame(spec, archetype) && !spec.mask &&
+    spec.layout === archetype.layout && spec.openings === archetype.openings;
+  const layoutIssues = authored || archetype?.elevatedTank ? [] : validateLayout(spec.layout, spec.w, spec.d, spec.floors, mask, spec.openings);
   if (layoutIssues.length) throw new Error(`Invalid layout: ${layoutIssues.join("; ")}`);
   const { grid, cells } = buildCellGrid({ spec: filled, archetype, mask, frame: archetype?.canopy ?? archetype?.openDecks, cellSize });
   placeOpenings(filled, grid, mask);
 
-  // The bearing line depends only on floor and x, not on each individual slab tile.
-  const bearing = Array.from({ length: spec.floors }, (_, floor) =>
-    Array.from({ length: spec.w }, (_, gx) => cells.filter(c => c.floor === floor && c.isSupport && (archetype?.openDecks || Math.abs(c.gx - gx) <= 1))
-      .map(c => ({ gx: c.gx, gy: c.gy }))));
+  const bearing = bearingLines(spec, cells, !!archetype?.openDecks);
   // An inset storey also rests on the slab when authored as a footprint mask.
   // Without that bearing line its walls drop on the very first crack anywhere below.
   if (archetype?.sections || (spec.floors > 1 && spec.floors <= DETAILED_FLOORS)) assignTransferSupport(cells, grid, bearing);
@@ -421,6 +434,20 @@ function mountSiloCell(cell: Cell, silo: SiloSpec, siloMount: SiloMount, cellSiz
   cell.material='metal';cell.hp=cell.maxHp=materialHp('metal');
 }
 
+/** Distribute each live support once, in cell order. An open deck spans
+ * the entire floor. Other slabs bear on their column and its neighbours. */
+function bearingLines(spec: BuildingSpec, cells: Cell[], open: boolean) {
+  const lines = Array.from({ length: spec.floors }, () =>
+    Array.from({ length: spec.w }, (): { gx: number; gy: number }[] => []));
+  for (const { floor, gx, gy, isSupport } of cells) {
+    if (!isSupport || floor + 1 >= spec.floors) continue;
+    const first = open ? 0 : Math.max(0, gx - 1);
+    const last = open ? spec.w - 1 : Math.min(spec.w - 1, gx + 1);
+    for (let col = first; col <= last; col++) lines[floor]![col]!.push({ gx, gy });
+  }
+  return lines;
+}
+
 function assignTransferSupport(cells: Cell[], grid: Cell[][][], bearing: { gx: number; gy: number }[][][]): void {
   for (const cell of cells) {
     // Setbacks bear on the lower slab's existing bearing line. Transfer disappears
@@ -440,12 +467,22 @@ function assemblyFlags(archetype: Archetype | undefined): Pick<Building, 'silos'
 }
 
 function makeFloorTiles(spec: BuildingSpec, mask: boolean[][][], bearing: { gx: number; gy: number }[][][], archetype: Archetype | undefined): Building['floorTiles'] {
-  return Array.from({ length: spec.floors }, (_, floor) =>
-    Array.from({ length: spec.w }, (_, gx) => Array.from({ length: spec.d }, (_, gy) => ({
-      gx, gy, floor, roomId: "", state: "intact" as const, fallT: 0,
-      ...(archetype?.floorVoids?.some(v=>v.floor===floor && gx>=v.x && gx<v.x+v.w && gy>=v.y && gy<v.y+v.d)?{void:true}:{}),
-      support: floor === 0 ? [] : bearing[floor - 1]![gx]!,
-    })).filter(t => mask[floor]?.[gx]?.[t.gy])).flat()).flat();
+  const tiles: Building['floorTiles'] = [];
+  for (let floor = 0; floor < spec.floors; floor++) {
+    for (let gx = 0; gx < spec.w; gx++) {
+      const column = mask[floor]![gx]!;
+      for (let gy = 0; gy < spec.d; gy++) {
+        if (!column[gy]) continue;
+        const hole = archetype?.floorVoids?.some(v => v.floor === floor &&
+          gx >= v.x && gx < v.x + v.w && gy >= v.y && gy < v.y + v.d);
+        tiles.push({
+          gx, gy, floor, roomId: "", state: "intact", fallT: 0, ...(hole ? { void: true } : {}),
+          support: floor === 0 ? [] : bearing[floor - 1]![gx]!,
+        });
+      }
+    }
+  }
+  return tiles;
 }
 
 function initializeAssemblies(building: Building, archetype: Archetype | undefined): void {
@@ -467,7 +504,7 @@ function initializeAssemblies(building: Building, archetype: Archetype | undefin
 
 /** Rooms, roofs and fixtures for every building that is not a bare tank frame. */
 function initializeEnclosure(building: Building, archetype: Archetype | undefined): void {
-  for (const tile of building.floorTiles) tile.roomId = roomAt(building, tile.gx, tile.gy, tile.floor)!.id;
+  assignTileRooms(building);
   const allTiles=building.floorTiles;
   if(archetype?.silos)building.floorTiles=allTiles.filter(t=>!siloAt(archetype.silos!,t.gx,t.gy));
   building.roofs = archetype?.openDecks ? [] : generateRoofs(building);
@@ -489,7 +526,7 @@ export function createBuildingFromArchetype(
 }
 
 export function createBuildingFromDefinition(a: Archetype, name: string, x: number, y: number, overrides: Partial<Pick<BuildingSpec, "w" | "d" | "floors" | "roof" | "roofAxis">> = {}): Building {
-  const issues = validateBuildingDefinition(a);
+  const issues = isCatalogDefinition(a) ? [] : validateBuildingDefinition(a);
   if (issues.length) throw new Error(`Invalid building ${a.id}: ${issues.join("; ")}`);
   return createBuilding({
     construction: a.construction, layout: a.layout, openings: a.openings,

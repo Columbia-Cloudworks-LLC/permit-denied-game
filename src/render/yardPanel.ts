@@ -156,7 +156,14 @@ export class YardPanel {
   private action(name: string, run: () => void): void { this.el(`[data-${name}]`).addEventListener('click', () => { try { run(); } catch (e) { this.status(e instanceof Error ? e.message : String(e)); } }); }
   private number(name: string): number { return Number(this.el<HTMLInputElement>(`[data-${name}]`).value); }
   private setNumber(name: string, n: number): void { this.el<HTMLInputElement>(`[data-${name}]`).value = String(Math.round(n)); }
-  private options(el: HTMLSelectElement, values: [string, string][]): void { el.replaceChildren(...values.map(([value, label]) => new Option(label, value))); }
+  private options(el: HTMLSelectElement, values: [string, string][]): void {
+    // A recording, restart or replay can replace the town without changing
+    // a single catalog entry. Reconcile the choices separately from selection.
+    const options = el.options;
+    if (el.hasAttribute('data-assets') && options.length === values.length && values.every(([id, label], i) =>
+      options[i]!.value === id && options[i]!.textContent === label)) return;
+    el.replaceChildren(...values.map(([value, label]) => new Option(label, value)));
+  }
 
   reset(): void {
     const yard = this.controls.town().yard; this.cancel();

@@ -1,3 +1,4 @@
+import { createBuildingFromArchetype } from "../structure/building";
 import type { Graphics } from "pixi.js";
 import { describe, expect, it, vi } from "vitest";
 import * as paint from "../render/drawIso";
@@ -144,7 +145,7 @@ it("rejects a wet or obstructed approach before splitting, remapping or consumin
   const neighbor = { ...structuredClone(lot), id: "neighbor", boundary: [
     { x: 18, y: 8 }, { x: 22, y: 8 }, { x: 22, y: 10 }, { x: 18, y: 10 },
   ] };
-  const building = { ...createTown({ district: "d10", seed: 19 }).buildings[0]!, x: 18, y: 13, w: 4, d: 4, cellSize: 1 };
+  const building = { ...createBuildingFromArchetype("ranch", "HOME", 18, 13), x: 18, y: 13, w: 4, d: 4, cellSize: 1 };
   const snapshot = () => JSON.stringify([b, lot, neighbor]);
   // The unadjusted endpoint is dry (y = 11.85), its snapped node is wet.
   b.node(20, 12.15);

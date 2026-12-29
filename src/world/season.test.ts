@@ -10,7 +10,6 @@ import { selectCampaignBiome } from "./biomes";
 import { payFieldDamage } from "./fields";
 import { CLIMATES, SOILS } from "./climate";
 import { trackColor } from "./groundCondition";
-import { generateCampaignLayout } from "./campaignLayout";
 import { movementBlocked, resolveTraversal, terrainTraversalAt, validateFeatureLayout, type FieldFeature } from "./terrainFeatures";
 import { cellIndex, emptyGrassGrid, SURFACE_ID } from "./terrain";
 import { createTown } from "./town";
@@ -47,15 +46,23 @@ function geography(town: ReturnType<typeof createTown>): string {
   });
 }
 
-function fieldStates(season: SeasonId): FieldFeature[] {
+// The geography, crop and canopy checks inspect the very same county.
+// Each distinct season still gets its own full generation. Mutating track
+// and payment tests use separate towns or copies of the affected field.
+const surveys = new Map<SeasonId, ReturnType<typeof createTown>>();
+function survey(season: SeasonId) {
+  const existing = surveys.get(season);
+  if (existing) return existing;
   const town = createTown({
-    district: "d30",
-    seed: 19,
-    campaign: campaignLevelById("county"),
-    season,
-    biome: selectCampaignBiome(19),
+    district: "d30", seed: 19, campaign: campaignLevelById("county"),
+    season, biome: selectCampaignBiome(19),
   });
-  return town.features.filter((feature): feature is FieldFeature => feature.kind === "field");
+  surveys.set(season, town);
+  return town;
+}
+
+function fieldStates(season: SeasonId): FieldFeature[] {
+  return survey(season).features.filter((feature): feature is FieldFeature => feature.kind === "field");
 }
 
 describe("seasons", () => {
@@ -81,8 +88,8 @@ describe("seasons", () => {
   it("keeps one campaign season and biome across levels, retry, and advance", () => {
     const run = startCampaign(19);
     expect(SEASONS).toContain(run.season);
-    const biomes = CAMPAIGN_LEVELS.map((level) => generateCampaignLayout(level, 19).biome.id);
-    expect(new Set(biomes)).toEqual(new Set([run.biomeId]));
+    // campaignMaps verifies the generated biome for every level on both OSes.
+    expect(run.biomeId).toBe(selectCampaignBiome(19).id);
     const retried = retryCampaignLevel(run);
     expect(retried.season).toBe(run.season);
     expect(retried.biomeId).toBe(run.biomeId);
@@ -128,13 +135,7 @@ describe("seasons", () => {
 
   it("keeps roads, parcels, buildings, and water identical across seasons", () => {
     const biome = selectCampaignBiome(19);
-    const maps = SEASONS.map((season) => createTown({
-      district: "d30",
-      seed: 19,
-      campaign: campaignLevelById("county"),
-      season,
-      biome,
-    }));
+    const maps = SEASONS.map(survey);
     const fingerprint = geography(maps[0]!);
     for (const town of maps) expect(geography(town)).toBe(fingerprint);
     expect(maps.find((town) => town.season === "winter")!.groundCondition).toBe("snow");
@@ -168,7 +169,7 @@ describe("seasons", () => {
     expect(payFieldDamage({ ...fallow, state: "stubble" }, 2)).toBe(0);
     expect(payFieldDamage({ ...fallow, state: "tilled" }, 2)).toBe(0);
     const level = campaignLevelById("county");
-    const town = createTown({ district: "d30", seed: 19, campaign: level, season: "winter", biome: selectCampaignBiome(19) });
+    const town = survey("winter");
     expect(availableTownValue(town)).toBeGreaterThan(level.dollarTarget);
   }, 120_000);
 
@@ -215,13 +216,7 @@ describe("seasons", () => {
   });
 
   it("keeps forest collision identity while phenology changes", () => {
-    const town = createTown({
-      district: "d30",
-      seed: 19,
-      campaign: campaignLevelById("county"),
-      season: "summer",
-      biome: selectCampaignBiome(19),
-    });
+    const town = survey("summer");
     const summer = planForestGarnish(town.surface, town.biome, town.seed, "summer");
     const winter = planForestGarnish(town.surface, town.biome, town.seed, "winter");
     const place = (trees: typeof summer) => trees.map((tree) => `${tree.x}:${tree.y}:${tree.species}:${tree.form}:${tree.scale}:${tree.seed}`);
@@ -268,7 +263,8 @@ describe("track colors", () => {
     expect(new Set(soils.map((soil) => trackColor("snow", soil))).size).toBe(1);
   });
 
-  // Each independent d30 town gets its own result and the normal unit timeout.
+  // Tracks need real ground, weather and road masks. The campaign survey
+  // above covers the larger district across all four seasons.
   it.each([
     ["temperate", "winter", "clear", trackColor("snow", SOILS["dark-loam"])],
     ["sonoran-desert", "winter", "clear", SOILS["pale-caliche"].track],
@@ -278,7 +274,7 @@ describe("track colors", () => {
     ["sonoran-desert", "summer", "storm", SOILS["pale-caliche"].mud],
   ] as const)("stamps %s tracks in %s under %s weather", (region, season, weather, expected) => {
     const town = createTown({
-      district: "d30", seed: 19, campaign: campaignLevelById("village"), season, climate: CLIMATES[region], weather,
+      district: "d10", topology: "tjunction", seed: 19, season, climate: CLIMATES[region], weather,
     });
     for (let y = town.minY + 1; y < town.maxY && !town.marks.length; y += 1) {
       for (let x = town.minX + 1; x < town.maxX && !town.marks.length; x += 1) {

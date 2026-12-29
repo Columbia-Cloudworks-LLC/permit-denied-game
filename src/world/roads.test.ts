@@ -219,6 +219,23 @@ describe("road network", () => {
     expect(findRoadRoute(net, from.id, to.id)).toBeTruthy();
   });
 
+  it("splits at interior touches across hash cells and keeps the elevated spur separate", () => {
+    const builder = new RoadBuilder();
+    const west = builder.node(-32, 8), east = builder.node(32, 8);
+    builder.segment(west, east, linePoints(pt(west), pt(east)), { roadClass: "rural" });
+    // These spurs end just short of the road. No polylines cross.
+    for (const [x, layer] of [[-16, 0], [8, 0], [24, 1]] as const) {
+      const tip = builder.node(x, 7.8, layer * 3, undefined, layer);
+      const end = builder.node(x, -8, layer * 3, undefined, layer);
+      builder.segment(tip, end, linePoints(pt(tip), pt(end)), { roadClass: "residential", layer });
+    }
+    const net = builder.finish();
+    const ground = net.segments.filter(s => s.roadClass === "rural");
+    expect(ground).toHaveLength(3);
+    expect(net.nodes.filter(n => n.segmentIds.length === 3).map(n => n.x).sort((a, b) => a - b)).toEqual([-16, 8]);
+    expect(net.segments.filter(s => s.layer)).toHaveLength(1);
+  });
+
   it("turns a same-layer crossing into a shared graph node", () => {
     const b = new RoadBuilder();
     const w = b.node(0, 8, 0, "w");

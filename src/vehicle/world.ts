@@ -49,6 +49,8 @@ export interface VehicleBox {
     part?: number;
     /** Static owners retain their relative position after localized replacement. */
     owner?: number;
+    /** Only fixed geometry stores the projected footprint between steps. */
+    footprint?: ReturnType<typeof boxBounds>;
 }
 // An active vehicle's final pose usually starts the next substep. Share the
 // exact, immutable part boxes until a pose input changes. A correction after
@@ -379,6 +381,7 @@ function removeFixed(hash: SpatialHash<VehicleBox>, box: VehicleBox): void {
 function insertFixed(hash: SpatialHash<VehicleBox>, box: VehicleBox, owner: number, replacing: boolean): void {
     const b = boxBounds(box);
     box.owner = owner;
+    box.footprint = b;
     const before = replacing ? (other: VehicleBox) => other.owner! > owner : undefined;
     hash.insert(b.x, b.y, b.w, b.d, box, before);
 }
@@ -530,24 +533,44 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
     settleOnGround(town, v, d, sub);
     const boxes = vehicleBoxes(v);
     const split = v.parts.some(p => p.detached);
+    let fixed = true, others = true;
+    const reach = DOZER.bladeReach + DOZER.bladeDepth + DOZER.bladeHalf * (ctx.dozer.bladeWidthMul ?? 1) + .16;
     if (!split) {
         const all = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
         boundBoxes(boxes, all);
         ctx.dynamic.grid.query(all.minX, all.minY, all.maxX - all.minX, all.maxY - all.minY, ctx.nearby);
+        // A shared bucket often holds a sidewalk or the next lane. If no
+        // footprint intersects the entire assembly, none of its parts can
+        // make contact. Keep the existing ordered queries on a possible hit.
+        fixed = ctx.fixed.hasCells(all.minX, all.minY, all.maxX, all.maxY, box => {
+            const b = box.footprint!;
+            return b.x <= all.maxX && b.y <= all.maxY && b.x + b.w >= all.minX && b.y + b.d >= all.minY;
+        });
+        others = ctx.nearby.some(body => body.boxes[0]!.vehicle !== v &&
+            body.minX <= all.maxX && body.minY <= all.maxY && body.maxX >= all.minX && body.maxY >= all.minY);
+        const { x, y } = ctx.dozer;
+        if (!fixed && !others && (x < all.minX - reach || x > all.maxX + reach ||
+            y < all.minY - reach || y > all.maxY + reach)) {
+            confineVehicle(town, v, d);
+            return;
+        }
     }
     for (const a of boxes) {
         const bounds = boxBounds(a);
-        solidContacts(ctx, v, a, bounds);
+        if (fixed) solidContacts(ctx, v, a, bounds);
         if (split) ctx.dynamic.grid.query(bounds.x, bounds.y, bounds.w, bounds.d, ctx.nearby);
-        vehicleContacts(ctx, v, a, bounds);
+        if (others) vehicleContacts(ctx, v, a, bounds);
         // Test each part (including a distant loose wheel) against the current
         // dozer position. Another contact can move the dozer mid-substep.
-        const reach = DOZER.bladeReach + DOZER.bladeDepth + DOZER.bladeHalf * (ctx.dozer.bladeWidthMul ?? 1) + .16;
         if (!ctx.dozer.fall && Math.abs(a.x - ctx.dozer.x) <= bounds.w / 2 + reach && Math.abs(a.y - ctx.dozer.y) <= bounds.d / 2 + reach) {
             dozerContact(ctx, v, a);
             bladeContacts(ctx, v, a);
         }
     }
+    confineVehicle(town, v, d);
+}
+
+function confineVehicle(town: Town, v: VehicleState, d: ReturnType<typeof vehicleDefinition>): void {
     const margin = town.perimeter ? Math.hypot(d.length, d.width) * v.scale / 2 : d.width;
     keepInside(town, v, margin);
 }

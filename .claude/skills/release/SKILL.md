@@ -21,11 +21,11 @@ Every ship **must** bump the game version. About & Credits and `build.json` read
    - Use `npm version <patch|minor|major> --no-git-tag-version` (or `npm version <user-specified> --no-git-tag-version`) so both files stay aligned. Do not create a git tag.
    - Do **not** skip the bump because the PR is “just a feature.” A ship without a bump is incomplete.
 3. Use the house title style `Release X.Y.Z: <short what shipped>` for the commit subject and the PR title (same wording).
-4. Follow `marketing/social/README.md` before committing. Include new finished posts and gameplay MP4s under `marketing/social/`. Commit **all** remaining intentional work except secrets, other binaries, and build artifacts.
+4. Follow `marketing/social/README.md` before committing. Back up social videos in Google Drive. Only commit MP4s the game uses. Commit **all** remaining intentional work except secrets, other binaries, and build artifacts.
    - Never commit `.env`, credentials, `dist/`, `*.exe`, `.vercel/`, or `node_modules/`.
    - Do not update git config. If git reports dubious ownership, pass `-c safe.directory=<resolved worktree path>` per command.
    - If HEAD is `main` (or the branch has no PR yet), create a focused branch from `origin/main`, commit the bump plus remaining work, and push with `-u`.
-5. Open a PR against `main` with `gh pr create --base main`, filling in `.github/PULL_REQUEST_TEMPLATE.md`. Include the verified social links from `node scripts/social-links.mjs folder/clip` and label new or reused footage.
+5. Open a PR against `main` with `gh pr create --base main`, filling in `.github/PULL_REQUEST_TEMPLATE.md`. Label new or reused footage. Use `node scripts/social-links.mjs folder/clip` for archived clips and include only approved public links.
 6. Return the PR URL, then babysit CI until every required check is green.
    - Source of truth: `gh pr checks <number>` (use `--watch` while checks are pending). Diagnose and fix failures; push and re-check.
    - Title Screenshot may push a bot commit to the branch and re-dispatch CI; wait for the checks on the final commit.

@@ -1,8 +1,9 @@
 import { CELL } from "../game/constants";
 import { aabbOverlap, clamp, convexOverlap, pointBounds, pointInPoly } from "../game/math";
+import { SpatialHash } from "../sim/spatial";
 import { Rng } from "../game/rng";
 import type { Building, Lot, LotFrontage, LotIdentity, LotSetbacks, LotSide, LotZone } from "../structure/types";
-import { createBuildingFromArchetype } from "../structure/building";
+import { createBuildingFromArchetype, probeBuildingDecor } from "../structure/building";
 import { ARCHETYPES, pickArchetype, type Archetype } from "./archetypes";
 import {
   linePoints,
@@ -258,7 +259,7 @@ function nodeDegree(nodes: readonly RoadNode[], id: string, publicIds: Set<strin
 interface FrontageRun {
   lots: Lot[];
   rejected: NhoodReject[];
-  roads: readonly RoadSegment[];
+  roads: RoadCheck;
   grid: SurfaceGrid | undefined;
   rng: Rng;
   safety: number;
@@ -287,7 +288,7 @@ export function allocateFrontage(
     [...publicSegs, ...checkRoads].map((s) => s.id),
   );
   const ordered = orderFrontage(publicSegs, rng);
-  const run: FrontageRun = { lots: [...existing], rejected: [], roads: checkRoads, grid, rng, safety: Math.max(count * 4, existing.length + 8) };
+  const run: FrontageRun = { lots: [...existing], rejected: [], roads: indexParcelRoads(checkRoads), grid, rng, safety: Math.max(count * 4, existing.length + 8) };
   for (const seg of ordered) {
     if (run.lots.length >= run.safety) break;
     parcelSegment(run, seg, nodes, publicIds);
@@ -405,8 +406,8 @@ function parcelBox(geom: ParcelGeom): Box | null {
   return box.w < 4 || box.d < 4 ? null : box;
 }
 
-function parcelBlocked(boundary: ParcelGeom['boundary'], lots: readonly Lot[], publicSegs: readonly RoadSegment[]): NhoodReject['reason'] | null {
-  if (parcelHitsRoad(boundary, publicSegs, 0)) return "road-corridor";
+function parcelBlocked(boundary: ParcelGeom['boundary'], lots: readonly Lot[], hitsRoad: RoadCheck): NhoodReject['reason'] | null {
+  if (hitsRoad(boundary)) return "road-corridor";
   if (lots.some((o) => convexOverlap(boundary, o.boundary))) return "lot-overlap";
   return null;
 }
@@ -455,7 +456,7 @@ function tryParcel(
   lots: readonly Lot[],
   rng: Rng,
   rejected: NhoodReject[],
-  publicSegs: readonly RoadSegment[] = [seg],
+  hitsRoad: RoadCheck,
   classId?: string,
   grid?: SurfaceGrid,
   minDepth = currentParcel().minDepth,
@@ -463,7 +464,7 @@ function tryParcel(
   const firstGeom = parcelFromFrontage(seg, side, t0, t1, depth);
   const firstBox = parcelBox(firstGeom);
   if (!firstBox) return null;
-  const blocked = parcelBlocked(firstGeom.boundary, lots, publicSegs);
+  const blocked = parcelBlocked(firstGeom.boundary, lots, hitsRoad);
   if (blocked) {
     rejected.push({ kind: "lot", reason: blocked, points: firstGeom.boundary });
     return null;
@@ -487,19 +488,19 @@ function tryParcel(
 
   const firstLot = draftLot(draft, firstGeom, firstBox, firstBuildable);
   if (!grid || !lotEnvelopeRejected(grid, firstLot)) return firstLot;
-  const shallower = shallowerParcel(draft, seg, depth, Math.min(depth, minDepth), lots, publicSegs, grid);
+  const shallower = shallowerParcel(draft, seg, depth, Math.min(depth, minDepth), lots, hitsRoad, grid);
   if (shallower) return shallower;
   rejected.push({ kind: "lot", reason: "terrain", points: firstGeom.boundary });
   return null;
 }
 
 /** Pull the back line toward the street in 1.15-unit steps until the terrain accepts the lot. */
-function shallowerParcel(draft: LotDraft, seg: RoadSegment, depth: number, floor: number, lots: readonly Lot[], publicSegs: readonly RoadSegment[], grid: SurfaceGrid): Lot | null {
+function shallowerParcel(draft: LotDraft, seg: RoadSegment, depth: number, floor: number, lots: readonly Lot[], hitsRoad: RoadCheck, grid: SurfaceGrid): Lot | null {
   const { side, t0, t1 } = draft.frontage;
   for (let depthTry = depth - 1.15; depthTry >= floor - 1e-6; depthTry -= 1.15) {
     const geom = parcelFromFrontage(seg, side, t0, t1, Math.max(floor, depthTry));
     const box = parcelBox(geom);
-    if (!box || parcelBlocked(geom.boundary, lots, publicSegs)) break;
+    if (!box || parcelBlocked(geom.boundary, lots, hitsRoad)) break;
     const buildable = buildableFromParcel(geom.boundary, geom.heading, draft.setbacks);
     if (envelopeTooSmall(buildable)) break;
     const lot = draftLot(draft, geom, box, buildable);
@@ -524,6 +525,34 @@ function streetCorridors(seg: RoadSegment, pad = 0): { x: number; y: number }[][
     polys.push(corridorPoly(a.x, a.y, b.x, b.y, half * 2));
   }
   return polys;
+}
+
+type RoadCheck = (boundary: readonly { x: number; y: number }[]) => boolean;
+
+/** Build once for a batch of parcels with fixed streets. Driveway attachment
+ * can split streets, so the next batch must take a new snapshot. */
+export function indexParcelRoads(segments: readonly RoadSegment[]): RoadCheck {
+  const checkAll: RoadCheck = boundary => parcelHitsRoad(boundary, segments);
+  if (segments.length < 32) return checkAll;
+  const index = new SpatialHash<RoadSegment>(32);
+  const nearby: RoadSegment[] = [];
+  // Keep malformed or unusually large input on the original bounded scan.
+  const local = (n: number) => Math.abs(n) < 1e6;
+  for (const seg of segments) {
+    if (seg.roadClass === "driveway") continue;
+    const { minX, minY, maxX, maxY } = pointBounds(seg.points);
+    const r = seg.width * .5 + seg.shoulder + .001;
+    if (![minX, minY, maxX, maxY, r].every(local) || r < 0 ||
+        maxX - minX + 2 * r > 2048 || maxY - minY + 2 * r > 2048) return checkAll;
+    index.insert(minX - r, minY - r, maxX - minX + 2 * r, maxY - minY + 2 * r, seg);
+  }
+  return boundary => {
+    if (boundary.length < 3) return false;
+    const { minX, minY, maxX, maxY } = pointBounds(boundary);
+    if (![minX, minY, maxX, maxY].every(local) || maxX - minX > 2048 || maxY - minY > 2048) return checkAll(boundary);
+    // Keep the existing tight bounds, contact epsilon and polygon test.
+    return parcelHitsRoad(boundary, index.query(minX, minY, maxX - minX, maxY - minY, nearby));
+  };
 }
 
 export function parcelHitsRoad(
@@ -742,8 +771,7 @@ function archetypeUnion(archetype: Archetype): { bw: number; bd: number; minX: n
   const cell = archetype.cellSize ?? CELL;
   const bw = archetype.w * cell;
   const bd = archetype.d * cell;
-  const probe = createBuildingFromArchetype(archetype.id, "probe", 0, 0);
-  const extras = probe.decorBoxes.map((d) => ({ x: d.x, y: d.y, w: d.w, d: d.d }));
+  const extras = probeBuildingDecor(archetype.id);
   const minX = Math.min(0, ...extras.map((d) => d.x));
   const minY = Math.min(0, ...extras.map((d) => d.y));
   const maxX = Math.max(bw, ...extras.map((d) => d.x + d.w));

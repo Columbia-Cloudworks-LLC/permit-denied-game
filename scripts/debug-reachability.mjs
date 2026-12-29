@@ -2,27 +2,22 @@ import assert from 'node:assert/strict';
 
 /** Check actual scroll reachability and hit targets, including native form controls. */
 export async function assertDebugControlsReachable(page, selector) {
-  const controls = page.locator(selector).locator('button, input, select, summary');
-  let count = 0;
-  for (let i = 0; i < await controls.count(); i++) {
-    const control = controls.nth(i);
-    if (!await control.isVisible()) continue;
-    assertReachable(await controlState(control));
-    count++;
-  }
-  assert.ok(count > 0, 'Expected reachable debug controls');
-  return count;
-}
-
-/** Scroll the control into view, then report its box and whether a click at its center reaches it. */
-function controlState(control) {
-  return control.evaluate(el => {
-    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-    const r = el.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return { name: el.getAttribute('aria-label') || el.textContent || el.outerHTML,
-      rect: r.toJSON(), hit: hit === el || el.contains(hit), covering: hit?.outerHTML.slice(0, 200), width: innerWidth, height: innerHeight };
-  });
+  // Use Playwright's visibility filter, then scroll and hit-test every
+  // control in document order in a single browser task. A round trip for
+  // each measurement lets the software renderer redraw the yard between
+  // controls even while the simulation is frozen.
+  const states = await page.locator(selector)
+    .locator(':is(button, input, select, summary):visible')
+    .evaluateAll(controls => controls.map(el => {
+      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return { name: el.getAttribute('aria-label') || el.textContent || el.outerHTML,
+        rect: r.toJSON(), hit: hit === el || el.contains(hit), covering: hit?.outerHTML.slice(0, 200), width: innerWidth, height: innerHeight };
+    }));
+  assert.ok(states.length > 0, 'Expected reachable debug controls');
+  for (const state of states) assertReachable(state);
+  return states.length;
 }
 
 /** Fully inside the viewport and not covered by another element. */

@@ -15,6 +15,7 @@ import { depthKey, worldToScreen } from '../world/iso';
 import { applyProfile } from '../world/placeProfiles';
 import { regionalPlacement } from '../world/regionalCatalog';
 import { regionById } from '../world/regions';
+import { singleExhibit } from '../world/testExhibit';
 import { createTown } from '../world/town';
 
 // Exercise the installed draw callback and run its deferred Pixi commands.
@@ -210,7 +211,8 @@ it('gives Clearance two distinct bridge doors and removes the crossing with the 
 }, 30000);
 
 it('paints the Clay City spill as a moving stream and cached terrain with no oval heap stamps', () => {
-  const { town, e } = visit('gn-4235980', 'big');
+  const town = singleExhibit('gn-4235980');
+  const e = town.exhibit!;
   const b = e.targets[0];
   town.loose = new LooseField();
   rupture(town, b, b.silos![0], 0, 1, true);

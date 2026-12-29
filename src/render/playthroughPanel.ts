@@ -97,7 +97,10 @@ export class PlaythroughPanel {
   }
 
   render(status: PlaythroughStatus): void {
-    const key = JSON.stringify(status);
+    // Step counters advance at simulation frequency. Only a change to
+    // the displayed clock, verdict or controls requires a DOM update.
+    const label = playthroughLabel(status);
+    const key = JSON.stringify([label, status.state, status.paused, status.hasLast, status.note]);
     if (key === this.rendered) return;
     this.rendered = key;
     const recording = status.state === "recording", replaying = status.state === "replaying";
@@ -109,7 +112,7 @@ export class PlaythroughPanel {
     this.row.querySelector("[data-pt-note]")!.textContent = status.note;
     this.badge.hidden = status.state === "idle";
     this.badge.dataset.state = status.state;
-    this.badge.querySelector("[data-pt-label]")!.textContent = playthroughLabel(status);
+    this.badge.querySelector("[data-pt-label]")!.textContent = label;
     for (const id of ["toggle", "restart", "perf"]) this.badge.querySelector<HTMLButtonElement>(`[data-pt=${id}]`)!.hidden = !replaying;
     this.badge.querySelector<HTMLButtonElement>("[data-pt=toggle]")!.textContent = status.paused ? "Play" : "Pause";
     this.badge.querySelector<HTMLButtonElement>("[data-pt=stop]")!.textContent = replaying ? "Exit" : "Stop";

@@ -7,7 +7,7 @@ import { BAT, batFromFlush, weaveBat } from '../fx/bats';
 import { SIM_DT } from '../game/constants';
 import { aabbOverlap } from '../game/math';
 import { bridgePieces, moonlightCommand, moonlightStrength } from '../render/cityDecor';
-import { bridgeCrossable, bridgePoint, bridgeRescue, cutRoadMesh, ROAD_BRIDGE } from '../sim/roadBridge';
+import { buildRoadBridge, roadBridgeProps, bridgeCrossable, bridgePoint, bridgeRescue, cutRoadMesh, ROAD_BRIDGE } from '../sim/roadBridge';
 import { stepWorld } from '../sim/worldSim';
 import { applyCellDamage } from '../structure/building';
 import { MOONLIGHT, moonlightLit, monumentSeat } from '../structure/monument';
@@ -23,6 +23,7 @@ import { regionalPlacement } from './regionalCatalog';
 import { regionById } from './regions';
 import { pointOnRoad } from './roads';
 import { surfaceAt, traversalAt } from './terrain';
+import { missionOnSurvey } from './missionTestTown';
 import { createTown, type Town } from './town';
 
 const plan = CITY_PLANS['US-TX']!;
@@ -68,8 +69,18 @@ function undermine(b: Building, side: 'south' | 'north'): void {
   }
 }
 
+// The full survey also exercises the dispatched bridge, tower and bat
+// colony below. Rebuild fresh bridge states for rescue and kerb impacts.
+const survey = austin();
+function bridgeSite() {
+  const town = missionOnSurvey(plan, survey);
+  town.roadBridges = [buildRoadBridge(bridge, town.network)];
+  town.props.push(...roadBridgeProps(town.roadBridges));
+  return town;
+}
+
 describe('Austin', () => {
-  const town = austin();
+  const town = survey;
 
   it('is Texas\'s Downtown county, split by Lady Bird Lake with five streets over it', () => {
     expect(countyAt('US-TX', 6)!.name).toBe('Austin');
@@ -340,7 +351,7 @@ describe('Austin: the Congress Avenue bridge', () => {
   });
 
   it('hauls a dozer that rides a span down back to the nearer standing end, hot and strained', () => {
-    const town = austin(), state = town.roadBridges![0]!;
+    const town = bridgeSite(), state = town.roadBridges![0]!;
     const span = state.spans[1]!, dozer = createDozer(bridge.at, span.from + 1.2, Math.PI / 2);
     state.piers[1]![0].hp = 0;
     run(town, dozer, ROAD_BRIDGE.fall + 0.3);
@@ -357,7 +368,7 @@ describe('Austin: the Congress Avenue bridge', () => {
   });
 
   it('breaks a pier head when the dozer grinds along the kerb', () => {
-    const town = austin(), state = town.roadBridges![0]!;
+    const town = bridgeSite(), state = town.roadBridges![0]!;
     const dozer = createDozer(bridge.at + state.half - 0.35, bridge.from + 0.6, Math.PI / 2);
     run(town, dozer, 8, 1, () => !bridgeCrossable(state));
     expect(bridgeCrossable(state)).toBe(false);

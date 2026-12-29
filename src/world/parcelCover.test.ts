@@ -4,7 +4,10 @@ import { Rng } from "../game/rng";
 import { completeLot } from "./parcels";
 import { dressLot } from "./dressing";
 import { createTown } from "./town";
-import { countNatural, groundPatchContains, lotFootprintContains, naturalCellTotal, SURFACE_ID } from "./terrain";
+import {
+  countNatural, finalizeStampedSurface, generateSurfaceGrid, groundPatchContains, hashSurfaceBytes,
+  lotFootprintContains, naturalCellTotal, SURFACE_ID,
+} from "./terrain";
 import { campaignLevelById } from "../game/campaign";
 import { BIOME_PROFILES } from "./biomes";
 import { CLIMATES } from "./climate";
@@ -115,6 +118,25 @@ describe("parcel-clipped lot covers", () => {
 });
 
 describe("natural parcel cover by climate", () => {
+  // Version 3 reference surfaces captured before changing field ordering,
+  // forest boundaries, patch replacement and shoreline traversal.
+  it.each([
+    ["temperate-broadleaf", "3d8566dd", "221201a6"],
+    ["northern-conifer", "a446d0e7", "8e8926fc"],
+    ["mixed-woodland", "91315eeb", "e06230e3"],
+    ["agricultural-plain", "492c6b21", "aa661628"],
+    ["arid-scrub", "63475a7c", "e56da9fb"],
+    ["subtropical-coast", "e9d4c5d3", "b301cebd"],
+    ["tropical-island", "9ea34b65", "c70662ee"],
+  ] as const)("preserves %s terrain before and after development", (id, before, after) => {
+    const biome = BIOME_PROFILES[id];
+    const grid = generateSurfaceGrid({ biome, seed: 19, minX: -10, minY: 1, maxX: 54, maxY: 49 });
+    expect(hashSurfaceBytes(grid.surface)).toBe(before);
+    for (let i = 0; i < grid.surface.length; i += 31) grid.surface[i] = SURFACE_ID.developed;
+    finalizeStampedSurface(grid, biome, 19);
+    expect(hashSurfaceBytes(grid.surface)).toBe(after);
+  });
+
   const arid = (seed: number) => createTown({ district: "d30", seed, campaign: campaignLevelById("county"), biome: BIOME_PROFILES["arid-scrub"], climate: CLIMATES.canyonlands });
 
   it("covers undeveloped desert parcels in dry ground, rock and wash, never turf or woods", () => {

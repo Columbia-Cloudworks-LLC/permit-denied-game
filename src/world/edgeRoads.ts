@@ -1,4 +1,4 @@
-import { len } from "../game/math";
+import { len, pointBounds } from "../game/math";
 import { hashSeed, mixSeed } from "../game/rng";
 import { aridLandscape, SOILS, type ClimateEnvelope } from "./climate";
 import { linePoints, projectPointToRoad, pt, samplePolyline, polylineLength, type RoadBuilder, type RoadMeshQuad, type RoadNetwork, type RoadNode, type RoadSegment } from "./roads";
@@ -45,13 +45,10 @@ function alreadyExits(b: RoadBuilder, bounds: EdgeBounds, side: Side): boolean {
 }
 
 function bestCandidate(b: RoadBuilder, bounds: EdgeBounds, blockers: readonly Box[], side: Side): Candidate | undefined {
-  let best: Candidate | undefined;
-  for (const c of candidates(b, bounds, side)) {
-    if (best && c.cost >= best.cost) continue;
-    if (!corridorClear(b, bounds, blockers, c)) continue;
-    best = c;
-  }
-  return best;
+  // Test the shortest routes first. Stable sorting preserves the original
+  // road and sample order on ties. A successful probe ends this side's search.
+  const routes = [...candidates(b, bounds, side)].sort((a, b) => a.cost - b.cost);
+  return routes.find(c => corridorClear(b, bounds, blockers, c));
 }
 
 function* candidates(b: RoadBuilder, bounds: EdgeBounds, side: Side): Generator<Candidate> {
@@ -121,6 +118,11 @@ function corridorClear(b: RoadBuilder, bounds: EdgeBounds, blockers: readonly Bo
 }
 
 function polylineHitsBox(seg: RoadSegment, box: Box): boolean {
+  // Reject distant streets before walking them every half unit. Round
+  // outwards so interpolation at an endpoint still gets the exact test.
+  const { minX, minY, maxX, maxY } = pointBounds(seg.points);
+  if (maxX < box.x - 1e-6 || minX > box.x + box.w + 1e-6 ||
+      maxY < box.y - 1e-6 || minY > box.y + box.d + 1e-6) return false;
   const total = polylineLength(seg.points);
   const steps = Math.max(2, Math.ceil(total / 0.5));
   for (let i = 0; i <= steps; i++) {

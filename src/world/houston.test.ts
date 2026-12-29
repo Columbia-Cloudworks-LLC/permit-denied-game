@@ -1,3 +1,4 @@
+import { missionTestTown } from './missionTestTown';
 import { ParticlePool } from '../fx/particles';
 import { SIM_DT } from '../game/constants';
 import { applyCellDamage, stepStructures } from '../structure/building';
@@ -16,15 +17,18 @@ import { createTown } from './town';
 import { HOUSTON } from './cityPlans/houston';
 
 const id = 'gn-4699066';
-function houston(mode = 'challenge') {
+function houston(mode: 'sandbox' | 'challenge') {
   const link = '?mode=' + mode + '&weather=clear&season=summer&destination=' + id;
   const rules = parseSessionFromSearch(link);
   resolveCountyLink(rules, link);
   const county = countyAt('US-TX', 6, id)!;
   expect(rules.biomeId).toBe('mixed-woodland');
   expect(rules.climateId).toBe('gulf-subtropical');
+  const regional = placementForRules(rules);
+  expect(regional?.cityPlan).toBe(HOUSTON);
+  if (mode === 'challenge') return { town: missionTestTown(regional!.cityPlan!, rules.seed), county };
   const town = createTown({
-    seed: rules.seed, district: rules.district, campaign: county.level, regional: placementForRules(rules),
+    seed: rules.seed, district: rules.district, campaign: county.level, regional,
     season: rules.season, weather: rules.weather, biome: biomeById(rules.biomeId!), climate: climateById(rules.climateId!),
   });
   return { town, county };
@@ -55,7 +59,7 @@ it('connects the Loop, bayou crossings and both stadiums without replacing Austi
 });
 
 it('settles Houston preservation pay once, after all three projects in any order', () => {
-  const { town, county } = houston();
+  const { town, county } = houston('challenge');
   const mission = projectsForCity('houston', town)!;
   const arcade = new ArcadeRun(town, 'standard', id);
   const list = new MapObjectives(town, arcade, county.level, 'houston', undefined, mission);

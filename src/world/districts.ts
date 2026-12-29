@@ -13,7 +13,7 @@ import { climateForBiome } from "./climate";
 import type { LayoutEnvironment } from "./rural";
 import { getAsset, validateCatalog } from "./catalog";
 import { movementBlocked, terrainTraversalAt, validateFeatureLayout } from "./terrainFeatures";
-import { aabbContainedInBox, aabbContainedInPoly, parcelHitsRoad } from "./parcels";
+import { aabbContainedInBox, aabbContainedInPoly, indexParcelRoads } from "./parcels";
 import type { CampaignLevelDef } from "../game/campaign";
 import { generateCampaignLayout } from "./campaignLayout";
 import { generateRuralLayout, spawnPointClear, type TopologyFamily } from "./rural";
@@ -110,7 +110,8 @@ export function validateTown(town: Town): DistrictReport {
   const footprints = new Set<string>();
   terrainIssues(town, issues, footprints);
   streetIssues(town, issues);
-  for (let i = 0; i < town.lots.length; i++) lotIssues(town, i, issues);
+  const hitsRoad = indexParcelRoads(town.network.segments);
+  for (let i = 0; i < town.lots.length; i++) lotIssues(town, i, issues, hitsRoad);
   drivewayRouteIssues(town, issues);
   for (const issue of town.diagnostic?.issues ?? []) {
     if (!issues.some((o) => o.code === issue.code && o.detail === issue.detail)) issues.push(issue);
@@ -292,12 +293,12 @@ function streetIssues(town: Town, issues: DistrictIssue[]): void {
 const hasParcel = (lot: Lot): boolean => lot.boundary?.length >= 3;
 
 /** Lot `i`: frontage, road clearance, no overlap with later lots, access, driveway, and its building inside the envelope. */
-function lotIssues(town: Town, i: number, issues: DistrictIssue[]): void {
+function lotIssues(town: Town, i: number, issues: DistrictIssue[], hitsRoad: ReturnType<typeof indexParcelRoads>): void {
   const lot = town.lots[i]!;
   if (!lot.frontage?.segmentId) {
     issues.push({ code: "frontage", detail: `${lot.id} missing frontage` });
   }
-  if (hasParcel(lot) && parcelHitsRoad(lot.boundary, town.network.segments.filter((s) => s.roadClass !== "driveway"))) {
+  if (hasParcel(lot) && hitsRoad(lot.boundary)) {
     issues.push({ code: "parcel-road", detail: `${lot.id} occupies a road corridor` });
   }
   for (let j = i + 1; j < town.lots.length; j++) {

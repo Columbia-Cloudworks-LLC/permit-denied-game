@@ -1709,8 +1709,19 @@ export class RoadBuilder {
   }
 
   private splitFirstInteriorTouch(): boolean {
-    for (const node of [...this.nodes]) {
-      const touch = this.interiorHit(node);
+    // A split replaces segments. Rebuild for this pass so overlapping
+    // candidates stay in the same order as the original linear search.
+    const nearby = new SpatialHash<RoadSegment>(8);
+    const byId = new Map<string, RoadSegment>();
+    for (const s of this.segments) {
+      if (!byId.has(s.id)) byId.set(s.id, s);
+      const { minX, minY, maxX, maxY } = pointBounds(s.points);
+      const pad = Math.max(.4, s.width * .35) + 1e-6;
+      nearby.insert(minX - pad, minY - pad, maxX - minX + 2 * pad, maxY - minY + 2 * pad, s);
+    }
+    const candidates: RoadSegment[] = [];
+    for (const node of this.nodes) {
+      const touch = this.interiorHit(node, byId, nearby.query(node.x, node.y, 0, 0, candidates));
       if (!touch) continue;
       this.splitSegment(touch.seg, touch.t);
       return true;
@@ -1796,13 +1807,13 @@ export class RoadBuilder {
     return best;
   }
 
-  private interiorHit(node: RoadNode): { seg: RoadSegment; t: number } | null {
+  private interiorHit(node: RoadNode, byId: ReadonlyMap<string, RoadSegment>, candidates: RoadSegment[]): { seg: RoadSegment; t: number } | null {
     const layers = new Set<number>();
     for (const sid of node.segmentIds) {
-      const s = this.segments.find((seg) => seg.id === sid);
+      const s = byId.get(sid);
       if (s) layers.add(s.layer);
     }
-    for (const seg of this.segments) {
+    for (const seg of candidates) {
       if (seg.startId === node.id || seg.endId === node.id) continue;
       if (layers.size && !layers.has(seg.layer)) continue;
       const hit = projectPointToPolyline(seg.points, node.x, node.y);
@@ -1831,9 +1842,10 @@ export class RoadBuilder {
       const seg = this.segments[i]!;
       if (seg.startId === seg.endId && polylineLength(seg.points) < 0.6) this.detachSegment(seg);
     }
+    const remaining = new Set(this.segments.map(s => s.id));
     for (let i = this.nodes.length - 1; i >= 0; i--) {
       const n = this.nodes[i]!;
-      n.segmentIds = n.segmentIds.filter((id) => this.segments.some((s) => s.id === id));
+      n.segmentIds = n.segmentIds.filter(id => remaining.has(id));
       if (n.segmentIds.length === 0) this.nodes.splice(i, 1);
     }
   }
