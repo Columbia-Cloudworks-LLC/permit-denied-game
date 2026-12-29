@@ -190,7 +190,7 @@ class Game {
     this.releaseControls();
     this.abilityQueue.length = 0;
     this.acc = 0;
-    this.audio.hush();
+    this.audio.hush(true);
     if (this.mode !== 'play') return;
     if (this.playthrough.replaying) {
       if (!this.playthrough.status().paused) this.playthrough.togglePause();
@@ -272,8 +272,6 @@ class Game {
   private job: DemolitionJob | undefined;
   private acc = 0;
   private grindAud = 0;
-  private scrapeCd = 0;
-  private groanCd = 0;
   private droppedSimSec = 0;
   private detachInput: (() => void) | null = null;
   private objectives?: MapObjectives;
@@ -901,7 +899,7 @@ class Game {
     for (const cue of authority.cues.splice(0)) {
       this.fieldNotice = authorityNotice(cue, authority.profile);
       this.fieldNoticeUntil = AUTHORITY_NOTICE_SECONDS;
-      this.audio.radio(cue === "offline" || cue === "spotter-down" || cue === "relief-beaten" || cue === "line-breach" || cue === "mountie-beaten" ? "clear" : cue === "wave" || cue === "roadblock" ? "dispatch" : "alert");
+      this.audio.radio(cue === "offline" || cue === "spotter-down" || cue === "relief-beaten" || cue === "line-breach" || cue === "mountie-beaten" ? "clear" : cue === "wave" || cue === "roadblock" ? "dispatch" : "alert", cue);
     }
   }
 
@@ -951,8 +949,6 @@ class Game {
     this.renderer.spotter = undefined;
     this.acc = 0;
     this.grindAud = 0;
-    this.scrapeCd = 0;
-    this.groanCd = 0;
     this.droppedSimSec = 0;
     this.loadout = this.pendingLoadout ?? this.career.loadout();
     this.pendingLoadout = undefined;
@@ -1644,8 +1640,6 @@ class Game {
       }
     }
     this.hint = Math.max(0, this.hint - dt * 0.12);
-    this.scrapeCd = Math.max(0, this.scrapeCd - dt);
-    this.groanCd = Math.max(0, this.groanCd - dt);
     this.syncMachineAudio(debrisLoad, beforeHeat, dt);
     this.bladeFlash = Math.max(0, this.bladeFlash - dt);
     this.syncLook();
@@ -1753,11 +1747,18 @@ class Game {
       grinding ? 0.14 + Math.min(0.1, debrisLoad * 0.04) : 0,
       1 - Math.pow(0.001, dt),
     );
+    const stage = this.audio.live;
+    if (stage && (stage.ready('idle') || stage.ready('rain'))) {
+      stage.step(this.town, this.dozer, this.renderer, debrisLoad,
+        !this.rampage && (this.campaign || sessionFailsOn(this.rules).clock) ? this.timeLeft : Infinity,
+        this.placement?.cityPlan?.id ?? '', !!this.campus);
+    }
     this.audio.engineLevel(dozerSpeed(this.dozer), this.dozer.heat, Math.min(1, debrisLoad * .45));
     this.audio.grindLevel(this.dozer.bladeDown ? 0.08 + this.grindAud : 0);
     this.audio.syncAmbient(this.town.weather.kind, this.town.weatherDetail);
     this.campus?.listen(this.audio, this.dozer);
-    if(this.town.hazards||this.town.loose||this.town.water)this.audio.debrisBed(this.town,this.dozer);
+    if (!stage?.ready('fire') && (this.town.hazards || this.town.loose || this.town.water))
+      this.audio.debrisBed(this.town, this.dozer);
   }
 
   /** The brick job pays once its building is down, and that clears the job. True when it did. */
@@ -1924,6 +1925,7 @@ class Game {
 
   private finish(death: string, won: boolean): void {
     if (this.mode === "results") return;
+    this.audio.live?.shutdown();
     this.arcade?.flushDamage();
     if (this.campaign) this.settleOpenRun(won ? "win" : "fail");
     if (won && this.campaign) this.audio.milestone(this.campaign.victory ? 50 : 12);
@@ -2002,56 +2004,44 @@ class Game {
 
   private lastRubbleSound = -1;
   private react(events: WorldEvent[]): void {
+    this.audio.events(events, this.dozer, this.renderer, FIREBALL.fuse);
     for (const e of events) this.reactions[e.kind]?.(e);
   }
 
-  /** Camera shake and sound for each kind of world event. */
+  /** Camera shake, haptics and field notices for each kind of world event. */
   private readonly reactions: Partial<Record<WorldEvent["kind"], (e: WorldEvent) => void>> = {
     "bowling-strike": () => { this.renderer.bowlingStrikes.add(); this.audio.bowlingPins(); },
     impact: (e) => {
       // The screen lurches along the dozer's travel, projected into screen space.
       const dir = worldToScreen(e.dirX ?? 0, e.dirY ?? 0);
       this.shake.punch(e.mag, dir.x, dir.y, e.heft);
-      this.audio.impact(e.mag);
       if (e.mag >= 1.2 && this.hud.menu.haptics && !this.playthrough.replaying) this.haptics.pulse('impact');
     },
     "rubble-hit": (e) => {
       if (this.elapsed >= this.lastRubbleSound && this.elapsed - this.lastRubbleSound < .09) return;
       if (Math.hypot(e.x-this.dozer.x,e.y-this.dozer.y) > 14) return;
       this.lastRubbleSound = this.elapsed;
-      this.audio.clatter(e.mag,e.material);
       if (e.mag > 1.6) this.shake.punch(.16*e.mag,0,1);
     },
     touchdown: (e) => {
       this.shake.punch(e.mag, 0, 1, 1.85);
-      this.audio.trackSlam(e.mag);
     },
     // The blade landing is a small downward thud on the camera.
     "blade-drop": (e) => {
       this.shake.punch(e.mag, 0, 1, 1.45);
-      this.audio.bladeThud(e.mag);
       if (this.hud.menu.haptics && !this.playthrough.replaying) this.haptics.pulse('blade');
     },
-    "track-bind": (e) => this.trackBindSound(e),
-    breach: (e) => { this.shake.punch(e.mag); this.audio.impact(e.mag); this.audio.breakMat(e.mag,e.material); },
-    collapse: (e) => { this.shake.punch(e.mag * 1.4); this.audio.collapse(e.mag); },
+    breach: (e) => this.shake.punch(e.mag),
+    collapse: (e) => this.shake.punch(e.mag * 1.4),
     cash: () => this.audio.cash(),
-    chip: (e) => { if (e.mag > 0.5) this.audio.impact(0.3); },
-    scrape: (e) => this.scrapeSound(e),
     crush: (e) => {
-      this.audio.crunch(e.mag);
       if (e.mag > 0.9) this.shake.punch(e.mag * 0.45);
     },
     blast: (e) => {
       this.shake.punch(e.mag);
-      this.audio.impact(e.mag);
-      // Shaped charges carry a collapse-weight boom on top of the impact.
-      if (e.mag >= 2) this.audio.collapse(e.mag * 0.55);
     },
-    fuse: () => this.audio.fuseHiss(FIREBALL.fuse),
     blackout: (e) => {
       this.shake.punch(e.mag * 0.6);
-      this.audio.gridDown();
       this.fieldNotice = "TRANSFORMER DOWN · GRID DARK";
       this.fieldNoticeUntil = FIELD_NOTICE_SECONDS;
     },
@@ -2059,31 +2049,8 @@ class Game {
       // The fireball heaves the camera the way it vents.
       const dir = worldToScreen(e.dirX ?? 0, e.dirY ?? 0);
       this.shake.punch(e.mag, dir.x, dir.y, 1.5);
-      this.audio.fireball(e.mag);
-    },
-    spark: (e) => this.audio.clatter(e.mag * 0.6, "metal"),
-    snap: (e) => this.audio.yardBreak(e.yardCue),
-    "machine-break": (e) => {
-      if (e.fx === "refrigerant") this.audio.refrigerantHiss(e.mag);
-      else if (e.fx === "soot") this.audio.ductCrunch(e.mag);
-      else this.audio.electricSnap(e.mag);
     },
   };
-
-  /** A hard turn at speed groans as the tracks bind; rate-limited so it reads as one strain. */
-  private trackBindSound(e: WorldEvent): void {
-    if (this.groanCd > 0) return;
-    this.groanCd = 0.55;
-    this.audio.trackBind(e.mag);
-  }
-
-  /** Scrapes are rate-limited; metal and wood clatter, everything else scrapes. */
-  private scrapeSound(e: WorldEvent): void {
-    if (this.scrapeCd > 0) return;
-    this.scrapeCd = 0.08;
-    if (e.material === "metal" || e.material === "wood") this.audio.clatter(e.mag, e.material);
-    else this.audio.scrape(e.mag, e.material);
-  }
 
   spawnRoadVehicle(): void {
     if (this.playthrough.replaying || !this.placeRoadVehicle()) return;
@@ -2698,6 +2665,8 @@ private authorityHud(): HudState["authority"] {
       this.hud.menu.openResultsMap({ session: this.rules.kind, season: this.town.season, effects: this.rules.weatherDetail,
         regionId: region ? county?.regionId ?? this.rules.regionId : undefined, countyIndex: county?.index ?? this.rules.countyIndex, destinationId: county?.destinationId ?? this.rules.destinationId });
     });
+    this.hud.onMixer = host => { void this.audio.mixer(host); };
+    this.hud.onPage = () => this.audio.page();
     bindHudSession(this.hud, {
       onMute: () => {
         void this.audio.unlock();

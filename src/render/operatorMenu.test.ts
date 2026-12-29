@@ -64,7 +64,7 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="game-root"><canvas tabindex="0"></canvas></div><div id="host"></div>';
   parent = document.querySelector<HTMLElement>('#host')!;
   actions = {
-    cloud: vi.fn(), abortMap: vi.fn(), cashOut: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
+    mixer: vi.fn(), pageSound: vi.fn(), cloud: vi.fn(), abortMap: vi.fn(), cashOut: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
     click: vi.fn(), unlockSound: vi.fn(() => Promise.resolve()), titleSound: vi.fn(), homeYard: vi.fn(), clearProgress: vi.fn(),
   };
   menu = new OperatorMenu(parent, actions);

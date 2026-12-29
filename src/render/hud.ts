@@ -154,6 +154,8 @@ export class Hud {
   onNextLevel?: () => void;
   onRetryLevel?: () => void;
   onClick?: () => void;
+  onMixer?: (host: HTMLElement) => void;
+  onPage?: () => void;
   onUnlockSound?: () => Promise<void>;
   onTitleSound?: (kind: PermitSound, index: number) => void;
   onResume?: () => void;
@@ -254,6 +256,7 @@ export class Hud {
       restart: () => this.onRestart?.(),
       debug: () => { this.onDebugToggle?.("freeze", true); this.onResume?.(); this.openDebug(); },
       title: () => this.onTitle?.(), mute: () => this.onMute?.(), click: () => this.onClick?.(),
+      mixer: host => this.onMixer?.(host), pageSound: () => this.onPage?.(),
       unlockSound: () => this.onUnlockSound?.() ?? Promise.resolve(),
       titleSound: (kind, index) => this.onTitleSound?.(kind, index),
       abortMap: region => this.onResultMap?.(region),

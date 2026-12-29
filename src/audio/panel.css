@@ -1,0 +1,55 @@
+.sound-desk [data-mix] {
+  display: grid;
+  gap: 8px;
+  padding: 2px 12px 12px;
+}
+#hud-root .sound-desk .fader {
+  grid-template-columns: minmax(80px, 1fr) minmax(70px, 1.25fr) 42px;
+  font-size: 14px;
+}
+@media (max-width: 470px) {
+  .sound-desk label:not(.fader) {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+.sound-desk output {
+  text-align: right;
+  font:
+    bold 14px ui-monospace,
+    monospace;
+  color: #ffda91;
+}
+#hud-root .sound-desk input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  accent-color: #f6b957;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+#hud-root .sound-desk input[type='range']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mix-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 5px;
+}
+#hud-root .mix-controls button {
+  font-size: 14px;
+  min-width: 0;
+  padding: 8px 2px;
+}
+.mix-note {
+  font:
+    14px/1.3 Arial,
+    sans-serif;
+  color: #ebddc1;
+}
+.mix-note:empty {
+  display: none;
+}

@@ -42,9 +42,9 @@ cleanupOutdatedCaches();
 
 // Workbox evicts superseded files on activation. An open game may still need
 // its own lazy chunks (e.g. opening About from pause after a release). Keep
-// just the last build's replaced modules, never its HTML or metadata.
+// just the last build's replaced modules and audio banks, never its HTML or metadata.
 const previous = 'permit-denied-previous-modules';
-const modulePath = /^\/assets\/.+-[\w-]{8}\.(?:js|css)$/;
+const modulePath = /^\/assets\/.+-[\w-]{8}\.(?:js|css|mp3)$/;
 self.addEventListener('install', (event) => {
   if (!self.registration.active) return;
   event.waitUntil(keepOpenGameModules());

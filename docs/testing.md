@@ -30,7 +30,7 @@ Finish adding or moving package files before starting Vitest. A running worker c
 | `npx fallow dead-code` / `npx fallow dupes` | — | Unused files/exports, import cycles, copy-paste clones (should report none) | Manual |
 | `npm run health` | `unit` + `integration`, script tests | Function complexity and CRAP scored against real coverage (should report none) | Manual |
 
-For a production size check, set `FACEBOOK_PAGE_URL` to the public page URL before running `npm run build`. Without that value the bundler removes the menu link and its icon, so a local build can pass the initial JavaScript budget while the release fails.
+For a production size check, set `FACEBOOK_PAGE_URL` to the public page URL, `DEPLOY_SHA` to the full commit hash and `VERCEL_ENV` to `production` before running `npm run build`. Without that value the bundler removes the menu link and its icon, so a local build can pass the initial JavaScript budget while the release fails.
 
 CI and the title-screenshot workflow run on every pull request, not only pull requests into `main`. A stack layer whose base is the previous feature branch still gets Linux and Windows checks and, for an internal PR, its own preview. Fork PRs are not deployed.
 
