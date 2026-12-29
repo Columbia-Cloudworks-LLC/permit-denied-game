@@ -10,6 +10,10 @@ await withGameCapture(async ({ browser, origin }) => {
   });
   context.setDefaultTimeout(60_000);
   await injectConsent(context);
+  const movies = [];
+  context.on('request', request => {
+    if (request.url().endsWith('/atlas/title-reel.webm')) movies.push(request.url());
+  });
   // Install without opening the atlas, decoding audio or playing a county.
   const install = await context.newPage();
   await install.goto(origin);
@@ -26,6 +30,7 @@ await withGameCapture(async ({ browser, origin }) => {
       checkState();
     });
   }));
+  assert.deepEqual(movies, [], 'Reduced motion and offline installation must skip the reel');
   await install.close();
   await context.setOffline(true);
   const page = await context.newPage();
@@ -51,11 +56,16 @@ await withGameCapture(async ({ browser, origin }) => {
     assert.deepEqual(errors, []);
   }
 
+  // Exercise offline playback policy independently of the reduced-motion preference.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const doc = await page.goto(origin);
   assert.ok(doc?.fromServiceWorker(), 'Title must open from the installed worker');
   const settings = page.locator('[data-nav="settings"]:visible').first();
   await settings.waitFor();
+  await page.locator('.title-open img.title-backdrop').evaluate(poster => poster.decode());
   await check('title');
+  assert.deepEqual(movies, [], 'The offline title should only show the cached poster');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(banks().length, 0);
   await settings.click();
   await page.locator('.sound-desk summary').click();

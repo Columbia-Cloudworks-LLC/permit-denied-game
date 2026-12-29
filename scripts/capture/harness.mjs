@@ -104,7 +104,10 @@ export async function withGameCapture(action, options = {}) {
   const { server, port, origin } = await startPreview(options.port);
   let browser;
   try {
-    browser = await chromium.launch({ args: CHROMIUM_ARGS, headless: options.headless !== false });
+    browser = await chromium.launch({
+      ...(options.edge ? { channel: 'msedge', args: ['--enable-gpu', '--use-angle=d3d11'] } : { args: CHROMIUM_ARGS }),
+      headless: options.headless !== false,
+    });
     return await action({
       browser,
       origin,

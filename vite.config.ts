@@ -5,6 +5,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 import { facebookMetadata, facebookPageUrl } from "./scripts/facebook-metadata.mjs";
 import { version } from './package.json';
+import { reelAssets } from "./scripts/attract/pack.mjs";
 import { compactRawJson } from "./scripts/compact-raw-json.mjs";
 
 /** Heavy generation matrices. Windows also runs the cross-mode map checks. */
@@ -119,6 +120,7 @@ const testShared = {
 
 export default defineConfig({
   define: {
+    __TITLE_CUES__: JSON.stringify(reelAssets(version, deploySha).cues),
     "import.meta.env.VITE_DEPLOY_SHA": JSON.stringify(deploySha),
     "import.meta.env.VITE_DEPLOY_ENV": JSON.stringify(process.env.VERCEL_ENV ?? ""),
     "import.meta.env.VITE_FACEBOOK_PAGE_URL": JSON.stringify(facebookPageUrl(process.env.FACEBOOK_PAGE_URL, process.env.REQUIRE_FACEBOOK_APP_ID === "1")) },

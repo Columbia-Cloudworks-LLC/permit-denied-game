@@ -4,6 +4,7 @@ import { cityContract } from '../game/cityContracts';
 import { TRIP_LIGHT, tripLight } from './tripLight';
 import { lastStop } from '../game/lastStop';
 import './dispatchDesk.css';
+import { mountTitleReel } from './titleReel';
 import { clockValue } from './instrumentValues';
 import { displayMode, type DisplayMode } from '../game/device';
 import { isDensity, preferredTraffic, rememberTraffic, TRAFFIC } from '../game/trafficPreference';
@@ -155,6 +156,7 @@ export class OperatorMenu {
   private muted = false;
   private home = false;
   private readonly intro = new PermitIntro();
+  private stopReel?: () => void;
   private introVersion = 0;
 
   private paused?: MenuSetup;
@@ -677,7 +679,7 @@ export class OperatorMenu {
 
   /** Hand focus back to an open debug binder, else to the game canvas. */
   private close(): void {
-    gameUpdates?.setTitle(false);
+    this.setTitlePage(false);
     this.root.classList.remove('map-open');
     this.actions.page?.(null);
     this.atlasView?.reset();
@@ -756,6 +758,13 @@ export class OperatorMenu {
     if (this.page === 'region') this.atlasView?.refreshSheet(this.atlasState(), focusSelector);
   }
 
+  private setTitlePage(active: boolean): void {
+    this.root.classList.toggle('title-open', active);
+    this.stopReel?.();
+    this.stopReel = active ? mountTitleReel(this.root) : undefined;
+    gameUpdates?.setTitle(active);
+  }
+
   private navigate(page: Page): void {
     this.introVersion++;
     this.intro.stop();
@@ -763,8 +772,7 @@ export class OperatorMenu {
     this.mapRequest++;
     this.page = page;
     const titlePage = this.mode === 'title' && page === 'home';
-    this.root.classList.toggle('title-open', titlePage);
-    gameUpdates?.setTitle(titlePage);
+    this.setTitlePage(titlePage);
     const mapPage = page === 'overworld' || page === 'region';
     // Map pages carry their own Back in the bottom action bar.
     this.root.querySelector<HTMLButtonElement>('.menu-heading [data-nav="back"]')!.hidden = page === 'home' || mapPage;
