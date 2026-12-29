@@ -33,6 +33,7 @@
     "scripts/capture/harness.mjs",
     "scripts/verify-production.mjs",
     "scripts/unit-progress.mjs",
+    "scripts/unit-shards.mjs",
     "scripts/window.d.ts"
   ]
 }

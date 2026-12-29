@@ -40,7 +40,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          # Read only the base manifest on demand, even when the base still has videos.
+          git fetch --no-tags --depth=1 --filter=blob:none origin "$BASE_SHA"
           node scripts/check-version.mjs "$BASE_SHA"
       - run: npm ci
       - run: npm run check
@@ -55,8 +56,43 @@ jobs:
           path: dist
           retention-days: 14
 
-  # Unit, soak, and script tests need no build artifact, so they start with build.
-  test:
+  # Start unit files, soak and script checks alongside the builds. Keep the
+  # original test and windows status checks as gates for their entire OS.
+  linux-unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --config vitest.shards.config.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  windows-unit:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --config vitest.shards.config.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  linux-checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -67,9 +103,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run test:soak
       - run: node --test scripts/*.test.mjs
+
+  test:
+    needs: [linux-unit, linux-checks]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every shard and companion check
+        run: test "${{ needs.linux-unit.result }}" = success && test "${{ needs.linux-checks.result }}" = success
 
   # The generation matrices are the longest suite; they get a runner to themselves.
   integration:
@@ -107,7 +150,7 @@ jobs:
         env:
           VERCEL_ENV: ${{ env.DEPLOY_TARGET }}
 
-  windows:
+  windows-build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -119,10 +162,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npm test
       - run: node --test scripts/*.test.mjs
       - run: npm run build:dist
       - run: node scripts/verify-pwa.mjs
+
+  windows:
+    needs: [windows-unit, windows-build]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every shard and companion check
+        run: test "${{ needs.windows-unit.result }}" = success && test "${{ needs.windows-build.result }}" = success
 
   interface:
     needs: build

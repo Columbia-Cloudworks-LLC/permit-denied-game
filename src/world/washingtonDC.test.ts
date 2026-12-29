@@ -1,3 +1,5 @@
+import { missionTestTown } from './missionTestTown';
+import { viaduct } from './cityPlans/viaduct';
 import { ReflectingPool, POOL } from '../sim/reflectingPool';
 import type { WorldEvent } from '../structure/types';
 import { EncoreWorld } from '../fx/encoreWorld';
@@ -8,7 +10,7 @@ import { METRES_PER_UNIT, districtSurvey, envelope } from './cityPlans/districtS
 import { Graphics } from 'pixi.js';
 import { ISO_W, DOZER, SIM_DT, FLOOR_Z } from '../game/constants';
 import { applyCellDamage, stepStructures } from '../structure/building';
-import { planSurfaceAt } from './cityPlan';
+import { buildPlanStreets, planSurfaceAt } from './cityPlan';
 import { CountyProgress } from '../game/countyProgress';
 import { CAPITAL_ZONES } from '../game/districtReferences';
 import { WashingtonMission } from '../game/washingtonMission';
@@ -19,7 +21,7 @@ import { countyAt, placementForRules, projectsForCity, resolveCountyLink } from 
 import { parseSessionFromSearch } from '../game/session';
 import { biomeById } from './biomes';
 import { climateById } from './climate';
-import { publicStreetsReachable } from './roads';
+import { publicStreetsReachable, RoadBuilder } from './roads';
 import { validateTown } from './districts';
 import { createTown } from './town';
 import { districtScene } from './cityPlans/districtScene';
@@ -77,6 +79,18 @@ function washingtonDC(mode = 'challenge', season = 'summer') {
     biome: biomeById(rules.biomeId!),
     climate: climateById(rules.climateId!),
   });
+  return { town, county };
+}
+
+function districtContract() {
+  const county = countyAt('US-DC', 6, id)!;
+  const town = missionTestTown(WASHINGTON_DC, county.seed);
+  // The promenade bonus inspects the actual viaduct piers.
+  const streets = new RoadBuilder();
+  buildPlanStreets(streets, WASHINGTON_DC);
+  town.network = streets.finish();
+  viaduct(town, 664, 519, 51, 5.3, 'y');
+  expect(town.network.interchange!.piers.length).toBeGreaterThan(0);
   return { town, county };
 }
 
@@ -222,7 +236,7 @@ it('carries custom landmark art into the victory sequence without sharing damage
 }, 60000);
 
 it('settles reverse order, freezes the Chair clock, and pays preservation once at the last collapse', () => {
-  const { town, county } = washingtonDC();
+  const { town, county } = districtContract();
   const progress = record(cleared('OH', 'IL', 'AZ', 'CA'));
   const mission = new WashingtonMission(town, progress.districtReferences());
   const arcade = new ArcadeRun(town, 'standard', id);
@@ -261,7 +275,7 @@ it('settles reverse order, freezes the Chair clock, and pays preservation once a
 }, 60000);
 
 it('allows every optional payout together, including the Mall detour, and resets the effects on retry', () => {
-  const { town, county } = washingtonDC();
+  const { town, county } = districtContract();
   const mission = new WashingtonMission(town, record(cleared('PA', 'IL', 'CO', 'CA')).districtReferences());
   const list = new MapObjectives(
     town,
@@ -293,14 +307,14 @@ it('allows every optional payout together, including the Mall detour, and resets
   expect(list.bonusPaid).toBe(16650);
   expect(list.step(30650).cash).toBe(0);
   expect(mission.streetPlate).toBe(true);
-  const retry = washingtonDC().town;
+  const retry = districtContract().town;
   expect(districtScene(retry)).toEqual({ time: 0 });
   expect(retry.seed).toBe(town.seed);
   expect(new WashingtonMission(retry, record(cleared('PA', 'IL', 'CO', 'CA')).districtReferences()).down).toBe(0);
 }, 60000);
 
 it('does not fail a stamp if the timer or preservation bonus is lost', () => {
-  const { town } = washingtonDC();
+  const { town } = districtContract();
   const mission = projectsForCity('washington-dc', town) as WashingtonMission;
   mission.step(120);
   expect(mission.extras[2].detail()).toBe('42s ready');

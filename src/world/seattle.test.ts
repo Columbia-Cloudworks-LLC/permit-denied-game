@@ -1,3 +1,4 @@
+import { missionTestTown } from './missionTestTown';
 import { ArcadeRun } from '../game/arcade';
 import { projectsForCity } from '../game/overworld';
 import { MapObjectives } from '../game/objectives';
@@ -247,7 +248,7 @@ describe('Seattle contracts', () => {
     ['standard', 1, 1500], ['ship', 3, 1500], ['process', 1, 2000],
     ['climate', 3, 1750], ['mercer', 9, 0],
   ] as const)('settles %s once in reverse target order', (key, count, bonus) => {
-    const town = seattle();
+    const town = missionTestTown(plan, county.seed);
     const arcade = new ArcadeRun(town, key, county.destinationId);
     expect(arcade.job).toBe(key);
     if (key === 'standard') {
@@ -272,7 +273,7 @@ describe('Seattle contracts', () => {
   });
 
   it('fails on protected damage and clears the failure on a fresh run', () => {
-    const town = seattle();
+    const town = missionTestTown(plan, county.seed);
     for (const [job,id] of [['standard','saucer-needle-tower'],['ship','smith-pyramid-tower'],['process','sea-court']]) {
       const mission = projectsForCity('seattle',town,job)!;
       town.buildings.find(b => b.archetypeId === id)!.cells[0].hp--;
@@ -283,7 +284,7 @@ describe('Seattle contracts', () => {
     town.monorails![0].pylons[0].broken = true;
     mercer.step(1);
     expect(mercer.failure).toBe('MONORAIL DAMAGED');
-    const retry = projectsForCity('seattle',seattle(),'mercer')!;
+    const retry = projectsForCity('seattle',missionTestTown(plan, county.seed),'mercer')!;
     retry.step(1);
     expect(retry.failure).toBeUndefined();
     expect(retry.down).toBe(0);

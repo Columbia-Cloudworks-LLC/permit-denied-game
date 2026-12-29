@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { partition } from './unit-shards.mjs';
+
+const root = resolve('project');
+const files = ['a', 'b', 'c', 'd', 'new', 'another'].map(name => ({
+  moduleId: resolve(root, 'src', name + '.test.ts'),
+}));
+const timings = {
+  'src/a.test.ts': [10000, 5000],
+  'src/b.test.ts': [5000, 10000],
+  'src/c.test.ts': [3000, 3000],
+  'src/d.test.ts': [2000, 2000],
+};
+
+test('every discovered file runs once, even with new, removed and tied files', () => {
+  const sample = files.slice(1);
+  for (const windows of [false, true]) {
+    for (const count of [1, 3, 4]) {
+      const jobs = partition(sample, root, count, timings, windows);
+      assert.deepEqual(jobs, partition([...sample].reverse(), root, count, timings, windows));
+      assert.equal(jobs.length, count);
+      assert.ok(jobs.every(job => job.files.length));
+      const assigned = jobs.flatMap(job => job.files);
+      assert.equal(assigned.length, sample.length);
+      assert.deepEqual(new Set(assigned), new Set(sample));
+    }
+  }
+  assert.throws(() => partition(files, root, 0, timings, false), /count/);
+});
+
+test('long suites lead their own jobs and smaller suites fill the lightest job for that OS', () => {
+  const win = partition(files.slice(0, 4), root, 2, timings, true);
+  const linux = partition(files.slice(0, 4), root, 2, timings, false);
+  assert.deepEqual(win.map(job => job.files), [[files[0], files[3]], [files[1], files[2]]]);
+  assert.deepEqual(linux.map(job => job.files), [[files[1]], [files[0], files[2], files[3]]]);
+});
