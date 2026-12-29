@@ -1,3 +1,4 @@
+import { terrainIndex, type TerrainIndex } from './terrainIndex';
 import { aabbOverlap, distToSegment, len, orientedRect, pointBounds, pointInAabb, pointInPoly } from "../game/math";
 import { mixSeed, Rng } from "../game/rng";
 import type { Building, GroundPatch, Lot, Prop } from "../structure/types";
@@ -419,7 +420,9 @@ function nearestRiverPoint(feature: RiverFeature, x: number, y: number): { x: nu
   return best;
 }
 
-export function deriveTerrainFeatures(ctx: FeatureContext): TerrainFeature[] {
+export function deriveTerrainFeatures(ctx: FeatureContext, index = terrainIndex(ctx.network, ctx.lots, ctx.buildings)): TerrainFeature[] {
+  // Authored orchards credit their trees back to ctx.propBudget. Keep the
+  // same mutable context through the later tree and landform passes.
   const grid = ctx.surface;
   const climate = ctx.climate ?? climateForBiome(ctx.biome);
   const features: TerrainFeature[] = [];
@@ -431,7 +434,7 @@ export function deriveTerrainFeatures(ctx: FeatureContext): TerrainFeature[] {
       seen[i] = 1;
       continue;
     }
-    const feature = featureFromBlob(grid, grid.surface[i]!, floodIds(grid, i, group, seen), ctx, features.length, climate);
+    const feature = featureFromBlob(grid, grid.surface[i]!, floodIds(grid, i, group, seen), ctx, index, features.length, climate);
     if (feature) features.push(feature);
   }
   promotePrimaryField(features, ctx);
@@ -457,19 +460,19 @@ function featureSurfaceGroup(id: number): readonly number[] | undefined {
  * field ground is put to dry-country use instead of row crops, and a tropical island's is planted
  * to pineapple, cane or taro, or to an orchard of fruit trees.
  */
-function featureFromBlob(grid: SurfaceGrid, id: number, cells: number[], ctx: FeatureContext, n: number, climate: ClimateEnvelope): TerrainFeature | undefined {
+function featureFromBlob(grid: SurfaceGrid, id: number, cells: number[], ctx: FeatureContext, index: TerrainIndex, n: number, climate: ClimateEnvelope): TerrainFeature | undefined {
   if (id === SURFACE_ID.water) return waterFromBlob(grid, cells, n);
   if (id === SURFACE_ID.wash) return washFromBlob(grid, cells, n);
   if (id !== SURFACE_ID.field) return forestFromBlob(grid, cells, n);
   if (aridLandscape(climate)) {
-    aridLandUse(ctx, climate, cells, openFieldCells(grid, cells, ctx), n);
+    aridLandUse(ctx, climate, cells, openFieldCells(grid, cells, ctx, index), n);
     return undefined;
   }
   const farm = planFarmOf(grid, cells, ctx);
-  if (!farm && climate.landscape !== "tropical-island") return fieldFromBlob(grid, cells, ctx, n, climate);
+  if (!farm && climate.landscape !== "tropical-island") return fieldFromBlob(grid, cells, ctx, index, n, climate);
   const tree = farm ? farm.orchard : islandOrchardTree(ctx, n);
-  if (tree && plantOrchard(ctx, cells, openFieldCells(grid, cells, ctx), n, tree, !!farm)) return undefined;
-  return fieldFromBlob(grid, cells, ctx, n, climate, farm);
+  if (tree && plantOrchard(ctx, cells, openFieldCells(grid, cells, ctx, index), n, tree, !!farm)) return undefined;
+  return fieldFromBlob(grid, cells, ctx, index, n, climate, farm);
 }
 
 /** The plan's farm block a blob of field ground lies in. */
@@ -570,33 +573,26 @@ function forestFromBlob(grid: SurfaceGrid, cells: number[], n: number): ForestFe
 }
 
 /** Roads, water, lots, and a 1.2-unit ring around buildings keep crops off a cell. */
-function fieldCellBlocked(grid: SurfaceGrid, ctx: FeatureContext, x: number, y: number): boolean {
-  if (pointOnRoad(ctx.network, x, y)) return true;
-  if (traversalAt(grid, x, y) === "water") return true;
-  if (ctx.lots.some((lot) => x >= lot.x && y >= lot.y && x <= lot.x + lot.w && y <= lot.y + lot.d)) return true;
-  return ctx.buildings.some((building) => {
-    const bw = building.w * building.cellSize;
-    const bd = building.d * building.cellSize;
-    return x >= building.x - 1.2 && y >= building.y - 1.2 && x <= building.x + bw + 1.2 && y <= building.y + bd + 1.2;
-  });
+function fieldCellBlocked(grid: SurfaceGrid, index: TerrainIndex, x: number, y: number): boolean {
+  return index.onRoad(x, y) || traversalAt(grid, x, y) === "water" || index.onLot(x, y, 0) || index.onBuilding(x, y, 1.2);
 }
 
 /** Centres of field cells inside the world margin and not blocked. */
-function openFieldCells(grid: SurfaceGrid, cells: readonly number[], ctx: FeatureContext): { x: number; y: number }[] {
+function openFieldCells(grid: SurfaceGrid, cells: readonly number[], ctx: FeatureContext, index: TerrainIndex): { x: number; y: number }[] {
   const open: { x: number; y: number }[] = [];
   for (const i of cells) {
     const x = grid.ox + (i % grid.cols) + 0.5;
     const y = grid.oy + ((i / grid.cols) | 0) + 0.5;
     if (x < ctx.minX + 1.2 || y < ctx.minY + 1.2 || x > ctx.maxX - 1.2 || y > ctx.maxY - 1.2) continue;
     if (grid.surface[i] !== SURFACE_ID.field) continue;
-    if (!fieldCellBlocked(grid, ctx, x, y)) open.push({ x, y });
+    if (!fieldCellBlocked(grid, index, x, y)) open.push({ x, y });
   }
   return open;
 }
 
-function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, n: number, climate: ClimateEnvelope, farm?: CityPlanFarm): FieldFeature | undefined {
+function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, index: TerrainIndex, n: number, climate: ClimateEnvelope, farm?: CityPlanFarm): FieldFeature | undefined {
   if (cells.length < 16) return undefined;
-  const open = openFieldCells(grid, cells, ctx);
+  const open = openFieldCells(grid, cells, ctx, index);
   if (open.length < 16) return undefined;
   const minX = Math.min(...open.map((p) => p.x)) - 0.5;
   const maxX = Math.max(...open.map((p) => p.x)) + 0.5;
@@ -614,7 +610,7 @@ function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, 
   // The field stream's first roll barely moves between neighbouring seeds, so an island draws its crop from a mixed one.
   if (climate.landscape === "tropical-island") feature.crop = new Rng(mixSeed((ctx.seed ^ FIELD_SALT ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0)).pick(TROPICAL_CROPS);
   if (farm?.crop) feature.crop = farm.crop;
-  feature.mask = fieldMask(grid, ctx, feature, open, { cx, cy, w, d, heading });
+  feature.mask = fieldMask(grid, index, feature, open, { cx, cy, w, d, heading });
   feature.valid = fieldValidCount(feature);
   if (feature.valid < 24) return undefined;
   feature.value = fieldValue(feature.valid * feature.cell * feature.cell);
@@ -630,7 +626,7 @@ function fieldFromBlob(grid: SurfaceGrid, cells: number[], ctx: FeatureContext, 
 }
 
 /** Field grid cells whose centres land on an open blob cell. */
-function fieldMask(grid: SurfaceGrid, ctx: FeatureContext, feature: FieldFeature, open: readonly { x: number; y: number }[], frame: { cx: number; cy: number; w: number; d: number; heading: number }): Uint8Array {
+function fieldMask(grid: SurfaceGrid, index: TerrainIndex, feature: FieldFeature, open: readonly { x: number; y: number }[], frame: { cx: number; cy: number; w: number; d: number; heading: number }): Uint8Array {
   const { cx, cy, w, d, heading } = frame;
   const occupied = new Set(open.map((p) => `${Math.floor(p.x)}:${Math.floor(p.y)}`));
   const mask = new Uint8Array(feature.cols * feature.rows);
@@ -638,7 +634,7 @@ function fieldMask(grid: SurfaceGrid, ctx: FeatureContext, feature: FieldFeature
     for (let col = 0; col < feature.cols; col++) {
       const px = cx + Math.cos(heading) * ((col + 0.5) * feature.cell - w * 0.5) - Math.sin(heading) * ((row + 0.5) * feature.cell - d * 0.5);
       const py = cy + Math.sin(heading) * ((col + 0.5) * feature.cell - w * 0.5) + Math.cos(heading) * ((row + 0.5) * feature.cell - d * 0.5);
-      if (!fieldCellBlocked(grid, ctx, px, py) && occupied.has(`${Math.floor(px)}:${Math.floor(py)}`)) mask[row * feature.cols + col] = 1;
+      if (occupied.has(`${Math.floor(px)}:${Math.floor(py)}`) && !fieldCellBlocked(grid, index, px, py)) mask[row * feature.cols + col] = 1;
     }
   }
   return mask;

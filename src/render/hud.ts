@@ -130,6 +130,9 @@ export class Hud {
   private readonly cashTarget: HTMLElement;
   private readonly clock: EquipmentClock;
   private readonly bladeEl: HTMLElement;
+  private readonly displays: ReturnType<typeof bindDisplays>;
+  private markedSession?: SessionKind;
+  private markedLevel?: CampaignLevelId;
   readonly menu: OperatorMenu;
   private readonly overlay: HTMLElement;
   private readonly panel: HTMLElement;
@@ -271,6 +274,7 @@ export class Hud {
       if (e.key === 'Tab') this.trapPanelFocus(e);
     });
     this.bindSessionBar();
+    this.displays = bindDisplays(root);
     this.bindDebugMenu();
     const top = root.querySelector<HTMLElement>('.top')!;
     root.classList.toggle('debug-link', new URLSearchParams(location.search).get('debug') === '1');
@@ -352,35 +356,39 @@ export class Hud {
   }
 
   private renderMobile(s: HudState, elapsedClock: boolean, advisory: string): void {
+    const mobile = this.displays.mobile;
     const cash = '$' + Math.max(0, Math.floor(s.cash)).toLocaleString('en-US');
-    this.setText('#mobile-cash', cash);
-    this.root.querySelector('#mobile-cash')!.classList.toggle('long-value', cash.length > 10);
-    this.setText('#mobile-target', mobileTarget(s, elapsedClock));
+    setText(mobile.cash, cash);
+    mobile.cash.classList.toggle('long-value', cash.length > 10);
+    setText(mobile.target, mobileTarget(s, elapsedClock));
     const time = clockValue(elapsedClock ? s.elapsed : s.timeLeft, elapsedClock);
-    this.setText('#mobile-clock', time.display);
-    this.root.querySelector('#mobile-clock')!.setAttribute('aria-label', time.accessible);
-    this.setText('#mobile-clock-label', s.rampage ? 'Overtime' : elapsedClock ? 'Elapsed' : 'Remaining');
+    setText(mobile.clock, time.display);
+    if (mobile.clock.getAttribute('aria-label') !== time.accessible) mobile.clock.setAttribute('aria-label', time.accessible);
+    setText(mobile.label, s.rampage ? 'Overtime' : elapsedClock ? 'Elapsed' : 'Remaining');
     this.renderMobileMeter('heat', s.heat);
     this.renderMobileMeter('track', s.track);
-    this.setNotice('#mobile-warning', advisory);
-    this.renderAuthority('#mobile-authority', s);
-    this.setNotice('#mobile-job', mobileJob(s));
-    const blade = this.root.querySelector<HTMLButtonElement>('.touch-blade');
+    this.setNotice(mobile.warning, advisory);
+    this.renderAuthority(mobile.authority, s);
+    this.setNotice(mobile.job, mobileJob(s));
+    const blade = this.root.getElementsByClassName('touch-blade')[0] as HTMLButtonElement | undefined;
     if (blade) {
       blade.classList.toggle('engaged', s.bladeDown);
       blade.setAttribute('aria-label', s.bladeDown ? 'Powered blade engaged; release to finish push' : 'Hold powered blade');
-      this.setText('.touch-blade', s.bladeDown ? 'BLADE DOWN' : 'POWER BLADE');
+      setText(blade, s.bladeDown ? 'BLADE DOWN' : 'POWER BLADE');
     }
-    this.setText('.equipment-details', equipmentDetails(s));
+    const details = this.menu.root.getElementsByClassName('equipment-details')[0];
+    if (details instanceof HTMLElement) setText(details, equipmentDetails(s));
   }
 
   private renderMobileMeter(id: 'heat' | 'track', value: number): void {
-    const meter = this.root.querySelector<HTMLElement>('#mobile-' + id)!;
+    const { el: meter, output } = this.displays.mobile[id];
     const percent = Math.round(Math.max(0, Math.min(100, value)));
-    meter.style.setProperty('--level', percent + '%');
-    meter.setAttribute('aria-valuenow', String(percent));
+    if (meter.getAttribute('aria-valuenow') !== String(percent)) {
+      meter.style.setProperty('--level', percent + '%');
+      meter.setAttribute('aria-valuenow', String(percent));
+      setText(output, percent + '%');
+    }
     meter.classList.toggle('warning', value > 65);
-    this.setText(`#mobile-${id} output`, percent + '%');
   }
 
   private bindDebugMenu(): void {
@@ -425,7 +433,7 @@ export class Hud {
     this.root.querySelector('#debug-open-yard')!.addEventListener('click', () => {
       this.onTestYard?.();
     });
-    this.root.querySelector('#debug-reset-test')!.addEventListener('click', () => this.onResetTest?.());
+    this.displays.reset.addEventListener('click', () => this.onResetTest?.());
     panel.querySelectorAll<HTMLInputElement>("[data-debug]").forEach(input => {
       input.addEventListener("change", () => this.onDebugToggle?.(input.dataset.debug as DebugToggle, input.checked));
     });
@@ -584,7 +592,7 @@ export class Hud {
     if (this.bladeEl.textContent !== blade) this.bladeEl.textContent = blade;
     this.bladeEl.classList.toggle('engaged', s.bladeDown);
     const rig = s.survival;
-    this.root.querySelector<HTMLElement>('.health-dials')!.hidden = !rig;
+    show(this.displays.health, !!rig);
     if (rig) {
       this.renderGauge('armor', 100 * rig.armor / rig.maxArmor);
       this.renderGauge('engine', 100 * rig.engine / rig.maxEngine);
@@ -597,9 +605,9 @@ export class Hud {
     this.renderGauge('track', s.track);
     this.taskFeedback(s);
     const advisory = hudAdvisory(s);
-    this.setNotice('#hud-advisory', advisory || degraded);
-    this.renderAuthority('#hud-authority', s);
-    this.setText('#hud-clock-label', s.rampage ? 'Overtime' : elapsedClock ? 'Elapsed' : s.destinationId === OTTAWA_ID ? 'Ottawa Clock' : s.regionId === 'US-DC' ? 'District Clock' : 'County Clock');
+    this.setNotice(this.displays.advisory, advisory || degraded);
+    this.renderAuthority(this.displays.authority, s);
+    setText(this.displays.clockLabel, s.rampage ? 'Overtime' : elapsedClock ? 'Elapsed' : s.destinationId === OTTAWA_ID ? 'Ottawa Clock' : s.regionId === 'US-DC' ? 'District Clock' : 'County Clock');
     const modal = s.overlay !== 'none';
     // Opening, closing and folding the binder already sync it at the event.
     if (this.renderedModal !== modal) {
@@ -619,8 +627,8 @@ export class Hud {
   }
 
   private renderJob(job: HudState['job']): void {
-    const el = this.root.querySelector<HTMLElement>("#hud-job")!;
-    el.hidden = !job;
+    const el = this.displays.job;
+    show(el, !!job);
     if (job) el.textContent = job.paid
       ? `Demolition Complete · +$${job.payout}`
       : `${L.brick} · ${Math.floor(job.progress * 100)}%\n${job.instruction}\nRemove 90% of the structure.`;
@@ -632,17 +640,17 @@ export class Hud {
       this.cashCounter.update(s.rampage.gross);
       this.cashTarget.hidden = false;
       this.cashTarget.textContent = 'EXTRA CASH';
-      this.root.querySelector<HTMLElement>('#hud-campaign')!.hidden = false;
+      this.displays.campaign.hidden = false;
       this.levelLine = '';
-      this.root.querySelector<HTMLElement>('#hud-campaign-dollars')!.hidden = false;
-      this.setText('#hud-level-name','OVERTIME · '+s.rampage.rate+'× PAY');
-      this.setText('#hud-campaign-dollars',s.rampage.remaining+' properties left');
-      this.setText('#hud-landmark','Hold C to cash out · Keep '+s.rampage.keep+'% if cooked');
+      this.displays.dollars.hidden = false;
+      setText(this.displays.levelName,'OVERTIME · '+s.rampage.rate+'× PAY');
+      setText(this.displays.dollars,s.rampage.remaining+' properties left');
+      setText(this.displays.landmark,'Hold C to cash out · Keep '+s.rampage.keep+'% if cooked');
       return;
     }
     this.cashCounter.update(campaign ? Math.floor(campaign.levelEarned) : s.cash);
-    this.cashTarget.hidden = elapsedClock && !campaign;
-    this.root.querySelector<HTMLElement>('#hud-campaign')!.hidden = !campaign && !s.cloud;
+    show(this.cashTarget, !elapsedClock || !!campaign);
+    show(this.displays.campaign, !!campaign || !!s.cloud);
     if (s.cloud) {
       this.levelLine = '';
       s.cloud.paint(this.root);
@@ -654,33 +662,33 @@ export class Hud {
 
   /** County, season and sky on one line: the sky's label and glyph follow the county's climate. */
   private renderCampaign(campaign: CampaignHud, season: SeasonId | undefined, weather: WeatherBadge | undefined, capital:boolean): void {
-    this.cashTarget.textContent = campaign.checklist ? 'Pause for list' :
-      `of $${campaign.dollarTarget.toLocaleString('en-US')} ${campaign.dollarsReady ? 'DONE' : ''}`;
+    setText(this.cashTarget, campaign.checklist ? 'Pause for list' :
+      `of $${campaign.dollarTarget.toLocaleString('en-US')} ${campaign.dollarsReady ? 'DONE' : ''}`);
     const seasonName = season ? ` · ${season[0]!.toUpperCase()}${season.slice(1)}` : '';
     const line = `${capital ? '' : campaign.levelIndex + '/7 '}${campaign.levelName}${seasonName}${weather ? ` · ${weather.label}` : ''}`;
     if (line !== this.levelLine) {
       this.levelLine = line;
-      const label = this.root.querySelector<HTMLElement>('#hud-level-name')!;
+      const label = this.displays.levelName;
       label.textContent = line;
       label.dataset.weather = weather?.icon ?? '';
       if (weather) label.insertAdjacentHTML('beforeend', WEATHER_ICONS[weather.icon]);
     }
-    this.root.querySelector<HTMLElement>('#hud-campaign-dollars')!.hidden = true;
-    this.root.querySelector('#hud-campaign-dollars')!.textContent = `$${Math.floor(campaign.levelEarned).toLocaleString('en-US')}`;
-    this.root.querySelector('#hud-landmark')!.textContent = landmarkText(campaign);
+    show(this.displays.dollars, false);
+    setText(this.displays.dollars, `$${Math.floor(campaign.levelEarned).toLocaleString('en-US')}`);
+    setText(this.displays.landmark, landmarkText(campaign));
   }
 
   private renderGauge(id: 'armor' | 'engine' | 'heat' | 'track', value: number): void {
     if (this.gauges[id] === value) return;
     this.gauges[id] = value;
-    const el = this.root.querySelector<HTMLElement>('#gauge-' + id)!;
+    const { el, output } = this.displays[id];
     const clamped = Math.max(0, Math.min(100, value));
     el.style.setProperty('--needle', (clamped * 2.4 - 120) + 'deg');
     const risk = id === 'engine' || id === 'armor' ? 100 - clamped : clamped;
     el.classList.toggle('warning', risk > GAUGE_WARNING);
     el.classList.toggle('critical', risk >= GAUGE_CRITICAL);
     el.setAttribute('aria-valuenow', String(Math.round(clamped)));
-    el.querySelector('output')!.textContent = Math.round(clamped) + '%';
+    setText(output, Math.round(clamped) + '%');
   }
 
   /** Map name and the test-yard reset controls in the debug binder and session bar. */
@@ -694,13 +702,13 @@ export class Hud {
       levelIndex: levelField(s, 'levelIndex'),
       levelName: levelField(s, 'levelName'),
     });
-    this.setText('#debug-map-name', mapName);
-    const resetTest = this.root.querySelector<HTMLButtonElement>('#debug-reset-test')!;
-    resetTest.hidden = !s.hasYard;
+    setText(this.displays.mapName, mapName);
+    const resetTest = this.displays.reset;
+    show(resetTest, s.hasYard);
     const label = s.focusedTest ? 'Reset Test' : 'Reset Entire Yard';
     if (resetTest.textContent !== label) resetTest.textContent = label;
-    this.setText('[data-act="restart"]', s.hasYard ? label : L.restart);
-    this.root.querySelector<HTMLElement>('[data-act="newseed"]')!.hidden = s.hasYard || !!s.campaign;
+    setText(this.displays.restart, s.hasYard ? label : L.restart);
+    show(this.displays.newSeed, !s.hasYard && !s.campaign);
   }
 
   /** A modal overlay makes the play surface and the instruments inert. */
@@ -713,15 +721,9 @@ export class Hud {
     }
   }
 
-  private setText(selector: string, value: string): void {
-    const el = this.root.querySelector<HTMLElement>(selector);
-    if (el && el.textContent !== value) el.textContent = value;
-  }
-
-/** The standing dispatch readout, coloured by response level. */
-  private renderAuthority(selector: string, s: HudState): void {
-    this.setNotice(selector, s.authority?.text ?? '');
-    const el = this.root.querySelector<HTMLElement>(selector)!;
+  /** The standing dispatch readout, coloured by response level. */
+  private renderAuthority(el: HTMLElement, s: HudState): void {
+    this.setNotice(el, s.authority?.text ?? '');
     const level = s.authority?.level ?? '';
     if (el.dataset.level !== level) el.dataset.level = level;
   }
@@ -729,14 +731,15 @@ export class Hud {
   /** A status line that hides while it has nothing to say. */
   private taskFeedback(s: HudState) {
     const list = s.campaign?.checklist;
-    const el = this.root.querySelector<HTMLElement>('#task-notice')!;
+    const el = this.displays.task;
     if (this.trackedList !== list) {
       this.trackedList = list;
       this.announced.clear();
       this.noticeUntil = 0;
       el.textContent = '';
     }
-    el.hidden = !list || s.elapsed >= this.noticeUntil || !!s.rampage || !!s.show || s.overlay !== 'none';
+    const expired = s.elapsed >= this.noticeUntil;
+    show(el, !!list && !expired && !s.rampage && !s.show && s.overlay === 'none');
     if (!list || s.rampage || s.show || s.overlay !== 'none') return;
     // More than one objective can finish between rendered frames.
     let done = '', count = 0, delay = '', cash = 0, seconds = 0;
@@ -756,13 +759,13 @@ export class Hud {
     if (!count && !cash && !seconds) return;
     const title = count > 1 ? count + ' tasks complete' : done || 'Bonus';
     const rewards = [delay, cash && '+$' + cash.toLocaleString('en-US') + ' escrow', seconds && '+' + seconds + 's'].filter(Boolean);
-    this.setNotice('#task-notice', ['✓ ' + title, ...rewards].join(' · '));
+    this.setNotice(this.displays.task, ['✓ ' + title, ...rewards].join(' · '));
     this.noticeUntil = s.elapsed + 3;
   }
 
-  private setNotice(selector: string, value: string): void {
-    this.setText(selector, value);
-    this.root.querySelector<HTMLElement>(selector)!.hidden = !value;
+  private setNotice(el: HTMLElement, value: string): void {
+    setText(el, value);
+    show(el, !!value);
   }
 
   private renderOverlay(s: HudState): void {
@@ -847,8 +850,7 @@ export class Hud {
   }
 
   private paintSessionBar(s: HudState): void {
-    const bar = this.root.querySelector("#hud-session");
-    if (!bar) return;
+    const bar = this.displays;
     const levelId = levelField(s, 'levelId') ?? s.levelId;
     const panels = debugSessionPanels({
       testMapName: s.testMapName,
@@ -858,26 +860,65 @@ export class Hud {
       levelId,
       levelName: levelField(s, 'levelName'),
     });
-    bar.querySelector<HTMLElement>('[data-panel="levels"]')!.hidden = !panels.levels;
-    bar.querySelector<HTMLElement>('[data-panel="job"]')!.hidden = !panels.job;
-    const facts = bar.querySelector<HTMLElement>("#debug-campaign-facts");
-    if (facts) {
-      const text = debugSessionFacts({
-        testMapName: s.testMapName,
-        session: s.session,
-        district: s.district,
-        levelName: levelField(s, 'levelName'),
-        levelIndex: levelField(s, 'levelIndex'),
-        seed: s.seed,
-        buildingCount: levelField(s, 'buildingCount'),
-        landmarkName: levelField(s, 'landmarkName'),
-        dollarTarget: levelField(s, 'dollarTarget'),
-        timeLimit: levelField(s, 'timeLimit'),
-      });
-      if (facts.textContent !== text) facts.textContent = text;
+    show(bar.levels, panels.levels);
+    show(bar.objective, panels.job);
+    const text = debugSessionFacts({
+      testMapName: s.testMapName,
+      session: s.session,
+      district: s.district,
+      levelName: levelField(s, 'levelName'),
+      levelIndex: levelField(s, 'levelIndex'),
+      seed: s.seed,
+      buildingCount: levelField(s, 'buildingCount'),
+      landmarkName: levelField(s, 'landmarkName'),
+      dollarTarget: levelField(s, 'dollarTarget'),
+      timeLimit: levelField(s, 'timeLimit'),
+    });
+    setText(bar.facts, text);
+    if (this.markedSession !== s.session || this.markedLevel !== levelId) {
+      this.markedSession = s.session;
+      this.markedLevel = levelId;
+      bar.buttons.forEach(btn => markSessionButton(btn, s.session, levelId));
     }
-    bar.querySelectorAll("button").forEach((btn) => markSessionButton(btn, s.session, levelId));
   }
+}
+
+// These nodes belong to the HUD shell for its lifetime. The touch controls
+// and menu pages mount separately, so resolve those from their live hosts.
+function bindDisplays(root: HTMLElement) {
+  const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  const gauge = (selector: string) => {
+    const el = find(selector);
+    return { el, output: el.querySelector('output')! };
+  };
+  const bar = find('#hud-session');
+  return {
+    job: find('#hud-job'), health: find('.health-dials'), task: find('#task-notice'),
+    advisory: find('#hud-advisory'), authority: find('#hud-authority'), clockLabel: find('#hud-clock-label'),
+    campaign: find('#hud-campaign'), dollars: find('#hud-campaign-dollars'),
+    levelName: find('#hud-level-name'), landmark: find('#hud-landmark'),
+    armor: gauge('#gauge-armor'), engine: gauge('#gauge-engine'),
+    heat: gauge('#gauge-heat'), track: gauge('#gauge-track'),
+    mobile: {
+      heat: gauge('#mobile-heat'), track: gauge('#mobile-track'),
+      cash: find('#mobile-cash'), target: find('#mobile-target'), clock: find('#mobile-clock'),
+      label: find('#mobile-clock-label'), warning: find('#mobile-warning'),
+      authority: find('#mobile-authority'), job: find('#mobile-job'),
+    },
+    mapName: find('#debug-map-name'), reset: find('#debug-reset-test'),
+    restart: find('[data-act="restart"]'), newSeed: find('[data-act="newseed"]'),
+    levels: find('[data-panel="levels"]'), objective: find('[data-panel="job"]'),
+    facts: find('#debug-campaign-facts'), buttons: bar.querySelectorAll('button'),
+  };
+}
+
+function setText(el: HTMLElement, value: string) {
+  if (el.textContent !== value) el.textContent = value;
+}
+
+function show(el: HTMLElement, visible: boolean) {
+  const hidden = !visible;
+  if (el.hidden !== hidden) el.hidden = hidden;
 }
 
 type LevelFacts = NonNullable<HudState['levelCard']>;

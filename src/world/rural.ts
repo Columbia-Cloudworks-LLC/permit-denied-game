@@ -1,3 +1,4 @@
+import { terrainIndex } from './terrainIndex';
 import { pickSchool } from "./schoolVariants";
 import { authorityProfile } from "../game/authority";
 import { campaignPaintsOpenFields, type CampaignLevelDef, type CampaignLevelId } from "../game/campaign";
@@ -332,10 +333,11 @@ function generateRuralLayoutInner(
   const { minX, minY, maxX, maxY } = bounds;
 
   const terrain = surface.geography?.relief ?? emptyTerrain(minX - 2, minY - 2, maxX - minX + 4, maxY - minY + 4);
-  enforceOpenCorridors(surface, network, kept, buildings);
-  stampDeveloped(surface, network, kept, ground);
+  const index = terrainIndex(network, kept, buildings);
+  enforceOpenCorridors(surface, network, kept, buildings, index);
+  stampDeveloped(surface, network, kept, ground, index.onRoad);
   // A plan's ground is authored: no biome quota repaints its parks and vacant blocks.
-  if (!plan) finalizeStampedSurface(surface, biome, seed, { network, lots: kept, buildings }, climate);
+  if (!plan) finalizeStampedSurface(surface, biome, seed, { network, lots: kept, buildings, index }, climate);
   if (campaign && urban) finalizeUrbanReport(campaign, urban, kept, network, !!plan);
 
   const roads = derivedRoadBoxes(network);
@@ -367,7 +369,7 @@ function generateRuralLayoutInner(
     climate,
     reserved: urban?.openSpaces,
     farms: plan?.farms,
-  });
+  }, index);
   // A plan's bluffs are already rock on the surface it painted; these are the same rock for the renderer.
   if (plan) features.push(...planBluffFeatures(plan, climate.geography.bedrock));
 

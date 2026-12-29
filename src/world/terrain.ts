@@ -1,8 +1,9 @@
+import { terrainIndex, roadCoverage, type TerrainIndex } from './terrainIndex';
 import type { GroundPatch, Lot, LotIdentity } from "../structure/types";
 import { pointBounds, pointInPoly } from "../game/math";
 import type { BiomeProfile } from "./biomes";
 import { aridLandscape, climateForBiome, type ClimateEnvelope } from "./climate";
-import { crossingKind, roadSurfaceAt, pointOnRoad, polylineLength, samplePolyline, type RoadNetwork, type RoadSegment } from "./roads";
+import { crossingKind, roadSurfaceAt, polylineLength, samplePolyline, type RoadNetwork, type RoadSegment } from "./roads";
 
 import { terrainNormal } from "./elevation";
 import { GEOGRAPHY_VERSION, survey, type Geography } from "./geography";
@@ -502,8 +503,10 @@ export function enforceOpenCorridors(
   network: RoadNetwork,
   lots: readonly Lot[],
   buildings: readonly { x: number; y: number; w: number; d: number; cellSize: number }[],
+  index = terrainIndex(network, lots, buildings),
 ): void {
   if (grid.geography) grid.geography.roads = network;
+  const { onRoad, onLot, onBuilding } = index;
   const pad = FOREST_DEVELOPMENT_CLEAR;
   const nearby = (grid.geography && lots.length >= 100) || grid.surface.length > SURFACE_MAX ** 2 ? developmentMask(grid, network, lots, buildings) : undefined;
   forEachSurfaceCell(grid, (i, ix, iy, id) => {
@@ -514,7 +517,10 @@ export function enforceOpenCorridors(
     const y = grid.oy + (iy + 0.5) * grid.cell;
     const jitter = wooded ? (hash2(ix, iy, 0xf02e57) - 0.5) * FOREST_CLEAR_VARIATION : 0;
     const clear = wooded ? Math.max(0.85, pad + jitter) : 0;
-    if (developmentNear(network, lots, buildings, x, y, wooded, clear)) grid.surface[i] = openReplacement(grid, i);
+    // Only legacy authored plans clear water. Surveys keep the bed beneath crossings.
+    if (nearRoad(onRoad, x, y, clear) || (wooded && onLot(x, y, clear)) || onBuilding(x, y, wooded ? clear : .35)) {
+      grid.surface[i] = openReplacement(grid, i);
+    }
   });
   paintWetEdge(grid);
 }
@@ -543,22 +549,6 @@ export function developmentMask(grid: SurfaceGrid, network: RoadNetwork, lots: r
   return mask;
 }
 
-/** Only legacy authored plans clear water. Surveyed towns keep the bed beneath crossings. */
-function developmentNear(
-  network: RoadNetwork,
-  lots: readonly Lot[],
-  buildings: readonly { x: number; y: number; w: number; d: number; cellSize: number }[],
-  x: number,
-  y: number,
-  wooded: boolean,
-  clear: number,
-): boolean {
-  if (nearRoad(network, x, y, clear)) return true;
-  if (wooded && lots.some((lot) => inExpandedBox(x, y, lot.x, lot.y, lot.w, lot.d, clear))) return true;
-  const buildPad = wooded ? clear : 0.35;
-  return buildings.some((b) => inExpandedBox(x, y, b.x, b.y, b.w * b.cellSize, b.d * b.cellSize, buildPad));
-}
-
 export function lotFootprintContains(lot: Lot, x: number, y: number): boolean {
   if (lot.boundary.length >= 3) return pointInPoly(x, y, lot.boundary);
   return x >= lot.x && y >= lot.y && x <= lot.x + lot.w && y <= lot.y + lot.d;
@@ -574,6 +564,7 @@ export function stampDeveloped(
   network: RoadNetwork,
   lots: readonly Lot[],
   ground: readonly GroundPatch[],
+  onRoad = roadCoverage(network),
 ): void {
   // Bound the exact point-in-polygon tests by each footprint, instead of
   // comparing every land cell to every lot and service patch in the district.
@@ -593,7 +584,7 @@ export function stampDeveloped(
   for (const patch of ground) if (isDevelopedCover(patch.cover)) stamp(patch, patch.poly);
   forEachSurfaceCell(grid, (i, ix, iy, id) => {
     if (id !== SURFACE_ID.water && id !== SURFACE_ID.developed &&
-        pointOnRoad(network, grid.ox + ix + .5, grid.oy + iy + .5)) grid.surface[i] = SURFACE_ID.developed;
+        onRoad(grid.ox + ix + .5, grid.oy + iy + .5)) grid.surface[i] = SURFACE_ID.developed;
   });
   grid.stampRevision++;
 }
@@ -604,6 +595,7 @@ export function finalizeStampedSurface(
   seed: number,
   corridors?: {
     network: RoadNetwork;
+    index?: TerrainIndex;
     lots: readonly Lot[];
     buildings: readonly { x: number; y: number; w: number; d: number; cellSize: number }[];
   },
@@ -613,7 +605,7 @@ export function finalizeStampedSurface(
   dropSmallComponents(grid, 8);
   paintWetEdge(grid);
   dropSmallComponents(grid, 8);
-  if (corridors) enforceOpenCorridors(grid, corridors.network, corridors.lots, corridors.buildings);
+  if (corridors) enforceOpenCorridors(grid, corridors.network, corridors.lots, corridors.buildings, corridors.index);
   ensureBiomeThirds(grid, biome, (seed ^ 0x51a11 ^ COVER_VERSION) >>> 0);
   // A last corridor cut can leave single grass pixels on a wooded bank.
   // Continue the open bank through those pockets without restoring blockers.
@@ -1245,19 +1237,19 @@ function spawnIndex(grid: SurfaceGrid, spawnBand?: GenerateSurfaceOpts["spawnBan
   return cellIndex(grid, Math.floor(grid.cols * 0.2), Math.floor(grid.rows * 0.2));
 }
 
-function nearRoad(network: RoadNetwork, x: number, y: number, pad: number): boolean {
-  if (pointOnRoad(network, x, y)) return true;
+function nearRoad(onRoad: ReturnType<typeof roadCoverage>, x: number, y: number, pad: number): boolean {
+  if (onRoad(x, y)) return true;
   if (pad <= 0) return false;
   const d = pad * 0.7071;
   return (
-    pointOnRoad(network, x + pad, y) ||
-    pointOnRoad(network, x - pad, y) ||
-    pointOnRoad(network, x, y + pad) ||
-    pointOnRoad(network, x, y - pad) ||
-    pointOnRoad(network, x + d, y + d) ||
-    pointOnRoad(network, x + d, y - d) ||
-    pointOnRoad(network, x - d, y + d) ||
-    pointOnRoad(network, x - d, y - d)
+    onRoad(x + pad, y) ||
+    onRoad(x - pad, y) ||
+    onRoad(x, y + pad) ||
+    onRoad(x, y - pad) ||
+    onRoad(x + d, y + d) ||
+    onRoad(x + d, y - d) ||
+    onRoad(x - d, y + d) ||
+    onRoad(x - d, y - d)
   );
 }
 
@@ -1266,10 +1258,6 @@ function openReplacement(grid: SurfaceGrid, i: number): number {
   const name = SURFACE_FROM_ID[fill];
   if (name && BASE_NATURAL.includes(name)) return fill;
   return SURFACE_ID.grass;
-}
-
-function inExpandedBox(x: number, y: number, bx: number, by: number, bw: number, bd: number, pad: number): boolean {
-  return x >= bx - pad && y >= by - pad && x <= bx + bw + pad && y <= by + bd + pad;
 }
 
 function clampInt(v: number, lo: number, hi: number): number {

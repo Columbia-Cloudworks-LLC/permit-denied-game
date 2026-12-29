@@ -136,7 +136,13 @@ describe('playthrough record and replay', () => {
     key('w'); frames(40); key('w', 'keyup');
     pd().stopRecording();
     pd().replayPlaythrough();
-    frames(10);
+    frames(1); // The first paint switches REC to REPLAY.
+    const label = hud('#playthrough-badge [data-pt-label]');
+    expect(label.textContent).toContain('REPLAY');
+    const initial = label.firstChild;
+    frames(9);
+    expect(status().step).toBeGreaterThan(0);
+    expect(label.firstChild).toBe(initial);
     hud('#playthrough-badge [data-pt=toggle]').click();
     const paused = status().step;
     frames(10);

@@ -57,6 +57,21 @@ it('lists the whole catalog and narrows it by search and filters', () => {
   expect(el<HTMLButtonElement>('[data-test]').disabled).toBe(true);
 });
 
+it('keeps unchanged options across town resets and refreshes changed catalog labels', () => {
+  const list = el<HTMLSelectElement>('[data-assets]');
+  const initial = list.options[0]!;
+  const assets = town.yard!.assets.slice();
+  state.assetId = assets[1]!.id;
+  panel.reset();
+  expect(list.options[0]).toBe(initial);
+  expect(list.value).toBe(state.assetId);
+  assets[0] = { ...assets[0]!, name: 'Replacement' };
+  town = { ...town, yard: { ...town.yard!, assets } };
+  panel.reset();
+  expect(list.options[0]!.textContent).toContain('Replacement');
+  expect(list.value).toBe(state.assetId);
+});
+
 it('opens a focused test for a valid variant and explains a bad one', () => {
   const asset = town.yard!.assets[0]!;
   input('[data-assets]', asset.id, 'change');

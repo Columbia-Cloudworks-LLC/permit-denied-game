@@ -508,6 +508,9 @@ describe('island farms', () => {
   it('charges only planned tree species inside a bounded orchard to that planting', () => {
     const town = shared(1);
     const totals = sceneryCounts(town);
+    // This seed has three authored orchards. They must not consume the
+    // allowance for other scenery when terrain queries are indexed.
+    expect(town.props).toHaveLength(483);
     expect(totals.trees).toHaveLength(3);
     expect(totals.trees.every(n => n > 0 && n <= ORCHARD_TREES.authored)).toBe(true);
     expect(totals.grove + totals.orchard + totals.dressing).toBe(town.props.length);
