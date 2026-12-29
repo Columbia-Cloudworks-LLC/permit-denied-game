@@ -263,8 +263,10 @@ try {
 
   if (!samples)
     await page.evaluate(async (len) => {
-      const native = window.AudioContext,
-        bus = game.audio;
+      // A direct session can already have an unlocked live context.
+      const native = window.AudioContext;
+      game.audio.setMuted(true);
+      const bus = game.audio = new game.audio.constructor();
       window.time = 0;
       const offline = (window.offline = new OfflineAudioContext(1, 48000 * Math.ceil(len / 30 + 2), 48000));
       Object.defineProperties(offline, { currentTime: { get: () => window.time }, state: { get: () => 'running' } });
@@ -273,9 +275,13 @@ try {
           return offline;
         }
       };
-      bus.setMuted(false);
-      await bus.unlock();
-      window.AudioContext = native;
+      try {
+        await bus.unlock();
+        const stage = await bus.loadStage();
+        await stage?.warm();
+      } finally {
+        window.AudioContext = native;
+      }
       if (bus.ctx !== offline) throw Error('offline bus not attached');
       bus.cash = () => {};
       bus.engineLevel(0, 0);

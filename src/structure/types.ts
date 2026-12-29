@@ -676,6 +676,8 @@ export interface WorldEvent {
   cash?: number;
   /** Material or water cue from a snapped residential prop. */
   yardCue?: Material | "splash";
+  /** Distinguish the loss of support and first floor from subsequent impacts. */
+  coreCue?: "warning" | "release" | "debris";
   /** The cash is scrap from a wrecked machine and pops up labelled as this kind. */
   salvage?: SalvageKind;
   demolitionBonus?: boolean;

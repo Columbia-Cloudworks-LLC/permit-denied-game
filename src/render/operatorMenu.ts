@@ -68,6 +68,8 @@ export interface MenuActions {
   title(): void;
   mute(): void;
   click(): void;
+  mixer?(host: HTMLElement): void;
+  pageSound?(): void;
   unlockSound(): Promise<void>;
   titleSound(kind: PermitSound, index: number): void;
   /** Main menu → Clear Progress, after the player confirms: erase county clears and the career profile. */
@@ -208,6 +210,7 @@ export class OperatorMenu {
     if (!button || button.disabled) return;
     this.actions.click();
     const nav = button.dataset.nav;
+    if (nav) this.actions.pageSound?.();
     if (nav === 'back') this.back();
     else if (nav) this.navigate(nav as Page);
     const action = button.dataset.menuAction;
@@ -774,6 +777,7 @@ export class OperatorMenu {
     settings: () => {
       this.body.innerHTML = `<div class="desk-settings">
         <button data-menu-action="mute"></button>
+        <details class="sound-desk"><summary>Sound mixer</summary><div data-mix></div></details>
         <label>Graphics<select id="display-mode"><option value="standard">Standard</option><option value="balanced">Balanced</option><option value="saver">Battery saver</option></select></label>
         ${navigator.wakeLock ? `<label>Keep screen awake during play<select id="keep-awake"><option value="on">On</option><option value="off" ${this.keepAwake ? '' : 'selected'}>Off</option></select></label>` : ''}
         ${typeof navigator.vibrate === 'function' ? `<label>Blade and impact vibration<select id="haptics"><option value="off">Off</option><option value="on" ${this.haptics ? 'selected' : ''}>On</option></select></label>` : ''}
@@ -781,6 +785,11 @@ export class OperatorMenu {
         <label>Weather effects for new trips<select id="default-effects"><option value="on">Full</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
         ${this.mode === 'title' ? '<button data-nav="reset">Clear progress…</button>' : `<button class="desk-debug" data-menu-action="debug">${MENU_ICONS.wrench}${L.debug}</button>`}
       </div>`;
+      const panel = this.body.querySelector<HTMLDetailsElement>('.sound-desk')!;
+      panel.ontoggle = () => {
+        const host = panel.querySelector<HTMLElement>('[data-mix]')!;
+        if (panel.open && !host.childElementCount) this.actions.mixer?.(host);
+      };
       this.body.querySelector<HTMLSelectElement>('#default-effects')!.value = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
       this.body.querySelector<HTMLSelectElement>('#display-mode')!.value = this.display;
       this.body.querySelector<HTMLSelectElement>('#skip-stamp')!.value = this.skipStamp ? 'skip' : 'show';

@@ -1,11 +1,20 @@
-import type { WorldEvent } from "../structure/types";
-import type { WeatherDetail, WeatherKind } from "../world/season";
+import type { Stage } from './stage';
+import type { AuthorityCue } from '../game/authority';
+import type { WorldEvent } from '../structure/types';
+import type { WeatherDetail, WeatherKind } from '../world/season';
 
 /**
  * Lowpass corner for each weather bed: hiss for rain and snow, a lower rustle for leaves, a
  * low wind moan for a dust storm, a fuller roar for a downpour, a thin dry air for heat.
  */
-const AMBIENT_FILTER: Record<Exclude<WeatherKind, "clear">, number> = { rain: 900, flurries: 1400, leaves: 600, dust: 340, downpour: 1300, shimmer: 2600 };
+const AMBIENT_FILTER: Record<Exclude<WeatherKind, 'clear'>, number> = {
+  rain: 900,
+  flurries: 1400,
+  leaves: 600,
+  dust: 340,
+  downpour: 1300,
+  shimmer: 2600,
+};
 /** Loudness of a bed against rain: wind and a downpour fill the mix, heat is nearly silent. */
 const AMBIENT_LEVEL: Partial<Record<WeatherKind, number>> = { dust: 1.5, downpour: 1.8, shimmer: 0.15 };
 
@@ -14,8 +23,8 @@ const CUES = {
   hiss: { cooldown: 0.22, ring: 0.5 },
   crunch: { cooldown: 0.14, ring: 0.22 },
   snap: { cooldown: 0.1, ring: 0.12 },
-  yard: { cooldown: .085, ring: .14 },
-  splash: { cooldown: .32, ring: .74 },
+  yard: { cooldown: 0.085, ring: 0.14 },
+  splash: { cooldown: 0.32, ring: 0.74 },
 } as const;
 export type MachineCue = keyof typeof CUES;
 /** Machine voices allowed to ring at once; a collapsing plant room asks for dozens in one step. */
@@ -38,7 +47,7 @@ export class CueGate {
       this.ringing = [];
     }
     this.clock = now;
-    this.ringing = this.ringing.filter(end => end > now);
+    this.ringing = this.ringing.filter((end) => end > now);
     const last = this.last.get(cue);
     if (last !== undefined && now - last < CUES[cue].cooldown) return false;
     if (this.ringing.length >= MACHINE_VOICES) return false;
@@ -51,6 +60,50 @@ export class CueGate {
 export type ShopCue = 'wrench' | 'spray' | 'latch' | 'construction';
 
 export class AudioBus {
+  private loading?: Promise<Stage | undefined>;
+  private stage?: Stage;
+  get live() {
+    return !this.muted && this.ctx?.state === 'running' ? this.stage : undefined;
+  }
+
+  /** Never hold a gesture or the simulation while loading effects. If the device
+   * rejects a bank the existing synthesizer remains available for that group. */
+  private loadStage() {
+    const ctx = this.ctx,
+      master = this.master;
+    if (!ctx?.decodeAudioData || !ctx.createStereoPanner || !master) return;
+    return (this.loading ??= import('./stage')
+      .then(({ Stage }) => {
+        const stage = (this.stage = new Stage(ctx, master));
+        for (const node of [this.engineGain, this.grindGain, this.ambientGain]) {
+          node?.disconnect();
+          node?.connect(node === this.ambientGain ? stage.buses.world : stage.buses.machine);
+        }
+        void stage.load('machine').then((ready) => {
+          if (!ready) return;
+          this.engineGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+          this.grindGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+        });
+        void stage.warm();
+        return stage;
+      })
+      .catch(() => undefined));
+  }
+
+  async mixer(host: HTMLElement) {
+    await this.unlock();
+    const stage = await this.loadStage();
+    if (!host.isConnected) return;
+    if (stage) {
+      try {
+        const panel = await import('./panel');
+        if (host.isConnected) panel.mount(host, stage, () => this.muted);
+      } catch {
+        host.textContent = 'Sound mixer unavailable';
+      }
+    } else host.textContent = 'Audio output unavailable';
+  }
+
   private nextWash = 0;
   private nextCrackle = 0;
   private nextSlide = 0;
@@ -67,14 +120,18 @@ export class AudioBus {
   private ambient: AudioBufferSourceNode | null = null;
   private ambientGain: GainNode | null = null;
   private ambientFilter: BiquadFilterNode | null = null;
-  private ambientKind: WeatherKind | "off" = "off";
-  private ambientDetail: WeatherDetail = "off";
+  private ambientKind: WeatherKind | 'off' = 'off';
+  private ambientDetail: WeatherDetail = 'off';
 
   /** Safari also reports "interrupted" after calls. Retry denied resumes on user gestures. */
   async recover(): Promise<void> {
     const ctx = this.ctx;
-    if (!ctx || ctx.state === "running" || ctx.state === "closed") return;
-    try { await ctx.resume(); } catch { /* Try again on the next gesture. */ }
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+    try {
+      await ctx.resume();
+    } catch {
+      /* Try again on the next gesture. */
+    }
   }
 
   async unlock(): Promise<void> {
@@ -87,22 +144,23 @@ export class AudioBus {
       // device. Keep menu input usable and avoid allocating a graph per tap.
       const context = this.ctx;
       this.ctx = null;
-      if (context && context.state !== "closed") await context.close().catch(() => {});
+      if (context && context.state !== 'closed') await context.close().catch(() => {});
     }
   }
 
   private async startAudio(): Promise<void> {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const Ctx =
+      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new Ctx();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.22;
     this.master.connect(this.ctx.destination);
     this.noiseBuf = this.makeNoise(this.ctx);
     this.engine = this.ctx.createOscillator();
-    this.engine.type = "sawtooth";
+    this.engine.type = 'sawtooth';
     this.engine.frequency.value = 42;
     const filter = this.ctx.createBiquadFilter();
-    filter.type = "lowpass";
+    filter.type = 'lowpass';
     filter.frequency.value = 280;
     this.engineGain = this.ctx.createGain();
     this.engineGain.gain.value = 0.0;
@@ -116,7 +174,7 @@ export class AudioBus {
     this.grind.buffer = this.noiseBuf;
     this.grind.loop = true;
     const gFilter = this.ctx.createBiquadFilter();
-    gFilter.type = "bandpass";
+    gFilter.type = 'bandpass';
     gFilter.frequency.value = 900;
     gFilter.Q.value = 0.7;
     this.grind.connect(gFilter);
@@ -126,7 +184,7 @@ export class AudioBus {
     this.ambientGain = this.ctx.createGain();
     this.ambientGain.gain.value = 0;
     this.ambientFilter = this.ctx.createBiquadFilter();
-    this.ambientFilter.type = "lowpass";
+    this.ambientFilter.type = 'lowpass';
     this.ambientFilter.frequency.value = 500;
     this.ambient = this.ctx.createBufferSource();
     this.ambient.buffer = this.noiseBuf;
@@ -135,11 +193,13 @@ export class AudioBus {
     this.ambientFilter.connect(this.ambientGain);
     this.ambientGain.connect(this.master);
     this.ambient.start();
-    if (this.ctx.state === "suspended") await this.ctx.resume();
+    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    void this.loadStage();
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    if (muted) this.hush(true);
     if (this.master) this.master.gain.value = muted ? 0 : 0.22;
   }
 
@@ -149,23 +209,28 @@ export class AudioBus {
   }
 
   engineLevel(speed: number, heat: number, load = 0): void {
+    if (this.stage?.ready('idle')) return;
     if (!this.engine || !this.engineGain || !this.ctx) return;
     const now = this.ctx.currentTime;
-    this.engine.frequency.setTargetAtTime(38 + speed * 9 + heat * .2 - load * 6, now, 0.08);
-    this.engineGain.gain.setTargetAtTime(0.04 + Math.min(0.12, speed * .012 + load * .06), now, 0.08);
+    this.engine.frequency.setTargetAtTime(38 + speed * 9 + heat * 0.2 - load * 6, now, 0.08);
+    this.engineGain.gain.setTargetAtTime(0.04 + Math.min(0.12, speed * 0.012 + load * 0.06), now, 0.08);
   }
 
   grindLevel(amount: number): void {
     if (!this.grindGain || !this.ctx) return;
+    if (this.stage?.ready('idle')) return;
     this.grindGain.gain.setTargetAtTime(Math.min(0.16, amount), this.ctx.currentTime, 0.05);
   }
 
   onHush?: () => void;
   get siteOutput() {
-    return this.ctx && this.master && this.noiseBuf ? { ctx: this.ctx, master: this.master, noise: this.noiseBuf } : undefined;
+    return this.ctx && this.master && this.noiseBuf
+      ? { ctx: this.ctx, master: this.stage?.buses.world ?? this.master, noise: this.noiseBuf }
+      : undefined;
   }
 
-  hush(): void {
+  hush(all = false): void {
+    this.stage?.hush(all);
     this.onHush?.();
     this.onHush = undefined;
     if (!this.ctx) return;
@@ -173,89 +238,170 @@ export class AudioBus {
     this.engineGain?.gain.setTargetAtTime(0, now, 0.04);
     this.grindGain?.gain.setTargetAtTime(0, now, 0.04);
     this.ambientGain?.gain.setTargetAtTime(0, now, 0.08);
-    this.ambientKind = "off";
+    this.ambientKind = 'off';
   }
 
   /** Season bed. Mute, Off, and Reduced stay quieter. It does not change the simulation. */
   syncAmbient(kind: WeatherKind, detail: WeatherDetail): void {
     if (!this.ctx || !this.ambientGain || !this.ambientFilter || this.muted) return;
-    const active = detail === "off" || kind === "clear" ? "off" : kind;
+    const active = this.stage?.ready('rain') || detail === 'off' || kind === 'clear' ? 'off' : kind;
     if (active === this.ambientKind && detail === this.ambientDetail) return;
     this.ambientDetail = detail;
     this.ambientKind = active;
     const now = this.ctx.currentTime;
-    if (active === "off") {
+    if (active === 'off') {
       this.ambientGain.gain.setTargetAtTime(0, now, 0.2);
       return;
     }
-    const gain = (detail === "reduced" ? 0.012 : 0.028) * (AMBIENT_LEVEL[active] ?? 1);
+    const gain = (detail === 'reduced' ? 0.012 : 0.028) * (AMBIENT_LEVEL[active] ?? 1);
     this.ambientFilter.frequency.setTargetAtTime(AMBIENT_FILTER[active], now, 0.2);
     this.ambientGain.gain.setTargetAtTime(gain, now, 0.3);
   }
 
+  events(
+    events: WorldEvent[],
+    d: import('../vehicle/dozer').Dozer,
+    view: import('./acoustics').View,
+    fuse: number,
+  ) {
+    if (!events.length || !this.ctx || this.muted) return;
+    const stage = this.live;
+    if (stage?.ready('tower') && stage.ready('idle')) return stage.events(events, d, view);
+    const kinds = new Set<string>();
+    for (const e of events) {
+      if (kinds.has(e.kind)) continue;
+      kinds.add(e.kind);
+      switch (e.kind) {
+        case 'impact':
+          this.impact(e.mag);
+          break;
+        case 'chip':
+          if (e.mag > 0.5) this.impact(0.3);
+          break;
+        case 'rubble-hit':
+        case 'spark':
+          this.clatter(e.mag, e.material);
+          break;
+        case 'scrape':
+          this.scrape(e.mag, e.material);
+          break;
+        case 'breach':
+          this.breakMat(e.mag, e.material);
+          break;
+        case 'collapse':
+        case 'blast':
+          this.collapse(e.mag);
+          break;
+        case 'touchdown':
+          this.trackSlam(e.mag);
+          break;
+        case 'blade-drop':
+          this.bladeThud(e.mag);
+          break;
+        case 'track-bind':
+          this.trackBind(e.mag);
+          break;
+        case 'crush':
+          this.crunch(e.mag);
+          break;
+        case 'fuse':
+          this.fuseHiss(fuse);
+          break;
+        case 'fireball':
+          this.fireball(e.mag);
+          break;
+        case 'blackout':
+          this.gridDown();
+          break;
+        case 'snap':
+          this.yardBreak(e.yardCue);
+          break;
+        case 'machine-break':
+          if (e.fx === 'refrigerant') this.refrigerantHiss(e.mag);
+          else if (e.fx === 'soot') this.ductCrunch(e.mag);
+          else this.electricSnap(e.mag);
+          break;
+      }
+    }
+  }
+
   /** Both tracks hit together, followed by the low chassis resonance and short steel rattle. */
   trackSlam(mag: number): void {
-    this.blip(49, .38, .12 + mag * .075, "sine");
-    this.blip(94, .106, mag * .068, "triangle");
-    this.noiseBurst(.18, .14 + mag * .05, 255);
-    this.noiseBurst(.072, mag * .045, 1420);
+    this.blip(49, 0.38, 0.12 + mag * 0.075, 'sine');
+    this.blip(94, 0.106, mag * 0.068, 'triangle');
+    this.noiseBurst(0.18, 0.14 + mag * 0.05, 255);
+    this.noiseBurst(0.072, mag * 0.045, 1420);
   }
 
   impact(mag: number): void {
-    this.blip(80, 0.09, mag * 0.18, "square");
+    const s = this.live;
+    if (s?.ready('idle')) {
+      s.play('clack', 'wreck', 0.75 + 0.35 * mag, 0.6);
+      return;
+    }
+    this.blip(80, 0.09, mag * 0.18, 'square');
     this.noiseBurst(0.08, mag * 0.2, 400);
   }
 
   breakMat(mag: number, material?: string): void {
-    const masonry = material === "brick" || material === "concrete";
-    this.noiseBurst(masonry ? .48 : .14, .16 + mag * .08, masonry ? 760 : 1200);
-    if (masonry) {
-      for (let i=1; i<=5; i++) this.blip(270+i*83,.065,.06/i,"triangle",i*i*.022);
+    const s = this.live;
+    if (s?.ready('tower')) {
+      s.play(material === 'metal' ? 'tin' : 'split', 'wreck', 0.74 + mag * 0.36);
+      return;
     }
-    this.blip(140, 0.07, 0.08, "triangle");
+    const masonry = material === 'brick' || material === 'concrete';
+    this.noiseBurst(masonry ? 0.48 : 0.14, 0.16 + mag * 0.08, masonry ? 760 : 1200);
+    if (masonry) {
+      for (let i = 1; i <= 5; i++) this.blip(270 + i * 83, 0.065, 0.06 / i, 'triangle', i * i * 0.022);
+    }
+    this.blip(140, 0.07, 0.08, 'triangle');
   }
 
   collapse(mag: number): void {
-    this.blip(48, 0.35, 0.2 + mag * 0.04, "sine");
+    const s = this.live;
+    if (s?.ready('tower')) {
+      s.play('tower', 'wreck', 0.75 + mag * 0.4);
+      return;
+    }
+    this.blip(48, 0.35, 0.2 + mag * 0.04, 'sine');
     this.noiseBurst(0.32, 0.22, 180);
   }
 
   scrape(mag: number, material?: string): void {
-    const freq = material === "metal" ? 1400 : material === "wood" ? 700 : 420;
+    const freq = material === 'metal' ? 1400 : material === 'wood' ? 700 : 420;
     this.noiseBurst(0.07, Math.min(0.12, 0.04 + mag * 0.08), freq);
   }
 
   clatter(mag: number, material?: string): void {
-    const freq = material === "metal" ? 900 : material === "wood" ? 260 : 180;
-    this.blip(freq, 0.05, Math.min(0.1, 0.03 + mag * 0.05), "triangle");
+    const s = this.live;
+    if (s?.ready('idle')) {
+      s.play(material === 'wood' ? 'knock' : 'clack', 'wreck', 0.54 + 0.45 * mag);
+      return;
+    }
+    const freq = material === 'metal' ? 900 : material === 'wood' ? 260 : 180;
+    this.blip(freq, 0.05, Math.min(0.1, 0.03 + mag * 0.05), 'triangle');
     this.noiseBurst(0.06, Math.min(0.1, mag * 0.07), freq * 0.6);
   }
 
   /** The blade's cutting edge landing: a dull low thump with a short grit tail. */
   bladeThud(mag: number): void {
-    this.blip(58, 0.12, Math.min(0.12, 0.05 + mag * 0.06), "sine");
+    const s = this.live;
+    if (s?.ready('idle')) {
+      s.bladeSound();
+      return;
+    }
+    this.blip(58, 0.12, Math.min(0.12, 0.05 + mag * 0.06), 'sine');
     this.noiseBurst(0.05, Math.min(0.08, mag * 0.08), 260);
   }
 
-  /** Tracks binding in a hard turn: a low groan that bends upward into a short squeal. */
   trackBind(mag: number): void {
-    if (!this.ctx || !this.master || this.muted) return;
-    const ctx = this.ctx, now = ctx.currentTime, dur = 0.32 + mag * 0.12;
-    const osc = ctx.createOscillator(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(62, now);
-    osc.frequency.exponentialRampToValueAtTime(96 + mag * 40, now + dur);
-    filter.type = "lowpass";
-    filter.frequency.value = 520;
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.exponentialRampToValueAtTime(Math.min(0.09, 0.035 + mag * 0.05), now + 0.06);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(filter);
-    filter.connect(g);
-    g.connect(this.master);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
-    this.blip(1180 + mag * 220, 0.08, Math.min(0.03, mag * 0.03), "triangle");
+    const s = this.live;
+    if (s?.ready('idle')) {
+      s.play('pump', 'machine', 0.25, 0.55);
+      return;
+    }
+    this.blip(82 + mag * 16, 0.32, 0.07, 'sawtooth');
+    this.noiseBurst(0.15, 0.045, 1100);
   }
 
   private machineCue(cue: MachineCue): boolean {
@@ -264,262 +410,250 @@ export class AudioBus {
 
   /** Limit a whole run of breaking boards to a short rattle. The pool starts
    * with a hollow thump, then a brighter spray over a low breaking wave. */
-  yardBreak(cue: WorldEvent["yardCue"]): void {
-    if (!cue || !this.machineCue(cue === "splash" ? "splash" : "yard")) return;
-    if (cue === "splash") {
-      this.blip(112, .16, .12, "sine");
-      this.noiseBurst(.72, .24, 580);
-      this.noiseBurst(.38, .13, 3450);
-    } else if (cue === "glass") {
-      this.blip(2290, .12, .054, "triangle");
-      this.noiseBurst(.12, .12, 7900);
-    } else if (cue === "wood") this.breakMat(.48);
-    else this.clatter(.76, cue);
+  yardBreak(cue: WorldEvent['yardCue']): void {
+    if (!cue || !this.machineCue(cue === 'splash' ? 'splash' : 'yard')) return;
+    if (cue === 'splash') {
+      this.blip(112, 0.16, 0.12, 'sine');
+      this.noiseBurst(0.72, 0.24, 580);
+      this.noiseBurst(0.38, 0.13, 3450);
+    } else if (cue === 'glass') {
+      this.blip(2290, 0.12, 0.054, 'triangle');
+      this.noiseBurst(0.12, 0.12, 7900);
+    } else if (cue === 'wood') this.breakMat(0.48);
+    else this.clatter(0.76, cue);
   }
 
-  /** Pressurised refrigerant venting: a bright hiss that falls away as the line empties. */
   refrigerantHiss(mag: number): void {
-    if (!this.machineCue("hiss") || !this.ctx || !this.master || !this.noiseBuf) return;
-    const ctx = this.ctx, now = ctx.currentTime, dur = 0.34 + Math.min(0.2, mag * 0.12);
-    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
-    src.buffer = this.noiseBuf;
-    filter.type = "bandpass";
-    filter.Q.value = 0.9;
-    filter.frequency.setValueAtTime(5200, now);
-    filter.frequency.exponentialRampToValueAtTime(1700, now + dur);
-    g.gain.setValueAtTime(Math.min(0.11, 0.05 + mag * 0.04), now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(this.master);
-    src.start(now);
-    src.stop(now + dur + 0.02);
+    if (this.machineCue('hiss')) this.noiseBurst(0.5, 0.07 + 0.018 * mag, 5200);
   }
 
   /** Hollow sheet-metal ductwork folding: a boxy knock with a short tinny rattle. */
   ductCrunch(mag: number): void {
-    if (!this.machineCue("crunch")) return;
-    this.blip(190, 0.09, Math.min(0.09, 0.04 + mag * 0.04), "square");
-    this.blip(312, 0.06, Math.min(0.05, 0.02 + mag * 0.02), "triangle");
+    if (!this.machineCue('crunch')) return;
+    this.blip(190, 0.09, Math.min(0.09, 0.04 + mag * 0.04), 'square');
+    this.blip(312, 0.06, Math.min(0.05, 0.02 + mag * 0.02), 'triangle');
     this.noiseBurst(0.13, Math.min(0.1, 0.05 + mag * 0.04), 640);
   }
 
   /** A conductor shorting: one sharp crack and a brief mains buzz. */
   electricSnap(mag: number): void {
-    if (!this.machineCue("snap")) return;
+    if (!this.machineCue('snap')) return;
     this.noiseBurst(0.03, Math.min(0.12, 0.07 + mag * 0.04), 6000);
-    this.blip(120, 0.07, Math.min(0.06, 0.03 + mag * 0.02), "sawtooth");
+    this.blip(120, 0.07, Math.min(0.06, 0.03 + mag * 0.02), 'sawtooth');
   }
 
-  /** The grid dropping out: a hard crack, then a mains hum that sags away to nothing. */
   gridDown(): void {
-    if (!this.ctx || !this.master || this.muted) return;
-    const ctx = this.ctx, now = ctx.currentTime, dur = 0.9;
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(120, now);
-    osc.frequency.exponentialRampToValueAtTime(28, now + dur);
-    g.gain.setValueAtTime(0.09, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(g);
-    g.connect(this.master);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
-    this.noiseBurst(0.05, 0.22, 7000);
-    this.blip(2400, 0.05, 0.05, "square");
+    this.electricSnap(1.3);
+    this.blip(120, 0.42, 0.08, 'sawtooth');
+    this.blip(65, 0.53, 0.055, 'sine', 0.22);
   }
 
-  /** A lit fuel wreck: a hiss that climbs for as long as the fuse burns, over a dry crackle. */
   fuseHiss(seconds: number): void {
-    if (!this.ctx || !this.master || this.muted || !this.noiseBuf) return;
-    const ctx = this.ctx, now = ctx.currentTime;
-    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
-    src.buffer = this.noiseBuf;
-    src.loop = true;
-    filter.type = "bandpass";
-    filter.Q.value = 1.4;
-    filter.frequency.setValueAtTime(2200, now);
-    filter.frequency.exponentialRampToValueAtTime(6800, now + seconds);
-    g.gain.setValueAtTime(0.012, now);
-    g.gain.exponentialRampToValueAtTime(0.09, now + seconds);
-    g.gain.exponentialRampToValueAtTime(0.001, now + seconds + 0.05);
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(this.master);
-    src.start(now);
-    src.stop(now + seconds + 0.08);
-    this.blip(1900, 0.04, 0.03, "square");
+    this.noiseBurst(0.57, 0.065, 3900);
+    this.noiseBurst(0.37, 0.095, 5800, seconds * 0.65);
   }
 
-  /** A fuel fireball: a sub thump that falls away, a wide roar, and a crack on top. */
   fireball(mag: number): void {
-    if (!this.ctx || !this.master || this.muted) return;
-    const ctx = this.ctx, now = ctx.currentTime, dur = 0.5 + mag * 0.12;
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(96, now);
-    osc.frequency.exponentialRampToValueAtTime(30, now + dur);
-    g.gain.setValueAtTime(Math.min(0.42, 0.2 + mag * 0.07), now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(g);
-    g.connect(this.master);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
-    this.noiseBurst(0.7 + mag * 0.15, Math.min(0.34, 0.16 + mag * 0.05), 520);
+    const s = this.live;
+    if (s?.ready('boom')) {
+      s.play('boom', 'wreck', 1.42 + mag * 0.25);
+      s.play('thunder', 'wreck', 1.26, 1.05);
+      return;
+    }
+    this.blip(52, 0.57, 0.31, 'sine');
+    this.noiseBurst(0.7 + mag * 0.15, 0.25, 520);
     this.noiseBurst(0.06, 0.2, 5200);
   }
 
   /** Short overlapping sounds keep dying away when the scene is skipped, paused or muted.
    * Use the audio clock, never consume the simulation's random stream. */
-  debrisBed(town: import('../world/town').Town, ear:{x:number;y:number}): void {
+  debrisBed(town: import('../world/town').Town, ear: { x: number; y: number }): void {
     if (!this.ctx || this.muted) return;
-    const now=this.ctx.currentTime;
-    const near=(p:{x:number;y:number})=>Math.max(0,1-Math.hypot(p.x-ear.x,p.y-ear.y)/24);
-    const h=town.hazards;
-    if (now>=this.nextCrackle && h) {
-      const heat=h.pools.reduce((n,p)=>n+near(p)*p.r,0) +
-        h.burn.hot.reduce((n,p)=>n+(p.fuel==='wet'?0:near(p)*p.r),0) +
-        h.fires.reduce((n,f)=>n+near(f.building)*.45,0);
-      const flicker=.5+.5*Math.sin(now*40+Math.sin(now*74));
-      this.nextCrackle=now+.085+.146*flicker;
-      if(heat>.04){
-        const gain=Math.min(.12,.027*heat);
-        this.noiseBurst(.49,gain,240+flicker*221);
-        this.noiseBurst(.024+flicker*.039,gain*.39,1600+flicker*4300);
+    const now = this.ctx.currentTime;
+    const near = (p: { x: number; y: number }) => Math.max(0, 1 - Math.hypot(p.x - ear.x, p.y - ear.y) / 24);
+    const h = town.hazards;
+    if (now >= this.nextCrackle && h) {
+      const heat =
+        h.pools.reduce((n, p) => n + near(p) * p.r, 0) +
+        h.burn.hot.reduce((n, p) => n + (p.fuel === 'wet' ? 0 : near(p) * p.r), 0) +
+        h.fires.reduce((n, f) => n + near(f.building) * 0.45, 0);
+      const flicker = 0.5 + 0.5 * Math.sin(now * 40 + Math.sin(now * 74));
+      this.nextCrackle = now + 0.085 + 0.146 * flicker;
+      if (heat > 0.04) {
+        const gain = Math.min(0.12, 0.027 * heat);
+        this.noiseBurst(0.49, gain, 240 + flicker * 221);
+        this.noiseBurst(0.024 + flicker * 0.039, gain * 0.39, 1600 + flicker * 4300);
       }
     }
-    const water=town.water;
-    if(water && now>=this.nextWash) {
-      this.nextWash=now+.128;
-      const wash=water.surge*water.sources.reduce((v,s)=>Math.max(v,near(s)),0);
-      const gain=.132*wash+.046*water.wake;
-      if(gain>.004){
-        this.noiseBurst(.67,gain,460+260*wash);
-        this.noiseBurst(.39,gain*.78,2300+850*Math.sin(now*18));
+    const water = town.water;
+    if (water && now >= this.nextWash) {
+      this.nextWash = now + 0.128;
+      const wash = water.surge * water.sources.reduce((v, s) => Math.max(v, near(s)), 0);
+      const gain = 0.132 * wash + 0.046 * water.wake;
+      if (gain > 0.004) {
+        this.noiseBurst(0.67, gain, 460 + 260 * wash);
+        this.noiseBurst(0.39, gain * 0.78, 2300 + 850 * Math.sin(now * 18));
       }
-      if(h?.burn.fronts.some(p=>p.kind==='steam'&&p.age<.55&&near(p)>.12))this.noiseBurst(.48,.07,6300);
+      if (h?.burn.fronts.some((p) => p.kind === 'steam' && p.age < 0.55 && near(p) > 0.12))
+        this.noiseBurst(0.48, 0.07, 6300);
     }
-    if(now>=this.nextSlide && town.loose) {
-      this.nextSlide=now+.126;
-      const flow=town.loose.sources.reduce((n,p)=>n+near(p),0);
-      if(flow>.1)this.noiseBurst(.46,Math.min(.074,flow*.023),1150+270*Math.sin(now*11));
+    if (now >= this.nextSlide && town.loose) {
+      this.nextSlide = now + 0.126;
+      const flow = town.loose.sources.reduce((n, p) => n + near(p), 0);
+      if (flow > 0.1) this.noiseBurst(0.46, Math.min(0.074, flow * 0.023), 1150 + 270 * Math.sin(now * 11));
     }
   }
 
   crunch(mag: number): void {
     this.noiseBurst(0.12, 0.1 + mag * 0.06, 220);
-    this.blip(70, 0.08, 0.06, "sine");
+    this.blip(70, 0.08, 0.06, 'sine');
   }
 
   bowlingPins(): void {
     if (!this.ctx || !this.master || this.muted) return;
-    const ctx = this.ctx, master = this.master, now = ctx.currentTime;
-    // A short, staggered cluster of hollow wooden knocks; no timers or sound downloads.
-    for (let i = 0; i < 10; i++) {
-      const start = now + i * .022 + (i % 3) * .009;
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.type = 'triangle'; osc.frequency.setValueAtTime(420 + (i * 137 % 510), start);
-      osc.frequency.exponentialRampToValueAtTime(170 + (i * 59 % 140), start + .09);
-      gain.gain.setValueAtTime(.13 * (1 - i * .055), start);
-      gain.gain.exponentialRampToValueAtTime(.001, start + .13);
-      osc.connect(gain); gain.connect(master); osc.start(start); osc.stop(start + .15);
-      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
-    }
-    this.noiseBurst(.12,.12,1800);
+    for (let i = 0; i < 10; i++)
+      this.blip(420 + ((i * 137) % 510), 0.13, 0.13 * (1 - i * 0.055), 'triangle', i * 0.022 + (i % 3) * 0.009);
+    this.noiseBurst(0.12, 0.12, 1800);
   }
 
   /** Two resonant steel notes. Higher tiers open the upper harmonic. */
   milestone(tier: number): void {
+    const s = this.live;
+    if (s?.ready('idle')) {
+      if (s.gate('milestone', 0.36)) {
+        s.desk('cash', 0.68);
+        s.desk('bell', 0.89, tier > 8 ? 1.14 : 1, 0.19);
+      }
+      return;
+    }
     if (this.muted || this.ctx?.state !== 'running') return;
     const note = tier === 1 ? 116 : tier < 5 ? 294 : tier < 12 ? 392 : tier < 20 ? 494 : 587;
-    this.blip(note, .18, .11, 'triangle');
-    this.blip(note * 1.5, .26, .075, 'sine');
-    if (tier >= 8) this.blip(note * 2, .42, .045, 'sine');
+    this.blip(note, 0.18, 0.11, 'triangle');
+    this.blip(note * 1.5, 0.26, 0.075, 'sine');
+    if (tier >= 8) this.blip(note * 2, 0.42, 0.045, 'sine');
   }
 
   /** Schedule on the audio clock so the last impact lands with the turntable. */
   install(kind: ShopCue): void {
+    const s = this.live;
+    if (s?.ready('idle')) {
+      s.install(kind);
+      return;
+    }
     if (this.muted || this.ctx?.state !== 'running') return;
     if (kind === 'spray') {
-      for (const t of [0, .24]) {
-        this.noiseBurst(.32, .13, 7400, t);
-        this.blip(1240, .032, .035, 'triangle', t);
+      for (const t of [0, 0.24]) {
+        this.noiseBurst(0.32, 0.13, 7400, t);
+        this.blip(1240, 0.032, 0.035, 'triangle', t);
       }
     } else if (kind === 'wrench') {
-      this.noiseBurst(.39, .12, 2700);
-      for (const t of [.07, .115, .16, .21, .27, .34]) {
-        this.noiseBurst(.044, .16, 3900, t);
-        this.blip(188 - t * 165, .055, .13, 'triangle', t);
+      this.noiseBurst(0.39, 0.12, 2700);
+      for (const t of [0.07, 0.115, 0.16, 0.21, 0.27, 0.34]) {
+        this.noiseBurst(0.044, 0.16, 3900, t);
+        this.blip(188 - t * 165, 0.055, 0.13, 'triangle', t);
       }
     } else if (kind === 'construction') {
-      for (const t of [0, .21, .42]) {
-        this.noiseBurst(.14, .26, 950, t);
-        this.blip(83, .19, .22, 'sine', t);
+      for (const t of [0, 0.21, 0.42]) {
+        this.noiseBurst(0.14, 0.26, 950, t);
+        this.blip(83, 0.19, 0.22, 'sine', t);
       }
     } else {
-      this.noiseBurst(.095, .14, 3100);
-      this.blip(410, .075, .09, 'triangle');
+      this.noiseBurst(0.095, 0.14, 3100);
+      this.blip(410, 0.075, 0.09, 'triangle');
     }
-    const end = kind === 'latch' ? .14 : kind === 'construction' ? .58 : .46;
-    this.noiseBurst(.086, .2, 1150, end);
-    this.blip(104, .16, .18, 'sine', end);
-    this.blip(785, .22, .075, 'triangle', end);
-    this.blip(1175, .22, .045, 'sine', end + .052);
+    const end = kind === 'latch' ? 0.14 : kind === 'construction' ? 0.58 : 0.46;
+    this.noiseBurst(0.086, 0.2, 1150, end);
+    this.blip(104, 0.16, 0.18, 'sine', end);
+    this.blip(785, 0.22, 0.075, 'triangle', end);
+    this.blip(1175, 0.22, 0.045, 'sine', end + 0.052);
   }
 
   cash(): void {
-    this.blip(660, 0.08, 0.09, "square");
-    this.blip(880, 0.1, 0.07, "square");
+    const s = this.live;
+    if (s?.ready('idle')) {
+      if (s.gate('counter', 0.27)) s.desk('cash', 0.53, 1.32);
+      return;
+    }
+    this.blip(660, 0.08, 0.09, 'square');
+    this.blip(880, 0.1, 0.07, 'square');
+  }
+
+  page(): void {
+    if (this.live?.ready('file')) this.live.desk('file', 0.72, 1.24);
+    else this.switchClick();
   }
 
   switchClick(): void {
-    this.blip(210, 0.035, 0.07, "triangle");
+    const s = this.live;
+    if (s?.ready('idle')) {
+      s.desk('button', 0.96);
+      return;
+    }
+    this.blip(210, 0.035, 0.07, 'triangle');
     this.noiseBurst(0.018, 0.035, 1600);
   }
 
-/** Dispatch on the radio: a squelch of static and a two-tone chirp. `clear` is the falling pair of a channel going quiet. */
-  radio(kind: "dispatch" | "alert" | "clear"): void {
+  /** Dispatch on the radio: a squelch of static and a two-tone chirp. `clear` is the falling pair of a channel going quiet. */
+  radio(kind: 'dispatch' | 'alert' | 'clear', cue?: AuthorityCue): void {
+    // The untagged alert is also used for vehicle damage warnings.
+    if ((cue || kind === 'dispatch') && this.stage?.mix.dispatch === false) return;
+    if (this.live?.ready('squelch')) {
+      this.live.radio(kind, cue);
+      return;
+    }
     if (this.muted || this.ctx?.state !== 'running') return;
-    const [a, b] = kind === "dispatch" ? [980, 1320] : kind === "alert" ? [620, 930] : [520, 390];
-    this.noiseBurst(kind === "clear" ? 0.16 : 0.09, 0.1, 2600);
-    this.blip(a, 0.07, 0.06, "square");
-    this.blip(b, kind === "clear" ? 0.22 : 0.12, 0.045, "square");
+    const [a, b] = kind === 'dispatch' ? [980, 1320] : kind === 'alert' ? [620, 930] : [520, 390];
+    this.noiseBurst(kind === 'clear' ? 0.16 : 0.09, 0.1, 2600);
+    this.blip(a, 0.07, 0.06, 'square');
+    this.blip(b, kind === 'clear' ? 0.22 : 0.12, 0.045, 'square');
   }
 
   permitStamp(): void {
+    const s = this.live;
+    if (s?.ready('idle')) {
+      s.desk('stamp', 2.1, 0.82);
+      s.desk('clack', 0.7, 1.15, 0.066);
+      s.desk('page', 0.42, 0.95, 0.12);
+      return;
+    }
     if (this.muted || this.ctx?.state !== 'running') return;
-    this.blip(85, 0.11, 0.25, "sine");
+    this.blip(85, 0.11, 0.25, 'sine');
     this.noiseBurst(0.075, 0.25, 850);
   }
 
   typewriterKey(index: number): void {
+    const s = this.live;
+    if (s?.ready('idle')) {
+      s.desk('key', 0.92, 0.83 + (index % 4) * 0.093);
+      return;
+    }
     if (this.muted || this.ctx?.state !== 'running') return;
     this.noiseBurst(0.026, 0.12, 2200 + (index % 3) * 240);
-    this.blip(1250 + (index % 4) * 110, 0.018, 0.06, "triangle");
-    this.blip(165, 0.035, 0.07, "square");
+    this.blip(1250 + (index % 4) * 110, 0.018, 0.06, 'triangle');
+    this.blip(165, 0.035, 0.07, 'square');
   }
 
   blip(freq: number, dur: number, gain: number, type: OscillatorType, delay = 0): void {
-    if (!this.ctx || !this.master) return;
+    if (this.muted || !this.ctx || !this.master) return;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = type;
     osc.frequency.value = freq;
     const start = this.ctx.currentTime + delay;
     g.gain.setValueAtTime(gain, start);
-    g.gain.exponentialRampToValueAtTime(.001, start + dur);
+    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
     osc.connect(g);
-    g.connect(this.master);
+    g.connect(this.stage?.buses.wreck ?? this.master);
     osc.start(start);
-    osc.stop(start + dur + .02);
+    osc.stop(start + dur + 0.02);
   }
 
   noiseBurst(dur: number, gain: number, freq: number, delay = 0): void {
-    if (!this.ctx || !this.master || !this.noiseBuf) return;
+    if (this.muted || !this.ctx || !this.master || !this.noiseBuf) return;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
     const filter = this.ctx.createBiquadFilter();
-    filter.type = "lowpass";
+    filter.type = 'lowpass';
     filter.frequency.value = freq;
     const g = this.ctx.createGain();
     const start = this.ctx.currentTime + delay;
@@ -527,7 +661,7 @@ export class AudioBus {
     g.gain.exponentialRampToValueAtTime(0.001, start + dur);
     src.connect(filter);
     filter.connect(g);
-    g.connect(this.master);
+    g.connect(this.stage?.buses.wreck ?? this.master);
     src.start(start);
     src.stop(start + dur + 0.02);
   }

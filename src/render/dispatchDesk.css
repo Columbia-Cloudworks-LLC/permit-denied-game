@@ -449,3 +449,6 @@
   .pause-open .menu-body:has(.cloud-report) .desk-tools { grid-row: 4; padding: 3px 0 0; }
   .pause-open .cloud-report dl { column-gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 173px), 1fr)); }
 }
+.sound-desk { color: #f3ebd8; background: #252a25; border: 1px solid #777969; border-radius: 4px; }
+.sound-desk summary { padding: 12px; font: bold 15px Arial,sans-serif; cursor: pointer; color: #ffda91; }
+.sound-desk summary:focus-visible { outline: 2px solid var(--brass); }

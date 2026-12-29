@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCellDamage, createBuildingFromArchetype, stepStructures } from './building';
-import { cellWorldBox, type Building } from './types';
+import { cellWorldBox, type Building, type WorldEvent } from './types';
 import { ParticlePool } from '../fx/particles';
 import { createTown } from '../world/town';
 import { createDozer, stepDozer } from '../vehicle/dozer';
@@ -37,7 +37,9 @@ describe('authored tower core', () => {
     expect(b.coreCollapse!.capacity).toBe(.5);
     expect(b.coreCollapse!.phase).toBe('standing');
     applyCellDamage(b, supports.find(c => c.gx !== 6)!, 999, 0, -1, p, []);
-    stepStructures([b], 1 / 60, p, []);
+    const warning: WorldEvent[] = [];
+    stepStructures([b], 1 / 60, p, warning);
+    expect(warning.some(e => e.kind === 'snap' && e.coreCue === 'warning')).toBe(true);
     expect(b.coreCollapse!.phase).toBe('warning');
     expect(b.coreCollapse!.drop).toBe(0);
     let lastDrop = 0, pulses = 0, cash = 0;
@@ -95,6 +97,16 @@ describe('authored tower core', () => {
     expect(far.vx).toBe(0); expect(far.track).toBe(0);
     town.pile.removeOwner('tower-test');
     expect(town.pile.mass.reduce((a, v) => a + v, 0)).toBeLessThan(.001);
+  });
+
+  it('signals one release followed by material-specific debris outside the shock radius', () => {
+    const town = createTown({ towerTest: true }), b = town.buildings[0]!, p = new ParticlePool();
+    const far = createDozer(b.x + 100, b.y, 0), events: WorldEvent[] = [];
+    for (let pulse = 0; pulse < 7; pulse++) {
+      applyCoreImpact(town, far, p, {building:b, pulse, mass:{concrete:1}}, events);
+    }
+    expect(events.map(e => e.coreCue)).toEqual(['release', 'debris', 'debris']);
+    expect(events.every(e => e.material === b.construction.structure && e.mag === .3)).toBe(true);
   });
 
   it('validates authored core positions and reports their package file and building ID', () => {

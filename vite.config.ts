@@ -79,7 +79,7 @@ export default defineConfig({
     includeManifestIcons: false,
     injectManifest: {
       rollupFormat: 'iife',
-      globPatterns: ['index.html', 'assets/**/*.{js,css}', 'pwa/*.png', 'messenger/*.webp', 'brand/favicon.ico', 'brand/Columbia-Cloudworks-Icon-Small.png', 'manifest.webmanifest', 'build.json', 'atlas/*.{json,webp,txt}', 'atlas/prints/*.webp'],
+      globPatterns: ['index.html', 'assets/**/*.{js,css,mp3}', 'pwa/*.png', 'messenger/*.webp', 'brand/favicon.ico', 'brand/Columbia-Cloudworks-Icon-Small.png', 'manifest.webmanifest', 'build.json', 'atlas/*.{json,webp,txt}', 'atlas/prints/*.webp'],
       globIgnores: [
         '**/designer/**',
         '**/privacy/**',

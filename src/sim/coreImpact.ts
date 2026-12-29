@@ -28,5 +28,8 @@ export function applyCoreImpact(town: Town, dozer: Dozer, particles: ParticlePoo
     dozer.track = Math.min(100, dozer.track + strength * 3);
     dozer.lastImpact = .3;
   }
-  if (impact.pulse % 3 === 0) events.push({ kind: 'collapse', x: cx, y: cy, z: 0, mag: .3 + strength * 1.7 });
+  if (impact.pulse % 3 === 0) events.push({
+    kind: 'collapse', x: cx, y: cy, z: 0, mag: .3 + strength * 1.7,
+    material: b.construction.structure, coreCue: impact.pulse === 0 ? 'release' : 'debris',
+  });
 }

@@ -102,7 +102,7 @@ function updateCoreCapacity(b: Building, s: CoreCollapseState, particles: Partic
   s.phase = 'warning'; s.elapsed = 0;
   const x = b.x + b.w * b.cellSize / 2, y = b.y + b.d * b.cellSize / 2;
   particles.radialDust(x, y, b.w * b.cellSize * .35, 16);
-  events.push({ kind: 'snap', x, y, z: 1, mag: 1.2, material: b.construction.structure });
+  events.push({ kind: 'snap', x, y, z: 1, mag: 1.2, material: b.construction.structure, coreCue: 'warning' });
 }
 
 function addCoreMass(s: CoreCollapseState, m: Material, amount: number): void {
