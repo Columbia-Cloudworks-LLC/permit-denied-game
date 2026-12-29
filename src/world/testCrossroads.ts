@@ -8,9 +8,9 @@ import { createTown } from './town';
 
 // Dispatch and vehicle logic need working exits, lanes and collision targets.
 // Keep placement, traffic flow and replay tests on the generated counties.
-export function testCrossroads(level: CampaignLevelDef) {
+export function testCrossroads(level: CampaignLevelDef, seed = 19) {
   return createTown({
-    seed: 19,
+    seed,
     populate(town) {
       const size = 120;
       town.district = 'd30';

@@ -516,6 +516,12 @@ const variants = schools.filter(s => s.index > 0).map(school => {
   return freezeDefinition(def);
 });
 export const ARCHETYPES = Object.freeze([...authored, ...variants]);
+// The package parser and school variant loader validated and deeply froze
+// these exact objects. Matching an id alone cannot vouch for an edited copy.
+const catalogDefinitions = new WeakSet(ARCHETYPES);
+export function isCatalogDefinition(a: Archetype): boolean {
+  return catalogDefinitions.has(a);
+}
 const BY_ID = new Map(ARCHETYPES.map(a => [a.id, a]));
 /** Lazily loaded packages (regional landmarks) join the id lookup; `ARCHETYPES` stays the eager roster. */
 export function registerArchetypes(extra: readonly Archetype[]): void {

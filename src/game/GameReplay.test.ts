@@ -1,18 +1,12 @@
 // @vitest-environment happy-dom
-import { bootGame, frames, game, hud, internal, key, lastRoof, setupGame, useSmallCountyLayouts } from './gameTestHarness';
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { bootGame, frames, game, hud, internal, key, lastRoof, setupGame, skipWorldPaint, useSmallCountyLayouts } from './gameTestHarness';
+import { describe, expect, it, vi } from 'vitest';
 import { SIM_DT } from './constants';
 
 setupGame('ranch');
 
 describe('playthrough record and replay', () => {
-  // Replay drives every frame through Game and the HUD, including games
-  // booted mid-test. The headless app never presents the Pixi world layer.
-  beforeEach(async () => {
-    const { WorldRenderer } = await import('../render/WorldRenderer');
-    const draw = vi.spyOn(WorldRenderer.prototype, 'draw').mockImplementation(() => {});
-    onTestFinished(() => { draw.mockRestore(); });
-  });
+  skipWorldPaint();
 
   type Status = ReturnType<NonNullable<typeof window.__pd>['playthroughStatus']>;
   const pd = () => window.__pd!;

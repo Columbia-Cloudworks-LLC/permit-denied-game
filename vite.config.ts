@@ -147,8 +147,7 @@ export default defineConfig({
     port: 4173,
   },
   build: {
-    minify: "terser",
-    terserOptions: { ecma: 2022, compress: { passes: 3 } },
+    minify: "esbuild",
     target: "es2022",
     // The browser budget also checks individual chunks on the route into play.
     chunkSizeWarningLimit: 650,

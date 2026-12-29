@@ -522,8 +522,15 @@ function gableColumnsAlongY(building: Building, cells: { gx: number; gy: number 
 export function generateRoofs(building: Building): RoofSection[] {
   const roofs: RoofSection[] = [];
   const occupied = new Set(building.floorTiles.map(t => t.floor * building.w * building.d + t.gx * building.d + t.gy));
+  // Each exposed tile belongs to exactly one roof layer. Keep the original
+  // order within a floor even when callers supply interleaved tile lists.
+  const layers = Array.from({ length: building.floors }, (): Building['floorTiles'] => []);
+  for (const tile of building.floorTiles) {
+    const above = (tile.floor + 1) * building.w * building.d + tile.gx * building.d + tile.gy;
+    if (!occupied.has(above)) layers[tile.floor]?.push(tile);
+  }
   for (let floor = 0; floor < building.floors; floor++) {
-    const exposed = building.floorTiles.filter(t => t.floor === floor && !occupied.has((floor + 1) * building.w * building.d + t.gx * building.d + t.gy));
+    const exposed = layers[floor]!;
     if (!exposed.length) continue;
     const layer = { ...building, floors: floor + 1, floorTiles: exposed };
     for (const roof of generateRoofLayer(layer)) roofs.push({ ...roof, floor, id: roofs.length + 1 });

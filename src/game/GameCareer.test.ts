@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { frames, game, hud, internal, key, setupGame, useSmallCountyLayouts } from './gameTestHarness';
+import { frames, game, hud, internal, key, setupGame, skipWorldPaint, useSmallCountyLayouts } from './gameTestHarness';
 import { describe, expect, it, vi } from 'vitest';
 import { SIM_DT } from './constants';
 
 setupGame('showcase');
+skipWorldPaint();
 
 describe('career: escrow settlement and the Home Yard', () => {
   type Career = import('./career').CareerStore;

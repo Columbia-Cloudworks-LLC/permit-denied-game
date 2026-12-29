@@ -100,6 +100,16 @@ export async function bootGame() {
   internal = game as unknown as GameInternals;
 }
 
+// Replay and career drive Game and the HUD on every frame. Their headless
+// application never presents the Pixi world layer, even after a restart.
+export function skipWorldPaint() {
+  beforeEach(async () => {
+    const { WorldRenderer } = await import('../render/WorldRenderer');
+    const draw = vi.spyOn(WorldRenderer.prototype, 'draw').mockImplementation(() => {});
+    onTestFinished(() => { draw.mockRestore(); });
+  });
+}
+
 // These suites drive the real game, input and HUD. Build a fresh three-property
 // layout for control flows. Restore the generator for tests of regional
 // geometry and recorded map generation. No mutable town or game survives a test.

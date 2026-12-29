@@ -263,7 +263,8 @@ describe("track colors", () => {
     expect(new Set(soils.map((soil) => trackColor("snow", soil))).size).toBe(1);
   });
 
-  // Each independent d30 town gets its own result and the normal unit timeout.
+  // Tracks need real ground, weather and road masks. The campaign survey
+  // above covers the larger district across all four seasons.
   it.each([
     ["temperate", "winter", "clear", trackColor("snow", SOILS["dark-loam"])],
     ["sonoran-desert", "winter", "clear", SOILS["pale-caliche"].track],
@@ -273,7 +274,7 @@ describe("track colors", () => {
     ["sonoran-desert", "summer", "storm", SOILS["pale-caliche"].mud],
   ] as const)("stamps %s tracks in %s under %s weather", (region, season, weather, expected) => {
     const town = createTown({
-      district: "d30", seed: 19, campaign: campaignLevelById("village"), season, climate: CLIMATES[region], weather,
+      district: "d10", topology: "tjunction", seed: 19, season, climate: CLIMATES[region], weather,
     });
     for (let y = town.minY + 1; y < town.maxY && !town.marks.length; y += 1) {
       for (let x = town.minX + 1; x < town.maxX && !town.marks.length; x += 1) {

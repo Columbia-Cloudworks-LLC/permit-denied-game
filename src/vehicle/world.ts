@@ -530,24 +530,39 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
     settleOnGround(town, v, d, sub);
     const boxes = vehicleBoxes(v);
     const split = v.parts.some(p => p.detached);
+    let fixed = true, others = true;
+    const reach = DOZER.bladeReach + DOZER.bladeDepth + DOZER.bladeHalf * (ctx.dozer.bladeWidthMul ?? 1) + .16;
     if (!split) {
         const all = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
         boundBoxes(boxes, all);
         ctx.dynamic.grid.query(all.minX, all.minY, all.maxX - all.minX, all.maxY - all.minY, ctx.nearby);
+        // An empty street needs no per-part searches. For occupied cells
+        // keep the original contact order, including the moving dozer.
+        fixed = ctx.fixed.hasCells(all.minX, all.minY, all.maxX, all.maxY);
+        others = ctx.nearby.some(body => body.boxes[0]!.vehicle !== v);
+        const { x, y } = ctx.dozer;
+        if (!fixed && !others && (x < all.minX - reach || x > all.maxX + reach ||
+            y < all.minY - reach || y > all.maxY + reach)) {
+            confineVehicle(town, v, d);
+            return;
+        }
     }
     for (const a of boxes) {
         const bounds = boxBounds(a);
-        solidContacts(ctx, v, a, bounds);
+        if (fixed) solidContacts(ctx, v, a, bounds);
         if (split) ctx.dynamic.grid.query(bounds.x, bounds.y, bounds.w, bounds.d, ctx.nearby);
-        vehicleContacts(ctx, v, a, bounds);
+        if (others) vehicleContacts(ctx, v, a, bounds);
         // Test each part (including a distant loose wheel) against the current
         // dozer position. Another contact can move the dozer mid-substep.
-        const reach = DOZER.bladeReach + DOZER.bladeDepth + DOZER.bladeHalf * (ctx.dozer.bladeWidthMul ?? 1) + .16;
         if (!ctx.dozer.fall && Math.abs(a.x - ctx.dozer.x) <= bounds.w / 2 + reach && Math.abs(a.y - ctx.dozer.y) <= bounds.d / 2 + reach) {
             dozerContact(ctx, v, a);
             bladeContacts(ctx, v, a);
         }
     }
+    confineVehicle(town, v, d);
+}
+
+function confineVehicle(town: Town, v: VehicleState, d: ReturnType<typeof vehicleDefinition>): void {
     const margin = town.perimeter ? Math.hypot(d.length, d.width) * v.scale / 2 : d.width;
     keepInside(town, v, margin);
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assignTileRooms, roomAt, validateLayout, type LayoutDef, type RoomRecipe } from "./construction";
 import { ParticlePool } from "../fx/particles";
 import { SIM_DT } from "../game/constants";
-import { applyCellDamage, createBuilding, createBuildingFromArchetype, stepStructures } from "./building";
+import { applyCellDamage, createBuilding, createBuildingFromArchetype, createBuildingFromDefinition, probeBuildingDecor, stepStructures } from "./building";
 import { archetypeById, ARCHETYPES } from "../world/archetypes";
 const brick = archetypeById("rivertown");
 import { fixtureExposed, fixtureSolid, fixtureSupported, interiorFloorCoverage } from "./interior";
@@ -47,6 +47,31 @@ describe("shared building construction", () => {
     b.layout = { ...b.layout, rooms: b.layout.rooms.map(r => ({ ...r, id: "edited-" + r.id })) };
     assignTileRooms(b);
     expect(b.floorTiles.map(t => t.roomId)).toEqual(ids());
+  });
+
+  it("preserves replay ids across a rejected footprint and validates edits with a catalog id", () => {
+    const first = createBuildingFromDefinition(brick, "A", 0, 0);
+    probeBuildingDecor("ranch");
+    expect(createBuildingFromDefinition(brick, "B", 0, 0).id).toBe(first.id + 2);
+    const layout = { ...brick.layout, rooms: [...brick.layout.rooms, brick.layout.rooms[0]!] };
+    expect(() => createBuildingFromDefinition({ ...brick, layout }, "edited", 0, 0)).toThrow("Invalid building");
+  });
+
+  it("keeps the ordered support line for inset floors and full-width decks", () => {
+    for (const a of [brick, ARCHETYPES.find(a => a.openDecks && a.floors > 1)!,
+      ARCHETYPES.find(a => a.sections && a.floors > 1)!]) {
+      const b = createBuildingFromDefinition(a, "Survey", 0, 0);
+      const lines = new Set<string>();
+      for (const tile of b.floorTiles) {
+        const key = tile.floor + "/" + tile.gx;
+        if (!tile.floor || lines.has(key)) continue;
+        lines.add(key);
+        const expected = b.cells.filter(c => c.floor === tile.floor - 1 && c.isSupport &&
+          (a.openDecks || Math.abs(c.gx - tile.gx) <= 1)).map(c => ({ gx: c.gx, gy: c.gy }));
+        expect(tile.support).toEqual(expected);
+      }
+      expect(lines.size).toBeGreaterThan(0);
+    }
   });
 
   it("rejects invalid content recipes before generation", () => {
@@ -178,6 +203,7 @@ describe("shared building construction", () => {
 
   it.each(ARCHETYPES.map(a => a.id))("settles complete %s demolition without floating contents or repeating spawns", id => {
     const b = createBuildingFromArchetype(id, "DOWN", 0, 0);
+    expect(probeBuildingDecor(id)).toEqual(b.decorBoxes);
     for (const c of b.cells) smash(b, c.floor, c.gx, c.gy);
     settle(b, b.coreCollapse ? 8 : 4);
     expect(b.fullyDown).toBe(true);

@@ -165,7 +165,9 @@ jobs:
       - name: Require both privacy suites
         run: test "${{ needs.privacy-browser.result }}" = success
 
-  windows-build:
+  # The compiler, script suite and campaign matrix only read sources.
+  # Give the bundle and PWA their own clean Windows filesystem.
+  windows-checks:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -179,16 +181,28 @@ jobs:
       - run: npm run check
       - run: node --test scripts/*.test.mjs
       - run: npm run test:integration -- src/world/campaignMaps.test.ts
+
+  windows-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build:dist
       - run: node scripts/verify-pwa.mjs
 
   windows:
-    needs: [windows-unit, windows-build]
+    needs: [windows-unit, windows-checks, windows-build]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Require every shard and companion check
-        run: test "${{ needs.windows-unit.result }}" = success && test "${{ needs.windows-build.result }}" = success
+        run: test "${{ needs.windows-unit.result }}" = success && test "${{ needs.windows-checks.result }}" = success && test "${{ needs.windows-build.result }}" = success
 
   interface:
     needs: build

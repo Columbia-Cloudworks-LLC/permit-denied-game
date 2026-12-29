@@ -14,6 +14,19 @@ describe("SpatialHash", () => {
     expect(hash.query(8, 0, 1, 1, [])).toEqual([]);
   });
 
+  it("checks the whole assembly including exact cell edges and emptied buckets", () => {
+    const hash = new SpatialHash<number>(4);
+    hash.insert(4, -8, 1, 1, 9);
+    expect(hash.hasCells(-4, -12, 3.99, 0)).toBe(false);
+    expect(hash.hasCells(-4, -12, 4, -8)).toBe(true);
+    hash.remove(4, -8, 1, 1, 9);
+    expect(hash.hasCells(-4, -12, 4, -8)).toBe(false);
+    hash.insert(0, 0, 1, 1, 10);
+    expect(hash.hasCells(-4, -12, 4, 4)).toBe(true);
+    hash.clear();
+    expect(hash.hasCells(-4, -12, 4, 4)).toBe(false);
+  });
+
   it("does not collide distant cells onto the same key", () => {
     const hash = new SpatialHash<string>(1);
     hash.insert(0, 600, 0.2, 0.2, "far");

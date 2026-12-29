@@ -1375,13 +1375,19 @@ function pickSpawn(
   for (const seg of pool) {
     for (const t of [0.2, 0.35, 0.5, 0.65, 0.8]) {
       const p = samplePolyline(seg.points, t);
-      if (spawnOpen(p, buildings, props, avoid, grid)) candidates.push(p);
+      candidates.push(p);
     }
   }
-  if (prefer && candidates.length) {
-    candidates.sort((a, b) => len(a.x - prefer.x, a.y - prefer.y) - len(b.x - prefer.x, b.y - prefer.y));
+  // Rank first, then test clearance only until we have the requested
+  // open spot. Stable sorting retains the segment order for equal distances.
+  if (prefer) candidates.sort((a, b) => len(a.x - prefer.x, a.y - prefer.y) - len(b.x - prefer.x, b.y - prefer.y));
+  let chosen;
+  for (const p of candidates) {
+    if (!spawnOpen(p, buildings, props, avoid, grid)) continue;
+    chosen = p;
+    if (pick-- === 0) break;
   }
-  const chosen = candidates[Math.min(pick, Math.max(0, candidates.length - 1))];
+  // The second spawn falls back to the first if it is the only clear spot.
   if (chosen) return chosen;
   const scanned = grid ? scanForSpawn(pool, buildings, props, avoid, grid) : undefined;
   if (scanned) return scanned;
