@@ -27,10 +27,16 @@ Imagine removing all place names, flags, signature landmarks and readable signs.
 
 For each candidate cue, give observed examples over assessable examples in both areas, if countable. Distinguish absent from obscured. Report sample counts only, never convert a convenience sample into population rates. Flag shared traits, local exceptions and confounders such as building age. Explain plausible causes only when sourced.
 
+## Compare the same street in use
+
+For the strongest matched pair, follow one activity residents would recognize. Compare where people gather or cross, the mix of working and parked vehicles, or how land use and equipment change with the season. Identify a visible clue, when it applies and a nearby exception. Separate a routine day from festivals and exceptional weather. If a local sound matters, name its source and the visible clue that conveys the same thing with sound off.
+
+Where distinctive, identify one well-sourced wildlife sighting or local legend, its setting and seasonal limits. Separate documented species ranges, anecdotes, folklore and a proposed game cameo. Never infer a sighting rate or a gameplay rule from these sources. Omit the cameo when evidence is thin.
+
 ## Propose placement rules
 
 Rank the strongest cues. For each, give applicable setting, co-occurring details, exceptions, a neighboring area where it also belongs and a setting where it looks wrong. Recommend common, occasional, rare or leave unchanged as artistic choices. Separate durable features from seasonal overlays. Avoid blanket rules across a state or province.
 
 ## Design a blind visual test
 
-Describe paired scenes with the same camera, parcel use and density. Change one group of cues at a time. Give the expected tell, a misleading clue, and what would make the result inconclusive. Include a border scene, an out-of-region control and a check for excessive repetition across seeds. End with three changes worth implementing first and one tempting stereotype to avoid.
+Describe paired scenes with the same camera, parcel use and density. Change one group of cues at a time. Give the expected tell, a misleading clue, and what would make the result inconclusive. Include a border scene, an out-of-region control and a check for excessive repetition across seeds. Repeat the strongest comparison with activity absent to see whether the place still reads. End with three changes worth implementing first and one tempting stereotype to avoid.

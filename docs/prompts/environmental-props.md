@@ -24,13 +24,16 @@ Shortlist five by visibility from above, reuse potential and contribution to the
 - Two or three simple shapes, top profile, color contrast and distinctive wear
 - Ground contact or attachment point, facing direction and spacing from its anchor
 - Typical quantity, companion objects, incompatible neighbors and meaningful variants
-- Proposed treatment as a surface mark, fixed decoration, attached fixture or freestanding interactive prop, with a reason
+- Who uses it, when it appears and which doorway, walking route or vehicle turn needs to stay clear
+- Proposed treatment as a surface mark, fixed decoration, attached fixture or freestanding object, with a reason. If movable, operable or a container, identify the moving part or contents and one visible change in use
 - The cheapest detail that preserves identity at a distance and a detail safe to omit
 
 ## Compose groups that tell a story
 
 Give three small arrangements using inventory IDs. Describe the anchor, placement order, spacing, orientation, variation, clear routes and when to omit each group. Include one sparse arrangement and one lived-in arrangement. Explain how to avoid identical repetitions. Add one optional visual joke that works without text and label it invented.
 
+For one group with a moving part, load or container, if present, describe a fictional interaction using the object IDs. Identify the trigger, first visible response, what stays attached or untouched and any residue after settling. Give a visible equivalent for any proposed sound cue. Explain what resets. Keep unsupported effects out of the inventory.
+
 ## Specify tests
 
-For each shortlisted object give a setup, expected visible result and failure sign. Cover scale beside a known object, visibility against two backgrounds, placement near a wall, overlap in a dense group, loss of an attachment, and restoration after a fictional interaction. Distinguish decorative marks from objects that should block movement. Finish with a proposed first batch, a reuse map across three other settings and a list of details too small to justify separate geometry.
+For each shortlisted object give a setup, expected visible result and failure sign. Cover scale beside a known object, visibility against two backgrounds, placement near a wall, overlap in a dense group, loss of an attachment, and restoration after a fictional interaction. Distinguish visual size from the space each object should block. Include a case where decoration stays purely visual. Finish with a proposed first batch, a reuse map across three other settings and a list of details too small to justify separate geometry.

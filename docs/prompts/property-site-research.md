@@ -18,10 +18,16 @@ For a type, compare at least three examples where available, including a constra
 
 Draw a labeled top-down text plan with street edge, orientation, approximate scale, entrances, major buildings, accessory structures, parking, planting, fences and open ground. Give a legend. Explain which spaces must remain empty to make the use legible.
 
-- Inventory each component with approximate count, footprint, orientation, nearest neighbor and role. Group repeated pieces.
-- Describe public arrival, pedestrian movement and routine service circulation. Show where paths cross, turn or terminate. Distinguish a visible path from a proposed game route.
+- Give each component a short ID, approximate count, footprint, orientation, nearest neighbor and role. Group repeated pieces. Mark the street edge, a fixed reference corner and any shared attachment.
+- Follow one person from the public sidewalk across any marked crossing to a usable door or gathering place. Mark waiting space, obstacles and a second way out where available. Separately trace a typical vehicle through arrival, turning, loading or parking and departure to a continuing street. Identify tight turns, clear space and conflicts. Flag missing connections. Separate observed routes from proposed game paths.
 - Estimate the frontage split and land cover shares for the anchor example. Check for double counting and flag unknown areas. Identify distinctive seams between pavement, gravel, grass and bare ground.
 - Describe what appears beyond each edge. Include the neglected back corner and one detail linking the site to the town.
+
+## Where the site handles goods, water or equipment
+
+For the best example only, use the component IDs to describe ordinary contents, changes with season or occupancy, visible equipment and the slope across the site. Identify which neighboring surface or open area lies downhill, with any intervening walls, openings or changes in paving. Mark unavailable measurements.
+
+Propose one fictional interaction if it makes the site more legible or fun. Describe the source, what reaches which adjacent space, a visible result, an unaffected neighbor and what changes with a different load or weather condition. Distinguish working objects from decoration. Omit a chain reaction when the site works better without one.
 
 ## Turn the parcel into a reusable layout
 
@@ -29,4 +35,4 @@ Propose a compact and a full layout. For each, give approximate dimensions, a pl
 
 ## Test the assembly
 
-Give a table of setup, expected relationship, visible failure and suggested check. Cover a corner lot, reversed frontage, an undersized lot, a neighboring parcel and a repeated row of sites. Include one route through the scene, a fictional target-and-spare challenge and a reset check that preserves the neighbor. Finish with a bill of materials grouped into buildings, fixtures, outdoor props, ground treatments and decorative marks. Identify the smallest convincing playable assembly.
+Give a table of setup, expected relationship, visible failure and suggested check. Cover a corner lot, reversed frontage, an undersized lot, a neighboring parcel and a repeated row of sites. Include a clear route, an obstructed route, a fictional target-and-spare challenge with a visible finish and a reset check that preserves the neighbor. Reuse component IDs. Finish with a bill of materials grouped into buildings, fixtures, outdoor props, ground treatments and decorative marks. Identify the smallest convincing playable assembly.
