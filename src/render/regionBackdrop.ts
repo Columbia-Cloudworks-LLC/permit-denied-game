@@ -2,7 +2,7 @@ import { Graphics, type Container } from 'pixi.js';
 import { Rng } from '../game/rng';
 import { surfaceAt, type SurfaceGrid } from '../world/terrain';
 import type { Town } from '../world/town';
-import { drawGroundPoly, drawIsoBox } from './drawIso';
+import { drawFaceWindow, drawGroundPoly, drawIsoBox } from './drawIso';
 import { pavement } from './streetSurface';
 
 /** Paint once per terrain cache. No off-map entities, collisions or timers.
@@ -25,7 +25,7 @@ export function regionBackdrop(layer: Container, t: Town, grid: SurfaceGrid, dry
     drawGroundPoly(g, x, y, w, d, color, alpha, -0.04);
   const pad = expanded ? 650 : 500;
   rect(ox - pad, oy - pad, cols + 2 * pad, rows + 2 * pad, island ? sea : land);
-  const buildings: { x: number; y: number; h: number }[] = [];
+  const buildings: { x: number; y: number; h: number; street: boolean }[] = [];
   for (const vertical of [true, false])
     for (const side of [-1, 1]) {
       const n = vertical ? rows : cols;
@@ -74,7 +74,7 @@ export function regionBackdrop(layer: Container, t: Town, grid: SurfaceGrid, dry
               band(u + 0.8, v + 1.1, w - 1.6, 15.8, 0x656264);
               for (let k = 0; k < 6; k++) band(u + 1.4 + k * 1.4, v + 1.4, 0.08, 2.6, 0xdddac9);
             }
-            buildings.push({ x, y, h });
+            buildings.push({ x, y, h, street: urban && j === 0 });
             rect(x - 3 + h * 0.24, y - 3 + h * 0.48, 6, 6, 0x202428, 0.32);
           } else if (!farm) {
             for (let k = 0; k < 4; k++) {
@@ -104,9 +104,10 @@ export function regionBackdrop(layer: Container, t: Town, grid: SurfaceGrid, dry
         for (let j = 0; j < 90; j += 3) band(u - 0.06, j, 0.12, 1.6, pavement.yellow);
       }
     }
-  for (const { x, y, h } of buildings.sort((a, b) => a.x + a.y - b.x - b.y)) {
+  for (const { x, y, h, street } of buildings.sort((a, b) => a.x + a.y - b.x - b.y)) {
     const warm = rng.chance(0.45),
       w = rng.range(4.2, 7.4);
+    if (street) rect(x-w/2-.31,y-3.25,w+.66,6.68,0x201d1d,.46);
     drawIsoBox(
       g,
       x - w / 2,
@@ -121,6 +122,34 @@ export function regionBackdrop(layer: Container, t: Town, grid: SurfaceGrid, dry
     );
     if (h > 6) drawIsoBox(g, x - w / 2 + 0.4, y - 2.6, w - 0.8, 5.2, h, 0.32, 0x6d6967, 0x655e5c, 0x888782);
     drawIsoBox(g, x - 1, y - 1, 2, 2, h, 0.55, 0xcac2b6, 0x686565, 0x877d73);
+    // This row is visible right behind the tree belt on the wide pullback.
+    // Derive all variation from position to leave the skyline seed intact.
+    if (street) {
+      const x0 = x - w/2, x1 = x + w/2;
+      const levels = Math.max(1, Math.round(h/2.8)), step = h/levels;
+      for (const south of [true,false]) {
+        const face = (lo:number, hi:number, z:number, top:number, color:number) =>
+          drawFaceWindow(g,south ? x0 : x1,south ? y+3 : y-3,x1,y+3,z,top,lo,hi,0,1,color,1);
+        face(0,1,0,.22,0x3f3a39);
+        face(0,1,h-.32,h-.12,south ? 0x978670 : 0xd5c2a3);
+        for (let j=0;j<levels;j++) {
+          const base = step*j;
+          for (let k=0;k<4;k++) {
+            const door = !j && k===1;
+            const a = .055+.24*k, b = a+.166;
+            const glow = Math.sin(x*3+y+7*k+2*j) > .83;
+            face(a,b,door ? 0 : base+step*.26,base+step*.78,south ? 0x263239 : 0x324752);
+            face(a+.014,b-.014,base+step*.48,base+step*.74,glow ? 0xc39961 : south ? 0x41555e : 0x69848b);
+            face(a-.01,b+.01,base+(door ? 0 : step*.23),base+(door ? .12 : step*.28),
+              south ? 0x8e8476 : 0xc2b6a7);
+          }
+        }
+      }
+      drawIsoBox(g,x-1.06,y-1.06,2.12,2.12,h+.54,.15,0x958d80,0x625a53,0xb9ab99);
+      drawIsoBox(g,x-.65,y-.65,1.3,1.3,h+.69,.12,0x484848,0x343436,0x615e56);
+      drawIsoBox(g,x0+.54,y+1.55,.74,.74,h,.91,0xcebfa2,0x483632,0x8a5641);
+      continue;
+    }
     for (let z = 1.6; z < h - 0.5; z += 2.6) {
       drawIsoBox(g, x - w / 2 + 0.35, y + 3, w - 0.7, 0.025, z, 0.76, 0x8b958f, 0x3e5059, 0x46575f);
       drawIsoBox(g, x + w / 2, y - 2.55, 0.025, 5.1, z, 0.76, 0x8b958f, 0x3e5059, 0x46575f);

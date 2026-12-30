@@ -112,10 +112,10 @@ describe('settlement', () => {
     expect(capitol.payout).toBe(1000 + CAPITOL_BOUNTY);
   });
 
-  it('salvages 20% on failure or bailout and 25% in sandbox', () => {
-    expect(settleRun({ mode: 'challenge', outcome: 'fail', escrow: 1000, timeRemaining: 40, replay: false, capitolFirstClear: false }).payout).toBe(200);
-    expect(settleRun({ mode: 'challenge', outcome: 'bailout', escrow: 1000, timeRemaining: 40, replay: true, capitolFirstClear: false }).payout).toBe(100);
-    expect(settleRun({ mode: 'sandbox', outcome: 'bailout', escrow: 1000, timeRemaining: 0, replay: true, capitolFirstClear: false }).payout).toBe(250);
+  it('forfeits every incomplete contract and keeps Sandbox score separate', () => {
+    expect(settleRun({ mode: 'challenge', outcome: 'fail', escrow: 1000, timeRemaining: 40, replay: false, capitolFirstClear: false }).payout).toBe(0);
+    expect(settleRun({ mode: 'challenge', outcome: 'bailout', escrow: 1000, timeRemaining: 40, replay: true, capitolFirstClear: false }).payout).toBe(0);
+    expect(settleRun({ mode: 'sandbox', outcome: 'bailout', escrow: 1000, timeRemaining: 0, replay: true, capitolFirstClear: false }).payout).toBe(0);
   });
 });
 
@@ -267,5 +267,25 @@ it('ties specialty clock awards to actual salvage without multiplying score or f
   expect(settleRun({ ...quick, replay: true }).payout).toBe(625);
   expect(settleRun({ ...quick, timeRemaining: 1 }).timeBonus).toBe(TIME_BONUS_PER_SECOND);
   expect(settleRun({ ...quick, capitolFirstClear: true }).payout).toBe(1250 + CAPITOL_BOUNTY);
-  expect(settleRun({ ...quick, outcome: 'fail' }).payout).toBe(200);
+  expect(settleRun({ ...quick, outcome: 'fail' }).payout).toBe(0);
+});
+
+it('refunds each retired insurance tier once and prevents repurchase', () => {
+  const p = emptyProfile();
+  p.walletBalance = 800;
+  p.coreUpgrades.recovery = 3;
+  const storage = memory(JSON.stringify(p));
+  const career = new CareerStore(storage);
+  const refund = [1,2,3].reduce((n, level) => n + coreTrackCost('recovery', level)!, 0);
+  expect(career.profile.walletBalance).toBe(800 + refund);
+  expect(career.profile.coreUpgrades.recovery).toBe(0);
+  expect(buyCore(career, 'recovery').ok).toBe(false);
+  expect(new CareerStore(storage).profile.walletBalance).toBe(800 + refund);
+});
+
+it('includes the flat full-clear bonus only on a completed challenge', () => {
+  const run = { mode:'challenge', outcome:'win', escrow:800, timeRemaining:0, fullClear:true, replay:true, capitolFirstClear:false } as const;
+  expect(settleRun(run).payout).toBe(10400);
+  expect(settleRun({ ...run, outcome:'bailout', hazardPay:1, guardRelief:true }).payout).toBe(0);
+  expect(settleRun({ ...run, mode:'sandbox' }).payout).toBe(0);
 });

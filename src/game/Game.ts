@@ -208,7 +208,7 @@ class Game {
     if (this.mode !== 'play') return;
     if (this.playthrough.replaying) {
       if (!this.playthrough.status().paused) this.playthrough.togglePause();
-    } else if (!this.renderer.airlift?.active || this.renderer.airlift.arriving) {
+    } else {
       this.mode = 'pause';
     }
   };
@@ -393,7 +393,7 @@ class Game {
       perf: () => { this.renderer.debug.perf = !this.renderer.debug.perf; this.syncDebug(); },
     });
     this.detachInput = this.input.attach();
-    window.addEventListener('pagehide', this.cashOutOnExit);
+    window.addEventListener('pagehide', this.flushOnExit);
     await this.bindControls(root);
     this.perf.enabled = new URLSearchParams(window.location.search).get("perf") === "1";
     if (this.perf.enabled) this.ensurePerfOverlay();
@@ -1001,19 +1001,7 @@ class Game {
     if (regionId && countyIndex && this.runPays()) this.overworld?.recordVisit(regionId, countyIndex, destinationId);
     this.renderer.airlift?.discard();
     this.renderer.airlift = this.survival && this.response && this.runPays()
-      ? new this.response.Airlift(this.town, this.dozer, strike => {
-          this.playthrough.noteAction({ kind: 'rooftop' });
-          const b = strike.hit.building;
-          const value = Math.floor(strike.cash * this.combo.multiplier(this.loadout.salvageMul) * (this.rampage?.rate ?? 1));
-          if (this.rampage && !this.rampage.outcome) {
-            this.runCells += strike.cells;
-            this.rampage.gross += value;
-            this.rampage.rooftop = value;
-          } else {
-            this.career.bank(value, strike.cells, this.career.profile.wearLevel, 0, b.brandId ? [b.brandId] : []);
-          }
-          return value;
-        }) : undefined;
+      ? new this.response.Airlift(this.town, this.dozer) : undefined;
     this.runCountyCleared = !!county && !!this.countyProgress?.isCleared(county.regionId, county.index, county.destinationId);
     this.divine = this.renderer.divine = undefined;
     if (this.response && this.arcade && (replay ? this.recordedDivine : this.runEligible)) {
@@ -1094,7 +1082,7 @@ class Game {
     return this.runEligible && !this.replayRun;
   }
 
-  /** Pause quotes the same settlement as checkout without touching the ledger. */
+  /** The campaign record and wallet must quote the same final objective tick. */
   private quoteSettlement(outcome: SettlementOutcome): Settlement {
     const challenge = !!this.campaign && showCampaignHud(this.rules, this.campaign);
     const county = this.campaign?.county;
@@ -1104,6 +1092,7 @@ class Game {
       escrow: this.escrow,
       timeRemaining: this.timeLeft,
       specialty: this.contract !== 'standard',
+      fullClear: !!this.arcade?.properties.length && !this.arcade.remaining,
       replay: this.runCountyCleared,
       capitolFirstClear: outcome === "win" && !!county && county.index === CAPITOL_INDEX && county.destinationId !== OTTAWA_ID && !this.runCountyCleared,
       hazardPay: this.risk?.hazardPay,
@@ -1276,7 +1265,7 @@ class Game {
     const window = this.loadout.comboWindow;
     return {
       arcade: this.mode === 'play' ? this.arcade : undefined,
-      run: { escrow: this.rampage?.gross ?? this.escrow, multiplier: this.combo.multiplier(this.loadout.salvageMul) * (this.rampage?.rate ?? 1), comboCells: this.combo.cells, comboFill: window ? this.combo.timer / window : 0 },
+      run: { scoreOnly: this.rules.kind === 'sandbox', escrow: this.rampage?.gross ?? this.escrow, multiplier: this.combo.multiplier(this.loadout.salvageMul) * (this.rampage?.rate ?? 1), comboCells: this.combo.cells, comboFill: window ? this.combo.timer / window : 0 },
       rig, banked: this.rampage ? undefined : banked, bladeFlash: this.bladeFlash > 0,
     };
   }
@@ -1392,8 +1381,7 @@ class Game {
       this.touch?.setBlocked(true);
       // Airlift draws the world directly, bypassing the regular draw pass.
       this.syncHudVisibility();
-      if (flight.arriving) this.paintHud();
-      else this.hud.menu.show(null);
+      this.paintHud();
       const skip = this.input.consume('Escape') || this.input.consume('Enter') || this.input.consume(' ');
       this.releaseControls();
       flight.frame(realDt, skip, this.app, this.hudRoot, this.renderer, this.audio, this.followZoom, this.survival);
@@ -1847,17 +1835,19 @@ class Game {
     this.renderer.landmarkTarget = undefined;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     if (!this.response) return;
-    this.encore = new this.response.Encore(show, this.town, this.dozer, this.renderer, this.particles, reduced);
+    this.encore = new this.response.Encore(show, this.town, this.dozer, this.renderer, this.particles, reduced,
+      this.app.renderer.width - this.hud.debugDockWidth, this.app.renderer.height);
   }
 
   private skipShow() {
     if (this.encore?.skippable) this.encore.skip();
   }
 
+  // Pre-retirement recordings may contain this action. Never enter it in live play.
   private startOvertime() {
+    if (!this.playthrough.replaying) return;
     if (this.mode !== 'results' || !this.campaign?.complete || this.rampage || !this.arcade || !this.response) return;
     this.releaseControls();
-    this.playthrough.noteAction({kind:'rampage'});
     this.encore = undefined;
     this.rampage = new this.response.Rampage(this.runCells, this.runCruisers, this.survival?.kit.recovery ?? 0, this.arcade.remaining);
     this.cash = this.cashCarry = this.acc = 0;
@@ -1877,25 +1867,19 @@ class Game {
     if (this.cashHold >= .8) this.endOvertime('cash');
   }
 
-  private readonly cashOutOnExit = (event: PageTransitionEvent) => {
+  private readonly flushOnExit = (event: PageTransitionEvent) => {
     // A back/forward-cache entry resumes this same live run.
     if (!event.persisted && !this.settled && this.divine && this.runPays()) this.arcade?.flushDamage();
-    if (!event.persisted && this.rampage && !this.rampage.outcome) this.settleOvertime('cash');
   };
 
   private settleOvertime(outcome: Checkout) {
     const run = this.rampage;
     if (run && !run.outcome) this.arcade?.flushDamage();
-    if (!run || !run.close(outcome, this.arcade) || !this.runPays()) return;
-    const brands = this.town.buildings.filter(b => b.brandId && b.collapseBonusPaid).map(b => b.brandId!);
-    this.career.bank(run.payout, this.runCells - run.cells, Math.min(1, this.runCells / 600), this.runCruisers - run.wrecks, brands);
-    const county = this.campaign?.county;
-    if (county && !this.unranked) this.overworld?.recordRampage(county, this.campaign!.season, this.contract, run.seconds, run.payout, run.outcome === 'clear');
+    run?.close(outcome, this.arcade);
   }
 
   private endOvertime(outcome: Checkout) {
     if (!this.rampage || this.rampage.outcome) return;
-    if (outcome === 'cash' && this.renderer.airlift?.recover(this.dozer, () => this.endOvertime('cash'))) return;
     this.settleOvertime(outcome);
     this.releaseControls();
     this.mode = 'results';
@@ -1988,10 +1972,7 @@ class Game {
     this.death = won ? null : death;
     if (won && this.campaign && this.response) {
       const clear = this.arcade?.properties.length && !this.arcade.remaining;
-      if (clear) {
-        this.startOvertime();
-        this.endOvertime('clear');
-      } else this.beginShow(this.lastShow = this.response.pickShow(this.lastShow,Math.random(),this.town));
+      this.beginShow(this.lastShow = clear ? 'Full Clear' : this.response.pickShow(this.lastShow, Math.random(), this.town));
     } else if (!won && this.campaign && death === COPY.engineCooked) this.beginShow('Engine Cooked');
   }
 
@@ -2544,10 +2525,10 @@ private authorityHud(): HudState["authority"] {
       resubmitted: !!this.rampage || this.resubmission.used,
       survival: this.survival,
       show: this.mode === 'results' && !this.encore?.done ? this.encore : undefined,
-      canContinue: !route?.finished && !this.campaign?.victory && !this.playthrough.replaying && !!this.campaign?.complete && !this.rampage && !!this.arcade && this.survival?.engine !== 0 && this.dozer.heat < 100,
       secured: this.settlement?.payout,
+      fullClear: this.encore?.show === 'Full Clear',
+      forfeited: this.mode === 'results' && !!this.campaign && !this.campaign.complete,
       rampage: this.rampage,
-      cashHold: this.cashHold,
       hasYard: !!this.town.yard,
       focusedTest: this.rules.testMap?.kind === 'asset',
       testMapName: this.testMapName(),
@@ -2567,7 +2548,6 @@ private authorityHud(): HudState["authority"] {
         cloud: this.campus?.hud,
         divine: this.divine?.balance(),
         escrow: this.rampage?.gross ?? this.escrow,
-        bank: this.rampage ? this.rampage.gross : !this.settled && this.runPays() && this.escrow > 0 ? this.quoteSettlement("bailout").payout : 0,
         place: this.rules.cloud ? "The Cloud" : this.rules.regionId && this.rules.countyIndex
           ? this.overworld?.destinationFor(this.rules.regionId, this.rules.countyIndex, this.rules.destinationId)?.name : undefined,
       } : undefined,
@@ -2676,7 +2656,7 @@ private authorityHud(): HudState["authority"] {
     this.renderer.airlift?.discard();
     window.removeEventListener('keydown', this.toggleHud);
     this.setHudHidden(false);
-    window.removeEventListener('pagehide', this.cashOutOnExit);
+    window.removeEventListener('pagehide', this.flushOnExit);
     this.detachInput?.();
     this.app.destroy();
   }
@@ -2688,19 +2668,9 @@ private authorityHud(): HudState["authority"] {
     return !hasProgress || window.confirm(`${action}? This replaces your current run, including its demolition and escrow. You cannot undo this. Cancel to keep playing.`);
   }
 
-  private depart(action: () => void | Promise<void>) {
-    const leaving = this.mode === "pause" || this.mode === "results" || this.mode === "play";
-    const scene = this.mode === 'results' ? this.encore?.world : undefined;
-    if (leaving && this.elapsed > 0 &&
-      this.renderer.airlift?.recover(scene?.driver ?? this.dozer, action, scene?.view)) return;
-    return action();
-  }
-
   private bindHud(): void {
     this.hud.onSkip = () => this.skipShow();
-    this.hud.onRampage = () => { if (!this.playthrough.replaying && this.encore?.done && !this.resultRoute()?.finished && !this.campaign?.victory) this.startOvertime(); };
-    this.hud.onCashOut = () => { if ((this.mode === 'play' || this.mode === 'pause') && !this.playthrough.replaying) this.endOvertime('cash'); };
-    this.hud.onResultMap = region => this.depart(() => {
+    this.hud.onResultMap = region => {
       const county = this.campaign?.county;
       this.releaseControls();
       this.settleOpenRun('bailout');
@@ -2709,7 +2679,7 @@ private authorityHud(): HudState["authority"] {
       this.campaign = null;
       this.hud.menu.openResultsMap({ session: this.rules.kind, season: this.town.season, effects: this.rules.weatherDetail,
         regionId: region ? county?.regionId ?? this.rules.regionId : undefined, countyIndex: county?.index ?? this.rules.countyIndex, destinationId: county?.destinationId ?? this.rules.destinationId });
-    });
+    };
     this.hud.onMixer = host => { void this.audio.mixer(host); };
     this.hud.onPage = () => this.audio.page();
     bindHudSession(this.hud, {
@@ -2734,23 +2704,23 @@ private authorityHud(): HudState["authority"] {
         else this.audio.typewriterKey(index);
       },
       onMenu: () => { this.releaseControls(); if (this.mode === "play") this.mode = "pause"; },
-      onTitle: () => this.depart(() => { this.reports?.finish(); this.releaseControls(); this.settleOpenRun("bailout"); this.campaign = null; this.encore = undefined; this.mode = "title"; }),
+      onTitle: () => { this.reports?.finish(); this.releaseControls(); this.settleOpenRun("bailout"); this.campaign = null; this.encore = undefined; this.mode = "title"; },
       onCloud: effects => this.enterCloud(effects),
-      onHomeYard: () => this.depart(() => this.goHome()),
-      onStart: (deploy) => this.depart(() => this.deployCounty(deploy)),
+      onHomeYard: () => this.goHome(),
+      onStart: (deploy) => this.deployCounty(deploy),
       onClearProgress: async () => {
         (await this.ensureOverworld()).clearRewards();
         this.career.reset();
         (await this.ensureOverworld()).sharedCountyProgress().clearAll();
       },
-      onNextLevel: () => this.depart(() => {
+      onNextLevel: () => {
         if (!this.campaign || !this.campaign.complete || this.resultRoute()?.finished || this.campaign.victory) return;
         this.campaign = this.advanceCounty(this.campaign);
         this.contract = mapJob(this.campaign.county?.destinationId);
         this.rules.seed = this.campaign.levelSeed;
         this.reset("same");
         this.syncSessionUrl();
-      }),
+      },
       onRetryLevel: () => {
         if (!this.campaign) return;
         this.campaign = retryCampaignLevel(this.campaign);

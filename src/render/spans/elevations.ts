@@ -473,7 +473,40 @@ export function wall(g: Graphics, b: Building, s: WallSpan, a: number, detail: b
   return true;
 }
 
+// A loft bay is almost entirely glass. A generic half panel would
+// instantly reveal a light slab on the first tick of an upper floor drop.
+// Carry both planes of a corner, with the original lights and lintel.
+function fallingLoft(g: Graphics, b: Building, c: Cell, a: number, front: boolean) {
+  const s = b.cellSize, f = c.floor, t = c.fallT;
+  const i = front ? c.gx : c.gy;
+  const seed = address(b, 29 * i + 57 * f + (front ? 49 : 152));
+  const drop = t*t, theta = (1.04 + .39*seed)*drop;
+  const sin = Math.sin(theta), cos = Math.cos(theta);
+  const p = new Pen(g, (u,z,d = 0) => {
+    z *= 1 - (c.sag * .38) / H;
+    const out = (z - .42*H*t)*sin + d*cos;
+    return {
+      x: b.x + (c.gx + (front ? u : 1))*s + c.fallDx*drop + (front ? 0 : out),
+      y: b.y + (c.gy + (front ? 1 : u))*s + c.fallDy*drop + (front ? out : 0),
+      z: Math.max(.02, f*H*(1-drop) + z*cos - d*sin),
+    };
+  }, a, 1);
+  const dir = front ? "south" : "east", finish = style(b);
+  const bay: Bay = {
+    p, id: works, i, front, seed, upper: f > 0, detail: true,
+    wall: wallLight(finish.wall, dir), edge: wallLight(finish.edge, dir),
+    accent: finish.accent, frame: wallLight(finish.frame, dir), end: false,
+  };
+  if (c.damagedAtRelease) damage(bay, front && c.loadingS);
+  else loft(bay);
+}
+
 export function fallingWall(g: Graphics, b: Building, c: Cell, a: number) {
+  if (b.victoryReplay && b.archetypeId === works && c.floor && (c.exterior.south || c.exterior.east)) {
+    if (c.exterior.east) fallingLoft(g, b, c, a, false);
+    if (c.exterior.south) fallingLoft(g, b, c, a, true);
+    return;
+  }
   const t = c.fallT,
     s = b.cellSize,
     front = c.exterior.south || c.exterior.north;

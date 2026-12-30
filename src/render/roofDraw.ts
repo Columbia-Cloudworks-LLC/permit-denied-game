@@ -78,7 +78,7 @@ function islandRoofTone(seed: number): [number, number] {
 }
 
 /** Clay barrel tile, standing-seam metal or shingle for a pitched roof; the membrane family for a flat one. */
-function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean): RoofColors {
+export function roofColors(b: Building, roof: RoofSection, verts: Vert[], snow: boolean): RoofColors {
   if (roof.material === 'glass') return { top: PAL.glassLit, edge: PAL.glass };
   if (roof.style === "flat" && !b.canopy && (!snow || roof.material !== "metal")) return flatRoofTone(b, snow);
   const slope = roofSlopeLight(verts);
@@ -170,7 +170,10 @@ function drawRoofSection(
     cols.top = blockColor(roof.block);
     cols.edge = shade(cols.top, .65);
   }
-  const faded = (roof.state === "falling" ? alpha * 0.9 : alpha) * (roof.material === 'glass' ? .28 : 1);
+  // Let cracks open with separation. Avoid flashing the whole supporting
+  // grid through the membrane the instant a row of tiles loses support.
+  const separation = b.victoryReplay && roof.style === 'flat' ? Math.min(1, roof.fallT * 4) : 1;
+  const faded = alpha * (roof.state === "falling" ? 1 - .1 * separation : 1) * (roof.material === 'glass' ? .28 : 1);
   // A brand fascia paints the eave band of a flat or canopy roof; the underside keeps the roof's own edge colour.
   const rim = roof.style === "flat" ? b.fasciaColor ?? cols.edge : cols.edge;
   drawSawtoothClosures(g, roof, cols.edge, faded);

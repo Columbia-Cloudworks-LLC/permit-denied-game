@@ -7,8 +7,7 @@ import { cityArt } from './cityArt';
 import { project } from './shadowGeometry';
 
 const TAU = Math.PI * 2;
-const ochre = 0xe95820,
-  cream = 0xfff0c4,
+const cream = 0xfff0c4,
   dark = 0x322a29;
 export const fraction = (n: number) => clamp(n, 0, 1);
 export const ease = (n: number) => {
@@ -18,7 +17,6 @@ export const ease = (n: number) => {
 type Point = { x: number; y: number };
 type Pose = Point & { z: number };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const screen = (p: Pose) => worldToScreen(p.x, p.y, p.z);
 const line = (g: Graphics, a: Point, b: Point, color: number, width = 1, alpha = 1) =>
   g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color, width, alpha });
 const poly = (g: Graphics, points: Point[], color: number, alpha = 1) =>
@@ -52,10 +50,15 @@ function silk(g: Graphics, o: Pose, i: number, fold: number, t: number, load?: P
     const radius = width * r * (1 + fold * (0.16 * flute + 0.15 * Math.cos(3 * a)));
     const crease = fold * r * (flute * 0.17 + (j % 2 ? -0.12 : 0.12) + (1 - r) * 0.5 * Math.sin(4 * a + i));
     const h = rise * Math.sqrt(1 - r * r) + (j % 2 ? -0.09 : 0) * r + crease;
+    // Gather the slack cloth into pleats. The landed fabric should
+    // read as a low, rumpled bundle beside the upright recovery balloon.
+    const loose = ease((fold-.54)/.46);
+    const u = radius * Math.cos(a), v = radius * Math.sin(a);
+    const pleat = Math.sin(u*10+i+v*1.7);
     return worldToScreen(
-      o.x + radius * Math.cos(a) * (1 - 0.34 * fold) + 0.15 * h * Math.sin(3 * t + i) * (1 - fold),
-      o.y + radius * Math.sin(a) + 0.26 * fold * Math.sin(5 * a + i) * r,
-      o.z + Math.max(-0.115, h)
+      o.x + u * (1 - 0.34 * fold) + 0.15 * h * Math.sin(3 * t + i) * (1 - fold) + .12*loose*v,
+      o.y + v * (1-.48*loose) + .13 * fold * Math.sin(5 * a + i) * r + .15*loose*pleat,
+      o.z + Math.max(-0.115, h + loose * (.08*pleat - .1*r))
     );
   };
   if (load) {
@@ -82,7 +85,12 @@ function silk(g: Graphics, o: Pose, i: number, fold: number, t: number, load?: P
       peak = vertex(j, 0);
     const index = (Math.floor(j / 2) + i) % 4;
     poly(g, [a, b, n, m], shade[index]);
-    poly(g, [m, n, peak], ((fold > 0.6 ? j % 2 === 1 : sun > 0.5) ? shade : light)[index]);
+    const gathering = ease((fold - .65)/.35);
+    poly(g, [m, n, peak], (sun > .5 ? shade : light)[index]);
+    if (gathering > 0) {
+      poly(g,[m,n,peak],j%2 ? 0x452f2b : 0x87523b,gathering*(j%2 ? .63 : .33));
+      line(g,a,peak,0x3a261c,1.3,gathering*.58);
+    }
     line(g, a, b, dark, 0.75, 0.55);
     if (j % 2 === 0) {
       line(g, a, m, dark, 0.7, 0.49);
@@ -109,7 +117,13 @@ export function chutes(g: Graphics, heap: Pose, t = 4, load?: Pose) {
     }
     if (fold > 0.75) {
       const p = worldToScreen(x, y, heap.z);
-      g.ellipse(p.x, p.y, 31, 13).fill({ color: dark, alpha: (fold - 0.75) * 0.85 });
+      const opacity = ease((fold-.75)*4);
+      g.ellipse(p.x, p.y, 22, 10).fill({ color: dark, alpha: opacity*.34 });
+      for (let k = 0; k < 2; k++) {
+        const end = worldToScreen(x+.63+k*.25,y-.44+i*.42,heap.z+.03);
+        g.moveTo(p.x,p.y).quadraticCurveTo(end.x+10,p.y+9-i*4,end.x,end.y)
+          .stroke({ width:1.25,color:cream,alpha:opacity*.57 });
+      }
     }
     silk(g, at, i, fold, t, load);
   }
@@ -143,7 +157,7 @@ export function landing(g: Graphics, d: Dozer, heap: Pose, t: number, skyHeight:
 }
 
 /** Moving ground silhouette of the same twin-tail, eight-engine flying boat. */
-function sweep(g: Graphics, d: Dozer, distance: number, opacity = 1) {
+export function sweep(g: Graphics, d: Dozer, distance: number, opacity = 1) {
   const u = Math.cos(d.heading),
     v = Math.sin(d.heading);
   const shape = (a: number, b: number) => worldToScreen(d.x + a * u - b * v, d.y + a * v + b * u, d.elev);
@@ -177,49 +191,3 @@ function sweep(g: Graphics, d: Dozer, distance: number, opacity = 1) {
   }
   poly(g, sides, 0x0c1525, 0.53 * opacity);
 }
-
-export function recovery(g: Graphics, d: Dozer, p: Pose, t: number, tilt: number, still: boolean) {
-  const dx = Math.cos(d.heading),
-    dy = Math.sin(d.heading);
-  if (!still && t > 0.55 && t < 3.48) sweep(g, d, (t - 1.95) * 38);
-  const rise = ease(t / 1.06),
-    snag = ease((t - 1.65) / 0.59);
-  const length = rise * 10.3,
-    lead = snag * 9 + 0.42 * Math.sin(t * 4) * rise;
-  const at = { x: p.x + lead * dx, y: p.y + lead * dy, z: p.z + 1.4 + length - snag * 1.05 };
-  const a = screen(at);
-  airborneDozer(g, d, p, tilt, d.heading + 0.41 * Math.sin(12 * t) * snag);
-  if (!rise || still) return;
-  for (const side of [-1, 1]) {
-    const anchor = worldToScreen(p.x + side * 0.63 * dy, p.y - side * 0.63 * dx, p.z + 1.24);
-    line(g, anchor, a, 0x211d1b, 3);
-    line(g, anchor, a, 0xffed9b, 1.4);
-  }
-  if (snag > 0) {
-    const tow = worldToScreen(at.x + dx * snag * 65, at.y + dy * snag * 65, at.z + snag * 21);
-    line(g, a, tow, dark, 3);
-    line(g, a, tow, cream, 1.4);
-  }
-  // Inflating striped envelope, neck, and tied-off tail.
-  const radius = 1.12 * ease(t / 0.4);
-  const panel = (angle: number, h: number) => {
-    const r = radius * Math.sqrt(Math.max(0, 1 - (h - 1) ** 2)) * (0.83 + 0.17 * h);
-    return worldToScreen(at.x + r * Math.cos(angle), at.y + r * Math.sin(angle), at.z + radius * h * 1.55);
-  };
-  for (let i = 0; i < 24; i++) {
-    const j = (i % 2 ? 15 + (i + 1) / 2 : 15 - i / 2) % 24;
-    const a = (j * TAU) / 24,
-      b = ((j + 1) * TAU) / 24;
-    const front = Math.cos(a - 0.79);
-    for (let k = 0; k < 10; k++) {
-      const l = k * 0.2,
-        r = l + 0.2;
-      const paint = k === 4 || k === 5 ? cream : front > 0.83 ? 0xd43c23 : front > 0.38 ? ochre : 0xff9d33;
-      poly(g, [panel(a, l), panel(b, l), panel(b, r), panel(a, r)], paint);
-    }
-  }
-  const shine = panel(1.77, 1.68);
-  g.ellipse(shine.x, shine.y, 6 * radius, 3 * radius).fill({ color: 0xfff6cb, alpha: 0.8 });
-  g.circle(a.x, a.y, 4 * rise).fill(navy);
-}
-const navy = 0x193748;

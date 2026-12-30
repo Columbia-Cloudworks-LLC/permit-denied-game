@@ -21,11 +21,12 @@ describe('Heavy Shop', () => {
     const {career, actions, host, button} = garage(50000);
     expect(host.querySelectorAll('[data-buy-core]')).toHaveLength(1);
     button('[data-shop-tab=business]').click();
-    button('[data-part="2"]').click();
-    button('[data-buy-core=recovery]').click();
-    expect(career.profile.coreUpgrades.recovery).toBe(1);
-    expect(career.profile.walletBalance).toBe(50000 - coreTrackCost('recovery',1)!);
-    expect(button('[data-buy-core=recovery]')).toBeTruthy();
+    expect(host.querySelector('[data-part="2"]')).toBeNull();
+    button('[data-part="1"]').click();
+    button('[data-buy-core=drone]').click();
+    expect(career.profile.coreUpgrades.drone).toBe(1);
+    expect(career.profile.walletBalance).toBe(50000 - coreTrackCost('drone',1)!);
+    expect(button('[data-buy-core=drone]')).toBeTruthy();
     expect(actions.purchased).toHaveBeenCalledOnce();
     expect(actions.purchased).toHaveBeenCalledWith('wrench');
     expect(host.querySelector('.turntable')?.getAttribute('data-install')).toBe('wrench');

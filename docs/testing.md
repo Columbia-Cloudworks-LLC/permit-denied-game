@@ -8,7 +8,7 @@ Use the [destruction inspector](destruction-audit.md) to review individual piece
 
 Run `node scripts/stock-trials.mjs --ids=gn-4887398` for a stock Chicago run. Add `--weather=worst` for severe weather, or omit the IDs to cover the atlas. Each JSON line reports objective times, the outcome and vehicle condition. Check outcomes explicitly. The driver uses simulation coordinates, so a win establishes feasibility only.
 
-After `npm run build:dist`, run `node scripts/capture-visibility.mjs` to check rendered markers in severe weather. For the UI flow, restart a map from pause, check a completed task and its bonus, then leave via World Map after a destructive celebration. Pickup should retain the rubble. Continue Rampage should resume the original simulation with the original damage and separate earnings.
+After `npm run build:dist`, run `node scripts/capture-visibility.mjs` to check rendered markers in severe weather. For the UI flow, restart a map from pause, check a completed task and its bonus, then leave via World Map after a destructive celebration. Confirm the receipt appears once, Sandbox is available on a revisit and neither skipping nor returning to the map triggers another recovery or payout. Check early exit and restart with pending earnings. Both should preserve the original wallet balance.
 
 ## Catalog changes
 

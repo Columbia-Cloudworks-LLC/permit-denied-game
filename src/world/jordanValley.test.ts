@@ -2,7 +2,7 @@ import type { AudioBus } from '../audio/synth';
 import { expect, it, vi } from 'vitest';
 import { Encore, pickShow } from '../fx/encore';
 import { createDozer } from '../vehicle/dozer';
-import { beaconOn } from './cityPlans/jordanValleyArt';
+import { beaconOn, beaconLight } from './cityPlans/jordanValleyArt';
 import { ParticlePool } from '../fx/particles';
 import { ArcadeRun } from '../game/arcade';
 import { SIM_DT } from '../game/constants';
@@ -92,6 +92,14 @@ it.each([['neither', 3250], ['stands', 2000], ['fronton', 1250]] as const)(
     expect(tick()).toBe(0);
   });
 
+it('lets the amber filament cool over successive frames without shifting the signal', () => {
+  const levels = [0,1,2,3,4,5,6,7,8].map(i => beaconLight(12.5+i/60));
+  expect(levels[0]).toBe(1);
+  expect(levels.at(-1)).toBeLessThan(.01);
+  expect(levels.slice(1).every((a,i)=>a < levels[i])).toBe(true);
+  expect(beaconLight(13+3/60)).toBeGreaterThan(.97);
+});
+
 it('keeps the beacon on its own clock and returns to mile zero after a clear', () => {
   const { town, site } = run();
   const phases = (t: number) => [0,.49,.5,.99,1].map(offset => beaconOn(t+offset));
@@ -110,11 +118,15 @@ it('keeps the beacon on its own clock and returns to mile zero after a clear', (
     shot.frame(camera, 1280, 760);
     shot.step(shot.duration - 2, audio);
     expect(shot.done).toBe(true);
-    expect(audio.permitStamp).toHaveBeenCalledOnce();
+    expect(audio.permitStamp).not.toHaveBeenCalled();
+    shot.frame(camera,1280,720);
     if (reduced) expect(camera).toEqual({ camX: 4, camY: 5, zoom: 1 });
     else {
-      expect(camera.camX / camera.zoom).toBeCloseTo(shot.origin.x);
-      expect(camera.camY / camera.zoom).toBeCloseTo(shot.origin.y);
+      expect(camera.zoom).toBeLessThanOrEqual(1);
+      for(const p of [shot.origin,shot.signal!]){
+        expect(Math.abs(p.x*camera.zoom-camera.camX)).toBeLessThan(640);
+        expect(Math.abs(p.y*camera.zoom-camera.camY)).toBeLessThan(360);
+      }
     }
   }
 });

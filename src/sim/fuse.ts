@@ -15,6 +15,8 @@ export interface Fuse {
   dirX: number;
   dirY: number;
   sparkT: number;
+  /** Only scripted charges reserve neighboring buildings for a later cue. */
+  reserved?: ReadonlySet<Building>;
   /** Radius of the vessel that is bursting, when it has one: its cloud leaves from the rim. */
   rim?: number;
 }

@@ -12,6 +12,8 @@ import {
   ChunkSplitMemory,
   coalesceStaticChunks,
   debugViewSignature,
+  detailZoom,
+  distantBuilding,
   facadeZoom,
   SPLIT_HOLD_FRAMES,
   type ChunkCommand,
@@ -19,6 +21,21 @@ import {
 
 describe("building render lod", () => {
   const view = defaultDebugView();
+
+  it("holds the opening street and skyline art throughout a victory pullback", () => {
+    let detail = 1.15, facade = detail;
+    const lots = Array.from({ length: 80 }, (_, i) => i);
+    for (let n = 0; n < 690; n++) {
+      const lens = 1.15 - .92 * n / 689;
+      detail = detailZoom(lens, detail, 1.15);
+      facade = facadeZoom(detail, facade, 0);
+      expect(lots.some(id => distantBuilding(facade, id))).toBe(false);
+      expect(detail).toBe(1.15);
+    }
+    expect(detailZoom(.23, .4, .4)).toBe(.4);
+    const normal = facadeZoom(detailZoom(.23, detail), facade, 5);
+    expect(lots.every(id => distantBuilding(normal, id))).toBe(true);
+  });
 
   it("reuses prepared facades through reversals and settles back to the original art", () => {
     let z = facadeZoom(.8, .4, .01);

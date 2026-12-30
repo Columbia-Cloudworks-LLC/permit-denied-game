@@ -75,7 +75,7 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="game-root"><canvas tabindex="0"></canvas></div><div id="host"></div>';
   parent = document.querySelector<HTMLElement>('#host')!;
   actions = {
-    mixer: vi.fn(), pageSound: vi.fn(), cloud: vi.fn(), abortMap: vi.fn(), cashOut: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
+    mixer: vi.fn(), pageSound: vi.fn(), cloud: vi.fn(), abortMap: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
     click: vi.fn(), unlockSound: vi.fn(() => Promise.resolve()), titleSound: vi.fn(), homeYard: vi.fn(), clearProgress: vi.fn(),
   };
   menu = new OperatorMenu(parent, actions);
@@ -483,11 +483,10 @@ it('confirms each mission exit and offers only mission controls', () => {
   expect(actions.resume).toHaveBeenCalledOnce();
 });
 
-it('offers cash out while paused in overtime', () => {
-  menu.show('pause', {...running, overtime: true});
-  button('[data-menu-action=end-rampage]').click();
-  expect(actions.cashOut).toHaveBeenCalledOnce();
-  expect(menu.root.querySelector('[data-menu-action=abort-yard]')).toBeNull();
+it('offers ordinary exits without an overtime option', () => {
+  menu.show('pause', running);
+  expect(menu.root.querySelector('[data-menu-action=end-rampage]')).toBeNull();
+  expect(menu.root.querySelector('[data-menu-action=abort-yard]')).not.toBeNull();
 });
 
 // Exercise the underlying paused atlas independently of the mission exit controls.
@@ -781,7 +780,7 @@ it('reaches the Home Yard from the world and state maps and the title page', asy
 
 it('inks the hometown without creating a region, confirms settlement and restores the paused map', async () => {
   showRegions('US-MI', 'US-TX');
-  menu.show('pause', { ...running, bank: 987 });
+  menu.show('pause', { ...running, escrow: 987 });
   await pauseMap('world-map');
   const home = menu.root.querySelector<SVGPathElement>('[data-atlas-home]')!;
   expect(home.getAttribute('aria-label')).toContain('Villa Porvenir');
@@ -808,13 +807,13 @@ it('resumes the same yard when Mexico is picked during dispatch', async () => {
 });
 
 it('quotes the current settlement and restores focus when a bailout is canceled', () => {
-  menu.show('pause', { ...running, escrow: 12345, bank: 1234, clock: 222, place: 'Hamilton' });
+  menu.show('pause', { ...running, escrow: 12345, clock: 222, place: 'Hamilton' });
   expect(menu.root.querySelector('.pause-ledger')!.textContent).toMatch(/Hamilton.*03:42.*12,345/s);
   const yard = button('[data-menu-action="abort-yard"]');
   yard.focus();
   yard.click();
   expect(document.activeElement).toBe(button('[data-menu-action=stay]'));
-  expect(menu.root.querySelector('#exit-message')!.textContent).toContain('$1,234');
+  expect(menu.root.querySelector('#exit-message')!.textContent).toContain('lose $12,345');
   key(menu.root, { key: 'Escape' });
   expect(actions.homeYard).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(yard);

@@ -15,10 +15,6 @@
 .condition small { display:block; margin-top:5px; color:#9ac6bc; font-size:10px }
 .condition.weld { border-color:#74fbf7 }
 .condition.hit { border-color:#f96a42; box-shadow:0 0 12px #ff481d77 }
-#hud-root #cash-out {
-  position:absolute; bottom:calc(var(--deck-height) + 13px); right:24px; border-color:#e8be51;
-  background:linear-gradient(90deg,#9b631b var(--hold),#182219ee var(--hold)); color:#ffdb76;
-}
 .overtime-offer,.overtime-ledger { border-block:1px dashed #cfc29977; padding:10px 0; display:grid; gap:6px; font:13px/1.4 var(--mono) }
 .overtime-offer b,.overtime-ledger span:last-child { color:#f7cb64; font-size:16px }
 .overtime-ledger span { display:flex; justify-content:space-between }
@@ -31,19 +27,19 @@
   padding:.12em .18em; color:#ffe9bd; border:.095em double currentColor;
   background:#9a281edd; box-shadow:0 4px 20px #120c0880; animation:stamp-strike .25s ease-out both;
 }
-.encore span { transform:translate(-50%,-50%); border:none; background:none; box-shadow:none; text-shadow:0 3px 9px black }
+.encore strong.dispatch { top:auto; bottom:10%; transform:translateX(-50%); animation:none; font:600 min(3.5vw,18px)/1.6 var(--mono); padding:.45em 1em; background:#132120ed; color:#ffdb8e; border:1px solid #917145; letter-spacing:0 }
+@media (prefers-reduced-motion: reduce) { .encore strong { animation:none } }
+.encore span { top:12%; left:12%; font-size:min(6vw,8vh); transform:translate(-50%,-50%); border:none; background:none; box-shadow:none; text-shadow:0 3px 9px black }
 @keyframes stamp-strike { from { opacity:0; scale:1.4 } 58% { opacity:1; scale:.96 } to { scale:1 } }
 @media(max-width:1100px),(max-height:580px) {
   .condition { bottom:calc(var(--deck-height) + 12px); right:12px; width:176px; padding:4px 7px; font-size:10px }
   .condition label { grid-template-columns:44px 1fr 22px; gap:4px; margin:1px 0 }
   .condition output { font-size:11px }
-  #hud-root #cash-out { right:auto; left:12px }
 }
 .touch-ui .condition { right:auto; left:50%; transform:translateX(-50%); width:min(170px,34vw); bottom:calc(10px + env(safe-area-inset-bottom)); padding:5px; font-size:10px }
 .touch-ui .condition label { grid-template-columns:41px 1fr 21px; gap:3px }
 .touch-ui .condition output { font-size:11px }
 .touch-ui .condition small { font-size:9px; letter-spacing:0 }
-.touch-ui #hud-root #cash-out { left:50%; transform:translateX(-50%); right:auto; bottom:calc(84px + env(safe-area-inset-bottom)); padding:5px; min-width:138px; font-size:11px }
 @media(max-width:540px) {
   .overtime-offer { font-size:12px }
 }

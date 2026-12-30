@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { frames, game, hud, internal, key, lastRoof, setupGame, useSmallCountyLayouts } from './gameTestHarness';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { CAMPAIGN_LEVELS } from './campaign';
 import { CLEAR_BONUS } from './rampage';
 import { countySeed, countyWeather } from './overworld';
@@ -48,7 +48,7 @@ describe('time challenge', () => {
     expect(renderer.hudOverlay.visible).toBe(true);
   });
 
-  it('holds the clock and dozer during the drop and runs one pickup before leaving', () => {
+  it('holds the clock and dozer during the drop and leaves immediately without a bailout pickup', () => {
     const { timeLeft, dozer } = internal;
     const position = [dozer.x, dozer.y];
     key('w');
@@ -61,37 +61,13 @@ describe('time challenge', () => {
     expect(hud('.airlift')).toBeNull();
     expect(internal.timeLeft).toBeLessThan(timeLeft);
     internal.hud.onMenu!();
+    const wallet = internal.career.profile.walletBalance;
+    internal.earn(400);
     internal.hud.onTitle!();
-    internal.hud.onTitle!();
-    internal.frame(2.4);
-    expect(internal.mode).toBe('pause');
-    expect(hud('.airlift')).not.toBeNull();
-    key('Escape');
     frames(2);
-    key('Escape', 'keyup');
+    expect(internal.career.profile.walletBalance).toBe(wallet);
     expect(internal.mode).toBe('title');
     expect(hud('.airlift')).toBeNull();
-  });
-
-  it('keeps the celebration scene on the first pickup frame', () => {
-    internal.frame(5);
-    internal.campaign!.complete = true;
-    internal.step(SIM_DT);
-    internal.frame(2);
-    internal.hud.onSkip!();
-    frames(1);
-    const scene = internal.encore!.world!;
-    expect(Object.is(scene.view, internal.town)).toBe(false);
-    const draw = vi.spyOn(internal.renderer as import('../render/WorldRenderer').WorldRenderer, 'draw');
-    try {
-      internal.hud.onTitle!();
-      frames(1);
-      expect(hud('.airlift')).not.toBeNull();
-      expect(draw.mock.lastCall?.[0]).toBe(scene.view);
-      expect(draw.mock.lastCall?.[1]).toBe(scene.driver);
-    } finally {
-      draw.mockRestore();
-    }
   });
 
   it('ends the level when the engine cooks', () => {
@@ -109,10 +85,12 @@ describe('time challenge', () => {
     expect(internal.mode).toBe('play');
   });
 
-  it.each(['cash','cooked','leave','roof'] as const)('holds the town, then pays the separate overtime ledger once (%s)', outcome => {
+  it.each([true, false])('banks the contract once before extraction, including a direct full clear (%s)', clear => {
     internal.frame(5);
     const wallet = () => internal.career.profile.walletBalance;
     const initial = wallet();
+    const roof = lastRoof();
+    if (clear) roof.fullyDown = true;
     internal.earn(400);
     internal.survival!.damage(44);
     internal.campaign!.complete = true;
@@ -132,48 +110,18 @@ describe('time challenge', () => {
     expect(internal.survival!.armor).toBe(56);
     hud('.encore button').click();
     frames(1);
-    hud('[data-act=rampage]').click();
-    frames(1);
-    expect(internal.mode).toBe('play');
+    expect(hud('[data-act=rampage]')).toBeNull();
+    expect(hud('#cash-out')).toBeNull();
+    expect(internal.mode).toBe('results');
     expect(internal.town).toBe(town);
-    expect(internal.dozer).toBe(dozer);
-    expect(internal.survival!.armor).toBe(56);
-    expect(internal.timeLeft).toBe(timeLeft);
-    expect(internal.earn(800)).toBe(1000);
+    expect(internal.encore!.show === 'Full Clear').toBe(clear);
+    if (clear) expect(secured - initial).toBeGreaterThanOrEqual(CLEAR_BONUS);
+    expect(roof.fullyDown).toBe(clear);
+    internal.hud.onTitle!();
+    frames(1);
+    expect(hud('.airlift')).toBeNull();
     expect(wallet()).toBe(secured);
-    if (outcome === 'roof') {
-      lastRoof();
-      expect(internal.arcade!.remaining).toBe(1);
-    }
-    if (outcome === 'cash' || outcome === 'roof') hud('#cash-out').click();
-    if (outcome === 'leave') internal.hud.onTitle!();
-    if (outcome === 'cooked') {
-      internal.survival!.damage(999);
-      internal.step(SIM_DT);
-      internal.frame(5);
-      expect(hud('#result-heading').textContent).toBe(COPY.engineCooked);
-      expect(hud('.choices .primary')?.dataset.act).toBe('next');
-    }
-    if (outcome !== 'cooked') {
-      internal.frame(1);
-      expect(hud('.airlift')).not.toBeNull();
-      expect(wallet()).toBe(secured);
-      internal.frame(5);
-    }
-    let paid = secured + (outcome === 'cooked' ? 500 : 1000);
-    if (outcome === 'roof') {
-      const run = internal.rampage!;
-      expect(run).toMatchObject({ remaining: 0, outcome: 'clear' });
-      expect(run.rooftop).toBeGreaterThan(0);
-      paid += run.rooftop + CLEAR_BONUS;
-      frames(1);
-      expect(hud('#result-heading').textContent).toBe('FULL CLEAR');
-    }
-    expect(wallet()).toBe(paid);
-    internal.hud.onCashOut!();
-    internal.hud.onRestart!();
-    expect(wallet()).toBe(paid);
-    expect(internal.rampage).toBeUndefined();
+    key('w', 'keyup');
   });
 
   it('moves to the next level only after this one is complete', () => {

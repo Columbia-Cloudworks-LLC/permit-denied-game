@@ -21,7 +21,10 @@ export function debugViewSignature(view: DebugView): string {
 /** A shallow reversal must not invalidate a whole scene. On zoom-in, detail
  * always catches up at the original street threshold. This only selects art,
  * never the camera position, simulation or input. */
-export function detailZoom(zoom: number, previous: number): number {
+export function detailZoom(zoom: number, previous: number, openingZoom?: number): number {
+  // While the victory camera widens, hold the art chosen on the opening frame.
+  // A change of distance band can erase an entire facade in one frame.
+  if (openingZoom !== undefined) return openingZoom;
   return Math.max(zoom, Math.min(previous, zoom + .03));
 }
 
@@ -210,4 +213,12 @@ function emitUnversionedRun<T extends ChunkCommand>(cmds: readonly T[], i: numbe
   ordinals.set(chunk, n + 1);
   out.push({ ...head, key: `${chunk}:${n}`, run: mergeRuns(cmds.slice(i, j)) });
   return j;
+}
+
+// A falling roof paints both sides of a slab plus its truss. Ease those
+// layers out together, with a very small last step into the ground debris.
+export function landingOpacity(progress: number): number {
+  const t = Math.max(0, Math.min(1, (1 - progress) / .32));
+  const eased = t*t*(3 - 2*t);
+  return eased * eased;
 }

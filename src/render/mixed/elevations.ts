@@ -353,9 +353,34 @@ export function shell(g: Graphics, b: Building, r: CoreFloorRect, z: number, bur
   return true;
 }
 
-// Use the same pose, extent and lifetime as a falling simulation cell.
+// Keep the shopfront, including its projecting sign, on its own bay as
+// the base skids out. Rotate the two corner faces about separate sills.
+function fallingShop(g: Graphics, b: Building, c: Cell, alpha: number) {
+  const t = c.fallT, cs = b.cellSize;
+  const glazed = c.paneAtRelease ?? !openBay(c);
+  for (const front of [true, false]) {
+    if (!c.exterior[front ? "south" : "east"]) continue;
+    const i = front ? c.gx : c.gy;
+    const seed = address(b, 87 + i + (front ? 0 : 487));
+    const angle = (1.35 + .21 * seed) * t * (1 + (.5 - seed) * (1 - t));
+    const sin = Math.sin(angle), cos = Math.cos(angle);
+    const p = new Pen(g, (u, z, d = 0) => {
+      const h = z * (1 - c.sag * .38 / H);
+      const out = h * sin + d * cos;
+      return {
+        x: b.x + (c.gx + (front ? u : 1)) * cs + c.fallDx * t + (front ? 0 : out),
+        y: b.y + (c.gy + (front ? 1 : u)) * cs + c.fallDy * t + (front ? out : 0),
+        z: Math.max(.035 * t, h * cos - d * sin + .12 * t),
+      };
+    }, alpha, 1);
+    retail(p, b, front, i, true, !glazed, !glazed && !!c.damagedAtRelease);
+  }
+}
+
 // Only fractured masonry, the sill and the cut end of the lintel survive.
 export function fallingWall(g: Graphics, b: Building, c: Cell, a: number) {
+  if (b.victoryReplay && !c.floor && (c.exterior.south || c.exterior.east))
+    return fallingShop(g, b, c, a);
   const t = c.fallT,
     bounds = cellWorldBox(b, c);
   const x = bounds.x + c.fallDx * t,

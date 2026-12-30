@@ -34,7 +34,6 @@
 #hud-root.cockpit .career-cell small { font-size:14px }
 #hud-root.cockpit .career-hint { margin-right:auto }
 #hud-root.cockpit .top:not(:has(.campaign-stat:not([hidden]))) .hud-actions { margin-left:auto }
-#hud-root.cockpit #cash-out { position:static; order:4; font-size:16px; pointer-events:auto }
 #hud-root.cockpit .instrument-deck {
   gap:clamp(12px,1.65vw,32px); background:var(--rail); justify-content:center;
   border-top:3px solid #c09952;

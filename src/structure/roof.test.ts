@@ -28,6 +28,17 @@ import { depthKey, roofPainterDepth } from "../world/iso";
 import { slopeFacingLight } from "../render/drawIso";
 
 describe("structural roofs", () => {
+  it("lowers a released upper deck during the hinge swing and shares the landing pose", () => {
+    const roof = createBuildingFromArchetype("warehouse", "DROP", 0, 0).roofs[0]!;
+    const at = (fallT:number, freeDrop:boolean) =>
+      displacedRoofVerts({...roof, state:"falling", fallT, freeDrop});
+    expect(at(0,true)).toEqual(at(0,false));
+    expect(at(1,true)).toEqual(at(1,false));
+    const center = (t:number, free:boolean) => at(t,free).reduce((sum,v)=>sum+v.z/roof.verts.length,0);
+    expect(center(.4,true)).toBeLessThan(center(.4,false));
+    expect(center(.6,true)).toBeLessThan(center(.4,true));
+  });
+
   it("builds sloped gable bays with paired ridge segments", () => {
     const b = createBuildingFromArchetype("cottage", "TEST COTTAGE", 0, 0);
     expect(b.roofs.filter((r) => r.style === "gable").length).toBeGreaterThanOrEqual(b.w * 2);

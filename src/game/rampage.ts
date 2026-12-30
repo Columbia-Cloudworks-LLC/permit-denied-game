@@ -1,8 +1,8 @@
 import type { ArcadeRun } from './arcade';
-import { price } from './career';
+import { CLEAR_BONUS } from './career';
 
 export type Checkout = 'cash' | 'cooked' | 'clear';
-export const CLEAR_BONUS = price(50000);
+export { CLEAR_BONUS };
 export function overtimeRate(seconds: number) {
   return seconds >= 300
     ? 5

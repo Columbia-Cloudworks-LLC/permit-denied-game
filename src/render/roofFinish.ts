@@ -157,19 +157,24 @@ function drawTpoSeams(g: Graphics, deck: FlatDeck, alpha: number): void {
 
 /** Tar and gravel: ponding shade toward the scupper side, loose aggregate, and mastic repairs. */
 function drawBurWear(g: Graphics, b: Building, deck: FlatDeck, alpha: number): void {
-  const w = deck.x1 - deck.x0, d = deck.y1 - deck.y0;
+  // Generate once in the original roof's coordinate system. strip() clips
+  // each patch to what remains rather than re-seeding it on each island.
+  const anchored = b.directedPanels || b.victoryReplay;
+  const { x0, y0, x1, y1 } = anchored
+    ? { x0: b.x, y0: b.y, x1: b.x + b.w * b.cellSize, y1: b.y + b.d * b.cellSize } : deck;
+  const w = x1 - x0, d = y1 - y0;
   // Water runs to the south scuppers: the low third reads darker and damper.
-  for (const [share, strength] of [[0.34, 0.1], [0.16, 0.12]] as const) strip(g, deck, deck.x0, deck.y1 - d * share, deck.x1, deck.y1, PAL.roofBurDark, alpha * strength);
-  const rng = new Rng(mixSeed(rooftopSeed(b) ^ (deck.floor * 977 + deck.gx0 * 31 + deck.gy0)));
+  for (const [share, strength] of [[0.34, 0.1], [0.16, 0.12]] as const) strip(g, deck, x0, y1 - d * share, x1, y1, PAL.roofBurDark, alpha * strength);
+  const rng = new Rng(mixSeed(rooftopSeed(b) ^ (deck.floor * 977 + (anchored ? 0 : deck.gx0 * 31 + deck.gy0))));
   const grains = Math.min(90, Math.round(w * d * 2.2));
   for (let i = 0; i < grains; i++) {
-    const x = deck.x0 + rng.next() * w, y = deck.y0 + rng.next() * d, size = 0.035 + rng.next() * 0.04;
+    const x = x0 + rng.next() * w, y = y0 + rng.next() * d, size = 0.035 + rng.next() * 0.04;
     strip(g, deck, x, y, x + size, y + size, rng.next() < 0.5 ? PAL.roofBurLight : PAL.roofBurDark, alpha * 0.7);
   }
   const patches = Math.min(4, Math.floor(w * d / 14));
   for (let i = 0; i < patches; i++) {
     const pw = 0.5 + rng.next() * 0.9, pd = 0.3 + rng.next() * 0.5;
-    const x = deck.x0 + 0.3 + rng.next() * Math.max(0.1, w - pw - 0.6), y = deck.y0 + 0.3 + rng.next() * Math.max(0.1, d - pd - 0.6);
+    const x = x0 + 0.3 + rng.next() * Math.max(0.1, w - pw - 0.6), y = y0 + 0.3 + rng.next() * Math.max(0.1, d - pd - 0.6);
     strip(g, deck, x, y, x + pw, y + pd, PAL.roofMastic, alpha * 0.55);
   }
 }
@@ -270,7 +275,8 @@ export function drawFlatDeck(g: Graphics, b: Building, deck: FlatDeck, { alpha, 
   drawIsoBox(g, deck.x0, deck.y0, deck.x1 - deck.x0, deck.y1 - deck.y0, deck.z - DECK_THICK, DECK_THICK, finish === "tpo" && !snow ? shade(tone.top, .934) : tone.top, shade(rim, 0.82), rim, alpha);
   if (!snow && detail) {
     // A flashed drain with a slotted strainer against an intact outer edge.
-    if (openRuns(deck, "south").length && deck.x1 - deck.x0 > 3 && deck.y1 - deck.y0 > 2) {
+    if (openRuns(deck, "south").length && (b.directedPanels || b.victoryReplay
+        ? deck.gx0 === 0 && deck.gy1 === b.d - 1 : deck.x1 - deck.x0 > 3 && deck.y1 - deck.y0 > 2)) {
       const x = deck.x0 + 0.84, y = deck.y1 - 0.78;
       strip(g, deck, x - 0.46, y - 0.46, x + 0.46, y + 0.46, PAL.galv, alpha * 0.8);
       strip(g, deck, x - 0.32, y - 0.32, x + 0.32, y + 0.32, PAL.metalDark, alpha);

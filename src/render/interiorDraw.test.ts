@@ -6,6 +6,7 @@ import { fixtureCatalog } from "../structure/interior";
 import { neighborRoofBayOpen, roofCoverage, roofFrameBeams } from "../structure/roof";
 import { depthKey, roofPainterDepth } from "../world/iso";
 import { eaveWallFaceDepth, getBuildingSurfaces } from "./buildingSurfaces";
+import { landingOpacity } from './buildingLod';
 import { interiorCmds, roofCommandDepth, roofShowsFrame } from "./interiorDraw";
 import { wallSpanFadeRuns } from "./occlusion";
 import { PAL } from "./palette";
@@ -34,6 +35,57 @@ describe("ranch interior draw order", () => {
     b.visualRevision++;
     const next = interiorCmds(b, 1, {reveal:true, trackPaint:true});
     expect(next.find(c => c.stationaryId === key)!.interiorPaint).not.toEqual(pose);
+  });
+
+  it("orders rear linings between the floors when a rooftop is stripped", () => {
+    const b = createBuildingFromArchetype("warehouse", "LINING", 2, 6);
+    b.roofImpact = { x: b.x, y: b.y, dx: 1, dy: 0, floor: b.floors-1 };
+    const commands = interiorCmds(b, 1, { reveal: true, replay: true });
+    const first = (kind: string, floor: number) => Math.min(...commands
+      .filter(c => c.kind === kind && c.floor === floor).map(c => c.depth));
+    expect(first("stub",0)).toBeGreaterThan(first("floor",0));
+    expect(first("stub",0)).toBeLessThan(first("floor",1));
+    expect(first("stub",1)).toBeGreaterThan(first("floor",1));
+    expect(Number.isFinite(first("stub",1))).toBe(true);
+  });
+
+  it("blends the falling finish into the rubble before its simulation handoff", () => {
+    const b = createBuildingFromArchetype("ranch", "TILES", 0, 0);
+    const piece = {...b.floorTiles[0]!, state: "falling" as const, fallT: .66};
+    b.floorTiles.push(piece);
+    const draw = (replay:boolean) => interiorCmds(b, 1, {replay, reveal:true})[0]!.paintAlpha;
+    expect(draw(true)).toBe(1);
+    piece.fallT = .84;
+    expect(draw(true)).toBeCloseTo(.25);
+    expect(draw(false)).toBe(1);
+    piece.fallT = 32/33;
+    expect(draw(true)).toBeLessThan(.002);
+    const roof = Array.from({length:43}, (_,i) => 1 - (1 - landingOpacity(i/42))**3);
+    for (let j=1;j<roof.length;j++) {
+      expect(roof[j-1]! - roof[j]!).toBeGreaterThanOrEqual(0);
+      expect(roof[j-1]! - roof[j]!).toBeLessThan(.24);
+    }
+    expect(roof.at(-1)).toBe(0);
+  });
+
+  it("compresses the counter under the falling sheet in a replay without changing its collision box", () => {
+    const b = createBuildingFromArchetype("ranch", "CRUSH", 0, 0);
+    const f = b.fixtures.find(f => f.kind === "counter")!;
+    const h = f.h;
+    const panel = b.roofs.find(r => roofCoverage(r).some(c => f.support.some(s => s.gx === c.gx && s.gy === c.gy)))!;
+    const draw = (replay = true) => interiorCmds(b,1,{reveal:true,trackPaint:true,replay})
+      .find(c => c.stationaryId === "fixture:" + f.id)!;
+    const baseline = draw();
+    panel.state = "falling";
+    panel.fallT = .76;
+    expect(draw().paintAlpha).toBe(1);
+    panel.fallT = .88;
+    expect(draw().paintAlpha).toBeCloseTo(.75);
+    expect(draw().interiorPaint).not.toBe(baseline.interiorPaint);
+    expect(draw(false).paintAlpha).toBe(1);
+    panel.fallT = .999;
+    expect(draw().paintAlpha).toBeLessThan(.01);
+    expect(f.h).toBe(h);
   });
 
   it("paints the kitchen slab behind the back-wall counter", () => {

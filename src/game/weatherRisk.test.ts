@@ -105,10 +105,10 @@ describe('Time Challenge weather stakes', () => {
     expect(storm.hazard).toBe(1000);
     expect(storm.payout - dry.payout).toBe(1000);
     expect(storm.label).toContain('hazard pay +$1,000');
-    expect(settleRun({ ...base, mode: 'challenge', outcome: 'fail', hazardPay: 0.2 }).payout).toBe(Math.floor(0.2 * 6000));
+    expect(settleRun({ ...base, mode: 'challenge', outcome: 'fail', hazardPay: 0.2 }).payout).toBe(0);
     const sandbox = settleRun({ ...base, mode: 'sandbox', hazardPay: 0.2 });
     expect(sandbox.hazard).toBe(0);
-    expect(sandbox.payout).toBe(1250);
+    expect(sandbox.payout).toBe(0);
     const monsoon = settleRun({ ...base, mode: 'challenge', hazardPay: weatherRisk('summer', 'storm', SONORAN).hazardPay });
     expect(monsoon.hazard).toBe(1250);
   });

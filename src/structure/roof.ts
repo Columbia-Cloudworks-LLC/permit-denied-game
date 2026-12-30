@@ -968,7 +968,10 @@ export function displacedRoofVerts(roof: RoofSection, vertices = roof.verts): { 
   const angle = roofTiltAngle(roof);
   const t = Math.max(0, Math.min(1, roof.fallT));
   const slide = roofFallEase(t);
-  const settle = roofSettle(t);
+  // A hinge on a falling upper storey descends while the loose panel
+  // swings. Use the same transform for roof paint, hardware and shadows.
+  const dropTime = Math.min(1, t / .92);
+  const settle = roof.freeDrop ? dropTime * dropTime * (3 - 2 * dropTime) : roofSettle(t);
   const sagDrop = roof.sag * ROOF_SAG_DROP * (1 - slide);
   const drop = slide * 1.4 + sagDrop;
   const swung = vertices.map((v) => {

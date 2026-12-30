@@ -42,6 +42,17 @@ export { Survival } from '../sim/survival';
 export { Encore, pickShow } from '../fx/encore';
 export { submitFleet } from '../render/quadcopter';
 export { submitCounty } from '../render/countySignals';
+import { Filter, defaultFilterVert, passthroughFrag } from 'pixi.js';
+export { Rectangle } from 'pixi.js';
+export function victoryPass() {
+  return Filter.from({
+    gl: { vertex: defaultFilterVert, fragment: passthroughFrag },
+    antialias: 'on',
+    resolution: 'inherit',
+  });
+}
+export { submitConvoy } from '../render/victoryDetails';
+export { envelopeShade } from '../render/recoveryDraw';
 export { drawSurvival } from '../render/survivalDraw';
 export { playSurvivalFeedback } from '../fx/survivalFeedback';
 export { Retribution } from '../sim/retribution';

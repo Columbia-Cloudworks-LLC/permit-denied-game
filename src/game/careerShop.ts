@@ -5,6 +5,7 @@ import {
   CORE_MAX_LEVEL,
   DEFAULT_LIVERY,
   SALVAGE_MUL,
+  STANDARD_COSTS,
   drivetrainTopSpeed,
   droneCount,
   price,
@@ -23,7 +24,6 @@ import {
  */
 
 /** Design-table prices for levels 1–10 (index 0 is level 1). */
-const STANDARD_COSTS = [10000, 14000, 19500, 27500, 38500, 54000, 75500, 105500, 148000, 207000] as const;
 const SALVAGE_COSTS = [12000, 18000, 26500, 39000, 57500, 85500, 126500, 187000, 277000, 410000] as const;
 
 export function coreTrackCost(track: CoreTrack, level: number): number | null {
@@ -145,6 +145,7 @@ const broke: PurchaseResult = { ok: false, reason: 'Not enough banked cash.' };
 
 export function buyCore(store: CareerStore, track: CoreTrack): PurchaseResult {
   const p = store.profile;
+  if (track === 'recovery') return { ok: false, reason: 'Overtime Insurance retired.' };
   const cost = coreTrackCost(track, p.coreUpgrades[track] + 1);
   if (cost === null) return { ok: false, reason: 'Track maxed out.' };
   if (cost > p.walletBalance) return broke;

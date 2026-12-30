@@ -186,24 +186,32 @@ describe('playthrough record and replay', () => {
     expect(status().step).toBe(status().steps);
   });
 
-  it('replays the final recovery strike after the last control without paying again', async () => {
+  it.each([true,false])('never pays for recovery and only strikes roofs in legacy recordings (%s)', async legacy => {
     await startTestGame('ranch');
     useSmallCountyLayouts();
     game.setSession('challenge');
     pd().startRecording();
     frames(1);
     const roof = lastRoof();
+    // Leave two recorded control ticks after installing the test fixture so
+    // playback also sees it before verifying the final digest.
+    frames(2);
+    if (legacy) {
+      const { Airlift } = await import('./airlift');
+      Airlift.replayStrike(internal.town as import('../world/town').Town, internal.dozer as import('../vehicle/dozer').Dozer);
+    }
     internal.hud.onTitle!();
     internal.frame(6);
-    expect(roof.fullyDown).toBe(true);
+    expect(roof.fullyDown).toBe(legacy);
     const recorded = pd().stopRecording()!;
-    expect(recorded.actions).toContainEqual({ kind: 'rooftop', at: recorded.steps });
+    expect(recorded.actions.some(a=>a.kind==='rooftop')).toBe(false);
+    if (legacy) recorded.actions.push({kind:'rooftop',at:recorded.steps});
     pd().replayPlaythrough(JSON.stringify(recorded));
     const wallet = internal.career.profile.walletBalance;
     frames(1);
     const replayRoof = lastRoof();
     finishReplay();
-    expect(replayRoof.fullyDown).toBe(true);
+    expect(replayRoof.fullyDown).toBe(legacy);
     expect(status().drift).toEqual([]);
     expect(internal.career.profile.walletBalance).toBe(wallet);
   });

@@ -1,3 +1,4 @@
+import { heightAt } from '../world/elevation';
 import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
 import { CityProjects, project, untouched, type DistrictLine } from './cityProjects';
@@ -28,7 +29,7 @@ export class JordanValleyMission extends CityProjects {
   constructor(town: Town) {
     super(town);
     // Frame the suspended signal and the rubble together, even if another site falls last.
-    town.victoryFocus = { x: 72, y: 108, z: 4 };
+    town.victoryFocus = { x: 76.315, y: 112.315, z: heightAt(town.terrain, 76, 112) + 5.48 };
     const pizza = this.site('roadside-diner');
     this.court = this.site('jv-fronton');
     this.stands = this.site('jv-stands');

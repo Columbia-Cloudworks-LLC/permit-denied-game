@@ -42,6 +42,37 @@ function setup(civilians = 12, town = walkingBlock()) {
 }
 
 describe('Life on the Street', () => {
+  it('evacuates only the screen doubles before a marquee falls, even across long frames', () => {
+    const { life, town } = setup();
+    const group = life.groups.find((g) => g.place?.entrance && g.members[0].companion!.resting)!;
+    const b = group.place!.entrance!.building;
+    const snapshots = group.members.map((p) => ({ ...p }));
+    const first = { building: b, at: 0, radius: 4.5 };
+    const preview = life.scatterPreview(town, [{ ...first, at: 1 }, first]);
+    const skipped = life.scatterPreview(town, [first]);
+    const delayed = life.scatterPreview(town, [{ ...first, at: 6 }]);
+    const position = (p: typeof life.people[number]) => [p.x, p.y, p.z, p.stride];
+    for (let i = 1; i <= 110; i++) preview.advance(i / 60);
+    skipped.advance(110 / 60);
+    delayed.advance(6);
+    expect(delayed.people.map(position)).toEqual(life.people.map(position));
+    delayed.advance(6 + 110 / 60);
+    expect(delayed.people.map(position)).toEqual(skipped.people.map(position));
+    for (const [index, p] of group.members.entries()) {
+      const i = life.people.indexOf(p);
+      const actor = preview.people[i];
+      expect(actor).not.toBe(p);
+      expect(position(actor)).toEqual(position(skipped.people[i]));
+      expect(Math.hypot(actor.x - p.x, actor.y - p.y)).toBeGreaterThan(2);
+      expect(position(p)).toEqual(position(snapshots[index]));
+      expect(p.companion?.resting).toBe(true);
+      expect(p.path).toBe(snapshots[index].path);
+    }
+    expect(preview.people.some((p, i) => p === life.people[i])).toBe(true);
+    preview.advance(10);
+    expect(preview.people.every((p, i) => p === life.people[i] || !p.panic)).toBe(true);
+  });
+
   it('gives companions a shared sidewalk route while keeping individual positions and outfits', () => {
     const { life, advance } = setup();
     const group = life.groups.find((g) => g.members.length >= 3 && !g.members[0].companion!.resting)!;

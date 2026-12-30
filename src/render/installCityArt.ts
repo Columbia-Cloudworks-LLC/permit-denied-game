@@ -5,7 +5,7 @@ import * as garage from './garage';
 import { damageView } from './damageView';
 import { courtSpall, buckledPost } from './coveredDamage';
 import { mountDamage } from './entryWear';
-import { drawCoreStorey } from './coreCollapseDraw';
+import { drawCoreStorey, drawCorePressure, drawCoreWreckage, lotSettlement, drawLotWreckage } from './coreCollapseDraw';
 import { drawWallHits } from './wallHits';
 import { WaterPass } from './deluge';
 import { PileHintLayer } from './pileHints';
@@ -35,7 +35,7 @@ registerCityArt({
   ...garage,
   damageView, courtSpall, buckledPost,
   mountDamage,
-  drawCoreStorey,
+  drawCoreStorey, drawCorePressure, drawCoreWreckage, lotSettlement, drawLotWreckage,
   drawWallHits,
   WaterPass,
   PileHintLayer,

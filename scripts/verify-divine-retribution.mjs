@@ -128,12 +128,14 @@ try {
   const victory = await balance();
   assert.equal(victory.groups.filter((p) => p.left === 4).length, 2);
   assert.equal(victory.groups.filter((p) => p.left === 5 && p.origin === 'Cleveland, OH').length, 1);
-  await page.evaluate(() => {
-    window.game.startOvertime();
-    window.down('mosque-');
+  // A legacy replay action must never reopen a live contract or add points.
+  const afterWin = await page.evaluate(() => {
+    const g = window.game;
+    g.startOvertime();
+    return [g.mode, !!g.rampage, !!document.querySelector('[data-act=rampage], #cash-out')];
   });
-  const overtime = await balance();
-  assert.equal(overtime.groups.length, 4);
+  assert.deepEqual(afterWin, ['results', false, false]);
+  assert.deepEqual(await balance(), victory);
   await visit('gn-4560349', 'sandbox');
   assert.deepEqual(
     await page.evaluate(() => {
@@ -142,11 +144,11 @@ try {
     }),
     { Jesus: 1, Yahweh: 0, Allah: 0 },
   );
-  assert.deepEqual(await balance(), overtime);
+  assert.deepEqual(await balance(), victory);
   await visit('gn-5847768');
   assert.equal(await page.evaluate(() => window.game.divine.notice?.speaker), 'Jesus');
   assert.deepEqual(errors, []);
-  console.log('Passed retribution checks for bailout, replay, loss, win, overtime, sandbox and mandatory sites.');
+  console.log('Passed retribution checks for bailout, replay, loss, win, closed contracts, sandbox and mandatory sites.');
 } finally {
   await browser.close();
   await server.close();

@@ -4,7 +4,7 @@ import { windHeading } from '../fx/seasonWeather';
 import { OverviewMesh } from './overviewMesh';
 import { stroke, flake, type EffectPen } from './effectPen';
 import { FireMesh } from './fireMesh';
-import { detonation, explode, noise as rand, Plume, RICH_BLASTS, SOURCE_LIMIT } from './blast';
+import { detonation, explode, noise as rand, Plume, RICH_BLASTS, SOURCE_LIMIT, victoryBlastBudget } from './blast';
 import type { Town } from '../world/town';
 import { buildingFire, rollSmoke, type EmitFire } from './structureFire';
 import { cellPresent } from '../structure/types';
@@ -259,17 +259,25 @@ export class Ignition {
       return;
     }
     if (show && !show.reduced && !show.failure && show.show !== 'Mile Zero') {
+      const dusk = sat((show.age - 5.6) / 1.84);
+      const dawn = sat((show.age - 10.12) / 1.32);
       const shade =
         show.show === 'Grid Down'
           ? 0.62
           : show.show === 'Storm Front'
-            ? 0.44
+            ? 0.56
             : ['American Dream', 'Fireworks', 'Full Clear'].includes(show.show)
               ? 0.62
-              : show.show === 'Grand Finale'
-                ? 0.16 + 0.25 * sat(show.age - 5.6)
+              : show.show === 'Grand Finale' || show.show === 'Victory Lap'
+                ? 0.16 + 0.43 * dusk*dusk*(3 - 2*dusk)
                 : 0.16;
-      this.reflection.rect(left, top, w, h).fill({ color: 0x071128, alpha: shade * sat(show.age * 0.5) });
+      const storm = show.show === 'Storm Front' || show.show === 'Grid Down';
+      const cover = sat((show.age-.7) / (show.show === 'Grid Down' ? 7.5 : 3.9));
+      const clear = sat((show.age-9.14) / 1.7);
+      const veil = storm ? cover*cover*(3-2*cover) : cover;
+      const lift = show.show === 'Grand Finale' || show.show === 'Victory Lap' ? .72 * dawn*dawn*(3 - 2*dawn)
+        : storm ? .64 * clear*clear*(3-2*clear) : .55*clear;
+      this.reflection.rect(left, top, w, h).fill({ color: 0x071128, alpha: shade * veil * (1-lift) });
     }
     const reduced = town.weatherDetail !== 'on' || show?.reduced;
     const heading = windHeading(town.seed),
@@ -469,6 +477,12 @@ export class Ignition {
           // Several smaller tongues draw from the same pool. Give them
           // separate positions, ages and heights, fixed for the life of the pool.
           const seed = p.x * 0.71 + p.y * 1.1;
+          // During the blackout the eye also sees the warm bounce on brick
+          // and pavement. Follow each live fire, even after the roof drops.
+          if (show?.show === 'Grid Down') {
+            const glow = .18 * sat(t * 2.8) * sat(a.t) * (.88 + .12 * sin(seed + 8 * t));
+            add({ x: p.x, y: p.y - .44 * s }, s * 2.7, t, Plume.Haze, glow, 0, false, 0xff6824);
+          }
           const count = 2 + Math.floor(rand(seed) * 3);
           for (let j = 0; j < count; j++) {
             const key = seed + 19 * j + 1;
@@ -562,8 +576,8 @@ export class Ignition {
           show.bursts.some(
             (q) =>
               q.kind === 'blast' &&
-              abs(q.x - p.x) < 4 &&
-              abs(q.y - p.y) < 25 &&
+              (q.fuseOrigin ? q.fuseOrigin.x === a.x && q.fuseOrigin.y === a.y :
+                abs(q.x - p.x) < 4 && abs(q.y - p.y) < 25) &&
               abs(show.age - q.at - t) < 0.16,
           )
         )
@@ -598,24 +612,53 @@ export class Ignition {
             false,
           );
       }
+      const flight = show.flight;
+      if (flight?.strike && flight.sinceImpact >= 0 && flight.sinceImpact < 1.25) {
+        const {x,y,hit} = flight.strike;
+        const t=flight.sinceImpact;
+        const edge=worldToScreen(x,y,hit.top);
+        add(edge,70,t,Plume.Haze,0.72*exp(-6*t),0,false,0xff8d34);
+        add(edge,52,t,Plume.Dust,sat((1.25-t)*1.2),wind,false);
+      }
       for (const a of show.bursts) {
         const t = show.age - a.at,
           p = motor ? hood : a;
-        if (t < 0 || t > 2.4) continue;
+        if ((show.show === 'Storm Front' || show.show === 'Grid Down') && a.kind === 'arc' && t > -.09) {
+          const charge = sat((t+.09) / .09);
+          const dt = max(0,t);
+          // A diffuse reflection comes up just ahead of the white core.
+          // The hot spot cools into smoke while the next mast charges.
+          if (t < .72)
+            add({x:p.x,y:p.y-52}, show.show === 'Grid Down' ? 176 : 257, dt,
+              Plume.Haze, (show.show === 'Grid Down' ? .255 : .42)*charge*charge*exp(-6.8*dt), 0, false, 0x729fff);
+          if (t > 0) {
+            const smoke = sat(t * 3.3) * (1 - sat((t - 3) / 2));
+            if (smoke > 0) add(p, 46 + 17*sat(t), t, Plume.Smoke, .65*smoke, wind, false);
+          }
+        }
+        if (t > 2.4) continue;
         if (a.kind === 'star') {
+          // Let the coloured light build during the final three frames
+          // of ascent. Keep the flash itself on its authored beat.
+          if (t < -.05) continue;
+          const rise = sat(1 + 20*t);
           add(
             { x: p.x, y: p.y - 162 * a.size },
             143 * a.size,
-            t,
+            Math.max(0, t),
             Plume.Haze,
-            0.49 * exp(-2.3 * t),
+            .49 * rise * rise * exp(-2.3 * Math.max(0, t)),
             0,
             false,
             a.hue,
           );
           continue;
         }
-        if (a.kind === 'arc') add(p, motor ? 25 : 96, t, Plume.Arc, 1, wind, !motor);
+        if (t < 0) continue;
+        if (a.kind === 'arc') {
+          const local = show.show === 'Grid Down';
+          add(p, motor ? 25 : local ? 74 : 96, t, Plume.Arc, local ? .74 : 1, wind, !motor);
+        }
         else if (a.kind === 'dust') add(p, (motor ? 26 : 75) * a.size, t, Plume.Dust, 1, wind, !motor);
         else if (a.kind === 'blast') {
           const meteor = show.show === 'Meteor Shower';
@@ -656,11 +699,12 @@ export class Ignition {
     // Bound the work across crowded chain reactions. The newest impacts
     // get the full jet and dust treatment. Older ones retain the main billows.
     const blasts = sources.filter((a) => detonation(a.mode)).sort((a, b) => a.t - b.t);
+    const detailed = show && !show.reduced ? victoryBlastBudget(blasts.length) : RICH_BLASTS;
     for (const a of sources) {
       const { x, y, s, t, mode, seed } = a;
       if (detonation(mode)) {
         const mesh = this.mesh;
-        const low = !!reduced || blasts.indexOf(a) >= RICH_BLASTS;
+        const low = !!reduced || blasts.indexOf(a) >= detailed;
         explode(mode, t, a.wind, seed, low, (kind, dx, dy, r, heat, alpha, k, angle) => {
           if (mesh)
             mesh.add(

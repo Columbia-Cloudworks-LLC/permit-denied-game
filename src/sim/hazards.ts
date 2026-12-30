@@ -41,7 +41,7 @@ export function igniteCell(town: Town, building: Building, cell: Cell, seconds: 
   const hazards = hazardsOf(town);
   if (cell.burning || !cellPresent(cell) || !flammable(cell) || wetWall(town, building, cell) || seconds <= 0 || hazards.fires.length >= FIRE.maxCells) return false;
   cell.burning = true;
-  hazards.fires.push({ building, cell, t: seconds, spreadT: FIRE.spreadSeconds * hazards.rng.range(0.5, 1.2) });
+  hazards.fires.push({ building, cell, age: 0, t: seconds, spreadT: FIRE.spreadSeconds * hazards.rng.range(0.5, 1.2) });
   return true;
 }
 
@@ -139,6 +139,7 @@ function fireball(town: Town, dozer: Dozer, hazards: HazardState, fuse: Fuse, pa
     src.dirX === fuse.dirX && src.dirY === fuse.dirY ? plan.prepared : undefined;
   blastPlans.delete(fuse);
   for (const b of buildingsNear(town, x, y, reach)) {
+    if (fuse.reserved?.has(b)) continue;
     const entry = prepared?.get(b);
     const vectors = entry && entry.x === b.x && entry.y === b.y && entry.size === b.cellSize ? entry.cells : undefined;
     for (let i = 0; i < b.cells.length; i++) {

@@ -233,7 +233,7 @@ export class HeavyShop {
   private coreHtml(): string {
     const p = this.career.profile;
     const business = this.tab === 'business';
-    return CORE_TRACKS.filter(track => ['salvage','drone','recovery'].includes(track) === business).map(track => {
+    return CORE_TRACKS.filter(track => track !== 'recovery' && ['salvage','drone'].includes(track) === business).map(track => {
       const level = p.coreUpgrades[track];
       const cost = coreTrackCost(track, level + 1);
       const pips = Array.from({ length: CORE_MAX_LEVEL }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('');
