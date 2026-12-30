@@ -47,7 +47,7 @@ export function countyName(region: RegionDef, archetype: CountyArchetype): strin
 /** The county's level as it plays: the base level with the region's landmark, when it overrides the civic one. */
 export function countyLevel(region: RegionDef, archetype: CountyArchetype): CampaignLevelDef {
   return regionalLevel(campaignLevelById(archetype.levelId), {
-    landmark: regionalLandmark(region, archetype.index),
+    regionId: region.id, landmark: regionalLandmark(region, archetype.index),
     cityPlan: cityPlanFor(region.id, archetype.index),
   });
 }
@@ -61,7 +61,7 @@ function definition(region: RegionDef, site: Destination): CountyDef {
   const archetype = COUNTY_ARCHETYPES[site.index - 1]!;
   const plan = destinationPlan(site);
   const level = regionalLevel(campaignLevelById(archetype.levelId), {
-    landmark: regionalLandmark(region, site.index), cityPlan: plan,
+    regionId: region.id, landmark: regionalLandmark(region, site.index), cityPlan: plan,
     blockExtra: site.primary ? 0 : profileFor(site).blockExtra,
   });
   const result = {

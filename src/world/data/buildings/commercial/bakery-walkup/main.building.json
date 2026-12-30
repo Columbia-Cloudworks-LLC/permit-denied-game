@@ -41,10 +41,12 @@
   "campaign": {
     "family": "mixed-use",
     "levels": {
+      "governors-mansion": 1,
       "city-borough": 2,
       "city-downtown": 2
     },
     "urbanBands": [
+      "estate",
       "downtown-core",
       "downtown-transition",
       "borough-mixed"

@@ -1,3 +1,4 @@
+import { districtTimeLimit } from '../game/campaign';
 import type { Building, Prop } from '../structure/types';
 import type { CountyArchetype, RegionalFlavor } from './regionalCatalog';
 import type { CityPlan } from './cityPlan';
@@ -44,6 +45,7 @@ export interface RegionalLayout {
  * never needs the 63-region manifest on ordinary links.
  */
 export interface RegionalPlacement {
+  estate?: ReturnType<typeof import('./estateDistrict').estateDistrict>;
   confluence?: (town: import('./town').Town) => void;
   dressTown?: (town: import('./town').Town) => void;
   regionId?: string;
@@ -79,9 +81,11 @@ export function regionalWeight(placement: RegionalPlacement | undefined, buildin
 }
 
 /** The level as this county plays it: its regional landmark when the region overrides the civic one. */
-export function regionalLevel<T extends PlayedLevel>(level: T, placement: Pick<RegionalPlacement, 'landmark' | 'cityPlan' | 'blockExtra'> | undefined): T {
+export function regionalLevel<T extends PlayedLevel>(level: T, placement: Pick<RegionalPlacement, 'landmark' | 'cityPlan' | 'blockExtra' | 'regionId'> | undefined): T {
   const plan = placement?.cityPlan;
   if (plan) return cityPlanLevel(level, plan);
+  const timeLimit = districtTimeLimit(level, placement?.regionId);
+  if (timeLimit !== level.timeLimit) level = { ...level, timeLimit };
   const extra = placement?.blockExtra;
   if (extra) {
     const { generation } = level;
@@ -97,7 +101,7 @@ interface PlayedLevel {
   landmark: RegionalLandmark;
   dollarTarget: number;
   timeLimit: number;
-  generation: { buildingCount: number; parcel: { blockW: number; blockD: number } };
+  generation: { topology?: string; buildingCount: number; parcel: { blockW: number; blockD: number } };
 }
 
 const shortBlocks = {

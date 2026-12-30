@@ -1,3 +1,4 @@
+import { estateTemplate } from '../world/estateTemplate';
 import type { TopologyFamily } from '../world/rural';
 
 /** Campaign levels are the playable districts for Sandbox and Time Challenge. */
@@ -255,6 +256,12 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDef[] = [
     },
   },
 ];
+
+/** Account for the guarded approach in both the atlas card and a live run.
+ * Authored districts supply their own clock. */
+export function districtTimeLimit(level: { timeLimit: number; generation: { topology?: string } }, regionId?: string) {
+  return level.generation.topology === 'estate' && estateTemplate(regionId) ? 225 : level.timeLimit;
+}
 
 export function campaignLevelById(id: CampaignLevelId): CampaignLevelDef {
   const found = CAMPAIGN_LEVELS.find(level => level.id === id);

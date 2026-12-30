@@ -83,6 +83,7 @@
   ],
   "campaign": {
     "levels": {
+      "governors-mansion": 1,
       "village": 1,
       "suburb": 1,
       "city-borough": 1,
@@ -90,6 +91,7 @@
     },
     "maxRepeats": 3,
     "urbanBands": [
+      "estate",
       "village-main-street",
       "suburban",
       "borough-mixed",

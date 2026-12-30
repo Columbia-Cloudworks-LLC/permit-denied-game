@@ -73,7 +73,14 @@ function texturePatch(f: Relief, tile: LandscapeRect, frame: RenderFrame, base: 
         const cut = f.grade[index] !== Grade.Road ? Math.max(0, f.natural[index] - z) : 0;
         const rock = clamp(m * 1.14 + cut * .26 + n * .69 - .56, 0, 1);
         const bedrock = f.stone && (kind === SURFACE_ID.rock || kind === SURFACE_ID.talus);
-        if (bedrock) {
+        if (bedrock && f.stone === "sandstone") {
+          // Iron-rich strata follow elevation across both sides of the cut.
+          const seam = Math.sin(z * 3.6 + x * .067 + y * .039 + n * 1.5);
+          const band = (n - .5) * 54 + seam * 12 + (seam > .82 ? 17 : 0);
+          r = 193 + band;
+          g = 107 + band;
+          b = 68 + band * .75;
+        } else if (bedrock) {
           // The wrinkle fronts in the younger flow run across the downslope
           // direction. Scarps show broken stone and a deeper oxidation stain.
           const tuff = f.stone === "tuff";

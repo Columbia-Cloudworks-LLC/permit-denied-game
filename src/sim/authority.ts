@@ -242,6 +242,23 @@ function blockRoad(town: Town, state: AuthorityState, at: RoadPoint, assetId: st
 
 /** The capitol's outer ring: gated sandbag checkpoints on the roads into the grounds. */
 function checkpoints(town: Town, state: AuthorityState): void {
+  if (town.estateApproach) {
+    const { gate, villages } = town.estateApproach;
+    const close = (x: number, y: number) => {
+      blockRoad(town, state, { x, y, heading: -Math.PI / 2, width: 6 }, 'sandbag-wall');
+      for (const side of [-1, 1]) placeBarrier(town, state, 'jersey-barrier', x + side * 5, y, false);
+    };
+    for (const v of villages) close(v.x, v.north - 5);
+    close(gate.x, gate.y);
+    close(gate.x, gate.y - 17);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const x = gate.x + side * 14.8, y = gate.y - 10.6 + i * 2.6;
+        if (traversalAt(town.surface, x, y) === 'open') placeBarrier(town, state, 'chain-fence', x, y, true);
+      }
+    }
+    return;
+  }
   const target = town.buildings.find(b => b.campaignLandmark);
   if (!target) return;
   const box = buildingBox(target), cx = box.x + box.w / 2, cy = box.y + box.d / 2;
@@ -309,6 +326,13 @@ function lineSlots(town: Town, target: Building, bearing: number, count: number,
     const along = (i - (count - 1) / 2) * spacing;
     for (const extra of [0, 2.5, 5, 8]) {
       const r = c.r + extra, x = c.x + Math.cos(bearing) * r + tx * along, y = c.y + Math.sin(bearing) * r + ty * along;
+      // Keep the open forecourt and the side garden clear on redeployment.
+      const site = town.estatePlan;
+      if (site && target.campaignLandmark) {
+        const u = x - site.X, v = y - site.Y;
+        if (Math.abs(u - site.axis) < 12 && v > site.rear - 1 && v < 43) continue;
+        if (Math.abs(u - site.garden.x - 8) < 10 && Math.abs(v - site.garden.y - 4) < 6) continue;
+      }
       if (!slotFree(town, x, y)) continue;
       out.push({ x, y, heading: bearing + Math.PI / 2, cx: c.x, cy: c.y, r });
       break;
@@ -345,7 +369,34 @@ function garrison(town: Town, state: AuthorityState): void {
   if (!lines || !unit || !traffic) return;
   const targets = defended(town, state);
   if (!targets.length) return;
-  const share = targets.map((_, i) => Math.floor(lines / targets.length) + (i < lines % targets.length ? 1 : 0));
+  const park = (target: Building, bearing: number, posts: TrafficPost[]) => {
+    // Through traffic must not start inside a deployed line.
+    town.vehicles = town.vehicles.filter(v => v.traffic?.role !== 'civilian' || posts.every(post => Math.hypot(v.x - post.x, v.y - post.y) > 4));
+    state.lines.push({ target, bearing, slots: posts.map(post => ({ post, unit: garrisonUnit(town, traffic, unit.id, post)?.id ?? 0 })) });
+  };
+  // Deploy the same Guard complement in depth. Keep at least one line for the residence.
+  if (town.estateApproach && state.hq) {
+    const { gate, villages } = town.estateApproach;
+    const hq = state.hq;
+    const stations = [...villages.map(v => ({ x: v.x, y: v.south - 9, target: hq })),
+      { x: gate.x, y: gate.y + 10, target: hq }];
+    // The motor court and the last stretch of private drive guard the entrance.
+    const home = targets.find(b => b.campaignLandmark);
+    const site = town.estatePlan;
+    if (home && site) stations.push({ x: site.X + 35, y: site.Y + 51, target: home },
+      { x: site.X + 35, y: site.Y + 62, target: home });
+    for (const { x, y, target } of stations.slice(0, site ? lines : lines - 1)) {
+      const posts: TrafficPost[] = [];
+      for (let i = 0; i < perLine; i++) {
+        const u = x + (i - (perLine - 1) / 2) * (unit.length + .6);
+        if (slotFree(town, u, y)) posts.push({ x: u, y, cx: x, cy: y - 8, r: 8, heading: Math.PI });
+      }
+      if (posts.length) park(target, Math.PI / 2, posts);
+    }
+    if (targets.length > 1) targets.splice(targets.indexOf(state.hq), 1);
+  }
+  const left = lines - state.lines.length;
+  const share = targets.map((_, i) => Math.floor(left / targets.length) + (i < left % targets.length ? 1 : 0));
   targets.forEach((target, i) => {
     // A shoreline or spawn can occupy an entire approach. Try the remaining
     // road bearings before giving up this target's share of the garrison.
@@ -356,9 +407,7 @@ function garrison(town: Town, state: AuthorityState): void {
         .filter(post => Math.hypot(post.x - town.spawnX, post.y - town.spawnY) > 15);
       if (!posts.length) continue;
       remaining--;
-      // The line was here first: through traffic seeded onto its ground is cleared off.
-      town.vehicles = town.vehicles.filter(v => v.traffic?.role !== 'civilian' || posts.every(post => Math.hypot(v.x - post.x, v.y - post.y) > 4));
-      state.lines.push({ target, bearing, slots: posts.map(post => ({ post, unit: garrisonUnit(town, traffic, unit.id, post)?.id ?? 0 })) });
+      park(target, bearing, posts);
     }
   });
 }

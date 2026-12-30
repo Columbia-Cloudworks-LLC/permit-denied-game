@@ -27,6 +27,7 @@ export function dressCounty(t: Town) {
     gradeTown(t, (x, y) => slope(x, y) + 0.36 * Math.sin((x + y) / 8 + phase), slope);
   }
   roofScreens(t, 'county');
+  const gate = t.estateApproach?.gate;
   const native = t.biome.trees[0] ?? 'oak';
   const assets = ['light', 'trash-can', native, 'fire-hydrant', 'mailbox'];
   const budget = t.sceneryLimit ?? (t.campaignLevel ? campaignLevelById(t.campaignLevel).generation.dressingBudget : 0);
@@ -44,6 +45,9 @@ export function dressCounty(t: Town) {
     const x = p.x - Math.sin(p.heading) * offset,
       y = p.y + Math.cos(p.heading) * offset;
     if (
+      // The county road passes through the inspection yard. Its parking
+      // bays, helipad and gate gardens already have their own lighting.
+      (gate && Math.abs(x - gate.x) < 17 && y > gate.y - 16 && y < gate.y + 21) ||
       Math.hypot(x - t.spawnX, y - t.spawnY) < 5 ||
       x < t.minX + 2 ||
       y < t.minY + 2 ||

@@ -76,6 +76,8 @@ const town: Profile = (_x, y) => climb(135 - y, 123, 8.4);
 const punchbowl: Profile = (x, y) => town(x,y) + climb(9 - y, 9, 5.6) * (1 + .28 * sin(x / 8));
 const capitol: Profile = (_x, y) => climb(48 - y, 43, 3.3);
 const gardens: Profile = (x, y) => capitol(x,y) + climb(8 - y, 8, 4) * (1 + .28 * cos(x / 6)) +
+  12 * hill((x - 37) / 21) * hill((y - 185) / 22) +
+  8 * hill((x - 146) / 15) * hill((y - 185) / 19) +
   1.2 * hill((x - 82) / 28) * hill((y - 111) / 8) * smooth((y - 101) / 5);
 
 function survey(id: string, shape: Profile, road: Profile): CityPlan['fitTerrain'] {

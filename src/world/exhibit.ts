@@ -185,7 +185,8 @@ export function installExhibit(town: Town, destinationId: string | undefined, jo
       town.spawnY = p.y;
     }
   }
-  town.spawnHeading = Math.atan2(c.y - town.spawnY, c.x - town.spawnX);
+  // On a regional estate the approach starts well outside the office grounds.
+  if (!town.estateApproach) town.spawnHeading = Math.atan2(c.y - town.spawnY, c.x - town.spawnX);
   const links = kind === 'mall' ? mallLinks(targets)
     : kind === 'office' ? targets.slice(0,3).map(b => link(b,targets[3])) : [];
   if (kind === 'mall') {

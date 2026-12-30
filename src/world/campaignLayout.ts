@@ -7,7 +7,8 @@ import { BUILDING_SITES, instantiateBuildingSite } from './buildingSites';
 import { getAsset } from './catalog';
 import { campaignEligible } from './campaignPlacement';
 import { identityFromBuilding } from './lotUse';
-import { attachDriveway, completeLot } from './parcels';
+import { archetypeById } from './archetypes';
+import { archetypeFootprint, attachDriveway, completeLot } from './parcels';
 import {
   derivedRoadBoxes,
   emptyTerrain,
@@ -41,13 +42,18 @@ export function generateCampaignLayout(level: CampaignLevelDef, seed: number, en
 function generateEstateLayout(level: CampaignLevelDef, seed: number, environment: LayoutEnvironment): RuralLayout {
   const site = BUILDING_SITES.find(entry => entry.id === 'governors-estate');
   if (!site) throw new Error('Missing governors-estate site package');
-  const originX = 8;
-  const originY = 8;
-  const placed = instantiateBuildingSite(site, originX + 6, originY + 8);
-  let mansion = placed.buildings.find(building => building.archetypeId === 'governors-mansion');
+  const district = environment.regional?.estate;
+  const originX = district ? district.portal.x - (site.w + 10) / 2 : 8;
+  const originY = district ? district.portal.y - site.d - 10 : 8;
+  const placed = district ? district.place(site, level.landmark.buildingId) : instantiateBuildingSite(site, originX + 6, originY + 8);
+  let mansion = placed.buildings.find(building => building.archetypeId === (district ? level.landmark.buildingId : 'governors-mansion'));
   if (mansion && level.landmark.buildingId !== mansion.archetypeId) {
-    // A regional capitol (a statehouse) stands on the mansion's pad; it is authored to the same footprint.
-    const swap = createBuildingFromArchetype(level.landmark.buildingId, mansion.name, mansion.x, mansion.y);
+    // Keep the front steps on the garden axis even for a wider landmark
+    // such as Newfoundland's Government House.
+    const size = archetypeFootprint(archetypeById(level.landmark.buildingId));
+    const x = mansion.x + (mansion.w * mansion.cellSize - size.w) / 2;
+    const y = mansion.y + mansion.d * mansion.cellSize - size.d;
+    const swap = createBuildingFromArchetype(level.landmark.buildingId, mansion.name, x, y);
     placed.buildings[placed.buildings.indexOf(mansion)] = swap;
     mansion = swap;
   }
@@ -61,28 +67,28 @@ function generateEstateLayout(level: CampaignLevelDef, seed: number, environment
   const top = originY;
   const right = originX + site.w + 10;
   const bottom = originY + site.d + 10;
-  const nw = b.node(left, top, 0);
-  const ne = b.node(right, top, 0);
-  const se = b.node(right, bottom, 0);
-  const sw = b.node(left, bottom, 0);
-  const midN = b.node((left + right) * 0.5, top, 0);
-  const midS = b.node((left + right) * 0.5, bottom, 0);
-  const midW = b.node(left, (top + bottom) * 0.5, 0);
-  const midE = b.node(right, (top + bottom) * 0.5, 0);
-  b.segment(nw, midN, linePoints(pt(nw), pt(midN)), { roadClass: 'rural' });
-  b.segment(midN, ne, linePoints(pt(midN), pt(ne)), { roadClass: 'rural' });
-  b.segment(ne, midE, linePoints(pt(ne), pt(midE)), { roadClass: 'residential' });
-  b.segment(midE, se, linePoints(pt(midE), pt(se)), { roadClass: 'residential' });
-  b.segment(se, midS, linePoints(pt(se), pt(midS)), { roadClass: 'rural' });
-  b.segment(midS, sw, linePoints(pt(midS), pt(sw)), { roadClass: 'rural' });
-  b.segment(sw, midW, linePoints(pt(sw), pt(midW)), { roadClass: 'residential' });
-  b.segment(midW, nw, linePoints(pt(midW), pt(nw)), { roadClass: 'residential' });
-  const approach = b.node((left + right) * 0.5, bottom + 16, 0);
-  b.segment(midS, approach, linePoints(pt(midS), pt(approach)), { roadClass: 'rural' });
+  const plots = district?.streets(b);
+  if (!district) {
+    // The smaller standalone site has homes along two sides. End their
+    // frontage streets at the last lots and leave the rear garden open.
+    const ne = b.node(right, top + 14, 0);
+    const se = b.node(right, bottom, 0);
+    const sw = b.node(left, bottom, 0);
+    const midS = b.node((left + right) * 0.5, bottom, 0);
+    const midW = b.node(left, (top + bottom) * 0.5, 0);
+    const midE = b.node(right, (top + bottom) * 0.5, 0);
+    b.segment(ne, midE, linePoints(pt(ne), pt(midE)), { roadClass: 'residential' });
+    b.segment(midE, se, linePoints(pt(midE), pt(se)), { roadClass: 'residential' });
+    b.segment(se, midS, linePoints(pt(se), pt(midS)), { roadClass: 'rural' });
+    b.segment(midS, sw, linePoints(pt(midS), pt(sw)), { roadClass: 'rural' });
+    b.segment(sw, midW, linePoints(pt(sw), pt(midW)), { roadClass: 'residential' });
+    const approach = b.node(midS.x, bottom + 16, 0);
+    b.segment(midS, approach, linePoints(pt(midS), pt(approach)), { roadClass: 'rural' });
+  }
   b.normalizeJunctions();
   const biome = environment.biome ?? selectCampaignBiome(seed);
   const season = environment.season ?? "summer";
-  const surface = generateSurfaceGrid({
+  const surface = district?.surface(seed) ?? generateSurfaceGrid({
     fixedSite: true,
     seed,
     biome,
@@ -100,16 +106,42 @@ function generateEstateLayout(level: CampaignLevelDef, seed: number, environment
   const lots: Lot[] = [];
   for (const building of placed.buildings) {
     const lot = estateLotFor(building, lots.length);
-    if (!attachEstateAccess(b, lot, building, lots) && !building.campaignLandmark) continue;
+    if (!district && !attachEstateAccess(b, lot, building, lots) && !building.campaignLandmark) continue;
     building.lotId = lot.id;
     buildings.push(building);
     lots.push(lot);
   }
-  placeEstateOutbuildings(b, level.generation.buildingCount, { left, top, right, bottom }, buildings, lots);
-  placeEstateFob(b, level, right + 5, top + 44, buildings, lots);
+  const ground: GroundPatch[] = [];
+  if (district && plots) {
+    district.connect(b, lots, site);
+    for (const plot of plots) {
+      const def = archetypeById(plot.id);
+      const size = archetypeFootprint(def);
+      const ridge = def.kind === 'house' && def.roof === 'gable' ? { roofAxis: plot.roofAxis } : {};
+      const building = createBuildingFromArchetype(plot.id, plot.name.toUpperCase(),
+        plot.x - size.w / 2, plot.y - size.d / 2, ridge);
+      const lot = estateLotFor(building, lots.length, plot.garden);
+      if (!attachEstateAccess(b, lot, building, lots)) throw Error('Missing estate frontage for ' + plot.name);
+      // Use parcel ground so the renderer paints lawns below driveways, and
+      // neighborhood care and winter cover work as on other residential lots.
+      if (plot.garden) ground.push({
+        x: lot.x, y: lot.y, w: lot.w, d: lot.d, poly: lot.boundary,
+        parcel: { heading: lot.heading, family: lot.zone === 'residential' },
+        cover: lot.zone === 'residential' ? 'grass' : 'concrete',
+        heading: 0, seed: (seed + lots.length * 137) >>> 0, z: 0,
+      });
+      building.lotId = lot.id;
+      buildings.push(building);
+      lots.push(lot);
+    }
+    placeEstateFob(b, level, district.gate.x + 8, district.gate.y + 8, buildings, lots);
+  } else {
+    placeEstateOutbuildings(b, level.generation.buildingCount, { left, top, right, bottom }, buildings, lots);
+    placeEstateFob(b, level, right + 5, top + 44, buildings, lots);
+  }
 
-  const bounds = estateBounds(buildings, { minX: left - 4, minY: top - 4, maxX: right + 4, maxY: bottom + 20 });
-  addEdgeRoads(b, bounds, [...lots, ...buildings.flatMap(buildingOccupy)]);
+  const bounds = district?.bounds ?? estateBounds(buildings, { minX: left - 4, minY: top - 4, maxX: right + 4, maxY: bottom + 20 });
+  if (!district) addEdgeRoads(b, bounds, [...lots, ...buildings.flatMap(buildingOccupy)]);
   const network = b.finish({ normalize: false });
   dressAridRoads(network, environment.climate ?? climateForBiome(biome), bounds, (x, y) => surfaceAt(surface, x, y) === "wash");
   for (const lot of lots) {
@@ -121,11 +153,11 @@ function generateEstateLayout(level: CampaignLevelDef, seed: number, environment
   }
   const { minX, minY, maxX, maxY } = bounds;
 
-  const ground: GroundPatch[] = [];
   enforceOpenCorridors(surface, network, lots, buildings);
   stampDeveloped(surface, network, lots, ground);
-  finalizeStampedSurface(surface, biome, seed, { network, lots, buildings }, environment.climate);
-  const spawn = samplePolyline(network.segments.find(seg => seg.roadClass === 'rural')?.points ?? network.segments[0]!.points, 0.2);
+  if (!district) finalizeStampedSurface(surface, biome, seed, { network, lots, buildings }, environment.climate);
+  const spawn = district?.spawn ?? samplePolyline(network.segments.find(seg => seg.roadClass === 'rural')?.points ?? network.segments[0]!.points, 0.2);
+  const budget = level.generation.dressingBudget ?? DRESSING.districtMax.d30;
   const features = deriveTerrainFeatures({
     biome,
     seed,
@@ -142,7 +174,9 @@ function generateEstateLayout(level: CampaignLevelDef, seed: number, environment
     spawnY: spawn.y,
     roadSpawnX: spawn.x,
     roadSpawnY: spawn.y,
-    propBudget: level.generation.dressingBudget ?? DRESSING.districtMax.d30,
+    propBudget: budget,
+    reserved: district ? [{ x: left, y: top, w: right - left, d: bottom - top },
+      { x: district.gate.x - 20, y: district.gate.y - 15, w: 47, d: 37 }, ...district.courts] : undefined,
     surface,
     season,
     climate: environment.climate,
@@ -184,9 +218,10 @@ function generateEstateLayout(level: CampaignLevelDef, seed: number, environment
     minY,
     maxX,
     maxY,
+    ...(district && { sceneryLimit: budget + 12 * lots.length }),
     district: 'd30',
     seed,
-    topology: 'loop',
+    topology: 'frontage',
     biome,
     surface,
     features,
@@ -226,7 +261,7 @@ function placeEstateOutbuildings(b: RoadBuilder, buildingCount: number, edge: { 
   }
 }
 
-/** The Guard's forward operating base stands just outside the estate loop, east of the mansion grounds. */
+/** Reserve a reachable Guard base at the inspection plaza or on the east frontage. */
 function placeEstateFob(b: RoadBuilder, level: CampaignLevelDef, x: number, y: number, buildings: Building[], lots: Lot[]): void {
   const hq = authorityProfile(level.index).hq;
   const fob = createBuildingFromArchetype(hq.buildingId, hq.short, x, y);
@@ -258,7 +293,7 @@ function estateBounds(buildings: readonly Building[], start: { minX: number; min
   return { minX, minY, maxX, maxY };
 }
 
-function estateLotFor(building: Building, index: number): Lot {
+function estateLotFor(building: Building, index: number, garden?: { w: number; d: number }): Lot {
   const boxes = [
     { x: building.x, y: building.y, w: building.w * building.cellSize, d: building.d * building.cellSize },
     ...building.decorBoxes,
@@ -267,7 +302,10 @@ function estateLotFor(building: Building, index: number): Lot {
   const minY = Math.min(...boxes.map(box => box.y));
   const maxX = Math.max(...boxes.map(box => box.x + box.w));
   const maxY = Math.max(...boxes.map(box => box.y + box.d));
-  const setbacks = { front: 1.6, side: 1.2, rear: 1.6 };
+  // Leave space inside the property for the pool, trees and boundary planting.
+  const setbacks = garden
+    ? { front: (garden.d - maxY + minY) / 2, side: (garden.w - maxX + minX) / 2, rear: (garden.d - maxY + minY) / 2 }
+    : { front: 1.6, side: 1.2, rear: 1.6 };
   return completeLot({
     id: `estate-${index}`,
     x: minX - setbacks.side,

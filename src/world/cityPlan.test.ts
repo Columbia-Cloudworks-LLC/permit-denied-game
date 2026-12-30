@@ -527,7 +527,9 @@ describe('brew pubs', () => {
       const a = ARCHETYPES.find(entry => entry.id === id)!;
       expect(a, id).toBeDefined();
       expect(a.campaign?.landmarkOnly).toBeFalsy();
-      expect(Object.keys(a.campaign!.levels).sort()).toEqual(['city-borough', 'city-downtown', 'suburb', 'village']);
+      const levels = ['city-borough', 'city-downtown', 'suburb', 'village'];
+      if (id === 'corner-taproom') levels.push('governors-mansion');
+      expect(Object.keys(a.campaign!.levels).sort()).toEqual(levels.sort());
     }
   });
 

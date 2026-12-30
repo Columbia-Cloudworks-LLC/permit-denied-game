@@ -151,7 +151,9 @@ it('joins unequal pads continuously and drops the walkway to local terrain', () 
 
 it('preserves the ungraded estate walkway and seats the prize on its host', () => {
   const { town, e } = visit('gn-4250542', 'finale');
+  // Recreate the flat legacy estate after removing the regional survey.
   town.network.grade = undefined;
+  for (const host of e.targets) host.elev = 0;
   Object.assign(e.links[0], { x: 4, y: 4, dx: -4, dy: 0 });
   const corner = vertices(render(e)[0].paint);
   corner(0, 4 + 1.05, 3.2 + .22);

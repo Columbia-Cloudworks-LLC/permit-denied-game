@@ -91,7 +91,7 @@
   border-radius: 50%;
 }
 .city-index [data-layout="Authored"] td:nth-child(5) { color: #14634b; }
-.city-index [data-layout="Fixed estate"] td:nth-child(5) { color: #8a471c; }
+.city-index [data-layout="Estate"] td:nth-child(5) { color: #8a471c; }
 .city-empty { padding: 32px 8px; text-align: center; font-size: 14px; }
 .city-empty button { margin: 8px; }
 .city-notes { color: #c2c4b6; padding-top: 12px; font: 12px/1.35 Arial, sans-serif; }

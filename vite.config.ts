@@ -13,6 +13,7 @@ const INTEGRATION_TESTS = [
   "src/world/seasonCoverage.test.ts",
   "src/world/district.test.ts",
   "src/world/campaignLayout.test.ts",
+  "src/world/estateDistrict.test.ts",
   "src/world/campaignMaps.test.ts",
   "src/world/urbanGeography.test.ts",
   "src/world/terrain.test.ts",

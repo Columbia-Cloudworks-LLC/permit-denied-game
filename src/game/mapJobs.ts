@@ -26,7 +26,8 @@ export function mapClock(job: JobKind, seconds: number) {
   if (job === 'water') return 300;
   if (job === 'deposit') return 360;
   if (job === 'overtime') return 65;
-  if (job === 'finale') return 115;
+  // The Springfield convoy crosses both communities before the four office targets.
+  if (job === 'finale') return 190;
   // The fair and mall also require the district landmark after the four stops.
   if (job === 'sweep') return 220;
   if (job === 'big') return 110;

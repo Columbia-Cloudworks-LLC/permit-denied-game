@@ -114,7 +114,7 @@ it('offers the finale only on the Springfield estate, even before refitting', ()
   const run = new ArcadeRun(town, 'finale', 'gn-4250542');
   expect(run.job).toBe('finale');
   expect(run.targets).toHaveLength(4);
-  expect(run.timeLimit(180)).toBe(115);
+  expect(run.timeLimit(180)).toBe(190);
 }, 30000);
 
 it.each(['standard', 'chain'] as const)('Chicago %s pays for a real domino once', job => {

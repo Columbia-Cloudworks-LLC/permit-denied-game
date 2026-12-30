@@ -296,6 +296,7 @@ class Game {
   private projects?: CityProjects;
   private chicago?: ChicagoMission;
   private chicagoSigns?: ChicagoSigns;
+  private nextEnclave = -1;
   private fieldNotice = "";
   private fieldNoticeUntil = 0;
   private readonly playthrough = new PlaythroughRun();
@@ -806,7 +807,7 @@ class Game {
 
   private levelOf(campaign: CampaignRun): CampaignLevelDef {
     const base = currentLevel(campaign), landmark = this.placement?.landmark;
-    if (this.placement?.cityPlan) return regionalLevel(base, this.placement);
+    if (this.placement?.cityPlan || this.placement?.estate) return regionalLevel(base, this.placement);
     if (!landmark) return base;
     if (this.countyLevel?.id !== base.id || this.countyLevel.landmark !== landmark) this.countyLevel = regionalLevel(base, this.placement);
     return this.countyLevel;
@@ -950,6 +951,7 @@ class Game {
     this.hint = 1;
     this.campus?.stop();
     this.campus = this.rules.cloud ? this.cloud!.dispatch(this.town) : undefined;
+    this.nextEnclave = (this.town.estateApproach?.villages.length ?? 0) - 1;
     this.fieldNotice = this.campus?.next() ?? "";
     this.fieldNoticeUntil = this.fieldNotice ? 6 : 0;
     if (campaign) campaign.briefing = false;
@@ -1993,7 +1995,16 @@ class Game {
       this.fieldNotice = bulletin;
       this.fieldNoticeUntil = 4;
     }
-    if (this.fieldNoticeUntil <= 0) this.fieldNotice = "";
+    if (this.fieldNoticeUntil <= 0) {
+      this.fieldNotice = "";
+      const route = this.town.estateApproach;
+      if (!route || this.nextEnclave < -1) return;
+      const village = route.villages[this.nextEnclave];
+      if (this.dozer.y > (village ? village.south + 12 : route.gate.y + 22)) return;
+      this.fieldNotice = village ? village.name.toUpperCase() + " · NATIONAL GUARD" : "PRIVATE ROAD · SECURITY CHECKPOINT";
+      this.fieldNoticeUntil = 3;
+      this.nextEnclave--;
+    }
   }
 
   /** Call out a regional signature on its first hit, and its bonus when it comes down. */
@@ -2582,7 +2593,7 @@ private authorityHud(): HudState["authority"] {
   /** The level the menu would generate, for the debug session facts. */
   private levelCard(): HudState["levelCard"] {
     const base = generationLevel(this.rules, this.campaign);
-    const level = base && (this.rules.regionId || this.rules.cloud) && this.placement?.cityPlan ? regionalLevel(base, this.placement) : base;
+    const level = base && (this.rules.regionId || this.rules.cloud) && (this.placement?.cityPlan || this.placement?.estate) ? regionalLevel(base, this.placement) : base;
     return level ? {
       levelIndex: level.index,
       levelName: ((this.rules.regionId || this.rules.cloud) && this.placement?.cityPlan?.name) || level.name,

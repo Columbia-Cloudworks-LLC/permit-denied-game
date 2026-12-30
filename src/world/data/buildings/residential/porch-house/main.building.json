@@ -46,10 +46,12 @@
   "generationOrder": 6,
   "campaign": {
     "levels": {
+      "governors-mansion": 1,
       "village": 3,
       "township": 2
     },
     "urbanBands": [
+      "estate",
       "rural",
       "suburban"
     ]

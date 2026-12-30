@@ -252,6 +252,8 @@ export interface CityPlan {
   tightLots?: boolean;
   /** Reserve the NW corner of the district HQ when narrow parcels cannot guarantee a fit. */
   commandPost?: PlanPoint;
+  /** The public resort and the inspection lanes on a private approach. */
+  estateApproach?: import('./estateRegions').EstateApproach;
   /** Local building families compete for ordinary lots within these bounds. */
   frontages?: readonly {
     x: number; y: number; w: number; d: number;

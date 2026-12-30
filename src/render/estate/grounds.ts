@@ -2,6 +2,11 @@ import { Graphics, type Container } from "pixi.js";
 import type { Town } from "../../world/town";
 import { drawGroundPoly, drawWorldPoly, drawIsoBox } from "../drawIso";
 import { shade } from "../palette";
+import { residence } from './residences';
+import { paintWaterfront } from './waterfront';
+import { paintShopPatios } from './shopPatios';
+import { paintYards } from './villaGardens';
+import { countryGarden, islandGarden } from './gardens';
 import { gate, wing, coach, style, type Style } from "./style";
 
 // Recognise the authored ensemble by its two lodges and wings, not the
@@ -11,6 +16,7 @@ import { gate, wing, coach, style, type Style } from "./style";
 export function estateOrigin(town: Town) {
   const west = town.buildings.find((b) => b.archetypeId === coach);
   if (!west) return;
+  if (town.estatePlan) return { x: town.estatePlan.X, y: town.estatePlan.Y, key: style(west)! };
   const x = west.x - 8,
     y = west.y - 36;
   const at = (id: string, u: number, v: number) =>
@@ -29,10 +35,20 @@ export function estateOrigin(town: Town) {
     return { x, y, key: style(west)! };
 }
 export function grounds(root: Container, town: Town, snow: boolean) {
+  const plan = residence(town);
+  if (plan && town.estateApproach?.villages?.length) {
+    const g = root.addChild(new Graphics());
+    paintYards(g, town, snow);
+    paintShopPatios(g, town, snow);
+    paintWaterfront(g, town);
+  }
+  if (plan?.form === 'lanai') return islandGarden(root.addChild(new Graphics()), plan);
   const site = estateOrigin(town);
   if (!site) return;
+  const g = root.addChild(new Graphics());
+  if (plan && town.estatePlan) return countryGarden(g, town, town.estatePlan, plan, snow);
   garden(
-    root.addChild(new Graphics()),
+    g,
     site.x,
     site.y,
     site.key,
@@ -158,28 +174,21 @@ function garden(
       );
     }
   }
-  // Graded planting borders and alternating mowing passes, with a clear
-  // sightline from the south entrance to the steps and the water garden.
-  rect(0.6, 0.85, 70.3, 52.85, shadeBed);
-  rect(1.1, 1.26, 69.3, 51.9, grass);
-  for (let i = 0; i < 13; i++)
-    rect(
-      1.1 + i * 5.3,
-      1.3,
-      2.57,
-      51.8,
-      0xf5ebb4,
-      snow ? 0.02 : dry ? 0.035 : 0.068,
-    );
-  for (const side of [1.2, 69.1]) {
-    border(side, 1.4, 1.16, 25);
-    border(side, 29.4, 1.16, 23.55);
+  // The compact estate retains its formal inner beds. Let the lawn
+  // curve into the woods on the back and taper towards the street.
+  const rim = [[0,19],[5,4],[17,1],[29,3],[35,0],[59,2],[67,8],[64,23],[70,36],
+    [66,47],[54,49],[44,47],[35,54],[20,49],[5,50],[1,40],[4,30]];
+  const edge = rim.flatMap(([x,y],i)=>{
+    const [a,b] = rim[(i+rim.length-1)%rim.length], [u,v] = rim[(i+1)%rim.length];
+    return Array.from({length:6},(_,j)=>{
+      const f=(1-j/6)**2*.5, h=(j/6)**2*.5;
+      return [x+(a-x)*f+(u-x)*h, y+(b-y)*f+(v-y)*h];
+    });
+  });
+  for (const [k,c] of [[1,shadeBed],[.984,shade(grass,.91)],[.925,grass],[.78,shade(grass,1.045)]]) {
+    poly(edge.map(([x,y])=>[35+(x-35)*k,27+(y-27)*k]),c);
   }
-  for (const j of [1.27, 51.97]) {
-    border(1.22, j, 28, 1.04);
-    border(40.7, j, 29.48, 1.04);
-  }
-  // Two sweeping carriage lanes around the planted oval, joined at both lodges.
+  // The motor court opens onto garden walks to the offices.
   const axis = 32.6;
   function drive(x: number, y: number, w: number, d: number) {
     rect(x - 0.23, y - 0.23, w + 0.46, d + 0.46, shade(pave, 0.61));
@@ -188,11 +197,12 @@ function garden(
       for (const v of [y + 0.14, y + d - 0.26]) rect(x, v, w, 0.12, stone);
     else for (const u of [x + 0.14, x + w - 0.26]) rect(u, y, 0.12, d, stone);
   }
-  drive(30.6, 1.1, 9.3, 10.8);
+  drive(31.7, 3.1, 7.1, 8.8);
   drive(8.1, 26.3, 51.8, 2.45);
-  drive(8, 25.9, 6.7, 18.4);
-  drive(55.7, 25.9, 5.3, 18.4);
-  drive(8, 42.25, 53, 2.92);
+  drive(10.3, 26.3, 2.5, 12.4);
+  drive(57.1, 26.3, 2.5, 12.4);
+  drive(7.3, 35.7, 8.5, 7.4);
+  drive(55.2, 35.7, 6.3, 7.4);
   drive(29.2, 39, 11.55, 14.5);
   drive(25.3, 14.1, 14.6, 13.65);
   drive(7.36, 17.34, 10.5, 9.3);

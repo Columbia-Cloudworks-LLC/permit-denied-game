@@ -28,7 +28,7 @@ it('lists every atlas ID once and counts the layouts used by the game, including
   const byId = new Map(all.map(row => [row.dataset.cityId, row]));
   const expected = DESTINATIONS.map(site => {
     const level = countyAt(site.regionId, site.index, site.id)!.level;
-    const layout = site.planId ? 'Authored' : level.generation.topology === 'estate' ? 'Fixed estate' : 'Procedural';
+    const layout = site.planId ? 'Authored' : level.generation.topology === 'estate' ? 'Estate' : 'Procedural';
     expect(byId.get(site.id)?.children[4].textContent).toBe(layout);
     return layout;
   });
@@ -68,7 +68,7 @@ it('sorts the text columns and combines atlas search with the layout filters', (
   expect(host.querySelector<HTMLElement>('.city-empty')!.hidden).toBe(false);
   click('.city-empty button');
   expect(rows()).toHaveLength(DESTINATIONS.length);
-  for (const label of ['Authored', 'Procedural', 'Fixed estate']) {
+  for (const label of ['Authored', 'Procedural', 'Estate']) {
     click(`[data-filter="${label}"]`);
     expect(new Set(rows().map(row => row.children[4].textContent))).toEqual(new Set([label]));
   }
@@ -96,6 +96,8 @@ it('tracks first play, authored promotion and last city changes separately', () 
   expect(cityHistory(destinationById('gn-6094817')!)).toEqual({
     introduced: '1.0.60', firstPlan: '2.0.0', updated: '2.0.0',
   });
+  expect(versions('gn-5854788')).toEqual(['1.0.58', '2.0.16']);
+  expect(versions('gn-4250542')).toEqual(['1.0.59', '2.0.16']);
   expect(versions('gn-6094817')).toEqual(['1.0.60', '2.0.0']);
   expect(versions('gn-4140963')).toEqual(['1.1.16', '2.0.8']);
   expect(versions('gn-5734089')).toEqual(['1.0.59','2.0.14']);

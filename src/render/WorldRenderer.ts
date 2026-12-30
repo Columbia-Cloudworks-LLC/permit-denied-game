@@ -982,7 +982,7 @@ export class WorldRenderer {
     }
     if (!this.visibleBox(b.x - fall, b.y - fall, bw + fall * 2, bd + fall * 2, -0.4, z1)) return;
     if (buildingHidesDozer(dozer, b)) frame.occluded = true;
-    if (b.placeModel && view.walls && view.maxFloor >= b.floors-1 && !b.fullyDown &&
+    if (b.placeModel && view.walls && (!frame.town.estateApproach || view.roofs) && view.maxFloor >= b.floors-1 && !b.fullyDown &&
         b.cells.every(cell => cell.state === 'intact') && b.roofs.every(roof => roof.state === 'intact')) {
       this.pushShown(frame, [(this.encore?.start.zoom ?? this.zoom) < .21 && b.placeModel.distant ? b.placeModel.distant : b.placeModel]);
       return;
@@ -1837,7 +1837,7 @@ export class WorldRenderer {
     // Flat canopy slabs cut through folded slopes. Keep the edge and a
     // sparse, deterministic subset of crowns on their individual footings.
     estate?.borders(frame, tree => this.pushGarnishTree(frame, tree));
-    const slope = frame.town.surface.geography || frame.town.network.grade?.stone;
+    const slope = frame.town.surface.geography || frame.town.network.grade?.stone || frame.town.estateApproach;
     if (frame.hideDressing && !slope) for (const mass of this.forestMasses) this.pushForestMass(frame, mass);
     const grade = frame.town.network.grade;
     const candidates = this.canopy && !frame.hideDressing ? this.canopy.query(grade?.low ?? 0, grade?.high ?? 0,

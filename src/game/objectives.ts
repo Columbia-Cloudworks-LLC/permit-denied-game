@@ -81,13 +81,15 @@ const grievances = [
 
 // Fictional branch offices in the game world. Never overwrite a named landmark or brand.
 function permitOffice(arcade: ArcadeRun, town: Town) {
-  // Augusta's pump house sends the dozer back through the gatehouse.
-  // The east wing leaves a direct approach to the legislature.
-  if (arcade.destinationId === 'gn-4957003') {
+  // Properties are sorted from spawn. Keep the permit office on the grounds
+  // so the player never has to double back to a resort shop after the drive.
+  const approach = town.estateApproach;
+  if (approach || arcade.destinationId === 'gn-4957003') {
     const wing = arcade.properties.find(b => b.archetypeId === 'mansion-admin-wing');
     if (wing) return wing;
   }
-  return arcade.properties.find(b => b.kind === 'shop' && !b.brandId && !b.cityLandmark &&
+  return arcade.properties.find(b => (!approach || b.y < approach.gate.y) &&
+    b.kind === 'shop' && !b.brandId && !b.cityLandmark &&
     !b.campaignLandmark && !b.regionalSignature &&
     !retributionFor(b.archetypeId) && !/^(neighborhood-clinic|fire-station)/.test(b.archetypeId) &&
     !town.exhibit?.targets.includes(b) && b.floors <= 3);

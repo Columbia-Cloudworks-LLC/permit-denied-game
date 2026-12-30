@@ -1,3 +1,4 @@
+import { residence, type EstateDesign } from './residences';
 import type { Building } from "../../structure/types";
 import type { Town } from "../../world/town";
 
@@ -106,13 +107,35 @@ export function family(region?: string, climate?: string): Style {
   return "atlantic";
 }
 const styles = new WeakMap<Building, Style>();
+// The cutaway painters receive individual buildings, without their town.
+const layouts = new WeakMap<Building, NonNullable<Town["estatePlan"]>>();
+export function houseLayout(b: Building) {
+  return layouts.get(b);
+}
+export function houseBlock(b: Building, gx: number, gy: number) {
+  const layout = layouts.get(b);
+  if (!layout) return;
+  return layout.arms.find(r => gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.d) ?? layout.base;
+}
+const designs = new WeakMap<Building, EstateDesign>();
+export function materials(b: Building, key: Style) {
+  const plan = designs.get(b);
+  return plan ? [plan.wall, plan.trim, plan.roof, plan.frame, plan.bloom] as const : finishes[key];
+}
 export function bind(town: Town) {
-  const key = family(
+  const plan = residence(town);
+  const key = plan?.style ?? family(
     town.estateRegion,
     town.yard?.climate?.id ?? town.climate?.id,
   );
   for (const b of town.buildings)
-    if (members.has(b.archetypeId)) styles.set(b, key);
+    if (members.has(b.archetypeId)) {
+      styles.set(b, key);
+      if (b.campaignLandmark && town.estatePlan) layouts.set(b, town.estatePlan);
+      else layouts.delete(b);
+      if (plan) designs.set(b, plan);
+      else designs.delete(b);
+    }
 }
 export function style(b: Building) {
   return members.has(b.archetypeId) ? (styles.get(b) ?? "atlantic") : undefined;

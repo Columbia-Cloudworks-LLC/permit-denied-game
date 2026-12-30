@@ -20,10 +20,18 @@ import {
   gate,
   utility,
   finishes,
+  materials,
 } from "./style";
 import { clearGarden, plant, borders } from "./grove";
 import { entry } from "./front";
 import { estateOrigin, grounds } from "./grounds";
+import "../../world/landmarkPack";
+import { BUILDING_SITES } from "../../world/buildingSites";
+import { estateHouse, estatePlan, placeEstate } from "../../world/estatePlans";
+import { archetypeById } from "../../world/archetypes";
+import { REGIONS } from "../../world/regions";
+import { residence } from "./residences";
+import { bind as outfit } from "./art";
 import "./install";
 
 const profiles = [
@@ -201,4 +209,107 @@ it("opens the garden at both forest zoom levels without discarding the neighbour
   trees.length = 0;
   borders(frame, submit);
   expect(trees).not.toContainEqual(first[0]);
+});
+
+it("gives each expanded estate a unique ground floor and a clear path into the court", () => {
+  const masks = new Set<string>(), arrangements = new Set<string>();
+  for (const state of REGIONS.filter(r => r.kind === "state" && r.id !== "US-HI")) {
+    const s = estatePlan(state.id.slice(3), {x:49,y:74});
+    const plan = estateHouse(s, archetypeById(house));
+    const mask = plan.footprint[0];
+    masks.add(mask.join("/"));
+    const { mansion, ...others } = s.pads;
+    arrangements.add(JSON.stringify(others));
+    expect(mansion.x + (s.base.x + 4) * 1.15).toBeCloseTo(s.axis);
+    for (const row of mask.slice(s.base.y + 7))
+      expect(row.slice(s.base.x + 2, s.base.x + 6), state.id).toBe("....");
+  }
+  expect(masks.size).toBe(49);
+  expect(arrangements.size).toBeGreaterThan(20);
+});
+
+it("gives all 50 state approaches a distinct material and garden plan", () => {
+  const t = createTown({
+    testMap: { kind: "asset", assetId: "site:governors-estate", variant: 0 },
+  });
+  t.regionId = "US-CO";
+  expect(residence(t)).toBeUndefined();
+  t.estateApproach = { gate: { x: 0, y: 0 }, villages: [] };
+  const signatures = new Set<string>();
+  for (const region of REGIONS.filter(r => r.kind === "state")) {
+    t.regionId = region.id;
+    const plan = residence(t);
+    expect(plan, region.id).toBeDefined();
+    signatures.add(JSON.stringify(plan));
+  }
+  expect(signatures.size).toBe(50);
+  for (const region of REGIONS.filter(r => r.country === "CA")) {
+    t.regionId = region.id;
+    expect(signatures.has(JSON.stringify(residence(t))), region.id).toBe(true);
+  }
+  t.regionId = "CA-ZZ";
+  expect(residence(t)).toBeUndefined();
+});
+
+it.each([
+  ["US-CO", "lodge", "cascade", house],
+  ["US-AZ", "hacienda", "cloister", house],
+  ["US-VA", "federal", "meadow", house],
+  ["US-ME", "shingle", "sound", "granite-statehouse"],
+  ["US-HI", "lanai", "lagoon", "washington-place"],
+] as const)("draws %s at both scales without changing breakable sections", (state, form, garden, id) => {
+  const t = createTown({
+    testMap: { kind: "asset", assetId: "site:governors-estate", variant: 0 },
+    seed: 65,
+  });
+  t.regionId = t.estateRegion = state;
+  t.estateApproach = { gate: { x: 0, y: 0 }, villages: [] };
+  if (id === "washington-place") t.buildings = [make(id)];
+  else {
+    t.estatePlan = estatePlan(state.slice(3), {x:49,y:74});
+    const site = BUILDING_SITES.find(s => s.id === "governors-estate")!;
+    t.buildings = placeEstate(t.estatePlan, site, id).buildings;
+  }
+  const main = t.buildings[0];
+  main.campaignLandmark = true;
+  const structure = () => JSON.stringify([main.cells, main.roofs, main.fixtures, main.floorTiles]);
+  const saved = structure();
+  expect(residence(t)).toMatchObject({ form, garden });
+  const versions = new Set();
+  for (const condition of ["clear", "snow"] as const) {
+    t.groundCondition = condition;
+    outfit(t);
+    versions.add(main.placeModel?.version);
+    for (const b of t.buildings) {
+      for (const part of [b.placeModel!, b.placeModel!.distant!]) {
+        const g = new Graphics();
+        part.run(g);
+        const bounds = g.getLocalBounds();
+        expect(bounds.height).toBeGreaterThan(0);
+        expect(Number.isFinite(bounds.width + bounds.height)).toBe(true);
+        g.destroy(true);
+      }
+    }
+    const root = new Container();
+    grounds(root, t, condition === "snow");
+    expect(root.getLocalBounds().width).toBeGreaterThan(0);
+    root.destroy({ children: true });
+    if (id === house) {
+      const key = style(main)!;
+      expect(materials(main, key)[0]).toBe(residence(t)!.wall);
+      const g = new Graphics();
+      const porch = entry(main, 2, key)!;
+      const site = t.estatePlan!;
+      expect(porch.x + porch.w / 2).toBeCloseTo(site.X + site.axis);
+      expect(porch.y).toBeCloseTo(site.Y + site.entry);
+      for (const panel of main.roofs) drawRoofBay(g, main, panel, 1, condition === "snow");
+      expect(Number.isFinite(g.getLocalBounds().width)).toBe(true);
+      const wall = getBuildingSurfaces(main).walls[0]!;
+      drawWallSpan(g, main, wall, 1, true, true);
+      expect(g.context.instructions.length).toBeGreaterThan(0);
+      g.destroy(true);
+    }
+    expect(structure()).toBe(saved);
+  }
+  expect(versions.size).toBe(2);
 });

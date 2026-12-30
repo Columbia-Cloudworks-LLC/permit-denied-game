@@ -13,7 +13,7 @@ export function regionBackdrop(layer: Container, t: Town, grid: SurfaceGrid, dry
   // The extra neighborhoods are inside the playable survey. Beyond it,
   // carry the regional landscape through with lower buildings near the exits.
   const expanded = !!t.batchOverview && !t.perimeter;
-  const urban = !expanded && t.buildings.length > 35 && !t.home;
+  const urban = !t.estateApproach && !expanded && t.buildings.length > 35 && !t.home;
   const outskirts = expanded && (t.campaignLevel === 'city-borough' || t.campaignLevel === 'city-downtown');
   const horizon = expanded ? 540 : 260;
   const island = t.biome.id === 'tropical-island';

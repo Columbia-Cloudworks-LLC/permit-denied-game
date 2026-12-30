@@ -1,9 +1,12 @@
 import { planConfluence } from './confluence';
+import { estateDistrict } from './estateDistrict';
 import { dressCounty } from './dressCounty';
 // Regional landmark packages register themselves when this lazy chunk loads.
 import './landmarkPack';
 import { finishRegionalLayout } from './regionalBrands';
 import { cityPlanFor } from './cityPlans';
+import { destinationFor } from './destinations';
+import { destinationPlan } from './destinationPlans';
 
 import type { RegionFlavorId } from './regions';
 import type { RegionalPlacement } from './regionalPlacement';
@@ -20,7 +23,17 @@ export function regionalPlacement(region: RegionRef | RegionFlavorId, countyInde
     cityPlan: typeof region === 'string' ? undefined : cityPlanFor(region.id, countyIndex),
     brands: brandsForRegion(region),
   };
-  placement.dressTown = dressCounty;
+  if (countyIndex === 7 && placement.regionId && !placement.cityPlan) {
+    // A capitol can have a destination-specific plan (St. John's). Resolve
+    // the primary just as countyAt does before fitting a shared estate.
+    const primary = destinationFor(placement.regionId, countyIndex);
+    placement.cityPlan = primary && destinationPlan(primary);
+    if (!placement.cityPlan) placement.estate = estateDistrict(placement.regionId);
+  }
+  placement.dressTown = town => {
+    if (!placement.cityPlan) placement.estate?.dress(town);
+    dressCounty(town);
+  };
   placement.confluence = planConfluence;
   placement.finish = (layout, seed) => finishRegionalLayout(placement, layout, seed);
   return placement;
