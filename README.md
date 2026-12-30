@@ -167,7 +167,7 @@ TypeScript + Vite + PixiJS v8. Simulation is world-space; isometric projection i
 
 ## Project prompts
 
-Use the [town research prompt](docs/prompts/town-research.md) to turn local humor into demolition objectives. The [prompt guide](docs/prompts/README.md) explains how to run it in Gemini Deep Research or with a repository agent and bring a report back into the game.
+Use [Town Research](docs/prompts/town-research.md) for local humor, geography, architecture, street life and playable contracts. The [research and Codex guide](docs/prompts/README.md) includes six asset prompts, Gemini instructions and handoffs for planning, building and verifying the result.
 
 ## Repository freshness
 

@@ -18,7 +18,7 @@ Choose one well-documented example. If given a specific building, stay with it. 
 
 1. Sketch a dimensioned footprint in text with a front arrow, scale disclaimer, legend and a reference corner. Distinguish the enclosed footprint from projections and overhangs. For irregular forms break it into simple joined volumes.
 2. Give a massing table with one row per volume, approximate width, depth, height, story count and connection. Express major offsets as fractions of the main frontage. Check whether bay widths and floor heights reconcile with the whole. Report residual uncertainty.
-3. Trace the roof plan from above. Describe ridge directions, changes in pitch or level, parapets, rooftop objects, and what hides behind each edge. Identify the single roof detail whose loss would most change the silhouette.
+3. Trace the roof plan from above. Describe ridge directions, changes in pitch or level, parapets, rooftop objects, and what hides behind each edge. Identify the roof detail that most changes the silhouette on approach and whether it remains legible in a wide view.
 4. Walk around each elevation. Count repeated bays, record the opening rhythm, identify the public entrance and service side, and describe trim by depth and contrast. Distinguish mirrored details from genuine asymmetry.
 5. Describe visible materials, finishes and construction by layer. Separate surface treatments from documented construction. Mark parts as integral, attached, freestanding or uncertain. Avoid inferring concealed structure from cladding.
 
@@ -26,6 +26,12 @@ Choose one well-documented example. If given a specific building, stay with it. 
 
 Provide a simple diagram for each distinct documented floor. Mark major rooms, connections, vertical circulation, furnishings and voids. Explain how openings align with rooms and upper floors. If plans are missing, propose a clearly fictional interior separately. Keep unknown spaces unknown in the evidence record.
 
+## Show which parts change together
+
+For the chosen example, label the few parts that matter most to recognition. Reuse short IDs from the diagrams. Link each sign, canopy, rooftop unit or other defining detail to its visible host wing, bay or roof edge. Mark uncertain attachments. Distinguish a moving feature’s visible sweep from the fixed footprint.
+
+Propose one partial-damage view using those IDs. Describe the first visible change, the finish or room exposed underneath, what moves with its host, what remains independently visible and the trace left after settling. Give one adjacent part that must keep its original appearance. Treat this as fictional game art direction.
+
 ## Translate into game art and checks
 
-Give a minimal version and a detailed version. Rank features by silhouette, depth and close-up value. Explain what can be drawn as surface detail and what needs a separate volume. For intact, roof-hidden, partially damaged and restored views, specify camera, visible landmark, plausible error and pass condition. Include a check for floating trim and one for misaligned floors. Separate proposed game behavior from source observations. End with the three measurements most important to verify before building.
+Give a minimal version and a detailed version. Rank features by silhouette, depth and close-up value. Explain what can be drawn as surface detail and what needs a separate volume. For intact, roof-hidden, first-damage, settled and restored views, specify a matching camera, visible landmark, plausible error and pass condition. Include a check for floating trim and one for misaligned floors. Separate proposed game behavior from source observations. End with the three measurements most important to verify before building.
