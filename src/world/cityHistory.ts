@@ -18,7 +18,7 @@ const authored: Record<string, [Version, Version]> = {
   'gn-5847486': ['1.0.58', '1.0.90'], // Kailua
   'gn-5854380': ['1.0.58', '1.0.90'], // Waikīkī
   'gn-5856195': ['1.0.58', '1.0.90'], // Honolulu
-  'gn-5854788': ['1.0.58', '1.0.90'], // Washington Place
+  'gn-5854788': ['1.0.58', '2.0.16'], // Washington Place
   'gn-5368361': ['1.0.59', '1.0.93'], // Los Angeles
   'gn-6173331': ['1.0.60', '1.0.90'], // Vancouver
   'gn-4335045': ['1.0.60', '1.0.90'], // New Orleans
@@ -35,6 +35,11 @@ const authored: Record<string, [Version, Version]> = {
   'gn-5734089': ['1.1.1', '2.0.14'], // Jordan Valley
 };
 
+// Contract changes can also affect a destination without an authored street plan.
+const contracts: Partial<Record<string, Version>> = {
+  'gn-4250542': '2.0.16', // Springfield offices
+};
+
 const versions = new Intl.Collator('en', { numeric: true });
 export const compareVersions = versions.compare;
 
@@ -42,5 +47,5 @@ export function cityHistory(site: Destination) {
   const atlas = site.id === 'gn-4140963' ? '1.1.16' : site.primary ? '1.0.59' : '1.0.60';
   const [firstPlan, latest] = authored[site.id] ?? [];
   const introduced = firstPlan && compareVersions(firstPlan, atlas) < 0 ? firstPlan : atlas;
-  return { introduced, firstPlan, updated: latest ?? introduced };
+  return { introduced, firstPlan, updated: latest ?? contracts[site.id] ?? introduced };
 }

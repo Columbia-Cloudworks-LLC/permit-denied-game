@@ -110,10 +110,12 @@
   ],
   "campaign": {
     "levels": {
+      "governors-mansion": 1,
       "township": 2,
       "suburb": 3
     },
     "urbanBands": [
+      "estate",
       "suburban"
     ]
   }

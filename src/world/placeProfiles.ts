@@ -13,9 +13,11 @@ export { profileFor } from './placeTypes';
  * object, so update that same object and keep the shared tables immutable. */
 export function applyProfile(placement: RegionalPlacement, site: Destination): RegionalPlacement {
   placement.cityPlan = destinationPlan(site);
+  // Authored stops such as Vancouver and Ottawa own their entire site.
+  if (placement.cityPlan) placement.estate = undefined;
   // The Fredette and Main Street businesses have their own signage.
   if (site.planId === 'ottawa' || site.planId === 'washington-dc' || site.planId === 'uranium-city' || site.planId === 'jordan-valley') placement.brands = [];
-  // The seventh district uses the fixed governor's estate. Authored plans own their counts.
+  // The seventh district sizes its communities from the state survey. Authored plans own their counts.
   const population = site.population ?? 10000;
   placement.growth = placement.cityPlan || site.index === 7 ? undefined
     : townGrowth(200 + (population >= 50000 ? 24 : population >= 2500 ? 12 : 0) + (site.seed >>> 0) % 9, communityBuildings(site));

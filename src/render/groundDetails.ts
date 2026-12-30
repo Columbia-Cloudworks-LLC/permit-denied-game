@@ -71,6 +71,7 @@ export class GroundDetails {
         this.buildRoads(town);
         if (town.network.grade && !town.streetPaint) pedestrianCrossings(this.root.addChild(new Graphics()), town);
         if (town.placeGround) town.placeGround(this.root.addChild(new Graphics()), town);
+        if (town.estateApproach && estate) estate.paintApron(this.root.addChild(new Graphics()), town, condition === "snow");
       }
       if (view.terrain) {
         let entries: Graphics | undefined;
@@ -80,6 +81,7 @@ export class GroundDetails {
         }
       }
       if (view.roads && town.streetPaint) town.streetPaint(this.root.addChild(new Graphics()), town);
+      if (view.roads && town.estateApproach && estate) estate.paintApproach(this.root.addChild(new Graphics()), town, condition === "snow");
       if (view.roads && town.surface?.geography) crossingEdges(this.root.addChild(new Graphics()), town);
     }
     const closures = town.network.interchange?.drive.closures;
@@ -181,6 +183,7 @@ export class GroundDetails {
     }
     for (const q of run.quads) {
       if (town.streetPaint && !q.drivewayId) continue;
+      if (q.drivewayId && town.estatePlan?.landscape.driveIds.includes(q.drivewayId)) continue;
       const lot = q.drivewayId && this.drives.get(q.drivewayId);
       if (lot) {
         drawResidentialDrive(g, q, lot, town);

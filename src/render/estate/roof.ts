@@ -14,16 +14,15 @@ import {
   wing,
   coach,
   style,
-  finishes,
+  materials,
+  houseBlock,
+  houseLayout,
   type Style,
 } from "./style";
 
 // Use the actual section extents (including half-panels along a ridge).
 // Heights stay in the original building frame even on an isolated corner.
-function rise(key: Style, b: Building, x: number, y: number) {
-  const id = b.archetypeId,
-    w = b.w,
-    d = b.d;
+function rise(key: Style, id: string, w: number, d: number, x: number, y: number) {
   if (id === utility) return 0.18 + (0.81 * y) / d;
   if (id === wing) return 0.29 + Math.min(x - 1, 7 - x, y, 3 - y) * 0.85;
   const side = Math.min(x, w - x),
@@ -72,31 +71,41 @@ function section(
   snow: boolean,
   detail: boolean,
 ) {
-  const { x0, x1, y0, y1 } = box,
-    cs = b.cellSize,
-    id = b.archetypeId,
-    main = id === house;
-  const [base, trim, cover, wood] = finishes[key],
+  // Resolve each loose bay against its own ridge, even when its neighbour
+  // has already fallen or the main hall sits well back from the front wall.
+  const block = houseBlock(b, (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2);
+  const ox = block?.x ?? 0, oy = block?.y ?? 0;
+  const w = block?.w ?? b.w, depth = block?.d ?? b.d;
+  const x0 = box.x0 - ox, x1 = box.x1 - ox, y0 = box.y0 - oy, y1 = box.y1 - oy;
+  const cs = b.cellSize, id = b.archetypeId;
+  const addition = block && block !== houseLayout(b)?.base;
+  const main = id === house && !addition;
+  const height = (x: number, y: number) => {
+    if (!addition) return rise(key, id, w, depth, x, y);
+    const slope = w < depth ? Math.min(x, w-x) : Math.min(y, depth-y);
+    return .19 + Math.min(1.72, slope * (key === "alpine" ? .91 : .61));
+  };
+  const [base, trim, cover, wood] = materials(b, key),
     floor = r?.floor ?? 1;
   const z = (floor + 1) * FLOOR_Z;
   const move = (x: number, y: number, h: number) => {
-    const pt = { x: b.x + x * cs, y: b.y + y * cs, z: z + h };
+    const pt = { x: b.x + (x + ox) * cs, y: b.y + (y + oy) * cs, z: z + h };
     return r && (r.state !== "intact" || r.sag)
       ? displacedRoofVerts(r, [pt])[0]!
       : pt;
   };
-  const [left, right, near] = id === wing ? [1, 7, 3] : [0, b.w, b.d];
+  const [left, right, near] = id === wing ? [1, 7, 3] : [0, w, depth];
   const over = key === "prairie" ? 0.44 : key === "alpine" ? 0.32 : 0.17;
-  const point = (x: number, y: number, h = rise(key, b, x, y)) =>
+  const point = (x: number, y: number, h = height(x, y)) =>
     move(
       x <= left ? left - over : x >= right ? right + over : x,
       y <= 0 ? -over : y >= near ? near + over : y,
       h,
     );
-  const a = rise(key, b, x0, y0),
-    q = rise(key, b, x1, y0),
-    c = rise(key, b, x1, y1),
-    d = rise(key, b, x0, y1);
+  const a = height(x0, y0),
+    q = height(x1, y0),
+    c = height(x1, y1),
+    d = height(x0, y1);
   const A = point(x0, y0),
     B = point(x1, y0),
     C = point(x1, y1),
@@ -268,7 +277,7 @@ function section(
     for (const i of [0.22, 0.57])
       p.box(i, 0.28, peak + 1.56, 0.19, 0.29, 0.29, 0x694239);
   }
-  if (main && Y === b.d - 1 && key === "atlantic" && [1, 3, 4, 6].includes(X)) {
+  if (main && Y === depth - 1 && key === "atlantic" && [1, 3, 4, 6].includes(X)) {
     p.box(0.08, 0.13, 0.4, 0.84, 0.68, 1.13, trim);
     p.rect(0.21, 0.64, 0.58, 0.78, 0x283d4c, 0.82);
     p.rect(0.478, 0.64, 0.04, 0.78, trim, 0.83);

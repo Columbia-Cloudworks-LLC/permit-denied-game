@@ -15,6 +15,7 @@ export type ForestSpecies = "oak" | "pine" | "oak-sapling" | "pine-sapling" | "o
 export type ForestForm = "interior" | "edge" | "understory";
 
 export interface ForestGarnish {
+  paint?: (g: Graphics, tree: ForestGarnish, alpha: number) => void;
   x: number;
   y: number;
   heading: number;
@@ -151,6 +152,7 @@ export function planForestGarnish(grid: SurfaceGrid, biome: BiomeProfile, seed: 
 }
 
 export function drawForestGarnish(g: Graphics, tree: ForestGarnish, alpha = 1): void {
+  if (tree.paint) return tree.paint(g, tree, alpha);
   switch (tree.species) {
     case "oak":
       drawOak(g, tree, 1, alpha);

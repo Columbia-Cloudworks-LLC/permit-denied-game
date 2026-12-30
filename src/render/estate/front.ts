@@ -13,6 +13,9 @@ import {
   wing,
   utility,
   style,
+  materials,
+  houseLayout,
+  houseBlock,
   finishes,
   type Style,
 } from "./style";
@@ -103,7 +106,7 @@ export function wall(
 ) {
   const key = style(b);
   if (!key || s.visual !== "intact") return false;
-  const [base, trim, , wood] = finishes[key],
+  const [base, trim, , wood] = materials(b, key),
     front = s.dir === "south",
     cs = b.cellSize,
     f = s.floor;
@@ -113,7 +116,6 @@ export function wall(
     ranch = key === "prairie",
     arc = key === "villa",
     south = key === "south";
-  const n = front ? b.w : b.d;
   for (let i = front ? s.gx0 : s.gy0; i <= (front ? s.gx1 : s.gy1); i++) {
     const gx = front ? i : s.gx0,
       gy = front ? s.gy0 : i,
@@ -129,8 +131,11 @@ export function wall(
       alpha,
       1,
     );
-    const corner = i === 0 || i === n - 1;
-    const bay = main && (front ? i < 2 || i >= 6 : i > 1 && i < 5);
+    const block = houseBlock(b, gx, gy);
+    const n = front ? block?.w ?? b.w : block?.d ?? b.d;
+    const local = i - (front ? block?.x ?? 0 : block?.y ?? 0);
+    const corner = local === 0 || local === n - 1;
+    const bay = main && (front ? local < 2 || local >= n - 2 : local > 1 && local < n - 2);
     const d = bay ? (ranch ? 0.39 : arc ? 0.18 : 0.28) : 0.025;
     const face = shade(
       lodge && !f ? 0x93816e : base,
@@ -242,11 +247,13 @@ export function wall(
 export function entry(b: Building, max: number, key: Style) {
   const id = b.archetypeId;
   if (id === coach || id === utility || max < 0) return;
+  const hall = houseLayout(b)?.base;
   const main = id === house,
-    x0 = main || id === wing ? 3 : 1;
+    x0 = (hall?.x ?? 0) + (main || id === wing ? 3 : 1),
+    front = hall ? hall.y + hall.d - 1 : b.d - 1;
   const supports = (f: number) =>
     [x0, x0 + 1].every((i) => {
-      const cell = b.grid[f]?.[i]?.[b.d - 1];
+      const cell = b.grid[f]?.[i]?.[front];
       return cell?.state === "intact" && cell.cladding?.hp !== 0;
     });
   if (!supports(0)) return;
@@ -254,18 +261,18 @@ export function entry(b: Building, max: number, key: Style) {
     alpine = key === "alpine",
     wide =
       main &&
-      [2, 5].every((i) => b.grid[0]?.[i]?.[b.d - 1]?.state === "intact");
+      [x0 - 1, x0 + 2].every((i) => b.grid[0]?.[i]?.[front]?.state === "intact");
   const levels =
     main && max > 0 && supports(1)
       ? south && max > 1 && supports(2)
         ? 3
         : 2
       : 1;
-  const [base, trim, roof, wood] = finishes[key],
+  const [base, trim, roof, wood] = materials(b, key),
     beam = alpine ? wood : trim;
   const w = b.cellSize * (wide ? 4 : 2),
-    x = b.x + (b.w * b.cellSize - w) / 2,
-    y = b.y + b.d * b.cellSize;
+    x = b.x + (x0 + 1) * b.cellSize - w / 2,
+    y = b.y + (front + 1) * b.cellSize;
   const d = main ? 1.44 : 0.79,
     h = levels * FLOOR_Z - 0.22;
   return {
@@ -295,7 +302,7 @@ export function entry(b: Building, max: number, key: Style) {
         );
       // The stairs hide the lower wall. Chip the tread in front of the struck jamb.
       for (let i = 0; i < 2; i++) {
-        const c = b.grid[0]![x0+i]![b.d-1]!;
+        const c = b.grid[0]![x0+i]![front]!;
         if (!impactWear(c.hp, c.maxHp)) continue;
         const u = w / 2 + (i - .5) * b.cellSize;
         const q = (x: number, y: number) => p.point(u + x, .344, d + y);

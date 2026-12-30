@@ -76,14 +76,18 @@ export function chooseHousehold(t: Town, lot: Lot, b: Building, region: string, 
   let roll = rng.range(0, HOUSEHOLDS.reduce((n, key) => n + weights[key], 0));
   const natural = HOUSEHOLDS.find(key => (roll -= weights[key]) < 0) ?? "ordinary";
   const force = study?.lot === lot.id ? study : undefined;
-  const interest = force?.interest ?? (garage ? rng.pick(["mechanic", "renovator", "ordinary", "minimalist"] as const) : natural);
+  const resort = t.estateApproach && !garage && !shared;
+  const preference = resort ? rng.pick(cold
+    ? ['manicured', 'host', 'gardener', 'sports'] as const
+    : ['luxury', 'luxury', 'host', 'gardener', 'manicured'] as const) : undefined;
+  const interest = force?.interest ?? preference ?? (garage ? rng.pick(["mechanic", "renovator", "ordinary", "minimalist"] as const) : natural);
   const rare = rng.chance(.017) && !shared && !garage ? rng.pick(DISCOVERIES) : undefined;
-  const discovery = force?.interest || force?.discovery ? force.discovery : rare;
+  const discovery = force?.interest || force?.discovery ? force.discovery : resort ? undefined : rare;
   const district = neighborhood ?? { streetSeed: t.seed, community: study?.community ?? "suburb" };
   const { community } = district;
   const history = propertyHistory(community, seed, interest);
   const age = history.age;
-  const maintenance = ((!study?.lot || force) && study?.maintenance) || history.maintenance;
+  const maintenance = ((!study?.lot || force) && study?.maintenance) || (resort ? 'immaculate' : history.maintenance);
   const compact = shared || Math.min(lot.w, lot.d) < 8 || lot.w * lot.d < 95 ||
     /duplex|rowhouse|apartment|walkup/.test(b.archetypeId);
 

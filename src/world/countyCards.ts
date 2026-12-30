@@ -1,4 +1,4 @@
-import { campaignLevelById } from '../game/campaign';
+import { campaignLevelById, districtTimeLimit } from '../game/campaign';
 import { destinationFor } from './destinations';
 import { planCards } from './planCards';
 import { COUNTY_ARCHETYPES, regionalLandmark } from './regionalData';
@@ -17,7 +17,7 @@ export function countyAt(regionId: string, index: number, destinationId?: string
   return {
     regionId, index, destinationId: site.id, shortName: site.name, archetype,
     level: {
-      timeLimit: plan?.timeLimit ?? base.timeLimit,
+      timeLimit: plan?.timeLimit ?? districtTimeLimit(base, regionId),
       dollarTarget: plan?.dollarTarget ?? base.dollarTarget,
       landmark: plan ? { label: plan.landmark } : regionalLandmark(region, index) ?? base.landmark,
     },

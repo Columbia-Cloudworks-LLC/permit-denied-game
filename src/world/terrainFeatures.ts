@@ -888,6 +888,7 @@ function blocked(
   if (boxNearRoad(ctx, x, y, w, d, roadMargin)) return true;
   if (hitsSpawn(ctx, x, y, w, d)) return true;
   const box = { x, y, w, d };
+  if (ctx.reserved?.some(area => boxesOverlap(box, area))) return true;
   if (!ignoreLots && ctx.lots.some((lot) => boxesOverlap(box, { x: lot.x - LOT_MARGIN, y: lot.y - LOT_MARGIN, w: lot.w + LOT_MARGIN * 2, d: lot.d + LOT_MARGIN * 2 }))) return true;
   if (ctx.buildings.some((building) => boxesOverlap(box, buildingBox(building, BUILDING_MARGIN)))) return true;
   return features.some((feature) => !(ignoreForest && feature.kind === "forest") && feature.kind !== "field" && feature.kind !== "wash" && boxesOverlap(box, featureBounds(feature)));

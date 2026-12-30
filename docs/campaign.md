@@ -157,7 +157,7 @@ Density rises from County through City Downtown by tightening lots and setbacks,
 | 4 | Suburb | District Police Station | $4,800 | 2:15 | 28 | Frontage |
 | 5 | City Borough | Police Headquarters | $12,500 | 2:10 | 32 | T-junction |
 | 6 | City Downtown | City Hall | $9,500 | 2:35 | 36 | Crossroads |
-| 7 | Governor's Mansion | Governor's Mansion | $5,600 | 1:45 | 14 | Estate loop |
+| 7 | Governor's Mansion | Governor's Mansion | $5,600 | 3:45 on US approaches, 1:45 on the compact estate | Varies by state | Regional estate |
 
 Settings live in `src/game/campaign.ts`. Sandbox and Time Challenge both play these seven levels through the same generator. A shared level and seed produce the same town. Sandbox leaves the clock, heat, and track failures off. Older `district=d10` / `d30` / `d100` links open County, Suburb, and City Downtown.
 
@@ -191,7 +191,19 @@ After building the game, run `node scripts/capture-visibility.mjs` for the deskt
 | City Downtown | `city-hall` | `src/world/data/buildings/civic/city-hall/` |
 | Governor's Mansion | `governors-mansion` | `src/world/data/buildings/civic/governors-mansion/` |
 
-The mansion sits in site `governors-estate` (`src/world/data/sites/neighborhoods/governors-estate/`). Gatehouse, admin wings, garage, and service buildings are estate dressing. Only `governors-mansion` counts toward the landmark objective.
+The mansion sits in site `governors-estate` (`src/world/data/sites/neighborhoods/governors-estate/`). The marked residence or statehouse is the landmark. On the standard routes, one administrative wing serves as the permit office. Hawaiʻi uses a separate office in the Capitol district. Keep both targets beyond the checkpoint so players can finish without driving back to town.
+
+On regional capitol maps the dozer arrives outside one or two fictional resort communities. Each has local streets around the Guard line, shops, landscaped homes and a guarded exit. The standard challenge allows 225 seconds for the approach, permit office and expanded landmark. The Springfield offices contract gives 190 seconds and the authored Hawaiʻi district uses 165. The forward operating base stands beside a two-stage checkpoint. Beyond it a single private road climbs to the grounds or crosses the water. The guard trucks come from the existing garrison. Destroying the base still cuts off reinforcements.
+
+[State surveys](../src/world/estateRegions.ts) set the landscape, road bends, and the names and positions of the communities. Each [village plan](../src/world/estateVillages.ts) traces the main road and side streets along a ridge or waterfront. The planner sets homes, shops and the tennis court back from the curves and leaves room for driveways. It uses the community name as a stable seed. The [terrain](../src/world/estateTerrain.ts) follows those streets and gardens, leaving coves or wooded slopes between them. In Hawaiʻi the [Honolulu plan](../src/world/cityPlans/hawaii.ts) curves around two tidal ponds at Orchid Lagoon, connects the community to King Street and retains the Capitol reflecting pools, ʻIolani Palace and Washington Place. Canadian districts without authored plans [reuse matching state designs](../src/world/estateTemplate.ts), including the resort names, storefronts, checkpoint and road. Each keeps its own district seed, climate, gatehouse initials and campaign landmark. St. John’s, Vancouver and Ottawa keep their authored plans and clocks. The standalone level uses a compact estate with frontage for the neighboring homes and an open rear garden.
+
+The [residence plans](../src/render/estate/residences.ts) select the house, garden, and materials for each US state. Colorado pairs its glazed timber lodge with a rock cascade. Arizona has a tiled hacienda, arcades, and an octagonal fountain court. The offices, gatehouses, garage, and utility building share the residence finishes. Existing statehouse objectives keep their towers. Washington Place keeps its own grounds and the street frontage on Beretania.
+
+The [site plans](../src/world/estatePlans.ts) define 49 distinct ground floors. Each plan combines an eight-by-seven-cell hall with one-story wings, a drive, two offices and a set of service and garden buildings. The wing rectangles meet along walls. Their offsets determine rooms, connections and roof sections. Open courtyards have no floor or roof cells. The [estate grounds](../src/world/estateGround.ts) share a single entrance. The main drive terminates at the forecourt. Each outbuilding connects to one existing drive, keeping the lanes together and leaving the back of the house open. The walls, lawn, banks, and tree line share the same outline. It follows the buildings, garden, and private lanes, with tighter turns around the spurs of a mountain or headland.
+
+The [neighborhood houses](../src/render/estate/villas.ts) use each state’s materials and follow the door bays and upper stories of the original structures. The [yard planner](../src/render/estate/villaGardens.ts) checks the parcel, street, grade, drive and household objects before fitting flower beds and pool terraces. Existing pools and spas remain breakable. Additional pools and [private docks](../src/render/estate/waterfront.ts) are scenery. The docks extend over the solid bank and need clear water around the slip. They disappear on frozen water and leave the travel rules unchanged.
+
+The [exterior](../src/render/estate/architecture.ts) uses the intact landmark renderer. A breach or a cutaway returns the building to its individual wall and roof sections. The [gardens](../src/render/estate/gardens.ts) are surface decoration. Their water features do not change traction or add collision. The Capitol's breakable pools in Honolulu keep their existing behavior.
 
 Landmark demolition uses the same 90% settled rule as the brick job. Visual debris is garnish; rubble still collides.
 

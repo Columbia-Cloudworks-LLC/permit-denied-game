@@ -92,6 +92,8 @@ export interface Town {
   standardJob?: import('./cityPlan').CityPlan['standardJob'];
   /** Visual identity of a regional estate, independent of its climate. */
   estateRegion?: string;
+  estatePlan?: import('./estatePlans').EstatePlan;
+  estateApproach?: import('./estateRegions').EstateApproach;
   /** Optional victory camera for a contract with a quiet closing shot. */
   victoryFocus?: { x: number; y: number; z: number };
   /** Local depth-sorted scenery. The fitted surface and structural cells own all collisions. */
@@ -289,12 +291,15 @@ function createTownLayout(options: TownOptions = {}): Town {
   const planGimmicks = layout.cityDecor ? buildPlanGimmicks(layout.cityDecor, layout.buildings) : [];
   layout.props.push(...(layout.cityDecor?.props ?? []).map(standPlanProp), ...planGimmickProps(planGimmicks));
   const perimeter = regional?.cityPlan?.perimeter;
+  const route = regional?.cityPlan ? regional.cityPlan.estateApproach : regional?.estate;
   const pad = perimeter ? 0 : 2;
   const pileW = layout.maxX - layout.minX + 2 * pad;
   const pileD = layout.maxY - layout.minY + 2 * pad;
   return {
     ...layout,
     ...(regional?.regionId ? {regionId: regional.regionId} : {}),
+    ...(regional?.estate && { estatePlan: regional.estate.plan }),
+    ...(route && { estateApproach: { gate: route.gate, villages: route.villages } }),
     ...(options.campaign?.generation.topology === 'estate' && regional?.regionId ? {estateRegion: regional.regionId} : {}),
     rubble: [],
     marks: [],

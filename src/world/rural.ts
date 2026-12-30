@@ -347,6 +347,9 @@ function generateRuralLayoutInner(
   }
   const propBudget = total ? total * 4 : campaign?.generation.dressingBudget ?? DRESSING.districtMax[id];
   if (plan) stampPlanFarms(surface, plan);
+  // The island has a painted checkpoint instead of mainland building lots.
+  // Honor its inspection apron and landing pad during natural prop placement.
+  const gate = plan?.estateApproach?.gate;
   const features = deriveTerrainFeatures({
     biome,
     seed,
@@ -367,7 +370,10 @@ function generateRuralLayoutInner(
     surface,
     season,
     climate,
-    reserved: urban?.openSpaces,
+    reserved: gate
+      ? [...(urban?.openSpaces ?? []), { x: gate.x - 17, y: gate.y - 14, w: 32, d: 21 },
+         { x: gate.x - 17, y: gate.y + 7, w: 13, d: 12 }]
+      : urban?.openSpaces,
     farms: plan?.farms,
   }, index);
   // A plan's bluffs are already rock on the surface it painted; these are the same rock for the renderer.

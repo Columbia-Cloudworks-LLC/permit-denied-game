@@ -61,6 +61,25 @@ it.each(visits)('keeps %s intact in Standard and puts %s within a powered pass',
   d.bladeWidthMul = load.bladeWidthMul;
   d.resistanceCut = load.resistanceCut;
   const particles = new ParticlePool();
+  if (kind === 'office') {
+    const first = e.targets[0];
+    const axis = first.x + first.w * first.cellSize / 2;
+    // Follow the bends in both resort communities before the powered pass.
+    const waypoints = town.network.segments.flatMap(s => s.roadClass === 'rural' ? s.points : [])
+      .filter(p => p.y <= town.spawnY && p.y > first.y + 21).sort((a, b) => b.y - a.y);
+    waypoints.push({ x: axis, y: first.y + 12, elev: 0 }, { x: axis, y: first.y + first.d * first.cellSize / 2, elev: 0 });
+    let frame = 0;
+    for (const p of waypoints) {
+      while (Math.hypot(p.x - d.x, p.y - d.y) > 5 && frame++ < 4200) {
+        const angle = Math.atan2(p.y - d.y, p.x - d.x) - d.heading;
+        const steer = Math.max(-1, Math.min(1, 3 * Math.atan2(Math.sin(angle), Math.cos(angle))));
+        stepDozer(d, { ...load, throttle: 1, steer, blade: true }, SIM_DT);
+        stepWorld(town, d, particles, SIM_DT);
+        run.step(SIM_DT);
+      }
+    }
+    expect(frame).toBeLessThan(4200);
+  }
   for (let i=0; i<540; i++) {
     stepDozer(d, {...load, throttle: 1, steer: 0, blade: true}, SIM_DT);
     stepWorld(town,d,particles,SIM_DT);

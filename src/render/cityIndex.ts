@@ -16,7 +16,7 @@ const byName = new Intl.Collator('en', { sensitivity: 'base' });
 
 function cityRow(site: Destination) {
   // An authored plan replaces the standard estate, even in a capitol district.
-  const layout = site.status === 'authored' ? 'Authored' : site.index === CAPITOL_COUNTY_INDEX ? 'Fixed estate' : 'Procedural';
+  const layout = site.status === 'authored' ? 'Authored' : site.index === CAPITOL_COUNTY_INDEX ? 'Estate' : 'Procedural';
   const region = regionById(site.regionId)!.name;
   const country = site.country === 'US' ? 'United States' : 'Canada';
   const row = document.createElement('tr');
@@ -60,7 +60,7 @@ function compare(a: CityRow, b: CityRow, key: Column, descending: boolean): numb
 /** Read-only view of the same catalog as Play. Sort a private array and reuse its rows. */
 export function showCityIndex(host: HTMLElement): void {
   const rows = DESTINATIONS.map(cityRow);
-  const totals = { 'All cities': rows.length, Authored: 0, Procedural: 0, 'Fixed estate': 0 };
+  const totals = { 'All cities': rows.length, Authored: 0, Procedural: 0, 'Estate': 0 };
   for (const { layout } of rows) totals[layout]++;
   const groups = Object.keys(totals) as (keyof typeof totals)[];
   const progress = (totals.Authored / (rows.length || 1)).toLocaleString('en-US', { style: 'percent', maximumFractionDigits: 1 });

@@ -1,3 +1,4 @@
+import { checkpointPaint } from '../estateStreetscape';
 import { islandSurveys } from './islandTerrain';
 import type { CityPlan, CityPlanProp, PlanPoint } from '../cityPlan';
 
@@ -523,14 +524,42 @@ const HONOLULU: CityPlan = {
  * mall, which slows everything the county sends across it. Washington Place carries its roof on
  * the lanai columns round it, so the columns are the way to bring the roof down.
  */
+// A fictional lagoon community and a single causeway lead into the historic core.
+const lagoon = { gate: { x: 83, y: 209 }, villages: [{ name: 'Orchid Lagoon', x: 83, north: 242, south: 318 }] };
 const CAPITOL_DISTRICT: CityPlan = {
   id: 'honolulu-capitol',
-  fitTerrain: islandSurveys.capitol,
+  estateApproach: lagoon,
+  fitTerrain(town) {
+    islandSurveys.capitol!(town);
+    checkpointPaint(town, lagoon);
+  },
   name: 'Washington Place & ʻIolani Palace',
   width: 170,
-  depth: 150,
-  land: [[[0, 0], [170, 0], [170, 150], [0, 150]]],
+  depth: 390,
+  spawn: { x: 83, y: 342, heading: -Math.PI / 2 },
+  commandPost: [91, 216],
+  land: [
+    [[0,0],[170,0],[170,151],[147,161],[111,150],[91,150],[75,151],[45,149],[18,159],[0,151]],
+    // The ridge curls around a sheltered inlet, then narrows at the guard post.
+    [[71,139],[102,139],[109,157],[104,169],[91,182],[88,195],[78,195],[75,179],[82,161],[82,154]],
+    [[78,190],[88,190],[96,196],[112,197],[116,221],[104,230],[91,230],[91,247],
+      [76,247],[75,230],[63,228],[62,218],[64,199],[74,196]],
+    [[15,233],[33,218],[55,220],[79,235],[94,239],[119,220],[137,219],
+      [149,233],[150,256],[160,269],[162,296],[147,314],[149,332],[122,344],[97,332],
+      [91,352],[91,390],[74,390],[74,349],[57,344],[33,344],[14,327],[19,301],[5,278],[15,254]],
+    [[9,175],[26,158],[46,162],[68,186],[56,211],[28,214],[12,196]],
+    [[123,176],[145,160],[169,176],[160,202],[139,211],[124,194]],
+  ],
   water: [
+    // Two brackish ponds inside the shore roads and two inlets behind the arrival beach.
+    [[102,256],[113,254],[117,262],[123,274],[124,284],[120,293],[116,303],
+      [108,301],[106,291],[108,284],[112,280],[109,271],[101,267]],
+    [[55,260],[62,255],[67,262],[67,270],[62,276],[62,286],[68,296],[64,305],
+      [55,304],[50,299],[53,290],[52,281],[49,273]],
+    [[128,326],[142,321],[157,290],[170,270],[170,344],[138,360],[115,350],
+      [108,334]],
+    [[41,326],[49,333],[67,336],[73,351],[18,351],[12,324],[21,302],[26,294],
+      [31,299],[32,316]],
     // The Capitol's reflecting pools
     [[60, 58], [71, 58], [71, 76], [60, 76]],
     [[95, 58], [106, 58], [106, 76], [95, 76]],
@@ -542,12 +571,27 @@ const CAPITOL_DISTRICT: CityPlan = {
     { axis: 'x', at: 50, from: 0, to: 170, roadClass: 'arterial' },
     // King Street
     { axis: 'x', at: 130, from: 0, to: 170 },
+    { axis: 'y', at: 83, from: 130, to: 192, roadClass: 'rural', offsets: [14, 2] },
+    // The crossing hugs Orchid Lagoon. Keep the two causeway ends on axis.
+    { axis: 'y', at: 83, from: 192, to: 242, roadClass: 'rural' },
+    { axis: 'y', at: 83, from: 242, to: 318, roadClass: 'rural', offsets: [6, 1, -4] },
+    { axis: 'y', at: 83, from: 318, to: 390, roadClass: 'rural' },
+    { axis: 'x', at: 242, from: 42, to: 83, offsets: [-3] },
+    { axis: 'x', at: 242, from: 83, to: 124, offsets: [3] },
+    { axis: 'x', at: 318, from: 42, to: 83, offsets: [3] },
+    { axis: 'x', at: 318, from: 83, to: 124, offsets: [-3] },
+    { axis: 'y', at: 42, from: 242, to: 318, offsets: [-8] },
+    { axis: 'y', at: 124, from: 242, to: 318, offsets: [9] },
     // Richards and Punchbowl Streets
     { axis: 'y', at: 20, from: 0, to: 150 },
     { axis: 'y', at: 150, from: 0, to: 150 },
   ],
-  // Punchbowl, above Vineyard Boulevard.
+  // Volcanic islets off the causeway and Punchbowl above Vineyard Boulevard.
   woods: [
+    { name: 'West lagoon', x: 17, y: 177, w: 40, d: 19 },
+    { name: 'West ridge', x: 28, y: 166, w: 19, d: 41 },
+    { name: 'East lagoon', x: 130, y: 177, w: 31, d: 16 },
+    { name: 'East ridge', x: 138, y: 169, w: 14, d: 32 },
     { name: 'Punchbowl slopes', x: 24, y: 0, w: 122, d: 6 },
   ],
   parks: [
@@ -563,8 +607,10 @@ const CAPITOL_DISTRICT: CityPlan = {
     { buildingId: 'iolani-palace', label: 'ʻIolani Palace', x: 74, y: 104, clear: 1 },
   ],
   props: [
+    ...row('camera', [[77, 206], [89, 206], [77, 236], [89, 236]]),
+    ...row('light', [[78, 198], [88, 198], [78, 215], [88, 215]]),
     // Open ceremonial axis from King Street, smaller garden entry opposite the pools.
-    ...[0,1,2,3,4,5,6,7].flatMap(i => row('chain-fence', [[78.6-i*2.4,124.1],[86.6+i*2.4,124.1]])),
+    ...[0,1,2,3,4,5,6,7].flatMap(i => row('chain-fence', [[78.6-i*2.4,123.8],[86.6+i*2.4,123.8]])),
     ...row('stone-wall', [[78.6,123.65],[86.6,123.65],[74.1,44.5],[80.9,44.5]]),
     ...row('hedge', [[72,44.5],[70.3,44.5],[83,44.5],[84.7,44.5]]),
     ...row('tiki-torch', [[68, 44], [88, 44], [72, 120], [94, 120]]),
@@ -575,7 +621,12 @@ const CAPITOL_DISTRICT: CityPlan = {
     { name: 'East reflecting pool', triggers: row('pool-coping', [[97.4, 76.6], [103.4, 76.6]]), flood: { fluid: 'water', x: 84, y: 76, w: 32, d: 24 } },
   ],
   cores: [{ x: 83, y: 70, r: 44 }],
-  fillCount: 8,
+  shortBlocks: true,
+  tightLots: true,
+  frontages: [
+    { x: 15, y: 230, w: 139, d: 101, limit: 24, types: ['porch-house','colonial','ranch','colonial','stepped-house','corner-shop','cottage'] },
+  ],
+  fillCount: 30,
   dollarTarget: 6000,
   timeLimit: 165,
   block: { w: 52, d: 48 },
