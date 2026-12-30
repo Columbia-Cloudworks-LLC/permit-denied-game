@@ -233,6 +233,7 @@ export class SalvageCombo {
 export type SettlementOutcome = 'win' | 'fail' | 'bailout';
 
 export interface SettlementInput {
+  fullClear?: boolean;
   mode: 'challenge' | 'sandbox';
   outcome: SettlementOutcome;
   escrow: number;
@@ -263,31 +264,30 @@ export interface Settlement {
   label: string;
 }
 
+export const STANDARD_COSTS = [10000, 14000, 19500, 27500, 38500, 54000, 75500, 105500, 148000, 207000] as const;
+export const CLEAR_BONUS = price(50000);
 export const TIME_BONUS_PER_SECOND = price(250);
 export const CAPITOL_BOUNTY = price(250000);
 export const GUARD_RELIEF_BONUS = price(15000);
 
 export function settleRun(input: SettlementInput): Settlement {
   const base = Math.max(0, Math.floor(input.escrow));
-  if (input.mode === 'sandbox') {
-    return { payout: Math.floor(0.25 * base), escrow: base, timeBonus: 0, bounty: 0, hazard: 0, relief: 0, rate: 0.25, replayMul: 1, label: 'Sandbox salvage (25%)' };
+  if (input.mode === 'sandbox' || input.outcome !== 'win') {
+    return { payout: 0, escrow: base, timeBonus: 0, bounty: 0, hazard: 0, relief: 0, rate: 0, replayMul: 1,
+      label: input.mode === 'sandbox' ? 'Sandbox · score only' : 'Contract incomplete · earnings forfeited' };
   }
   const hazard = Math.floor(base * Math.max(0, input.hazardPay ?? 0));
   const escrow = base + hazard;
   const replayMul = input.replay ? 0.5 : 1;
   const pay = hazard ? ' · hazard pay +$' + hazard.toLocaleString('en-US') : '';
-  if (input.outcome === 'win') {
-    const clock = TIME_BONUS_PER_SECOND * Math.max(0, input.timeRemaining);
-    // A single quick knockdown cannot cash out a full five-minute clock.
-    const timeBonus = Math.floor(input.specialty ? Math.min(clock, base * .25) : clock);
-    const bounty = input.capitolFirstClear ? CAPITOL_BOUNTY : 0;
-    const relief = input.guardRelief ? GUARD_RELIEF_BONUS : 0;
-    const payout = Math.floor((escrow + timeBonus + relief) * replayMul) + bounty;
-    const beat = relief ? ' · Guard relief beaten +$' + relief.toLocaleString('en-US') : '';
-    return { payout, escrow, timeBonus, bounty, hazard, relief, rate: 1, replayMul, label: (input.replay ? 'Contract settled (replay ×0.5)' : 'Contract settled') + pay + beat };
-  }
-  return { payout: Math.floor(0.2 * escrow * replayMul), escrow, timeBonus: 0, bounty: 0, hazard, relief: 0, rate: 0.2, replayMul,
-    label: (input.outcome === 'bailout' ? 'Bailout salvage (20%)' : 'Failed contract salvage (20%)') + pay };
+  const clock = TIME_BONUS_PER_SECOND * Math.max(0, input.timeRemaining);
+  // A single quick knockdown cannot cash out a full five-minute clock.
+  const timeBonus = Math.floor(input.specialty ? Math.min(clock, base * .25) : clock);
+  const bounty = input.capitolFirstClear ? CAPITOL_BOUNTY : 0;
+  const relief = input.guardRelief ? GUARD_RELIEF_BONUS : 0;
+  const payout = Math.floor((escrow + timeBonus + relief) * replayMul) + bounty + (input.fullClear ? CLEAR_BONUS : 0);
+  const beat = relief ? ' · Guard relief beaten +$' + relief.toLocaleString('en-US') : '';
+  return { payout, escrow, timeBonus, bounty, hazard, relief, rate: 1, replayMul, label: (input.replay ? 'Contract settled (replay ×0.5)' : 'Contract settled') + pay + beat + (input.fullClear ? ' · Full Clear +$10,000' : '') };
 }
 
 export interface CareerStoreBackend {
@@ -321,6 +321,14 @@ export class CareerStore {
       raw = null;
     }
     this.profile = normalizeProfile(raw);
+    // Refund retired insurance and clear its levels in the same write. This is
+    // returned principal, so it doesn't count towards lifetime earnings.
+    const insured = this.profile.coreUpgrades.recovery;
+    if (insured && this.writable) {
+      for (const cost of STANDARD_COSTS.slice(0, insured)) this.profile.walletBalance += price(cost);
+      this.profile.coreUpgrades.recovery = 0;
+      this.commit();
+    }
   }
 
   onChange(listener: () => void): () => void {

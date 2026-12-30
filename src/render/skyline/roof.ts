@@ -7,7 +7,7 @@ import { DetailPen as Pen } from "../facadeDetails";
 import { address } from "../homeStyles";
 import { shade } from "../palette";
 import { bounds, gold, graphite, ink, steel, white } from "../offices/style";
-import { court, crown, needle, pair, plaza, wave, deco, style, union } from "./style";
+import { court, crown, needle, pair, plaza, wave, deco, style, union, roofSkin } from "./style";
 
 function housing(p: Pen, h: number, frame: number, glass: number, detail: boolean, snow: boolean) {
   p.box(0.005, 0.005, 0, 0.99, 0.99, h, frame);
@@ -156,7 +156,7 @@ export function panel(g: Graphics, b: Building, r: RoofSection, a: number, snow:
     1,
   );
   const rand = address(b, x * 461 + y * 71 + f),
-    color = snow ? 0xdeecef : !top ? 0xb1a18e : id === wave ? 0x859fa7 : id === deco ? 0x507974 : 0x6d737a;
+    color = roofSkin(id, top, snow);
   const deck = shade(color, 0.93 + 0.119 * rand);
   p.box(-0.004, -0.004, -0.141, 1.008, 1.008, 0.15, deck);
   if (detail) {

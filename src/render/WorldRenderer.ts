@@ -34,6 +34,7 @@ import { drawVehicleAssembly, vehiclePaint, vehicleRenderGroups } from './modula
 import { BowlingStrikes } from './bowlingStrikes';
 import { CashPopups } from './cashPopups';
 import { MarkLayer } from './markLayer';
+import { DETAILED_FLOORS, fallingShell } from '../structure/coreCollapse';
 import { cellWorldBox, cellPresent, impactWear } from '../structure/types';
 import { DrawCache } from './drawCache';
 import { churchArt } from "../churches/registry";
@@ -76,11 +77,12 @@ import type { Encore } from '../fx/encore';
 import { facadeDetailCommand, wallPlaneDepth } from './facadeDetails';
 import { cityArt } from './cityArt';
 import { monumentSweep } from '../structure/monument';
-import { buildingHidesDozer, skylineBlocksDriver, cutawayFade, objectOcclusionFade, pieceHidesDozer, VisibilityFades, wallSpanFadeRuns } from "./occlusion";
+import { buildingHidesDozer, skylineBlocksDriver, skylineHidesDozer, cutawayFade, objectOcclusionFade, pieceHidesDozer, VisibilityFades, wallSpanFadeRuns } from "./occlusion";
 import {
   buildingAnimating,
   buildingIsLive,
   buildingLod,
+  landingOpacity,
   detailZoom,
   distantBuilding,
   buildingNeedsDetails,
@@ -362,7 +364,7 @@ export class WorldRenderer {
     this.overviewTerrain.clear(this.terrainLayer);
     this.ambient.reset();
     this.drawing.clear();
-    this.facadeDetail = this.detail = this.zoom;
+    this.facadeDetail = this.detail = this.encore?.start.zoom ?? this.zoom;
     this.previousScale = this.zoom;
     this.shadows.clear();
     // Cached receiver functions close over this scene's tower envelopes.
@@ -542,7 +544,7 @@ export class WorldRenderer {
     if (town.pedestrians && frame.view.vehicles && !frame.view.overview) {
       this.response?.submitPedestrians(town.pedestrians, this.zoom,
         (x, y, z, r = .4, h = 1.5) => this.visibleBox(x - r, y - r, 2 * r, 2 * r, z, z + h),
-        cmd => this.cmds.push(cmd));
+        cmd => this.cmds.push(cmd), this.encore?.evacuation?.people);
     }
     if (town.loose && frame.view.debris) cityArt?.submitLoose(town.loose, field, frame.view.overview,
       (...args) => this.visibleBox(...args), cmd => this.cmds.push(cmd), this.zoom < 1.55);
@@ -574,7 +576,17 @@ export class WorldRenderer {
     }
     this.ignition?.draw(town, frame.dozer, this.encore, this.zoom, -this.root.x / this.zoom, -this.root.y / this.zoom,
       this.viewW / this.zoom, this.viewH / this.zoom, frame.view.effects, engine?.time);
-    if (frame.view.vehicles && frame.showPlayer && !this.airlift?.carrying && !this.airlift?.departed) this.pushPlayer(frame);
+    // Rigging changes the machine's paint order, never the ground it casts on.
+    const flight = this.encore?.flight;
+    if (flight?.foreground) {
+      if (!flight.departed && !frame.dozer.deckId) {
+        if (flight.airborne)
+          this.shadows.batch("fulton", flight.local, g => this.response?.envelopeShade(g, flight));
+        this.shadows.player(flight.lifted ? flight.pose : frame.dozer, flight.lifted);
+      }
+    } else if (frame.view.vehicles && frame.showPlayer && !this.airlift?.carrying) this.pushPlayer(frame);
+    if (this.encore?.show === 'Hostile Takeover')
+      this.response?.submitConvoy(this.encore, this.shadows, cmd => this.cmds.push(cmd));
     this.passEffects(frame);
     const heap = this.airlift?.heap;
     if (heap && this.visibleBox(heap.x - 2, heap.y - 2, 4, 4, heap.z, heap.z + 1)) {
@@ -585,14 +597,16 @@ export class WorldRenderer {
         this.cmds.push(key ? { key, version: 1, depth, run, offsetX, offsetY } : { chunk: FX_CHUNK, mobile: true, depth, run });
       }
     }, this.shadows);
-    if (field) onGround(field, () => this.shadows.submit(this.zoom, batch, this.device));
-    else this.shadows.submit(this.zoom, batch, this.device);
+    // The mile-zero light casts narrow shadows across the entire shot.
+    const fine = !!this.encore?.signal && this.viewW * this.viewH <= 2100000;
+    if (field) onGround(field, () => this.shadows.submit(this.zoom, batch, this.device, fine));
+    else this.shadows.submit(this.zoom, batch, this.device, fine);
     this.submitDraw(frame);
     this.contacts.clear();
     if (!this.noHud && !frame.view.overview && frame.view.walls && (frame.view.effects || (showPlayer && !this.isolatedPreview)))
       cityArt?.drawWallHits(this.contacts, particles.wallHits.recent, this.zoom);
     if (this.airlift?.carrying) this.airlift.paint(this.actionLayer);
-    else this.response?.drawSurvival(this.actionLayer, town, frame.dozer, this.survival, this.encore);
+    else this.response?.drawSurvival(this.actionLayer, town, frame.dozer, this.survival, this.encore, this.groundOverlays);
   }
 
   /** Shared draw-frame state: camera caches, counters, and the current debug view. */
@@ -604,7 +618,7 @@ export class WorldRenderer {
   }
 
   private drawFlash(town: Town): void {
-    const flash = blastFlash(town.hazards?.flash ?? 0, town.weatherDetail, town.hazards?.flashTint);
+    const flash = blastFlash(this.encore ? 0 : town.hazards?.flash ?? 0, town.weatherDetail, town.hazards?.flashTint);
     this.flashVeil.visible = !!flash;
     if (!flash) return;
     this.flashVeil.alpha = flash.alpha;
@@ -613,6 +627,39 @@ export class WorldRenderer {
     this.flashKey = key;
     this.flashVeil.clear().rect(0, 0, this.viewW, this.viewH).fill(flash.color);
   }
+  private victoryPass?: ReturnType<typeof ResponseKit.victoryPass>;
+  private victoryPassActive = false;
+
+  // Keep subpixel mullions, slings and lettering from blinking on the long
+  // zoom. Only multisample the scene, on smaller WebGL2 drawing buffers.
+  // The HUD and gameplay keep their original raster and cost.
+  private victoryEdges(): void {
+    const dev = this.device;
+    const on = this.encore && this.response && dev && 'gl' in dev && dev.context.webGLVersion === 2 &&
+      dev.resolution < 1.5 && dev.canvas.width <= 2048 && dev.canvas.height <= 2048 &&
+      dev.canvas.width * dev.canvas.height <= 2100000;
+    if (on && this.response) {
+      if (!this.victoryPass) {
+        const pass = this.victoryPass = this.response.victoryPass();
+        this.root.once('destroyed', () => pass.destroy());
+      }
+      if (!this.victoryPassActive) {
+        this.root.filters = this.victoryPass;
+        this.root.filterArea = new this.response.Rectangle();
+        this.victoryPassActive = true;
+      }
+      const box = this.root.filterArea!;
+      box.x = (-this.root.x - 1) / this.zoom;
+      box.y = (-this.root.y - 1) / this.zoom;
+      box.width = (this.viewW + 2) / this.zoom;
+      box.height = (this.viewH + 2) / this.zoom;
+    } else if (this.victoryPassActive) {
+      this.root.filters = null;
+      this.root.filterArea = undefined;
+      this.victoryPassActive = false;
+    }
+  }
+
   private weatherTown?: Town;
   private sunKey = "";
   preset = daylightPreset(typeof location === "undefined" ? "" : location.search);
@@ -629,7 +676,7 @@ export class WorldRenderer {
       this.terrainLayer.isRenderGroup = webgl2;
       this.overviewGroups.clear();
       this.drawing.clear();
-      this.facadeDetail = this.detail = this.zoom;
+      this.facadeDetail = this.detail = this.encore?.start.zoom ?? this.zoom;
       this.previousScale = this.zoom;
       this.skyline = undefined;
       this.shadows.clear();
@@ -648,6 +695,7 @@ export class WorldRenderer {
     // Face and shadow colours are baked into cached geometry, so a new sun repaints everything.
     if (sun.key !== this.sunKey) { this.sunKey = sun.key; this.invalidate(); }
     setSunlight(sun);
+    this.victoryEdges();
     this.root.tint = presentationTint(sun.tint, town.weatherDetail);
     this.drawHaze(town, dozer);
     this.drawFlash(town);
@@ -655,8 +703,8 @@ export class WorldRenderer {
     const view = this.debug;
     this.zooming = this.previousScale !== this.zoom;
     this.previousScale = this.zoom;
-    this.detail = detailZoom(this.zoom, this.detail);
-    this.facadeDetail = facadeZoom(this.detail, this.facadeDetail, dt);
+    this.detail = detailZoom(this.zoom, this.detail, this.encore?.start.zoom);
+    this.facadeDetail = facadeZoom(this.detail, this.facadeDetail, this.encore ? 0 : dt);
     this.sites.visible = view.sites;
     this.nhood.visible = view.graph;
     this.world.clear();
@@ -864,16 +912,45 @@ export class WorldRenderer {
       // Reveal the street behind a tall foreground wall. Use display alpha on
       // frame-local copies, leaving retained wall, roof and collapse art alone.
       if (firstPiece === this.cmds.length || !frame.showPlayer || frame.view.overview ||
-          b.floors < 3 || b.fullyDown || b.coreCollapse?.phase === 'falling') continue;
+          (b.floors < 3 && !this.encore?.flight?.delay) || b.fullyDown || b.coreCollapse?.phase === 'falling') continue;
       const d = frame.dozer;
       const local = { x:d.x, y:d.y, heading:d.heading, elev: (d.elev ?? 0) - b.elev };
-      const blocked = skylineBlocksDriver(local, b);
+      const blocked = !this.encore?.flight?.clearOfStreet && skylineBlocksDriver(local, b);
       if (blocked) frame.occluded = true;
       // Inside the footprint the per-piece cutaway owns visibility. A
       // second tower fade here would erase the floor and surviving supports.
       const inside = d.x >= b.x - .6 && d.x <= b.x + b.w * b.cellSize + .6 &&
         d.y >= b.y - .6 && d.y <= b.y + b.d * b.cellSize + .6;
-      const opacity = this.fades.sample('sky:' + b.id, blocked && !inside ? .085 : 1, frame.dt);
+      // Follow the struck tower down with the same sight-line test as the
+      // player. Ease only the intervening towers, never move the camera.
+      const flight = this.encore?.flight, target = flight?.strike?.hit.building;
+      let goal = blocked && !inside ? .085 : flight?.lapCover(b.id) ?? 1;
+      if (target && target !== b && target.coreCollapse && flight && !flight.delay) {
+        // Glass, mullions and windows accumulate several layers of opacity.
+        // Clear them together. If the same tower also screens the landing,
+        // keep the gap open instead of bringing it back during the pull.
+        const origin = flight.from;
+        const screen = skylineBlocksDriver({ x:origin.x, y:origin.y, heading:origin.heading,
+          elev:(origin.elev ?? 0) - b.elev }, b);
+        const focus = { x: target.x + target.w * target.cellSize / 2, y: target.y + target.d * target.cellSize / 2,
+          heading: d.heading, elev: target.elev - b.elev };
+        // Test both sides of the slab. A centre ray can leave half
+        // the wreck and its pressure wave behind a neighbouring roof.
+        const radius = target.w * target.cellSize * .39;
+        const landing = skylineHidesDozer(focus, b) ||
+          skylineHidesDozer({ ...focus, x:focus.x-radius }, b) ||
+          skylineHidesDozer({ ...focus, x:focus.x+radius }, b);
+        if (screen && !inside) {
+          const t = Math.min(1, Math.max(0, (flight.local - 2.55) / 1.35));
+          goal = Math.min(goal, .003 + .997 * t*t*(3 - 2*t));
+        }
+        // Hold the sight line through the final view of the rubble.
+        if (landing) {
+          const t = screen ? 1 : Math.min(1, Math.max(0, (flight.sinceImpact - .38) / .86));
+          goal = Math.min(goal, 1 - .997 * t*t*(3 - 2*t));
+        }
+      }
+      const opacity = this.fades.sample('sky:' + b.id, goal, frame.dt);
       if (opacity === 1) continue;
       // One chunk belongs to one building. Keep the original command identities
       // until coalescing so a fade never splits or retessellates a retained run.
@@ -907,7 +984,7 @@ export class WorldRenderer {
     if (buildingHidesDozer(dozer, b)) frame.occluded = true;
     if (b.placeModel && view.walls && view.maxFloor >= b.floors-1 && !b.fullyDown &&
         b.cells.every(cell => cell.state === 'intact') && b.roofs.every(roof => roof.state === 'intact')) {
-      this.pushShown(frame, [this.zoom < .21 && b.placeModel.distant ? b.placeModel.distant : b.placeModel]);
+      this.pushShown(frame, [(this.encore?.start.zoom ?? this.zoom) < .21 && b.placeModel.distant ? b.placeModel.distant : b.placeModel]);
       return;
     }
     if (b.elevatedTank) {
@@ -925,11 +1002,47 @@ export class WorldRenderer {
       // former wing angle with the wall commands behind the moving one.
       if (b.monument.definition.figure === 'sunshade-wings') commandStart = this.cmds.length;
     }
+    // Reveal the fragments on the falling ground floor before its tiles
+    // give way. A pit covers only the part of the debris it swallows.
+    if (view.debris && view.sites && this.encore?.world?.sources.has(b) &&
+        !this.encore.world.sources.get(b)?.fullyDown && cityArt) {
+      const show = this.encore.show;
+      // A delayed blast leaves a few supports standing after the front bays
+      // fall. Reveal their fragments progressively, even between arcs.
+      const t = cityArt.lotSettlement(b,
+        show === 'The Big One' || show === 'Hostile Takeover' || show === 'Permit Denied');
+      if (t > 0) {
+        this.cmds.push({depth:depthKey(b.x+bw,b.y+bd)-10, alpha:t,
+          key:'lot-wreckage:'+b.id, version:b.archetypeId, mobile:true,
+          offsetY:-ISO_Z*(1-t)*.8, run:g=>cityArt?.drawLotWreckage(g,b)});
+        commandStart = this.cmds.length;
+      }
+    }
+    // Bind large fragments to the floor pulses, including the final view
+    // after the shell is gone. Keep them in the same depth pass as the tower.
+    const core = b.coreCollapse;
+    if (this.encore?.world?.sources.has(b) && core &&
+        (core.phase === 'falling' || core.phase === 'settled')) {
+      const depth = depthKey(b.x + bw / 2, b.y + bd / 2);
+      const age = this.encore.world?.settledAge(b) ?? 0;
+      if (view.debris) this.cmds.push({ depth:depth-100,
+        key:'crushed:'+b.id, version:b.visualRevision, run:g=>cityArt?.drawCoreWreckage(g,b) });
+      if (view.effects && age < 1.45) this.cmds.push({ depth:depth+200,
+        run:g=>cityArt?.drawCorePressure(g,b,age) });
+    }
     // The aggregate mound owns the finished visual; a ground slab must not paint over it.
     if (b.coreCollapse?.phase === 'settled') return;
     // The site and loose pile are already underneath the building. Do not cover
     // them with a pristine interior floor until the player leaves the lot.
-    if (b.fullyDown && b.collapseBonusPaid && view.sites) return;
+    if (b.fullyDown && b.collapseBonusPaid && view.sites) {
+      const alpha = this.encore?.world?.remainingFloor(b) ?? 0;
+      if (alpha > 0 && view.floors && view.maxFloor >= 0 && !b.canopy && !b.openDecks) {
+        // Keep just the ground spans, never furniture or fallen upper floors.
+        const floor = interiorCmds(b, alpha, { maxFloor: 0 }).filter(c => c.kind === "floor" && c.floor === 0);
+        this.pushShown(frame, floor);
+      }
+      return;
+    }
     if (b.coreCollapse?.phase === 'falling') this.pushCoreCollapse(frame, b, bw, bd);
     else this.drawStandingBuilding(frame, b, bw, bd, commandStart, animating ?? this.moving(b, frame), distant);
   }
@@ -942,8 +1055,25 @@ export class WorldRenderer {
   private pushCoreCollapse(frame: RenderFrame, b: Building, bw: number, bd: number): void {
     const core = b.coreCollapse!;
     const { drop } = core;
-    const burial = Math.min(3.5, frame.town.pile.sample(b.x + bw / 2, b.y + bd / 2).height);
+    // The peak is behind the front walls. A cut at peak height leaves
+    // daylight below the sill as soon as the pile starts to grow.
+    const burial = frame.view.debris ? Math.min(
+      this.encore?.world?.sources.has(b) ? .42 : 3.5,
+      frame.town.pile.sample(b.x + bw / 2, b.y + bd / 2).height
+    ) : 0;
     const snow = frame.town.groundCondition === "snow";
+    if (this.encore?.world?.sources.has(b) && !b.strippedCrown && !b.openDecks && drop < FLOOR_Z * .72) {
+      const shell = fallingShell(b);
+      if (shell.cells.some(c => c.floor === 0 && c.state === 'gone')) {
+        // Keep the ground plane stationary as the walls sink past it.
+        const t = drop / (FLOOR_Z * .72);
+        const room = interiorCmds(shell, 1 - t*t*(3 - 2*t), {
+          maxFloor: 0, reveal: shell.construction.skin === 'glass', replay: true,
+        }).filter(c => c.floor === 0).sort((a, b) => a.depth - b.depth);
+        this.pushShown(frame, [{ depth: depthKey(b.x + bw / 2, b.y + bd / 2) - 101,
+          run: g => { for (const c of room) c.run(g); } }]);
+      }
+    }
     // A wide podium must never sort on top of its own setback. Only the storey
     // crossing the pile repaints. Each higher floor translates as a cached unit.
     for (let floor = 0; floor < b.floors; floor++) {
@@ -952,7 +1082,18 @@ export class WorldRenderer {
       frame.visible++;
       const depth = depthKey(b.x + bw / 2, b.y + bd / 2, z);
       const key = `core:${b.id}:${floor}:${+snow}`;
-      this.cmds.push({ depth, key, version: z >= burial ? 'shell' : b.visualRevision,
+      // Blend the exposed suite into its broken slab over the last storey.
+      // Fade both layers. The slab supporting the exposed rooms otherwise
+      // hides the entire rubble pile until its final 16 cm disappear.
+      const sill = (z - burial) / FLOOR_Z;
+      let alpha = 1;
+      if (b.strippedCrown && floor === b.floors - 1)
+        alpha = Math.min(1, Math.max(0, sill));
+      else if (b.strippedCrown && floor === b.floors - 2)
+        alpha = Math.min(1, Math.max(0, sill + .94)) ** 2;
+      else if (this.encore?.world && floor === b.floors - 1)
+        alpha = Math.min(1, Math.max(0, sill + 1)) ** 2;
+      this.cmds.push({ depth, key, alpha, version: z >= burial ? 'shell' : b.visualRevision,
         mobile: true, offsetY: drop * ISO_Z, run: g => cityArt?.drawCoreStorey(g, b, floor, burial + drop, snow) });
     }
   }
@@ -1006,7 +1147,9 @@ export class WorldRenderer {
     const near = dozer.x > b.x - 6 && dozer.x < b.x + bw + 6 && dozer.y > b.y - 6 && dozer.y < b.y + bd + 6;
     const lod = buildingLod(near, distant);
     // A damaged shell holding still between revisions stays on the static cache.
-    const live = buildingIsLive(lod, animating);
+    // A suspended load is drawn above the skyline. Its ground footprint must
+    // never punch a transparency hole through the struck facade.
+    const live = buildingIsLive(lod, animating) && !(this.encore?.flight && this.encore.flight.local >= 2.66);
     const plan = { lod, animating, live, needsInterior: lod === "near" || (this.settled.get(b)?.needsInterior ?? buildingNeedsInterior(b, view, lod)), needsDetails: buildingNeedsDetails(view, lod) };
     const surfaces = getBuildingSurfaces(b);
     frame.surfaceGeometry += surfaces.geometryCount;
@@ -1017,16 +1160,20 @@ export class WorldRenderer {
   private buildingVisit(frame: RenderFrame, b: Building, bw: number, bd: number, plan: BuildingPlan): BuildingVisit {
     const { dozer } = frame;
     const { live } = plan;
+    // At pickup the dozer no longer drives towards its blade. Keep any
+    // existing cutaway easing, but require real cover between cab and lens.
+    const flight = this.encore?.flight;
+    const cutaway = !flight || (!flight.clearOfStreet && skylineHidesDozer(dozer, b));
     const fades = new BuildingFades(this.fades, b.id, frame.dt);
     const damage = frame.view.walls && !frame.view.overview && frame.view.maxFloor > 0 &&
       (!frame.showPlayer || plan.lod === "near")
       ? cityArt?.damageView(b) : undefined;
     return {
-      ...plan, frame, b, bw, bd, fades, damage,
+      ...plan, frame, b, bw, bd, fades, damage, cutaway,
       fadeBox: (key, x, y, w, d, z, top) => {
         const cover = damage?.blocks(x, y, w, d, z, top) ? damage.opacity : 1;
         if (!live) return cover;
-        const alpha = fades.sample(key, cutawayFade(dozer, b, x, y, w, d, z, top));
+        const alpha = fades.sample(key, !cutaway ? 1 : cutawayFade(dozer, b, x, y, w, d, z, top));
         if (alpha < .6 || pieceHidesDozer(dozer, x, y, w, d, z, top)) frame.occluded = true;
         return Math.min(cover, alpha);
       },
@@ -1196,7 +1343,8 @@ export class WorldRenderer {
   private nearBuildingKey(dozer: Dozer, buildKey: string): string {
     // Stamp and retain the settled wall chunks once the mesh is ready.
     // A zooming frame may still have individual, ungrouped trim commands.
-    return [buildKey, +this.zooming, +!!this.overviewMesh, dozer.x.toFixed(2), dozer.y.toFixed(2), dozer.heading.toFixed(2), (dozer.elev ?? 0).toFixed(2),
+    const flight = this.encore?.flight;
+    return [buildKey, flight ? (flight.clearOfStreet ? "lift" : "rig") : "", +this.zooming, +!!this.overviewMesh, dozer.x.toFixed(2), dozer.y.toFixed(2), dozer.heading.toFixed(2), (dozer.elev ?? 0).toFixed(2),
       Math.round(this.camX), Math.round(this.camY), this.zoom.toFixed(3), this.viewW, this.viewH].join(":");
   }
 
@@ -1323,7 +1471,7 @@ export class WorldRenderer {
     }
   }
 
-  private pushWallSpan({ frame, b, live, fades, needsDetails, needsInterior, damage }: BuildingVisit, span: WallSpan): void {
+  private pushWallSpan({ frame, b, live, fades, cutaway, needsDetails, needsInterior, damage }: BuildingVisit, span: WallSpan): void {
     const { dozer, view } = frame;
     if (span.floor > view.maxFloor) return;
     const display = b.wallFrame?.(this.decorClock);
@@ -1333,15 +1481,15 @@ export class WorldRenderer {
     const receiver = this.skyline?.cached(b);
     // Cached split facades need the same face-plane depth as live runs.
     // The midpoint of the original merged wall can lie behind the furniture.
-    const runs = live ? wallSpanFadeRuns(b, span, dozer) : [{ span, fade: 1 }];
-    const faceDepth = !live && (damage || needsInterior || elevation(b) || civic(b) || estate?.style(b) || storeys(b) || utilities?.has(b) || farms?.farm(b)) ? wallPlaneDepth(b, span) : undefined;
+    const runs = live && cutaway ? wallSpanFadeRuns(b, span, dozer) : [{ span, fade: 1 }];
+    const faceDepth = (!live || !cutaway) && (damage || needsInterior || elevation(b) || civic(b) || estate?.style(b) || storeys(b) || utilities?.has(b) || farms?.farm(b)) ? wallPlaneDepth(b, span) : undefined;
     for (const run of runs) {
       const s = run.span;
       const box = wallSpanBox(b, s, wallZ, wallTop);
       const moving = receiver?.moving;
       const normal = live
         ? fades.sample(`wall:${s.dir}:${s.floor}:${s.gx0}:${s.gy0}`,
-          Math.min(run.fade, cutawayFade(dozer, b, box.x, box.y, box.w, box.d, wallZ, wallTop)))
+          !cutaway ? 1 : Math.min(run.fade, cutawayFade(dozer, b, box.x, box.y, box.w, box.d, wallZ, wallTop)))
         : 1;
       const alpha = damage?.wall(b, s, normal) ?? normal;
       if (live && (normal < .6 || pieceHidesDozer(dozer, box.x, box.y, box.w, box.d, wallZ, wallTop))) frame.occluded = true;
@@ -1370,7 +1518,7 @@ export class WorldRenderer {
   private pushInteriors({ frame, b, fadeBox, animating }: BuildingVisit): void {
     const { view } = frame;
     const reveal = b.authoredBlocks || view.reveal || b.openDecks || b.construction.skin === 'glass' || !view.roofs || !view.walls || view.maxFloor < b.floors - 1;
-    const interiors = interiorCmds(b, 1, { fadeBox, reveal, maxFloor: view.maxFloor, trackPaint: animating })
+    const interiors = interiorCmds(b, 1, { fadeBox, reveal, maxFloor: view.maxFloor, trackPaint: animating, replay: !!this.encore?.world })
       .filter(c => c.kind === "floor" ? view.floors : c.kind === "fixture" ? view.contents : view.walls);
     // Interior selection is independent of camera culling. Number its pieces
     // within this pass so a clipped wall never renumbers all the floor tiles.
@@ -1384,7 +1532,21 @@ export class WorldRenderer {
     }
     this.pushShown(frame, interiors);
     const art = storeys(b);
-    if (art) this.pushShown(frame, art.sections(b, view, fadeBox, reveal));
+    if (!art) return;
+    const sections = art.sections(b, view, fadeBox, reveal);
+    const floor = b.floors - 1;
+    if (b.strippedCrown && b.coreCollapse && floor >= DETAILED_FLOORS &&
+        !b.roofs.some(r => r.floor === floor && r.state !== 'gone') &&
+        !b.cells.some(c => c.floor === floor && cellPresent(c))) {
+      // From the last panel on, the exposed rooms must have the same
+      // internal painter order and depth as their descending storey.
+      const room = sections.filter(c => c.floor === floor).sort((a,c) => a.depth - c.depth);
+      this.pushShown(frame, sections.filter(c => c.floor !== floor));
+      if (room.length) this.pushShown(frame, [{
+        depth: depthKey(b.x + b.w * b.cellSize / 2, b.y + b.d * b.cellSize / 2, floor * FLOOR_Z),
+        floor, run: g => { for (const command of room) command.run(g); },
+      }]);
+    } else this.pushShown(frame, sections);
   }
 
   private pushFallingCells({ frame, b }: BuildingVisit): void {
@@ -1396,8 +1558,10 @@ export class WorldRenderer {
           b.x + (cell.gx + 0.5) * b.cellSize + cell.fallDx * cell.fallT,
           b.y + (cell.gy + 0.5) * b.cellSize + cell.fallDy * cell.fallT,
           cell.floor * FLOOR_Z,
-        ),
-        run: (g) => drawFallingCell(g, b, cell, 1),
+        ) + (b.victoryReplay && (cell.exterior.east || cell.exterior.south)
+          ? b.cellSize * 510 * (1 - cell.fallT * cell.fallT) : 0),
+        // Let debris show through during the last few frames of a landing.
+        run: (g) => drawFallingCell(g, b, cell, this.encore?.world || b.crownMotion ? Math.min(1, (1-cell.fallT)*6) : 1),
       });
     }
   }
@@ -1451,7 +1615,16 @@ export class WorldRenderer {
     const moving = receiver?.moving && !b.openDecks;
     this.cmds.push({ key, depth, cull, paintAlpha: alpha, run: (g) => {
       drawFlatDeck(g, b, deck, options);
-      if (options.gear) b.placeRoof?.(g, deck, alpha, snow);
+      if (options.gear && b.placeRoof) {
+        const original = this.encore?.world?.sources.get(b);
+        // Only reuse an identical intact deck. A split or missing deck must
+        // never bring a sign back from the mission after the roof gives way.
+        const match = original && b.roofs.every(r => r.state === "intact")
+          ? flatRoofDecks(original).decks.find(s => s.floor === deck.floor && s.gx0 === deck.gx0 &&
+              s.gy0 === deck.gy0 && s.gx1 === deck.gx1 && s.gy1 === deck.gy1)
+          : undefined;
+        b.placeRoof(g, match ?? deck, alpha, snow);
+      }
       if (!moving) shadeDeck(g, deck, alpha, receiver);
     } });
     if (moving) this.cmds.push({ key: "shade:" + key, depth, cull, movingShade: true,
@@ -1461,13 +1634,25 @@ export class WorldRenderer {
 
   /** Rooftop gear rides its roof panel, fades with it, and drops through the floors when it lets go. */
   private pushRooftopFixture({ frame, b, live, needsDetails, fadeBox }: BuildingVisit, fixture: RooftopFixture): void {
-    if (fixture.state === "gone" || !rooftopVisibleAt(fixture.kind, needsDetails)) return;
+    if (!rooftopVisibleAt(fixture.kind, needsDetails)) return;
+    // The simulation credits light gear as soon as the deck tears. Keep its
+    // casing on the moving support until the smaller fragments take over.
+    const torn = fixture.state === "gone";
+    if (torn) {
+      if (fixture.heavy || !b.victoryReplay) return;
+      const mounted = this.encore?.world?.sources.get(b)?.rooftop.find(f => f.id === fixture.id);
+      if (mounted?.state !== "mounted") return;
+      fixture = mounted;
+    }
     const pose = gearPose(b, fixture);
-    if (!pose) return;
+    if (!pose || (torn && pose.riding?.state !== "falling")) return;
+    const fade = torn ? Math.max(0, Math.min(1, (pose.riding!.fallT - .23) / .43)) : 0;
+    if (fade >= 1) return;
     const { box } = pose, top = pose.z + (civicCrown(b, fixture) ? 3.65 : rooftopHeight(fixture.kind));
     frame.total++;
     if (live && !this.visibleBox(box.x, box.y, box.w, box.d, pose.z - .6, top)) return;
-    const alpha = fadeBox(`gear:${fixture.id}`, box.x, box.y, box.w, box.d, pose.z, top);
+    const alpha = fadeBox(`gear:${fixture.id}`, box.x, box.y, box.w, box.d, pose.z, top) *
+      (1 - fade*fade*(3-2*fade));
     const snow = frame.town.groundCondition === "snow";
     frame.visible++;
     const cs = b.cellSize, cells = rooftopCells(fixture), last = cells[cells.length - 1]!;
@@ -1492,7 +1677,8 @@ export class WorldRenderer {
     const rz1 = top + (storeys(b) ? (b.floors > 12 ? 9 : 4.4) : utilities?.has(b) ? 3 : farms?.farm(b) ? 5 : estate?.style(b) ? 3.4 : civic(b) ? (civic(b)?.panel ? 4 : roof.style === "gable" ? 3 : stationRoof(b,roof.floor) ? 2 : .8) : needsDetails && roof.style === "gable" && elevation(b) ? 1.5 : .2);
     frame.total++;
     if (live && !this.visibleBox(rx, ry, rw, rd, rz0, rz1)) return;
-    const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1);
+    const finish = this.encore?.world && roof.state === "falling" ? landingOpacity(roof.fallT) : 1;
+    const alpha = fadeBox(`roof:${roof.id}`, rx, ry, rw, rd, rz0, rz1) * finish;
     const pose = live && (this.batching || this.overviewMesh) ? moved : undefined;
     const mask = pose && !roof.neighbors && !roof.bay ? openBayMask(b, roof) : undefined;
     // Only animated buildings bypass both retained command caches.
@@ -1597,6 +1783,8 @@ export class WorldRenderer {
     for (const p of view.props ? visibleProps : []) {
       // A felled tree is broken but still drawn until it lands.
       if (p.broken && p.tree?.fall === undefined) continue;
+      const landing = p.broken ? this.encore?.world?.crownOpacity(p) ?? 1 : 1;
+      if (landing <= 0) continue;
       if (frame.hideDressing && !equipment && !p.ridgePanel && !p.drawSiteProp && !p.crown && !p.tree && !["pine", "mature-tree", "oak", "sabal-palm"].includes(p.assetId)) continue;
       frame.total++;
       const height = p.ridgePanel ? p.ridgePanel === "mast" ? 11.2 : 3.8 : p.crown?.height ?? getAsset(p.assetId).footprint.h;
@@ -1609,13 +1797,13 @@ export class WorldRenderer {
       frame.visible++;
       if (p.crown) {
         const tip = crownPlacement(p);
-        const alpha = frame.showPlayer && !view.overview ? crownAlpha(p, tip, frame.dozer) : 1;
-        const detail = this.zoom >= .93;
+        const alpha = (frame.showPlayer && !view.overview ? crownAlpha(p, tip, frame.dozer) : 1)*landing;
+        const detail = (this.encore?.start.zoom ?? this.zoom) >= .93;
         const treeVersion = version + ":" + +detail;
         this.cmds.push({
           key: "prop:" + p.id, version: treeVersion, retain: !p.broken,
           depth: depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + .4),
-          alpha: .54 + .46 * alpha,
+          alpha: .54 * landing + .46 * alpha,
           run: g => drawResidentialTree(g, p, town.look, "wood", detail),
         }, {
           key: "crown:" + p.id, version: treeVersion, retain: !p.broken,
@@ -1628,7 +1816,7 @@ export class WorldRenderer {
         key: 'prop:' + p.id, version: p.ridgePanel ? version + ":" + town.network.grade?.revision : version, retain: !p.broken,
         activity: p.assetId === "foundation-bed" ? p : undefined,
         alpha: p.parcelAligned && height > 1.15 && pieceHidesDozer(frame.dozer, p.x, p.y, p.w, p.d, p.elev, p.elev + height)
-          ? .37 : 1,
+          ? .37 * landing : landing,
         depth: p.siteFront == null
           ? depthKey(p.x + p.w / 2, p.y + p.d / 2, p.elev + 0.4)
           : depthKey(p.siteFront, 0, p.elev),
@@ -1709,6 +1897,10 @@ export class WorldRenderer {
     const { town, view, dozer } = frame;
     if (!view.terrain) return;
     this.decorClock += frame.dt;
+    if (this.encore?.signal && this.encore.age < 1) {
+      const start=this.decorClock-this.encore.age;
+      this.encore.dispatchAt=Math.ceil(start+3.56)-start;
+    }
     const visible = this.visibleBox.bind(this);
     const show = (commands: Cmd[]) => this.pushShown(frame, commands);
     cityArt?.submitMoonlight(frame, this.decorClock, visible, show);
@@ -1811,17 +2003,20 @@ export class WorldRenderer {
         if (lift > r.elev) r = {...r, elev:lift};
       }
     }
-    const version = cityArt?.debrisVersion(r) ?? '';
+    const opacity = this.encore?.world?.fragmentOpacity(r) ?? 1;
+    const pose = cityArt?.debrisVersion(r) ?? '';
+    const version = opacity < 1 ? pose + ':' + opacity : pose;
     const moved = this.debrisPoses.get(r.id) !== version;
     if (!frame.hideDressing && r.material !== "glass" && r.w * r.d >= .075) {
       this.shadows.batch("debris" + r.id, version, g => {
         const sin = Math.abs(Math.sin(r.pitch ?? 0)), cos = Math.abs(Math.cos(r.pitch ?? 0));
         const span = r.w*cos + r.thickness*sin, height = r.thickness*cos + r.w*sin;
-        cast(g, sweep(r.x, r.y, span, r.d, r.heading, r.elev, r.elev + height), .74);
+        cast(g, sweep(r.x, r.y, span, r.d, r.heading, r.elev, r.elev + height), .74 * opacity);
       }, this.batching && !moved && r.sleeping);
     }
     debrisPoses.set(r.id, version);
     this.cmds.push({
+      alpha: opacity < 1 ? opacity : undefined,
       ...(moved ? { chunk: FX_CHUNK } : { key: 'debris:' + r.id, version, retain: this.batching && r.sleeping }),
       mobile: true,
       depth: depthKey(r.x, r.y, base + r.elev + r.thickness * 0.5) + (r.binSheet ? 1700 : 0),
@@ -1832,6 +2027,7 @@ export class WorldRenderer {
   private pushPlayer(frame: RenderFrame): void {
     const { dozer } = frame;
     const field = frame.town.network.grade;
+    const rigged = !!this.encore?.flight;
     frame.total++;
     frame.visible++;
     if (!dozer.deckId && !this.divine?.rise) this.shadows.player(dozer);
@@ -1840,7 +2036,7 @@ export class WorldRenderer {
     // Submit the vehicle only once, leaving its shadow on the road.
     const sheltered = frame.town.siteOccludes?.(dozer.x, dozer.y);
     const locator = !this.noHud && !dozer.fall && (sheltered || (frame.occluded && !!frame.town.perimeter) || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
-    const emphasis = !this.noHud && !locator && (frame.hideDressing || this.zoom < 0.7);
+    const emphasis = !this.encore && !this.noHud && !locator && (frame.hideDressing || this.zoom < 0.7);
     const loose = dozer.deckId || dozer.fall || this.divine?.rise ? undefined : frame.town.loose;
     const bed = loose?.support(dozer);
     const paint = (g: Graphics) => {
@@ -1854,9 +2050,9 @@ export class WorldRenderer {
         if(bank && !facing)cityArt?.drawBladeBank(g,loose,dozer,field,bed);
         if ((field || bed?.z) && !dozer.fall) onTracks(field, dozer, () => {
           if ((dozer.deckId || (bed?.z ?? 0) > .05) && !locator) dozerContact(g, dozer);
-          cityArt?.drawDozer(g, dozer, emphasis);
+          cityArt?.drawDozer(g, dozer, emphasis, 1, rigged);
         }, bed);
-        else cityArt?.drawDozer(g, dozer, emphasis);
+        else cityArt?.drawDozer(g, dozer, emphasis, 1, rigged);
         if(bank && facing)cityArt?.drawBladeBank(g,loose,dozer,field,bed);
         if (loose && bed && (bed.z || loose.rearLoad) && !emphasis && !locator && frame.view.debris)
           cityArt?.drawLooseContact(g, loose, dozer, field, bed);
@@ -1869,7 +2065,7 @@ export class WorldRenderer {
       key: "dozer",
       offsetY: this.divine?.rise ? -ISO_Z * this.divine.rise : undefined,
       mobile: true,
-      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, Math.floor(dozer.motorTime * 30), dozer.odo, dozer.elev, bed?.z, loose?.rearLoad, loose?.bladeLoad, bed?.pitch, bed?.roll, dozer.fall?.angle, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), emphasis, locator, cityArt?.lookKey(dozer)].join(":"),
+      version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, Math.floor(dozer.motorTime * 30), dozer.odo, dozer.elev, bed?.z, loose?.rearLoad, loose?.bladeLoad, bed?.pitch, bed?.roll, dozer.fall?.angle, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), rigged, emphasis, locator, cityArt?.lookKey(dozer)].join(":"),
       // Keep the entire pose above foreground foliage, elevated structures and debris.
       depth: !frame.view.overview && !(sheltered && this.noHud) ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4) + (dozer.fall ? 46000 : dozer.deckId ? dozer.layer! * 17000 + 4500 : 0),
       run: paint,
@@ -1908,7 +2104,7 @@ export class WorldRenderer {
     for (const bird of view.effects ? birds : []) {
       this.pushFx(frame, bird.x - 0.4, bird.y - 0.4, 0.8, 0.8, bird.z, bird.z + 0.2, depthKey(bird.x, bird.y, bird.z), (g) => cityArt?.drawBird(g, bird));
     }
-    if (frame.showPlayer && this.survival && !this.airlift?.departed) {
+    if (frame.showPlayer && this.survival && !this.encore?.flight?.airborne) {
       this.response?.submitFleet(town, dozer, this.survival, this.encore, this.shadows, (depth, run) => {
         this.cmds.push({chunk:FX_CHUNK, mobile:true, depth, run});
       });
@@ -2088,6 +2284,7 @@ export interface BuildingVisit extends BuildingPlan {
   bw: number;
   bd: number;
   fades: BuildingFades;
+  cutaway: boolean;
   damage?: ReturnType<typeof import("./damageView").damageView>;
   /** Occlusion fade for a piece's box; a live piece that hides the dozer marks the frame occluded. */
   fadeBox: FadeBox;

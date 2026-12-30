@@ -29,7 +29,13 @@ export function wallPaintSpans(b: Building, split = true): WallSpan[] {
   const walls = getBuildingSurfaces(b).walls;
   if (!split) return walls;
   let spans = splitWalls.get(walls);
-  if (!spans) splitWalls.set(walls, spans = walls.flatMap(splitWallSpan));
+  if (!spans) splitWalls.set(walls, spans = walls.flatMap(span =>
+    // Keep continuous shopfront signs attached to their own lintel until
+    // a support in THAT run fails. The upper storeys still split per cell.
+    // Branson paints signs on a full-width ground floor. Preserve that
+    // run when a camera move brings an intact storefront into close range.
+    b.placeWall && !span.floor && (b.directedPanels || b.archetypeId.startsWith("bmo-"))
+      ? [span] : splitWallSpan(span)));
   return spans;
 }
 

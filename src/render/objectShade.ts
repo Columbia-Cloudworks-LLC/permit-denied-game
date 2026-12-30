@@ -1,6 +1,8 @@
 import { vehiclePlacement } from "./assets";
 import { farms } from "./farms/registry";
 import type { Graphics } from "pixi.js";
+import { orientedRect } from "../game/math";
+import { flightTransform } from "./freewayFlight";
 import { DOZER } from "../game/constants";
 import { drawResidentialTree } from "./residentialTrees";
 import { treeTilt } from "../sim/trees";
@@ -118,32 +120,65 @@ export function propShade(g: Graphics, p: Prop, season: SeasonId): void {
   }
 }
 
-export function dozerShade(g: Graphics, d: Dozer): void {
+// A rolling box can expose any of its eight corners to the sun. Build
+// the two sides of its outline from the projected corners before draping.
+export function shadowHull(points: { x: number; y: number }[]) {
+  points.sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = () => {
+    const edge: typeof points = [];
+    for (const p of points) {
+      while (edge.length >= 2) {
+        const a = edge[edge.length - 2]!, b = edge[edge.length - 1]!;
+        if ((b.x - a.x) * (p.y - a.y) > (b.y - a.y) * (p.x - a.x)) break;
+        edge.pop();
+      }
+      edge.push(p);
+    }
+    edge.pop();
+    return edge;
+  };
+  const left = half();
+  points.reverse();
+  return left.concat(half());
+}
+
+export function dozerShade(g: Graphics, d: Dozer, recovery = false, strength = 1): void {
   const h = d.heading;
-  if (d.fall) {
+  if (d.fall && !recovery) {
     const lift = Math.max(0, d.elev! - groundZ(d.x, d.y));
-    cast(g, sweep(d.x, d.y, 2.55, 1.68, h, lift, lift + 1.12));
+    cast(g, sweep(d.x, d.y, 2.55, 1.68, h, lift, lift + 1.12), strength);
     return;
   }
   const cab = headingOffset(d.x, d.y, h, .02, -.16);
   const blade = headingOffset(d.x, d.y, h, DOZER.bladeReach - .08, 0);
   const engine = headingOffset(d.x, d.y, h, -.52, .04);
   const z = d.bladeDown ? .04 : .32;
-  cast(g, sweep(d.x, d.y, 2.25, 1.66, h, 0, .42));
-  cast(g, sweep(engine.x, engine.y, 1.05, 1.08, h, .4, .96));
-  cast(g, sweep(cab.x, cab.y, .82, .78, h, .68, 1.48));
-  cast(g, sweep(blade.x, blade.y, .2, DOZER.bladeHalf * 2, h, z, z + .6));
+  const map = recovery ? flightTransform(d) : undefined;
+  const alpha = map ? Math.max(0, 1 - Math.max(0, (d.elev ?? 0) - groundZ(d.x, d.y)) / 26) : 1;
+  if (!alpha) return;
+  const part = (p: { x: number; y: number }, w: number, depth: number, lo: number, hi: number) => {
+    if (!map) return cast(g, sweep(p.x, p.y, w, depth, h, lo, hi), strength);
+    const corners = orientedRect(p.x, p.y, h, w, depth).flatMap(q => [lo, hi].map(height => {
+      const v = map(q.x, q.y, height);
+      return project(v.x, v.y, Math.max(0, v.z - groundZ(v.x, v.y)));
+    }));
+    cast(g, shadowHull(corners), alpha * strength);
+  };
+  part(d, 2.25, 1.66, 0, .42);
+  part(engine, 1.05, 1.08, .4, .96);
+  part(cab, .82, .78, .68, 1.48);
+  part(blade, .2, DOZER.bladeHalf * 2, z, z + .6);
 }
 
-export function dozerContact(g: Graphics, d: Dozer): void {
+export function dozerContact(g: Graphics, d: Dozer, strength = 1): void {
   const h = d.heading;
-  contact(g, d.x, d.y, 1.86, 1.21, h, .85);
+  contact(g, d.x, d.y, 1.86, 1.21, h, .85 * strength);
   for (const side of [-.62, .62]) {
     const track = headingOffset(d.x, d.y, h, -.08, side);
-    contact(g, track.x, track.y, 2.15, .4, h, 1.45);
+    contact(g, track.x, track.y, 2.15, .4, h, 1.45 * strength);
   }
   const p = headingOffset(d.x, d.y, h, DOZER.bladeReach - .08, 0);
-  contact(g, p.x, p.y, .21, DOZER.bladeHalf * 2, h, d.bladeDown ? 1.1 : .44);
+  contact(g, p.x, p.y, .21, DOZER.bladeHalf * 2, h, (d.bladeDown ? 1.1 : .44) * strength);
 }
 
 export function vehicleShade(g: Graphics, v: VehicleState, ao: boolean,

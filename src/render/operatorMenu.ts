@@ -39,12 +39,10 @@ export interface MenuSetup {
   mapSeed?: number;
   /** The Home Yard is running: the pause menu offers no bailout, dispatch replaces nothing. */
   home?: boolean;
-  overtime?: boolean;
   place?: string;
   clock?: number;
   elapsedClock?: boolean;
   escrow?: number;
-  bank?: number;
 }
 
 /** The county run the pause menu was opened over. Browsing the map never ends it. */
@@ -59,7 +57,6 @@ export interface MenuActions {
   cloud?(effects: WeatherDetail): Promise<void> | void;
   page?(page: Page | null, host?: HTMLElement): void;
   abortMap?(region: boolean): void;
-  cashOut?(): void;
   resume(): void;
   start(deploy: CountyDeployment): void;
   /** Weather roll for one overworld visit; defaults to a random draw. */
@@ -234,7 +231,6 @@ export class OperatorMenu {
     'abort-world': () => this.checkOut('Abort mission and return to World Map?', 'Abort Mission', () => this.actions.abortMap?.(false)),
     'abort-state': () => this.checkOut(`Abort mission and return to ${this.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map'}?`, 'Abort Mission', () => this.actions.abortMap?.(true)),
     'abort-yard': () => this.checkOut('Abort mission and return to Home Yard?', 'Abort Mission', () => this.actions.homeYard?.()),
-    'end-rampage': () => this.actions.cashOut?.(),
     restart: () => this.checkOut('Restart this site?', 'Restart', () => this.actions.restart()),
     stay: () => this.dismiss(),
     leave: () => {
@@ -507,7 +503,8 @@ export class OperatorMenu {
     dialog.setAttribute('aria-labelledby', 'exit-title');
     dialog.setAttribute('aria-describedby', 'exit-message');
     dialog.innerHTML = `<section><h2 id="exit-title">${question}</h2>
-      <p id="exit-message">This run will end. You'll bank <b>${dollars(this.paused.bank)}</b>.</p>
+      <p id="exit-message">${this.paused.session === 'sandbox' ? 'Leave Sandbox? This score is for this session only.' :
+        `Leave before completing every required objective? You’ll lose <b>${dollars(this.paused.escrow)}</b> in pending earnings. Your wallet stays unchanged.`}</p>
       <div><button class="primary" data-menu-action="stay">Stay</button><button data-menu-action="leave">${label}</button></div></section>`;
     this.mapRequest++;
     this.root.querySelector('.console-panel')!.setAttribute('inert', '');
@@ -901,22 +898,20 @@ export class OperatorMenu {
     const clock = clockValue(setup.clock ?? 0, !!setup.elapsedClock);
     if (!this.home) return `<header class="pause-ledger"><strong class="pause-place"></strong>
       <div><strong>${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
-      <div><strong>${dollars(setup.escrow)}</strong>Earned</div></header>
+      <div><strong>${dollars(setup.escrow)}</strong>${setup.session === 'sandbox' ? 'Score' : 'Pending'}</div></header>
       ${setup.checklist ? checklistHtml(setup.checklist) : ''}
       ${setup.divine ? '<div class="divine-summary">' + setup.divine + '</div>' : ''}
       ${setup.cloud?.report() ?? ''}
       <button class="primary menu-resume" data-menu-action="resume">Resume</button>
-      <div class="desk-actions mission-exits">${setup.cloud?.exits ?? (setup.overtime ?
-        '<button data-menu-action="end-rampage">End Rampage &amp; Cash Out</button>' :
-        `${setup.checklist ? '<button data-menu-action="restart">Restart Map</button>' : ''}<button data-menu-action="abort-yard">Abort Mission – Return to Home Yard</button>
+      <div class="desk-actions mission-exits">${setup.cloud?.exits ?? `${setup.checklist ? '<button data-menu-action="restart">Restart Map</button>' : ''}<button data-menu-action="abort-yard">Abort Mission – Return to Home Yard</button>
          <button data-menu-action="abort-world">Abort Mission – Return to World Map</button>
-         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to '+(setup.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map')+'</button>' : ''}`)}
+         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to '+(setup.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map')+'</button>' : ''}`}
       </div>
       <nav class="desk-tools">${setup.checklist ? '' : '<button data-nav="equipment">Equipment &amp; Objective</button>'}<button data-nav="settings">Options</button><button data-nav="controls">Controls</button><button data-nav="about">About</button></nav>`;
     return `<header class="pause-ledger">
       <div><strong class="pause-place"></strong>${this.home ? '' : MODE_LABELS[setup.session]}</div>
       ${this.home ? '' : `<div><strong aria-label="${clock.accessible}">${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
-      <div><strong>${dollars(setup.escrow)}</strong>Earned</div>`}
+      <div><strong>${dollars(setup.escrow)}</strong>${setup.session === 'sandbox' ? 'Score' : 'Pending'}</div>`}
     </header>
     <button class="primary menu-resume" data-menu-action="resume">${MENU_ICONS.play}<span>${L.resume}</span></button>
     <div class="desk-actions">

@@ -160,6 +160,15 @@ describe("daylight", () => {
     layer.root.destroy({ children: true });
   });
 
+  it("withdraws the loose wall's shadow with its paint in the victory replay", () => {
+    const b = tower(), cell = b.cells.find(c => !c.floor)!;
+    cell.state = 'falling';
+    cell.fallT = .95;
+    expect(shadowColumns(b, 0).some(s => s.exposure !== undefined)).toBe(false);
+    b.victoryReplay = true;
+    expect(shadowColumns(b, 0).find(s => s.exposure !== undefined)?.exposure).toBeCloseTo(.3);
+  });
+
   it("preserves missing bays, inspection height and shrinking core shells without mutating simulation", () => {
     const b = tower(), rev = b.visualRevision;
     const heights = () => shadowColumns(b, 99).map(c => c.hi);
@@ -172,6 +181,10 @@ describe("daylight", () => {
     core.phase = "falling";
     core.drop = 7.25;
     expect(Math.max(...heights())).toBeCloseTo(b.floors * FLOOR_Z - core.drop);
+    core.drop = (b.floors - .5) * FLOOR_Z;
+    expect(shadowColumns(b, 99)[0]!.exposure).toBeCloseTo(.5);
+    core.drop = (b.floors - .01) * FLOOR_Z;
+    expect(shadowColumns(b, 99)[0]!.exposure).toBeLessThan(.001);
     core.phase = "settled";
     expect(heights()).toEqual([]);
     expect(b.visualRevision).toBe(rev);

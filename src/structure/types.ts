@@ -148,6 +148,10 @@ export interface Cell {
   maxHp: number;
   isSupport: boolean;
   state: CellState;
+  /** Preserve a broken facade across the replay's handoff to falling artwork. */
+  damagedAtRelease?: boolean;
+  /** Ground-floor glazing that was still in place just before a replay hit. */
+  paneAtRelease?: boolean;
   sag: number;
   unsupportedTime: number;
   fallT: number;
@@ -173,6 +177,8 @@ export interface RoofVertex {
 }
 
 export interface RoofSection {
+  /** The support under a high deck is dropping in the cloned victory scene. */
+  freeDrop?: boolean;
   wreckRule?: import('../wreck/plan').Rule;
   block?: import('./blockPlan').Block;
   /** Original tooth boundaries survive structural/panel clipping. */
@@ -248,9 +254,21 @@ export interface InteriorFixture {
 }
 
 export interface Building {
+  /** Private copy only. The mission keeps its original damage timing. */
+  victoryReplay?: boolean;
+  /** Optional per-placement changes to the four extraction impacts. */
+  roofStrikes?: import('../fx/crownStrike').StrikeOverrides;
   directedLean?: import('../wreck/pose').Lean;
   /** A cue released a roof, rooftop load or upper slab independently of the tower. */
   directedPanels?: boolean;
+  /** The extraction stripped the roof. This outlasts the moving-panel simulation. */
+  strippedCrown?: boolean;
+  /** Blade contact in the private victory scene. Paint stays on the struck storey. */
+  roofImpact?: { x: number; y: number; dx: number; dy: number; floor: number };
+  /** Motion of an intact landmark lifted off its supports during a victory. */
+  crownMotion?: { age: number; dx: number; dy: number };
+  /** Blast from below frees the roof before the entrance marquee. */
+  blastCrown?: Building['crownMotion'];
   authoredBlocks?: boolean;
   salvageMultiplier?: number;
   /** Authored hardware supplies its own per-cell paint through Town.placeDecor or yardDisplays. */

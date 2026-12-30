@@ -71,7 +71,7 @@ export interface HudState extends RampageState {
   track: number;
   overlay: OverlayMode;
   divineResult?: string | false;
-  pauseRun?: { cloud?: import('../world/cloud/status').CloudHud; escrow: number; bank: number; place?: string; divine?: string };
+  pauseRun?: { cloud?: import('../world/cloud/status').CloudHud; escrow: number; place?: string; divine?: string };
   death: string | null;
   won: boolean;
   campaign?: CampaignHud;
@@ -140,11 +140,9 @@ export class Hud {
   private ledger?: (state: RampageState) => string;
   installResponse(kit: typeof import('../game/responseKit')) {
     this.ledger = kit.ledger;
-    this.rampage ??= new kit.RampageHud(this.root,{ skip: () => this.onSkip?.(), cash: () => this.onCashOut?.() });
+    this.rampage ??= new kit.RampageHud(this.root,{ skip: () => this.onSkip?.() });
   }
   onSkip?: () => void;
-  onCashOut?: () => void;
-  onRampage?: () => void;
   onResultMap?: (region: boolean) => void;
   onMute?: () => void;
   onMenu?: () => void;
@@ -265,7 +263,6 @@ export class Hud {
       unlockSound: () => this.onUnlockSound?.() ?? Promise.resolve(),
       titleSound: (kind, index) => this.onTitleSound?.(kind, index),
       abortMap: region => this.onResultMap?.(region),
-      cashOut: () => this.onCashOut?.(),
       cloud: effects => this.onCloud?.(effects),
       homeYard: () => this.onHomeYard?.(),
       clearProgress: () => this.onClearProgress?.(),
@@ -284,7 +281,7 @@ export class Hud {
       if (top.parentElement !== root) return;
       const wide = innerWidth >= 960 && !document.documentElement.classList.contains('touch-ui') && !document.body.classList.contains('touch-ui');
       root.classList.toggle('cockpit', wide);
-      for (const el of root.querySelectorAll<HTMLElement>('.career-strip, #cash-out, #hud-job, #villa-guide')) {
+      for (const el of root.querySelectorAll<HTMLElement>('.career-strip, #hud-job, #villa-guide')) {
         const host = wide ? top : root;
         if (el.parentElement !== host) host.append(el);
       }
@@ -621,7 +618,7 @@ export class Hud {
     }
     this.renderTestControls(s);
     this.menu.show(s.overlay === 'title' || s.overlay === 'pause' ? s.overlay : null, { session: s.session, season: s.season, effects: s.weatherDetail, regionId: s.regionId, countyIndex: s.countyIndex, destinationId: s.destinationId, weather: s.weather, mapSeed: s.mapSeed, home: s.home,
-      ...s.pauseRun, checklist: s.campaign?.checklist, overtime: !!s.rampage, place: s.pauseRun?.place ?? s.testMapName ?? s.campaign?.levelName ?? s.levelCard?.levelName,
+      ...s.pauseRun, checklist: s.campaign?.checklist, place: s.pauseRun?.place ?? s.testMapName ?? s.campaign?.levelName ?? s.levelCard?.levelName,
       clock: elapsedClock ? s.elapsed : s.timeLeft, elapsedClock,
     });
     this.menu.syncMuted(s.muted);
@@ -648,7 +645,7 @@ export class Hud {
       this.displays.dollars.hidden = false;
       setText(this.displays.levelName,'OVERTIME · '+s.rampage.rate+'× PAY');
       setText(this.displays.dollars,s.rampage.remaining+' properties left');
-      setText(this.displays.landmark,'Hold C to cash out · Keep '+s.rampage.keep+'% if cooked');
+      setText(this.displays.landmark,'Overtime replay');
       return;
     }
     this.cashCounter.update(campaign ? Math.floor(campaign.levelEarned) : s.cash);
@@ -783,7 +780,7 @@ export class Hud {
     this.lastOverlay = s.overlay;
     this.lastDeath = s.death;
     this.lastWon = s.won;
-    this.panel.innerHTML = overlayPanelHtml(s, s.route?.finished || s.campaign?.victory ? '' : this.ledger?.(s) ?? '');
+    this.panel.innerHTML = overlayPanelHtml(s, this.ledger?.(s) ?? '');
     if (s.divineResult) {
       const note = document.createElement('div');
       note.className = 'divine-summary';
@@ -839,7 +836,6 @@ export class Hud {
     resume: () => this.onResume?.(),
     restart: () => this.onRestart?.(),
     newseed: () => this.onNewSeed?.(),
-    rampage: () => this.onRampage?.(),
     region: () => this.onResultMap?.(true),
     world: () => this.onResultMap?.(false),
     next: () => this.onNextLevel?.(),
@@ -1024,7 +1020,7 @@ function resultBody(s: HudState): string {
     const line = s.won && campaign.checklist.victoryLine;
     return '<strong>' + status + '</strong>' + (line ? '<span>' + line + '</span>' : '') + '<span>' + required.filter(t => t.done).length + '/' +
       required.length + ' required · ' + earned.length + '/' + extras.length + ' bonuses</span>' +
-      (rewards.length ? '<small>' + rewards.join(' · ') + '</small>' : '');
+      (s.won && rewards.length ? '<small>' + rewards.join(' · ') + '</small>' : '');
   }
   return `${campaign.levelName} · $${Math.floor(campaign.levelEarned).toLocaleString('en-US')} / $${campaign.dollarTarget.toLocaleString('en-US')}<br>${campaign.landmarkName} ${campaign.landmarkReady ? 'DOWN' : `${Math.floor(campaign.landmarkProgress * 100)}%`}${campaign.victory ? `<br>Campaign total $${Math.floor(campaign.campaignEarned).toLocaleString('en-US')}` : ''}`;
 }
@@ -1040,7 +1036,7 @@ function resultActions(s: HudState): string {
   if (!s.campaign) return button('restart', L.restart, true) + button('home', 'Home Yard') + button('title', L.mainMenu);
   const primary = s.won ? button('next', L.nextLevel, true) : button('retry', 'Retry Map', true);
   return primary + button('world', 'World Map') + (s.regionId ? button('region', map ?? 'State Map') : '') +
-    button('home', 'Home Yard') + (s.canContinue ? button('rampage', 'Continue Rampage') : '');
+    button('home', 'Home Yard');
 }
 
 function formatTime(used: number): string {

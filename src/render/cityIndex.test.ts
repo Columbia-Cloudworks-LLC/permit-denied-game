@@ -98,7 +98,8 @@ it('tracks first play, authored promotion and last city changes separately', () 
   });
   expect(versions('gn-6094817')).toEqual(['1.0.60', '2.0.0']);
   expect(versions('gn-4140963')).toEqual(['1.1.16', '2.0.8']);
-  expect(versions('gn-5734089')).toEqual(['1.0.59','1.1.1']);
+  expect(versions('gn-5734089')).toEqual(['1.0.59','2.0.14']);
+  expect(versions('gn-4378219')).toEqual(['1.0.60','2.0.14']);
   expect(versions('gn-4699066')).toEqual(['1.0.60','2.0.6']);
   expect(versions('gn-5368361')).toEqual(['1.0.59','1.0.93']);
   expect(compareVersions('1.1.10','1.1.9')).toBeGreaterThan(0);

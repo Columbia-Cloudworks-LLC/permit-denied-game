@@ -8,9 +8,9 @@ export type RampageState = {
   survival?: Survival;
   show?: Encore;
   rampage?: Rampage;
-  cashHold?: number;
   secured?: number;
-  canContinue?: boolean;
+  fullClear?: boolean;
+  forfeited?: boolean;
 };
 
 const money = (value: number) => '$' + value.toLocaleString('en-US');
@@ -20,18 +20,16 @@ const row = (id: string) =>
 export class RampageHud {
   private readonly gauges: HTMLElement;
   private readonly status: HTMLElement;
-  private readonly out: HTMLButtonElement;
   private readonly scene: HTMLElement;
   private readonly skip: HTMLButtonElement;
   private readonly stamp: HTMLElement;
   private readonly cue: HTMLElement;
 
-  constructor(root: HTMLElement, actions: { skip(): void; cash(): void }) {
+  constructor(root: HTMLElement, actions: { skip(): void }) {
     root.insertAdjacentHTML(
       'beforeend',
       `
       <section class="condition" hidden>${row('Armor')}${row('Engine')}<small></small></section>
-      <button type="button" id="cash-out" hidden></button>
       <div class="encore" hidden>
         <strong role="status" hidden></strong><span hidden></span>
         <button type="button" hidden>Skip ▸</button>
@@ -39,8 +37,6 @@ export class RampageHud {
     );
     this.gauges = root.querySelector('.condition')!;
     this.status = this.gauges.querySelector('small')!;
-    this.out = root.querySelector('#cash-out')!;
-    this.out.onclick = actions.cash;
     this.scene = root.querySelector('.encore')!;
     this.skip = this.scene.querySelector('button')!;
     this.skip.onclick = actions.skip;
@@ -49,28 +45,30 @@ export class RampageHud {
   }
 
   update(s: RampageState, playing: boolean) {
-    const { survival: rig, show, rampage: run } = s;
+    const { survival: rig, show } = s;
     this.scene.hidden = !show;
     this.gauges.hidden = !playing || !rig;
-    this.out.hidden = !playing || !run;
     if (show) {
       this.skip.hidden = !show.skippable;
       this.stamp.classList.toggle('failure', show.failure);
-      this.stamp.hidden = !show.stamp;
-      this.cue.hidden = show.reduced || show.age < 1.5 || show.age > 4.5 || show.show !== 'Controlled Demolition';
-      if (!this.cue.hidden) this.cue.textContent = String(Math.ceil(4.5 - show.age));
-      if (show.stamp) {
-        const text = show.failure ? 'ENGINE COOKED' : 'CITY CONDEMNED';
+      const quiet = show.show === 'Mile Zero';
+      const stamped = show.show === 'Permit Denied' || show.show === 'Final Notice';
+      this.stamp.classList.toggle('dispatch', quiet);
+      this.stamp.hidden = show.reduced ? !show.stamp : quiet ? show.age < show.dispatchAt : stamped || !show.stamp;
+      this.cue.hidden = show.reduced || show.age < 1.94 || show.age >= 4.94 || show.show !== 'Controlled Demolition';
+      if (!this.cue.hidden) this.cue.textContent = String(Math.ceil(4.94 - show.age));
+      if (!this.stamp.hidden) {
+        const text = show.failure
+          ? 'ENGINE COOKED'
+          : quiet
+            ? 'Dispatch · Traffic remains unaffected.'
+            : show.show === 'Full Clear'
+              ? 'FULL CLEAR'
+              : 'CITY CONDEMNED';
         if (this.stamp.textContent !== text) this.stamp.textContent = text;
       }
     }
     if (!playing) return;
-    if (run) {
-      const progress = Math.min(100, Math.round((s.cashHold ?? 0) * 125));
-      const text = `Cash out · ${money(run.gross)}`;
-      if (this.out.textContent !== text) this.out.textContent = text;
-      this.out.style.setProperty('--hold', progress + '%');
-    }
     if (!rig) return;
     this.meter(0, rig.armor, rig.maxArmor);
     this.meter(1, rig.engine, rig.maxEngine);
@@ -103,14 +101,19 @@ export class RampageHud {
   }
 }
 
+function showBonus(s: RampageState) {
+  return s.fullClear ? 'Full Clear +' + money(CLEAR_BONUS) + ' included. ' : '';
+}
+
 export function ledger(s: RampageState) {
   const r = s.rampage,
     pay = s.secured;
-  if (!r)
-    return s.canContinue
-      ? `<div class="overtime-offer"><b>${pay === undefined ? 'Practice' : money(pay) + ' secured'}</b>
-    <span>Rampage pays 1.25× to start. Engine failure costs ${50 - 3 * (s.survival?.kit.recovery ?? 0)}% of extra cash.</span></div>`
-      : '';
+  if (!r) {
+    if (s.forfeited)
+      return '<div class="overtime-offer"><span>Complete every required objective to keep your earnings.</span></div>';
+    if (pay === undefined) return '';
+    return `<div class="overtime-offer"><span>${showBonus(s)}Return in Sandbox for untimed play.</span></div>`;
+  }
   const loss = r.gross - r.payout;
   const headline =
     r.outcome === 'cooked'

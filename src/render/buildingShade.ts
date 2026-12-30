@@ -11,12 +11,13 @@ import { displacedRoofVerts } from "../structure/roof";
 import { rooftopPose } from "../structure/rooftop";
 import { siloPose } from "../structure/silos";
 import { cellWorldBox, type Building } from "../structure/types";
+import { landingOpacity } from "./buildingLod";
 import { flatRoofDecks } from "./buildingSurfaces";
 import { rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
 import { daylight } from "./lighting";
 import { cast, contact, penumbra, project, spreadSweep, sweep, type Rect } from "./shadowGeometry";
 
-interface Column extends Rect { lo: number; hi: number }
+interface Column extends Rect { lo: number; hi: number; exposure?: number }
 
 /** Merge vertically contiguous floors, retaining gaps, setbacks and missing bays.
  * No physics flags are consumed. Core floors are already rectangular shells. */
@@ -42,6 +43,13 @@ export function shadowColumns(b: Building, maxFloor: number): Column[] {
       add(f.y * b.w + f.x, { x: b.x + f.x * cs, y: b.y + f.y * cs, w: f.w * cs, d: f.d * cs },
         f.floor * FLOOR_Z - core.drop, (f.floor + 1) * FLOOR_Z - core.drop);
     }
+    // A nearly buried storey still spans its entire footprint. Fade
+    // both its cast shadow and the contact patch as its height tends
+    // to zero so settlement doesn't flash the whole lot at once.
+    for (const col of columns) {
+      const u = Math.min(1, col.hi / FLOOR_Z);
+      col.exposure = u * u * (3 - 2 * u);
+    }
     return columns;
   }
   for (const c of b.cells) {
@@ -50,6 +58,7 @@ export function shadowColumns(b: Building, maxFloor: number): Column[] {
     if (c.state === "falling") {
       const t = c.fallT, lo = Math.max(.08, c.floor * FLOOR_Z * (1 - t));
       columns.push({ x: box.x + c.fallDx * t, y: box.y + c.fallDy * t, w: box.w + t * .5, d: box.d + t * .35,
+        exposure: b.victoryReplay || b.crownMotion ? Math.min(1, (1-t)*6) : undefined,
         lo, hi: lo + FLOOR_Z * (c.role === "column" ? 1 : .8) * (1 - t * .85) });
     } else {
       add(c.gy * b.w + c.gx, box, c.floor * FLOOR_Z, (c.floor + 1) * FLOOR_Z);
@@ -64,7 +73,7 @@ export function mergeColumns(columns: Column[]): Column[] {
   const out: Column[] = [];
   for (const c of columns) {
     const prev = out[out.length - 1];
-    if (prev && prev.lo === c.lo && prev.hi === c.hi && prev.y === c.y && prev.d === c.d && Math.abs(prev.x + prev.w - c.x) < .001) {
+    if (prev && prev.lo === c.lo && prev.hi === c.hi && prev.y === c.y && prev.d === c.d && prev.exposure === c.exposure && Math.abs(prev.x + prev.w - c.x) < .001) {
       prev.w += c.w;
     } else out.push(c);
   }
@@ -74,7 +83,7 @@ export function mergeColumns(columns: Column[]): Column[] {
   const last = new Map<number, Column>();
   for (const c of out) {
     const prev = last.get(c.x);
-    if (prev && prev.w === c.w && prev.lo === c.lo && prev.hi === c.hi && Math.abs(prev.y + prev.d - c.y) < .001) {
+    if (prev && prev.w === c.w && prev.lo === c.lo && prev.hi === c.hi && prev.exposure === c.exposure && Math.abs(prev.y + prev.d - c.y) < .001) {
       prev.d += c.d;
     } else {
       merged.push(c);
@@ -111,7 +120,7 @@ export function drawStructureShade(g: Graphics, b: Building, view: DebugView, de
       cast(g, edge.concat(tip(1)), .22);
       cast(g, edge.concat(tip(.48)), .44);
     }
-    cast(g, shape);
+    cast(g, shape, c.exposure ?? 1);
   }
   if (b.coreCollapse?.phase === "falling") return;
   if (b.openDecks && view.floors) {
@@ -131,7 +140,9 @@ export function drawStructureShade(g: Graphics, b: Building, view: DebugView, de
     cast(g, orientedRect(p.x, p.y, 0, d.x1 - d.x0, d.y1 - d.y0));
   }
   for (const r of plan.loose) if (r.floor <= view.maxFloor && r.state !== "gone") {
-    cast(g, (utilities?.shadow(b,r) ?? farms?.shadow(b,r) ?? displacedRoofVerts(r)).map(v => project(v.x, v.y, v.z)), r.material === "glass" ? .36 : 1);
+    const shade = r.material === "glass" ? .36 : 1;
+    const finish = b.victoryReplay && r.state === "falling" ? landingOpacity(r.fallT) : 1;
+    cast(g, (utilities?.shadow(b,r) ?? farms?.shadow(b,r) ?? displacedRoofVerts(r)).map(v => project(v.x, v.y, v.z)), shade * finish);
   }
   if (view.gear) for (const f of b.rooftop) {
     if (f.floor > view.maxFloor || f.state !== "mounted" || !rooftopVisibleAt(f.kind, detail)) continue;
@@ -144,7 +155,7 @@ export function drawStructureShade(g: Graphics, b: Building, view: DebugView, de
 
 export function drawFootings(g: Graphics, columns: Column[], strength: number): void {
   for (const c of columns) if (c.lo < 1) {
-    contact(g, c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, strength * (1 - c.lo) * 1.13);
+    contact(g, c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, strength * (1 - c.lo) * 1.13 * (c.exposure ?? 1));
   }
 }
 

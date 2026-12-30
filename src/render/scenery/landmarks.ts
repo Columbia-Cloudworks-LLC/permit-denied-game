@@ -1,9 +1,40 @@
 import { shade } from '../palette';
-import type { DetailPen } from '../facadeDetails';
+import { labelPixels, type DetailPen } from '../facadeDetails';
 
 const gold = 0xe6a73d,
   cream = 0xffefce,
   glass = 0x183547;
+
+// Keep the print registered to the whole storefront as its bays part.
+// Clip both the painted strip and its type to the surviving supports.
+const boards = {
+  'bmo-liner': ['OZARK QUEEN', glass],
+  'bmo-porcelain': ['RESTROOMS', 0x006961],
+  'bmo-club': ['TRAVEL CLUB', glass],
+  'bmo-police': ['POLICE', glass],
+  'bmo-booth': ['FREE', 0xe72b29],
+  'bmo-box': ['TICKETS', glass],
+} as const;
+export function hasShopBoard(id: string): id is keyof typeof boards {
+  return Object.hasOwn(boards, id);
+}
+export function shopBoard(p: DetailPen, id: keyof typeof boards, width: number, start: number, south: boolean) {
+  const [title, colour] = boards[id];
+  p.box(0,0,2.1,p.w,.32,.19,gold);
+  p.rect(0,1.25,p.w,.88,colour,.34);
+  labelPixels(width,title,1.37,.62,1,(x,y,size) => {
+    const left = (south ? x : width-x-size) - start;
+    const lo = Math.max(0,left), hi = Math.min(p.w,left+size);
+    if (hi > lo) p.rect(lo,y,hi-lo,size,cream,.36);
+  });
+}
+
+// Use the same local panel on the standing bays and their torn hinges.
+export function palacePanel(p: DetailPen, i: number, cs: number) {
+  p.rect(i+.16,.2,cs-.32,1.88,0x8e153b);
+  p.rect(i+.38,.67,.21,.85,0xffc559);
+  p.rect(i+.24,.98,.5,.24,0xfffaad);
+}
 
 // The collapsing rooftop and intact garage model use the same local coordinates.
 export function landmarkTop(
@@ -76,10 +107,10 @@ export function landmarkTop(
       box(8.135, 1.134, 1.043, 2.703, 3.566, 0.439, glass);
       box(8.014, 1.012, 1.31, 2.949, 4, 0.132, cream);
       for (const x of [2.967, 5.104, 7.221]) {
-        const ring = (h: number) =>
+        const ring = (h: number, scale = 1) =>
           Array.from({ length: 14 }, (_, k) => [
-            x + 0.581 * Math.cos((k * Math.PI) / 7),
-            n + 0.621 * Math.sin((k * Math.PI) / 7),
+            x + scale * 0.581 * Math.cos((k * Math.PI) / 7),
+            n + scale * 0.621 * Math.sin((k * Math.PI) / 7),
             h,
           ]);
         for (const [lo, hi, color] of [
@@ -95,7 +126,10 @@ export function landmarkTop(
             face(shade(color, 1.12 - 0.057 * ((j + 2) % 8)), a[i], a[k], b[k], b[i]);
           }
         }
-        face(0x0c1820, ...ring(6.41));
+        // Meet the shell exactly. Even a tiny gap admits flashing pixels of
+        // white deck between the flue and the lip during the pullback.
+        face(0x33424b, ...ring(6.402));
+        face(0x081722, ...ring(6.402, .83));
       }
       box(10.33, n - 0.43, 0.754, 0.86, 1.745, 0.124, glass);
       box(10.41, n - 0.345, 0.586, 0.69, 1.871, 0.07, 0xa8cace);

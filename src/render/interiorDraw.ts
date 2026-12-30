@@ -1,3 +1,5 @@
+import { landingOpacity } from "./buildingLod";
+import { roomAt } from '../structure/construction';
 import { floorIndex } from '../structure/floorIndex';
 import { blockColor } from '../structure/blockPlan';
 import { cityArt } from './cityArt';
@@ -29,7 +31,7 @@ import { drawFaceCracks } from "./wallCracks";
 import { cellPresent, cellWorldBox, impactWear } from "../structure/types";
 import { depthKey, roofPainterDepth } from "../world/iso";
 import { eaveWallFaceDepth } from "./buildingSurfaces";
-import { drawFaceWindow, drawIsoBox, drawOrientedIsoBox, drawSlopedQuad, drawTopCap } from "./drawIso";
+import { drawWorldPoly, drawFaceWindow, drawIsoBox, drawOrientedIsoBox, drawSlopedQuad, drawTopCap } from "./drawIso";
 import { daylight, illuminate, brokenEdgeColor, floorFinishColor, topFaceColor, wallFaceColor } from "./lighting";
 import { PAL, matColors, shade } from "./palette";
 
@@ -421,7 +423,7 @@ interface InteriorPass {
 export function interiorCmds(
   b: Building,
   fade: number,
-  options: { reveal?: boolean; maxFloor?: number; trackPaint?: boolean;
+  options: { reveal?: boolean; maxFloor?: number; trackPaint?: boolean; replay?: boolean;
     fadeBox?: LocalFade } = {},
 ): InteriorCmd[] {
   const pass: InteriorPass = {
@@ -436,23 +438,27 @@ export function interiorCmds(
     coverage: interiorFloorCoverage(b, options.reveal || (storeys(b)?.openShop?.(b) && "ground")),
   };
   if (b.loft && pass.maxFloor > 0) farms?.loft(b, pass.cmds, pass.localFade, !!pass.reveal);
-  for (const tile of b.floorTiles) pushFallingTile(pass, tile);
+  for (const tile of b.floorTiles) pushFallingTile(pass, tile, options.replay);
   // Open-frame columns use their actual collision boxes.
   if (!b.canopy && !b.openDecks) for (const cell of b.cells) pushCellStub(pass, cell);
   for (const span of floorSpans(pass.coverage.spans)) pushFloorSpan(pass, span);
-  for (const fixture of b.fixtures) pushFixture(pass, fixture);
+  for (const fixture of b.fixtures) pushFixture(pass, fixture, options.replay);
   return pass.cmds;
 }
 
-function pushFallingTile({ b, cmds, fade, maxFloor }: InteriorPass, tile: Building["floorTiles"][number]): void {
+function pushFallingTile({ b, cmds, fade, maxFloor }: InteriorPass, tile: Building["floorTiles"][number], replay = false): void {
   if (tile.state !== "falling" || tile.floor > maxFloor || (!b.openDecks && !paintsFloorSlab(tile.floor))) return;
   const cs = b.cellSize, x = b.x + tile.gx * cs, y = b.y + tile.gy * cs;
   // Ease through a short initial deflection, then accelerate into the debris.
   const z = tile.floor * FLOOR_Z * (1 - tile.fallT ** 2);
   const mat = b.construction.floor, art = storeys(b);
-  cmds.push({ floor:tile.floor, kind: "floor", depth: depthKey(x + cs / 2, y + cs / 2, z), run: g =>
+  // Losing support splits the slab. Its finish stays on the upper face.
+  const finish = b.roofImpact && roomAt(b, tile.gx, tile.gy, tile.floor)?.finish;
+  const surface = finish ? illuminate(floorFinishColor(finish), 0.66) : undefined;
+  if (replay) fade *= landingOpacity(tile.fallT);
+  cmds.push({ paintAlpha: fade, floor:tile.floor, kind: "floor", depth: depthKey(x + cs / 2, y + cs / 2, z), run: g =>
     art ? art.fallingFloor(g,b,tile.gx,tile.gy,z,fade) :
-    cityArt ? cityArt.fallingSlab(g,x,y,z,cs,tile.fallT,mat,fade) :
+    cityArt ? cityArt.fallingSlab(g,x,y,z,cs,tile.fallT,mat,fade,surface) :
     drawIsoBox(g, x, y, cs, cs, z, FLOOR_H, topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), fade) });
 }
 
@@ -491,6 +497,34 @@ function pushBareColumn({ b, cmds, localFade }: InteriorPass, cell: Cell): void 
   } });
 }
 
+// Losing the roof exposes the porcelain wing's reverse side. Retain
+// some of the glazed dado below a chipped, sooty edge of brickwork.
+function porcelainRemnant(g: Graphics, b: Building, c: Cell, alpha: number) {
+  const n = c.exterior.north, size = b.cellSize;
+  const x = b.x + c.gx * size, y = b.y + c.gy * size;
+  const at = (u: number, h: number, depth = WALL_THICK) => ({
+    x: x + (n ? u*size : depth), y: y + (n ? depth : u*size), z: h,
+  });
+  const i = n ? c.gx : c.gy;
+  const course = (j: number) => Math.max(.92, 2.17 - .27*j + .18*Math.sin(5*j + (n ? 3 : 0)));
+  const high = course(i), low = course(i+1);
+  const split = .27 + ((i*7 + (n ? 3 : 1)) % 11) * .043;
+  const chip = .11 + .16 * Math.abs(Math.cos(8*i));
+  const strip = (u: number, v: number, h: number, k: number, color: number) =>
+    drawWorldPoly(g, [at(u,h), at(v,h), at(v,k), at(u,k)], color, alpha);
+  for (const [u,v,h,k] of [[0,split,high,high-chip],[split,split+.17,high-chip,low],[split+.17,1,low,low]]) {
+    drawWorldPoly(g, [at(u,0),at(v,0),at(v,k),at(u,h)], n ? 0x603d35 : 0x885245, alpha);
+    drawWorldPoly(g, [at(u,h,0),at(v,k,0),at(v,k),at(u,h)], 0xc69c76, alpha);
+  }
+  drawWorldPoly(g, [at(1,0,0), at(1,0), at(1,low), at(1,low,0)], 0x503a38, alpha);
+  strip(0,1,.15,.83,n ? 0x2f5253 : 0x39706b);
+  strip(0,1,.16,.29,0x283b3b);
+  strip(0,1,.78,.87,n ? 0xb1aa92 : 0xe1cea4);
+  strip(.45,.49,.28,.78,0x264749);
+  if (low > 1.32 && high > 1.32) strip(.03,.86,1.05,1.125,0x492f2d);
+  drawWorldPoly(g, [at(split,high-chip),at(split+.15,.68),at(split-.05,.42),at(split+.05,.71)], 0x282528,alpha);
+}
+
 function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
   const cs = b.cellSize, x = b.x + cell.gx * cs, y = b.y + cell.gy * cs;
   const north = cell.exterior.north;
@@ -500,7 +534,16 @@ function pushWallStub({ b, cmds, localFade }: InteriorPass, cell: Cell): void {
   const mat = cell.material;
   const stable = b.silos ? cityArt?.siloLiningPaint(b, cell) : undefined;
   cmds.push({ paintAlpha: alpha, floor:cell.floor, kind: "stub", stationaryId: stable?.stationaryId, interiorPaint: stable?.interiorPaint,
-    depth: depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g => {
+    // At the rear of a stripped storey the next slab starts at the far
+    // corner of this tile. A midpoint sort cuts a triangle out of every
+    // slab above it. Place the lining between its floor and its ceiling.
+    depth: b.roofImpact
+      ? depthKey(x, y, cell.floor * FLOOR_Z + FLOOR_H) + 1
+      : depthKey(x + w / 2, y + d / 2, cell.floor * FLOOR_Z), run: g => {
+    if (b.victoryReplay && b.archetypeId === 'bmo-porcelain' && b.roofs.some(r => r.state === 'gone')) {
+      porcelainRemnant(g, b, cell, alpha);
+      return;
+    }
     drawIsoBox(g, x, y, w, d, cell.floor * FLOOR_Z, FLOOR_Z - cell.sag * .38,
       topFaceColor(mat), wallFaceColor(mat, "south"), wallFaceColor(mat, "east"), mat === 'glass' ? alpha * .28 : alpha);
     const art = storeys(b);
@@ -541,7 +584,8 @@ function slabPaint(b: Building, span: InteriorFloorSpan, coverage: InteriorPass[
   const cover = overhead(b), sun = daylight(), f = span.floor;
   const dx = Math.round(sun.dx * FLOOR_Z / b.cellSize), dy = Math.round(sun.dy * FLOOR_Z / b.cellSize);
   const {hasFloor} = coverage;
-  let paint = "";
+  const hit = b.roofImpact;
+  let paint = hit?.floor === f ? [hit.x, hit.y, hit.dx, hit.dy].join(",") + "|" : "";
   for (let gy = span.gy0; gy <= span.gy1; gy++) for (let gx = span.gx0; gx <= span.gx1; gx++) {
     const cell = b.grid[f]![gx]?.[gy], sx = gx - dx, sy = gy - dy;
     let bits = (hasFloor(gx-1,gy,f) ? 1 : 0) | (hasFloor(gx+1,gy,f) ? 2 : 0) |
@@ -578,6 +622,10 @@ function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage, trackPaint }: I
         }
       }
       drawFloorDesigns(g,b,span,alpha);
+      // Upper spans are split per tile. Damage therefore disappears with
+      // its supporting tile and stays behind the walls and falling signs.
+      if (span.floor > 0 && b.roofImpact?.floor === span.floor)
+        cityArt?.roofScars(g, b, span.gx0, span.gy0, alpha);
       if (!span.floor && cityArt && b.visualRevision>0) {
         for(let y=span.gy0;y<=span.gy1;y++) for(let x=span.gx0;x<=span.gx1;x++)
           if (!b.authoredBlocks || !floorIndex(b).at(span.floor,x,y)?.block) cityArt.floorScars(g,b,x,y,alpha);
@@ -587,11 +635,28 @@ function pushFloorSpan({ b, cmds, localFade, maxFloor, coverage, trackPaint }: I
 }
 
 /** Fixtures show on an exposed floor, or anywhere when the interior is revealed. */
-function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal, trackPaint }: InteriorPass, fixture: Building["fixtures"][number]): void {
+function pushFixture({ b, cmds, localFade, maxFloor, coverage, reveal, trackPaint }: InteriorPass, fixture: InteriorFixture, replay = false): void {
   if (fixture.broken || fixture.floor > maxFloor) return;
   const exposed = fixture.support.some(s => coverage.hasFloor(s.gx, s.gy, fixture.floor));
   if (!reveal && !exposed) return;
-  const alpha = localFade(`fixture:${fixture.id}`, fixture.x, fixture.y, fixture.w, fixture.d,
+  // In the replay the roof starts to press down on the counter before
+  // stepInteriors breaks it. Only compress a counter under a falling bay.
+  let opacity = 1;
+  if (replay && fixture.kind === "counter" && !b.loft) {
+    let contact = 0;
+    for (const roof of b.roofs) {
+      if (roof.state !== "falling" || roof.floor !== fixture.floor || roof.fallT <= .76) continue;
+      if (roofCoverage(roof).some(c => fixture.support.some(s => s.gx === c.gx && s.gy === c.gy)))
+        contact = Math.max(contact, (roof.fallT - .76) / .24);
+    }
+    if (contact > 0) {
+      contact = Math.min(1,contact);
+      const crush = contact * contact * (3 - 2 * contact);
+      fixture = { ...fixture, h: fixture.h * (1 - .91 * crush) };
+      opacity = 1 - crush * crush;
+    }
+  }
+  const alpha = opacity * localFade(`fixture:${fixture.id}`, fixture.x, fixture.y, fixture.w, fixture.d,
     fixture.floor * FLOOR_Z, fixture.floor * FLOOR_Z + fixture.h);
   let depth = fixtureDepth(fixture);
   if ((storeys(b) || civic(b)?.station || utilities?.has(b) || farms?.farm(b)) && reveal && maxFloor > 0 && fixture.support.length) {

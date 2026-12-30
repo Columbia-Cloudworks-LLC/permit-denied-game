@@ -21,6 +21,7 @@ import { southFacadeCells } from "./buildingSurfaces";
 import { drawFaceWindow, drawIsoBox, drawWorldPoly } from "./drawIso";
 import { drawThickBrokenWall } from "./interiorDraw";
 import { drawSpanTrim } from "./facadeTrimDraw";
+import { hasShopBoard } from './scenery/landmarks';
 import { glazing, windowPane } from "./glazing";
 import { daylight, topFaceColor } from "./lighting";
 import { PAL } from "./palette";
@@ -79,7 +80,10 @@ function finishWall(g: Graphics, b: Building, span: WallSpan, alpha: number, det
     if (detail && !south && !span.floor && span.gx0===b.w-1 && dockColor(b))
       dockPiers(g,b,span.gy0,span.gy1,alpha);
   }
-  if (span.visual === "intact") b.placeWall?.(g, b, span, alpha, detail, display);
+  // Keep the cladding while the cracked bay still carries its own weight.
+  const panel = hasShopBoard(b.archetypeId) ||
+    (b.crownMotion && b.archetypeId === 'bmo-palace' && span.floor > 0);
+  if (span.visual === "intact" || (panel && span.visual === "cracked")) b.placeWall?.(g, b, span, alpha, detail, display);
 }
 
 function paintWall(g: Graphics, b: Building, span: WallSpan, alpha: number, detail: boolean, roofs: boolean) {

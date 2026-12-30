@@ -265,11 +265,11 @@ describe('overlays', () => {
   });
 
   it('shows a matching postcard and a focused Continue action, including the fallback', () => {
-    hud.render(state({ overlay:'results', won:true, campaign:campaign(), regionId:'US-IL', canContinue:true,
+    hud.render(state({ overlay:'results', won:true, campaign:campaign(), regionId:'US-IL',
       route:{finished:false, cleared:[true,false,true,false,false,false,false],
         next:{name:'Aurora',index:2,src:'/photo.webp',fallback:'/print.webp'}} }));
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('#hud-panel .choices button')];
-    expect(buttons.map(b => b.textContent)).toEqual(['Continue to Aurora (2/7)','World Map','State Map','Home Yard','Continue Rampage']);
+    expect(buttons.map(b => b.textContent)).toEqual(['Continue to Aurora (2/7)','World Map','State Map','Home Yard']);
     expect(document.activeElement).toBe(buttons[0]);
     const image = root.querySelector<HTMLImageElement>('.route-photo')!;
     image.dispatchEvent(new Event('error'));
@@ -278,7 +278,7 @@ describe('overlays', () => {
   });
 
   it('never offers another campaign or overtime on a completed province revisit', () => {
-    hud.render(state({overlay:'results',won:true,campaign:campaign(),regionId:'CA-ON',canContinue:true,
+    hud.render(state({overlay:'results',won:true,campaign:campaign(),regionId:'CA-ON',
       route:{finished:true,cleared:Array(7).fill(true)}}));
     expect(text('#result-heading')).toBe('PROVINCE CONDEMNED');
     expect([...root.querySelectorAll<HTMLButtonElement>('#hud-panel button')].map(b=>b.dataset.act)).toEqual(['world','home']);

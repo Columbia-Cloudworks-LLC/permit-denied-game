@@ -114,12 +114,24 @@ export function fallingShell(b: Building): Building { return fallingShells.get(b
 
 /** Everything above ground becomes falling mass: walls, slabs, fixtures, roofs and the plant on them. */
 function beginCoreFall(b: Building, s: CoreCollapseState, result: StructureStepResult, particles: ParticlePool, events: WorldEvent[]): void {
-  // Preserve only the exterior that was still attached at release. The live cells are
+  // Preserve the exterior and exposed top floor still attached at release. The live cells are
   // consumed below for collisions and payouts, even on frames skipped by the renderer.
   if (!b.openDecks) {
     const grid = b.grid.map(f => f.map(column => column.slice()));
     const cells = b.cells.map(c => grid[c.floor][c.gx][c.gy] = { ...c });
-    fallingShells.set(b, { ...b, cells, grid, roofs: b.roofs.map(r => ({ ...r })), rooftop: b.rooftop.map(f => ({ ...f })) });
+    const shell = { ...b, cells, grid, roofs: b.roofs.map(r => ({ ...r })), rooftop: b.rooftop.map(f => ({ ...f })) };
+    if (!b.strippedCrown && cells.some(c => c.floor === 0 && c.state === 'gone')) {
+      // The breached shop remains visible below the first sinking slab.
+      // Ground tiles survive collapseInterior, but the fixtures do not.
+      shell.fixtures = b.fixtures.filter(f => f.floor === 0 && !f.broken).map(f => ({ ...f }));
+    }
+    // A crown strike exposes the actual rooms. Keep only the exposed suite
+    // at release, before collapseInterior consumes the live slab for mass.
+    if (b.strippedCrown && b.floors > DETAILED_FLOORS) {
+      shell.coreCollapse = { ...s };
+      shell.floorTiles = b.floorTiles.filter(t => t.floor === b.floors - 1).map(t => ({ ...t }));
+    }
+    fallingShells.set(b, shell);
   }
   s.phase = 'falling'; s.elapsed = 0;
   for (const c of b.cells) if (c.state !== 'gone' && !c.silo) {

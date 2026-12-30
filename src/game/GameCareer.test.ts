@@ -56,7 +56,7 @@ describe('career: escrow settlement and the Home Yard', () => {
     expect(restored.visited('gn-4887398')).toBe(true);
   });
 
-  it('banks 20% of escrow when a Time Challenge run fails', async () => {
+  it('forfeits all escrow when a Time Challenge run fails', async () => {
     useSmallCountyLayouts();
     game.setSession('challenge');
     internal.mode = 'play';
@@ -65,12 +65,12 @@ describe('career: escrow settlement and the Home Yard', () => {
     internal.dozer.heat = 120;
     internal.step(SIM_DT);
     expect(internal.mode).toBe('results');
-    expect(career().profile.walletBalance - before).toBe(60);
+    expect(career().profile.walletBalance - before).toBe(0);
     internal.frame(5);
     // The career strip loads beside the boot.
     await vi.waitFor(() => {
       frames(1);
-      expect(document.querySelector('.career-banked')?.textContent).toContain('+$60');
+      expect(document.querySelector('.career-banked')?.textContent).toContain('earnings forfeited');
     });
   });
 
@@ -84,18 +84,18 @@ describe('career: escrow settlement and the Home Yard', () => {
     inner().earn(800);
     game.setSession('challenge');
     expect(career().profile.walletBalance).toBe(before);
-    // The fresh real run that follows still pays.
+    // The next live contract is also abandoned before its last objective.
     internal.mode = 'play';
     inner().earn(300);
     await inner().goHome();
-    expect(career().profile.walletBalance - before).toBe(60);
+    expect(career().profile.walletBalance - before).toBe(0);
   });
 
-  it('banks 25% of a Sandbox run when the player bails out to the yard', async () => {
+  it('keeps Sandbox score out of the wallet when the player bails out to the yard', async () => {
     const before = career().profile.walletBalance;
     inner().earn(800);
     await inner().goHome();
-    expect(career().profile.walletBalance - before).toBe(200);
+    expect(career().profile.walletBalance - before).toBe(0);
     expect(inner().town.home).toBeDefined();
     expect(location.search).toContain('home=1');
     // Proving-ground wrecks pay nothing.

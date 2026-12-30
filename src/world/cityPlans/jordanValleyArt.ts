@@ -1,9 +1,12 @@
+import { beaconLight } from '../../fx/beacon';
+export { beaconOn, beaconLight } from '../../fx/beacon';
 import type { Graphics } from 'pixi.js';
 import { FLOOR_Z } from '../../game/constants';
 import { wallPen } from '../../render/boulevards';
 import type { DecorPiece } from '../../render/cityDecor';
 import { drawGroundPoly, drawOrientedGround, drawWorldPoly } from '../../render/drawIso';
 import { DetailPen } from '../../render/facadeDetails';
+import { cast, sweep } from '../../render/shadowGeometry';
 import { shade } from '../../render/palette';
 import { box, lettering } from '../../render/uraniumSigns';
 import type { Building } from '../../structure/types';
@@ -139,35 +142,66 @@ const billboard: Roof = (g,{x0,x1,y0,z},a) => {
   }
 };
 
-// An independently suspended beacon. Nothing on the control building powers
-// or supports it. The same clock drives the lenses before and after collapse.
-export const beaconOn = (clock: number) => clock % 1 < .5;
+// Span the two shoulders diagonally so neither footing blocks a lane.
+// Keep the low point at the beacon picked by the ending camera.
+const posts = [{x:68.7,y:108.4}, {x:83.3,y:115.6}] as const;
 
 function mileZero(g: Graphics, z: number, clock: number) {
-  const cable = (x:number,h:number) => worldToScreen(x,112,z+h);
-  const left = cable(70,8.5), mid = cable(76,6.8), right = cable(82,8.5);
-  for (const x of [70,82]) {
-    box(g,x-.24,111.76,z-.3,.48,.48,.86,0x91877b);
-    box(g,x-.1,111.9,z+.54,.2,.2,8.12,0x675042);
-    box(g,x-.15,111.85,z+8.52,.3,.3,.2,iron);
+  const [left,right] = posts.map(({x,y}) => worldToScreen(x,y,z+8.58));
+  const mid = worldToScreen(76,112,z+7.47);
+  for (const {x,y} of posts) {
+    box(g,x-.24,y-.24,z-.3,.48,.48,.86,0x91877b);
+    box(g,x-.26,y-.26,z+.48,.52,.52,.08,0xc5baa6);
+    box(g,x-.1,y-.1,z+.54,.2,.2,8.12,0x675042);
+    for (const h of [.66,8.18,8.52]) box(g,x-.14,y-.14,z+h,.28,.28,.13,iron);
+    box(g,x-.16,y-.16,z+8.65,.32,.32,.065,0xb5a88e);
   }
-  g.moveTo(left.x,left.y).quadraticCurveTo(mid.x,mid.y+24,right.x,right.y).stroke({width:2.2,color:iron});
-  box(g,75.91,111.91,z+6.3,.18,.18,.55,iron);
+  const control = 2*mid.y-(left.y+right.y)/2;
+  g.moveTo(left.x,left.y).quadraticCurveTo(mid.x,control,right.x,right.y).stroke({width:2.2,color:iron});
   box(g,75.4,111.4,z+4.65,1.2,1.2,1.7,ochre);
-  for (const [x,y,angle] of [[76,112.63,.46],[76.63,112,-.46]]) {
-    const pt = worldToScreen(x,y,z+5.48);
-    const color = beaconOn(clock) ? 0xffb419 : 0x693c0f;
-    g.ellipse(pt.x,pt.y,11,12).fill(0x161f21);
-    g.ellipse(pt.x,pt.y,8,9.5).fill(color);
-    if (beaconOn(clock)) {
-      g.circle(pt.x,pt.y,30).fill({color,alpha:.13});
-      g.circle(pt.x,pt.y,18).fill({color,alpha:.32});
-      g.ellipse(pt.x,pt.y,5,7).fill(0xfff6a1);
+  // Folded cap, suspension nut and weather seal.
+  box(g,75.36,111.36,z+6.28,1.28,1.28,.11,0x7b511e);
+  box(g,75.38,111.38,z+6.39,1.24,1.24,.055,ochre);
+  box(g,75.8,111.8,z+6.44,.4,.4,.12,iron);
+  box(g,75.93,111.93,z+6.56,.14,.14,.91,iron);
+  box(g,75.9,111.9,z+7.35,.2,.2,.19,0x655241);
+  box(g,75.89,111.89,z+7.53,.22,.22,.04,0xe3cb90);
+  const glow = beaconLight(clock);
+  for (const dir of [-1, 1]) {
+    const pt = worldToScreen(76 + (dir > 0 ? .63 : 0), 112 + (dir < 0 ? .63 : 0),z+5.48);
+    const color = 0xffb419;
+    // Face the lights down their own streets. Carry the top part of
+    // each rim out over the glass as a projecting curved visor.
+    const rim = (a: number, r: number, depth = 0) => {
+      const u = Math.cos(a)*r;
+      return [pt.x+u+dir*depth,pt.y+1.18*Math.sin(a)*r-.43*dir*u+depth*.5] as const;
+    };
+    const arc = (radius: number, depth: number) => Array.from({length:13},
+      (_,i)=>rim(Math.PI*(1+i/12),radius,depth));
+    g.ellipse(pt.x,pt.y,10.5,11.8).fill(iron);
+    g.ellipse(pt.x,pt.y+.55,8.8,10).fill(0x9c5a18);
+    g.ellipse(pt.x,pt.y,8,9.5).fill(0x542714);
+    g.ellipse(pt.x,pt.y,8,9.5).fill({color,alpha:glow});
+    g.ellipse(pt.x,pt.y,6.5,8).stroke({color:0xffcf75,width:.85,alpha:.28});
+    for (const u of [-4,-2,0,2,4])
+      g.moveTo(pt.x+u,pt.y-6).lineTo(pt.x+u,pt.y+6).stroke({width:.84,color:0xffdd99,alpha:.14});
+    const outer = arc(10.25,4.25);
+    g.poly([...arc(10.25,0),...outer.slice().reverse()].flat()).fill(dir>0?0x2a3231:0x394649);
+    for (let i=0;i<12;i++) {
+      const [a,b] = outer[i]!, [c,d] = outer[i+1]!;
+      g.moveTo(a,b).lineTo(c,d).stroke({width:1.65,color:iron});
     }
-    g.moveTo(pt.x-11,pt.y-12-angle*11).lineTo(pt.x+11,pt.y-12+angle*11).stroke({width:4,color:iron});
+    g.ellipse(pt.x-2.5,pt.y-3,2.7,1.4).fill({color:0xffebb7,alpha:.3});
+    if (glow > .002) {
+      for (let i=1;i<=6;i++)
+        g.circle(pt.x,pt.y,7+i*4).fill({color,alpha:(.159-.023*i)*glow});
+      g.ellipse(pt.x,pt.y,5,7).fill({color:0xfff6a1,alpha:glow*glow});
+    }
   }
-  box(g,80.2,112,z+2.35,3.6,.12,1.12,pine);
-  lettering(g,80.4,112.14,z+2.59,'YTURRI',.102,cream);
+  const {x,y} = posts[1];
+  box(g,x-1.66,y+.1,z+2.35,3.32,.12,1.12,pine);
+  box(g,x-1.66,y+.1,z+3.47,3.32,.12,.06,cream);
+  lettering(g,x-1.38,y+.24,z+2.49,'YTURRI',.12,cream);
 }
 
 function pharmacy(g: Graphics) {
@@ -236,11 +270,26 @@ export function dress(town: Town) {
   };
   const depot = town.buildings.find(b=>b.archetypeId === 'jv-onion')!;
   let spilled: number | undefined;
+  town.placeShade = layer => layer.batch('mile-zero', 1, g => {
+    for (const {x,y} of posts) {
+      cast(g,sweep(x,y,.48,.48,0,0,.56));
+      cast(g,sweep(x,y,.2,.2,0,.54,8.7));
+    }
+    for (let i=0; i<16; i++) {
+      const u = i/8-1, v = u+.125;
+      cast(g,sweep(76 + 7.3*u,112 + 3.6*u,.07,.085,0,
+        7.47+1.11*u*u,7.47+1.11*v*v,7.3/8,3.6/8),.58);
+    }
+    const {x,y} = posts[1];
+    cast(g,sweep(x,y+.16,3.32,.12,0,2.35,3.53));
+    cast(g,sweep(76,112,1.28,1.28,0,4.65,6.44));
+    cast(g,sweep(76,112,.14,.14,0,6.44,7.56));
+  }, true);
   town.placeDecor = (t,_,clock) => {
     const pieces: DecorPiece[] = [];
     const add = (x:number,y:number,w:number,d:number,h:number,run:(g:Graphics)=>void) =>
       pieces.push({x,y,w,d,h,cmd:{depth:depthKey(x+w,y+d,h),run}});
-    add(69,111,15,2,10,g=>mileZero(g,heightAt(t.terrain,76,112),clock));
+    add(68,108,18,9,10,g=>mileZero(g,heightAt(t.terrain,76,112),clock));
     add(41,56,10.5,28,10,pharmacy);
     add(66,14,6,1,11,g=>{
       const z=heightAt(t.terrain,69,14);

@@ -156,6 +156,7 @@ export function submitPedestrians(
   zoom: number,
   visible: (x: number, y: number, z: number, radius?: number, height?: number) => boolean,
   submit: (cmd: Cmd) => void,
+  people = life.people,
 ) {
   if (life.encounter) submitEncounter(life.encounter, visible, submit);
   const rally = life.crowd;
@@ -164,7 +165,7 @@ export function submitPedestrians(
   if (life.legend) submitLegend(life.legend, visible, submit);
   const detail = zoom >= 0.86,
     light = daylight().key;
-  for (const p of life.people) {
+  for (const p of people) {
     if (p.inside || !visible(p.x, p.y, p.z)) continue;
     const approach = p.path.from.door ? p.along : p.path.to.door ? p.path.length - p.along : 1;
     const b = p.path.door?.building;

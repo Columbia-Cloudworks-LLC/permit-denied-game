@@ -4,11 +4,14 @@ import type { AudioBus } from '../audio/synth';
 import { Rng } from '../game/rng';
 import type { Dozer } from '../vehicle/dozer';
 import type { Town } from '../world/town';
-import { heightAt } from '../world/elevation';
+import { polylineLength, projectPointToPolyline, samplePolyline, type RoadPoint } from '../world/roads';
+import { findRooftop } from '../sim/recovery';
+import { RecoveryFlight } from './recoveryFlight';
+import { DOZER, FLOOR_Z, ISO_Z } from '../game/constants';
 import { worldToScreen } from '../world/iso';
 import { ParticlePool } from './particles';
 
-const shows = [
+export const shows = [
   'Fireworks',
   'Chain Reaction',
   'Grand Finale',
@@ -40,13 +43,105 @@ export type Burst = {
   at: number;
   size: number;
   hue: number;
+  /** Seconds from firing to the break of an aerial shell. Defaults to one. */
+  ascent?: number;
+  /** Foot of an angled mortar. The burst and its lighting retain the same apex. */
+  mortar?: { x: number; y: number };
   target?: Building;
+  /** Exact fuse position when the drawn blast is offset onto the wall. */
+  fuseOrigin?: { x: number; y: number };
   /** End of the lead-in, fixed before the industrial shock or projectile arrives. */
   contact?: { gx: number; gy: number; floor: number };
+  entry?: { x: number; y: number; east: boolean };
+  convoyLead?: number;
+  convoy?: (age: number) => RoadPoint & { heading: number };
+  road?: {
+    points: RoadPoint[];
+    length: number;
+    t: number;
+    width: number;
+    heading: number;
+    x: number;
+    y: number;
+    elev: number;
+  };
+  lamp?: { foot: RoadPoint; head: { x: number; y: number } };
   landing?: { x: number; y: number };
   kind: 'star' | 'blast' | 'money' | 'arc' | 'dust' | 'claim';
 };
 const smooth = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+// A driveway splits the through street into several short sections. Trace
+// the connected lane back through those cuts before planning the turn.
+function planConvoy(
+  road: NonNullable<Burst['road']>, entry: NonNullable<Burst['entry']>,
+  elev: number, streets: { points: RoadPoint[] }[]
+): NonNullable<Burst['convoy']> {
+  const { cos, sin, min, max, hypot } = Math;
+  const forwardX = cos(road.heading), forwardY = sin(road.heading);
+  const extend = (dir: number) => {
+    const tail: RoadPoint[] = [];
+    let end = road.points.at(dir > 0 ? -1 : 0)!;
+    for (let i = 0; i < streets.length; i++) {
+      const next = streets.find(({points}) => {
+        const a = points[0]!, b = points.at(-1)!;
+        const from = hypot(a.x - end.x, a.y - end.y) < .03 ? a : b;
+        if (hypot(from.x - end.x, from.y - end.y) > .03 || Math.abs(from.elev - end.elev) > .3) return false;
+        const to = from === a ? b : a;
+        const x = to.x - from.x, y = to.y - from.y;
+        return dir * (x * forwardX + y * forwardY) > .98 * hypot(x, y);
+      });
+      if (!next) break;
+      const segment = next.points, a = segment[0]!;
+      tail.push(...(hypot(a.x - end.x, a.y - end.y) < .03 ? segment.slice(1) : segment.slice(0,-1).reverse()));
+      end = tail.at(-1)!;
+      if (hypot(end.x - road.x, end.y - road.y) > 68) break;
+    }
+    return tail;
+  };
+  const points = [...extend(-1).reverse(), ...road.points, ...extend(1)];
+  const length = max(.01, polylineLength(points));
+  // Where the road points into the wall, start the turn on the
+  // street outside the lot, never alongside an interior column.
+  const cross = Math.abs(entry.east ? forwardY : forwardX) > .71;
+  const center = projectPointToPolyline(points, cross ? entry.x : road.x, cross ? entry.y : road.y);
+  const inbound = entry.east ? forwardX : forwardY;
+  const dir = !cross ? (inbound < 0 ? 1 : -1) : center.t > .5 || center.t * length > 40 ? 1 : -1;
+  const available = (dir > 0 ? center.t : 1-center.t) * length;
+  const side = Math.sign((entry.y-road.y)*forwardX - (entry.x-road.x)*forwardY) * road.width * .19;
+  const lane = (distance: number) => {
+    const p = samplePolyline(points, center.t - dir * distance / length);
+    return { x: p.x - sin(p.heading)*side, y: p.y + cos(p.heading)*side,
+      heading: p.heading + (dir < 0 ? Math.PI : 0), elev: p.elev };
+  };
+
+  // Pin the end tangent to the wall normal. The cell and its exterior
+  // flags can be gone by the time the chassis settles in the dust.
+  const nx = entry.east ? 1 : 0, ny = 1 - nx;
+  const x = entry.x + nx * DOZER.bladeReach, y = entry.y + ny * DOZER.bladeReach;
+  const setback = min(.74 * available, max(3, min(7, hypot(x-lane(0).x, y-lane(0).y))));
+  const a = lane(setback);
+  const arm = max(.15, .39 * hypot(x-a.x,y-a.y));
+  const bx = a.x + cos(a.heading)*arm, by = a.y + sin(a.heading)*arm;
+  const cx = x + nx*arm, cy = y + ny*arm;
+  const speed = min(17, max(5, (available-setback+3*arm)/3.5));
+  const turn = 3 * arm / speed;
+  return age => {
+    if (age < -turn) return lane(setback - (age + turn) * speed);
+    if (age >= 0) {
+      const push = .52 * (1 - (1 - min(1, age/.4)) ** 4) - .32 * smooth((age-.42)/.73);
+      return {x: x - nx*push, y: y - ny*push, elev, heading: Math.atan2(-ny,-nx)};
+    }
+    const u = 1 + age / turn, v = 1 - u;
+    const dx = v*v*(bx-a.x) + 2*u*v*(cx-bx) + u*u*(x-cx);
+    const dy = v*v*(by-a.y) + 2*u*v*(cy-by) + u*u*(y-cy);
+    return {
+      x: v**3*a.x + 3*u*v*(v*bx + u*cx) + u**3*x,
+      y: v**3*a.y + 3*u*v*(v*by + u*cy) + u**3*y,
+      elev: a.elev + (elev-a.elev)*smooth(u), heading: Math.atan2(dy,dx)
+    };
+  };
+}
+
 const weights = [15, 15, 10, 9, 8, 8, 7, 5, 8, 8, 5, 2, 4, 3, 5, 4, 4, 4, 3, 3, 4, 1];
 
 export function pickShow(last?: Show, random = Math.random(), town?: Town): Show {
@@ -73,8 +168,19 @@ export function pickShow(last?: Show, random = Math.random(), town?: Town): Show
 
 export class Encore {
   readonly world?: EncoreWorld;
+  frameZoom = 1;
+  frameTop?: number;
   private thunder = Infinity;
-  private shake = 0;
+  readonly flight?: RecoveryFlight;
+  readonly evacuation?: ReturnType<import('../sim/pedestrians').Pedestrians['scatterPreview']>;
+  private focus: { x: number; y: number };
+  readonly vista: { x: number; y: number }[] = [];
+  readonly outlines: { x: number; y: number }[][] = [];
+  private wide = 1;
+  private expand = 0.52;
+  private readonly firstHeight: number;
+  dispatchAt = 4;
+  readonly signal?: { x: number; y: number };
   readonly particles = new ParticlePool();
   readonly bursts: Burst[] = [];
   readonly origin: { x: number; y: number };
@@ -92,173 +198,648 @@ export class Encore {
     camera: Camera,
     fx: ParticlePool,
     readonly reduced: boolean,
+    width = 1280,
+    height = 720
   ) {
     this.start = { camX: camera.camX, camY: camera.camY, zoom: camera.zoom };
     this.origin = worldToScreen(dz.x, dz.y, dz.elev);
+    this.firstHeight = height;
+    this.focus = this.origin;
+    this.wide = camera.zoom;
     this.failure = show === 'Engine Cooked';
     this.duration = reduced ? 3 : this.failure ? 4.5 : 11.5;
     fx.items.forEach((p, i) => {
       if (p.alive) Object.assign(this.particles.items[i], p);
     });
+
+    if (reduced) return;
     if (show === 'Mile Zero' && town.victoryFocus) {
       const { x, y, z } = town.victoryFocus;
-      this.origin = worldToScreen(x, y, z);
-      this.duration = reduced ? 3 : 5.5;
-      if (!reduced) this.world = new EncoreWorld(town, dz, [], this.particles);
+      const bulb = (this.signal = worldToScreen(x, y, z));
+      this.focus = { x: (bulb.x + this.origin.x) / 2, y: (bulb.y + this.origin.y) / 2 };
+      this.wide = Math.min(
+        camera.zoom,
+        width / (Math.abs(bulb.x - this.origin.x) + 1020),
+        height / (Math.abs(bulb.y - this.origin.y) + 585)
+      );
+      this.duration = 5.5;
+      this.world = new EncoreWorld(town, dz, [], this.particles);
+      return;
+    }
+    if (this.failure) {
+      this.world = new EncoreWorld(town, dz, [], this.particles);
+      for (const [at, kind, size] of [
+        [0.35, 'arc', 1],
+        [1, 'arc', 1],
+        [1.9, 'blast', 1.1],
+        [2.1, 'dust', 1],
+      ] as const)
+        this.bursts.push({ ...this.origin, at, kind, size, hue: 0xffae38 });
       return;
     }
     const rng = new Rng(town.seed ^ 0xfaba77);
+    const roof = show !== 'Full Clear' ? findRooftop(town, dz) : undefined;
+    // On a long gas-line run, cast frontage along the whole tow path.
+    // Choosing only the nearest blocks puts the entire chain in one corner.
+    const gasEnd =
+      show === 'Gas Leak' && roof
+        ? worldToScreen(dz.x + Math.cos(dz.heading) * roof.enter, dz.y + Math.sin(dz.heading) * roof.enter, roof.top)
+        : undefined;
+    const longLine =
+      gasEnd && Math.hypot(gasEnd.x - this.origin.x, gasEnd.y - this.origin.y) > 650 ? gasEnd : undefined;
     const sites = town.buildings
-      .filter((b) => !b.retired && !b.ownShell && b.cells.some(cellPresent))
+      .filter((b) => !b.retired && !b.ownShell && b !== roof?.building)
       .map((b) => {
-        const x = b.x + (b.w * b.cellSize) / 2,
-          y = b.y + (b.d * b.cellSize) / 2;
-        const p = worldToScreen(x, y, town.network.grade ? heightAt(town.network.grade, x, y) : 0);
-        const distance = Math.hypot(p.x - this.origin.x, p.y - this.origin.y);
-        return { ...p, b, distance, order: distance };
+        const p = worldToScreen(b.x + (b.w * b.cellSize) / 2, b.y + (b.d * b.cellSize) / 2, b.elev);
+        const dx = p.x - this.origin.x,
+          dy = p.y - this.origin.y;
+        const distance = Math.hypot(
+          dx - (longLine ? 0.54 * (longLine.x - this.origin.x) : 0),
+          (dy - (longLine ? 0.54 * (longLine.y - this.origin.y) : 0)) * Math.min(2, width / height)
+        );
+        return { ...p, b, distance };
       })
-      .sort((a, b) => a.order - b.order);
-    const near = sites.filter((s) => s.distance <= Math.max(690, sites[0]?.distance ?? 0)).slice(0, 12);
-    if (show === 'Storm Front' || show === 'Domino Effect' || show === 'Budget Cuts')
-      near.sort((a, b) => b.b.floors - a.b.floors);
-    if (show === 'Chain Reaction' || show === 'Victory Lap' || show === 'Domino Effect') {
-      for (let i = 1; i < near.length; i++) {
-        const prev = near[i - 1]!;
-        const distance = (s: typeof prev) => Math.hypot(s.b.x - prev.b.x, s.b.y - prev.b.y);
-        near.splice(i, near.length - i, ...near.slice(i).sort((a, b) => distance(a) - distance(b)));
-      }
-    }
-    if (this.failure && !reduced) this.world = new EncoreWorld(town, dz, [], this.particles);
-    if (!this.failure && !reduced) {
-      this.world = new EncoreWorld(
-        town,
-        dz,
-        near.map((s) => s.b),
-        this.particles,
+      .sort((a, b) => a.distance - b.distance);
+    const onlySky = ['Fireworks', 'American Dream', 'Full Clear'].includes(show);
+    const single = ['Aftermath', 'Final Notice', 'Wrong Address'].includes(show);
+    // Reserve the roof exclusively for the sling. Select a bounded cast once,
+    // so collapsed targets can never redirect another effect or the camera.
+    const near = onlySky
+      ? []
+      : sites.filter((s) => !s.b.fullyDown && s.b.cells.some(cellPresent)).slice(0, single ? 6 : 16);
+    if (show === 'Wrong Address')
+      near.sort(
+        (a, b) => Number(b.b.cells.every((c) => c.hp === c.maxHp)) - Number(a.b.cells.every((c) => c.hp === c.maxHp))
       );
-      near.forEach((site, i) => (site.b = this.world!.sim.buildings[i]!));
+    if (['Budget Cuts', 'Storm Front', 'Domino Effect'].includes(show)) {
+      const first = near.slice(0, 5).sort((a, b) => b.b.floors - a.b.floors)[0];
+      if (first) near.unshift(...near.splice(near.indexOf(first), 1));
     }
-    const palette =
-      show === 'American Dream' ? [0xff5050, 0xfff7dc, 0x51a4ff] : [0xffba32, 0x64eaff, 0xff597d, 0x75ffb8, 0xffed9e];
+    const cast = near.map((s) => s.b);
+    if (roof) cast.push(roof.building);
+    this.world = new EncoreWorld(town, dz, cast, this.particles);
+    const copies = this.world.sim.buildings;
+    near.forEach((site, i) => (site.b = copies[i]!));
+    const hit = roof && { ...roof, building: copies[near.length]! };
+    this.flight = new RecoveryFlight({ ...dz }, hit, this.world, this.particles, show === 'Victory Lap' ? 3.55 : 0, !!longLine);
+    const focus = this.flight.focus;
+    const start = this.origin;
+    const dx = focus.x - start.x,
+      dy = focus.y - start.y;
+    const hero = single ? near[0] : undefined;
+    const panX = dx * 0.48 + (hero ? (hero.x - start.x) * 0.4 : 0);
+    const panY =
+      dy * 0.45 -
+      (onlySky ? 146 : hero ? 44 : show === 'Act of God' ? 223 : 94) +
+      (hero ? (hero.y - start.y) * 0.47 : 0);
+    this.focus = { x: start.x + panX, y: start.y + panY };
+    if (show === 'Aftermath' && hero) {
+      // The barrel stands at the near corner. Compose the one continuous
+      // camera move for both this foreground action and the initial flight.
+      const b = hero.b;
+      const apron = worldToScreen(b.x + b.w*b.cellSize, b.y + b.d*b.cellSize, b.elev);
+      this.focus.y += Math.max(0, Math.min(97, (apron.y - this.focus.y) * .33));
+    }
+    const compact = [
+      'Controlled Demolition',
+      'Budget Cuts',
+      'Domino Effect',
+      'Wrong Address',
+      'Insurance Nightmare',
+      'Hostile Takeover',
+      'Money Talks',
+    ].includes(show);
+    const extent = single ? 1320 : onlySky ? 1920 : compact ? 1610 : 1960;
+    const far =
+      near.at(single ? 0 : compact ? Math.min(6, near.length - 1) : Math.min(10, near.length - 1))?.distance ?? 0;
+    this.wide = Math.min(
+      camera.zoom,
+      width / Math.max(extent, far * 2.28, Math.abs(dx) * 1.72 + 580),
+      height / Math.max(extent * 0.53, Math.abs(dy) * 1.95 + 660)
+    );
+    // Fit the entire initial sweep, including the crown of the balloon and
+    // the barrel roll. Tall towers and long cross-city snatches need more
+    // room before impact. The framing itself never follows a moving target.
+    const startX = camera.camX / camera.zoom,
+      startY = camera.camY / camera.zoom;
+    const travel = Math.max((Math.abs(dx) * camera.zoom) / width, (Math.abs(dy) * camera.zoom) / height);
+    this.expand = 0.29 + 0.44 * smooth((travel - 0.19) / 1.16);
+    for (let i = 0; i <= 24; i++) {
+      const t = 1.68 + i * 0.112;
+      const d = this.flight.sample(t);
+      const p = worldToScreen(d.x, d.y, d.elev);
+      const a = this.progress(t + this.flight.delay);
+      const cx = startX + (this.focus.x - startX) * a,
+        cy = startY + (this.focus.y - startY) * a;
+      const h = dz.heading;
+      // Include the projected tow offset. At 225° the balloon sits
+      // further above the hook than on the opposite approach.
+      const tow = smooth((t - 1.86) / 0.48);
+      const top = Math.max(0, cy - p.y + 237 - tow * (9 + 58 * (Math.cos(h) + Math.sin(h))));
+      const need = Math.max(
+        (Math.abs(p.x - cx) + 135) / (0.46 * width),
+        top / (0.45 * height),
+        (p.y - cy + 58) / (0.43 * height)
+      );
+      const inv = (need - (1 - a) / camera.zoom) / Math.max(0.01, a);
+      if (inv > 0) this.wide = Math.min(this.wide, 1 / inv);
+    }
+    for (const { x, y, b } of sites.slice(0, 22)) {
+      if (show === 'Fireworks') {
+        // A lot centre is under the facade. Open from its highest intact
+        // deck, or from the near corner when there's no headroom above it.
+        const floor = b.cells.reduce((n, c) => cellPresent(c) ? Math.max(n, c.floor + 1) : n, 0);
+        const deck = y - ISO_Z * (floor * FLOOR_Z + (floor && floor === b.floors ? b.placeRoofHeight ?? .45 : 0));
+        const cam = this.shot(4.65 + this.vista.length * .4, height);
+        const clear = deck * cam.zoom - cam.camY >= 228 * cam.zoom - .43 * height;
+        this.vista.push(clear || !floor ? { x, y: deck } : worldToScreen(
+          b.x + b.w * b.cellSize + 1.6, b.y + b.d * b.cellSize + 1.6, b.elev
+        ));
+      }
+      if (show !== 'Full Clear') continue;
+      const inset = (u: number, v: number) =>
+        worldToScreen(
+          b.x + (0.06 + 0.88 * u) * b.w * b.cellSize,
+          b.y + (0.06 + 0.88 * v) * b.d * b.cellSize,
+          b.elev + 0.06
+        );
+      this.outlines.push([inset(0, 0), inset(1, 0), inset(1, 1), inset(0, 1)]);
+    }
+
+    const palette = [0xffb029, 0x5fe5ff, 0xff5272, 0x6bffbc, 0xffef9a];
     const add = (
       at: number,
       kind: Burst['kind'],
-      p: { x: number; y: number; b?: Building } = this.origin,
-      size = 1,
-      hit = kind === 'blast' || kind === 'arc',
+      p: { x: number; y: number },
+      size: number,
+      target?: Building,
+      hue = rng.pick(palette)
     ) => {
-      this.bursts.push({
-        x: p.x,
-        y: p.y,
-        kind,
-        at,
-        size,
-        target: hit && this.world ? p.b : undefined,
-        hue: rng.pick(palette),
-      });
+      const b: Burst = { at, kind, x: p.x, y: p.y, size, target, hue };
+      this.world!.aim(b, show);
+      this.bursts.push(b);
+      return b;
     };
-    if (this.failure) {
-      add(0.35, 'arc');
-      add(1, 'arc');
-      add(1.9, 'blast', this.origin, 1.1);
-      add(2.1, 'dust');
-      return;
-    }
-    const signed = near.find((s) => s.b.cells.every((c) => c.hp === c.maxHp)) ?? near[0];
-    for (let i = 0; i < 22; i++) {
-      const site = near[i % near.length] ?? this.origin;
-      const at = 1.8 + 0.33 * i;
-      switch (show) {
-        case 'Chain Reaction':
-          if (i < near.length) add(1.6 + i * 0.52, 'blast', site, 1.35);
-          break;
-        case 'Grand Finale':
-          if (i < 10) add(1.65 + i * 0.415, i % 3 ? 'dust' : 'blast', site, i === 9 ? 2.1 : 1.3, true);
-          if (i < 12) add(6.55 + i * 0.175, 'star', site, 1.02 + 0.42 * (i % 3));
-
-          break;
-        case 'Money Talks':
-          add(at, 'money', site, 1.5, true);
-          break;
-        case 'Storm Front':
-          if (!(i % 3)) add(at, 'arc', i < 15 || i === 21 ? (near[0] ?? site) : site, 1.5);
-          break;
-        case 'Grid Down':
-          if (!(i % 2)) add(at, 'arc', near[i / 2] ?? site);
-          break;
-        case 'Meteor Shower':
-        case 'Gas Leak':
-          if (!(i % 2)) add(at, 'blast', site, 1.45);
-          break;
-        case 'Permit Denied':
-          if (!(i % 2) && at < 7.55) add(at, i % 4 ? 'blast' : 'arc', site, 1.6);
-          break;
-        case 'Final Notice':
-          if (i === 13) add(at, 'dust', near[0] ?? site, 2.8, true);
-          break;
-        case 'Act of God':
-          if (i % 2 === 0) add(at, 'dust', near[i / 2] ?? site, 1.1, true);
-          break;
-        case 'Budget Cuts':
-          if (i % 2 === 0) add(at, 'dust', near[Math.floor(i / 10)] ?? site, 1.1, true);
-          break;
-        case 'Sinkhole':
-          if (i % 5 === 0) add(at, 'dust', near[i / 5] ?? site, 1.65, true);
-          break;
-        case 'The Big One':
-        case 'Domino Effect':
-        case 'Hostile Takeover':
-          if (!(i % 2)) add(at, 'dust', near[i / 2] ?? site, 1.4, true);
-          break;
-        case 'Victory Lap':
-          if (!(i % 2)) add(at, 'star', near[i / 2] ?? site, 0.8, true);
-          break;
-        case 'Aftermath':
-          if (i === 18) add(at, 'blast', near[0] ?? this.origin, 3.3);
-          break;
-        case 'Controlled Demolition':
-          if (i < Math.min(near.length, 10)) add(4.6 + i * 0.44, 'dust', site, 1.47, true);
-          break;
-        case 'Insurance Nightmare':
-          add(at, 'claim', site, 1, true);
-          break;
-        case 'Wrong Address':
-          if (i === 15) add(at, 'blast', signed ?? site, 1.5);
-          break;
-        case 'Full Clear':
-          if (i < 7)
-            add(
-              6.15 + Math.abs(3 - i) * 0.085,
-              'star',
-              { x: this.origin.x + (i - 3) * 158, y: this.origin.y + Math.abs(3 - i) * 32 },
-              1.32 + (i % 2) * 0.6,
+    const star = (at: number, p: { x: number; y: number }, size: number, hue?: number) => {
+      const cam = this.shot(at, height);
+      const px = p.x * cam.zoom - cam.camX,
+        py = p.y * cam.zoom - cam.camY;
+      if (Math.abs(px) > 0.425 * width || py < -0.31 * height || py > 0.4 * height) {
+        p = {
+          x: (cam.camX + Math.max(-0.33 * width, Math.min(0.33 * width, px))) / cam.zoom,
+          y: (cam.camY + Math.max(-0.12 * height, Math.min(0.34 * height, py))) / cam.zoom,
+        };
+      }
+      const fit = Math.max(
+        0.27,
+        Math.min(
+          size,
+          (0.43 * height + p.y * cam.zoom - cam.camY) / (335 * cam.zoom),
+          (0.47 * width - Math.abs(p.x * cam.zoom - cam.camX)) / (180 * cam.zoom)
+        )
+      );
+      add(at, 'star', p, fit, undefined, hue);
+    };
+    const fan = (at: number, count: number, step: number, size: number, hue?: number) => {
+      const cam = this.shot(at, height);
+      for (let i = 0; i < count; i++) {
+        const k = i - (count - 1) * 0.5;
+        const x = k * Math.min(step, (width * 0.76) / (count * cam.zoom));
+        star(
+          at + Math.abs(k) * 0.11,
+          { x: start.x + x, y: start.y + Math.abs(k) * 25 },
+          size * (i % 2 ? 0.88 : 1),
+          hue
+        );
+      }
+    };
+    // Individual beats are timed in seconds. Lift and impact get a clear
+    // silhouette before the street-by-street response reaches the skyline.
+    const wave = (count: number, first: number, last: number, kind: Burst['kind'], size: number, chain = false) => {
+      let previous: Burst | undefined;
+      const slots = Math.min(count, near.length);
+      for (let i = 0; i < slots; i++) {
+        const u = slots === 1 ? 0.5 : i / (slots - 1);
+        const at = first + (last - first) * u;
+        if (longLine) {
+          // The first flare starts beside the snatch. The flame front
+          // works its way back down the street as the truck leaves.
+          const x = start.x + (longLine.x - start.x) * (0.9 - 0.85 * u);
+          const y = start.y + (longLine.y - start.y) * (0.9 - 0.85 * u);
+          const score = (s: (typeof near)[number]) => Math.hypot(s.x - x, (s.y - y) * 1.28);
+          near.sort((a, b) => score(a) - score(b));
+        } else if (show === 'Act of God') {
+          // Reserve room for the crown of the funnel, not just the point
+          // where it meets the roof. Prefer consecutive lots within reach.
+          const cam = this.shot(at, height);
+          const from = previous ?? start;
+          let best = Infinity,
+            chosen = 0;
+          for (const [j, site] of near.entries()) {
+            const probe: Burst = { x: site.x, y: site.y, at, kind, size, hue: 0, target: site.b };
+            this.world!.aim(probe, show);
+            const x = probe.x * cam.zoom - cam.camX,
+              y = probe.y * cam.zoom - cam.camY;
+            const overflow = Math.max(
+              0,
+              Math.abs(x) + 171 * cam.zoom - width * 0.45,
+              y - height * 0.38,
+              371 * cam.zoom - y - height * 0.46
             );
-          break;
-        case 'American Dream':
-          if (i < 18) {
-            const wave = Math.floor(i / 6),
-              column = i % 6;
-            add(
-              2.15 + 2.43 * wave + column * 0.095,
-              'star',
-              { x: this.origin.x + (column - 2.5) * 183, y: this.origin.y + 85 * Math.sin(i * 1.8) },
-              1.1 + wave * 0.23,
-            );
-            this.bursts.at(-1)!.hue = palette[wave]!;
+            const cost = overflow * 14 + Math.hypot(probe.x - from.x, probe.y - from.y) + site.distance * 0.22;
+            if (cost < best) {
+              best = cost;
+              chosen = j;
+            }
           }
-          break;
-        default:
-          add(at, 'star', site, rng.range(0.85, 1.45));
+          near.unshift(...near.splice(chosen, 1));
+        } else if (chain && previous) {
+          const q = previous;
+          const cost = (s: (typeof near)[number]) => s.distance * 0.47 + Math.hypot(s.x - q.x, s.y - q.y);
+          const choices = near.slice(0, 4).sort((a, b) => cost(a) - cost(b));
+          near.unshift(...near.splice(near.indexOf(choices[0]!), 1));
+        }
+        const site = near.shift()!;
+        previous = add(at, kind, site, size * (0.86 + 0.3 * u), site.b);
+      }
+      if (show === 'Act of God' && slots > 1) {
+        // The funnel travels continuously between roofs. Reserve a short
+        // contact on each lot, then spend the remaining time crossing gaps.
+        const beats = this.bursts;
+        const legs = beats.slice(1).map((b, i) => Math.hypot(b.x - beats[i]!.x, b.y - beats[i]!.y));
+        const distance = legs.reduce((sum, d) => sum + d, 0);
+        if (distance > 0) {
+          const travel = (last - first - 0.4 * legs.length) / distance;
+          legs.forEach((d, i) => {
+            beats[i + 1]!.at = beats[i]!.at + 0.4 + travel * d;
+          });
+        }
+      }
+    };
+    const singleHit = (at: number, size: number, kind: Burst['kind']) =>
+      add(at, kind, near[0] ?? start, size, near[0]?.b);
+    switch (show) {
+      case 'Fireworks':
+        for (const s of [-1, 1])
+          star(1.83 + s * 0.09, { x: start.x + 148 * s, y: start.y + 23 }, 0.8, s < 0 ? 0xff9152 : 0x53ecff);
+        this.vista.slice(0, 10).forEach((p, i) => star(4.65 + i * 0.4, p, rng.range(0.85, 1.3)));
+        fan(9, 5, 205, 1.53, 0xffc149);
+        break;
+      case 'Chain Reaction':
+        wave(12, 4.21, 9.4, 'blast', 1.22, true);
+        break;
+      case 'Grand Finale':
+        wave(7, 4.05, 6.58, 'blast', 1.08, true);
+        // Place the airborne shells after the last charge has been fitted.
+        // The opening shell comes directly from that charge.
+        if (this.bursts.length) add(7.41, 'star', this.bursts.at(-1)!, 1.3, undefined, 0xffbd43);
+        break;
+      case 'Money Talks':
+        wave(9, 4.18, 9.15, 'money', 1.34, true);
+        break;
+      case 'Storm Front':
+        wave(6, 4.11, 9.1, 'arc', 1.5);
+        break;
+      case 'Grid Down':
+        wave(10, 4.3, 9.22, 'arc', 0.95, true);
+        break;
+      case 'Victory Lap':
+        wave(6, 1.28, 4.32, 'star', 0.6, true);
+        // The chevron follows the dozer out, then unfurls across the
+        // shot from the centre. Fit both its height and its wings after
+        // the camera has reserved space for the street charges.
+        break;
+      case 'Aftermath':
+        singleHit(8.76, 2.54, 'blast');
+        break;
+      case 'American Dream': {
+        // Position the shells once at their respective breaks. Two red
+        // bookends leave the extraction lane clear. Five pearls form
+        // two peaks, then two tiers of blue open into the wider shot.
+        const salute = (at: number, hue: number, u: number, v: number,
+          radius: number, foot: number, ground: number) => {
+          const cam = this.shot(at, height);
+          const scale = Math.min(height, width*.59);
+          const rise = Math.min(scale*radius, (.48 - Math.abs(u))*width*.87);
+          const b = add(at, 'star', {
+            x: (cam.camX + u*width) / cam.zoom,
+            y: (cam.camY + v*height + rise) / cam.zoom,
+          }, rise/(162*cam.zoom), undefined, hue);
+          const launch = this.shot(at-1, height);
+          b.mortar = {
+            x: (launch.camX + foot*width) / launch.zoom,
+            y: (launch.camY + ground*height) / launch.zoom,
+          };
+        };
+        const side = Math.cos(dz.heading) >= Math.sin(dz.heading) ? 1 : -1;
+        salute(1.82, 0xff4647, -.194*side, -.266, .174, -.133*side, .046);
+        salute(1.91, 0xff3745, .317*side, -.235, .188, .163*side, -.067);
+        salute(5.18, 0xfffbe6, 0, .081, .173, 0, .328);
+        for (const d of [-1,1]) {
+          salute(5.32, 0xfffbe6, d*.186, -.169, .181, d*.118, .11);
+          salute(5.46, 0xfffbe6, d*.357, .081, .168, d*.206, .264);
+          salute(8.57, 0x549aff, d*.086, -.338, .139, d*.032, .168);
+          salute(8.72, 0x227dff, d*.132, .073, .187, d*.091, .242);
+          salute(8.88, 0x55b4ff, d*.259, -.161, .171, d*.236, .17);
+          salute(9.04, 0x358cff, d*.364, .103, .172, d*.304, .225);
+        }
+        break;
+      }
+      case 'Controlled Demolition':
+        wave(7, 4.95, 9.14, 'dust', 0.99);
+        break;
+      case 'Insurance Nightmare':
+        wave(8, 4.45, 8.67, 'claim', 1.2, true);
+        break;
+      case 'Wrong Address':
+        singleHit(7.01, 1.86, 'blast');
+        break;
+      case 'Act of God':
+        wave(8, 4.13, 9.26, 'dust', 1.18, true);
+        break;
+      case 'Sinkhole':
+        wave(4, 4.44, 8.67, 'dust', 1.53);
+        break;
+      case 'Meteor Shower':
+        wave(7, 4.47, 9, 'blast', 1.39);
+        break;
+      case 'Gas Leak':
+        wave(10, 4.5, 9.14, 'blast', 1.28, true);
+        break;
+      case 'Domino Effect':
+        wave(8, 4.36, 9.32, 'dust', 1.17, true);
+        break;
+      case 'The Big One':
+        wave(9, 4.22, 9, 'dust', 1.27, true);
+        break;
+      case 'Hostile Takeover':
+        wave(7, 4.78, 9.27, 'dust', 1.08);
+        break;
+      case 'Final Notice':
+        singleHit(7.26, 2.65, 'dust');
+        break;
+      case 'Budget Cuts': {
+        const site = near[0];
+        if (site) {
+          const n = Math.min(6, site.b.floors);
+          for (let i = 0; i < n; i++) {
+            const beat = add(4.58 + i * 0.76, 'dust', site, 1.06, site.b);
+            this.world.aim(beat, show, site.b.floors - i - 1);
+          }
+          near.shift();
+          if (n < 5) wave(5 - n, 4.58 + n * 0.76, 8.73, 'dust', 1);
+        }
+        break;
+      }
+      case 'Permit Denied': {
+        const office = near.find((s) => /office|municipal|hall|civic/.test(s.b.archetypeId)) ?? near.at(-1);
+        if (office) near.splice(near.indexOf(office), 1);
+        wave(7, 4.19, 7.46, 'blast', 1.29, true);
+        for (const [i, b] of this.bursts.entries())
+          if (!(i % 2)) {
+            b.kind = 'arc';
+            this.world.aim(b, show);
+          }
+        add(8.9, 'dust', office ?? start, 2.7, office?.b);
+        break;
+      }
+      case 'Full Clear': {
+        fan(7.58, 7, 216, 1.69, 0xffc556);
+        star(9.04, { x: start.x, y: start.y - 26 }, 2.65, 0xffedc4);
+        // Keep the arc of the salute intact. Move just the launch foot
+        // when a spectator stands on the projected trail at the curb.
+        const crowd = (town.pedestrians?.people ?? []).filter(p => !p.inside)
+          .map(p => worldToScreen(p.x, p.y, p.z));
+        for (const b of this.bursts) {
+          const dx = [0, -42, 42, -76, 76].find(offset => crowd.every(p =>
+            Math.abs(p.x - b.x - offset) > 30 || p.y < b.y - 48 || p.y > b.y + 28));
+          if (dx) b.mortar = { x: b.x + dx, y: b.y };
+        }
+        break;
       }
     }
-    if (['Fireworks', 'Grand Finale', 'Victory Lap'].includes(show)) {
-      for (let i = -2; i <= 2; i++)
-        add(9.1 + Math.abs(i) * 0.12, 'star', { x: this.origin.x + i * 155, y: this.origin.y + Math.abs(i) * 44 }, 1.4);
+    if (!this.bursts.length && show !== 'Grand Finale' && show !== 'Victory Lap') fan(6.5, 5, 152, 1.25);
+    // Measure visibility against the planned shot rather than retargeting the
+    // camera on each beat. Delay outliers to the first safe opening.
+    for (const b of this.bursts) {
+      // The funnel is fitted to the entire path below. Delaying an
+      // individual contact would squeeze the following leg.
+      if (!b.target || show === 'Act of God') continue;
+      for (; b.at < 9.32; b.at += 1 / 30) {
+        const c = this.shot(b.at - 0.21, height);
+        if (Math.abs(b.x * c.zoom - c.camX) < width * 0.43 && Math.abs(b.y * c.zoom - c.camY) < height * 0.41) break;
+      }
     }
-    if (show === 'Permit Denied') add(9, 'dust', near[0] ?? this.origin, 2.8, true);
-    if (show === 'Storm Front') add(9.02, 'arc', near[0] ?? this.origin, 2);
+    // Reserve a brief handoff between distant beats. Simply capping
+    // each delayed hit at the same time makes paths teleport on the last frame.
+    // Keep the original chain order. Fit any shortfall in the shot below.
+    let deadline = show === 'Grand Finale' ? 6.92 : show === 'Victory Lap' ? 4.45 : 9.35;
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const b = this.bursts[i]!;
+      if (!b.target) continue;
+      b.at = Math.min(deadline, b.at);
+      deadline = b.at - (show === 'Permit Denied' && b.kind === 'dust' ? 0.97 : show === 'Chain Reaction' ? 0.32 : 0.4);
+    }
     this.bursts.sort((a, b) => a.at - b.at);
-    for (const cue of this.bursts) if (cue.target) this.world?.aim(cue, show);
+    const alarms = this.bursts.flatMap(beat => beat.target && (beat.kind !== 'star' || show === 'Victory Lap')
+      ? [{ building: beat.target, at: beat.at - (show === 'Hostile Takeover' ? 3.5 : 1.75),
+          radius: show === 'Hostile Takeover' ? 9 : beat.kind === 'blast' ? 8 : 5.5 }] : []);
+    if (hit) alarms.push({ building: hit.building, at: this.flight.delay + 1.73, radius: 4.5 });
+    if (alarms.length) this.evacuation = town.pedestrians?.scatterPreview(this.world.view, alarms);
+    if (this.bursts.some((beat) => beat.kind === 'blast')) this.world.reserveTargets(this.bursts);
+    // Guarantee that the furthest contact fits, even on a narrow phone
+    // or when the only standing target is several blocks from the player.
+    for (const b of this.bursts) {
+      const p = this.progress(Math.max(0.1, b.at - 0.08));
+      const x = startX + (this.focus.x - startX) * p,
+        y = startY + (this.focus.y - startY) * p;
+      const margin = this.show === 'Act of God' ? 162 : b.kind === 'dust' && b.size > 2 ? 145 : 18;
+      const span = Math.max(
+        (Math.abs(b.x - x) + margin) / (0.47 * width),
+        this.show === 'Act of God' ? (y - b.y + 377) / (0.465 * height) : 0,
+        // Reserve the rise of the fireball, including the earlier police
+        // station hit while the camera is still opening in Grand Finale.
+        this.show === 'Chain Reaction' || (this.show === 'Grand Finale' && b.kind === 'blast')
+          ? (y - b.y + (show === 'Grand Finale' ? 176 : 285)) / (0.455 * height) : 0,
+        (Math.abs(b.y - y) + margin * 0.45) / (0.435 * height)
+      );
+      const inv = (span - (1 - p) / camera.zoom) / p;
+      if (inv > 0) this.wide = Math.min(this.wide, 1 / inv);
+    }
+    if (show === 'Aftermath' && this.bursts[0]?.target) {
+      const b = this.bursts[0];
+      // Test both ends of the lead-in. Each corner of the sign and
+      // drum travels a straight path between those two projected points.
+      for (const t of [b.at - 3.49, b.at, b.at + .6]) {
+        const p = this.progress(t);
+        const x = startX + (this.focus.x - startX)*p;
+        const y = startY + (this.focus.y - startY)*p;
+        const span = Math.max(
+          (x - b.x + 194) / (.46*width),
+          (b.x - x + (t > b.at ? 245 : 100)) / (.46*width),
+          (b.y - y + 42) / (.455*height),
+          (y - b.y + 171) / (.45*height)
+        );
+        const inv = (span - (1 - p)/camera.zoom)/p;
+        if (inv > 0) this.wide = Math.min(this.wide, 1/inv);
+      }
+    }
+    this.world.shareDebris(alarms.map(a => a.building));
+    if (show === 'Victory Lap') {
+      // Put each mortar on the visible roof, or on the near apron where
+      // the roof would put the firework outside the picture. The contact
+      // cell used to release the supports stays in place.
+      let i = 0;
+      const sequence = [0x71ffbb, 0xffbe43, 0x5debff, 0xffcc60, 0xff5473, 0x70e6ff];
+      for (const beat of this.bursts) {
+        const b = beat.target;
+        if (!b || beat.kind !== 'star') continue;
+        beat.hue = sequence[i++] ?? beat.hue;
+        const c = this.shot(beat.at, height);
+        const launch = this.shot(beat.at - .57, height);
+        const floor = b.cells.reduce((n, cell) => cellPresent(cell) ? Math.max(n, cell.floor + 1) : n, 0);
+        const w = b.w * b.cellSize, d = b.d * b.cellSize;
+        // placeRoofHeight is a culling volume. On the booths it includes
+        // seven metres of empty sky and can force a launch onto the apron.
+        const flat = b.archetypeId === 'bmo-booth' || b.archetypeId === 'bmo-club';
+        const trim = flat ? .45 : b.placeRoofHeight ?? .45;
+        const deck = worldToScreen(b.x + w/2,b.y + d/2,
+          b.elev + floor * FLOOR_Z + (floor === b.floors ? trim : 0));
+        const apron = worldToScreen(b.x + w + 1.1, b.y + d + 1.1, b.elev);
+        const room = (q: typeof deck) => Math.min(
+          (.46 * height + q.y * c.zoom - c.camY) / 290,
+          (.48 * width - Math.abs(q.x * c.zoom - c.camX)) / 172
+        );
+        const p = room(deck) > .032 * height / 160 &&
+            Math.abs(deck.x*launch.zoom-launch.camX) < width*.47 ? deck : apron;
+        beat.x = p.x;
+        beat.y = p.y;
+        beat.size = Math.max(.28, Math.min(beat.size * 1.46, room(p)/c.zoom));
+        beat.ascent = .57;
+      }
+      for (const k of [0, -1, 1, -2, 2]) {
+        const wing = Math.abs(k);
+        const at = 8.99 + wing * .22;
+        const c = this.shot(at, height);
+        const x = k * width * .165;
+        const y = height * (-.039 + wing * .107);
+        const r = Math.min(height * (.219 - .022 * wing), width * (.16 - .018 * wing));
+        const beat = add(at, 'star', { x: (c.camX+x)/c.zoom, y: (c.camY+y)/c.zoom },
+          r / (162 * c.zoom), undefined, [0xffbf46,0x69efff,0xff6850][wing]!);
+        beat.ascent = .76;
+      }
+    }
+    if (show === 'Grand Finale') {
+      // A row of paired mortars opens from the centre. Set the spread
+      // in the final shot, then keep each launch fixed in world space.
+      const shell = (at: number, x: number, y: number, radius: number, hue: number) => {
+        const c = this.shot(at, height);
+        star(at, { x: (c.camX + width * x) / c.zoom, y: (c.camY + height * y) / c.zoom },
+          Math.min(width / 1.72, height) * radius / (160 * c.zoom), hue);
+      };
+      const opener = this.bursts.find(b => b.kind === 'star');
+      if (opener) {
+        const c = this.shot(opener.at, height);
+        const headroom = .44 * height + opener.y * c.zoom - c.camY;
+        const edge = .48 * width - Math.abs(opener.x * c.zoom - c.camX);
+        opener.size = Math.max(.27, Math.min(.132 * height / 160, headroom / 333, edge / 175) / c.zoom);
+        opener.ascent = Math.min(1, opener.at - this.bursts.at(-2)!.at);
+      }
+      const pairs = [[0xff6155, 0x72eaff], [0x63fed9, 0xffc344], [0xff8eba, 0x88adff], [0xffb54f, 0x63ffd2]];
+      pairs.forEach(([left, right], i) => {
+        const at = 7.45 + (i + 1) * .38;
+        const x = (i + 1) * .089;
+        const y = -.143 + .102 * i;
+        const r = .116 + .012 * i;
+        shell(at, -x, y, r, left!);
+        shell(at, x, y, r, right!);
+      });
+      shell(9.27, 0, -.009, .221, 0xffc04f);
+      shell(9.38, -.202, .041, .19, 0xff8ef1);
+      shell(9.38, .202, .041, .19, 0x69e3ff);
+    }
+    if (
+      ['Gas Leak', 'Grid Down', 'Hostile Takeover', 'The Big One', 'Act of God', 'Sinkhole', 'Wrong Address'].includes(
+        show
+      )
+    ) {
+      const roads = town.network.segments.filter((s) => !s.supportLost && s.points.length > 1);
+      const streets = roads.filter(r => r.layer === 0 && r.roadClass !== 'driveway');
+      const routes = show === 'Grid Down' || (show === 'Hostile Takeover' && streets.length) ? streets : roads;
+      for (const beat of this.bursts) {
+        const b = beat.target;
+        if (!b) continue;
+        const x = show === 'Wrong Address' ? dz.x : b.x + (b.w * b.cellSize) / 2,
+          y = show === 'Wrong Address' ? dz.y : b.y + (b.d * b.cellSize) / 2;
+        let best = Infinity;
+        for (const road of routes) {
+          const p = projectPointToPolyline(road.points, x, y);
+          const streetApproach = show === 'Grid Down' || show === 'Hostile Takeover' || show === 'Gas Leak' || show === 'The Big One';
+          const behind = p.x < b.x + b.w * b.cellSize && p.y < b.y + b.d * b.cellSize;
+          const cost = p.dist + (streetApproach && behind ? 13 : 0);
+          if (cost >= best) continue;
+          best = cost;
+          beat.road = {
+            ...p,
+            points: road.points,
+            width: road.width,
+            length: Math.max(1, polylineLength(road.points)),
+          };
+        }
+        if (beat.road && show === 'Grid Down') {
+          const r = beat.road;
+          const nx = -Math.sin(r.heading), ny = Math.cos(r.heading);
+          const side = (x - r.x) * nx + (y - r.y) * ny >= 0 ? 1 : -1;
+          const curb = side * (r.width / 2 + .22);
+          const foot = { x: r.x + nx * curb, y: r.y + ny * curb, elev: r.elev };
+          const p = worldToScreen(foot.x, foot.y, foot.elev);
+          // A shared pole can only blow once. Keep later taps on the same
+          // feeder, several metres down the curb.
+          if (this.bursts.some(a => a.lamp && Math.hypot(a.lamp.foot.x-foot.x, a.lamp.foot.y-foot.y) < 2.6)) {
+            const offset = r.t < .5 ? 3 : -3;
+            foot.x += offset * ny;
+            foot.y -= offset * nx;
+            Object.assign(p, worldToScreen(foot.x, foot.y, foot.elev));
+          }
+          beat.lamp = { foot, head: { x: p.x + (curb * (nx-ny) > 0 ? -14 : 14), y: p.y - 58 } };
+        }
+        if (beat.road && (show === 'Gas Leak' || show === 'The Big One')) this.world!.aim(beat, show);
+        if (show === 'Hostile Takeover' && beat.road) {
+          const route = (entry: NonNullable<Burst['entry']>) => planConvoy(beat.road!, entry, b.elev, routes);
+          this.world!.aim(beat, show, undefined, route);
+          if (beat.entry) {
+            const at = route(beat.entry);
+            // Use spare runway before the timed approach. Short streets
+            // clamp at the first point, so don't start a stationary wake.
+            const start = at(-3.5), earlier = at(-4.25);
+            const lead = 3.5 + Math.min(.75, Math.hypot(start.x-earlier.x, start.y-earlier.y) / 17);
+            beat.convoyLead = lead;
+            // Stagger a crossing without moving either end of the approach,
+            // or changing velocity as the blade reaches the shopfront.
+            let bestGap = -1;
+            for (const skew of [0, -.19, .19, -.32, .32]) {
+              const drive = (t: number) =>
+                at(skew && t < 0 && t > -3.5 ? t + skew * Math.sin(Math.PI*t/3.5)**2 : t);
+              let gap = 3.65;
+              for (const other of this.bursts) {
+                if (other === beat || !other.convoy) continue;
+                for (let k = -Math.floor(24 * lead); k <= 0; k++) {
+                  const t = k/24, elapsed = beat.at + t - other.at;
+                  if (elapsed <= -(other.convoyLead ?? 3.5)) continue;
+                  const d = drive(t), q = other.convoy(elapsed);
+                  gap = Math.min(gap, Math.hypot(d.x-q.x, d.y-q.y));
+                }
+              }
+              if (gap > bestGap) {
+                bestGap = gap;
+                beat.convoy = drive;
+              }
+              if (gap >= 3.65) break;
+            }
+          }
+        }
+      }
+    }
   }
 
   get stamp() {
@@ -273,29 +854,15 @@ export class Encore {
 
   skip() {
     this.age = this.duration;
+    this.flight?.skip();
     this.sounded = this.bursts.length;
     this.stamped = true;
   }
 
   step(dt: number, audio: AudioBus) {
-    this.age += dt;
-    if (this.world && this.show === 'Victory Lap') {
-      const driver = this.world.driver;
-      const target = this.bursts[this.sounded];
-      const b = target?.target;
-      if (b) {
-        const dx = b.x + (b.w * b.cellSize) / 2 - driver.x,
-          dy = b.y + (b.d * b.cellSize) / 2 - driver.y;
-        const fraction = Math.min(1, dt / Math.max(0.001, target.at - this.age + dt));
-        driver.heading = Math.atan2(dy, dx);
-        driver.x += dx * fraction;
-        driver.y += dy * fraction;
-        this.world.tracks(driver.x, driver.y, driver.heading);
-        driver.motorTime += dt;
-        driver.odo += Math.hypot(dx, dy) * fraction;
-        driver.elev = (driver.elev ?? 0) * (1 - fraction) + b.elev * fraction;
-      }
-    }
+    this.age = Math.min(this.duration, this.age + dt);
+    this.flight?.step(this.age, audio);
+    this.evacuation?.advance(this.age);
     const elapsed = this.age < 1.65 ? dt * 0.28 : dt;
     if (this.world) {
       this.world.step(elapsed);
@@ -306,7 +873,6 @@ export class Encore {
       )
         audio.debrisBed(this.world.view, this.world.driver);
     } else this.particles.step(elapsed);
-    this.shake = Math.max(0, this.shake - dt * 4);
     if (this.age >= this.thunder) {
       audio.noiseBurst(0.85, 0.32, 105);
       this.thunder = Infinity;
@@ -314,12 +880,7 @@ export class Encore {
     let played = false;
     while (this.sounded < this.bursts.length && this.bursts[this.sounded].at <= this.age) {
       const b = this.bursts[this.sounded++];
-      if (b.target && !b.target.cells.some(cellPresent) && (b.kind === 'arc' || b.kind === 'blast')) {
-        b.target = this.world?.sim.buildings.find((building) => building.cells.some(cellPresent));
-      }
       this.world?.strike(b, this.show);
-      if (b.target) this.shake = Math.min(2.6, b.size);
-      if (this.failure && b.kind === 'blast') this.shake = 1.35;
       if (b.kind === 'arc' && this.show === 'Storm Front' && !this.reduced)
         this.thunder = Math.min(this.thunder, this.age + 0.24);
       if (played || this.reduced) continue;
@@ -344,123 +905,48 @@ export class Encore {
       played = true;
     }
     if (this.stamp && !this.stamped) {
-      if (this.world && !this.reduced && !this.failure && this.show !== 'Mile Zero') {
-        this.shake = 1.1;
+      if (
+        this.world &&
+        !this.reduced &&
+        !this.failure &&
+        this.show !== 'Mile Zero' &&
+        this.show !== 'Final Notice' &&
+        this.show !== 'Permit Denied'
+      ) {
         audio.noiseBurst(0.28, 0.18, 90);
-        this.particles.radialDust(this.world.driver.x, this.world.driver.y, 5, 24);
       }
-      audio.permitStamp();
+      if (this.show !== 'Final Notice' && this.show !== 'Permit Denied' && this.show !== 'Mile Zero')
+        audio.permitStamp();
       this.stamped = true;
     }
   }
 
-  /** Preserve the isometric axes. Dolly out and arc around the machine in projected space. */
-  frame(camera: Camera, width: number, height: number) {
-    if (this.reduced) return;
-    const t = this.age,
-      s = this.start;
-    if (this.show === 'Mile Zero') {
-      const pan = smooth(t / 1.65);
-      const zoom = Math.min(1.6, width / 690, height / 440);
-      camera.zoom = s.zoom + (zoom - s.zoom) * pan;
-      camera.camX = ((s.camX / s.zoom) * (1 - pan) + this.origin.x * pan) * camera.zoom;
-      camera.camY = ((s.camY / s.zoom) * (1 - pan) + this.origin.y * pan) * camera.zoom;
-      return;
-    }
-    if (this.failure) {
-      const lock = smooth(t / 1.3),
-        settle = smooth((t - 2) / 2.2);
-      const scale = Math.min(3.2, width / 340, height / 252);
-      camera.zoom = s.zoom + (scale * (1 - 0.19 * settle) - s.zoom) * lock;
-      const kick = Math.max(0, 1 - Math.abs(t - 1.95) * 4);
-      camera.camX = ((s.camX / s.zoom) * (1 - lock) + this.origin.x * lock) * camera.zoom + kick * 5 * Math.sin(t * 77);
-      camera.camY =
-        ((s.camY / s.zoom) * (1 - lock) + (this.origin.y - 33) * lock) * camera.zoom + kick * 4 * Math.cos(t * 57);
-      return;
-    }
-    const pull = smooth((t - 0.65) / 3.6);
-    const fireworks = ['American Dream', 'Full Clear', 'Fireworks', 'Grand Finale'].includes(this.show);
-    const tight = [
-      'Money Talks',
-      'Insurance Nightmare',
-      'Budget Cuts',
-      'Hostile Takeover',
-      'Domino Effect',
-      'Controlled Demolition',
-      'Act of God',
-    ].includes(this.show);
-    const wide = Math.max(
-      0.38,
-      Math.min(tight ? 1.24 : fireworks ? 0.97 : 0.87, width / (tight ? 1140 : 1450), height / (tight ? 660 : 830)),
-    );
-    const arc = this.show === 'Victory Lap' ? 1.9 : 1;
-    const zoom = s.zoom + (wide - s.zoom) * pull + 0.08 * Math.sin(t * 1.2) * smooth(t) * (1 - pull);
-    camera.zoom = zoom;
-    const focus = smooth(t / 2.4);
-    camera.camX =
-      ((s.camX / s.zoom) * (1 - focus) + this.origin.x * focus) * zoom + width * 0.085 * pull * Math.sin(t * 0.7 * arc);
-    camera.camY =
-      ((s.camY / s.zoom) * (1 - focus) + this.origin.y * focus) * zoom -
-      height * pull * (0.1 + 0.046 * Math.cos(t * 0.7 * arc));
-    const hero = this.show === 'Wrong Address' ? this.bursts[0]?.target : this.world?.sim.buildings[0];
-    if (hero && ['Storm Front', 'Final Notice', 'Budget Cuts', 'Aftermath', 'Wrong Address'].includes(this.show)) {
-      const centre = worldToScreen(
-        hero.x + (hero.w * hero.cellSize) / 2,
-        hero.y + (hero.d * hero.cellSize) / 2,
-        hero.elev + hero.floors,
-      );
-      camera.camX += (centre.x * zoom - camera.camX) * focus;
-      camera.camY += (centre.y * zoom - camera.camY) * focus;
-    }
-    if (
-      [
-        'Money Talks',
-        'Insurance Nightmare',
-        'Chain Reaction',
-        'Domino Effect',
-        'Meteor Shower',
-        'Hostile Takeover',
-        'Gas Leak',
-        'Grid Down',
-        'The Big One',
-        'Controlled Demolition',
-        'Act of God',
-        'Sinkhole',
-      ].includes(this.show) &&
-      this.bursts.length
-    ) {
-      const from = this.bursts[Math.max(0, this.sounded - 1)]!;
-      const to = this.bursts[this.sounded] ?? from;
-      const f = from === to ? 0 : smooth((t - from.at) / Math.max(0.06, to.at - from.at));
-      const lock = focus * (1 - smooth((t - 8.6) / 1.5)) * 0.65;
-      camera.camX += ((from.x + (to.x - from.x) * f) * zoom - camera.camX) * lock;
-      camera.camY += ((from.y + (to.y - from.y) * f - 65) * zoom - camera.camY) * lock;
-    }
-    if (this.show === 'Aftermath' || this.show === 'Wrong Address' || this.show === 'Final Notice') {
-      const anchor = this.bursts[0];
-      if (anchor) {
-        const f = smooth((t - 2) / 3) * (1 - smooth((t - 8.2) / 2.7));
-        const heroBlast = this.show === 'Aftermath';
-        const ratio = 1 + (heroBlast ? 0.065 : 0.38) * f;
-        camera.camX = camera.camX * ratio + f * 0.46 * (anchor.x * zoom - camera.camX);
-        camera.camY =
-          camera.camY * ratio +
-          f * (heroBlast ? 0.88 : 0.53) * ((anchor.y - (heroBlast ? 183 : 77)) * zoom - camera.camY);
-        camera.zoom *= ratio;
-      }
-    }
-    if (fireworks) {
-      const f = focus * (this.show === 'Grand Finale' ? smooth((t - 5.28) / 1.45) : 1);
-      camera.camX += f * (this.origin.x * zoom - camera.camX) * 0.87;
-      camera.camY += f * ((this.origin.y - 155) * zoom - camera.camY) * 0.85;
-    }
-    if (this.show === 'Victory Lap' && this.world) {
-      const d = this.world.driver,
-        p = worldToScreen(d.x, d.y, d.elev);
-      camera.camX += (p.x * zoom - camera.camX) * focus * 0.8;
-      camera.camY += (p.y * zoom - camera.camY) * focus * 0.8;
-    }
-    camera.camX += Math.sin(t * 73) * this.shake * 5;
-    camera.camY += Math.cos(t * 95) * this.shake * 4;
+  private progress(t: number) {
+    if (this.show === 'Mile Zero') return smooth((t - 0.3) / 3.85);
+    return this.expand * smooth((t - 0.24) / 3.88) + (1 - this.expand) * smooth((t - 2.45) / 6.97);
+  }
+
+  // Interpolating visible width and world centre together gives every fixed
+  // point one straight path. The deck opens downwards on the first frame.
+  private shot(t: number, height: number): Camera {
+    const s = this.start;
+    const shift = (height - this.firstHeight) * 0.5;
+    if (this.reduced) return s;
+    if (this.failure) return { ...s, camY: s.camY + shift };
+    const a = this.progress(t);
+    const zoom = 1 / ((1 - a) / s.zoom + a / this.wide);
+    return {
+      zoom,
+      camX: ((s.camX / s.zoom) * (1 - a) + this.focus.x * a) * zoom,
+      camY: (((s.camY + shift) / s.zoom) * (1 - a) + this.focus.y * a) * zoom,
+    };
+  }
+
+  frame(camera: Camera, _width: number, height: number) {
+    const { camX, camY, zoom } = this.shot(this.age, height);
+    this.frameZoom = camera.zoom = zoom;
+    this.frameTop = (camY - height / 2) / zoom;
+    camera.camX = camX;
+    camera.camY = camY;
   }
 }

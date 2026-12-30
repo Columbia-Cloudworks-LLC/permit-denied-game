@@ -97,10 +97,10 @@ export class ShadowLayer {
     this.silhouettes.length = this.contacts.length = 0;
   }
 
-  submit(zoom: number, batch = false, device?: Renderer): void {
+  submit(zoom: number, batch = false, device?: Renderer, fine = false): void {
     if (this.filter) {
       this.filter.alpha = daylight().opacity;
-      this.filter.resolution = zoom < .95 ? .375 : .5;
+      this.filter.resolution = fine ? 1 : zoom < .95 ? .375 : .5;
     }
     else this.direct.root.alpha = daylight().opacity;
     if (device && "gl" in device && device.context.webGLVersion === 2 &&
@@ -227,10 +227,13 @@ export class ShadowLayer {
     this.contacts.push({ vehicle: v, key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, true, poses) });
   }
 
-  player(d: Dozer): void {
-    const version = [d.x, d.y, d.heading, d.bladeDown, d.fall && d.elev].join(":");
-    this.silhouettes.push({ key: "player", version, run: g => dozerShade(g, d) });
-    if (!d.fall) this.contacts.push({ key: "player", version, run: g => dozerContact(g, d) });
+  player(d: Dozer, recovery = false, key = 'player', strength = 1): void {
+    const version = [strength, d.x, d.y, d.heading, d.bladeDown, d.fall && d.elev, recovery && d.fall?.angle, recovery && d.fall?.roll].join(":");
+    this.silhouettes.push({ key, version, run: g => dozerShade(g, d, recovery, strength) });
+    const lift = recovery ? Math.max(0, (d.elev ?? 0) - (this.field ? heightAt(this.field, d.x, d.y) : 0)) : 0;
+    if (!d.fall || (recovery && lift < .65)) {
+      this.contacts.push({ key, version, run: g => dozerContact(g, d, strength * (1 - lift / .65)) });
+    }
   }
 
   batch(key: string, version: string | number | undefined, run: (g: Graphics) => void, retain = false): void {

@@ -203,7 +203,7 @@ These are proposed defaults for the places where the brief leaves a choice.
 | --- | --- |
 | A live, eligible Time Challenge | Gain points and trigger punishments. Winning the required checklist counts once, including a genuine repeat victory. Optional objectives, individual landmark hits and partial payouts cannot clear a point. |
 | A mandatory place of worship | Apply the same one-point rule and warn in the briefing. Kalapana requires the Painted Church. Give Jesus the special line about local authorities. |
-| Post-win Overtime | New player-caused demolitions add points for future cities. The contract is closed, so no more deductions or city credit here. A timed contract named Overtime still plays under the ordinary win rule. |
+| Victory sequence | The contract is closed. Cinematic damage adds no points or city credit. A timed contract named Overtime still plays under the ordinary win rule. |
 | Sandbox | Let players try the jokes with a separate, temporary pool. Entering or leaving Sandbox never touches the career balance. Sandbox has no objective win to settle it. |
 | Home Yard, test maps, demos, playback, automatic victory damage and airlift | No live career changes. A recording reproduces the on-screen hazards from its own starting state. |
 | Full career erase | Clear the points with the rest of the profile. Ordinary campaigns, retries, changes of state and visits to the shop preserve them. |

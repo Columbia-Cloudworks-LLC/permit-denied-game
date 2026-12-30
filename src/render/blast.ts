@@ -26,13 +26,21 @@ export const enum Plume {
   Skirt,
 }
 
-// At most four simultaneous events use the full set of patches. Each
+// Four simultaneous events always fit at full detail. Each
 // contributes up to 15 trails, 12 billows and 5 ground sheets. A distant
 // chain uses 3 trails, 4 billows and 2 sheets instead.
 export const SOURCE_LIMIT = 112;
 export const RICH_BLASTS = 4;
 export const FULL_PATCHES = 32;
 export const REDUCED_PATCHES = 9;
+
+// A slot without a detonation never uses its nine secondary patches.
+// Let the overlapping victory waves keep their smoke silhouettes until
+// they dissipate, without growing FireMesh or exceeding its hard limit.
+export function victoryBlastBudget(count: number) {
+  const spare = (SOURCE_LIMIT - count) * REDUCED_PATCHES;
+  return Math.min(8, RICH_BLASTS + Math.floor(spare / (FULL_PATCHES - REDUCED_PATCHES)));
+}
 
 export const noise = (k: number) => {
   const n = Math.sin(k * 133.1 + 45) * 4358.536;

@@ -32,6 +32,11 @@ const finishes = new Map([
   [pair, finish(0xf8da98, 0xa05237, 0x596778, 0x5bb19c, 0x8f3c33, 0xb47655, 1, true)],
   [union, finish(0xd2934c, 0x293965, 0x4b77ae, 0xffdb89, 0xc74930, 0x626583, 2)],
 ]);
+// The same metal skin stays on the crown when a section tears free.
+export function roofSkin(id: string, top: boolean, snow: boolean) {
+  return snow ? 0xdeecef : !top ? 0xb1a18e : id === wave ? 0x859fa7 : id === deco ? 0x507974 : 0x6d737a;
+}
+
 export const has = (b: Building) => finishes.has(b.archetypeId);
 export const style = (b: Building) => finishes.get(b.archetypeId)!;
 export function bank(b: Building, f = 0) {

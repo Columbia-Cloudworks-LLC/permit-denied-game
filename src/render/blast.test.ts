@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { explode, Plume, type Patch, FULL_PATCHES, REDUCED_PATCHES } from './blast';
+import { explode, Plume, type Patch, FULL_PATCHES, REDUCED_PATCHES, RICH_BLASTS, SOURCE_LIMIT, victoryBlastBudget } from './blast';
 
 function at(mode: Plume, age: number, seed = 9.21, lean = 0, reduced = false) {
   const parts: Parameters<Patch>[] = [];
@@ -57,5 +57,14 @@ it('bounds the instance count at both detail levels and retires every patch', ()
         expect(parts.every((p) => p.every(Number.isFinite) && p[3] > 0 && p[5] >= 0 && p[5] <= 1)).toBe(true);
       }
     }
+  }
+});
+
+it('keeps overlapping victory plumes intact within the existing mesh', () => {
+  const capacity = RICH_BLASTS * FULL_PATCHES + (SOURCE_LIMIT - RICH_BLASTS) * REDUCED_PATCHES;
+  expect(victoryBlastBudget(7)).toBeGreaterThanOrEqual(7);
+  for (let count = 1; count <= SOURCE_LIMIT; count++) {
+    const rich = Math.min(count, victoryBlastBudget(count));
+    expect(rich * FULL_PATCHES + (count - rich) * REDUCED_PATCHES).toBeLessThanOrEqual(capacity);
   }
 });

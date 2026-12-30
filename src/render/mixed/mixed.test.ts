@@ -4,6 +4,7 @@ import { defaultDebugView } from "../../debug/view";
 import { ParticlePool } from "../../fx/particles";
 import {
   applyCellDamage,
+  startFall,
   createBuildingFromArchetype as make,
   stepStructures,
 } from "../../structure/building";
@@ -74,6 +75,35 @@ it.each(blocks)("paints every intact %s storey without installing new simulation
   expect(art.panel(g, b, r, 1, false, true)).toBe(false);
   expect(g.context.instructions).toHaveLength(0);
   expect(flatRoofDecks(b).loose).not.toContain(r);
+  g.destroy();
+});
+
+it.each([true, false])("keeps the released corner on both sills, glazed %s", glazed => {
+  const b = make("bakery-walkup", "SHOP", 1, 2);
+  b.victoryReplay = true;
+  const g = new Graphics(), fx = new ParticlePool();
+  const c = b.cells.find(v => !v.floor && v.exterior.east && v.exterior.south)!;
+  if (!glazed) c.hp *= .8;
+  for (const face of getBuildingSurfaces(b).walls) {
+    if (face.floor || face.gx1 !== c.gx || face.gy1 !== c.gy) continue;
+    art.wall(g, b, {...face, gx0:c.gx, gy0:c.gy}, 1, true);
+  }
+  const pose = () => {
+    const { x, y, width, height } = g.getLocalBounds();
+    return [x, y, width, height];
+  };
+  const held = pose();
+  expect(held[2]).toBeGreaterThan(0);
+  applyCellDamage(b, c, 1e5, 0, 1, fx, []);
+  startFall(b, c, fx, []);
+  expect(c.paneAtRelease).toBe(glazed);
+  g.clear();
+  art.fallingWall(g,b,c,1);
+  expect(pose()).toEqual(held);
+  c.fallT = .55;
+  g.clear();
+  art.fallingWall(g,b,c,1);
+  expect(pose()).not.toEqual(held);
   g.destroy();
 });
 

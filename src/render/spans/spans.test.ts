@@ -1,7 +1,7 @@
 import { Graphics } from "pixi.js";
 import { expect, it } from "vitest";
 import { ParticlePool } from "../../fx/particles";
-import { createBuildingFromArchetype as make, applyCellDamage, stepStructures } from "../../structure/building";
+import { createBuildingFromArchetype as make, applyCellDamage, startFall, stepStructures } from "../../structure/building";
 import { floorIndex } from "../../structure/floorIndex";
 import { facadeDetailSupports } from "../../structure/facadeDetails";
 import { roofCoverage, displacedRoofVerts } from "../../structure/roof";
@@ -168,6 +168,33 @@ it.each(halls)("drops the fractured %s corner with its cell, keeping the adjacen
   expect(draw()).toBe(0);
   art.wall(g, b, { ...span, gx0: c.gx - 1, gx1: c.gx - 1 }, 1, true);
   expect(g.getLocalBounds().height).toBeGreaterThan(0);
+  g.destroy();
+});
+
+it.each(["intact", "cracked"] as const)("keeps both %s loft faces in place as the replay starts the drop", (state) => {
+  const b = make(works, "LOFT", 2, 6);
+  const c = b.grid[1][b.w-1][b.d-1];
+  const g = new Graphics();
+  b.victoryReplay = true;
+  c.state = state;
+  c.sag = state === "cracked" ? 1 : 0;
+  for (const dir of ["east", "south"] as const) {
+    const s = getBuildingSurfaces(b).walls.find(w =>
+      w.floor === c.floor && w.dir === dir && w.gx1 === c.gx && w.gy1 === c.gy)!;
+    art.wall(g,b,{...s,gx0:c.gx,gy0:c.gy},1,true);
+  }
+  const count = g.context.instructions.length;
+  const y = g.getLocalBounds().y;
+  expect(count).toBeGreaterThan(20);
+  startFall(b, c, new ParticlePool(), []);
+  g.clear();
+  art.fallingWall(g,b,c,1);
+  expect(g.context.instructions.length).toBe(count);
+  expect(g.getLocalBounds().y).toBeCloseTo(y);
+  c.fallT = .8;
+  g.clear();
+  art.fallingWall(g,b,c,1);
+  expect(g.getLocalBounds().y).toBeGreaterThan(y);
   g.destroy();
 });
 

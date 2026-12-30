@@ -1,15 +1,21 @@
 import { Graphics } from "pixi.js";
 import { DOZER } from "../game/constants";
 import type { Dozer } from "../vehicle/dozer";
-import { groundPoint } from "./groundProjection";
+import { groundPoint, groundZ, currentGround } from "./groundProjection";
 import { drawTrim } from "./trim";
 import { depthKey } from "../world/iso";
 import { daylight } from "./lighting";
 import { flightPainter } from "./freewayFlight";
 import { drawOrientedIsoBox, drawWorldPoly, headingOffset, mixHex, PAL } from "./drawIso";
 
-export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 1): void {
-  const flight = d.fall ? flightPainter(d) : undefined;
+// With a track plane but no relief map, drawWorldPoly takes absolute
+// heights. Flight and terrain-aware painters apply their own transform.
+function panelBed(x: number, y: number, flying: boolean) {
+  return flying || currentGround() ? 0 : groundZ(x, y);
+}
+
+export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 1, rigged = false): void {
+  const flight = d.fall || rigged ? flightPainter(d) : undefined;
   const box = flight?.box ?? drawOrientedIsoBox;
   const h = d.heading;
   const look = d.look;
@@ -40,7 +46,7 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       const wrap = Math.max(0, Math.abs(grouserAlong) - .88);
       const pad = headingOffset(track.x, track.y, h, grouserAlong, 0);
       box(g, pad.x, pad.y, h, 0.17, 0.434, 0.24 - wrap, 0.09, 0x51585b, 0x1b242a, 0x33393c, 1);
-      if (flight) box(g, pad.x, pad.y, h, .13, .43, -.043, .05, 0x43433f, 0x48463e, 0x24241e);
+      if (flight) box(g, pad.x, pad.y, h, .13, .43, -.043, .05, 0x43433f, 0x62635a, 0x24241e);
     }
     const idlerF = headingOffset(track.x, track.y, h, 0.88, 0);
     const idlerR = headingOffset(track.x, track.y, h, -0.88, 0);
@@ -48,16 +54,18 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
     box(g, idlerR.x, idlerR.y, h, 0.28, 0.36, 0.08, 0.22, 0x5a5a54, 0x2a2a26, 0x44443e, 1);
   }
 
-  // Exposed rollers sit inside the moving belt. Draw only the outward
-  // sidewall. Flight uses the tumbling box painter for all its parts.
-  if (!flight) {
-    const side = Math.sign(Math.cos(h) - Math.sin(h));
+  // Submit both roller banks when the undercarriage can turn over.
+  for (const side of flight ? [-1,1] : [Math.sign(Math.cos(h) - Math.sin(h))]) {
+    const hub = headingOffset(d.x, d.y, h, -.08, side * .82);
     const roller = (x: number, r: number, color: number) => {
       const points = Array.from({ length: 12 }, (_, i) => {
         const t = i * Math.PI / 6;
-        return { ...headingOffset(d.x, d.y, h, x + Math.cos(t) * r, side * .827), z: .153 + Math.sin(t) * r };
+        const p = headingOffset(d.x, d.y, h, x + Math.cos(t) * r, side * .827);
+        const bed = panelBed(p.x, p.y, !!flight);
+        return { ...p, z: bed + .153 + Math.sin(t) * r };
       });
-      drawWorldPoly(g, points, color);
+      if (flight) flight.surface(side > 0 ? points.reverse() : points, color, {...hub,z:.15});
+      else drawWorldPoly(g, points, color);
     };
     if (side) for (let i = -3; i <= 3; i++) {
       const x = -.08 + i * .307, radius = Math.abs(i) === 3 ? .147 : .122;
@@ -80,9 +88,16 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
 
   if (flight) {
     box(g, belly.x, belly.y, h, 1.48, .86, .13, .08, 0x665735, 0x433f32, 0x353333);
+    // Skid rails and the bolted transmission cover are visible through a full roll.
+    for (const flank of [-1, 1]) {
+      const runner = headingOffset(d.x, d.y, h, -.06, flank * .345);
+      box(g, runner.x, runner.y, h, 1.36, .135, .039, .105, 0x977331, 0xffc454, 0x8c6939);
+    }
+    const sump = headingOffset(d.x, d.y, h, -.081, 0);
+    box(g, sump.x, sump.y, h, .68, .54, .074, .067, 0x445053, 0xaabdc1, 0x353639);
     for (const u of [-.61, .54]) {
       const axle = headingOffset(d.x, d.y, h, u, 0);
-      box(g, axle.x, axle.y, h, .23, 1.12, .06, .1, 0x635637, 0x292922, 0x393934);
+      box(g, axle.x, axle.y, h, .23, 1.12, .06, .1, 0x635637, 0x795b39, 0x393934);
     }
   }
   const deck = headingOffset(d.x, d.y, h, .141, 0);
@@ -102,7 +117,16 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   }
   const grill = headingOffset(d.x, d.y, h, -1.02, 0.04);
   box(g, grill.x, grill.y, h, 0.12, 0.86, zAt(grill, 0.42), 0.42, 0x3a3a36, 0x1a1a18, 0x555550, 1);
-  if (Math.cos(h) + Math.sin(h) < 0) {
+  if (flight) {
+    const host = {...headingOffset(d.x, d.y, h, -1.045, .04), z:zAt(engine,.67)};
+    const grille = (y:number, z:number, width:number, height:number, color:number) => {
+      const pt = (v:number,t:number) => ({...headingOffset(d.x,d.y,h,-1.101,v+.04),z:zAt(grill,t)});
+      flight.surface([pt(y,z),pt(y,z+height),pt(y+width,z+height),pt(y+width,z)], color, host);
+    };
+    grille(-.43,.42,.86,.42,0x262c2b);
+    for (let j=0;j<4;j++) grille(-.39,.485+.087*j,.78,.031,steel);
+    for (const side of [-1,1]) grille(side*.475-.055,.721,.11,.108,0xff6542);
+  } else if (Math.cos(h) + Math.sin(h) < 0) {
     for (let j = 0; j < 4; j++) {
       const f = headingOffset(d.x, d.y, h, -1.088, .04);
       box(g, f.x, f.y, h, .024, .78, zAt(f, .485 + .087 * j), .031, 0x76868f, 0x283640, steel);
@@ -189,16 +213,7 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       box(g, joint.x, joint.y, h, .19, .173, zAt(joint, bladeZ + .165), .248, paint, dark, top);
     }
     const half = DOZER.bladeHalf * bladeWidth;
-    if (flight) {
-      // The flight painter rotates and clips its own boxes.
-      for (let i = -2; i <= 2; i++) {
-        const t = i / 2;
-        const p = headingOffset(d.x, d.y, h, reach + Math.abs(t) * .14, t * half * .9);
-        box(g, p.x, p.y, h + t * .38, .2, half * .46, zAt(p, bladeZ), .58, steel, 0x414b5b, steel);
-      }
-    } else {
-      drawBlade(g, d, zAt, reach, bladeZ, half, finish ? mix(finish.blade, sun.highlight, flash * .48) : steel, paint, finish?.accent ?? top);
-    }
+    drawBlade(g, d, zAt, reach, bladeZ, half, finish ? mix(finish.blade, sun.highlight, flash * .48) : steel, paint, finish?.accent ?? top, flight);
     if (look?.blade) {
       // Shaped-charge pucks along the blade top: cold while charging, hot orange when ready.
       const hot = look.blade === 'armed' ? (look.flicker ? 0xfff2a0 : 0xff9a30) : look.blade === 'ready' ? 0xff7a1e : 0x5a4636;
@@ -212,6 +227,8 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   };
 
   const drawCab = () => {
+    const surface = (p: { x: number; y: number }, z: number) =>
+      ({ ...p, z: panelBed(p.x, p.y, !!flight) + zAt(p, z) });
     const cab = headingOffset(d.x, d.y, h, 0.02, -0.16);
     box(g, cab.x, cab.y, h, .874, .824, zAt(cab, .562), .36, paint, dark, top);
     box(g, cab.x, cab.y, h, .846, .819, zAt(cab, .908), .488, 0x304f63, 0x213a4b, 0x365c70);
@@ -227,7 +244,7 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       for (const end of [true,false]) {
         const pane = (u:number,z:number) => {
           const p=headingOffset(cab.x,cab.y,h,end?front*.429:u,end?u:side*.416);
-          return {...p,z:zAt(p,z)};
+          return surface(p, z);
         };
         drawWorldPoly(g,[pane(-.324,.953),pane(-.251,.953),pane(-.063,1.319),pane(-.139,1.319)],0x50768b);
         drawWorldPoly(g,[pane(-.222,.953),pane(-.201,.953),pane(-.011,1.319),pane(-.033,1.319)],0x698c9c);
@@ -258,13 +275,17 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
         box(g, face.x, face.y, h, .021, .166, zAt(beam, 1.318), .071, 0xfff6d7, 0xffe991, 0xfffdf4);
       }
     }
-    if (finish && !flight) {
+    const decal = (points: {x:number;y:number;z:number}[], color:number) => {
+      if (flight) flight.surface(points,color,{...roof,z:zAt(roof,1.48)});
+      else drawWorldPoly(g,points,color);
+    };
+    if (finish) {
       const mark = (x:number, y:number, w:number, size:number, skew=0) => {
         const points = [[x,y],[x+w,y],[x+w+skew,y+size],[x+skew,y+size]].map(([a,b])=>{
           const q = headingOffset(roof.x,roof.y,h,a,b);
-          return {...q,z:zAt(q,1.482)};
+          return surface(q, 1.482);
         });
-        drawWorldPoly(g,points,finish.accent);
+        decal(points,finish.accent);
       };
       if(finish.pattern==='Twin stripes') for(const y of [-.15,.04])mark(-.45,y,.9,.11);
       if(finish.pattern==='Checker') for(let i=0;i<6;i++)for(let j=0;j<4;j++){
@@ -278,11 +299,12 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       for (const s of [-1,1]) {
         const stripe = (x:number, y:number) => {
           const p = headingOffset(roof.x,roof.y,h,x,y*s);
-          return {...p,z:zAt(p,1.481)};
+          return surface(p, 1.481);
         };
         for (let i=0;i<5;i++) {
           const x=-.392+i*.156;
-          drawWorldPoly(g,[stripe(x,.304),stripe(x+.072,.304),stripe(x+.16,.194),stripe(x+.088,.194)],0x30291d);
+          const points = [stripe(x,.304),stripe(x+.072,.304),stripe(x+.16,.194),stripe(x+.088,.194)];
+          decal(s>0 ? points.reverse() : points,0x30291d);
         }
       }
     }
@@ -315,14 +337,16 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
 // A shallow U in plan and a rolled section in elevation. Every segment
 // shares its edges with its neighbours, including at maximum blade width.
 function drawBlade(g: Graphics, d: Dozer, zAt: (p: {x:number; y:number}, z:number)=>number,
-  reach: number, lift: number, half: number, steel: number, paint: number, top: number) {
+  reach: number, lift: number, half: number, steel: number, paint: number, top: number, flight?: ReturnType<typeof flightPainter>) {
   const h = d.heading;
   const along = Math.cos(h) + Math.sin(h), across = Math.cos(h) - Math.sin(h);
   const right = Math.cos(h) > Math.sin(h);
   const pt = (u: number, z: number, x: number) => {
     const p = headingOffset(d.x, d.y, h, reach + .165 * u * u + x, half * u);
-    return { ...p, z: zAt(p, lift + z) };
+    const bed = panelBed(p.x, p.y, !!flight);
+    return { ...p, z: bed + zAt(p, lift + z) };
   };
+  if (flight) return flight.blade(pt, steel, paint, top);
   const band = (a:number,b:number,z:number,t:number,x:number,r:number,color:number) =>
     drawWorldPoly(g,[pt(a,z,x),pt(b,z,x),pt(b,t,r),pt(a,t,r)],color);
   const side = (s:number) => {

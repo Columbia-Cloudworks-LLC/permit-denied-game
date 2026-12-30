@@ -16,7 +16,7 @@ ${bindings('Drive', [
   ['Power blade · hold', 'Space'], ['Blade attachment', 'Q'], ['Auxiliary attachment', 'Shift'],
 ])}
 ${bindings('Site', [
-  ['Skip celebration', 'Esc', 'Enter'], ['Cash out in overtime · hold', 'C'],
+  ['Skip celebration', 'Esc', 'Enter'],
   ['Pause / resume', 'Esc'], [L.restart, 'R'], [L.newLayout, 'N'],
   ['Rebuild proving ground in Home Yard', 'T'], ['Sound', 'M'],
 ])}

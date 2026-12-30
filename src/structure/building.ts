@@ -622,6 +622,8 @@ export function applyCellDamage(
   const c = cellCenter(building, cell);
   let cash = was === "intact" && cell.hp <= cell.maxHp * 0.58 ? crackCell(cell, c, particles, events) : 0;
   if (cell.hp <= 0 && (was === "intact" || was === "cracked" || cell.state === "cracked")) {
+    if (building.victoryReplay && !cell.floor && (cell.exterior.south || cell.exterior.east))
+      cell.paneAtRelease = was === "intact" && !impactWear(before, cell.maxHp);
     cash += breachCell(cell, c, particles, events);
     if((cell.block??cell.finish)?.hazard) {
       particles.burst("metal",c.x,c.y,c.z,2.5);
@@ -780,6 +782,7 @@ export function startFall(
   particles: ParticlePool,
   events: WorldEvent[],
 ): number {
+  if (building.victoryReplay) cell.damagedAtRelease = cell.state !== "intact";
   cell.state = "falling";
   cell.fallT = 0;
   markBuildingChanged(building, true);
@@ -982,7 +985,7 @@ function shedCladding(building: Building, cell: Cell, cladding: NonNullable<Cell
     floor: cell.floor, cellSize: building.cellSize * .4, source: "roof", panelW: building.cellSize, panelD: .5 });
 }
 
-function stepFallingCell(building: Building, cell: Cell, dt: number, result: StructureStepResult): void {
+export function stepFallingCell(building: Building, cell: Cell, dt: number, result: StructureStepResult): void {
   cell.fallT += dt / (building.construction.fallDuration);
   if (cell.fallT < 1) return;
   cell.state = "gone";
@@ -1015,7 +1018,10 @@ function stepFallingCell(building: Building, cell: Cell, dt: number, result: Str
 function stepUnsupportedCell(building: Building, cell: Cell, dt: number, particles: ParticlePool, events: WorldEvent[], result: StructureStepResult): void {
   cell.unsupportedTime += dt;
   cell.sag = Math.min(1, cell.unsupportedTime / 0.32);
-  if (cell.unsupportedTime > 0.22 && cell.state === "intact") {
+  // Let cracks travel across the windows in the same order the bays
+  // release. A simultaneous loss of every pane reads as a black flash.
+  const crackAt = building.victoryReplay ? .22 * failureStagger(cell) : .22;
+  if (cell.unsupportedTime > crackAt && cell.state === "intact") {
     cell.state = "cracked";
     const at = cellCenter(building, cell);
     particles.burst(debrisKind(cell.material), at.x, at.y, at.z, .35);

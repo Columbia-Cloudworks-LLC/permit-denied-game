@@ -5,7 +5,7 @@ export interface CareerStripState {
   home?: { wallet: number; hint: string };
   /** County run: escrow, live multiplier, and the combo chain. */
   arcade?: import("../game/arcade").ArcadeRun;
-  run?: { escrow: number; multiplier: number; comboCells: number; comboFill: number };
+  run?: { scoreOnly?: boolean; escrow: number; multiplier: number; comboCells: number; comboFill: number };
   rig: RigReadout;
   /** Settlement shown on the results card. */
   banked?: { payout: number; label: string; wallet: number };
@@ -68,7 +68,7 @@ export class CareerStrip {
   private readonly banked = el('div', 'career-banked');
   private readonly wallet = el('div', 'career-cell', '<span class="instrument-label">BANKED</span><strong></strong>');
   private readonly hint = el('div', 'career-hint');
-  private readonly escrow = el('div', 'career-cell escrow', '<span class="instrument-label">ESCROW</span><strong></strong>');
+  private readonly escrow = el('div', 'career-cell escrow', '<span class="instrument-label">PENDING</span><strong></strong>');
   private readonly points = el('div', 'career-cell arcade-score', '<strong></strong><span class="career-combo"><i></i></span><small></small>');
   private readonly salvage = el('div', 'career-cell', '<span class="instrument-label">SALVAGE</span><strong></strong><span class="career-combo"><i></i></span><small></small>');
   private readonly blade = new RigButton('blade');
@@ -99,6 +99,7 @@ export class CareerStrip {
     }
     this.escrow.hidden = this.salvage.hidden = !s.run;
     if (s.run) {
+      setText(this.escrow.querySelector('span')!, s.run.scoreOnly ? 'SCORE' : 'PENDING');
       setText(this.escrow.querySelector('strong')!, money(s.run.escrow));
       setText(this.salvage.querySelector('strong')!, `${s.run.multiplier.toFixed(2)}×`);
       const chained = s.run.comboCells > 0;

@@ -9,6 +9,7 @@ export interface FreewayFall {
   vz: number;
   spin: number;
   angle: number;
+  roll?: number;
   duration: number;
 }
 

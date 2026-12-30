@@ -293,6 +293,70 @@ export class Pedestrians {
     }
   }
 
+  /** Animate just the threatened forecourt. Routes, groups and the RNG of
+   * the live town remain untouched, even when the player skips the shot. */
+  scatterPreview(town: Town, cues: { building: import('../structure/types').Building; at: number; radius: number }[]) {
+    const zones = cues.slice().sort((a, b) => a.at - b.at).map(({ building: b, at, radius }) => {
+      const w = b.w * b.cellSize / 2, d = b.d * b.cellSize / 2;
+      return { x: b.x + w, y: b.y + d, w: w + radius, d: d + radius,
+        delay: Math.max(0, Math.round(at * 60)), exits: new Set<Walk['to']>() };
+    });
+    const cast: { p: Walker; zone: typeof zones[number] }[] = [];
+    const people = this.people.map((p) => {
+      if (p.inside) return p;
+      // One person can be in range of several consecutive hits. Run
+      // from the first one and never snap back to the original mark.
+      const zone = zones.find(z => Math.abs(p.x - z.x) <= z.w && Math.abs(p.y - z.y) <= z.d);
+      if (!zone) return p;
+      const copy = { ...p };
+      cast.push({ p: copy, zone });
+      return copy;
+    });
+    const end = (zones.at(-1)?.delay ?? 0) + 273;
+    let frame = 0;
+    function advance(seconds: number) {
+      if (!cast.length) return;
+      const until = Math.min(end, Math.floor(seconds * 60 + 1e-6));
+      while (frame < until) {
+        frame++;
+        for (const { p, zone: { x, y, exits, delay } } of cast) {
+          const start = delay + 1 + (p.id * 7) % 20;
+          if (frame < start || frame > start + 252) continue;
+          if (frame === start) {
+            p.splay = ((p.id % 5) - 2) * 0.51;
+            evacuate(p, x, y, exits);
+            p.companion = undefined;
+            p.panic = 0;
+            alarm(p, x, y, 5);
+          }
+          if (!p.panic) continue;
+          const remaining = start + 252 - frame;
+          const speed = (3 + p.pace) * Math.min(1, (frame - start + 1) / 10, remaining / 36);
+          const travel = Math.min(speed / 60, p.path.length - p.along);
+          p.along += travel;
+          p.stride = (p.stride + travel / 1.21) % 1;
+          place(p, town, travel);
+          if (!remaining || p.along >= p.path.length - 1e-6) {
+            let next: Walk | undefined, score = -Infinity;
+            for (const edge of p.path.to.links) {
+              if (edge === p.path.back || edge.kind !== 'sidewalk') continue;
+              const value = escapeScore(p, edge, x, y);
+              if (value > score) {
+                score = value;
+                next = edge;
+              }
+            }
+            if (remaining && next) {
+              p.path = next;
+              p.along = 0;
+            } else p.panic = p.follow = p.dash = 0;
+          }
+        }
+      }
+    }
+    return { people, advance };
+  }
+
   private arrive(p: Walker) {
     const leg = p.path;
     if (leg.kind === 'crossing' && !p.retreating) this.stats.crossings++;
