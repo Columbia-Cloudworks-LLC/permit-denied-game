@@ -1,6 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import ts from 'typescript';
 
+// These jobs put the message first. The next argument is a duration or sound cue.
+const radioCalls = new Map([['publicWorks.ts', 'this.say'], ['countyWorks.ts', 'this.report']]);
+
 // Read only dialogue-bearing fields. Never execute a mission or treat every
 // string in a TypeScript file (asset IDs, errors, etc.) as player-facing copy.
 export function missionLines(file, source) {
@@ -43,6 +46,7 @@ export function missionLines(file, source) {
       }
     } else if (ts.isCallExpression(node)) {
       const call = node.expression.getText(tree);
+      if (call === radioCalls.get(file)) record(node.arguments[0], 'Radio');
       const cue = calls.get(call);
       if (cue) for (const arg of node.arguments) record(arg, cue);
       if (call === 'project' || call === 'group') {
@@ -70,7 +74,7 @@ export function dialogue() {
     if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
     const path = 'src/game/' + file;
     const source = readFileSync(path, 'utf8');
-    if (!file.endsWith('Mission.ts') && !/class \w+ extends CityProjects\b/.test(source)) continue;
+    if (!radioCalls.has(file) && !file.endsWith('Mission.ts') && !/class \w+ extends CityProjects\b/.test(source)) continue;
     const lines = missionLines(file, source);
     if (!lines.length) throw Error('Review wiki dialogue extraction for ' + path);
     const words = file.replace(/(Mission)?\.ts$/, '').replace(/[A-Z]/g, ' $&');

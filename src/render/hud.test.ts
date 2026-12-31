@@ -40,6 +40,26 @@ beforeEach(() => {
 });
 
 describe('play readouts', () => {
+  it('shows the risky gauge and keeps one field objective', () => {
+    const run = campaign({ checklist:{ required:[{text:'Level the tower',short:'Tower',done:false}], extras:[] } });
+    hud.render(state({campaign:run, heat:0, track:94}));
+    expect(root.querySelector('#gauge-heat.quiet')).toBeTruthy();
+    expect(root.querySelector<HTMLElement>('#gauge-track.critical')!.style.getPropertyValue('--level')).toBe('94');
+    expect(root.querySelectorAll('.field-cluster #hud-landmark')).toHaveLength(1);
+    expect(text('#hud-landmark')).toBe('0/1 · Tower');
+    expect(root.classList.contains('field-danger')).toBe(true);
+    hud.render(state({campaign:run, heat:0, track:0}));
+    expect(root.classList.contains('field-danger')).toBe(false);
+    expect(root.querySelector('#gauge-track.quiet')).toBeTruthy();
+  });
+  it('keeps the full destruction report one disclosure away', () => {
+    hud.render(state({overlay:'results', won:true, campaign:campaign({
+      checklist:{required:[{text:'Target',short:'Target',done:true}], extras:[]}, publicWorks:'4 wall sections'
+    })}));
+    expect(text('.list-summary')).not.toContain('4 wall sections');
+    expect(text('.field-log')).toContain('4 wall sections');
+    expect(root.querySelector('details.field-log')?.hasAttribute('open')).toBe(false);
+  });
   it('normalizes condition against upgraded capacity and warns at the low end', () => {
     const survival = new Survival(12, { x: 1, y: 1 });
     survival.armor = survival.maxArmor * .25;
@@ -299,9 +319,10 @@ describe('debug binder', () => {
   it('opens, folds, and closes, reporting each change', () => {
     const onDebugOpen = vi.fn();
     Object.assign(hud, { onDebugOpen });
-    click('#debug-toggle');
+    expect(root.querySelector('#debug-toggle,#mobile-debug')).toBeNull();
+    hud.openDebug();
     expect(hidden('#debug-panel')).toBe(false);
-    expect(root.querySelector('#debug-toggle')!.getAttribute('aria-expanded')).toBe('true');
+    expect(hud.binder.open).toBe(true);
     expect(hud.debugDockWidth).toBeGreaterThan(0);
     click('#debug-collapse');
     expect(text('#debug-collapse')).toBe('Unfold');
@@ -363,6 +384,8 @@ describe('debug binder', () => {
   it('names the test yard reset after what is loaded', () => {
     hud.render(state({ hasYard: true, focusedTest: true, testMapName: 'Asset test' }));
     expect(hidden('#debug-reset-test')).toBe(false);
+    expect(hidden('#hud-session [data-panel="job"]')).toBe(false);
+    expect(hidden('#hud-session [data-panel="levels"]')).toBe(false);
     expect(text('#debug-reset-test')).toBe('Reset Test');
     expect(text('#hud-session [data-act="restart"]')).toBe('Reset Test');
     hud.render(state({ hasYard: true }));
@@ -456,7 +479,7 @@ it('confirms a chain of objectives without hiding critical warnings or repeating
   expect(hidden('#task-notice')).toBe(true);
   permit.done = cash.done = bonus.done = true;
   hud.render(run);
-  expect(text('#task-notice')).toContain('Permit office · 18s dispatch delay · +$1,000 escrow · +12s');
+  expect(text('#task-notice')).toContain('Permit office · 18s dispatch delay · +$1,000 · +12s');
   expect(text('#hud-advisory')).toContain('HIGH HEAT');
   expect(text('#hud-landmark')).toContain('City Hall');
   hud.render({...run,elapsed:3.1});
@@ -464,6 +487,16 @@ it('confirms a chain of objectives without hiding critical warnings or repeating
   hud.render({...run,overlay:'results'});
   expect(text('.list-summary')).toContain('Map incomplete');
   expect(text('.list-summary')).toContain('1/2 required · 2/2 bonuses');
+});
+
+it('refreshes medals when a second replay skips straight from one result to the next', () => {
+  for (const joint of [false, true]) {
+    const checklist = { required:[{text:'Raise the flag',short:'Flag',done:true}], extras:[] };
+    hud.render(state({overlay:'results',won:true,campaign:campaign({
+      checklist, raid:4, rehearsal:true, medals:[true,true,joint]
+    })}));
+    expect(document.querySelectorAll('#hud-panel .op-ribbons .earned')).toHaveLength(joint ? 3 : 2);
+  }
 });
 
 it.each([false,true])('distinguishes a clear from an optional sweep (perfect %s)', perfect => {

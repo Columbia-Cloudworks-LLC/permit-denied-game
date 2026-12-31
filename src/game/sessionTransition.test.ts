@@ -40,8 +40,8 @@ describe("mode transitions", () => {
     expect(debugSessionFacts(view)).not.toContain("No time limit");
     expect(debugMapLabel({ ...view, testMapName: "All Assets Sandbox" })).toBe("All Assets Sandbox");
     expect(debugSessionPanels({ ...view, testMapName: "All Assets Sandbox" })).toEqual({
-      levels: false,
-      job: false,
+      levels: true,
+      job: true,
     });
   });
 

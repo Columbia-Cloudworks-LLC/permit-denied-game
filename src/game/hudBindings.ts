@@ -19,6 +19,7 @@ export interface HudSessionBindings {
   onClearProgress: () => void | Promise<void>;
   onNextLevel: () => void;
   onRetryLevel: () => void;
+  onRaid?: () => void;
   onTestYard: () => void;
   onResetTest: () => void;
   onResume: () => void;
@@ -49,6 +50,7 @@ export function bindHudSession(hud: Hud, bindings: HudSessionBindings): void {
   hud.onClearProgress = bindings.onClearProgress;
   hud.onNextLevel = bindings.onNextLevel;
   hud.onRetryLevel = bindings.onRetryLevel;
+  hud.onRaid = bindings.onRaid;
   hud.onTestYard = bindings.onTestYard;
   hud.onResetTest = bindings.onResetTest;
   hud.onResume = bindings.onResume;

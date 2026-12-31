@@ -501,7 +501,8 @@ export function stepVehicle(v: VehicleState, dt: number, obstacle = false): void
     else {
         // A crushed hull scrapes along on its belly.
         const base = v.afloat && !v.afloat.moored ? FERRY.drag : v.rail ? (v.rail.derailed ? RAIL.slide : RAIL.roll) : 2.8;
-        const drag = Math.exp(-(base + (v.status === 'operational' ? 0 : CRUSH.drag * v.compact.amount)) * dt);
+        if (v.skidding && Math.hypot(v.vx, v.vy) < 2) v.skidding = false;
+        const drag = Math.exp(-(v.skidding ? 1.65 : base + (v.status === 'operational' ? 0 : CRUSH.drag * v.compact.amount)) * dt);
         v.vx *= drag;
         v.vy *= drag;
         v.steer *= drag;

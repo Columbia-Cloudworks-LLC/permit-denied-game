@@ -17,7 +17,7 @@ function loadingCard(trip?: FirstTrip, sheet?: Element | null) {
   cover.setAttribute('role', 'status');
   if (sheet) cover.append(sheet);
   else {
-    const place = trip?.kind === 'yard' ? 'Home Yard' : trip?.kind === 'cloud' ? 'The Cloud' : 'Demolition site';
+    const place = trip?.kind === 'works' ? 'Public Works' : trip?.kind === 'yard' ? 'Home Yard' : trip?.kind === 'cloud' ? 'The Cloud' : 'Demolition site';
     cover.innerHTML = `<div class="splash-card"><p class="splash-kicker">County dispatch</p><h2>${place}</h2>
       <div class="splash-bar" aria-hidden="true"><i></i></div><p class="splash-note">Preparing the site…</p></div>`;
   }
@@ -62,6 +62,9 @@ export function openTitle() {
   const menu = new OperatorMenu(document.querySelector<HTMLElement>('#hud-root')!, {
     start: deployment => leave({ kind: 'county', deployment }),
     homeYard: () => leave({ kind: 'yard' }),
+    works: () => leave({ kind: 'works' }),
+    // The lightweight title has no live Game instance. Boot directly into the same isolated yard.
+    debug: () => location.assign('?yard=1'),
     cloud: effects => leave({ kind: 'cloud', effects }),
     mute: () => {
       void audio.unlock();

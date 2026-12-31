@@ -21,6 +21,7 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
   const look = d.look;
   const [paint, dark, top] = liveryColors(look);
   const finish = look?.paint;
+  const kit = look?.upgrades;
   const roofColor = finish ? mix(finish.roof, 0x5a4a30, (look?.wear ?? 0)*.42) : top;
   const sun = daylight();
   const facing = Math.max(0, Math.cos(h) * sun.x + Math.sin(h) * sun.y);
@@ -46,6 +47,10 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       const wrap = Math.max(0, Math.abs(grouserAlong) - .88);
       const pad = headingOffset(track.x, track.y, h, grouserAlong, 0);
       box(g, pad.x, pad.y, h, 0.17, 0.434, 0.24 - wrap, 0.09, 0x51585b, 0x1b242a, 0x33393c, 1);
+      if (kit?.drivetrain && i % 2 === 0) {
+        // Replaceable track shoes wrap round the idlers with the tread.
+        box(g, pad.x, pad.y, h, .074, .444 + .005 * kit.drivetrain, .33 - wrap, .047, steel, 0x273a41, 0x909da3);
+      }
       if (flight) box(g, pad.x, pad.y, h, .13, .43, -.043, .05, 0x43433f, 0x62635a, 0x24241e);
     }
     const idlerF = headingOffset(track.x, track.y, h, 0.88, 0);
@@ -136,6 +141,15 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       box(g, tail.x, tail.y, h, .066, .131, zAt(tail,.721), .108, 0xff7954, 0xa82c25, 0xff4627);
     }
   }
+  // Stacked counterweights on the rear face with a central opening for the hitch.
+  if (kit?.ballast) for (const side of [-1, 1]) {
+    const weight = headingOffset(d.x, d.y, h, -1.145, side * .516);
+    const count = Math.ceil(kit.ballast / 2);
+    for (let i = 0; i < count; i++) {
+      box(g, weight.x, weight.y, h, .227 + kit.ballast * .009, .46, zAt(weight, .327 + i * .108), .093,
+        i === count - 1 ? top : steel, 0x252f34, 0x586670);
+    }
+  }
   // Segmented blue-steel guards retreat from the engine as plating breaks away.
   const damage = look?.engineDamage ?? 0;
   if (damage) {
@@ -159,13 +173,23 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
         box(g,lug.x,lug.y,h,.14,.174,zAt(lug,.64),.095,0x505d68,0x212b34,0x43505b,1);
       }
     }
-    const thick = look.reinforced ? .27 : .21;
+    const thick = kit?.armor ? .24 + kit.armor * .008 : look.reinforced ? .27 : .21;
     for (const side of [-1, 1]) for (let i = 0; i < look.plates; i++) {
       const at = headingOffset(d.x, d.y, h, -.9 + i * .275, side * .57);
       const bent = look.dentedPlate && i === look.plates - 1;
       const yaw = bent ? h + side * .48 : h;
       box(g, at.x, at.y, yaw, .25, thick, zAt(at,.42), bent ? .46 : .62, 0x486c84, 0x223e52, 0xa6cde0);
       box(g, at.x, at.y, yaw, .21, thick, zAt(at,bent ? .88 : 1.04), .115, 0x86cadd, dark, bent ? 0xff933c : 0xc5faff);
+    }
+  }
+  if (kit?.engine && damage < 3) {
+    // High-capacity radiator with a separate intake, short of the exhaust stack.
+    const intake = headingOffset(d.x, d.y, h, -.828, -.15);
+    const cap = 1.145 + .024 * kit.engine;
+    box(g, intake.x, intake.y, h, .417, .418, zAt(intake, .98), cap - .98, 0x1f3237, 0x334651, steel);
+    for (let i = 0; i < 4; i++) {
+      const fin = headingOffset(intake.x, intake.y, h, -.152 + i * .101, 0);
+      box(g, fin.x, fin.y, h, .049, .404, zAt(fin, cap), .04, 0xd1eaf0, 0x223641, steel);
     }
   }
   const stack = headingOffset(d.x, d.y, h, -0.72, 0.28);
@@ -209,11 +233,24 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       box(g, rod.x, rod.y, h, .12, .12, zAt(rod, bladeZ + .28), .38 - .27*d.lift, steel, 0x738190, 0xf4faff, 1);
       box(g, rod.x, rod.y, h, .16, .16, zAt(rod, .69), .2, top, dark, paint, 1);
       box(g, mid.x, mid.y, h, reach - .36, .114, zAt(mid, bladeZ + .218), .123, steel, 0x35404d, 0x8a9094);
+      if (kit?.hydraulics) {
+        const sleeve = headingOffset(d.x, d.y, h, .86, side * .5);
+        box(g, sleeve.x, sleeve.y, h, .387 + kit.hydraulics * .032, .175, zAt(sleeve, bladeZ + .206), .183,
+          0xe65f28, 0x763625, 0xffac52);
+        for (const along of [.72, 1.02]) {
+          const collar = headingOffset(d.x, d.y, h, along, side * .5);
+          box(g, collar.x, collar.y, h, .06, .192, zAt(collar, bladeZ + .197), .207, steel, dark, 0xd4e2e1);
+        }
+      }
       const joint = headingOffset(d.x, d.y, h, reach - .153, side * .5);
       box(g, joint.x, joint.y, h, .19, .173, zAt(joint, bladeZ + .165), .248, paint, dark, top);
     }
     const half = DOZER.bladeHalf * bladeWidth;
     drawBlade(g, d, zAt, reach, bladeZ, half, finish ? mix(finish.blade, sun.highlight, flash * .48) : steel, paint, finish?.accent ?? top, flight);
+    if (kit?.salvage) for (const side of [-1, 1]) {
+      const magnet = headingOffset(d.x, d.y, h, reach - .08, side * (half - .114));
+      box(g, magnet.x, magnet.y, h, .22, .216, zAt(magnet, bladeZ + .485), .204, 0x77f2ca, 0x244147, 0x209592);
+    }
     if (look?.blade) {
       // Shaped-charge pucks along the blade top: cold while charging, hot orange when ready.
       const hot = look.blade === 'armed' ? (look.flicker ? 0xfff2a0 : 0xff9a30) : look.blade === 'ready' ? 0xff7a1e : 0x5a4636;
@@ -314,6 +351,12 @@ export function drawDozer(g: Graphics, d: Dozer, emphasis = false, bladeWidth = 
       box(g, lightL.x, lightL.y, h, 0.08, 0.1, zAt(lightL, 0.86), 0.1, PAL.asphaltLine, 0x8a7a30, 0xf0e080, 1);
       box(g, lightR.x, lightR.y, h, 0.08, 0.1, zAt(lightR, 0.86), 0.1, PAL.asphaltLine, 0x8a7a30, 0xf0e080, 1);
     }
+    if (kit?.drone) {
+      const mast = headingOffset(roof.x, roof.y, h, -.32, -.29);
+      const height = 1.73 + .021 * kit.drone;
+      box(g, mast.x, mast.y, h, .048, .049, zAt(mast, 1.49), height - 1.49, steel, dark, steel);
+      box(g, mast.x, mast.y, h, .135, .137, zAt(mast, height), .078, 0xbcfff3, 0x386765, 0x86d9ca);
+    }
     if (look?.blade === 'ready' || look?.blade === 'armed') {
       // ROPS amber beacon.
       const lit = look.blade === 'ready' || look.flicker;
@@ -411,7 +454,8 @@ export function lookKey(d: Dozer): string {
   if (!l) return '';
   const c = l.cable;
   const p=l.paint;
-  return [p && [p.body,p.roof,p.blade,p.accent,p.pattern].join(','),l.engineDamage, l.bladePucks, l.reload, l.plates, l.dentedPlate, l.reinforced, l.outfit?.hat, l.outfit?.eyes, l.outfit?.nose, l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
+  const u = l.upgrades;
+  return [u && [u.drivetrain,u.ballast,u.hydraulics,u.engine,u.armor,u.salvage,u.drone].join(','),p && [p.body,p.roof,p.blade,p.accent,p.pattern].join(','),l.engineDamage, l.bladePucks, l.reload, l.plates, l.dentedPlate, l.reinforced, l.outfit?.hat, l.outfit?.eyes, l.outfit?.nose, l.livery, Math.round(l.wear * 10), l.blade ?? '', l.aux ?? '', l.auxActive ? 1 : 0, l.blade === 'armed' && l.flicker ? 1 : 0,
     c ? `${c.x.toFixed(1)},${c.y.toFixed(1)}` : ''].join('/');
 }
 

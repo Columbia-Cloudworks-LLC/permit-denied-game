@@ -519,6 +519,7 @@ export class WaterPass {
       }
       if (s.kind === 'hydrant') paint(s.x, s.y, 3, (g) => jet(g, s, low));
     }
+    if (t.countyWorks && t.weatherDetail !== 'off' && w.cells.size) trafficWake(w,t,low,paint,view);
     if (w.wake > 0.055 && hypot(d.vx, d.vy) > 0.23) {
       paint(d.x + 0.91, d.y + 0.91, 5, (g) => wake(g, d, w, low));
       if (this.mist) {
@@ -547,5 +548,50 @@ export class WaterPass {
       }
     }
     this.mist?.submit();
+  }
+}
+
+// The same solved water depth used by a dozer wake gates each end of
+// every streak. A truck on a bridge or the far side of a curb stays dry.
+function trafficWake(w:Deluge,town:Town,low:boolean,paint:Paint,view?:View) {
+  let remaining = low ? 4 : 9;
+  for (const v of town.vehicles) {
+    if (!remaining) break;
+    if (v.deckId || v.vx*v.vx+v.vy*v.vy<.64) continue;
+    const cell=w.at(v.x,v.y);
+    if (!cell || cell.h<.027 || abs(v.elev-cell.z) > min(1.45,cell.h+.38)) continue;
+    if (view) {
+      const p=iso(v.x,v.y,v.elev);
+      if (p.x<view.left-96 || p.x>view.left+view.w+96 || p.y<view.top-89 || p.y>view.top+view.h+89) continue;
+    }
+    const speed=hypot(v.vx,v.vy), ux=v.vx/speed,uy=v.vy/speed;
+    const power=sat(speed*.26)*sat(cell.h*9);
+    const half=min(1.12,.79*v.scale);
+    remaining--;
+    paint(v.x-.02,v.y-.02,5,g=>{
+      for (const side of [-1,1]) {
+        let last:Point|undefined;
+        for(let i=0;i<7;i++) {
+          const f=i/6;
+          const width=side*(.71*half+f*1.31*power);
+          const run=.82-f*(2.56+power*1.74);
+          const x=v.x+ux*run-uy*width, y=v.y+uy*run+ux*width;
+          const q=w.at(x,y);
+          if (!q || q.h<.016 || abs(q.z-cell.z)>.34) { last=undefined; continue; }
+          const h=q.z+min(.98,.82*q.h)+.03;
+          const p=iso(x,y,h+.09*sin(f*18-w.time*8));
+          if (last) {
+            drop(g,last,p,3.1+2*f,blue,(1-f*.8)*power*.54);
+            drop(g,last,p,1.6,white,power*(1-f*.84));
+          }
+          if (i<4 && !low) {
+            const phase=fract(w.time*2.4+noise(i+side*8));
+            const crown=iso(x-uy*side*.58*phase,y+ux*side*.58*phase,h+phase*(1-phase)*2.4*power);
+            drop(g,crown,{x:crown.x+side*2.2,y:crown.y-1.4},1.94,white,power*(1-phase));
+          }
+          last=p;
+        }
+      }
+    });
   }
 }

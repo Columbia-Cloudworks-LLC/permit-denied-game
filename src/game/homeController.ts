@@ -215,14 +215,14 @@ export class HomeYardController {
     if (!home) return '';
     const d = this.host.dozer();
     const near = (z: HomeZone) => Math.hypot(d.x - (z.x + z.w / 2), d.y - (z.y + z.d / 2));
-    if (near(home.apron) < 9) return 'Stop on the yellow apron to open the Heavy Shop.';
-    if (near(home.lowboy) < 9) return 'Stop on the orange ramp to board the Spruce Moose.';
+    if (near(home.apron) < 9) return 'Park on gold to upgrade.';
+    if (near(home.lowboy) < 9) return 'Park on orange to dispatch.';
     const visit=this.host.options().visit;
     if(visit) {
       const state=this.host.options().renewal;
       const n=state?.pending ? Object.keys(state.pending).length : 0;
-      if(n) return n+' work order'+(n===1?'':'s')+' · J for public works, restoration or dispatch.';
-      if (Math.hypot(d.x-38,d.y-13)<10 || near(home.trophy)<8) return 'J · Browse your collection or read the bulletin board.';
+      if(n) return n+' work order'+(n===1?'':'s')+' on the town map.';
+      if (Math.hypot(d.x-38,d.y-13)<10 || near(home.trophy)<8) return 'Town map · Collection & bulletin board';
       if (d.y<0) return 'Zona Industrial · Rafa keeps every part. Even the ones that came in two bags.';
       if (d.x>175 && d.y<82) return 'Jacaranda · The lawn on the corner has its own water bill.';
       if (d.x<0 || d.y>148) return 'Paseo del Agua · Follow the orchard back to the yard.';
@@ -230,7 +230,7 @@ export class HomeYardController {
         d.x<120 ? 'El Centro · Kiosco, municipal offices and the afternoon paper.' : 'Bulevar del Sol · Breakfast served until the second breakfast.';
       if (visit.delivery && d.y<30) return 'New arrival · '+visit.delivery+' · See the museum east of the shop.';
     }
-    if (home.lanes.some(z => d.y >= z.y - 2)) return 'Proving ground: free test wrecks, no pay. Blue pad or T rebuilds the range.';
-    return 'Shop on yellow · Dispatch on orange · Follow the west gate into town.';
+    if (home.lanes.some(z => d.y >= z.y - 2)) return 'Practice only · Blue pad resets the range.';
+    return 'Gold for upgrades · Orange for dispatch';
   }
 }

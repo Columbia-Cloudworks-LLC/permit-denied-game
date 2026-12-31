@@ -75,10 +75,36 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="game-root"><canvas tabindex="0"></canvas></div><div id="host"></div>';
   parent = document.querySelector<HTMLElement>('#host')!;
   actions = {
-    mixer: vi.fn(), pageSound: vi.fn(), cloud: vi.fn(), abortMap: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
+    works: vi.fn(), mixer: vi.fn(), pageSound: vi.fn(), cloud: vi.fn(), abortMap: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
     click: vi.fn(), unlockSound: vi.fn(() => Promise.resolve()), titleSound: vi.fn(), homeYard: vi.fn(), clearProgress: vi.fn(),
   };
   menu = new OperatorMenu(parent, actions);
+});
+
+it('offers rehearsals on the title without sending a scored county start', () => {
+  menu.show('title');
+  button('[data-menu-action=sieges]').click();
+  const dialog=parent.querySelector<HTMLDialogElement>('.drill-list')!;
+  expect(dialog.open).toBe(true);
+  const links=[...dialog.querySelectorAll('a')].map(a=>new URL(a.getAttribute('href')!, 'http://127.0.0.1/'));
+  expect(links).toHaveLength(4);
+  expect(links.every(url=>url.searchParams.get('siege')==='1')).toBe(true);
+  expect(links.some(url=>url.searchParams.get('destination')==='gn-6094817')).toBe(true);
+  const route=dialog.querySelector('select')!;
+  route.value='full';
+  route.dispatchEvent(new Event('change', {bubbles:true}));
+  expect([...dialog.querySelectorAll('a')].every(a=>new URLSearchParams(a.search).get('siege')==='full')).toBe(true);
+  button('[data-menu-action=close-sieges]').click();
+  expect(dialog.open).toBe(false);
+  expect(actions.start).not.toHaveBeenCalled();
+});
+
+it('opens the Public Works order from the main menu', async () => {
+  menu.show('title');
+  button('[data-menu-action=works]').click();
+  await Promise.resolve();
+  expect(actions.works).toHaveBeenCalledOnce();
+  expect(actions.start).not.toHaveBeenCalled();
 });
 
 it('only the A.I. Slop text on the main menu opens The Cloud', async () => {

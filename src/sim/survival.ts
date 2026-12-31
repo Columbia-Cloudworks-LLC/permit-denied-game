@@ -169,7 +169,7 @@ export class Survival {
     for (let i = this.attacks.length - 1; i >= 0; i--) {
       const a = this.attacks[i];
       a.delay -= dt;
-      if (a.source.status !== 'operational' || !town.vehicles.includes(a.source) || a.delay < -0.12) {
+      if (a.source === town.countyWorks?.detail?.pinned || a.source === town.countyWorks?.detail?.lead || a.source.status !== 'operational' || !town.vehicles.includes(a.source) || a.delay < -0.12) {
         this.attacks.splice(i, 1);
       } else if (a.delay <= 0 && a.hit === undefined) {
         a.hit = distance(dz, a) < 1.45 && distance(dz, a.source) < 18 && !streetBlocked(town, a.source, dz);
@@ -184,6 +184,9 @@ export class Survival {
         this.salvaged.add(v);
         this.drop(v, 20);
       }
+      const unit = town.countyWorks?.detail;
+      if (town.countyWorks?.siege?.locked) continue;
+      if (unit && (v === unit.lead || v === unit.pinned)) continue;
       const spec = FIRE[v.definitionId];
       if (!spec || v.status !== 'operational' || distance(dz, v) > 16) continue;
       if (!this.next.has(v)) this.next.set(v, this.time + this.rng.range(0.7, 1.8));

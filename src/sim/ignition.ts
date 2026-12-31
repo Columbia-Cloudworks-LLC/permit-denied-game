@@ -10,7 +10,7 @@ import { looseKey } from './loose';
 import type { LooseKind } from './stores';
 
 export type FlashKind =
-  FireballKind | 'arc' | 'steam' | 'flour' | 'impact' | 'engine' | 'meteor' | 'implosion' | 'dust';
+  FireballKind | 'arc' | 'steam' | 'flour' | 'impact' | 'engine' | 'meteor' | 'shell' | 'breach' | 'strafe' | 'implosion' | 'dust';
 export type FireFuel = 'grass' | 'hay' | 'wood' | 'rubber' | 'resin' | 'wet' | 'meal' | 'chip';
 export interface Blast {
   kind: FlashKind;
@@ -52,6 +52,8 @@ export interface BurnState {
     z: number;
     r: number;
     age: number;
+    /** Strike heading for a grazing gouge, in world space. */
+    bearing?: number;
     side?: number;
     wall?: number;
     cell?: Face;
@@ -116,6 +118,14 @@ export function kindle(
   const spot: HotSpot = { fuel, x, y, z, r, age: 0, life, body, vehicle };
   hot.push(spot);
   return spot;
+}
+
+/** A vehicle burns once. The hot spot follows the moving hull through the water simulation. */
+export function igniteWreck(t: Town, h: HazardState, v: Town['vehicles'][number], wet: number) {
+  if (v.status === 'operational' || v.scorched || v.afloat || damp(t, v.x, v.y)) return;
+  v.scorched = true;
+  kindle(h, 'rubber', v.x, v.y, 0.52, 1.15, 13 - 7 * wet, undefined, v.id);
+  burstAt(h, 'engine', v.x, v.y, 0.85, 1.2, Math.cos(v.heading), Math.sin(v.heading));
 }
 
 export function quench(h: HazardState, x: number, y: number, r: number, groundOnly = false) {
@@ -272,11 +282,7 @@ export function fireContact(t: Town, h: HazardState, p: PoolFire, wet: number) {
     }
   for (const r of t.rubble) if (inside(r.x, r.y) && !damp(t, r.x, r.y)) heatRubble(h, r, wet, p.t);
   for (const v of t.vehicles)
-    if (v.status !== 'operational' && !damp(t, v.x, v.y) && inside(v.x, v.y) && !v.scorched) {
-      v.scorched = true;
-      kindle(h, 'rubber', v.x, v.y, 0.52, 1.15, 13 - 7 * wet, undefined, v.id);
-      burstAt(h, 'engine', v.x, v.y, 0.85, 1.2, Math.cos(v.heading), Math.sin(v.heading));
-    }
+    if (inside(v.x, v.y)) igniteWreck(t, h, v, wet);
   if (t.loose) {
     // An airborne cloud can catch the light once as it crosses the flame.
     // Damp forage, mineral dust and settled whole grain stay inert.

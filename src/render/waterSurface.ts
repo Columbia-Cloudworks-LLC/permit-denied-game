@@ -75,9 +75,14 @@ void main(){
  vec2 q=p*vec2(1.17,5.8)+wind*1.73+vec2(.72,-1.16)*t;
  float r=n(q)+.52*n(q*2.63+vec2(-1.51,.45)*t);
  float fine=n(p*vec2(8.,17.)+vec2(1.4,-2.2)*t+wind*3.);
+ // Anchor shallow fingers to patches of ground. Only the crests move,
+ // so a receding front leaves the same irregular wet line it arrived on.
+ float bank=n(p*vec2(.27,.42)+n(p*.73)*.42);
  float shore=n(p*1.93)+.53*n(p*4.8)+.2*fine;
- float water=smoothstep(.0025,.018,depth*(1.+.57*shore));
- float wet=sat(damp*.68+shore*damp*.33);
+ float edgeNoise=bank*.92+.38*shore;
+ float bed=depth*(1.+clamp(edgeNoise,-.81,.74));
+ float water=smoothstep(.004,.042,bed);
+ float wet=sat(damp*(.77+.32*shore+.25*bank));
  float wave=smoothstep(.018,.35,depth);
  float sky=sat(.47+.32*wind+.5*r+.18*fine);
  vec3 deep=mix(vec3(.041,.21,.32),vec3(.29,.68,.74),sky);
@@ -96,10 +101,14 @@ void main(){
  float boil=n(p*vec2(4.,7.)+2.2*curl+vec2(1.,-3.5)*t);
  float foam=froth*(.91+.42*curl+.77*boil+.58*fine+.26*wind);
  float lace=smoothstep(.51,1.02,foam);
- float rim=(1.-smoothstep(.011,.074,depth))*smoothstep(.49,.82,froth+boil*.48+.45*shore);
+ float lip=smoothstep(.009,.026,bed)*(1.-smoothstep(.024,.079,bed));
+ float rim=lip*smoothstep(.21,.69,froth+.31*boil+.5*shore+.15*curl+.15);
+ // Muddy runoff in ankle-deep water lets grass and lane lines show through.
+ float silt=(1.-smoothstep(.034,.16,bed))*sat(.51+.67*bank+.3*curl);
+ sea=mix(sea,vec3(.31,.36,.28)*vTint.rgb,silt*.63);
  vec3 white=mix(vec3(.61,.84,.88),vec3(1.,1.,.98),sat(.56+fine+boil+.5*curl))*mix(vTint.rgb,vec3(1.),.29);
  sea=mix(sea,white,sat(lace+.6*rim));
- float a=mix(.51*wet,.67+.25*wave+.12*streak+.3*lace,water);
+ float a=mix(.46*wet,.56+.33*wave+.13*streak+.27*lace+.12*rim,water);
  vec3 color=mix(vec3(.065,.114,.12)*vTint.rgb,sea,water);
  finalColor=vec4(color,1.)*(min(.96,a)*vTint.a);
 }`;

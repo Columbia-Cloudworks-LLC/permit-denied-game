@@ -30,12 +30,27 @@ describe('sandbox play', () => {
     expect(hud('#hud-campaign').hidden).toBe(true);
   });
 
-  it('gives the map the whole viewport and disables hidden controls until the HUD returns', () => {
+  it('restricts hidden HUD and debug hotkeys to the test map', async () => {
     const toggle = () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F8' }));
       frames(2);
     };
     const root = document.querySelector<HTMLElement>('#hud-root')!;
+    toggle();
+    expect(root.inert).toBe(false);
+    expect(root.querySelector('#debug-toggle,#mobile-debug')).toBeNull();
+    vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await internal.hud.onDebugStart!();
+    expect(internal.town.yard).toBeFalsy();
+    await internal.hud.onDebugStart!();
+    frames(2);
+    expect(internal.town.yard).toBeTruthy();
+    expect(internal.hud.binder.open).toBe(true);
+    internal.hud.closeDebug();
+    key('v');frames(1);key('v','keyup');
+    expect(internal.town.roadCar).toBeTruthy();
+    key('`');frames(1);key('`','keyup');
+    expect(internal.renderer.debug.perf).toBe(true);
     toggle();
     expect(root.inert).toBe(true);
     expect(root.classList.contains('no-hud')).toBe(true);
@@ -145,21 +160,21 @@ describe('sandbox play', () => {
     expect(internal.mode).toBe('play');
   });
 
-  it('answers the play keys: mute, restart, new layout, road car, overview, and perf', () => {
+  it('retains driving shortcuts and ignores spawns and performance keys outside the test map', () => {
     useSmallCountyLayouts();
     const seed = (game.snapshot() as { seed: number }).seed;
     key('m'); frames(1);
     key('n'); frames(1); internal.frame(5);
     expect(game.snapshot().seed).not.toBe(seed);
     key('r'); frames(1); internal.frame(5);
-    key('v'); frames(1);
-    expect(internal.town.roadCar).toBeTruthy();
+    const spawn=vi.spyOn(game, 'spawnPolice');
+    key('v');key('p');frames(1);
+    expect(internal.town.roadCar).toBeFalsy();
+    expect(spawn).not.toHaveBeenCalled();
     key('g'); frames(1);
     expect(internal.renderer.showNhood).toBe(true);
     key('`'); frames(1);
-    expect(internal.renderer.debug.perf).toBe(true);
-    expect(document.querySelector('#perf-root')).not.toBeNull();
-    key('`'); frames(1);
+    expect(internal.renderer.debug.perf).toBe(false);
   });
 
   it('temporarily follows the dozer through town-wide failure and respects a manual view change', () => {
@@ -261,6 +276,8 @@ describe('sandbox play', () => {
     click('[data-menu-action=abort-state]');
     click('[data-menu-action=leave]');
     internal.frame(5);
+    // A cold map bundle can take longer than waitFor's polling window on shared runners.
+    await vi.dynamicImportSettled();
     await vi.waitFor(() => expect(menu.querySelector('#operator-heading')!.textContent).toBe('Wisconsin'));
     expect(internal.campaign).toBeNull();
     expect(internal.mode).toBe('title');

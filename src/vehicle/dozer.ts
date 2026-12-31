@@ -19,6 +19,8 @@ export interface Dozer {
   motionStartX?: number;
   motionStartY?: number;
   pileResistance?: number;
+  /** Brief driveline load after throwing a braked axle. Reverse releases it. */
+  axleLoad?: number;
   /** Throttle last commanded, -1 to 1. A stalled dozer still pushing forward keeps digging. */
   throttle?: number;
   x: number;
@@ -68,6 +70,7 @@ export interface Dozer {
 
 /** What the renderer needs to dress the machine; the sim never reads it. */
 export interface DozerLook {
+  upgrades?: import('../game/career').DozerLoadout['upgrades'];
   plates?: number;
   dentedPlate?: boolean;
   engineDamage?: number;
@@ -157,6 +160,7 @@ export interface DriveInput {
 
 export function stepDozer(d: Dozer, input: DriveInput, dt: number): void {
   d.throttle = input.throttle;
+  if (d.axleLoad) d.axleLoad = input.throttle < 0 ? 0 : Math.max(0, d.axleLoad - dt);
   d.motorTime += dt;
   d.rotor += dt * (2 + 17 * Math.abs(input.throttle));
   // Loose fittings overshoot the hull. Keep this spring out of contact physics.
@@ -264,7 +268,8 @@ function nextAlongSpeed(d: Dozer, input: DriveInput, along: number, scrub: numbe
   const target = (throttle > 0 ? (input.topSpeed ?? DOZER.maxSpeed) * Math.min(1, throttle) : DOZER.maxReverse * Math.max(-1, throttle)) * reach;
   const scrubbing = scrub > 0 && Math.sign(along) === Math.sign(target) && Math.abs(along) > Math.abs(target);
   const acc = scrubbing ? DOZER.scrubDecel : throttle > 0 ? (input.accel ?? DOZER.accel) : DOZER.reverseAccel;
-  const next = approach(along, target, acc * dt * (1 - grade));
+  const transfer = d.axleLoad && throttle > 0 ? .18 : 1;
+  const next = approach(along, target, transfer * acc * dt * (1 - grade));
   return d.pushT > 0 && throttle > 0 ? next + DOZER.pushForce * dt : next;
 }
 

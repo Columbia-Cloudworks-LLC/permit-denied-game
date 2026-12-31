@@ -44,6 +44,12 @@ See [the standard calculation](../../src/game/campaignRun.ts) and [city project 
 | [Flatiron sheds](../../src/game/newYorkMission.ts) | Hit the three green sheds. | Check all 18 bays and wait for settlement. Damage to the Flatiron changes the response. |
 | [Clean Sweep](../county-contracts.md) | Follow the marker through the block. | The specialty contract accepts a settled 77% loss. |
 
+### Check a vehicle crossing
+
+Drive behind a tank, then cross in front. The nearer hull should cover the farther one. A burned turret stays with its wreck until the vehicle leaves the street. Use the [traffic guide](../traffic.md) to check blade contact.
+
+For a [Chinook lift](../../src/sim/jointSupport.ts), put an eligible vehicle within 16 metres of the dozer. A nearby wreck takes priority. Drive under the load. The cargo should keep its height and leave the road clear. At tick 137 it returns to street collisions before the impact. Repeat with the rocket booster active. Flight timing follows the [60 Hz simulation clock](../../src/sim/sortieClock.ts), even when one tick requires several collision checks.
+
 ### Protect the neighboring site
 
 The shared city check treats a building as intact only while it remains in play and every structural cell retains full health. Even one damaged cell can cost the bonus. Some jobs check a different object, such as a sign or monorail support.

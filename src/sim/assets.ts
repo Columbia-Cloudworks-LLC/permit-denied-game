@@ -42,6 +42,7 @@ export function destroyProp(
   const cx = prop.x + prop.w * 0.5;
   const cy = prop.y + prop.d * 0.5;
   const [nx, ny] = norm(cx - impactX, cy - impactY);
+  if (def.id === 'fire-hydrant' || def.blackout) town.countyWorks?.rupture(prop, nx, ny, !!def.blackout);
   if (def.id === 'fire-hydrant') spill(town,'hydrant',cx,cy,.59,nx,ny);
   const supply = supplies.get(def.id);
   if (supply) {

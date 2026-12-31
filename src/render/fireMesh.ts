@@ -55,7 +55,20 @@ vec3 fire(float h) {
  return mix(base,vec3(1.,1.,.86),smoothstep(.70,1.15,h));
 }
 void paint(vec3 col, float opacity, vec3 light){
- float cover=1.-vShield.z*(1.-smoothstep(.76,1.28,length(vShield.xy)));
+ // Negative cover selects a projected guard room instead of a soft cab
+ // mask. Its floor and roof are 2.65-unit diamonds, two units apart.
+ float cover;
+ if(vShield.z<0.){
+   vec2 d=abs(vShield.xy*vec2(37.,21.));
+   float edge=max(d.x-56.,d.y+.5*d.x-42.);
+   cover=smoothstep(-1.2,1.2,edge);
+   light*=cover;
+ }else{
+   // A stack of additive flashes used to bleach the cab even though smoke
+   // opacity was cut away. Keep a small warm spill on the outer rails.
+   cover=1.-vShield.z*(1.-smoothstep(.84,1.48,length(vShield.xy)));
+   light*=.035+.965*cover;
+ }
  float a=sat(opacity)*cover;
  finalColor=vec4(a*col+light,a)*(vFlow.z*vTint.a);
 }

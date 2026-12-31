@@ -99,6 +99,9 @@ export interface Town {
   /** Local depth-sorted scenery. The fitted surface and structural cells own all collisions. */
   wreckSpawn?: typeof import('../wreck/pose').spawnStyled;
   wrecks?: import('../wreck/runtime').WreckRun[];
+  countyWorks?: import('../game/countyWorks').CountyWorks;
+  works?: import('../game/publicWorks').PublicWorks;
+  wallStrike?: (v: VehicleState, b: Building, x: number, y: number, nx: number, ny: number, speed: number) => void;
   stepSite?: (dozer: import('../vehicle/dozer').Dozer, dt: number, particles: import('../fx/particles').ParticlePool, events: import('../structure/types').WorldEvent[]) => number;
   /** A tall foreground structure can mask the machine. Use the driver locator in play. */
   siteOccludes?: (x:number,y:number)=>boolean;

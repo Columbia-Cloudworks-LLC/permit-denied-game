@@ -26,7 +26,7 @@ export const LETTERS: Record<string, string> = {
   Y:'101101010010010', Z:'111001010100111', ' ':'000000000000000',
   '0':'111101101101111','1':'010110010010111','2':'110001010100111','3':'110001010001110',
   '4':'101101111001001','5':'111100110001110','6':'011100111101111','7':'111001010010010',
-  '8':'111101111101111','9':'111101111001110',
+  '8':'111101111101111','9':'111101111001110','%':'101001010100101',
 };
 
 type Pose = NonNullable<ReturnType<typeof facadeDetailPose>>;
@@ -96,7 +96,7 @@ export function wallPlaneDepth(b: Building, span: WallSpan): number {
 
 export function labelPixels(w:number,text:string,v:number,height:number,fill:number,pixel:(x:number,y:number,size:number)=>void) {
     const unit = Math.min((w - .2) / (text.length * 4), height / 5), left = (w - (text.length * 4 - 1) * unit) / 2;
-    [...text].forEach((ch, i) => [...LETTERS[ch]!].forEach((bit, j) => {
+    [...text].forEach((ch, i) => [...(LETTERS[ch] ?? LETTERS[' '])].forEach((bit, j) => {
       if (bit === '1') pixel(left + (i * 4 + j % 3) * unit, v + (4 - Math.floor(j / 3)) * unit, unit * fill);
     }));
 }

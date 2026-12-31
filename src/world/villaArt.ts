@@ -142,9 +142,11 @@ export function finishVilla(t:Town,stage:number,state:Renewal,works:Building[],o
   const pieces:(DecorPiece & {cmd:CachedDraw; host?:Building; animated:boolean})[]=[];
   const live:DecorPiece[]=[];
   let time=0;
+  const serviceDecor=t.placeDecor;
   t.placeDecor=(_t,dozer,clock)=>{
     time=clock;
     live.length=0;
+    if (serviceDecor) live.push(...serviceDecor(_t,dozer,clock));
     for(const p of pieces){
       if(p.host) {
         if(!standing(p.host)) continue;

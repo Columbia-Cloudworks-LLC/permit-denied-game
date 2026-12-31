@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { missionLines } from './wiki-dialogue.mjs';
 import { buildPages, catalogs, render, table, validatePages } from './wiki.mjs';
@@ -18,6 +19,11 @@ test('index fixed choices and notices without evaluating game code or partial ph
   assert.deepEqual(result.map(row => [row.line, row.text]), [
     [2, 'Welcome.'], [4, 'Closed today.'], [5, 'Try again.'], [5, 'Approved.'], [5, 'Denied.'],
   ]);
+});
+
+test('index both county outcomes without sound cues or incomplete phrases', () => {
+  const source = "this.report(hit ? 'Complete' : 'Missed', 'dispatch'); this.report('No. ' + id, 'alert');";
+  assert.deepEqual(missionLines('countyWorks.ts', source).map(row => row.text), ['Complete', 'Missed']);
 });
 
 test('escape table cells and stop on missing fields, files, pages and headings', () => {
@@ -57,5 +63,9 @@ test('the seven published files cover the current game and produce stable checks
   }
   assert.match(jokes, /11:59 AM · LATE FEE REVERSED/);
   assert.match(jokes, /12:01 PM · APPEAL DISMISSED/);
+  assert.match(jokes, /We have footage of the entire incident/);
+  assert.match(jokes, /Sweep intercepted/);
+  const reply = '“Good. Keep the part where you did it.”';
+  assert.ok(jokes.includes(reply) && readFileSync('src/render/publicWorks.ts', 'utf8').includes(reply));
   assert.ok(jokes.includes('https://www.cityofdubuque.org/1596/Town-Clock'));
 });

@@ -1,37 +1,45 @@
 export { ChicagoMission, chicagoSalvage } from './chicagoMission';
 export { ChicagoSigns } from '../render/chicagoSigns';
-import { ShutdownTower } from './shutdownTower';
-import { BoilNotice } from './boilNotice';
-import { BasementDeposit } from './basementDeposit';
-import { UraniumCityMission } from './uraniumCityMission';
-import { SeattleMission } from './seattleMission';
-import { JordanValleyMission } from './jordanValleyMission';
-import { HoustonMission } from './houstonMission';
-import { isNationalCapital } from './nationalCapital';
-import { OttawaMission } from './ottawaMission';
-import { WashingtonMission } from './washingtonMission';
-import { BransonMission } from './bransonMission';
-import { DubuqueMission } from './dubuqueMission';
-import { LosAngelesMission } from './losAngelesMission';
-import { AustinMission } from './austinMission';
-import { NewYorkMission } from './newYorkMission';
+import { isNationalCapital, OTTAWA_ID } from './nationalCapital';
 import type { Town } from '../world/town';
+import type { CityProjects } from './cityProjects';
+
+type Mission = (town: Town, contract: string) => CityProjects | undefined;
+const missions: Record<string, () => Promise<Mission>> = {
+  'uranium-city': async () => {
+    const [{ ShutdownTower }, { BoilNotice }, { BasementDeposit }, { UraniumCityMission }] = await Promise.all([
+      import('./shutdownTower'), import('./boilNotice'), import('./basementDeposit'), import('./uraniumCityMission'),
+    ]);
+    return (town, contract) => {
+      if (contract === 'shutdown') return new ShutdownTower(town);
+      if (contract === 'water') return new BoilNotice(town);
+      if (contract === 'deposit') return new BasementDeposit(town);
+      return new UraniumCityMission(town);
+    };
+  },
+  seattle: () => import('./seattleMission').then(({ SeattleMission }) => (town, contract) => new SeattleMission(town, contract)),
+  'jordan-valley': () => import('./jordanValleyMission').then(({ JordanValleyMission }) => (town, contract) =>
+    contract === 'standard' ? new JordanValleyMission(town) : undefined),
+  houston: () => import('./houstonMission').then(({ HoustonMission }) => town => new HoustonMission(town)),
+  ottawa: () => import('./ottawaMission').then(({ OttawaMission }) => (town, contract) =>
+    contract === 'standard' ? new OttawaMission(town) : undefined),
+  'washington-dc': () => import('./washingtonMission').then(({ WashingtonMission }) => (town, contract) =>
+    contract === 'standard' ? new WashingtonMission(town, sharedCountyProgress().districtReferences()) : undefined),
+  branson: () => import('./bransonMission').then(({ BransonMission }) => town => new BransonMission(town)),
+  dubuque: () => import('./dubuqueMission').then(({ DubuqueMission }) => (town, contract) =>
+    contract === 'standard' ? new DubuqueMission(town) : undefined),
+  'los-angeles': () => import('./losAngelesMission').then(({ LosAngelesMission }) => town => new LosAngelesMission(town)),
+  austin: () => import('./austinMission').then(({ AustinMission }) => town => new AustinMission(town)),
+  'new-york-city': () => import('./newYorkMission').then(({ NewYorkMission }) => town => new NewYorkMission(town)),
+};
+const ready = new Map<string, Mission>();
+async function prepareMission(id?: string) {
+  if (id && Object.hasOwn(missions, id) && !ready.has(id)) ready.set(id, await missions[id]());
+}
+if (typeof window === 'undefined' || import.meta.env.MODE === 'test') await Promise.all(Object.keys(missions).map(prepareMission));
 
 export function projectsForCity(id: string | undefined, town: Town, contract = 'standard') {
-  if (id === 'uranium-city' && contract === 'shutdown') return new ShutdownTower(town);
-  if (id === 'uranium-city' && contract === 'water') return new BoilNotice(town);
-  if (id === 'uranium-city' && contract === 'deposit') return new BasementDeposit(town);
-  if (id === 'uranium-city') return new UraniumCityMission(town);
-  if (id === 'seattle') return new SeattleMission(town, contract);
-  if (id === 'jordan-valley' && contract === 'standard') return new JordanValleyMission(town);
-  if (id === 'houston') return new HoustonMission(town);
-  if (id === 'ottawa' && contract === 'standard') return new OttawaMission(town);
-  if (id === 'washington-dc' && contract === 'standard') return new WashingtonMission(town, sharedCountyProgress().districtReferences());
-  if (id === 'branson') return new BransonMission(town);
-  if (id === 'dubuque' && contract === 'standard') return new DubuqueMission(town);
-  if (id === 'los-angeles') return new LosAngelesMission(town);
-  if (id === 'austin') return new AustinMission(town);
-  if (id === 'new-york-city') return new NewYorkMission(town);
+  return id ? ready.get(id)?.(town, contract) : undefined;
 }
 
 export { postcard } from '../render/postcard';
@@ -43,6 +51,8 @@ export { postcard } from '../render/postcard';
 import { sharedCountyProgress } from './countyProgress';
 import { destinationById, destinationFor } from '../world/destinations';
 import { prepareSiteArt } from '../world/cityPlans/siteArt';
+import { prepareDistrictPlans } from '../world/cityPlans';
+import { prepareDestinationPlan } from '../world/destinationPlans';
 import { applyProfile } from '../world/placeProfiles';
 import { countyAt, countyEnvironment, COUNTIES_PER_REGION } from '../world/counties';
 import { regionalPlacement } from '../world/regionalCatalog';
@@ -106,7 +116,8 @@ export function validReplaySite({ rules, campaign }: Pick<Playthrough, 'rules' |
   if (!rules.regionId || !rules.countyIndex) return !county && rules.destinationId === undefined;
   const site = destinationFor(rules.regionId, rules.countyIndex, rules.destinationId);
   if (!site) return false;
-  if (isNationalCapital(site.regionId, site.id) && !sharedCountyProgress().isUnlocked(rules.kind, site.regionId, site.index, site.id)) return false;
+  if (rules.battle && (site.id !== OTTAWA_ID || !campaign || rules.kind !== 'challenge')) return false;
+  if (!rules.battle && !rules.siege && isNationalCapital(site.regionId, site.id) && !sharedCountyProgress().isUnlocked(rules.kind, site.regionId, site.index, site.id)) return false;
   if (!campaign) return true;
   return !!county && destinationFor(county.regionId, county.index, county.destinationId)?.id === site.id;
 }
@@ -124,5 +135,10 @@ export async function prepareCountyArt(regionId: string, destinationId?: string)
     const original = destinationFor(regionId, index);
     if (original?.planId) ids.add(original.id);
   }
-  await Promise.all(Array.from(ids, prepareSiteArt));
+  await Promise.all([
+    prepareDistrictPlans(regionId),
+    ...Array.from(ids, prepareDestinationPlan),
+    ...Array.from(ids, prepareSiteArt),
+    ...Array.from(ids, id => prepareMission(destinationById(id)?.planId)),
+  ]);
 }

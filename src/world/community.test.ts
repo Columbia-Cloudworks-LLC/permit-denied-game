@@ -48,3 +48,20 @@ describe('Villa Porvenir service district',()=>{
     expect(view.vehicles.length).toBe(count);
   });
 });
+
+it('fits a working hoist and trades service bays for trophies without blocking the shop',()=>{
+  const yard=(countiesCleared:number)=>createTown({seed:86,populate:t=>populateHomeYard(t,{...options,countiesCleared})});
+  const fresh=yard(0), complete=yard(18);
+  expect(fresh.vehicles.filter(v=>v.yardOwner==='service')).toHaveLength(3);
+  expect(complete.vehicles.some(v=>v.yardOwner==='service')).toBe(false);
+  expect(complete.vehicles.filter(v=>v.yardOwner==='trophy')).toHaveLength(6);
+  const hoist=fresh.buildings.find(b=>b.lotId==='vp.service-hoist')!;
+  const live=()=>fresh.placeDecor!(fresh,fresh.home!.exit,.6).some(p=>p.x===hoist.x && p.y===hoist.y && p.h===5);
+  expect(live()).toBe(true);
+  hoist.cells[0].state='breached';
+  expect(live()).toBe(false);
+  for(const b of fresh.buildings.filter(b=>b.lotId?.startsWith('vp.service-'))) {
+    const {x,y}=fresh.home!.exit;
+    expect(x+1.5<b.x || x-1.5>b.x+b.cellSize*b.w || y+1.5<b.y || y-1.5>b.y+b.cellSize*b.d).toBe(true);
+  }
+});

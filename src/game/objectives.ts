@@ -104,11 +104,12 @@ export class MapObjectives implements Checklist {
   private checks: (() => void)[] = [];
   bonusPaid = 0;
 
-  constructor(town: Town, readonly arcade: ArcadeRun, level: CampaignLevelDef, city?: string, chicago?: ChicagoMission, projects?: CityProjects) {
+  constructor(town: Town, readonly arcade: ArcadeRun, level: CampaignLevelDef, city?: string, chicago?: ChicagoMission, projects?: CityProjects, drill = false) {
     this.victoryLine = projects?.victoryLine;
     this.ceremonial = level.index === 7 || arcade.job === 'finale';
     const authority = town.authority;
     if (authority) authority.nextRamShock = 0;
+    if (drill) return;
     const add = (text: string, short: string, check: (task: Task) => boolean, target?: Building) => {
       const speaker = target && retributionFor(target.archetypeId);
       const task: Task = { text: speaker ? text + ' (' + speaker + ' +1)' : text, short, target, done: false };
@@ -218,11 +219,7 @@ export class MapObjectives implements Checklist {
       this.salvageGoal = level.dollarTarget;
       add(cashText, 'Salvage $' + level.dollarTarget.toLocaleString('en-US'), cashGoal);
     }
-    const bonus = (text: string, reward: {cash: number} | {seconds: number}, check: (task: Task) => boolean) => {
-      const task: Task = { text, short: text, done: false, ...reward };
-      this.extras.push(task);
-      this.checks.push(() => { if (!task.done) task.done = check(task); });
-    };
+    const bonus = this.optional.bind(this);
     if (projects) {
       for (const extra of projects.extras) bonus(extra.text, { cash: extra.cash }, task => {
         const earned = extra.earned();
@@ -246,6 +243,24 @@ export class MapObjectives implements Checklist {
       task.detail = arcade.structures + '/' + count;
       return arcade.structures >= count;
     });
+  }
+
+  operation(short:string, text:string, inspect:()=>{done:boolean;detail:string}, target?:Building) {
+    const task: Task = { short, text, target, ...inspect() };
+    this.required.push(task);
+    this.checks.push(()=>{ if(!task.done) Object.assign(task,inspect()); });
+  }
+
+  front(short: string, check: () => boolean, detail: () => string) {
+    const task: Task = { short, text: short + ' · Open the siege board with B.', done: false, detail: detail() };
+    this.required.push(task);
+    this.checks.push(() => { task.done = check(); task.detail = detail(); });
+  }
+
+  optional(text: string, reward: {cash: number} | {seconds: number}, check: (task: Task) => boolean) {
+    const task: Task = { text, short: text, done: false, ...reward };
+    this.extras.push(task);
+    this.checks.push(() => { if (!task.done) task.done = check(task); });
   }
 
   private lastShown = -1;

@@ -25,26 +25,26 @@ export class EncounterField {
   private revision = -1;
   target = -1;
 
-  constructor(town: Town, clear: ReturnType<typeof footpaths>['clear'], radius: number) {
-    this.startX = town.spawnX - middle * size;
-    this.startY = town.spawnY - middle * size;
+  constructor(town: Town, clear: ReturnType<typeof footpaths>['clear'], radius: number, origin?: { x: number; y: number }) {
+    this.startX = (origin?.x ?? town.spawnX) - middle * size;
+    this.startY = (origin?.y ?? town.spawnY) - middle * size;
     for (let v = 1; v < N - 1; v++)
       for (let u = 1; u < N - 1; u++) {
         const i = v * N + u,
           x = this.x(i),
           y = this.y(i);
         if (
-          !clear(x, y, true) ||
+          !clear(x, y, true) || (radius > 0 && (
           !clear(x - radius, y - radius, true) ||
           !clear(x + radius, y - radius, true) ||
           !clear(x - radius, y + radius, true) ||
-          !clear(x + radius, y + radius, true)
+          !clear(x + radius, y + radius, true)))
         )
           continue;
         this.base[i] = 1;
         this.floor[i] = town.network.grade ? heightAt(town.network.grade, x, y) : 0;
       }
-    this.route(town, town.spawnX, town.spawnY);
+    this.route(town, origin?.x ?? town.spawnX, origin?.y ?? town.spawnY);
   }
 
   x(i: number) {

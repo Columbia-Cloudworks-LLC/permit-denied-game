@@ -1,3 +1,6 @@
+import { burstAt, charAt } from './ignition';
+import { hazardsOf } from './fuse';
+import { damp } from './saturation';
 import { DEBRIS, DOZER } from '../game/constants';
 import type { ParticlePool } from '../fx/particles';
 import { applyCellDamage } from '../structure/building';
@@ -94,7 +97,13 @@ function detonate(town: Town, dozer: Dozer, particles: ParticlePool, events: Wor
     rubble.sleeping = false;
     rubble.sleepT = 0;
   }
-  scorch(town, x, y, r * 0.75);
+  const h = hazardsOf(town);
+  const wet = damp(town, x, y);
+  burstAt(h, wet ? 'steam' : 'shell', x, y, 0.58, r * 0.71, Math.cos(dozer.heading), Math.sin(dozer.heading));
+  if (!wet) {
+    scorch(town, x, y, r * 0.75);
+    charAt(h, x, y, 0.03, r * 0.45);
+  }
   particles.sparks(x, y, 0, 0, 14 + tier * 6, 3.4);
   particles.radialDust(x, y, r * 0.8, 18 + tier * 4);
   particles.burst('dust', x, y, 0.8, 1.6);

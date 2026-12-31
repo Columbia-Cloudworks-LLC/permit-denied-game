@@ -1,0 +1,454 @@
+#hud-root .operator-menu .raids {
+  width: min(750px, 94vw);
+  padding: 0;
+  margin: auto;
+  max-height: 94dvh;
+  overflow: auto;
+  background: #12232e;
+  color: #f6efd8;
+  border: 1px solid #dcaf5f;
+  border-radius: 8px;
+  box-shadow: 0 22px 80px #0009;
+  text-align: left;
+  font: 500 14px/1.4 system-ui;
+}
+.raids::backdrop {
+  background: #081220c9;
+}
+#hud-root .operator-menu .raids > button {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  min-height: 32px;
+  width: 33px;
+  padding: 0;
+  border: 1px solid #8ca6ae;
+  background: #162c38;
+  color: #fbdd9d;
+  font-size: 22px;
+}
+#hud-root .raids section {
+  padding: 23px;
+  background: repeating-linear-gradient(135deg, transparent 0 10px, #9fdde502 10px 11px);
+}
+#hud-root .raids header {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+#hud-root .raids h2 {
+  font: 900 clamp(23px, 4vw, 36px)/1.14 system-ui;
+  color: #fff5dc;
+  letter-spacing: -0.04em;
+  margin: 3px 0 12px;
+}
+#hud-root .raids strong {
+  color: #ffce69;
+}
+#hud-root .raids p {
+  margin: 6px 0 0;
+  color: #bcd3da;
+  font: 500 14px/1.4 system-ui;
+}
+#hud-root .raids small {
+  font: 800 11px/1.2 var(--mono);
+  color: #91daca;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.op-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 17px 0;
+}
+#hud-root .op-list article {
+  background: #203746;
+  border: 1px solid #4a6570;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: 37px 1fr;
+  gap: 9px;
+  border-radius: 4px;
+}
+#hud-root .op-list aside {
+  color: #ffcc68;
+  text-align: center;
+}
+#hud-root .op-list aside svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+#hud-root .op-list h3 {
+  font: 800 18px/1.15 system-ui;
+  color: #fff3d3;
+  margin: 4px 0;
+}
+#hud-root .op-list nav,
+#hud-root .op-list footer {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  color: #c7dde0;
+  font: 600 12px/1.35 system-ui;
+}
+#hud-root .op-list footer span {
+  font-size: 16px;
+  white-space: nowrap;
+  color: #ffcc68;
+}
+.op-north {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: #c5e0df;
+  font-size: 13px;
+  background:
+    repeating-linear-gradient(120deg, #7bead106 0 12px, transparent 12px 24px),
+    linear-gradient(110deg, #194048, #172f43 53%, #4c3040);
+  border: 1px solid #689397;
+  border-left: 4px solid #fa7954;
+  padding: 12px 14px;
+  margin-top: 12px;
+  border-radius: 5px;
+}
+#hud-root .op-north h3 {
+  margin: 2px 0;
+  color: #fff2d4;
+  font: 900 20px/1.15 system-ui;
+}
+#hud-root .op-north nav {
+  display: flex;
+  margin-left: auto;
+  gap: 7px;
+  white-space: nowrap;
+}
+#hud-root .op-north a:focus-visible {
+  outline: 2px solid white;
+}
+#hud-root .op-north a,
+#hud-root .op-list a {
+  color: #ffdd97;
+  font: 800 14px system-ui;
+  text-align: center;
+  flex: 1;
+  background: #101f2b;
+  padding: 10px;
+  border: 1px solid #729198;
+  border-radius: 4px;
+  text-decoration: none;
+}
+#hud-root .op-north a.op-deploy,
+#hud-root .op-list a.op-deploy {
+  color: #132334;
+  background: #ffce69;
+  border-color: #ffce69;
+}
+#hud-root .op-list a:is(:hover, :focus-visible) {
+  outline: 2px solid #fff;
+}
+@media (max-width: 680px) {
+  .op-list {
+    grid-template-columns: 1fr;
+  }
+  #hud-root .raids section {
+    padding: 18px;
+  }
+}
+
+#hud-root .operator-menu .raids {
+  width: min(842px, 96vw);
+}
+#hud-root .raids section {
+  padding: 18px 22px;
+}
+#hud-root .raids h2 {
+  margin-bottom: 4px;
+}
+#hud-root .raids .op-list {
+  margin: 10px 0 12px;
+}
+#hud-root .raids .op-list article {
+  padding: 10px 13px;
+  gap: 7px;
+}
+#hud-root .jc-routes {
+  display: flex;
+  gap: 9px;
+  margin-top: 12px;
+}
+#hud-root .jc-routes button {
+  background: #142b37;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  box-shadow: none;
+  color: #aec2c4;
+  flex: 1;
+  padding: 9px 12px;
+  min-height: 39px;
+  cursor: pointer;
+  border: 1px solid #475f69;
+  border-radius: 4px;
+  font: 800 13px/1.2 var(--mono);
+}
+#hud-root .jc-routes button[aria-pressed='true'] {
+  color: #aff1dd;
+  border-color: #83d7c2;
+  background: #1d4349;
+}
+#hud-root .jc-routes button[data-nation='ca'][aria-pressed='true'] {
+  color: #ffb59e;
+  border-color: #da8b7e;
+  background: #452e3b;
+}
+#hud-root .raids .jc-north article {
+  background: linear-gradient(120deg, #293741, #222c3b);
+  border-color: #74616a;
+}
+#hud-root .raids .jc-north aside,
+#hud-root .raids .jc-north small {
+  color: #ffae98;
+}
+#hud-root .raids article.jc-next {
+  border-color: #ffca5e;
+  box-shadow: inset 3px 0 #ffca5e;
+}
+.jc-trial {
+  border: 1px solid #657c7c;
+  border-left: 4px solid #f6be58;
+  border-radius: 5px;
+  padding: 10px 14px;
+  background: linear-gradient(100deg, #34413e, #182d40);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.jc-trial aside {
+  width: 36px;
+  color: #ffbc69;
+}
+#hud-root .jc-trial h3 {
+  margin: 0;
+  font: 900 19px/1.15 system-ui;
+  color: #ffe5aa;
+}
+.jc-trial nav {
+  display: flex;
+  margin-left: auto;
+  gap: 8px;
+}
+#hud-root .jc-trial a {
+  font: 800 13px/1.2 system-ui;
+  padding: 9px 14px;
+  background: #ffcb70;
+  color: #112a31;
+  text-decoration: none;
+  border-radius: 4px;
+}
+@media (min-width: 780px) and (max-height: 810px) {
+  #hud-root .raids section {
+    padding: 12px 18px;
+  }
+  #hud-root .raids h2 {
+    font-size: 29px;
+    margin: 0 0 2px;
+  }
+  #hud-root .raids .op-north {
+    padding: 8px 12px;
+    margin: 9px 0;
+  }
+  #hud-root .raids .op-list {
+    gap: 7px;
+    margin: 7px 0;
+  }
+  #hud-root .raids .op-list article {
+    padding: 7px 11px;
+    gap: 5px;
+  }
+  #hud-root .raids .jc-routes {
+    margin-top: 7px;
+  }
+  #hud-root .raids .jc-trial {
+    padding: 6px 12px;
+  }
+  #hud-root .raids p {
+    font-size: 13px;
+  }
+}
+@media (max-width: 620px) {
+  #hud-root .raids section {
+    padding: 12px;
+  }
+  #hud-root .jc-routes button {
+    font-size: 11px;
+    padding: 5px;
+    gap: 4px;
+  }
+}
+
+#hud-root .operator-menu .raids {
+  width: min(974px, 95vw);
+  border-color: #778d95;
+  box-shadow: 0 27px 120px #030d16b3;
+  background: #0f1d27;
+}
+#hud-root .raids .op-list article {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(130deg, #223a43, #18282f);
+  border: 1px solid #506c6e;
+  border-radius: 9px;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 11px;
+  padding: 0 14px 11px;
+}
+#hud-root .raids .jc-north article {
+  background: linear-gradient(130deg, #253541, #222b38);
+  border-color: #5f7077;
+}
+#hud-root .raids .op-scene {
+  height: 78px;
+  margin: 0 -14px 3px;
+  grid-column: 1/-1;
+  width: calc(100% + 28px);
+  display: block;
+}
+#hud-root .raids .op-list article.jc-next {
+  border-color: #ffce6c;
+}
+#hud-root .raids .op-list aside {
+  font-size: 0;
+}
+#hud-root .raids .op-list article aside small {
+  display: none;
+}
+#hud-root .raids .op-list nav {
+  grid-column: auto;
+  flex-direction: column;
+  min-width: 94px;
+  gap: 4px;
+}
+#hud-root .raids .op-list a {
+  width: 100%;
+  padding: 7px 9px;
+}
+#hud-root .raids .op-list article div span {
+  font: 600 12px/1.1 system-ui;
+  color: #bbd0d4;
+}
+#hud-root .raids .op-list h3 {
+  margin: 2px 0;
+  font-size: clamp(16px, 1.5vw, 20px);
+}
+#hud-root .raids .op-list footer {
+  border-top: 1px solid #405660;
+  padding-top: 5px;
+  font: 600 12px/1.15 system-ui;
+}
+#hud-root .raids :is(a, .jc-routes button) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+#hud-root .raids :is(a, .jc-routes button) svg {
+  width: 18px;
+  height: 18px;
+}
+#hud-root .raids .jc-routes button span {
+  margin-left: auto;
+}
+#hud-root .raids .op-north {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 92px;
+  background: #15303c;
+}
+#hud-root .raids .op-north .op-scene {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  width: 74%;
+  mask-image: linear-gradient(90deg, transparent, #000 66%);
+  margin: 0;
+  z-index: -1;
+}
+#hud-root .raids .op-north > div {
+  text-shadow: 0 2px 4px #091627;
+}
+#hud-root .raids .op-north nav {
+  align-self: center;
+}
+#hud-root .raids .op-north a {
+  box-shadow: 0 2px 6px #07132066;
+}
+#hud-root .raids .jc-trial {
+  background: linear-gradient(110deg, #313e38, #152e3a);
+  border-color: #7d8f83;
+}
+#hud-root .raids .jc-trial h3 {
+  font-size: 18px;
+}
+#hud-root .raids section {
+  padding: 20px;
+}
+#hud-root .raids p {
+  text-align: center;
+  margin-top: 11px;
+  font-size: 13px;
+}
+#hud-root .raids header h2 {
+  font-weight: 850;
+}
+@media (max-width: 835px) {
+  #hud-root .raids .op-list article {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 6px;
+  }
+  #hud-root .raids .op-list nav {
+    grid-column: 1/-1;
+    flex-direction: row;
+  }
+  #hud-root .raids .op-list a {
+    min-height: 40px;
+  }
+}
+@media (max-height: 870px) and (min-width: 836px) {
+  #hud-root .raids .op-list .op-scene {
+    height: clamp(42px, 6dvh, 65px);
+  }
+  #hud-root .raids section {
+    padding: 12px 16px;
+  }
+  #hud-root .raids .op-north {
+    min-height: 68px;
+    margin-top: 5px;
+    padding: 6px 14px;
+  }
+  #hud-root .raids .op-list article {
+    padding-bottom: 6px;
+    gap: 4px 9px;
+  }
+  #hud-root .raids .op-list footer {
+    padding-top: 3px;
+  }
+  #hud-root .raids .jc-trial {
+    padding: 6px 10px;
+  }
+  #hud-root .raids header h2 {
+    font-size: 27px;
+  }
+}

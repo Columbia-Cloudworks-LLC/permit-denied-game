@@ -144,6 +144,8 @@ export function skunkworksUnlocked(profile: PlayerCareerProfile): boolean {
 export interface DozerLoadout {
   /** Resolved once per dispatch, also carried by new replay files. */
   survival?: SurvivalKit;
+  /** Frozen with the loadout so a replay keeps the same installed hardware. */
+  upgrades?: Readonly<PlayerCareerProfile['coreUpgrades']>;
   topSpeed: number;
   accel: number;
   turnMul: number;
@@ -180,6 +182,7 @@ export function careerLoadout(profile: PlayerCareerProfile): DozerLoadout {
   const bladeTier = bladeId ? profile.attachments.unlockedTiers[bladeId] : undefined;
   const auxTier = auxId ? profile.attachments.unlockedTiers[auxId] : undefined;
   return {
+    upgrades: { ...profile.coreUpgrades },
     survival: { armor: profile.coreUpgrades.armor, engine: profile.coreUpgrades.engine,
       drone: profile.coreUpgrades.drone, recovery: profile.coreUpgrades.recovery },
     topSpeed,

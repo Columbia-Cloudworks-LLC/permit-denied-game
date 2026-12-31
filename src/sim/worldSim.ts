@@ -338,6 +338,7 @@ export function stepWorld(
     if (pieces.added) invalidateWorldCollision();
   }
   if (town.wrecks) for (const run of town.wrecks) cash += run.step(town, dt, particles, events);
+  cash += town.countyWorks?.step(dozer, dt, particles, events) ?? 0;
   cash += town.stepSite?.(dozer, dt, particles, events) ?? 0;
   if (!dozer.fall && !dozer.deckId) applyGroundDrag(town, dozer, dt);
   stepTrees(town, dt, particles, events);
@@ -550,6 +551,7 @@ function ramCell(c: DozerContact, ref: SolidRef): number {
   if (!ref.building || !ref.cell) return 0;
   const impact = resolveCircleSolid(dozer, ref.x, ref.y, ref.w, ref.d, 0.08);
   if (impact > 0) c.solid = true;
+  if (impact > 0 && c.town.works?.target === ref.building) c.town.works.touched = true;
   if (impact <= 0.4) return 0;
   dozer.heat += impact * DOZER.heatImpact * 0.08;
   dozer.track += impact * 0.35;
@@ -621,6 +623,7 @@ function bladeContact(c: DozerContact, ref: SolidRef): number {
 function grindCell(c: DozerContact, ref: SolidRef): number {
   const { dozer, speed, dt } = c;
   if (!ref.building || !ref.cell) return 0;
+  if (c.town.works?.target === ref.building) c.town.works.touched = true;
   if (c.damaged.has(ref.cell) && !dozer.bladeDown) return 0;
   const fx = Math.cos(dozer.heading);
   const fy = Math.sin(dozer.heading);

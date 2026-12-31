@@ -209,6 +209,14 @@ describe('ground marks', () => {
     }
   });
 
+  it('draws a large blast fracture as branching cuts without painting a black square',()=>{
+    const slab = {...mark('crack'),w:3.4,d:3.4};
+    const cuts = draw(g=>drawGroundMark(g,slab));
+    expect(cuts.length).toBeGreaterThan(12);
+    expect(cuts).toEqual(draw(g=>drawGroundMark(g,slab)));
+    expect(draw(g=>drawGroundMark(g,slab,'winter'))).not.toEqual(cuts);
+  });
+
   it('presses grouser grooves into a tread in its surface tint', () => {
     const mud = 0x2a1f12;
     expect(draw((g) => drawGroundMark(g, { ...mark('tire'), tint: mud }))).toEqual([mud, shade(mud, 0.62)]);

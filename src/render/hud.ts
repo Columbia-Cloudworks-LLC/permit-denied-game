@@ -1,5 +1,6 @@
 import { isNationalCapital, OTTAWA_ID } from '../game/nationalCapital';
 import './cockpit.css';
+import { glyph } from './glyph';
 import type { RampageHud, RampageState } from './rampageHud';
 import { version as buildVersion } from '../../package.json';
 import { clockValue } from './instrumentValues';
@@ -34,6 +35,16 @@ export interface CampaignHud {
   landmarkReady: boolean;
   dollarsReady: boolean;
   checklist?: import('../game/objectives').Checklist;
+  publicWorks?: string;
+  rehearsal?: boolean;
+  raid?: number;
+  battle?: boolean;
+  ottawaWon?: boolean;
+  exercise?: boolean;
+  medals?: [boolean, boolean, boolean];
+  unlock?: string;
+  commissioned?: boolean;
+  siege?: string;
   victory: boolean;
   complete: boolean;
   levelId?: CampaignLevelId;
@@ -47,7 +58,7 @@ export interface HudState extends RampageState {
   focusedTest?: boolean;
   developmentScenario?: boolean;
   pileResistance?: number;
-  job?: { progress: number; remaining: number; instruction: string; paid: boolean; payout: number };
+  job?: { works?: import('../game/publicWorks').PublicWorks; progress: number; remaining: number; instruction: string; paid: boolean; payout: number };
   cash: number;
   resubmitted: boolean;
   timeLeft: number;
@@ -108,6 +119,9 @@ const DEBUG_LEGEND: readonly (readonly [string, string])[] = [
 
 export class Hud {
   markerTop = 0;
+  get noticeShowing() { return !this.displays.task.hidden; }
+  /** Measured once per layout, never in the simulation or pointer path. */
+  controlFloor = 0;
   private trackedList?: CampaignHud['checklist'];
   private readonly announced = new Set<object>();
   private noticeUntil = 0;
@@ -154,6 +168,7 @@ export class Hud {
   onClearProgress?: () => void | Promise<void>;
   onNextLevel?: () => void;
   onRetryLevel?: () => void;
+  onRaid?: () => void;
   onClick?: () => void;
   onMixer?: (host: HTMLElement) => void;
   onPage?: () => void;
@@ -166,11 +181,13 @@ export class Hud {
   onDistrict?: (id: DistrictId) => void;
   onCampaignLevel?: (id: CampaignLevelId) => void;
   onJob?: () => void;
+  onPublicWorks?: () => Promise<void>;
   onDebugToggle?: (key: DebugToggle, value: boolean) => void;
   onDebugFloor?: (floor: number) => void;
   onDebugReset?: () => void;
   onDebugStep?: () => void;
   onDebugOpen?: () => void;
+  onDebugStart?: () => void;
   onTestYard?: () => void;
   onResetTest?: () => void;
 
@@ -178,19 +195,17 @@ export class Hud {
   // can still insert or replace a blade after the HUD has started.
   constructor(root: HTMLElement, private readonly touchBlade?: () => HTMLButtonElement | undefined) {
     this.root = root;
+    root.classList.add('field');
     root.innerHTML = `
       <div class="top">
-        <div id="hud-permit"></div>
-        <div class="stat cash-stat"><span class="instrument-label">Cash</span><div id="hud-cash"></div><span id="cash-target" class="cash-target">Target $${CASH_TARGET.toLocaleString('en-US')}</span></div>
-        <div class="stat campaign-stat" id="hud-campaign" hidden>
-          <span class="instrument-label" id="hud-level-name">Level</span>
-          <strong id="hud-campaign-dollars"></strong>
-          <span id="hud-landmark" class="cash-target"></span>
+        <div id="hud-permit" hidden></div>
+        <div class="field-bank">
+          <div class="cash-stat"><div id="hud-cash"></div><span id="cash-target" class="cash-target">Target $${CASH_TARGET.toLocaleString('en-US')}</span></div>
+          <div class="clock-stat"><span class="sr-only" id="hud-clock-label">County Clock</span>${glyph('timer')}<div id="hud-time"></div></div>
         </div>
-        <div class="stat clock-stat"><span class="instrument-label" id="hud-clock-label">County Clock</span><div id="hud-time"></div></div>
-        <div class="hud-actions"><button type="button" id="debug-toggle" class="hud-icon-btn" aria-label="${L.debug}" title="${L.debug}" aria-expanded="false" aria-controls="debug-panel">${MENU_ICONS.wrench}</button><button type="button" id="hud-menu" class="hud-icon-btn" aria-label="${L.pause}" title="${L.pause} (Esc)">${MENU_ICONS.pause}</button></div>
+        <div class="hud-actions"><button type="button" id="hud-menu" class="hud-icon-btn" aria-label="${L.pause}" title="${L.pause} (Esc)">${MENU_ICONS.pause}</button></div>
       </div>
-      <div class="mobile-hud"><div class="mobile-readouts"><div><strong id="mobile-cash"></strong><small id="mobile-target"></small></div><div><strong id="mobile-clock"></strong><small id="mobile-clock-label"></small></div><button type="button" id="mobile-debug" aria-label="Debug" aria-expanded="false" aria-controls="debug-panel">${MENU_ICONS.wrench}</button><button type="button" id="mobile-pause" aria-label="Pause">${MENU_ICONS.pause}</button></div><div class="mobile-meters">${['heat', 'track'].map(id => `<div id="mobile-${id}" role="meter" aria-label="${id === 'heat' ? 'Engine heat' : 'Track stress'}" aria-valuemin="0" aria-valuemax="100"><span>${id === 'heat' ? 'Heat' : 'Track'} <output>0%</output></span><i></i></div>`).join('')}</div><div class="mobile-notices"><div id="mobile-warning" role="status" hidden></div><div id="mobile-authority" hidden></div><div id="mobile-job" hidden></div></div></div>
+      <div class="mobile-hud"><div class="mobile-readouts"><div><strong id="mobile-cash"></strong><small id="mobile-target"></small></div><div><strong id="mobile-clock"></strong><small id="mobile-clock-label"></small></div><button type="button" id="mobile-pause" aria-label="Pause">${MENU_ICONS.pause}</button></div><div class="mobile-meters">${['heat', 'track'].map(id => `<div id="mobile-${id}" role="meter" aria-label="${id === 'heat' ? 'Engine heat' : 'Track stress'}" aria-valuemin="0" aria-valuemax="100"><span>${id === 'heat' ? 'Heat' : 'Track'} <output>0%</output></span><i></i></div>`).join('')}</div><div class="mobile-notices"><div id="mobile-warning" role="status" hidden></div><div id="mobile-authority" hidden></div><div id="mobile-job" hidden></div></div></div>
       <div id="simulation-frozen" role="status" hidden><span>Simulation frozen</span><button type="button" id="resume-simulation">Resume</button></div>
       <div class="session" id="hud-session"></div>
       <div id="hud-job" class="job" hidden></div>
@@ -221,12 +236,21 @@ export class Hud {
           </div>
         </section>
       </div>
-      <div class="instrument-deck">
-        <div class="health-dials" hidden>${gauge('armor','ARMOR')}${gauge('engine','ENGINE')}</div>
-        ${gauge('heat', 'HEAT')}
-        ${gauge('track', 'TRACKS')}
-        <div class="blade-module"><div class="blade" id="hud-blade"></div><p id="hud-advisory" role="status"></p><p id="hud-authority" hidden></p></div>
+      <div class="field-cluster">
+        <div class="field-dials">
+          <div class="health-dials" hidden>${gauge('armor','Armor')}${gauge('engine','Engine')}</div>
+          ${gauge('heat', 'Heat')}${gauge('track', 'Tracks')}
+          <div class="blade-state">${glyph('blade')}<span id="hud-blade" class="sr-only"></span></div>
+          <div class="field-beacon">${glyph('beacon')}<span id="hud-authority" class="sr-only" hidden></span></div>
+        </div>
+        <div id="hud-campaign" hidden>
+          ${glyph('target')}
+          <span id="hud-level-name" class="sr-only"></span>
+          <strong id="hud-campaign-dollars"></strong>
+          <span id="hud-landmark"></span>
+        </div>
       </div>
+      <div id="hud-advisory" role="status"></div>
       <div id="task-notice" role="status" aria-live="polite" hidden></div>
       <div class="overlay" id="hud-overlay" role="dialog" aria-modal="true" aria-labelledby="result-heading"><div class="panel" id="hud-panel" tabindex="-1"></div></div>
     `;
@@ -257,13 +281,14 @@ export class Hud {
       },
       resume: () => this.onResume?.(), start: (deploy) => { void this.onStart?.(deploy); },
       restart: () => this.onRestart?.(),
-      debug: () => { this.onDebugToggle?.("freeze", true); this.onResume?.(); this.openDebug(); },
+      debug: () => this.onDebugStart?.(),
       title: () => this.onTitle?.(), mute: () => this.onMute?.(), click: () => this.onClick?.(),
       mixer: host => this.onMixer?.(host), pageSound: () => this.onPage?.(),
       unlockSound: () => this.onUnlockSound?.() ?? Promise.resolve(),
       titleSound: (kind, index) => this.onTitleSound?.(kind, index),
       abortMap: region => this.onResultMap?.(region),
       cloud: effects => this.onCloud?.(effects),
+      works: () => this.onPublicWorks?.(),
       homeYard: () => this.onHomeYard?.(),
       clearProgress: () => this.onClearProgress?.(),
     });
@@ -276,37 +301,39 @@ export class Hud {
     this.displays = bindDisplays(root);
     this.bindDebugMenu();
     const top = root.querySelector<HTMLElement>('.top')!;
-    root.classList.toggle('debug-link', new URLSearchParams(location.search).get('debug') === '1');
+
+    const mobile = root.querySelector<HTMLElement>('.mobile-hud')!;
+    const cluster = root.querySelector<HTMLElement>('.field-dials')!;
+    let weapons: HTMLElement | null = null;
+    const measure = () => {
+      const rail = root.dataset.hudMode === 'text' ? mobile : top;
+      this.markerTop = Math.max(rail.offsetTop + rail.offsetHeight, cluster.parentElement!.offsetTop + cluster.offsetHeight);
+      root.style.setProperty('--top-panel-height', rail.offsetHeight + 'px');
+      root.style.setProperty('--hud-bottom', this.markerTop + 'px');
+      this.controlFloor = weapons?.offsetHeight ? Math.max(0, innerHeight - weapons.getBoundingClientRect().top) : 0;
+      root.style.setProperty('--support-height', this.controlFloor + 'px');
+    };
+    const resize = new ResizeObserver(measure);
     const dock = () => {
       if (top.parentElement !== root) return;
-      const wide = innerWidth >= 960 && !document.documentElement.classList.contains('touch-ui') && !document.body.classList.contains('touch-ui');
+      const wide = innerWidth >= 960 && !document.querySelector('.touch-ui');
       root.classList.toggle('cockpit', wide);
-      for (const el of root.querySelectorAll<HTMLElement>('.career-strip, #hud-job, #villa-guide')) {
-        const host = wide ? top : root;
-        if (el.parentElement !== host) host.append(el);
+      const mode = innerWidth < 560 ? 'text' : innerWidth < 925 ? 'compact' : 'full';
+      if (root.dataset.hudMode !== mode) root.dataset.hudMode = mode;
+      const next = root.querySelector<HTMLElement>('.fire-dock');
+      if (next !== weapons) {
+        if (weapons) resize.unobserve(weapons);
+        if (next) resize.observe(next);
+        weapons = next;
       }
-      this.layoutInstruments();
+      measure();
     };
     const changes = new MutationObserver(dock);
     changes.observe(root, { childList: true });
-    changes.observe(document.documentElement, { attributes:true, attributeFilter:['class'] });
+    changes.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', dock);
+    for (const el of [mobile, top, cluster, root]) resize.observe(el);
     dock();
-    const mobile = root.querySelector<HTMLElement>('.mobile-hud')!;
-    const notices = mobile.querySelector<HTMLElement>('.mobile-notices')!;
-    const resize = new ResizeObserver(() => {
-      root.style.setProperty('--top-panel-height', top.offsetHeight + 'px');
-      this.layoutInstruments();
-      // Arrival translates the rail offscreen. Measure its resting position.
-      this.markerTop = Math.max(top.offsetTop + top.offsetHeight, mobile.offsetTop +
-        Math.max(mobile.offsetHeight, notices.offsetTop + notices.offsetHeight));
-      root.style.setProperty('--hud-bottom', this.markerTop + 'px');
-    });
-    resize.observe(notices);
-    resize.observe(mobile);
-    resize.observe(top);
-    resize.observe(root);
-    for (const id of ["#hud-cash", "#hud-time", ".cash-stat", "#hud-campaign", ".clock-stat"]) resize.observe(root.querySelector(id)!);
     this.destroy = () => {
       changes.disconnect();
       resize.disconnect();
@@ -324,7 +351,7 @@ export class Hud {
 
   /** Tab wraps between the first and last enabled panel buttons. */
   private trapPanelFocus(e: KeyboardEvent): void {
-    const buttons = [...this.panel.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled)')];
+    const buttons = [...this.panel.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled),summary')];
     const first = buttons[0], last = buttons.at(-1);
     const from = document.activeElement;
     const edge = e.shiftKey ? first : last;
@@ -333,30 +360,9 @@ export class Hud {
     (e.shiftKey ? last : first)?.focus();
   }
 
-  private layoutInstruments(): void {
-    const top = this.root.querySelector<HTMLElement>('.top')!;
-    this.root.dataset.hudMode = 'full';
-    if (this.root.classList.contains('cockpit')) return;
-    const visible = ([...top.children] as HTMLElement[]).filter(el => !el.hidden && getComputedStyle(el).display !== 'none');
-    const width = visible.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
-    if (width + Math.max(0, visible.length - 1) * 12 + 24 > top.clientWidth) {
-      this.root.dataset.hudMode = 'compact';
-      const cash = this.root.querySelector<HTMLElement>('#hud-cash')!;
-      const time = this.root.querySelector<HTMLElement>('#hud-time')!;
-      if (cash.offsetWidth + time.offsetWidth + 36 > top.clientWidth) this.root.dataset.hudMode = 'text';
-    }
-    if (innerWidth < 600 && this.root.dataset.hudMode === 'full') this.root.dataset.hudMode = 'compact';
-    if (innerWidth < 460) {
-      this.root.dataset.hudMode = 'text';
-    }
-    // Landscape phones hang the meters under the readout rail (cash through clock).
-    const readouts = top.querySelector('.cash-stat')!.getBoundingClientRect().left;
-    this.root.style.setProperty('--readout-width', Math.round(top.getBoundingClientRect().right - readouts) + 'px');
-  }
-
   private renderMobile(s: HudState, elapsedClock: boolean, advisory: string): void {
     const mobile = this.displays.mobile;
-    const cash = '$' + Math.max(0, Math.floor(s.cash)).toLocaleString('en-US');
+    const cash = '$' + Math.max(0, Math.floor(s.rampage?.gross ?? s.campaign?.levelEarned ?? s.cash)).toLocaleString('en-US');
     setText(mobile.cash, cash);
     mobile.cash.classList.toggle('long-value', cash.length > 10);
     setText(mobile.target, mobileTarget(s, elapsedClock));
@@ -374,7 +380,7 @@ export class Hud {
     if (blade) {
       blade.classList.toggle('engaged', s.bladeDown);
       blade.setAttribute('aria-label', s.bladeDown ? 'Powered blade engaged; release to finish push' : 'Hold powered blade');
-      setText(blade, s.bladeDown ? 'BLADE DOWN' : 'POWER BLADE');
+      if (!blade.querySelector('svg')) setText(blade, s.bladeDown ? 'BLADE DOWN' : 'POWER BLADE');
     }
     const details = this.menu.equipmentDetails;
     if (details instanceof HTMLElement) setText(details, equipmentDetails(s));
@@ -393,9 +399,7 @@ export class Hud {
 
   private bindDebugMenu(): void {
     const panel = this.root.querySelector<HTMLElement>("#debug-panel")!;
-    for (const selector of ['#debug-toggle', '#mobile-debug']) this.root.querySelector(selector)!.addEventListener('click', () => {
-      if (panel.hidden) this.openDebug(); else this.closeDebug(true);
-    });
+
     for (const id of ['#debug-run', '#resume-simulation']) this.root.querySelector(id)!.addEventListener('click', () => {
       this.onDebugToggle?.('freeze', false);
       if (id === '#resume-simulation') document.querySelector<HTMLCanvasElement>('#game-root canvas')?.focus();
@@ -482,8 +486,7 @@ export class Hud {
     const panel = this.root.querySelector<HTMLElement>('#debug-panel')!;
     if (panel.hidden) return false;
     this.binder.open = false; this.syncBinder();
-    const toggle = this.root.querySelector<HTMLButtonElement>(this.root.dataset.hudMode === 'text' ? '#mobile-debug' : '#debug-toggle')!;
-    if (restoreFocus) toggle.focus();
+    if (restoreFocus) document.querySelector<HTMLCanvasElement>('#game-root canvas')?.focus();
     return true;
   }
 
@@ -491,7 +494,7 @@ export class Hud {
     const panel = this.root.querySelector<HTMLElement>('#debug-panel')!;
     panel.hidden = !this.binder.open || this.binderBlocked;
     panel.classList.toggle('binder-collapsed', this.binder.collapsed);
-    for (const id of ['#debug-toggle', '#mobile-debug']) this.root.querySelector(id)!.setAttribute('aria-expanded', String(!panel.hidden));
+
     this.syncCollapseButton();
     // Restore the tab's scroll when the binder opens or unfolds onto it.
     const opening = !this.binderVisible || this.binderWasCollapsed;
@@ -591,6 +594,10 @@ export class Hud {
     const blade = s.bladeDown ? COPY.bladeDown : COPY.bladeUp;
     if (this.bladeEl.textContent !== blade) this.bladeEl.textContent = blade;
     this.bladeEl.classList.toggle('engaged', s.bladeDown);
+    this.root.classList.toggle('blade-live', s.bladeDown);
+    this.root.classList.toggle('clock-urgent', !elapsedClock && s.timeLeft <= 15);
+    this.root.classList.toggle('field-goal', !!s.campaign?.checklist);
+    this.root.classList.toggle('field-danger', !!s.survival && (s.survival.engine <= 0.25 * s.survival.maxEngine || !s.survival.armor) || s.heat > 65 || s.track > 65);
     const rig = s.survival;
     show(this.displays.health, !!rig);
     if (rig) {
@@ -629,6 +636,12 @@ export class Hud {
   private renderJob(job: HudState['job']): void {
     const el = this.displays.job;
     show(el, !!job);
+    el.classList.toggle('works', !!job?.works);
+    if (job?.works) {
+      job.works.paint(el, job.progress);
+      return;
+    }
+    if (!job && el.childElementCount) el.replaceChildren();
     if (job) el.textContent = job.paid
       ? `Demolition Complete · +$${job.payout}`
       : `${L.brick} · ${Math.floor(job.progress * 100)}%\n${job.instruction}\nRemove 90% of the structure.`;
@@ -665,7 +678,7 @@ export class Hud {
     setText(this.cashTarget, campaign.checklist ? 'Pause for list' :
       `of $${campaign.dollarTarget.toLocaleString('en-US')} ${campaign.dollarsReady ? 'DONE' : ''}`);
     const seasonName = season ? ` · ${season[0]!.toUpperCase()}${season.slice(1)}` : '';
-    const line = `${capital ? '' : campaign.levelIndex + '/7 '}${campaign.levelName}${seasonName}${weather ? ` · ${weather.label}` : ''}`;
+    const line = `${campaign.battle ? 'III / ' : campaign.raid ? (campaign.raid>4 ? 'IV / 0'+(campaign.raid-4) : 'II / 0'+campaign.raid)+' · ' : capital ? '' : campaign.levelIndex + '/7 '}${campaign.levelName}${seasonName}${weather ? ` · ${weather.label}` : ''}`;
     if (line !== this.levelLine) {
       this.levelLine = line;
       const label = this.displays.levelName;
@@ -683,8 +696,10 @@ export class Hud {
     this.gauges[id] = value;
     const { el, output } = this.displays[id];
     const clamped = Math.max(0, Math.min(100, value));
-    el.style.setProperty('--needle', (clamped * 2.4 - 120) + 'deg');
+    el.style.setProperty('--level', String(clamped));
+    el.style.setProperty('--needle', (clamped * 2.6 - 130) + 'deg');
     const risk = id === 'engine' || id === 'armor' ? 100 - clamped : clamped;
+    el.classList.toggle('quiet', risk < 1);
     el.classList.toggle('warning', risk > GAUGE_WARNING);
     el.classList.toggle('critical', risk >= GAUGE_CRITICAL);
     el.setAttribute('aria-valuenow', String(Math.round(clamped)));
@@ -715,7 +730,7 @@ export class Hud {
   private setModal(modal: boolean): void {
     this.root.classList.toggle('modal-open', modal);
     document.querySelector<HTMLElement>('#game-root')!.inert = modal;
-    for (const selector of ['.top', '.mobile-hud', '.instrument-deck', '#touch-controls', '#simulation-frozen']) {
+    for (const selector of ['.top', '.mobile-hud', '.field-cluster', '#touch-controls', '#simulation-frozen']) {
       const el = this.root.querySelector<HTMLElement>(selector);
       if (el) el.inert = modal;
     }
@@ -726,6 +741,8 @@ export class Hud {
     this.setNotice(el, s.authority?.text ?? '');
     const level = s.authority?.level ?? '';
     if (el.dataset.level !== level) el.dataset.level = level;
+    if (el === this.displays.authority && el.parentElement?.title !== (s.authority?.text ?? ''))
+      el.parentElement!.title = s.authority?.text ?? '';
   }
 
   /** A status line that hides while it has nothing to say. */
@@ -733,10 +750,14 @@ export class Hud {
     const list = s.campaign?.checklist;
     const el = this.displays.task;
     if (this.trackedList !== list) {
+      // A fast replay can finish between paints. Two successive wins may
+      // display different rewards even if the overlay never closed.
+      if (s.overlay === 'results') this.lastOverlay = null;
       this.trackedList = list;
       this.announced.clear();
       this.noticeUntil = 0;
       el.textContent = '';
+      el.removeAttribute('aria-label');
     }
     const expired = s.elapsed >= this.noticeUntil;
     show(el, !!list && !expired && !s.rampage && !s.show && s.overlay === 'none');
@@ -757,9 +778,15 @@ export class Hud {
       seconds += task.seconds ?? 0;
     }
     if (!count && !cash && !seconds) return;
-    const title = count > 1 ? count + ' tasks complete' : done || 'Bonus';
-    const rewards = [delay, cash && '+$' + cash.toLocaleString('en-US') + ' escrow', seconds && '+' + seconds + 's'].filter(Boolean);
-    this.setNotice(this.displays.task, ['✓ ' + title, ...rewards].join(' · '));
+    const title = count > 1 ? count + ' complete' : done;
+    const bonus = [cash && '+$' + cash.toLocaleString('en-US'), seconds && '+' + seconds + 's'].filter(Boolean).join(' · ');
+    const label = [title, delay].filter(Boolean).join(' · ');
+    const detail = document.createElement('span');
+    if (bonus) detail.className = 'bonus-detail';
+    detail.textContent = label + (label && bonus ? ' · ' : '');
+    el.replaceChildren('✓ ', detail, bonus);
+    el.setAttribute('aria-label', el.textContent ?? '');
+    show(el, true);
     this.noticeUntil = s.elapsed + 3;
   }
 
@@ -800,7 +827,7 @@ export class Hud {
       const primary = this.panel.querySelector<HTMLButtonElement>('.choices .primary')!;
       const next = s.route?.next;
       if (next && primary.dataset.act === 'next') {
-        primary.textContent = 'Continue to ' + next.name + ' (' + next.index + '/7)';
+        primary.querySelector('span')!.textContent = 'Continue to ' + next.name + ' (' + next.index + '/7)';
         const photo = new Image();
         photo.alt = next.name;
         photo.className = 'route-photo';
@@ -840,6 +867,12 @@ export class Hud {
     world: () => this.onResultMap?.(false),
     next: () => this.onNextLevel?.(),
     retry: () => this.onRetryLevel?.(),
+    raid: () => this.onRaid?.(),
+    canada: () => location.assign('?raid=5'),
+    canadaPractice: () => location.assign('?raid=5&practice=1'),
+    jointTrial: () => location.assign('?mode=challenge&region=US-WI&county=1&joint=1'),
+    expedition: () => location.assign('?battle=ottawa'),
+    rehearse: () => location.assign('?battle=ottawa&practice=1'),
     home: () => this.onHomeYard?.(),
   };
 
@@ -938,7 +971,7 @@ function landmarkText(campaign: CampaignHud): string {
     const rows = campaign.checklist.required;
     const next = rows.find(t => !t.done);
     return next ? rows.filter(t => t.done).length + '/' + rows.length + ' · ' + next.short +
-      (next.detail ? ' · ' + next.detail : '') : 'List complete';
+      (next.detail && next.detail !== '0%' ? ' · ' + next.detail : '') : 'List complete';
   }
   return `${campaign.landmarkName} ${Math.floor(campaign.landmarkProgress * 100)}%${campaign.landmarkReady ? ' DOWN' : ''}`;
 }
@@ -970,12 +1003,13 @@ function mobileJob(s: HudState): string {
   if (s.cloud) return s.cloud.mobileJob;
   if (s.rampage) return s.rampage.remaining + ' left · Keep ' + s.rampage.keep + '% if cooked';
   if (s.campaign) return landmarkText(s.campaign);
-  if (!s.job) return '';
+  if (!s.job || s.job.works) return '';
   return s.job.paid ? `Demolition complete · +$${s.job.payout}` : `Demolition · ${Math.floor(s.job.progress * 100)}% / 90%`;
 }
 
 function objectiveText(s: HudState): string {
   if (s.cloud) return s.cloud.objective;
+  if (s.job?.works) return 'Remove the permit booth. Spare the pie shop. ' + s.job.works.instruction;
   if (s.job) return s.job.instruction + '\nRemove 90% of the structure.';
   if (s.campaign?.checklist) return s.campaign.checklist.required.find(t => !t.done)?.text ?? 'List complete';
   if (s.campaign) return `${s.campaign.levelName}: demolish ${s.campaign.landmarkName} and earn $${s.campaign.dollarTarget.toLocaleString('en-US')}.`;
@@ -987,16 +1021,31 @@ function equipmentDetails(s: HudState): string {
 }
 
 function overlayPanelHtml(s: HudState, receipt: string): string {
+  const c = s.campaign;
+  const fieldLog = c?.checklist && !s.rampage && (c.publicWorks || c.siege);
+  const notes = fieldLog ? '<details class="field-log"><summary>After-action report</summary>' +
+    [c.siege, c.publicWorks].filter(Boolean).map(row => '<div>' + row + '</div>').join('') + '</details>' : '';
+  const mark = s.won ? glyph('trophy') : s.timeLeft <= 0 ? glyph('timer') :
+    s.death === COPY.trackThrown ? glyph('track') : s.death === COPY.engineCooked ? glyph('heat') : glyph('target');
   return `
-        <h2 id="result-heading">${resultHeadline(s)}</h2>
+        <h2 id="result-heading">${mark}${resultHeadline(s)}</h2>
         <p${s.campaign?.checklist && !s.rampage ? ' class="list-summary"' : ''}>${resultBody(s)}</p>
         ${receipt}
+        ${notes}
          ${s.route?.next ? '<div class="route-track" aria-label="District progress">' + s.route.cleared.map((done,i) =>
           '<span class="' + (done ? 'done' : s.route?.next?.index === i+1 ? 'next' : '') + '">' + (done ? '✓' : i+1) + '</span>').join('') + '</div>' : ''}
         <div class="choices result-actions">${resultActions(s)}</div>`;
 }
 
 function resultHeadline(s: HudState): string {
+  if (s.campaign?.exercise && s.won) return 'JOINT EXERCISE COMPLETE';
+  if (s.campaign?.battle && s.won) return s.campaign.rehearsal ? 'OTTAWA · EXTRACTED' : 'OTTAWA · MISSION COMPLETE';
+  if (s.campaign?.raid && s.won) return s.campaign.rehearsal ? 'PRACTICE COMPLETE' :
+    s.campaign.raid === 8 ? 'CANADIAN COMMAND' : s.campaign.raid === 4 ? 'ACT II COMPLETE' : 'POST CAPTURED';
+  if(s.campaign?.commissioned && s.won)return 'COMMANDER-IN-CHIEF';
+  if (s.campaign?.rehearsal && s.won) return 'EXTRACTED';
+  if (s.campaign?.siege && !s.won && s.timeLeft <= 0) return 'RELIEF ARRIVED';
+  if (s.job?.works) return s.job.works.county ? 'COUNTY EXPENSE' : 'BOOTH REMOVED';
   if (isNationalCapital(s.regionId,s.destinationId) && s.won) return 'PERMIT APPROVED';
   if (s.rampage && !s.route?.finished && !s.campaign?.victory) return s.death ?? (s.rampage.outcome === 'clear' ? 'FULL CLEAR' : 'CASHED OUT');
   if (s.won && (s.route?.finished || s.campaign?.victory)) {
@@ -1007,6 +1056,7 @@ function resultHeadline(s: HudState): string {
 }
 
 function resultBody(s: HudState): string {
+  if (s.job?.works) return s.job.works.receipt(s.elapsed, s.cash);
   const campaign = s.campaign;
   if (!campaign) return `CASH $${Math.floor(s.cash)} &nbsp; TIME ${formatTime(MATCH_SECONDS - s.timeLeft)}`;
   if (campaign.checklist && !s.rampage) {
@@ -1014,20 +1064,50 @@ function resultBody(s: HudState): string {
     const earned = extras.filter(t => t.done);
     const cash = earned.reduce((n, t) => n + (t.cash ?? 0), 0);
     const seconds = earned.reduce((n, t) => n + (t.seconds ?? 0), 0);
-    const status = !s.won ? 'Map incomplete' : earned.length === extras.length ? 'Perfect clear' : 'Map cleared';
+    const status = (campaign.raid || campaign.battle) && s.won ? campaign.levelName : campaign.rehearsal ? (s.won ? 'Rehearsal complete' : 'Rehearsal ended') : !s.won ? 'Map incomplete' : earned.length === extras.length ? 'Perfect clear' : 'Map cleared';
     const rewards = [cash && '+$' + cash.toLocaleString('en-US') + ' escrow', seconds && '+' + seconds + 's',
       required.find(t => t.done && t.reward)?.reward].filter(Boolean);
-    const line = s.won && campaign.checklist.victoryLine;
-    return '<strong>' + status + '</strong>' + (line ? '<span>' + line + '</span>' : '') + '<span>' + required.filter(t => t.done).length + '/' +
+    let ribbons = '';
+    if (s.won && (campaign.raid || campaign.battle) && campaign.medals) {
+      const labels = campaign.battle ? ['Extracted', 'Tower safe', 'Reserves cut'] : ['Post captured', 'Archives safe', 'Joint operation'];
+      const medals = campaign.medals.map((won, i) =>
+        '<span class="' + (won ? 'earned' : '') + '"><b aria-label="' + (won ? 'Earned' : 'Missed') + '">' +
+          (won ? '★' : '☆') + '</b>' + labels[i] + '</span>').join('');
+      ribbons = '<span class="op-ribbons">' + medals + '</span>';
+    }
+    const line = s.won && (campaign.battle ? (campaign.rehearsal ? 'Practice · No career credit' : 'Operation Northbound · Icebreaker authorized · Available countywide') : campaign.raid ?
+      (campaign.rehearsal ? 'Practice · No career credit' : 'Authorized · ' + campaign.unlock) :
+      campaign.ottawaWon ? 'Act IV · Icebreaker ready in every county.' :
+      campaign.exercise ? 'Two Flags · Practice only' :
+      campaign.commissioned ? 'Act II · Marine demolition ready in every county.' : campaign.checklist.victoryLine);
+    return '<strong>' + status + '</strong>' + (line ? '<span>' + line + '</span>' : '') + ribbons + '<span>' + required.filter(t => t.done).length + '/' +
       required.length + ' required · ' + earned.length + '/' + extras.length + ' bonuses</span>' +
-      (s.won && rewards.length ? '<small>' + rewards.join(' · ') + '</small>' : '');
+      (!campaign.rehearsal && s.won && rewards.length ? '<small>' + rewards.join(' · ') + '</small>' : '');
   }
   return `${campaign.levelName} · $${Math.floor(campaign.levelEarned).toLocaleString('en-US')} / $${campaign.dollarTarget.toLocaleString('en-US')}<br>${campaign.landmarkName} ${campaign.landmarkReady ? 'DOWN' : `${Math.floor(campaign.landmarkProgress * 100)}%`}${campaign.victory ? `<br>Campaign total $${Math.floor(campaign.campaignEarned).toLocaleString('en-US')}` : ''}`;
 }
 
 function resultActions(s: HudState): string {
+  const icons: Record<string,string> = {
+    retry: MENU_ICONS.restart, restart: MENU_ICONS.restart, title: MENU_ICONS.exit,
+    world: MENU_ICONS.globe, region: MENU_ICONS.map, home: MENU_ICONS.yard,
+    raid:glyph('wings'), canada:glyph('wings'), canadaPractice:glyph('wings'), jointTrial:glyph('link'),
+  };
   const button = (act: string, label: string, primary = false) =>
-    `<button type="button" class="${primary ? 'primary' : ''}" data-act="${act}">${label}</button>`;
+    `<button type="button" class="${primary ? 'primary' : ''}" data-act="${act}">${icons[act] ?? MENU_ICONS.play}<span>${label}</span></button>`;
+  if (s.campaign?.battle || (s.won && s.campaign?.ottawaWon)) return (s.won ? button(s.campaign.rehearsal ? 'canadaPractice':'canada',s.campaign.rehearsal?'Practice Canadian Raids':'Act IV · Canadian Raids',true):'')+
+    button('retry', 'Replay Battle', !s.won) + button('world', 'World Map') + button('title', 'Main Menu');
+  if (s.campaign?.raid) {
+    const last = s.campaign.raid === 4 || s.campaign.raid===8;
+    const advance = s.won && !last
+      ? button('raid', s.campaign.rehearsal ? 'Practice Next Raid' : 'Deploy to Next Base', true) : '';
+    const north = s.won && last ? s.campaign.raid===8 ? button('jointTrial','Full Arsenal · Practice ↗') : button(s.campaign.rehearsal ? 'rehearse' : 'expedition', 'Battle of Ottawa ↗') : '';
+    return advance + north + button('retry', 'Replay Raid', !s.won) + button('title', 'Main Menu') +
+      button('world', s.won && last && !s.campaign.rehearsal ? 'Take Command on the World Map' : 'World Map', s.won && last);
+  }
+  if(s.campaign?.exercise) return button('retry','Replay Exercise',true)+button('world','World Map')+button('title','Main Menu');
+  if(s.won && s.campaign?.commissioned) return button('raid','Act II · Take Command',true)+button('world','World Map')+button('title','Main Menu');
+  if (s.campaign?.rehearsal) return button('retry', 'Replay Siege', true) + button('world', 'World Map') + button('title', L.mainMenu);
   const map = s.destinationId === OTTAWA_ID ? 'Ontario Map' : s.regionId === 'US-DC' ? 'District Map' : undefined;
   if (s.won && (s.route?.finished || s.campaign?.victory)) {
     if (map) return button('world','World Map',true) + button('region',map) + button('home','Home Yard');
@@ -1058,6 +1138,13 @@ const TAB_KEYS: Partial<Record<string, (index: number, count: number) => number>
 const GAUGE_WARNING = 65;
 const GAUGE_CRITICAL = 85;
 
-function gauge(id: string, label: string): string {
-  return `<div class="gauge-module"><div class="gauge" id="gauge-${id}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="gauge-ticks"></div><span class="gauge-min">0</span><span class="gauge-max">100</span><span class="gauge-needle"></span><span class="gauge-pin"></span><output>0%</output></div><span class="instrument-label">${label}</span></div>`;
+function gauge(id: 'armor' | 'engine' | 'heat' | 'track', label: string): string {
+  const arc = 'M8.38 37.5a20.4 20.4 0 1 1 31.24 0';
+  return `<div class="meter-pod" id="gauge-${id}" title="${label}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <svg class="meter-face" viewBox="0 0 48 48" aria-hidden="true">
+      <path d="${arc}" stroke="#49605b" opacity=".65" stroke-width="3.2"/>
+      <path d="${arc}" class="meter-fill" pathLength="100" stroke="currentColor" stroke-width="3.2"/>
+      <path d="${arc}" transform="translate(3 3) scale(.875)" pathLength="100" stroke="#deeee1" opacity=".56" stroke-dasharray="1 9" stroke-width="2"/>
+      <path class="meter-hand" fill="#fff8d7" d="M24 0 21 6h6z"/>
+    </svg>${glyph(id)}<output>0%</output><small>${label}</small></div>`;
 }

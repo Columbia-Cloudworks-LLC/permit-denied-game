@@ -44,6 +44,8 @@ Use [building packages](../construction-authoring.md) for the file format. Check
 | Street | Keep doorways and crossings accessible. Put activity where someone could use it. | Customers can reach the counter. A service truck can back out. |
 | Roof | Trace each rooftop unit to a roof section and the parts that support it. | When a section falls, its equipment and shadow move with it. |
 | Partial damage | Check that the player can distinguish a removed section from the structure they must protect. | At Five Flags in [Dubuque](../dubuque.md), a canopy spans the gap between separate buildings. The theater can survive the loss of the arena. |
+| Vehicle overlap | Cross behind and in front of a tank. Repeat with the wreck. | The hull and turret stay together. The cab guide should let you locate the dozer through the overlap. |
+| Aerial pass | Compare the approach, release and climb from the same camera position. | Check the wing surfaces, shadow and separation from traffic. For a helicopter, follow the cable down to the load. |
 | Reset | Compare the same camera position before and after. | The asset regains its original shape, fixtures, support and collision. |
 
 Test the default look and at least one regional or seasonal variation. In the [Test Yard](../asset-test-yard.md), use **As authored** for the baseline, then change the climate or season. **View whole example** frames large buildings. Use [the destruction guide](./The-Destruction-Design-Bible.md) to diagnose differences.

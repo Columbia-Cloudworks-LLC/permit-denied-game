@@ -90,7 +90,7 @@ function shambler(a: Pose, p: Creature, t: number, beat: number, stumble: boolea
   }
 }
 
-function bull(a: Pose, p: Creature, t: number, beat: number, run: boolean, idle: boolean) {
+export function bull(a: Pose, p: Pick<Creature,'id'>, t: number, beat: number, run: boolean, idle: boolean) {
   const { point: w, oval, line, poly, near, c } = a;
   const coat = illuminate(p.id === 3 ? 0x875537 : p.id === 0 ? 0x513327 : 0x634334, 0.22);
   const shadow = shade(coat, 0.61),
@@ -132,12 +132,18 @@ function bull(a: Pose, p: Creature, t: number, beat: number, run: boolean, idle:
   const antler = illuminate(0xd2ad74, 0.34),
     rim = illuminate(0xf2d397, 0.33);
   function rack(side: number) {
-    const q = (x: number, y: number, z: number) => w(f + x, side * y, head + z);
+    // A slight turn of the skull keeps the two palms separate in profile.
+    // The far one is foreshortened and sits just behind the ear.
+    const cant = (idle ? .25 : .15) + .08 * Math.sin(run ? t : beat);
+    const q = (x: number, y: number, z: number) =>
+      w(f+x+side*y*cant, side*y, head+z+.065*y*(side===near?-1:1));
+    const palm = side===near ? antler : shade(antler,.75);
+    const edge = side===near ? rim : shade(rim,.82);
     poly(0x432823, q(-1.6, 1, 2.5), q(-4.13, 4.82, 5.7), q(-0.4, 2.42, 3.39));
     if (p.id > 1) return;
-    line(q(0.11, 1, 3.26), q(-0.49, 4.1, 6.35), 1.66, antler);
+    line(q(0.11, 1, 3.26), q(-0.49, 4.1, 6.35), 1.66, palm);
     poly(
-      antler,
+      palm,
       q(-0.66, 3, 5.62),
       q(-4.92, 7.59, 6.4),
       q(-4.14, 9.65, 9.03),
@@ -148,13 +154,13 @@ function bull(a: Pose, p: Creature, t: number, beat: number, run: boolean, idle:
     for (let i = 0; i < 5; i++) {
       const a = -4.24 + i * 1.72;
       poly(
-        rim,
+        edge,
         q(a - 0.69, 8.3, 7.24),
         q(a * 1.47, 11.12 - Math.abs(a) * 0.31, 11.3 + Math.cos(i * 2.42)),
         q(a + 0.85, 8.61, 7.35),
       );
     }
-    line(q(1.5, 5.7, 6.22), q(4.09, 6.82, 7.54), 1.12, rim);
+    line(q(1.5, 5.7, 6.22), q(4.09, 6.82, 7.54), 1.12, edge);
   }
   rack(-near);
   const muzzle = w(f + 4.15, 0, head - 1.73);

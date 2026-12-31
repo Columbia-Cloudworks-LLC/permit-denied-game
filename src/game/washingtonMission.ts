@@ -162,7 +162,7 @@ export class WashingtonMission extends CityProjects {
         () => {
           this.finish = this.elapsed;
           return chair()
-            ? 'The Chair recognizes the operator from ' + central.name + '.'
+            ? 'The Chair recognizes the operator from ' + (central.name || 'Public Works') + '.'
             : 'The Chair has withdrawn its support.';
         },
         ...this.models,

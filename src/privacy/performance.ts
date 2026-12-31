@@ -243,7 +243,7 @@ export function createReports(app: Application, renderer: WorldRenderer, hud: Hu
       display: hud.menu.display, backend: 'gl' in app.renderer ? 'webgl' : 'other',
       overview: Number(renderer.showNhood), daylight: renderer.preset, traffic: rules.traffic ?? 'default',
       weather: town().weather.condition, season: rules.season ?? 'default',
-      district: rules.district, mode: rules.job ? 'brick-job' : rules.kind,
+      district: rules.district, mode: rules.job === 'public-works' ? rules.job : rules.job ? 'brick-job' : rules.kind,
       destination: (rules.destinationId && atlas()?.destinationById(rules.destinationId)?.id) || 'regional',
     };
   });

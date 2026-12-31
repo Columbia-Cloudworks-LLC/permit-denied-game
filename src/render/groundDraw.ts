@@ -357,6 +357,10 @@ function drawStain(g: Graphics, mark: GroundMark, color: number): void {
 
 export function drawGroundMark(g: Graphics, mark: GroundMark, season: SeasonId = "summer"): void {
   const color = markColor(mark, season);
+  if (mark.kind === "crack" && mark.w >= .48 && mark.d >= .48) {
+    drawFracture(g,mark,color,season==="winter");
+    return;
+  }
   if (mark.kind === "scorch" || mark.kind === "dust" || mark.kind === "oil") {
     drawStain(g, mark, mark.kind === "dust" ? DUST_TINT[mark.material] ?? color : color);
     return;
@@ -527,6 +531,43 @@ function drawParcel(g: Graphics, p: GroundPatch, season: SeasonId): void {
     for (const offset of [-0.6, 0.6]) {
       paint(0, side + offset, w * 0.96, 0.44, earth, 0.18);
       paint(0, side + offset, w * 0.92, 0.2, earth, 0.15);
+    }
+  }
+}
+
+/** A shock front cracks a slab radially. Preserve long, thin scrape marks
+ * on the existing quad path. Project each cut through the terrain sampler. */
+function drawFracture(g: Graphics, m:GroundMark, color:number, snow:boolean) {
+  const seed = m.seed*.076 + m.x*12.74 - m.y*7.13;
+  const rand=(i:number)=>{const t=Math.sin(seed+i*7.763)*23764; return t-Math.floor(t);};
+  const dx=Math.cos(m.heading),dy=Math.sin(m.heading);
+  function at(angle:number,r:number) {
+    const u=Math.cos(angle)*m.w*r, v=Math.sin(angle)*m.d*r;
+    return worldToScreen(m.x+dx*u-dy*v,m.y+dy*u+dx*v,0);
+  }
+  function fracture(a:{x:number;y:number},b:{x:number;y:number},width:number) {
+    const vx=b.x-a.x,vy=b.y-a.y;
+    const length=Math.hypot(vx,vy);
+    if (length<.25) return;
+    const qx=-vy*width/length, qy=vx*width/length;
+    g.poly([a.x-qx,a.y-qy,a.x+qx,a.y+qy,b.x+.23*qx,b.y+.23*qy,b.x-.23*qx,b.y-.23*qy])
+      .fill({color,alpha:m.alpha*.92});
+    if (length>5 && width>.74)
+      g.poly([a.x+qx,a.y+qy,a.x+qx+.5,a.y+qy+1,b.x,b.y])
+        .fill({color:snow ? 0xdbf4fe : 0xb9a18b,alpha:m.alpha*.55});
+  }
+  const n=m.w<1.1 ? 3 : 6;
+  for (let j=0;j<n;j++) {
+    const v=(j+.62*rand(j))*Math.PI*2/n;
+    const a=at(v,.09), b=at(v+.42*(rand(j+9)-.5),.21+.1*rand(j+7));
+    const c=at(v-.33*(rand(j+19)-.5),.39+.08*rand(j+32));
+    const e=at(v+.22*(rand(j+26)-.5),.51+.18*rand(j+41));
+    fracture(a,b,1.25); fracture(b,c,1.01); fracture(c,e,.74);
+    if (rand(j+12)>.37) fracture(b,at(v-.37,.41),.58);
+    if (j%2) {
+      const q=at(v-.28,.33);
+      g.poly([c.x,c.y,c.x+1.7,c.y-1.8,q.x,q.y])
+        .fill({color:snow?0xc8e6f2:0x967c64,alpha:m.alpha*.64});
     }
   }
 }

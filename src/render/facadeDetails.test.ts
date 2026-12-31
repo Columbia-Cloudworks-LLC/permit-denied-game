@@ -5,9 +5,17 @@ import { ARCHETYPES } from '../world/archetypes';
 import { createBuildingFromDefinition } from '../structure/building';
 import { onRoof, type FacadeDetailDef } from '../structure/facadeDetails';
 import type { Building } from '../structure/types';
-import { facadeDetailCommand } from './facadeDetails';
+import { facadeDetailCommand, labelPixels } from './facadeDetails';
 import { getBuildingSurfaces, type WallSpan } from './buildingSurfaces';
 import { drawWallSpan } from './facadeDraw';
+
+it('renders a transfer percentage and skips unsupported punctuation in a sign', () => {
+  const pixels: number[] = [];
+  labelPixels(15, '%·', 0, 5, 1, (x) => pixels.push(x));
+  expect(pixels).toHaveLength(7);
+  expect(new Set(pixels).size).toBe(3);
+});
+
 import { facadeTrimPlan } from '../structure/facadeTrim';
 import { shade } from './palette';
 import { wallSpanFadeRuns } from './occlusion';

@@ -35,3 +35,19 @@ it.each([[1100, 558, 84, false], [844, 390, 135, true], [390, 844, 180, true]] a
       expect(m.y).toBeLessThanOrEqual(h - (touch ? 135 : 20));
     }
   });
+
+it.each([[320,568,231],[390,844,241],[568,320,103],[1024,768,135]])(
+  'keeps the permit pin above the measured ability deck at %i by %i', (width,height,floor) => {
+    const pin=markerPlacement(width,height,54,true,width/2,height/2,width/2,height+100,height-10,floor);
+    expect(pin.y+19).toBeLessThan(height-floor);
+    expect(pin.angle).toBeCloseTo(Math.PI/2);
+    const covered=markerPlacement(width,height,54,true,width/2,height/2,width/2,height-floor+26,height-floor+6,floor);
+    expect(covered.angle).not.toBeNull();
+    expect(covered.y+19).toBeLessThan(height-floor);
+  });
+
+it('slides an edge pointer off the cab on a short phone without rotating it', () => {
+  const pin = markerPlacement(568,320,54,true,284,120,210,-700,-735,120);
+  expect(pin.x).toBeLessThan(225);
+  expect(pin.angle).toBeCloseTo(Math.atan2(-831,-74),2);
+});

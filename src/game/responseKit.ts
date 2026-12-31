@@ -1,12 +1,11 @@
 import '../render/installCityArt';
-import "../render/installStoreys";
+import "../render/installLowRise";
 import "../grocers/install";
 import "../libraries/install";
 import "../render/utilities/install";
 import "../render/farms/install";
 import "../render/installMosques";
 import "../churches/install";
-import '../render/estate/install';
 // The fixed-step world (including water, materials and fire spread) is
 // needed for playable sessions only. Load alongside their presentation.
 export { planConfluence } from '../world/confluence';
@@ -34,6 +33,12 @@ export function prepareWorld(
 }
 export { prepareImpacts } from './galenaImpact';
 export { prepareEffects } from '../render/warmEffects';
+export { buildPost } from '../world/raidPost';
+export { operation } from './raidPlan';
+export { Command, raidObjectives } from '../sim/command';
+export { CountyWorks } from './countyWorks';
+export { WorksDesk } from '../render/worksDesk';
+export { populatePublicWorks } from './publicWorks';
 export { stepWorld } from '../sim/worldSim';
 export { Airlift } from './airlift';
 export { Rampage } from './rampage';

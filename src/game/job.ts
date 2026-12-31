@@ -4,7 +4,7 @@ import type { Building } from "../structure/types";
 export class DemolitionJob {
   readonly members;
   paid = false;
-  readonly payout = 1200;
+  get payout() { return 1200; }
 
   constructor(readonly target: Building) {
     this.members = target.cells.filter(c => c.state !== "gone");

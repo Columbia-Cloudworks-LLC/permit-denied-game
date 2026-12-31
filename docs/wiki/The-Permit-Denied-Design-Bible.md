@@ -30,6 +30,23 @@ Use the [research prompts](../prompts/README.md) to gather local evidence. Keep 
 - Distinguish cash from arcade points. A combo can meet a points target. It does not buy equipment. See [contract rules and payouts](../county-contracts.md).
 - When you return to [Villa Porvenir](../villa-porvenir.md), press **J** to reach the map, shop, dispatch and newspaper. Give the player a way to see what a reward changed.
 
+### Take Public Works into the campaign
+
+Open **Public Works** on the title screen. Choose **3 Tail** and hold **W + Space**. Release both keys as soon as the dump truck swings. Leave the lane clear so No. 14 can sweep the inspection car into the permit booth.
+
+If the car damages the booth and your dozer never touches it, you earn the $900 county bonus and see the [receipt joke](./The-Big-List-of-Jokes.md#physical-comedy). If the plow misses, finish the booth yourself.
+
+[Order 014 pays once](../../src/game/publicWorks.test.ts) when the roof settles. You earn $1,200 for the booth and $350 for sparing the pie shop. With the shop intact, you get $2,450 with the county assist or $1,550 for a direct hit.
+
+In Time Challenge or Sandbox, press **C** to open [county dispatch](../traffic.md#county-dispatch). The clock pauses while the board stays open. To call a crew while the clock runs, use the map controls below.
+
+1. In a county, tap a ready plow, hydrant or lightning bolt and tap the street you want to use. The nearest eligible service responds. The clock keeps running. Tap the same icon again before choosing a spot to cancel. [Check the field controls](../live-controls.md).
+2. To turn a [herd](../wildlife.md) through a roadblock, tap the antlers and mark the open ground behind the patrol. Allow time for the herd to turn. Watch for the [county response](../county-response.md) on the next approach.
+3. Try a [capitol siege](../capitol-siege.md) in Time Challenge. A Washington, D.C. win unlocks the U.S. commission and [four base raids](../act-two.md). Choose **Acts II–IV** to reach the [Battle of Ottawa](../battle-of-ottawa.md).
+4. Win the expedition in career play or use an existing Ottawa atlas clear to unlock the Canadian commission. Capture the four Canadian posts to expand your roster. For a [joint order](../joint-command.md), tap a unit, the chain and the first target. Tap a ready unit from the other country and its target. Both units reload 20% faster for that order.
+
+Use **Practice** to try a locked post without changing your career. For diagnostic controls, open **Settings → Debug tools · Test map**. If you are already driving, confirm that you want to replace the current run.
+
 ## Write the joke
 
 Let the driver complain about a specific obstacle. Give dispatch a different reason to care about the same event.

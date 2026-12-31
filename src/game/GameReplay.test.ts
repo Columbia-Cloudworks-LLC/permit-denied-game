@@ -65,6 +65,190 @@ describe('playthrough record and replay', () => {
     expect(careerHost().career.profile.walletBalance).toBe(wallet);
   });
 
+  it('freezes the board and replays a county order, its bonus and a recovery cable without paying twice', async () => {
+    await startTestGame('ranch');
+    const restore = useSmallCountyLayouts();
+    await internal.hud.onStart!({ kind:'challenge',season:'summer',regionId:'US-WI',countyIndex:1,weather:'clear',effects:'on',mapSeed:5 });
+    restore();
+    const rig=()=>(internal.town as import('../world/town').Town).countyWorks!;
+    pd().startRecording();
+    frames(1);
+    if (hud('.airlift button')) hud('.airlift button').click();
+    frames(3);
+    const before=internal.timeLeft;
+    expect(rig().sites[0]?.label).toBe('Permit office');
+    key('c');frames(1);key('c','keyup');
+    expect(hud('.cw dialog[open]')).not.toBeNull();
+    frames(4,.12);
+    expect(internal.timeLeft).toBe(before);
+    hud('.cw [data-tab="1"]').click();
+    expect(hud('.cw-sheet [data-site="0"]')).not.toBeNull();
+    hud('.cw-send').click();
+    hold(180);
+    expect(rig().cascade).toBe(true);
+    expect(rig().detail?.file.focus).toBe('sweep');
+    expect(rig().detail?.file.uses.trip).toBe(0);
+    expect(internal.timeLeft).toBeGreaterThan(before+8);
+    expect(internal.cash).toBeGreaterThan(900);
+    key('e');frames(1);key('e','keyup');
+    expect(rig().line.link).toBeDefined();
+    hold(12);
+    hud('.cw-tow').click();
+    hold(12);
+    expect(rig().line.link).toBeUndefined();
+    const recorded=pd().stopRecording()!;
+    expect(recorded.actions.map(a=>a.kind)).toEqual(['dispatch','tow','tow']);
+    expect(recorded.countyDetail).toBe(true);
+    const reports={...rig().detail!.file.uses};
+    const clock=internal.timeLeft;
+    pd().replayPlaythrough(recorded);
+    await vi.waitFor(()=>expect(status().state).toBe('replaying'));
+    const wallet=internal.career.profile.walletBalance;
+    finishReplay();
+    expect(status().drift).toEqual([]);
+    expect(rig().cascade).toBe(true);
+    expect(internal.timeLeft).toBe(clock);
+    expect(internal.career.profile.walletBalance).toBe(wallet);
+    expect(rig().calls).toBe(1);
+    expect(rig().detail!.file.uses).toEqual(reports);
+  }, 60000);
+
+  it('replays a rotated presidential strafe in a county with the recorded clearance', async () => {
+    const {resetSharedCountyProgress} = await import('./countyProgress');
+    resetSharedCountyProgress({getItem:()=>JSON.stringify({cleared:['US-DC#6'],raids:[2]}),setItem:()=>{}});
+    try {
+      await startTestGame('ranch');
+      const restore = useSmallCountyLayouts();
+      try {
+        await internal.hud.onStart!({kind:'challenge',season:'summer',regionId:'US-WI',countyIndex:1,weather:'clear',effects:'on',mapSeed:5});
+      } finally { restore(); }
+      const unit = () => (internal.town as import('../world/town').Town).countyWorks!.command!;
+      pd().startRecording();
+      frames(3);
+      expect(unit().rank).toBe(2);
+      expect(unit().base).toBeUndefined();
+      const press = (k:string) => {key(k); frames(1); key(k,'keyup');};
+      press('f');
+      const time = internal.timeLeft;
+      press('2');
+      press('r');
+      expect(internal.timeLeft).toBeLessThan(time);
+      expect(document.querySelector('.op-desk')).toBeNull();
+      press('Enter');
+      expect(unit().active).toMatchObject({kind:'strafe',angle:Math.PI/4});
+      hold(218);
+      const recording = pd().stopRecording()!;
+      expect(recording.commander).toBe(2);
+      expect(recording.actions.map(a=>a.kind)).toEqual(['command']);
+      pd().replayPlaythrough(recording);
+      await vi.waitFor(()=>expect(status().state).toBe('replaying'));
+      const wallet = internal.career.profile.walletBalance;
+      finishReplay();
+      expect(status().drift).toEqual([]);
+      expect(unit().orders).toBe(1);
+      expect(internal.career.profile.walletBalance).toBe(wallet);
+    } finally { resetSharedCountyProgress(); }
+  }, 90000);
+
+  it('records a flare as a fixed world point and restores the same crossing on playback', async () => {
+    await startTestGame('ranch');
+    const restore = useSmallCountyLayouts();
+    await internal.hud.onStart!({kind:'challenge',season:'summer',regionId:'US-AK',countyIndex:1,weather:'clear',effects:'on',mapSeed:5});
+    restore();
+    const herd = () => (internal.town as import('../world/town').Town).countyWorks!.wildlife!;
+    pd().startRecording();
+    frames(1);
+    if (hud('.airlift button')) hud('.airlift button').click();
+    frames(3);
+    key('h'); frames(1); key('h','keyup');
+    expect(hud('.wl-plot')).not.toBeNull();
+    const time=internal.timeLeft;
+    frames(3,.1);
+    expect(internal.timeLeft).toBe(time);
+    hud('.wl-send').click();
+    hold(205);
+    expect(herd().strikes).toBeGreaterThan(0);
+    const lead={...herd().herds[0].center};
+    const recording=pd().stopRecording()!;
+    expect(recording.actions.map(a=>a.kind)).toEqual(['flare']);
+    expect(recording.wildlife).toBe(true);
+    pd().replayPlaythrough(recording);
+    await vi.waitFor(()=>expect(status().state).toBe('replaying'));
+    finishReplay();
+    expect(status().drift).toEqual([]);
+    expect(herd().herds[0].center).toEqual(lead);
+  }, 60000);
+
+  it('offers the real city work orders for unranked practice without unlocking the city', async () => {
+    history.replaceState(null, '', '/?mode=challenge&region=US-WI&county=7&siege=full&season=summer');
+    document.body.innerHTML = '<div id="game-root"></div><div id="hud-root"></div>';
+    await bootGame();
+    const siege = (internal.town as import('../world/town').Town).countyWorks!.siege!;
+    expect(siege.rehearsal).toBe('full');
+    expect(siege.drill).toBe(false);
+    expect(siege.list.required.length).toBeGreaterThan(1);
+    expect(siege.receipt()).toContain('No career credit');
+    expect((internal as unknown as { runEligible: boolean }).runEligible).toBe(false);
+  }, 90000);
+
+  it('holds the siege board, times out into the relief wave and never settles a rehearsal', async () => {
+    history.replaceState(null, '', '/?mode=challenge&region=US-WI&county=7&siege=1&season=summer');
+    document.body.innerHTML = '<div id="game-root"></div><div id="hud-root"></div>';
+    await bootGame();
+    const state = () => (internal.town as import('../world/town').Town).countyWorks!.siege!;
+    const wallet = internal.career.profile.walletBalance;
+    expect(internal.campaign?.levelIndex).toBe(6);
+    expect(state().drill).toBe(true);
+    frames(1);
+    key('b'); frames(1); key('b','keyup');
+    expect(hud('.sb dialog[open]')).not.toBeNull();
+    const left=internal.timeLeft;
+    frames(3,.1); expect(internal.timeLeft).toBe(left);
+    hud('.sb-title button').click();
+    internal.earn(10000);
+    internal.timeLeft=SIM_DT/2;
+    internal.step(SIM_DT);
+    expect(state().end?.won).toBe(false);
+    expect(internal.mode).toBe('play');
+    for(let i=0;i<400;i++)internal.step(SIM_DT);
+    expect(internal.mode).toBe('results');
+    expect(internal.campaign?.complete).toBe(false);
+    expect(internal.career.profile.walletBalance).toBe(wallet);
+  }, 90000);
+
+  it('records a Public Works starting line and reproduces the truck turn from controls', async () => {
+    await startTestGame('showcase');
+    game.startJob(true);
+    pd().startRecording();
+    key('1'); frames(1); key('1','keyup');
+    key('w'); key(' '); hold(105); key('w','keyup'); key(' ','keyup'); hold(42);
+    hud('#playthrough-badge [data-pt=stop]').click();
+    const recorded = pd().lastPlaythrough()!;
+    expect(recorded.actions).toContainEqual(expect.objectContaining({ kind:'approach', lane:0 }));
+    const truck = () => (internal.town as import('../world/town').Town).works!.truck;
+    const expected = [truck().x, truck().y, truck().heading];
+    expect(expected[0]).toBeGreaterThan(34);
+    pd().replayPlaythrough(recorded);
+    await vi.waitFor(() => expect(status().state).toBe('replaying'));
+    finishReplay();
+    expect([truck().x, truck().y, truck().heading]).toEqual(expected);
+    expect(status().drift).toEqual([]);
+  });
+
+  it('stops the Public Works replay on its final tick even when a slow frame owes more', async () => {
+    await startTestGame('showcase');
+    game.startJob(true);
+    pd().startRecording();
+    key('w'); hold(10); key('w', 'keyup');
+    const recorded = pd().stopRecording()!;
+    pd().replayPlaythrough(recorded);
+    await vi.waitFor(() => expect(status().state).toBe('replaying'));
+    advanceTo(recorded.steps - 1);
+    internal.frame(4 * SIM_DT);
+    expect(status()).toMatchObject({ done: true, step: recorded.steps, drift: [] });
+    expect(internal.acc).toBe(0);
+  });
+
   it('records a T range reset as an action and replays it once, ignoring live T during playback', async () => {
     await startTestGame('home');
     internal.hud.openDebug();

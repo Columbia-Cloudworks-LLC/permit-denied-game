@@ -1,3 +1,4 @@
+import { glyph } from './glyph';
 import { stickAxes } from '../game/input';
 
 interface TouchState { throttle: number; steer: number; blade: boolean }
@@ -29,9 +30,9 @@ export class TouchControls {
     this.root.id = 'touch-controls';
     this.root.innerHTML = `<div class="touch-deck">
       <div class="touch-drive">
-        <button type="button" class="touch-overview" hidden>TOWN VIEW</button>
+        <button type="button" class="touch-overview" hidden aria-label="Town view">${glyph('overview')}</button>
         <div class="touch-stick" role="group" aria-label="Drive: up forward, down reverse, left and right steer"><span class="stick-guide">▲<br>◀ &nbsp; ▶<br>▼</span><span class="stick-knob"></span></div><span>DRIVE / STEER</span></div>
-      <div class="touch-action"><button type="button" class="touch-blade" aria-label="Hold powered blade">POWER<br>BLADE</button><span>HOLD TO POWER</span></div>
+      <div class="touch-action"><button type="button" class="touch-blade" aria-label="Hold powered blade">${glyph('blade')}</button><span>HOLD TO POWER</span></div>
     </div>`;
     hud.append(this.root);
     this.overview = this.root.querySelector('.touch-overview')!;
@@ -120,7 +121,10 @@ export class TouchControls {
     if (this.overview.hidden === available) this.overview.hidden = !available;
     if (!available) return;
     const label = active ? 'DOZER VIEW' : 'TOWN VIEW';
-    if (this.overview.textContent !== label) this.overview.textContent = label;
+    if (this.overview.getAttribute('aria-label')!==label) {
+      this.overview.setAttribute('aria-label',label);
+      this.overview.innerHTML=glyph(active?'sweep':'overview');
+    }
   }
 
   setBlocked(blocked: boolean): void {

@@ -40,7 +40,7 @@ export function populateCommunity(town: Town, options: HomeYardLayoutInputs,
   home.daylight = options.sky === 'night' ? 'overcast' : options.sky ?? 'golden-hour';
   town.weather = weatherPresetFor('summer', options.conditions ?? 'clear', town.climate);
   installHall(town, options);
-  fitDepot(town, stage);
+  fitDepot(town, options);
   installDisplays(town,options);
   rebuild(town,options.renewal ?? {lots:{},level:1,key:false},stage);
   migrateVehicles(town);

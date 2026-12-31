@@ -116,6 +116,16 @@ await withGameCapture(async ({ browser, origin }) => {
   await page.locator('.sound-desk summary').click();
   assert.equal(await radio.inputValue(), 'off', 'Keep the mix across the trip');
   assert.deepEqual(errors, []);
-  console.log('Offline title, sound check, atlas, deployment, controls and saved dispatch passed.');
+  // A different region must still start with a cold module graph and no network.
+  const requested = name => [...files].some(file => file.startsWith('/assets/' + name + '-'));
+  for (const name of ['dubuqueMission', 'installUrban']) assert.ok(!requested(name), 'Farm loaded ' + name);
+  const authored = await page.goto(origin + '/?mode=challenge&destination=gn-4854529');
+  assert.ok(authored?.fromServiceWorker(), 'Authored destination must open offline');
+  // The HUD is mounted before the county and its mission are ready.
+  await page.locator('#game-root canvas').waitFor();
+  await page.locator('.travel-cover').waitFor({ state: 'hidden' });
+  for (const name of ['dubuqueMission', 'installUrban']) assert.ok(requested(name), 'Dubuque missed ' + name);
+  assert.deepEqual(errors, []);
+  console.log('Offline title, sound check, atlas, deployment, controls, saved dispatch and authored destination passed.');
   await context.close();
 });

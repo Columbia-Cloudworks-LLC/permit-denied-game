@@ -14,6 +14,12 @@ page.on('dialog', dialog => dialog.accept());
 page.on('pageerror', e => errors.push(e.message));
 const button = name => page.getByRole('button', { name, exact: true });
 const tab = name => page.getByRole('tab', { name, exact: true });
+const openDebug = async p => {
+  await p.getByRole('button', {name:'Pause', exact:true}).filter({visible:true}).click();
+  await p.locator('[data-nav=settings]').click();
+  await p.locator('[data-menu-action=debug]').click();
+  await p.locator('#debug-panel').waitFor({state:'visible'});
+};
 const snapshot = () => page.evaluate(() => {
   const inspect = window.__pd.inspect();
   return { ...inspect, scroll: document.querySelector('.debug-pages').scrollTop };
@@ -30,7 +36,9 @@ const selectAsset = async (id, variant = 0) => {
 try {
   await page.goto(base + '/?sandbox=1&seed=81&debug=1'); await page.waitForFunction(() => window.__pd?.version === 1);
   await finishArrival(page);
-  await button('Debug').click();
+  assert.equal(await page.locator('#debug-toggle,#mobile-debug').count(), 0);
+  await openDebug(page);
+  assert.equal((await snapshot()).request.kind, 'yard');
   assert.equal(await tab('Assets').getAttribute('aria-selected'), 'true');
   assert.equal((await snapshot()).mode, 'play');
   // The catalog loads on demand, so wait for it rather than counting the instant the binder opens.
@@ -78,7 +86,7 @@ try {
   await page.locator('[data-section=vehicle]').evaluate(el => { el.open = false; }); await settle();
   await button('Reset Test').click(); await settle();
   assert.equal(await page.locator('[data-section=vehicle]').evaluate(el => el.open), false);
-  await button('Close Debug').click(); await button('Debug').click();
+  await button('Close Debug').click(); await openDebug(page);
   assert.equal((await snapshot()).binder.assetId, 'vehicle:bus'); assert.equal((await snapshot()).binder.tab, 'assets');
   await page.evaluate(() => { const pose = window.__pd.dozerSnapshot(); window.__pd.setDozerPose({ x: pose.x + 1 }); });
   const typingPosition = (await snapshot()).dozer;
@@ -99,7 +107,7 @@ try {
   await page.keyboard.press('End'); assert.equal((await snapshot()).binder.tab, 'session');
   await page.keyboard.press('Home'); assert.equal((await snapshot()).binder.tab, 'assets');
   await page.keyboard.press('Escape'); assert.equal((await snapshot()).binder.open, false);
-  await button('Debug').click();
+  await openDebug(page);
   await page.locator('[data-frame]').click();
   await page.screenshot({ path: output + '/desktop-focused.png' });
   results.push('Ten damage/reset cycles, stable camera following, expanded sections, and input isolation.');
@@ -117,15 +125,19 @@ try {
   assert.equal((await snapshot()).binder.tab, 'session');
   await page.waitForFunction(() => window.__pd.inspect().mode === 'play');
   await finishArrival(page);
-  if (!await page.locator('#debug-panel').isVisible()) await button('Debug').click();
+  if (!await page.locator('#debug-panel').isVisible()) await openDebug(page);
   await tab('Session').click();
-  assert.equal(await page.locator('[data-panel=job]').getAttribute('hidden'), '');
+  assert.equal(await page.locator('[data-panel=job]').isVisible(), true);
   await page.locator('[data-session=sandbox]').click(); await settle();
   await finishArrival(page);
+  await openDebug(page);
+  await tab('Session').click();
   await page.locator('[data-act=job]').click(); await settle();
   assert.equal(await page.evaluate(() => window.__pd.inspect().job), true);
   results.push('Full sandbox entry and reset, normal restart semantics, and Brick challenge retained.');
 
+  await finishArrival(page);
+  await openDebug(page);
   await tab('Inspector').click(); await page.locator('[data-debug=roofs]').check(); await page.locator('#debug-floor').selectOption('99');
   for (const id of ['vehicle:bus', 'vehicle:combine', 'vehicle:tractor-trailer', 'building:union-tower', 'site:farmstead', 'fixture:interior-sofa', 'prop:barricade']) {
     await selectAsset(id, id.startsWith('vehicle:') ? 1 : 0);
@@ -175,11 +187,12 @@ try {
     assert.equal(await mobile.evaluate(() => window.__pd.inspect().binder.scroll.assets), savedScroll);
     await mobile.locator('#debug-reset-test').click();
     assert.equal(await mobile.locator('[data-assets]').inputValue(), 'vehicle:tractor-trailer');
-    await mobile.locator('#debug-close').click(); await mobile.getByRole('button', {name:'Debug', exact:true}).filter({visible:true}).click();
+    await mobile.locator('#debug-close').click(); await openDebug(mobile);
     assert.equal(await mobile.locator('[data-assets]').inputValue(), 'vehicle:tractor-trailer');
     await mobile.locator('#debug-close').click(); await mobile.getByRole('button', {name:'Pause', exact:true}).filter({visible:true}).click();
     await mobile.locator('[data-nav=settings]').click();
     await mobile.locator('[data-menu-action=debug]').click();
+    await mobile.locator('[data-debug=freeze]').check();
     await mobile.waitForFunction(() => window.__pd.inspect().debug.freeze && !document.querySelector('#debug-panel').hidden);
     const pausedElapsed = await mobile.evaluate(() => window.__pd.inspect().elapsed);
     await mobile.waitForTimeout(150);

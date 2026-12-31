@@ -24,6 +24,7 @@ type Source = Point & {
   wind: number;
   alpha: number;
   cover: number;
+  shield?: Point;
   hue?: number;
 };
 
@@ -102,6 +103,21 @@ function embers(g: EffectPen, { x, y, s, t, wind, alpha, seed, angle }: Source, 
 function residue(g: Graphics, p: Point, s: number, age: number, side?: number, intensity = 1) {
   const k = p.x * 0.03 + p.y * 0.07;
   const fade = sat((120 - age) / 12) * intensity;
+  // The exhaust fades into the pavement in broken lobes with a few
+  // displaced chips. Decals on vertical walls retain their clipped shape.
+  if (!side && s>14 && intensity>=.9) {
+    for (let i=0;i<12;i++) {
+      const a=k+i*2.4, u=cos(a),v=sin(a)*.5;
+      const start=s*(.61+rand(k+i)*.37), end=s*(1.02+.48*rand(k-i));
+      const x=p.x+u*start,y=p.y+v*start;
+      g.poly([x+v*6,y-u*2,x-v*8,y+u*3,p.x+u*end,p.y+v*end])
+        .fill({color:0x3a3029,alpha:fade*(.13+rand(i+k)*.19)});
+      if (i%3) continue;
+      const px=p.x+u*end, py=p.y+v*end;
+      g.poly([px-2,py+1,px+3,py,px,py-2]).fill({color:0x271f1e,alpha:fade*.74});
+      g.poly([px-2,py,px+1,py-2,px-2,py-2]).fill({color:0xaf8961,alpha:fade*.74});
+    }
+  }
   for (let j = 0; j < 3; j++) {
     const pts = [];
     for (let i = 0; i < 23; i++) {
@@ -125,6 +141,45 @@ function residue(g: Graphics, p: Point, s: number, age: number, side?: number, i
           alpha: (1 - age / 19) * (0.6 + 0.35 * sin(age * 5 + i * 4 + k)) * sat(intensity * 2),
         });
     }
+}
+
+/** A strafing pass scuffs material along its flight path. Feather the ends
+ * over adjacent hits without inventing craters between separate salvos. */
+function rake(g: Graphics, p: Point, s: number, age: number, bearing: number, snow: boolean, low: boolean) {
+  const k = p.x * .163 - p.y * .137;
+  const h = bearing + (rand(k) - .5)*.32;
+  const dx = cos(h)-sin(h), dy = cos(h)+sin(h);
+  const length = (.77 + rand(k+1)*.87) * s;
+  const width = (.24 + rand(k+2)*.33) * s;
+  const fade = sat((120-age)/12);
+  const cut = (a:number,b:number) =>
+    [p.x + dx*a*length - dy*b*width, p.y + .5*(dy*a*length + dx*b*width)];
+  const skitter = rand(k+6)-.5;
+  for (let j=0;j<3;j++) {
+    const size = [1.6,1,.56][j];
+    const points:number[] = [];
+    for (let i=0; i<13; i++) {
+      const theta=i*6.283/13;
+      const a=cos(theta), b=sin(theta), taper=.52+.6*rand(k+23*j+i);
+      const q=cut(size*a*taper+(j===0?.32:-.07),size*b*taper*(1-.37*a)+skitter);
+      points.push(...q);
+    }
+    const color = j===0 ? (snow ? 0x8194a2 : 0x806245) : j===1 ? 0x423936 : 0x1f2022;
+    g.poly(points).fill({color,alpha:fade*[.34,.46,.72][j]});
+  }
+  if (low) return;
+  // Glints of exposed aggregate and ice to one side, displaced grit on the other.
+  for (let i=0; i<7; i++) {
+    const a = -.78 + rand(k+33+i)*2.56, b=(i%2?1:-1)*(.48+rand(k+80+i)*1.28)+skitter;
+    const r=.046+rand(k+101+i)*.18;
+    g.poly([...cut(a,b),...cut(a+r,b-.08),...cut(a+r*.26,b+.18)])
+      .fill({color:i%3===1 ? snow?0xf3fdff:0xb6a180:0x453939, alpha:fade*.73});
+  }
+  if (age<8) {
+    const [x,y]=cut(-.26,skitter),[u,v]=cut(.26,skitter+.17);
+    g.moveTo(x,y).lineTo(u,v).stroke({width:max(.75,s*.06),color:0xff8834,
+      alpha:sat(1-age*.125)*(.64+.24*sin(k+age*6))});
+  }
 }
 
 // Canvas fallback follows the same positions, heat and timing as WebGL.
@@ -246,15 +301,18 @@ export class Ignition {
     engineTime?: number,
   ) {
     const fire = town.hazards;
+    const rescue = town.countyWorks?.siege?.end;
     this.machine.clear();
     if (this.machineMesh) this.machineMesh.mesh.visible = false;
+    // Only flag actual smoke or a nearby blast. A sortie in transit is
+    // neither an occluder nor a reason to change street depth.
     this.foreground = false;
     this.sparks.clear();
     this.trails?.beginFaces();
     this.reflection.clear();
     this.ground.clear();
     this.active = false;
-    if (!enabled || (!fire && !show && engineTime === undefined)) {
+    if (!enabled || (!fire && !rescue && !show && engineTime === undefined)) {
       this.mesh?.submit();
       return;
     }
@@ -287,6 +345,12 @@ export class Ignition {
     const point = (x: number, y: number, z = 0) => worldToScreen(x, y, z + (grade ? heightAt(grade, x, y) : 0));
     const visible = (p: Point, s: number) =>
       p.x > left - s * 3 && p.x < left + w + s * 3 && p.y > top - s && p.y < top + h + s * 4;
+    // Project the surviving guard rooms once per frame. The open legs
+    // beneath them and the space above their roofs still admit smoke.
+    const towers = town.countyWorks?.command?.base && !rescue
+      ? town.props.filter(q => q.raidTower && !q.broken)
+          .map(q => worldToScreen(q.x+q.w/2,q.y+q.d/2,q.elev+5.18))
+      : undefined;
     const sources: Source[] = [];
     const add = (
       p: Point,
@@ -308,13 +372,16 @@ export class Ignition {
       // Several overlapping fires can defeat an alpha fade on individual sources.
       if (!show && mask && near && driver.y > p.y - 3.25 * s - 29 && driver.y < p.y + 0.64 * s + 30)
         this.foreground = true;
-      const cover = mask && near ? 0.93 * sat((driver.y + 27 - p.y) / 18) : 0;
+      const cover = mask && near ? town.countyWorks ? .986 : .93 * sat((driver.y + 27 - p.y) / 18) : 0;
       if (mode === Plume.Fuel && cover > 0.1 && abs(driver.y - p.y) < s * 0.64) {
         const flow = (d.vx - d.vy) * 0.036;
         lean += Math.max(-0.29, Math.min(0.29, flow));
       }
       const seed = rand(key ?? p.x + p.y * 0.073 + mode * 9.13) * 31;
-      sources.push({ angle, seed, x: p.x, y: p.y, s, t, mode, alpha: sat(alpha), wind: lean, cover, hue });
+      const shield = mask && towers?.find(q => abs(q.x-p.x) < 60+s && p.y < q.y+50 && p.y > q.y-57-s);
+      if (shield && !this.mesh && abs(p.y-shield.y) + .5*abs(p.x-shield.x) < 42) alpha *= .12;
+      sources.push({ angle, seed, x: p.x, y: p.y, s, t, mode, alpha: sat(alpha), wind: lean,
+        cover: shield ? -1 : cover, shield: shield || undefined, hue });
     };
     const heat = (p: Point, s: number, t: number, life: number, mode: Plume, key?: number) => {
       const power = sat(t * 4) * sat(life * 0.68);
@@ -391,7 +458,11 @@ export class Ignition {
           }
           if (!cellPresent(live)) continue;
         }
-        residue(scar.side ? this.reflection : this.ground, p, scar.r * 22, scar.age, scar.side);
+        if (scar.bearing !== undefined) {
+          const snow = !!town.countyWorks?.siege?.battle || town.groundCondition === 'snow' ||
+            (town.countyWorks?.command?.base?.id ?? 0) >= 5;
+          rake(this.ground, p, scar.r * 22, scar.age, scar.bearing, snow, !!reduced);
+        } else residue(scar.side ? this.reflection : this.ground, p, scar.r * 22, scar.age, scar.side);
         if (!scar.side && scar.r > 0.52 && scar.age < 5.5) {
           const k = scar.x * 0.93 + scar.y * 4.61;
           if (scar.r > 0.91 || rand(k) < 0.36) {
@@ -523,7 +594,7 @@ export class Ignition {
       for (const a of b.fronts) {
         const p = point(a.x, a.y, a.z);
         const s = a.size * 21,
-          t = a.age,
+          t = a.age + (rescue?.time ?? 0),
           lean = wind * 0.57 + (a.dx - a.dy) * 0.31;
         // Smoke already aloft keeps its trajectory when the fuel goes cold.
         const c = a.cooling;
@@ -542,6 +613,8 @@ export class Ignition {
             !!reduced,
           );
         if (t > 2.4) continue;
+        if (!rescue && !show && !d.fall && t < 1.5 &&
+          (a.x-d.x)**2 + (a.y-d.y)**2 < (a.size+3)**2) this.foreground = true;
         if (a.kind === 'steam') {
           const power = sat(2.35 - t);
           add(p, max(21, s), t, Plume.Steam, power);
@@ -585,14 +658,38 @@ export class Ignition {
         const mode =
           a.kind === 'silo' || a.kind === 'flour'
             ? Plume.Powder
-            : a.kind === 'engine'
+            : a.kind === 'engine' || a.kind === 'strafe'
               ? Plume.Motor
-              : a.kind === 'meteor'
+              : a.kind === 'meteor' || a.kind === 'breach'
                 ? Plume.Meteor
-                : a.kind === 'propane' || a.kind === 'cage'
+                : a.kind === 'propane' || a.kind === 'cage' || a.kind === 'shell'
                   ? Plume.Flash
                   : Plume.Tank;
-        add(p, s, t, mode, 1, lean);
+        if (a.kind === 'strafe') {
+          // Vary plume width and age along the run. Keep the actual front
+          // anchored at the contact even when the mushroom tops drift.
+          const key = a.x * 6.12 + a.y * 9.81;
+          const size = s * (.61 + rand(key) * .61);
+          add(p, size, t * (.9 + rand(key+2)*.47), mode, 1, lean + (rand(key+4)-.5)*.57);
+        } else add(p, s, t, mode, 1, lean);
+      }
+    }
+    if (rescue) {
+      // The settlement is already final. Animate the evacuation from its
+      // own clock, sharing the normal fire mesh, driver mask and detail budget.
+      for (let i = 0; i < 16; i++) {
+        const age = rescue.time - 1.08 - i * 0.214;
+        if (age < 0) break;
+        if (age > 2.4) continue;
+        // Keep the view through the opening. Shells walk around the
+        // revetment in two batteries, never through the sling load.
+        const radius = 6.8 + (i % 4) * 2.55;
+        const angle = -Math.PI*.25 + (i%2 ? Math.PI : 0) + .91*sin(i*2.4);
+        const p = worldToScreen(rescue.x + radius * cos(angle), rescue.y + radius * sin(angle), rescue.z + 0.3);
+        const cross = Math.sign(p.x - driver.x);
+        const peel = sat((rescue.time - 3.1) * .5);
+        add(p, 51 + rand(i*8.4) * 24, age, i % 4 ? Plume.Flash : Plume.Tank,
+          1 - .74*peel, wind + cross*(.28+.5*peel));
       }
     }
     if (show && !show.reduced) {
@@ -701,7 +798,7 @@ export class Ignition {
     const blasts = sources.filter((a) => detonation(a.mode)).sort((a, b) => a.t - b.t);
     const detailed = show && !show.reduced ? victoryBlastBudget(blasts.length) : RICH_BLASTS;
     for (const a of sources) {
-      const { x, y, s, t, mode, seed } = a;
+      const { x, y, s, t, mode, seed, shield = driver } = a;
       if (detonation(mode)) {
         const mesh = this.mesh;
         const low = !!reduced || blasts.indexOf(a) >= detailed;
@@ -714,19 +811,19 @@ export class Ignition {
               t,
               kind,
               heat,
-              alpha,
+              alpha*a.alpha,
               k,
-              driver.x,
-              driver.y,
+              shield.x,
+              shield.y,
               a.cover,
               undefined,
               angle,
             );
-          else paintPatch(this.sparks, kind, x + dx * s, y - dy * s, r * s, heat, alpha, k, angle);
+          else paintPatch(this.sparks, kind, x + dx * s, y - dy * s, r * s, heat, alpha*a.alpha, k, angle);
         });
-        if (t < 0.8) mesh?.add(x, y, s, t, Plume.Flash, a.wind, a.alpha, seed, driver.x, driver.y, a.cover);
+        if (t < 0.8) mesh?.add(x, y, s, t, Plume.Flash, a.wind, a.alpha, seed, shield.x, shield.y, a.cover);
       } else if (this.mesh)
-        this.mesh.add(x, y, s, t, mode, a.wind, a.alpha, seed, driver.x, driver.y, a.cover, a.hue, a.angle);
+        this.mesh.add(x, y, s, t, mode, a.wind, a.alpha, seed, shield.x, shield.y, a.cover, a.hue, a.angle);
       else if (mode === Plume.Roll) paintPatch(this.sparks, Plume.Billow, x, y, s, 0, a.alpha, seed, a.angle);
       else painted(this.sparks, a);
       if (mode === Plume.Roll) continue;

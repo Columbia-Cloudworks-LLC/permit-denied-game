@@ -113,6 +113,48 @@ Admission checks downstream room for the vehicle beyond the last of a series of 
 
 The 120-second 05B replay of WA6, seed 2216384328, recorded a 48.75-second wait at n47 (162, 134). Sedans 4 and 43 entered a tick apart at 21.17 and 21.18 seconds, turning from l148 to l84 and l151 to l555. Both had downstream clearance, yet their turn lines passed only 1.312 units apart. They cleared the old 1.2-unit line test, met nose to nose and physically obstructed the box. Van 14 travelling from l85 to l555 first saw 7.66 units of room where it needed 17. It waited at the line from 24.53 to 73.28 seconds. The two cars remained in the way after reservations expired. In 74 of 97 half-second waiting samples there were no active claims. The revised fixed-step run at Normal recorded 111 completed trips and a maximum wait of 3.88 seconds, compared with 72 completions in that replay.
 
+## Public Works and blade contact
+
+The [Public Works crossing](../src/game/publicWorks.ts) is a standalone order on a four-way commercial road. It runs the usual dozer, vehicle contacts, structural simulation and settlement. The order has two local drivers. Each reads the moving vehicle footprints on its approach and exit. The selection on the starting line only moves the dozer before launch. Recordings retain the line selection as a fixed-step action.
+
+| Approach | Stock test | What to look for |
+| --- | --- | --- |
+| Cab | 1, then hold W and Space to contact | Release the controls. The truck pivots around the rear axle. The crawler brakes while the patrol turns in. |
+| Center | 2, then hold W and Space through the junction | The brake breaks. The truck carries the wreck up the road. A short approach stalls. |
+| Tail | 3, then hold W and Space to contact | Release as the tail swings. The patrol stops. No. 14 turns north and its angled blade throws the inspection car toward the permit booth. |
+
+The $1,200 order pays once after the booth has lost at least 90% of its original members and the roof, walls and floor have settled. An undamaged bakery adds $350. County Expense adds $900 for a player-assisted county strike without dozer contact on the booth. The job uses local score and leaves the career wallet alone. The receipt keeps up to three frames in memory during the job.
+
+### The county fights back
+
+[Countermeasures](county-response.md) run inside CountyWorks. A new [case file](../src/sim/countyRoster.ts) ranks four types of incident. The [specialist](../src/sim/countyDetail.ts) locks a fixed aim point, checks cover again at discharge and leaves up to five [road hazards](../src/sim/countyStrips.ts). The responder occupies a real vehicle. Reserve selection, handoff, flanking and alert decay use simulation time. The field camera and map read the same state. Old recordings without the countyDetail flag skip this layer.
+
+### County dispatch
+
+The [crew survey](../src/game/worksSites.ts) runs in the county's normal town after the checklist and the authority garrison are known. It gives priority to the first objective, dispatch HQ and the landmark, then looks for additional frontages. A site needs an uncut ground road, a straight approach, an open shoulder and two fixture positions outside buildings. The existing occupants and terrain stay in place. Counties 1–4 get up to four sites and two radio orders. Counties 5–7 get up to five and three. Sandbox can use each machine and fixture once. A site that doesn't fit drops out without changing any required tasks.
+
+Open the [board](../src/render/worksDesk.ts) with C. The street plan shows the red load, the plow, live fixtures and the selected bearing. The county sheet shows the driver, crews, patrols, roads and properties. A projected line only promises an initial direction. Traffic, rubble, uneven ground and a changing load can invalidate a clear line. Steering, driving or operating the blade leaves the crew camera. C or the return button also leaves it.
+
+| Equipment | Radio order | On the street |
+| --- | --- | --- |
+| Orange plow | Sweep left, square or right. The plow sounds a warning and drives down its stripe. | A lowered blade against the rear of a ready plow starts a square sweep without spending an order. Put another car in front of the load to change what flies. |
+| Blue main | Flush immediately or arm the blue stripe. A live police vehicle entering the stripe opens an armed main. | Break the hydrant with the blade or a moving load. Pressure moves cars, unseats a defensive unit and nudges the dozer. Off-site hydrants provide a smaller jet along the strike. |
+| Amber feeder | Trip the circuit. Surrounding lights and buildings go dark. New wave and roadblock timers hold for 12 seconds. | A strike on the same feeder has the same effect. Ordinary transformers around command also interrupt dispatch. Active pursuers and the Guard relief clock continue. |
+| Recovery winch | The winch uses no radio order. | E hooks a visible vehicle within 14 m, favoring the direction of travel and police. Reel, turn, then press E again. Weight pulls against the tracks. A wall, broken sightline, overstretched cable or seven-second limit ends the pull. The drum cools for 2.5 seconds. |
+
+[County Works](../src/game/countyWorks.ts) keeps the impulse source on the moving hull for a limited time. An energetic collision can hand the remaining time to a second vehicle. Vehicle substeps shear weak fittings and record the strongest actual wall contact per hull. Only nearby standing ground-floor cells receive that blow. The standard support and collapse solver handles the rest.
+
+**County Expense** pays $900 for a municipal load breaching a wall. **Full service** adds 12 seconds if a single plow shot also gets the water and power effects. **Repossession** pays $600 for towing through a utility or wall. Each reward is issued once by the existing checklist. Bonus cash is separate from the required salvage goal. The campaign keeps its normal clearance and settlement rules.
+
+Orders and winch actions are recorded at the current simulation tick. The planner, camera and keyboard navigation do not advance recorded time. Older recordings without the fleet flag omit the service sites. The [field tests](../src/game/countyWorks.test.ts) cover both curbs, interception, misses, disabled equipment, grid timing and the cable. [Game replay tests](../src/game/GameReplay.test.ts) exercise the board, shot, timing and escrow in a real county.
+
+### What carries into county runs
+
+- [Blade contacts](../src/vehicle/world.ts) collect the covered points across attached parts before applying the shove. The average contact position supplies the moment arm. A real point on the struck body supplies local damage.
+- A lowered blade can pivot a braked DOT roadblock or a braced defensive unit. The [axle calculation](../src/vehicle/bladeDynamics.ts) samples footing and rubble at the loose end. The far axle holds while the swept body has clearance. A displaced wheel, failed chassis, obstruction or exhausted momentum ends the turn. Square hits on authority lines use the existing charge and run-up test.
+- A lowered blade shares forward speed with the load. Compaction adds resistance. Lifting after the powered stroke lets a moving wreck skid free. Reversing releases the load. A raised blade against a high roadblock costs a single heat pulse per distinct hit.
+- No. 14 and the county assist are local to this crossing. The ambient fleet and campaign director retain their existing dispatch rules.
+
 ## Obstructions and destruction
 
 Physical perception and driving controls run at 60 Hz independently of the camera. Drivers test the dozer's body and blade, including a predicted box 0.6 seconds ahead at speed. A driver brakes for a stationary obstruction, tries a pavement-only passing line when safe and can make a three-point turn when trapped. A braced police van counts as a stationary obstruction. A vehicle pressed against another still uses the normal collision solver.

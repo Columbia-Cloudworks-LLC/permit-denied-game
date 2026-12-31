@@ -1,7 +1,10 @@
 import type { Graphics } from 'pixi.js';
 import type { Town } from '../town';
+import { civicTree } from './civicTree';
+import { riverApproach, cliffWalk } from './ottawaApproach';
 import type { DecorPiece } from '../../render/cityDecor';
-import { drawGroundPoly, drawWorldPoly } from '../../render/drawIso';
+import { bed, seat, standard, plaza } from './civicFurniture';
+import { drawGroundPoly, drawWorldPoly, drawOrientedGround as mark } from '../../render/drawIso';
 import { Masonry, ivory, slate, stone } from './districtStone';
 import { heightAt } from '../elevation';
 import { depthKey } from '../iso';
@@ -75,8 +78,27 @@ const ground: NonNullable<Town['placeGround']> = (g, t) => {
       path(x, y, u, v, w, color);
     }
   };
-  drawGroundPoly(g, 438, 670, 96, 49, t.frozen ? 0xe1e8e8 : 0x839b50);
-  for (let i = 0; i < 12; i++) drawGroundPoly(g, 438 + 8 * i, 670, 4, 49, t.frozen ? 0xf2f7f7 : 0x7d934d);
+  const snow=t.frozen;
+  // Cleared north terrace and the Peace Tower approach. In the winter,
+  // let the wind scour the lawn instead of painting mowing lines on snow.
+  plaza(g,439,646,94,9,0x8c8375);
+  drawGroundPoly(g,438,670,96,49,snow?0xdbe9ed:0x839b50);
+  if(!snow) for(let i=0;i<12;i++) drawGroundPoly(g,438+8*i,670,4,49,0x7d934d);
+  const terrain=new Rng(60829);
+  for(let i=0;i<175;i++){
+    const x=terrain.range(439,530),y=terrain.range(656,718),w=terrain.range(.36,6.8);
+    const color=snow?(i%3?0xfcffff:0x84abc2):(i%3?0x507b45:0xc2bb62);
+    drawWorldPoly(g,[[x,y],[x+w*.42,y-.71],[x+w,y-.54],[x+w*.66,y-.28],[x+w*.32,y+.19]]
+      .map(([x,y])=>({x,y,z:.031})),color,snow?.31:.2);
+    mark(g,x+.23,y+.38,-.32,w*.42,.13,color,.53);
+  }
+  for(const y of [670,716]) for(const v of [-1,1]){
+    for(let x=439;x<533;x+=1.79) {
+      const h=terrain.range(.27,1.3);
+      mark(g,x,y+v*2.03,0,1.82,h,snow?0x90aaba:0x4d6932,.64);
+      mark(g,x,y+v*2.17,-v*.1,1.88,h*.66,snow?0xfaffff:0x89ac59,.88);
+    }
+  }
   for (const [a, b, c, d, w] of [
     [437, 670, 535, 670, 4],
     [437, 716, 535, 716, 3],
@@ -100,13 +122,54 @@ const ground: NonNullable<Town['placeGround']> = (g, t) => {
     [453, 224, 542, 180, 3],
   ])
     path(a, b, c, d, w);
-  ring(486.7, 692, 39, 21, 3.4, sand);
-  ring(486.7, 716, 6, 5, 5, sand);
-  for (const y of [681, 701])
-    for (const a of [443, 529]) {
-      ring(a, y, 2.2, 2, 1.72, 0x547445);
-      ring(a, y, 1.95, 1.76, 1.2, t.frozen ? ivory : 0xb44838);
+  // Sandstone walk, continuous granite curbs and radial expansion joints.
+  ring(486.7,692,39,21,3.91,0x897f72);
+  ring(486.7,692,39,21,3.67,0xe4d9c0);
+  ring(486.7,692,39,21,3.14,sand);
+  for(let i=0;i<136;i++){
+    const a=i*Math.PI/68;
+    const x=486.7+39*Math.cos(a),y=692+21*Math.sin(a);
+    const h=Math.atan2(39*Math.sin(a),21*Math.cos(a));
+    mark(g,x,y,h,3.14,.068,0x72675f,.48);
+    if(!(i%4)) {
+      mark(g,x,y,h,.42,.42,0x826451,.88);
+      mark(g,x,y,h,.19,.19,0xf8f0da);
     }
+  }
+  ring(486.7,716,6,5,5.36,0x8a695b);
+  ring(486.7,716,6,5,4.84,0xdbccb3);
+  for(let i=0;i<26;i++){
+    const a=i*Math.PI/13;
+    mark(g,486.7+6*Math.cos(a),716+5*Math.sin(a),a,4.74,.095,0x88776e,.78);
+  }
+  for(const y of [681,701]) for(const a of [443,529]){
+    ring(a,y,2.27,2.1,1.78,0x8f7764);
+    ring(a,y,2.16,1.92,1.53,0x416237);
+    for(let i=0;i<25;i++){
+      const h=i*Math.PI*2/25,x=a+2.16*Math.cos(h),v=y+1.92*Math.sin(h);
+      mark(g,x,v,h,1+Math.sin(i*4.3)*.33,.44,snow?(i%3?0xeaf9fe:0xc6d8df):(i%3?0xcc403c:ivory),.97);
+    }
+  }
+  // Vehicle impressions into the gun pit and diverging patrol footprints.
+  const trail=(x:number,y:number,h:number,n:number,tank:boolean)=>{
+    for(let j=0;j<n;j++){
+      const dx=Math.cos(h)*j*.45,dy=Math.sin(h)*j*.45;
+      const bow=Math.sin(j*.15)*.33;
+      for(const side of [-1,1]){
+        const offset=bow+side*(tank?.67:.17);
+        const u=x+dx-Math.sin(h)*offset, v=y+dy+Math.cos(h)*offset;
+        if(!tank&&((j+(side>0?1:0))%2)) continue;
+        mark(g,u,v,h+side*.16,tank?.36:.25,tank?.42:.13,snow?0x61768c:0x473d35,tank?.24:.43);
+        if(tank) mark(g,u,v,h+side*.16,.095,.42,snow?ivory:0xc8a97c,.6);
+      }
+    }
+  };
+  trail(446,694,-.59,83,true);
+  trail(503,695,1.16,48,true);
+  trail(463,682,.78,60,false);
+  trail(509,716,-1.7,71,false);
+  trail(458,711,-.76,66,false);
+  trail(490,664,1.43,61,false);
   // Rideau Canal south of Plaza Bridge. The impounded canal and river are
   // separate water bodies. Two road crossings stay dry at all times.
   for (const [a, b] of [
@@ -150,6 +213,7 @@ const ground: NonNullable<Town['placeGround']> = (g, t) => {
     [210, 686, 210, 724],
     [356, 620, 412, 594],
     [412, 594, 452, 594],
+    [412, 594, 406, 587],
     [532, 609, 580, 609],
     [545, 609, 545, 642],
     [574, 637, 594, 648],
@@ -188,6 +252,7 @@ const ground: NonNullable<Town['placeGround']> = (g, t) => {
     drawGroundPoly(g, a, b, w, d, 0x86915b);
   for (const a of [594, 606]) path(a, 506, a, 530, 4, sand);
   for (const a of [598, 602]) path(a, 730, a + 8, 739, 3, sand);
+  riverApproach(g,t);
 };
 
 function winchGear(m: Masonry, tripped: boolean, angle: number) {
@@ -421,20 +486,7 @@ export function waterfront(t: Town) {
             : 0xb89a3e
           : [0x4f7144, 0x78944e, 0x486a36, 0x5d7c49][i % 4];
       add(a - r, b - r, r * 2, r * 2, h, (m) => {
-        m.box(r - 0.11, r - 0.11, 0.22, 0.22, 0, h * 0.52, 0x5d4b3b);
-        m.turn(
-          r,
-          r,
-          h * 0.29,
-          [
-            [0, r * 0.46],
-            [h * 0.2, r],
-            [h * 0.5, r * 0.9],
-            [h * 0.71, r * 0.17],
-          ],
-          color,
-          7,
-        );
+        civicTree(m, r, h, color, !!t.frozen);
       });
     }
   }
@@ -457,6 +509,7 @@ export function waterfront(t: Town) {
   grove(58, 265, 121, 34, 31);
   grove(737, 152, 65, 83, 54);
   grove(631, 925, 70, 67, 36);
+  cliffWalk(add,t.frozen);
   // Alexandra Bridge. The two parallel trusses leave the road surface free.
   for (const at of [40, 550]) {
     const steel = at === 550 ? 0x455963 : 0x8b938f;
@@ -499,6 +552,23 @@ export function waterfront(t: Town) {
         });
       }
   }
+  // Keep the open middle playable and the lamp standards outside the
+  // vehicle and trap lanes. The banners follow the ceremonial axis.
+  for(const y of [669,717]) for(const x of [440,455,470,503,518,532]){
+    standard(add,x,y,true,y===717||x%2===0);
+    if(y===669) seat(add,x-2.56,y-.36,t.frozen);
+  }
+  for(const y of [681,701]) for(const x of [443,529]){
+    add(x-1.37,y-1.37,2.74,2.74,4.6,m=>{
+      civicTree(m,1.37,4.6,0x396754,t.frozen,true);
+    });
+  }
+  for(const x of [453,468,500,515]){
+    bed(add,x,653.8,7.2,t.frozen);
+    seat(add,x+2.6,654.83,t.frozen);
+    standard(add,x-.47,652,true,true);
+  }
+  for(const x of [478.6,494.8]) standard(add,x,716,true,true);
   // Centennial Flame, with the thirteen plaques and a shallow fountain.
   add(484.45, 713.75, 4.5, 4.5, 2, (m) => {
     m.cylinder(2.25, 2.25, 0, 2.22, 0.33, 0xaa8670, 13);

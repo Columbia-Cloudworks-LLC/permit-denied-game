@@ -1,6 +1,7 @@
 import type { HomeHost } from './homeController';
 import type { PorvenirVisit } from './porvenirProgress';
 import { notices, volumes } from './porvenirPress';
+import { glyph } from '../render/glyph';
 import './villaGuide.css';
 
 export type Section = 'news' | 'museum' | 'board' | 'works';
@@ -14,7 +15,10 @@ export class Guide {
 
   constructor(host:HomeHost, open:()=>void, select:(action:Action)=>void) {
     this.button.id='villa-guide';
-    this.button.textContent='VILLA PORVENIR · J';
+    this.button.type='button';
+    this.button.title='Villa Porvenir · J';
+    this.button.setAttribute('aria-label','Villa Porvenir town map');
+    this.button.innerHTML=glyph('map')+'<span>Villa Porvenir</span>';
     this.button.onclick=open;
     this.button.hidden=true;
     host.hudRoot.append(this.button);

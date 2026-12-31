@@ -1,0 +1,81 @@
+#hud-root.field #hud-job.works:not([hidden]) {
+  display:grid; left:var(--edge-x); top:calc(var(--hud-bottom) + 8px); gap:0;
+  color:#fff5d7; background:var(--cab); border:1px solid #172327; box-shadow:var(--rim);
+  border-radius:12px; width:222px; padding:4px 6px 8px; pointer-events:none;
+  font:700 14px/1.2 Arial,sans-serif;
+}
+#hud-job.works header {display:flex;align-items:center;gap:6px; padding-left:5px;color:#ffcd60}
+#hud-job.works header em {font:700 14px/1 var(--mono);color:#b0ebbf;margin-left:auto}
+#hud-root #hud-job.works button {pointer-events:auto;touch-action:manipulation;padding:5px;min-height:44px;min-width:44px;color:#f6e4c1;border-radius:8px;border:1px solid #51605a;display:grid;place-items:center;background:#101f21}
+#hud-root #hud-job.works header button {border:0;box-shadow:none;background:none}
+#hud-root #hud-job.works button[aria-pressed=true] {background:#f6bf54;color:#1a3234;border-color:#ffe890}
+#hud-root #hud-job.works button:is(:focus-visible,:hover) {outline:2px solid #ffc764}
+.works .pw-pick {display:grid; grid-template-columns:repeat(3,1fr); gap:4px}
+.works .pw-pick svg {display:block;width:48px;height:27px}
+.works.pw-started .pw-pick {display:none}
+.works .pw-line {font:600 13px/1.2 Arial,sans-serif;padding:0 5px 6px}
+.works.pw-started .pw-line {padding-bottom:2px}
+@media(max-width:559px),(max-height:425px) {
+  #hud-root.field #hud-job.works:not([hidden]) {width:201px; font-size:13px; padding-block:0 5px}
+  .works .pw-line {font-size:12px}
+  #hud-root.field:has(#hud-job.works:not([hidden])) .touch-overview {left:auto;right:var(--edge-r);top:calc(var(--hud-bottom) + 10px);bottom:auto}
+}
+#hud-overlay .pw-bill {
+  display: grid;
+  gap: 7px;
+  text-transform: none;
+  font: 13px/1.4 var(--mono);
+}
+.pw-bill b,
+.pw-bill strong {
+  font:
+    bold 17px/1.2 Arial,
+    sans-serif;
+}
+.pw-bill .pw-stills {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+}
+.pw-stills span {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  text-align: left;
+  font: bold 11px/1.5 var(--mono);
+  color: #212c26;
+  background: #f2e5c5;
+  text-transform: uppercase;
+}
+.pw-stills canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 4px;
+}
+#hud-root.modal-open #hud-job.works {
+  visibility: hidden;
+}
+
+.works .pw-lane {font-weight:700;color:#ffdc8d;font-size:13px;padding:0 5px 3px}
+.works.pw-started .pw-lane {display:none}
+#hud-job.works header strong {white-space:nowrap}
+#hud-job.works header .cab-symbol {width:20px;height:20px;flex-shrink:0}
+#hud-job.works .pw-line {color:#deede4}
+@media(max-width:559px),(max-height:425px) {
+  .works .pw-lane {font-size:12px}
+  #hud-job.works header {gap:4px;padding-left:3px}
+  #hud-job.works header em {font-size:12px}
+}
+@media(orientation:landscape) and (max-height:365px) {
+  #hud-root.field #hud-job.works:not([hidden]) {top:calc(var(--hud-bottom) + 3px)}
+  .works .pw-line {padding-bottom:3px}
+}
+
+#hud-job.works:not(.pw-started) .pw-line {display:flex;align-items:center;gap:7px}
+#hud-job.works .pw-line > span {display:flex;align-items:center;gap:3px;padding:3px 6px;background:#0c171ae6;border-radius:5px;border:1px solid #405750;color:#fff4d8}
+#hud-job.works .pw-line .cab-symbol {width:17px;height:17px;color:#ffcd60}
+#hud-job.works .pw-pick button[aria-pressed=true] {box-shadow:inset 0 1px #ffeeb0,0 1px 7px #ffbe3636}
+@media(max-height:365px) {
+  #hud-job.works .pw-line > span {padding:0 4px}
+}

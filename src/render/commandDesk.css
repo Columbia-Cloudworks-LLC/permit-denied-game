@@ -1,0 +1,478 @@
+/* Debrief stays inside the existing scrolling results panel. */
+#hud-panel .op-ribbons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 5px 0;
+}
+#hud-panel .op-ribbons > span {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 2px;
+  color: #acbebb;
+  background: #1f2d2a;
+  border: 1px dashed #4b605b;
+  text-align: center;
+  font: 700 clamp(10px, 2.7vw, 12px)/1.18 var(--mono);
+}
+#hud-panel .op-ribbons .earned {
+  color: #ffda7e;
+  background: linear-gradient(116deg, #3c3521 55%, #473e25 55%);
+  border: 1px solid #b78b33;
+}
+#hud-panel .op-ribbons b {
+  font:
+    bold 22px/1 system-ui,
+    sans-serif;
+}
+canvas.aim-active {
+  cursor: crosshair;
+  touch-action: none;
+}
+#hud-root .fire-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: flex-start;
+  --key: 50px;
+  gap: 6px;
+  padding-bottom: calc(var(--deck-height, 122px) + 12px);
+}
+#hud-root :is(.fire-dock, .fire-trim) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: auto;
+  max-width: 96vw;
+  flex-wrap: wrap;
+  border-radius: 13px;
+  padding: 6px;
+  box-shadow:
+    inset 0 1px #a8b8ad59,
+    0 5px 14px #0b12175e,
+    0 2px 0 #101916;
+  background: linear-gradient(178deg, #40504bf2, #1d2d2af2 58%, #121e1ee8);
+  border: 1px solid #101a1c;
+}
+#hud-root .fire-trim {
+  --key: 42px;
+}
+#hud-root .fire-hud button.fire-key {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-width: 0;
+  width: var(--key);
+  height: var(--key);
+  min-height: 0;
+  padding: 0;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  opacity: 1;
+  --tone: #ffcd71;
+  color: var(--tone);
+  border-radius: 9px;
+  background: linear-gradient(#ffffff0c, transparent), #152220;
+  border: 1px solid #566660;
+  box-shadow:
+    inset 0 3px 5px #030c0e85,
+    0 1px #b2cfc12b;
+  transition: background 0.1s;
+}
+#hud-root .fire-hud button.north {
+  --tone: #ff9c86;
+}
+#hud-root .fire-hud button.south {
+  --tone: #92e3ff;
+}
+#hud-root .fire-hud button.wild {
+  --tone: #a8ed91;
+}
+#hud-root .fire-hud .fire-key span {
+  width: 58%;
+  height: 58%;
+  filter: drop-shadow(0 2px 0 #0005);
+  display: grid;
+  place-items: center;
+}
+#hud-root .fire-hud :is(.fire-key, .fire-pin) svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+#hud-root .fire-hud button.fire-key:is([aria-pressed='true'], :enabled:active) {
+  background: linear-gradient(160deg, #ffe39d, #f9ae2e);
+  border-color: #fff3bf;
+  color: #121b1e;
+  box-shadow: 0 0 16px #ffba3b70;
+}
+#hud-root .fire-hud button.fire-key:is([aria-pressed='true'], :enabled:active) span {
+  filter: none;
+}
+#hud-root .fire-hud button.fire-key:is(:focus-visible, :enabled:hover) {
+  outline: 2px solid #fff8dc;
+  outline-offset: 0;
+}
+#hud-root .fire-hud button.fire-key:disabled {
+  cursor: default;
+  border-color: #41504b;
+}
+#hud-root .fire-hud button.fire-key:disabled span {
+  opacity: 0.3;
+}
+#hud-root .fire-hud button.fire-key.cooling {
+  background:
+    radial-gradient(circle, #152322 60%, transparent 62%), conic-gradient(#122022 var(--remaining), var(--tone) 0);
+  border-radius: 50%;
+}
+#hud-root .fire-hud button.fire-key b {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  min-width: 14px;
+  font: 700 11px/15px var(--mono);
+  background: #0c181a;
+  color: #ffedc4;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+#hud-root .fire-hud button.cooling b {
+  inset: 0;
+  background: none;
+  font: 800 19px/1 var(--mono);
+  display: grid;
+  place-items: center;
+  text-shadow: 0 1px 3px #060909;
+}
+#hud-root .fire-hud button.fire-key.jammed:disabled span {
+  opacity: 1;
+}
+#hud-root .fire-hud button.jammed svg:first-child {
+  opacity: 0.53;
+}
+#hud-root .fire-hud button.jammed .cab-symbol {
+  position: absolute;
+  bottom: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  color: #ecddc5;
+  background: #101c20;
+  border-radius: 4px;
+  padding: 2px;
+}
+#hud-root .fire-hud .fire-pin,
+.fire-sight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  translate: -50% -50%;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: #ffdb64;
+  filter: drop-shadow(0 1px 2px #0b0e13);
+  border-radius: 50%;
+}
+#hud-root .fire-hud .fire-pin {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#hud-root .fire-hud .fire-pin:is(.off, :hover) {
+  background: #142726c9;
+  outline: 1px solid #ffe09d;
+}
+.fire-pin small {
+  position: absolute;
+  top: 100%;
+  font: 700 11px var(--mono);
+  padding: 1px 4px;
+  background: #111c1e;
+  color: #fff3cf;
+  border-radius: 4px;
+}
+.fire-pin small:empty {
+  display: none;
+}
+.fire-sight {
+  z-index: -1;
+  color: #fff8ca;
+  pointer-events: none;
+  width: 44px;
+  height: 44px;
+  filter:none;
+}
+.fire-sight > .reticle {width:100%;height:100%;filter:drop-shadow(0 1px 2px #081111)}
+.fire-sight.pinned > .reticle {visibility:hidden}
+.fire-risk {
+  display:none;position:absolute;left:50%;top:50%;pointer-events:none;
+  width:72px;height:46px;margin:-25px -36px;filter:drop-shadow(0 1px 1px #151919);
+}
+.fire-risk::before {
+  content:'';position:absolute;inset:0;border:3px solid #ff6443;
+  mask:linear-gradient(to right,#000 15px,transparent 15px calc(100% - 15px),#000 0),
+       linear-gradient(#000 12px,transparent 12px calc(100% - 12px),#000 0);
+  mask-composite:intersect;
+}
+.fire-risk svg {position:absolute;top:-26px;left:22px;width:28px;height:26px}
+.fire-risk.close svg {top:-31px}
+.fire-sight.unsafe .fire-risk {display:block}
+.fire-sight.unsafe .fire-area .fire-rim {stroke-width:2.4}
+#hud-root.field .fire-hud button.fire-pin.unsafe {color:#ff795a}
+.fire-sight .fire-area {position:absolute;left:50%;top:50%;width:1px;height:1px;overflow:visible;fill:currentColor}
+.fire-sight .fire-area path:first-child {opacity:.075}
+.fire-sight .fire-area .fire-rim {fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;filter:drop-shadow(0 1px 1px #081610)}
+.fire-sight .fire-hits {stroke:currentColor;stroke-width:4.5;stroke-linecap:round;filter:drop-shadow(0 1px 1px #081610)}
+.fire-sight.unsafe {color:#ff6244}
+.fire-sight.unsafe .fire-area path:first-child {opacity:.17}
+.fire-sight.unsafe .fire-rim {stroke-dasharray:8 4}
+#hud-root:has(.fire-trim:not([hidden])) .cw .cw-report {
+  visibility: hidden;
+}
+.touch-ui #hud-root .fire-hud {
+  --key: clamp(41px, 5.2vw, 46px);
+  padding-bottom: max(env(safe-area-inset-bottom), 14px);
+}
+.touch-ui #hud-root .fire-dock {
+  max-width: calc(100vw - 230px);
+  gap: 2px;
+  padding: 4px;
+}
+@media (max-height: 550px) {
+  #hud-root .fire-hud {
+    --key: 42px;
+  }
+  #hud-root .fire-hud .fire-trim {
+    --key: 39px;
+    padding: 3px;
+  }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .touch-ui #hud-root .fire-hud {
+    --key: 39px;
+  }
+  .touch-ui #hud-root .fire-dock {
+    max-width: calc(100vw - 237px);
+  }
+}
+.touch-portrait #hud-root .fire-hud {
+  padding-bottom: calc(max(env(safe-area-inset-bottom), 16px) + 134px);
+}
+.touch-portrait #hud-root .fire-dock {
+  max-width: min(96vw, 354px);
+}
+.touch-portrait #hud-root .fire-hud {
+  --key: 44px;
+}
+@media (max-width:345px) {
+  .touch-portrait #hud-root .fire-hud {--key:clamp(36px,12.5vw,43px)}
+  .touch-portrait #hud-root .fire-dock {gap:2px;padding:4px}
+}
+@media (orientation: landscape) and (min-width: 740px) and (max-width: 835px) {
+  .touch-ui #hud-root .fire-hud {
+    --key: clamp(37px, calc((100vw - 265px) / 13), 44px);
+  }
+}
+@media (max-height: 550px) {
+  #hud-root .cw .cw-report {
+    display: none;
+  }
+  .touch-ui #hud-root .fire-trim {
+    --key: 39px;
+  }
+}
+#hud-root .cw .cw-tow svg {
+  flex-shrink: 0;
+}
+#hud-root .fire-hud button.fire-key.cooling span {
+  opacity: 0.45;
+}
+#hud-root .fire-hud button.fire-key.cooling b {
+  font: 700 14px/1 var(--mono);
+  background: #09141bb5;
+  inset: auto 0 -1px auto;
+  border: 1px solid #506466;
+  padding: 2px;
+  border-radius: 6px;
+}
+#hud-root .fire-hud button.fire-key.cooling span svg {
+  opacity: 1;
+}
+#hud-root .fire-hud .fire-pin small {
+  pointer-events: auto;
+}
+
+#hud-root .cw :is(.cw-tow, .cw-back) svg {
+  width: 23px;
+  height: 23px;
+}
+#hud-root .cw .cw-tow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#hud-root:has(.fire-hud:not([hidden])) .cw .cw-tow,
+#hud-root:has(.fire-hud:not([hidden])) .cw .cw-call,
+#hud-root:has(.fire-hud:not([hidden])) .cw .wl-button,
+#hud-root:has(.fire-hud:not([hidden])) .cw .cw-back {
+  --edge: max(14px, env(safe-area-inset-right));
+  --pos: 0;
+  top: calc(var(--hud-bottom, 82px) + var(--tools-gap, 10px));
+  right: calc(var(--edge) + var(--pos) * 50px);
+  width: 44px;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  align-items: center;
+  display: flex;
+  left: auto;
+  padding: 6px;
+  border: 1px solid #728479;
+  background: linear-gradient(150deg, #37473ffa, #102120eb);
+  box-shadow: 0 2px 6px #1116;
+  border-radius: 10px;
+  color: #ffd274;
+}
+#hud-root:has(.fire-hud:not([hidden])) .cw .cw-tow {
+  --pos: 1;
+}
+#hud-root:has(.fire-hud:not([hidden])) .cw .wl-button {
+  --pos: 2;
+  color: #bcef9e;
+}
+#hud-root:has(.fire-hud:not([hidden])) .cw .cw-tow.cw-hooked {
+  background: #f5b448;
+  color: #202820;
+}
+#hud-root .cw :is(.cw-tow, .cw-call, .cw-back, .wl-button) :is(span, kbd, b) {
+  display: none;
+}
+#hud-root .cw .cw-call svg,
+#hud-root .cw .wl-button svg {
+  width: 25px;
+  height: 25px;
+}
+#hud-root .cw .cw-report {
+  pointer-events: none;
+}
+#hud-root .cw :is(.cw-call, .cw-tow, .cw-back, .wl-button, .cf-alert)[hidden],
+#hud-root .fire-sight[hidden],
+#hud-root .fire-hud[hidden],
+#hud-root .fire-hud [hidden] {
+  display: none !important;
+}
+/* Keep the county response outside both thumb zones, even when a pursuit starts. */
+#hud-root:has(.fire-hud:not([hidden])) .cw .cf-alert {
+  top: calc(var(--hud-bottom, 82px) + var(--tools-gap, 10px));
+  right: calc(max(14px, env(safe-area-inset-right)) + 150px);
+  padding: 4px 0;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  grid-template-columns: 1fr;
+  grid-template-rows: 24px 8px;
+}
+#hud-root .cw .cf-alert svg {
+  display: block;
+  grid-row: 1;
+}
+#hud-root .cw .cf-alert .cf-pips {
+  gap: 2px;
+}
+#hud-root .cw .cf-alert .cf-pips i {
+  width: 5px;
+  height: 5px;
+}
+#hud-root:has(.fire-hud:not([hidden])) .cw .cf-alert :is(b, em),
+#hud-root:has(.fire-hud:not([hidden])) .cw:has(.cw-back:not([hidden])) .cw-call {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 365px) {
+  .touch-ui #hud-root:has(.fire-hud:not([hidden])) .cw :is(.cw-call, .cw-back, .cw-tow, .wl-button, .cf-alert) {
+    top: min(calc(var(--hud-bottom, 82px) + 10px), calc(100dvh - 211px - env(safe-area-inset-bottom)));
+  }
+}
+
+/* Aiming temporarily borrows the county-tool rail. Nothing grows into the
+   map and the selected weapon stays in place as a one-tap cancel switch. */
+#hud-root.field .fire-trim {
+  position:absolute;top:calc(var(--hud-bottom,82px) + var(--tools-gap,10px));
+  right:max(14px,env(safe-area-inset-right));--key:44px;padding:0;
+  border:0;gap:6px;box-shadow:none;background:none;pointer-events:none;
+}
+#hud-root.field .fire-trim button.fire-key {
+  background:linear-gradient(150deg,#37473ffa,#102120eb);
+  min-height:44px;min-width:44px;
+}
+#hud-root.field .fire-trim button.fire-key[aria-pressed=true] {background:#f5b448;color:#182322}
+#hud-root.field:has(.fire-trim:not([hidden])) .cw :is(.cw-tow,.cw-back,.cw-call,.wl-button) {visibility:hidden}
+#hud-root.field .fire-hud .fire-pin {background:transparent;outline:none;width:44px;height:44px;color:#ffe58c}
+#hud-root.field .fire-hud .fire-pin.off {background:#142726df;box-shadow:0 1px 5px #0006}
+#hud-root.field .fire-hud .fire-pin.off::before {
+  content:"";position:absolute;inset:-3px;background:currentColor;
+  clip-path:polygon(84% 36%,100% 50%,84% 64%);transform:rotate(var(--bearing));
+}
+#hud-root.field .fire-hud .fire-pin.off svg {width:75%;height:75%}
+#hud-root.field .fire-hud .fire-pin.off small {font-size:10px;top:calc(100% - 2px)}
+#hud-root.field .fire-hud .fire-pin:is(:hover,:focus-visible) {outline:2px solid #ffde84}
+@media(max-height:365px) and (orientation:landscape) {
+  .touch-ui #hud-root.field .fire-hud .fire-trim {
+    top:min(calc(var(--hud-bottom,82px) + 10px),calc(100dvh - 211px - env(safe-area-inset-bottom)));
+  }
+}
+
+/* Size the toolbar against the actual payload. Keep the entire battery
+   one tap away even when Ottawa adds its scenario powers mid-battle. */
+.touch-ui #hud-root.field .fire-dock {
+  --available:calc(100vw - max(128px,env(safe-area-inset-left) + 106px) - max(140px,env(safe-area-inset-right) + 120px));
+  --key:clamp(39px,calc((var(--available) - 10px) / var(--actions,13) - 2px),46px);
+  max-width:var(--available);
+}
+@media (orientation:landscape) and (max-width:799px) {
+  .touch-ui #hud-root.field .fire-dock {
+    --key:clamp(38px,calc((var(--available) - 10px) / max(7,var(--pair,7)) - 2px),44px);
+    max-width:min(var(--available),calc((var(--key) + 2px) * max(7,var(--pair,7)) + 9px));
+  }
+}
+.touch-portrait #hud-root.field .fire-dock {
+  --available:min(96vw,356px);
+  --key:clamp(37px,calc((var(--available) - 10px)/min(var(--pair,7),7) - 2px),44px);
+}
+.touch-portrait #hud-root.field .fire-dock.expanded {
+  --available:min(96vw,468px);
+}
+#hud-root.field .fire-key.cooling span svg {opacity:.72}
+#hud-root.field .fire-key:is(.south,.north) span {width:63%;height:63%}
+#hud-root.field .fire-key[aria-pressed=true] {box-shadow:inset 0 2px 2px #fff6bd99,0 1px 10px #ffcf5266}
+#hud-root.field .fire-key[data-adjust=next] span {width:66%;height:66%}
+#hud-root.field .fire-hud button.fire-key.cooling b {background:#0b181eef;color:#fff6cf;font-size:13px}
+#hud-root.field .fire-hud button.fire-key.cooling span {opacity:.68}
+
+
+/* Match the cancel gesture on the action itself. Keep charge at bottom right. */
+#hud-root.field .fire-key.armed::after {
+  content:""; position:absolute; top:-4px;right:-4px; width:16px;height:16px;
+  background:linear-gradient(45deg,transparent 42%,#fff1cc 43% 57%,transparent 58%) center/8px 8px no-repeat,
+    linear-gradient(-45deg,transparent 42%,#fff1cc 43% 57%,transparent 58%) center/8px 8px no-repeat,#172626;
+  box-shadow:0 0 0 1px #ffe28b;border-radius:50%;
+}

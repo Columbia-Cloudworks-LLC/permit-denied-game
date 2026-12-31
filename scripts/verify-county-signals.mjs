@@ -94,8 +94,9 @@ try {
       for (let i = 0; i < 40; i++) g.step(1 / 60);
     });
     await page.keyboard.press('F8');
-    await shot('hud');
-    await page.keyboard.press('F8');
+    assert.equal(await page.evaluate(() => window.game.noHud), true, 'A county ignores the test-map hotkey');
+    await shot('hud', () => { window.game.noHud = false; });
+    await page.evaluate(() => { window.game.noHud = true; });
     await page.keyboard.down('ArrowUp');
     const moved = await page.evaluate(() => {
       const g = window.game,
