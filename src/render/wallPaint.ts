@@ -32,9 +32,9 @@ export function wallPaintSpans(b: Building, split = true): WallSpan[] {
   if (!spans) splitWalls.set(walls, spans = walls.flatMap(span =>
     // Keep continuous shopfront signs attached to their own lintel until
     // a support in THAT run fails. The upper storeys still split per cell.
-    // Branson paints signs on a full-width ground floor. Preserve that
+    // Branson and Dubuque paint signs on a full-width ground floor. Preserve that
     // run when a camera move brings an intact storefront into close range.
-    b.placeWall && !span.floor && (b.directedPanels || b.archetypeId.startsWith("bmo-"))
+    b.placeWall && !span.floor && (b.directedPanels || b.archetypeId.startsWith("bmo-") || b.archetypeId.startsWith("dbq-"))
       ? [span] : splitWallSpan(span)));
   return spans;
 }

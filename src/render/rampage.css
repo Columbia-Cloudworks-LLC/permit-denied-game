@@ -27,7 +27,12 @@
   padding:.12em .18em; color:#ffe9bd; border:.095em double currentColor;
   background:#9a281edd; box-shadow:0 4px 20px #120c0880; animation:stamp-strike .25s ease-out both;
 }
-.encore strong.dispatch { top:auto; bottom:10%; transform:translateX(-50%); animation:none; font:600 min(3.5vw,18px)/1.6 var(--mono); padding:.45em 1em; background:#132120ed; color:#ffdb8e; border:1px solid #917145; letter-spacing:0 }
+.encore strong.dispatch {
+  top:auto; bottom:max(10%,72px); transform:translateX(-50%); animation:none;
+  box-sizing:border-box; width:max-content; max-width:calc(100% - 32px); white-space:normal;
+  text-align:center; text-wrap:balance; font:600 clamp(13px,3.5vw,18px)/1.6 var(--mono);
+  padding:.45em 1em; background:#132120ed; color:#ffdb8e; border:1px solid #917145; letter-spacing:0;
+}
 @media (prefers-reduced-motion: reduce) { .encore strong { animation:none } }
 .encore span { top:12%; left:12%; font-size:min(6vw,8vh); transform:translate(-50%,-50%); border:none; background:none; box-shadow:none; text-shadow:0 3px 9px black }
 @keyframes stamp-strike { from { opacity:0; scale:1.4 } 58% { opacity:1; scale:.96 } to { scale:1 } }
@@ -59,9 +64,22 @@
 .airlift button { position:absolute; bottom:max(18px,env(safe-area-inset-bottom)); right:max(18px,env(safe-area-inset-right)) }
 .airlift span:not(:empty) { position:absolute; top:8%; left:50%; transform:translateX(-50%); padding:.65em 1em; background:#151e1aea; border-block:2px solid #ffbf47; white-space:nowrap; color:#ffcf65; font:900 min(4.6vw,25px)/1.3 var(--mono) }
 
-.encore strong:not(.failure) {
+.encore strong:not(.failure, .dispatch) {
   top: 28%; color: #201d16; background: repeating-linear-gradient(115deg,#ffcd44 0 7px,#faca41 7px 10px);
   border: .075em solid; outline: .055em solid #ffcd44; font-size: min(7vw,10vh);
   transform: translate(-50%,-50%) rotate(-4deg); letter-spacing: -.035em;
 }
 @media (prefers-reduced-motion: reduce) { .encore strong { animation: none } }
+
+.encore strong.dispatch.receipt {
+  padding:.65em 1.1em; color:#712e1d; border:1px solid #a39774;
+  background:#fff2d2; box-shadow:0 4px #82acb2,0 6px #e8d7b6,0 9px 24px #120c0880;
+}
+/* The four Town Clock faces leave a single row of impressions on the copy. */
+.encore strong.dispatch.receipt::before {
+  content:""; display:block; width:112px; height:26px; margin:0 auto 4px;
+  background:repeat-x left center / 28px 26px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 26' fill='none' stroke='%23712e1d' stroke-width='1.6'%3E%3Ccircle cx='14' cy='13' r='10.5'/%3E%3Cpath d='M14 3v2m0 16v2M4 13h2m16 0h2M12.9 6l1.1 7V8'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion:no-preference) {
+  .encore strong.receipt.strike::before { animation:stamp-strike .25s ease-out both }
+}

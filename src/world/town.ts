@@ -95,7 +95,7 @@ export interface Town {
   estatePlan?: import('./estatePlans').EstatePlan;
   estateApproach?: import('./estateRegions').EstateApproach;
   /** Optional victory camera for a contract with a quiet closing shot. */
-  victoryFocus?: { x: number; y: number; z: number };
+  victoryFocus?: { x: number; y: number; z: number; receipt?: string };
   /** Local depth-sorted scenery. The fitted surface and structural cells own all collisions. */
   wreckSpawn?: typeof import('../wreck/pose').spawnStyled;
   wrecks?: import('../wreck/runtime').WreckRun[];

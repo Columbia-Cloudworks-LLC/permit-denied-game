@@ -13,6 +13,7 @@ const art: Record<string, () => Promise<ArtModule>> = {
   'gn-6094817': () => import('./ottawaArt'),
   'gn-4140963': () => import('./washingtonDCArt'),
   'gn-4378219': () => import('./bransonArt'),
+  'gn-4854529': () => import('./dubuqueArt'),
   'gn-6172763': () => import('./uraniumCityArt'),
   'gn-5128581': () => import('./newYorkArt'),
   'gn-6173331': () => import('./vancouverArt'),

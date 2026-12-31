@@ -11,6 +11,7 @@ import { isNationalCapital } from './nationalCapital';
 import { OttawaMission } from './ottawaMission';
 import { WashingtonMission } from './washingtonMission';
 import { BransonMission } from './bransonMission';
+import { DubuqueMission } from './dubuqueMission';
 import { LosAngelesMission } from './losAngelesMission';
 import { AustinMission } from './austinMission';
 import { NewYorkMission } from './newYorkMission';
@@ -27,6 +28,7 @@ export function projectsForCity(id: string | undefined, town: Town, contract = '
   if (id === 'ottawa' && contract === 'standard') return new OttawaMission(town);
   if (id === 'washington-dc' && contract === 'standard') return new WashingtonMission(town, sharedCountyProgress().districtReferences());
   if (id === 'branson') return new BransonMission(town);
+  if (id === 'dubuque' && contract === 'standard') return new DubuqueMission(town);
   if (id === 'los-angeles') return new LosAngelesMission(town);
   if (id === 'austin') return new AustinMission(town);
   if (id === 'new-york-city') return new NewYorkMission(town);

@@ -360,6 +360,10 @@ The eastward drive is compressed. The reunion exhibit reconstructs the mill
 and hoist, and pairs a parody recruitment booth with a much later TV closure.
 The TV mast did not transmit the original radio announcement.
 
+## Dubuque, Iowa
+
+[One Minute Late](dubuque.md) covers the Dodge Street descent, both Mississippi crossings, the five required jobs and the Town Clock appeal.
+
 ## City Index release history
 
 About → City Index shows the first playable version, the first authored layout (beside Authored), and the latest city-specific change. Sort Added or Updated numerically. Shared engine and catalog-wide changes leave those dates alone. An unchanged city shows its introduction version in both columns.

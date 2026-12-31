@@ -54,6 +54,8 @@ export class RampageHud {
       const quiet = show.show === 'Mile Zero';
       const stamped = show.show === 'Permit Denied' || show.show === 'Final Notice';
       this.stamp.classList.toggle('dispatch', quiet);
+      this.stamp.classList.toggle('receipt', !!show.receipt);
+      this.stamp.classList.toggle('strike', !!show.receipt && !show.reduced);
       this.stamp.hidden = show.reduced ? !show.stamp : quiet ? show.age < show.dispatchAt : stamped || !show.stamp;
       this.cue.hidden = show.reduced || show.age < 1.94 || show.age >= 4.94 || show.show !== 'Controlled Demolition';
       if (!this.cue.hidden) this.cue.textContent = String(Math.ceil(4.94 - show.age));
@@ -61,7 +63,7 @@ export class RampageHud {
         const text = show.failure
           ? 'ENGINE COOKED'
           : quiet
-            ? 'Dispatch · Traffic remains unaffected.'
+            ? show.receipt ?? 'Dispatch · Traffic remains unaffected.'
             : show.show === 'Full Clear'
               ? 'FULL CLEAR'
               : 'CITY CONDEMNED';
