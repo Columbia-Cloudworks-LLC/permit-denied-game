@@ -7,7 +7,8 @@ import { band, warning } from './boundaryTape';
 
 // Continue surveyed road mouths and the river into the farm belt. All of
 // this sits behind the playable terrain and never participates in physics.
-export const galenaPerimeter: NonNullable<CityPlan['perimeter']> = {
+/** Continue a channel from its north (-1) or south (+1) mouth. */
+export const valleyPerimeter = (channels: [center:number, halfWidth:number, direction:-1|1][]): NonNullable<CityPlan['perimeter']> => ({
   band,
   batchOverview: true,
   overviewFloor: .02,
@@ -33,11 +34,12 @@ export const galenaPerimeter: NonNullable<CityPlan['perimeter']> = {
         g.ellipse(p.x,p.y-r*.55,r*1.2,r*.9).fill(rng.chance(.5)?0x456a32:0x547832);
       }
     }
-    for (const [x,y,sign] of [[294,0,-1],[217,south,1]]) {
+    for (const [x,half,sign] of channels) {
+      const y = sign < 0 ? 0 : south;
       const strip:number[]=[];
       for (const side of [-1,1]) for (let i=0;i<=125;i++) {
         const t=side===1?125-i:i;
-        const p=worldToScreen(x+side*7+18*Math.sin(t*.27),y+sign*t*6,0);
+        const p=worldToScreen(x+side*half+Math.min(18,half*3)*Math.sin(t*.27),y+sign*t*6,0);
         strip.push(p.x,p.y);
       }
       g.poly(strip).fill(0x386f80);
@@ -53,4 +55,6 @@ export const galenaPerimeter: NonNullable<CityPlan['perimeter']> = {
       }
     }
   },
-};
+});
+
+export const galenaPerimeter = valleyPerimeter([[294,7,-1],[217,7,1]]);

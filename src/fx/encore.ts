@@ -180,6 +180,7 @@ export class Encore {
   private expand = 0.52;
   private readonly firstHeight: number;
   dispatchAt = 4;
+  readonly receipt?: string;
   readonly signal?: { x: number; y: number };
   readonly particles = new ParticlePool();
   readonly bursts: Burst[] = [];
@@ -212,9 +213,18 @@ export class Encore {
       if (p.alive) Object.assign(this.particles.items[i], p);
     });
 
+    if (show === 'Mile Zero') this.receipt = town.victoryFocus?.receipt;
     if (reduced) return;
     if (show === 'Mile Zero' && town.victoryFocus) {
       const { x, y, z } = town.victoryFocus;
+      if (this.receipt) {
+        // Frame the same street even when the last job was across town.
+        this.focus = worldToScreen(x,y,z);
+        this.wide = Math.min(width/2360, height/1300);
+        this.duration = 6;
+        this.world = new EncoreWorld(town, dz, [], this.particles);
+        return;
+      }
       const bulb = (this.signal = worldToScreen(x, y, z));
       this.focus = { x: (bulb.x + this.origin.x) / 2, y: (bulb.y + this.origin.y) / 2 };
       this.wide = Math.min(

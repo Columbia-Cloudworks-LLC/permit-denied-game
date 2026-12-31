@@ -26,7 +26,7 @@ describe('regional landmark pack', () => {
     expect(files.filter(([, text]) => text.includes('\r')).map(([file]) => file)).toEqual([]);
     // Keep the original pack's budget independent of the expedition additions.
     // These are source sizes. The production bundle has its own startup gate.
-    let branson = 0, dc = 0, ottawa = 0;
+    let dubuque = 0, branson = 0, dc = 0, ottawa = 0;
     const expedition = new Set([
       'duluth-market', 'duluth-central', 'cabot-tower', 'nl-government-house', 'southcott-row', 'gower-terrace',
       'pittsburgh-glass', 'pittsburgh-freight', 'bisbee-library', 'copper-queen-hotel', 'muheim-block',
@@ -41,6 +41,7 @@ describe('regional landmark pack', () => {
       else if (file.split('/')[2].startsWith('ott-')) ottawa += text.length;
       else if (file.split('/')[2].startsWith('dc-')) dc += text.length;
       else if (file.split('/')[2].startsWith('bmo-')) branson += text.length;
+      else if (file.split('/')[2].startsWith('dbq-')) dubuque += text.length;
       else if (file.split('/')[2].startsWith('atx-')) austin += text.length;
       else if (file.split('/')[2].startsWith('nyc-')) nyc += text.length;
       else if (file.split('/')[2].startsWith('la-')) la += text.length;
@@ -61,6 +62,7 @@ describe('regional landmark pack', () => {
     expect(ottawa).toBeLessThan(6_500);
     expect(dc).toBeLessThan(42_000);
     expect(branson).toBeLessThan(22_000);
+    expect(dubuque).toBeLessThan(19_000);
     expect(houston).toBeLessThan(27_000);
     expect(seattle).toBeLessThan(19_000);
     expect(nyc).toBeLessThan(14_000);

@@ -96,7 +96,7 @@ function permitOffice(arcade: ArcadeRun, town: Town) {
 }
 
 export class MapObjectives implements Checklist {
-  readonly victoryLine?: string;
+  victoryLine?: string;
   readonly ceremonial: boolean;
   salvageGoal = 0;
   required: Task[] = [];
@@ -154,6 +154,7 @@ export class MapObjectives implements Checklist {
         add(job.text, job.label, task => {
           task.target = job.parts.find(part => !part.done)?.building;
           task.detail = job.detail;
+          if (job.done && projects.down === projects.projects.length) this.victoryLine = projects.victoryLine;
           if (job.refund && job.done) {
             task.cash = job.refund;
             arcade.deposits++;
