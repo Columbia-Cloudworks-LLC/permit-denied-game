@@ -150,7 +150,7 @@ describe('Canadian command', () => {
     expect(c.joint).toBe(true);
     expect(c.active).toBeUndefined();
   }, 60000);
-  it('fits a tracked body to the contact shape and keeps it through capture and extraction', () => {
+  it('fits one tracked body to the contact shape until the wreck leaves the town', () => {
     const {s, w, d} = field(operations[3], 5, 5);
     const v = s.column.units[0].v;
     const def = vehicleDefinition(v.definitionId);
@@ -170,7 +170,12 @@ describe('Canadian command', () => {
     body();
     s.close(true,d);
     body();
+    // Wrecks keep their scorched turret and still replace the traffic body.
     v.status='wreck';
+    body();
+    const index = w.town.vehicles.indexOf(v);
+    expect(index).toBeGreaterThanOrEqual(0);
+    w.town.vehicles.splice(index, 1);
     const painted:unknown[]=[];
     submitWorks(w,d,c=>{if(c.replaces===v)painted.push(c)},()=>true);
     expect(painted).toHaveLength(0);
