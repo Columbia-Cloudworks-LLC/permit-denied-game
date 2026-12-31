@@ -29,6 +29,8 @@ Label footage as new or reused and say what it shows. -->
 
 ## Test plan
 
+- [ ] Reviewed wiki impact, updated sources and checked affected pages, or explained why no page changes
+
 - [ ] `npm test`
 - [ ] `npm run build`
 - [ ] Played a run (or N/A — docs-only)

@@ -1,0 +1,82 @@
+name: Publish wiki
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-wiki-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Columbia-Cloudworks-LLC/permit-denied-game'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run wiki:build
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: wiki-pages
+          path: artifacts/wiki/*.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository }}.wiki
+          ref: master
+          path: wiki
+      - uses: actions/download-artifact@v8.0.1
+        with:
+          name: wiki-pages
+          path: generated
+      - name: Publish changed pages and preserve manual edits
+        working-directory: wiki
+        shell: bash
+        run: |
+          set -euo pipefail
+          main=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          if [[ "$main" != "$GITHUB_SHA" ]]; then
+            echo "A newer release owns the wiki."
+            exit 0
+          fi
+          for path in ../generated/*.md; do
+            page=$(basename "$path")
+            if [[ -L "$page" ]]; then echo "::error::Unexpected link at $page"; exit 1; fi
+            if [[ -f "$page" ]] && ! cmp -s "$path" "$page"; then
+              hash=$(tail -n +2 "$page" | sha256sum | cut -d' ' -f1)
+              if [[ "$(head -n 1 "$page")" != "<!-- Managed by docs/wiki. Body SHA256 $hash -->" ]]; then
+                echo "::error::Review direct edits to $page before publishing. See docs/wiki/README.md."
+                exit 1
+              fi
+            fi
+            cp -- "$path" "$page"
+            git add -- "$page"
+          done
+          if git diff --cached --quiet; then
+            echo "Wiki is current."
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Update Permit Denied guides from ${GITHUB_SHA:0:12}"
+          git push origin HEAD:master
