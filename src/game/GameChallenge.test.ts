@@ -28,23 +28,15 @@ describe('time challenge', () => {
     expect(internal.timeLeft).toBeGreaterThan(CAMPAIGN_LEVELS[0]!.timeLimit - 1);
   });
 
-  it('keeps directional markers hidden through arrival and restores them on F8', () => {
+  it('keeps the campaign HUD visible after arrival even when F8 is pressed', () => {
     const renderer = internal.renderer as import('../render/WorldRenderer').WorldRenderer;
-    const toggle = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F8', code: 'F8' }));
-    toggle();
-    try {
-      internal.frame(1.2);
-      expect(hud('.airlift')).not.toBeNull();
-      expect(renderer.hudOverlay.visible).toBe(false);
-      hud('.airlift button').click();
-      frames(1);
-      expect(renderer.hudOverlay.visible).toBe(false);
-      frames(2);
-      expect(renderer.hudOverlay.visible).toBe(false);
-    } finally {
-      toggle();
-      frames(1);
-    }
+    internal.frame(1.2);
+    expect(hud('.airlift')).not.toBeNull();
+    expect(document.querySelector('#hud-root.no-hud')).toBeNull();
+    hud('.airlift button').click();
+    frames(4);
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'F8',code:'F8'}));
+    frames(2);
     expect(renderer.hudOverlay.visible).toBe(true);
   });
 

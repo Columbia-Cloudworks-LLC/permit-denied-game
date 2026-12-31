@@ -1,4 +1,5 @@
 import type { Town } from '../town';
+import { civicTree } from './civicTree';
 import type { Graphics } from 'pixi.js';
 import { Rng } from '../../game/rng';
 import { drawGroundPoly, drawWorldPoly } from '../../render/drawIso';
@@ -453,32 +454,7 @@ export function canopy(t: Town, add: AddSite) {
             : 0x475f36;
     const r = size * 0.36;
     add(x - r, y - r, 2 * r, 2 * r, size, (m) => {
-      m.box(r - 0.11, r - 0.11, 0.22, 0.22, 0, size * 0.6, 0x554837);
-      m.turn(
-        r,
-        r,
-        0.28 * size,
-        [
-          [0, 0.22 * r],
-          [0.19 * size, r],
-          [0.52 * size, 0.82 * r],
-          [0.71 * size, 0.18 * r],
-        ],
-        col,
-        7,
-      );
-      if (t.frozen)
-        m.turn(
-          r,
-          r,
-          0.78 * size,
-          [
-            [0, 0.84 * r],
-            [0.22 * size, 0.15 * r],
-          ],
-          ivory,
-          7,
-        );
+      civicTree(m, r, size, col, !!t.frozen);
     });
   };
   // Low, open oval colonnade in the memorial grounds on the far bank.

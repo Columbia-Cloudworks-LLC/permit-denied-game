@@ -48,6 +48,41 @@ export interface ClearStats { structures: number; payout: number; seconds: numbe
 
 export class CountyProgress {
   private ottawa = false;
+  private expedition = 0;
+  get ottawaMedals() { return this.expedition; }
+  recordExpedition(stars: number) {
+    this.load();
+    if (!this.clearance || !Number.isInteger(stars) || stars < 1 || stars > 3) return false;
+    this.expedition = Math.max(stars, this.expedition);
+    this.save();
+    return true;
+  }
+  private readonly ribbons = [0,0,0,0];
+
+  private readonly northern = [0,0,0,0];
+  get canadaRank(){
+    if(!this.ottawa && !this.expedition) return 0;
+    const at=this.northern.indexOf(0);
+    return at<0 ? 5 : at+1;
+  }
+  canRaid(id:number) {
+    return Number.isInteger(id) && id>=1 && id<=8 && (id<=4 ? id<=this.clearance : id-4<=this.canadaRank);
+  }
+  /** A real District stamp is the only source of a commission. */
+  get clearance() {
+    if (!this.isCleared('US-DC',6)) return 0;
+    const at=this.ribbons.indexOf(0);
+    return at < 0 ? 5 : at+1;
+  }
+  medals(id:number) { return id>4 ? this.northern[id-5] ?? 0 : this.ribbons[id-1] ?? 0; }
+  recordRaid(id:number, stars:number) {
+    this.load();
+    if(!this.canRaid(id)||!Number.isInteger(stars)||stars<1||stars>3) return false;
+    const medals = id>4 ? this.northern : this.ribbons;
+    medals[(id-1)%4]=Math.max(stars,this.medals(id));
+    this.save();
+    return true;
+  }
   private readonly firstWins = new Map<string, ClearStats>();
   private readonly completed = new Set<string>();
   private readonly cleared = new Set<string>();
@@ -62,7 +97,23 @@ export class CountyProgress {
 
   private load(): void {
     try {
-      const parsed = parseAtlasRecord(this.store?.getItem(STORAGE_KEY) ?? null) as { ottawa?: boolean; cleared?: unknown; places?: unknown; firstWins?: Record<string, ClearStats> } | null;
+      const parsed = parseAtlasRecord(this.store?.getItem(STORAGE_KEY) ?? null) as { northern?:unknown; expedition?: number; raids?: unknown; ottawa?: boolean; cleared?: unknown; places?: unknown; firstWins?: Record<string, ClearStats> } | null;
+      const stars = parsed?.expedition;
+      if (stars && Number.isInteger(stars) && stars > 0 && stars <= 3) this.expedition = Math.max(stars, this.expedition);
+      if(Array.isArray(parsed?.northern)){
+        for(let i=0;i<4;i++){
+          const medal=parsed.northern[i];
+          if(!Number.isInteger(medal)||medal<1||medal>3)break;
+          this.northern[i]=Math.max(this.northern[i],medal);
+        }
+      }
+      if(Array.isArray(parsed?.raids)) {
+        for(let i=0;i<4;i++){
+          const medal=parsed.raids[i];
+          if(!Number.isInteger(medal)||medal<1||medal>3) break;
+          this.ribbons[i]=Math.max(this.ribbons[i],medal);
+        }
+      }
       if (parsed?.ottawa === true) this.ottawa = true;
       const represented = new Set<string>();
       if (Array.isArray(parsed?.places)) {
@@ -104,7 +155,7 @@ export class CountyProgress {
     try {
       // One atomic localStorage entry, including both sets. The previous valid
       // entry survives a quota error. A later save retries all in-memory clears.
-      this.store?.setItem(STORAGE_KEY, JSON.stringify({ ...(this.ottawa && { ottawa: true }), cleared: [...this.cleared].sort(), places: [...this.completed].sort(), firstWins: Object.fromEntries(this.firstWins) }));
+      this.store?.setItem(STORAGE_KEY, JSON.stringify({ ...(this.northern[0] && { northern:this.northern }), ...(this.expedition && { expedition: this.expedition }), ...(this.ribbons[0] && { raids:this.ribbons }), ...(this.ottawa && { ottawa: true }), cleared: [...this.cleared].sort(), places: [...this.completed].sort(), firstWins: Object.fromEntries(this.firstWins) }));
     } catch {
       // Storage unavailable. The shared map still reflects the current session.
     }
@@ -153,6 +204,9 @@ export class CountyProgress {
   /** Erase every clear: the map goes back to unstamped and every capitol locks again. */
   clearAll(): void {
     this.ottawa = false;
+    this.expedition = 0;
+    this.ribbons.fill(0);
+    this.northern.fill(0);
     this.firstWins.clear();
     this.cleared.clear();
     this.completed.clear();

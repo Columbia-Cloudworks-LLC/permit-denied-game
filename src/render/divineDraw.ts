@@ -13,6 +13,8 @@ import { cargo, compass, crescent, hydrant, mirage, offering, phone, restLight, 
 
 type Paint = (g: Graphics) => void;
 export interface DivineCommand {
+  replaces?: import('../vehicle/types').VehicleState;
+  airborne?: boolean;
   key: string;
   mobile: true;
   depth: number;

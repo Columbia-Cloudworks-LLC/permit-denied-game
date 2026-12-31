@@ -30,7 +30,7 @@ const sub = (a: Vertex, b: Vertex): Vertex => ({ x: a.x - b.x, y: a.y - b.y, z: 
 export const cross = (a: Vertex, b: Vertex): Vertex => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 // The null direction of worldToScreen: moving toward the viewer leaves a pixel fixed.
 const VIEW: Vertex = { x: 1, y: 1, z: 2 * ISO_H / ISO_Z };
-function planeOf(points: Vertex[]): Plane | undefined {
+export function planeOf(points: Vertex[]): Plane | undefined {
     const a = points[0]!;
     for (let i = 1; i < points.length - 1; i++) {
         const normal = cross(sub(points[i]!, a), sub(points[i + 1]!, a));
@@ -104,11 +104,27 @@ function splitFace(points: Vertex[], plane: Plane): { front: Vertex[]; back: Ver
     }
     return { front, back };
 }
+/** For long rigid models the artist can separate neighbouring components
+ * with a few axial cuts. This keeps the planes of a tiny engine fitting
+ * from fragmenting the fuselage on the opposite side of the aircraft. */
+function seedPartitions(cuts: number[][], axis = 0): Node | undefined {
+    const layer = cuts[axis];
+    if (!layer) return;
+    const normal = { x: +(axis === 0), y: +(axis === 1), z: +(axis === 2) };
+    const split = (lo: number, hi: number): Node | undefined => {
+        if (lo === hi) return seedPartitions(cuts, axis+1);
+        const mid = (lo+hi) >> 1;
+        const plane = { normal, offset: layer[mid], first: 0 };
+        return { plane, faces: [], front: split(mid+1, hi), back: split(lo, mid) };
+    };
+    return split(0, layer.length);
+}
+
 /** Order a small cached assembly by surfaces, not whole parts. Splitting intersecting
  * faces lets a cab hide the far wheel while the near wheel covers the cab's base.
  * Coplanar trim retains insertion order. This has no effect on physics. */
-export function orderVehicleFaces(faces: VehicleFace[]): VehicleFace[] {
-    let tree: Node | undefined;
+export function buildVehicleBSP(faces: VehicleFace[], cuts: number[][] = []) {
+    let tree = seedPartitions(cuts);
     // Large body planes partition first. Starting with tire facets would slice the
     // entire cab into tiny fragments along every tread and create raster seams.
     const area = (face: VehicleFace) => {
@@ -123,15 +139,22 @@ export function orderVehicleFaces(faces: VehicleFace[]): VehicleFace[] {
     const planes = faces.map(face => ({ face, area: area(face) })).sort((a, b) => b.area - a.area);
     for (const { face } of planes)
         tree = insert(tree, face);
-    const result: VehicleFace[] = [];
-    const visit = (node: Node | undefined): void => {
-        if (!node)
-            return;
-        const front = dot(node.plane.normal, VIEW) > 0;
-        visit(front ? node.back : node.front);
-        result.push(...node.faces);
-        visit(front ? node.front : node.back);
+    // Rigid assemblies can keep the partitions in object space and
+    // rotate the viewing ray instead of re-cutting geometry per frame.
+    return (view: Vertex, emit: (face: VehicleFace) => void) => {
+        const visit = (node: Node | undefined): void => {
+            if (!node) return;
+            const front = dot(node.plane.normal, view) > 0;
+            visit(front ? node.back : node.front);
+            for (const face of node.faces) emit(face);
+            visit(front ? node.front : node.back);
+        };
+        visit(tree);
     };
-    visit(tree);
+}
+
+export function orderVehicleFaces(faces: VehicleFace[]): VehicleFace[] {
+    const result: VehicleFace[] = [];
+    buildVehicleBSP(faces)(VIEW, face => result.push(face));
     return result;
 }

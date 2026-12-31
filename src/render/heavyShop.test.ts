@@ -70,3 +70,33 @@ describe('Heavy Shop', () => {
     expect(career.profile.walletBalance).toBe(0);
   });
 });
+
+it('compares selected hardware with the installed rig without spending or mutating previous loadouts',()=>{
+  const {career,button}=garage(50000);
+  const before=career.loadout();
+  button('[data-compare]').click();
+  expect(button('[data-compare]').getAttribute('aria-pressed')).toBe('true');
+  expect(career.profile.walletBalance).toBe(50000);
+  button('[data-part="1"]').click();
+  expect(button('[data-compare]').getAttribute('aria-pressed')).toBe('false');
+  button('[data-buy-core=ballast]').click();
+  expect(button('[data-compare]').getAttribute('aria-pressed')).toBe('true');
+  expect(career.loadout().upgrades?.ballast).toBe(1);
+  expect(before.upgrades?.ballast).toBe(0);
+});
+
+it('compares measured speed and equipment tier improvements before spending', () => {
+  const {career, host, button} = garage(50000);
+  const stats = () => host.querySelector('.shop-stats')!.textContent;
+  expect(stats()).toContain('30.96 km/h→31.68 km/h');
+  expect(host.querySelector('.shop-gain')!.textContent).toBe('+0.72 km/h');
+  career.profile.coreUpgrades.engine = 3;
+  career.profile.attachments.unlockedTiers.explosive_blade = 2;
+  button('[data-shop-tab=skunkworks]').click();
+  expect(stats()).toContain('4.5 m→6 m');
+  expect(stats()).toContain('18 s→14 s');
+  button('[data-part="1"]').click();
+  expect(stats()).toContain('144 km/h');
+  expect(stats()).not.toContain('→');
+  expect(career.profile.walletBalance).toBe(50000);
+});

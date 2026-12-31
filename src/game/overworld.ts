@@ -7,7 +7,7 @@ import { UraniumCityMission } from './uraniumCityMission';
 import { SeattleMission } from './seattleMission';
 import { JordanValleyMission } from './jordanValleyMission';
 import { HoustonMission } from './houstonMission';
-import { isNationalCapital } from './nationalCapital';
+import { isNationalCapital, OTTAWA_ID } from './nationalCapital';
 import { OttawaMission } from './ottawaMission';
 import { WashingtonMission } from './washingtonMission';
 import { BransonMission } from './bransonMission';
@@ -106,7 +106,8 @@ export function validReplaySite({ rules, campaign }: Pick<Playthrough, 'rules' |
   if (!rules.regionId || !rules.countyIndex) return !county && rules.destinationId === undefined;
   const site = destinationFor(rules.regionId, rules.countyIndex, rules.destinationId);
   if (!site) return false;
-  if (isNationalCapital(site.regionId, site.id) && !sharedCountyProgress().isUnlocked(rules.kind, site.regionId, site.index, site.id)) return false;
+  if (rules.battle && (site.id !== OTTAWA_ID || !campaign || rules.kind !== 'challenge')) return false;
+  if (!rules.battle && !rules.siege && isNationalCapital(site.regionId, site.id) && !sharedCountyProgress().isUnlocked(rules.kind, site.regionId, site.index, site.id)) return false;
   if (!campaign) return true;
   return !!county && destinationFor(county.regionId, county.index, county.destinationId)?.id === site.id;
 }

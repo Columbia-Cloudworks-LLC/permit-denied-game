@@ -17,6 +17,10 @@ describe('career strip', () => {
     strip.onBlade = onBlade;
     strip.update(state(100, 0.2));
     const button = host.querySelector<HTMLButtonElement>('[data-rig="blade"]')!;
+    expect(button.querySelector('[data-kind=charge] svg')).toBeTruthy();
+    expect(host.querySelector('[data-kind=jato] svg')).toBeTruthy();
+    button.click();
+    expect(onBlade).not.toHaveBeenCalled();
     button.focus();
     for (let i = 1; i <= 20; i++) strip.update(state(100 + i * 37, Math.min(1, 0.2 + i * 0.05)));
     expect(host.querySelector('[data-rig="blade"]')).toBe(button);
@@ -32,6 +36,10 @@ describe('career strip', () => {
     const strip = new CareerStrip(host);
     strip.update({ home: { wallet: 1234, hint: 'Stop on the apron.' }, rig: {}, bladeFlash: false });
     const visible = [...host.querySelectorAll<HTMLElement>('.career-strip > *')].filter(n => !n.hidden).map(n => n.textContent);
-    expect(visible).toEqual(['BANKED$1,234', 'Stop on the apron.']);
+    expect(visible.filter(Boolean)).toEqual(['BANKED$1,234', 'Stop on the apron.']);
+    expect(host.querySelectorAll('.yard-function:not([hidden]) svg')).toHaveLength(2);
+    strip.onShop = vi.fn();
+    host.querySelector<HTMLButtonElement>('[aria-label="Heavy Shop"]')!.click();
+    expect(strip.onShop).toHaveBeenCalledOnce();
   });
 });

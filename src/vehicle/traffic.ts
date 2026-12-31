@@ -1506,9 +1506,10 @@ function stepPolice(town: Town, state: TrafficState, v: VehicleState, a: Traffic
       const lead = Math.min(0.5, dist / 20);
       let tx = dozer.x + dozer.vx * lead, ty = dozer.y + dozer.vy * lead;
       // A flanker heads for its side of the dozer first and turns in from there.
-      if (a.flank && dist > FLANK_TURN_IN) {
-        tx += Math.cos(dozer.heading + a.flank) * FLANK_OUT;
-        ty += Math.sin(dozer.heading + a.flank) * FLANK_OUT;
+      const flank = town.countyWorks?.detail?.flank(v, dozer) || a.flank;
+      if (flank && dist > FLANK_TURN_IN) {
+        tx += Math.cos(dozer.heading + flank) * FLANK_OUT;
+        ty += Math.sin(dozer.heading + flank) * FLANK_OUT;
       }
       const alpha = wrapAngle(Math.atan2(ty - v.y, tx - v.x) - v.heading);
       // Facing away: reverse-steer around instead of circling wide.
@@ -1707,7 +1708,12 @@ export function stepTraffic(town: Town, dozer: Dozer, dt: number, solids?: Spati
     const a = v.traffic;
     if (!a) continue;
     if (v.status !== 'operational') { v.control = undefined; continue; }
+    if (town.countyWorks?.carried(v)) { v.control = undefined; continue; }
     a.hitCd = Math.max(0, a.hitCd - dt);
+    if (town.countyWorks?.detail?.control(v, dozer)) {
+      if (town.countyWorks.detail.charge && v === town.countyWorks.detail.lead) noseStrike(v, a, dozer);
+      continue;
+    }
     if (a.role === 'police') stepPolice(town, state, v, a, dozer, obs, dt);
     else if (!stepCivilian(town, state, v, a, obs, dt)) gone.add(v);
   }

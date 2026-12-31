@@ -1,3 +1,4 @@
+import { axleResistance, carry, lever, pry, sweepAxle } from './bladeDynamics';
 import { keepInside } from '../world/survey';
 import { AUTHORITY_UNITS, BREACH_KEEP, RUN_SECONDS, chargeForce } from '../game/authority';
 import { clamp, distToSegment } from '../game/math';
@@ -519,7 +520,14 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
     const followsRoute = v.autonomous && !v.control && v.waypoints.length > 0;
     if (town.network.grade) v.grade = v.deckId ? { pitch: v.gradePitch ?? 0, roll: 0 } : v.layer || v.dropSpeed !== undefined
         ? undefined : contactPlane(town.network.grade, v.x, v.y, v.heading);
-    stepVehicle(v, sub, followsRoute && obstacleAhead(ctx, v, d));
+    if (v.bladeHold) {
+        v.bladeHold = Math.max(0, v.bladeHold - sub);
+        if (v.seated && !ctx.dozer.bladeDown && v.status !== 'operational' && (ctx.dozer.throttle ?? 0) >= 0)
+            v.skidding = Math.hypot(v.vx, v.vy) > 2;
+        if (!v.bladeHold || !ctx.dozer.bladeDown || (ctx.dozer.throttle ?? 0) < 0) v.seated = false;
+    }
+    if (v.pivot) sweepAxle(v, sub, () => axleBlocked(ctx, v));
+    else stepVehicle(v, sub, followsRoute && obstacleAhead(ctx, v, d));
     if (v.afloat) {
       // A hull belongs on the water: adrift it is stopped at the shore, moored it does not move at all.
       if (!v.afloat.moored && town.surface && !town.frozen) ferryShore(town.surface, v, prevX, prevY);
@@ -555,6 +563,9 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
             return;
         }
     }
+    const driver = ctx.dozer;
+    if (!driver.fall && Math.hypot(driver.x - v.x, driver.y - v.y) <= reach + (d.length + d.width) * v.scale * .5)
+        pushBlade(ctx, v, boxes, d.length * v.scale);
     for (const a of boxes) {
         const bounds = boxBounds(a);
         if (fixed) solidContacts(ctx, v, a, bounds);
@@ -564,7 +575,7 @@ function stepVehicleSubstep(ctx: SubstepContext, v: VehicleState): void {
         // dozer position. Another contact can move the dozer mid-substep.
         if (!ctx.dozer.fall && Math.abs(a.x - ctx.dozer.x) <= bounds.w / 2 + reach && Math.abs(a.y - ctx.dozer.y) <= bounds.d / 2 + reach) {
             dozerContact(ctx, v, a);
-            bladeContacts(ctx, v, a);
+            if (split && detachedRoot(v, a.part!) !== undefined) bladeContacts(ctx, v, a);
         }
     }
     confineVehicle(town, v, d);
@@ -637,6 +648,14 @@ function solidContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox, boun
         if (b.prop?.broken) continue;
         const body = contactBody(v, detachedRoot(v, a.part!));
         const impulse = Math.max(0, body.vx * hit.nx + body.vy * hit.ny);
+        if (body === v && impulse > .5) {
+            if (b.prop && ctx.town.countyWorks?.shear(v, b.prop, impulse, ctx.particles, ctx.events)) continue;
+            if (b.owner! < ctx.town.buildings.length) {
+                const target = ctx.town.buildings[b.owner!]!;
+                ctx.town.wallStrike?.(v, target, b.x, b.y, hit.nx, hit.ny, impulse);
+                ctx.town.countyWorks?.strike(v, target, b.x, b.y, hit.nx, hit.ny, impulse);
+            }
+        }
         if (v.residential && body === v && b.prop?.residential && impulse > .5) {
             const def = getAsset(b.prop.assetId);
             if (def.family === 'residential') {
@@ -713,6 +732,7 @@ function collideVehicles(ctx: SubstepContext, v: VehicleState, a: VehicleBox, ot
     av.vy -= hit.ny * j / massA;
     bv.vx += hit.nx * j / massB;
     bv.vy += hit.ny * j / massB;
+    if (speed > 3 && av === v && bv === other) ctx.town.countyWorks?.relay(v, other);
     const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, z = Math.max(a.z, b.z) + .1;
     queueContact(ctx, v, { x, y, z, nx: -hit.nx, ny: -hit.ny, nz: 0, impulse: j * .5, source: `vehicle:${other.id}` });
     queueContact(ctx, other, { x, y, z, nx: hit.nx, ny: hit.ny, nz: 0, impulse: j * .5, source: `vehicle:${v.id}` });
@@ -722,14 +742,14 @@ function collideVehicles(ctx: SubstepContext, v: VehicleState, a: VehicleBox, ot
  * against it; at or past it the unit is knocked loose for good and the dozer pays some of its speed.
  * Returns whether the line held.
  */
-function lineHolds(ctx: SubstepContext, v: VehicleState, nx: number, ny: number): boolean {
+function lineHolds(ctx: SubstepContext, v: VehicleState, nx: number, ny: number, turned = false): boolean {
     const a = v.traffic, unit = AUTHORITY_UNITS[v.definitionId];
     if (!a?.braced || !unit || v.status !== 'operational')
         return false;
     const { dozer, town } = ctx;
     const closing = dozer.vx * nx + dozer.vy * ny;
     const force = chargeForce(dozerPushMass(dozer, ctx.engineMul, ctx.bladeMul), closing, dozer.bladeDown, dozer.resistanceCut ?? 0, DOZER.maxSpeed, (town.traffic?.runUp ?? 0) / RUN_SECONDS);
-    if (force >= unit.brace) {
+    if (turned || force >= unit.brace) {
         a.braced = false;
         a.breached = true;
         a.post = undefined;
@@ -756,6 +776,14 @@ function dozerContact(ctx: SubstepContext, v: VehicleState, a: VehicleBox): void
         return;
     const root = detachedRoot(v, a.part!), body = contactBody(v, root);
     const unit = root === undefined && v.traffic?.role === 'police' ? AUTHORITY_UNITS[v.definitionId] : undefined;
+    if ((v.parkingBrake || v.pivot) && v.status === 'operational') {
+        const closing = Math.max(0, dozer.vx * hit.nx + dozer.vy * hit.ny);
+        dozer.vx -= hit.nx * closing;
+        dozer.vy -= hit.ny * closing;
+        dozer.x -= hit.nx * hit.depth;
+        dozer.y -= hit.ny * hit.depth;
+        return;
+    }
     if (unit && lineHolds(ctx, v, hit.nx, hit.ny)) {
         // The unit does not give at all: the dozer backs out of the overlap, and it is no counted hit.
         dozer.x -= hit.nx * Math.min(.08, hit.depth);
@@ -779,7 +807,117 @@ export function dozerPushMass(dozer: Dozer, engineMul: number, bladeMul: number)
     const speed = Math.min(1, Math.hypot(dozer.vx, dozer.vy) / DOZER.maxSpeed);
     return 8 * engineMul * (dozer.bladeDown ? bladeMul : 1) * (1 + speed * .5);
 }
-/** Each blade point touching the part applies a crushing load for this substep, while one of them is driving into the other. */
+function axleBlocked(ctx: SubstepContext, v: VehicleState): boolean {
+    const town = ctx.town;
+    for (const a of vehicleBoxes(v)) {
+        if (detachedRoot(v, a.part!) !== undefined) continue;
+        const { x, y, w, d } = boxBounds(a);
+        if (x < town.minX || y < town.minY || x + w > town.maxX || y + d > town.maxY) return true;
+        if (!v.layer && terrainTraversalAt(town.features, a.x, a.y, town.surface) !== 'open') return true;
+        if (v.layer && !roadSurfaceAt(town.network, a.x, a.y, v.layer).on) return true;
+        ctx.fixed.query(x, y, w, d, ctx.candidates);
+        if (ctx.candidates.some(b => !b.prop?.broken && boxContact(a, b))) return true;
+        ctx.dynamic.grid.query(x, y, w, d, ctx.nearby);
+        if (ctx.nearby.some(e => e.boxes.some(b => b.vehicle !== v && boxContact(a, b)))) return true;
+    }
+    return false;
+}
+
+/** Each attached assembly gets one impulse, irrespective of the number of
+ * overlapping parts. An unloaded point across a gap has no weight. */
+function pushBlade(ctx: SubstepContext, v: VehicleState, boxes: VehicleBox[], length: number) {
+    const { dozer: d, town, sub } = ctx;
+    const fx = Math.cos(d.heading), fy = Math.sin(d.heading), speed = d.vx * fx + d.vy * fy;
+    const press = clamp(Math.max(speed, -(v.vx * fx + v.vy * fy)) / .8, 0, 1);
+    if (!press) return;
+    let x = 0, y = 0, z = 0, count = 0;
+    let strikeX = 0, strikeY = 0;
+    for (const pt of bladePoints(d)) {
+        const base = d.deckId ? d.elev! : town.network.grade ? heightAt(town.network.grade, pt.x, pt.y) : 0;
+        const point = { ...pt, w: .16, d: .16, z: base + (d.bladeDown ? .05 : .4), h: .5, heading: d.heading };
+        if (!boxes.some(a => boxContact(point, a) && detachedRoot(v, a.part!) === undefined)) continue;
+        // Keep the first actual steel contact for local damage. The centre
+        // of pressure may be empty space between the front and rear wheels.
+        if (!count) { strikeX = pt.x; strikeY = pt.y; }
+        x += pt.x; y += pt.y; z += point.z + .22; count++;
+    }
+    if (!count) return;
+    x /= count; y /= count; z /= count;
+    const fresh = !v.bladeHold;
+    v.bladeHold = .16;
+    if (town.countyWorks?.siege?.column.glacis(v, d, sub, speed, fresh, ctx.particles)) return;
+    const push = dozerPushMass(d, ctx.engineMul, ctx.bladeMul);
+    const patch = lever(v, length, x, y, fx, fy);
+    if (v.pivot) {
+        const p = v.pivot;
+        // Push at walking speed while the tooth is still under the loose
+        // end. Backing off lets the remaining angular momentum run down.
+        const torque = ((x - p.x) * fy - (y - p.y) * fx) * speed;
+        if (d.bladeDown && torque * p.rate > 0)
+            p.rate = Math.sign(p.rate) * Math.min(2.55, Math.abs(p.rate) + Math.abs(torque) * sub * push / (length * length));
+        return;
+    }
+    if (v.status === 'operational' && (v.parkingBrake || v.traffic?.braced)) {
+        const resistance = axleResistance(town, v, length, patch.offset);
+        const turned = d.bladeDown && pry(v, length, patch, speed, push / (12 * resistance));
+        const held = v.parkingBrake ? !turned && speed * push < (d.bladeDown ? 65 : 115) * resistance
+            : lineHolds(ctx, v, fx, fy, turned);
+        if (fresh && speed > 1) {
+            if (!d.bladeDown) d.heat += Math.min(7, speed * .72);
+            ctx.events.push({ kind: 'impact', material: 'metal', x, y, z, dirX: fx, dirY: fy, mag: Math.min(1.6, speed * .19) });
+        }
+        if (held) {
+            if (speed > 0) {
+                // The driver already integrated this tick. Undo only motion into the brake.
+                d.x -= fx * speed * sub;
+                d.y -= fy * speed * sub;
+                if (v.parkingBrake) {
+                    d.vx -= fx * speed;
+                    d.vy -= fy * speed;
+                    d.track += 14 * sub;
+                }
+                d.lastImpact = Math.max(d.lastImpact, fresh ? .32 : .04);
+            }
+            return;
+        }
+        if (v.parkingBrake && turned) {
+            d.vx *= .28;
+            d.vy *= .28;
+            d.axleLoad = .4;
+        }
+        v.parkingBrake = false;
+        d.lastImpact = .36;
+        ctx.particles.burst('metal', x, y, .3, .4, v.yardOwner);
+        if (turned) return;
+    }
+    if (v.traffic) v.traffic.bladeContact += sub;
+    const mass = pushMass(v);
+    const incoming = speed - v.vx * fx - v.vy * fy;
+    const road = !v.rail && !v.afloat && !v.custom && !v.roadDemo;
+    if (road && d.bladeDown && speed > .05 && !v.traffic?.breached) {
+        v.seated = true;
+        v.skidding = false;
+        carry(d, v, fx, fy, mass, push * (1 + (d.resistanceCut ?? 0)));
+        if (fresh) v.omega += clamp(patch.offset * patch.lateral * incoming * 1.65 / length, -1.8, 1.8);
+    }
+    const strike = fresh && road && speed > 1 && incoming > 1 && !v.wreckAfterHits;
+    if (strike) {
+        d.lastImpact = Math.max(d.lastImpact, Math.min(.36, incoming * .04));
+        if (!d.bladeDown) {
+            const loss = clamp(mass / (push + mass), .09, .58);
+            d.vx -= fx * speed * loss;
+            d.vy -= fy * speed * loss;
+            d.track += loss * Math.min(10, incoming);
+        }
+    }
+    // Light bodywork folds under the initial blow. Sustained pressure then
+    // keeps loading it even when both bodies have matched speeds.
+    const impulse = strike ? Math.min(14, incoming) * (d.bladeDown ? .88 : 1.15) : 0;
+    queueContact(ctx, v, { x: strikeX, y: strikeY, z, nx: fx, ny: fy, nz: 0, impulse,
+        load: 24 * ctx.bladeMul * press * (d.bladeDown && road ? 2 : 1), dt: sub, source: 'blade' });
+}
+
+/** A detached wheel has its own rigid body and cannot lever the parent. */
 function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): void {
     const { dozer } = ctx;
     const fx = Math.cos(dozer.heading), fy = Math.sin(dozer.heading), body = contactBody(v, detachedRoot(v, a.part!));
@@ -792,11 +930,6 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
             (dozer.deckId ? dozer.elev! : ctx.town.network.grade ? heightAt(ctx.town.network.grade, pt.x, pt.y) : 0), h: .5, heading: dozer.heading };
         if (!boxContact(point, a))
             continue;
-        // The blade reaches a braced unit before the tracks do: it holds or breaks here.
-        if (v.traffic?.braced && detachedRoot(v, a.part!) === undefined && lineHolds(ctx, v, fx, fy))
-            return;
-        if (v.traffic && detachedRoot(v, a.part!) === undefined)
-            v.traffic.bladeContact += ctx.sub;
         queueContact(ctx, v, { x: pt.x, y: pt.y, z: point.z + .22, nx: Math.cos(dozer.heading), ny: Math.sin(dozer.heading), nz: 0, impulse: 0, load: 24 * ctx.bladeMul * press, dt: ctx.sub, source: 'blade' });
     }
 }

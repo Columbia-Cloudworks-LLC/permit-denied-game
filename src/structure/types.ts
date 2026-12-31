@@ -526,6 +526,7 @@ export interface TreeMotion {
 }
 
 export interface Prop {
+  raidTower?: boolean;
   fragmentColor?: number;
   scorched?: boolean;
   /** Painter-order edge for site fixtures spanning several frontage cells. */

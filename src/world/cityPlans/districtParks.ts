@@ -10,11 +10,47 @@ import { drawGroundPoly, drawWorldPoly } from '../../render/drawIso';
 import { Masonry, glass, ivory, slate, stone } from './districtStone';
 
 import { streetscape, canopy } from './districtGreens';
+import { transitStops, transitPavement } from './districtTransit';
+import { bed, seat, standard, plaza } from './civicFurniture';
 import { waterfront } from './districtWaterfront';
 import { paintBasin } from './districtWater';
 const sand = 0xd4c5aa;
 export function paths(g: Graphics, t: Town) {
   streetscape(g, t);
+  // A continuous brick forecourt below the Big Chair. Each storefront
+  // opens onto its own landing with a path to the shared walk.
+  const brick=0x955c48;
+  plaza(g,1018.5,817.3,29.8,10.9,brick);
+  for(const x of [1023,1031,1039]) {
+    rectSteps(g,x+1.1,824.2,1.91,4.1,0xd8cbb5);
+    rectSteps(g,x+1.1,828.4,1.91,7.4,0xbab5a1);
+    for(let i=0;i<5;i++) drawGroundPoly(g,x+.34+i*.72,817.41,.59,.91,brick,.54);
+  }
+  plaza(g,1019,834.6,28.9,2.2,brick);
+  // L'Enfant Plaza, visitor parking beside the annex.
+  plaza(g,669.6,503.2,11.9,11.65,0x938970);
+  drawGroundPoly(g,681.5,503.9,11.44,10.38,0x6c706f);
+  for(let i=0;i<7;i++){
+    const y=504.4+i*1.46;
+    for(const x of [681.7,689.56]){
+      drawGroundPoly(g,x,y,3.18,.09,ivory,.85);
+      if(i<6) drawGroundPoly(g,x+(x<685?.32:2.68),y+.38,.12,.82,0xbba975);
+    }
+  }
+  rectSteps(g,687.22,514.2,1.43,7.6,0xb5ab94);
+  // The record motif recalls the go-go storefronts along U Street.
+  plaza(g,687.2,48.9,16.9,4,brick);
+  for(const x of [694.1,698.7]){
+    const p = new Masonry(g,x,50.8,.036);
+    for(const [r,c] of [[1.71,0x465258],[1.54,0x232e32],[1.17,0x424b50],[1.06,0x232e32],[.54,0xca7331],[.12,ivory]])
+      p.cylinder(0,0,0,r,.001,c,18);
+  }
+  plaza(g,715.25,47.6,11.71,8.07,0x95543d);
+  rectSteps(g,718.1,55.63,2.56,6.5,0xcdc0a5);
+  function rectSteps(g:Graphics,x:number,y:number,w:number,d:number,c:number){
+    drawGroundPoly(g,x-.09,y,w+.18,d,0x9b917d);
+    for(let i=0;i<d-.25;i+=.89) drawGroundPoly(g,x,y+i,w,Math.min(d-i,.81),c);
+  }
   const lawn = t.frozen ? 0xe0e5e1 : 0x83984d;
   const rect = (x: number, y: number, w: number, d: number, c: number) => drawGroundPoly(g, x, y, w, d, c);
   const path = (x: number, y: number, a: number, b: number, r = 0.32, c = sand) => {
@@ -90,6 +126,7 @@ export function paths(g: Graphics, t: Town) {
   }
   for (const x of [993, 1095]) for (let j = 0; j < 8; j++) rect(x, 159 + j, 1.4, 0.36, ivory);
   for (let i = 0; i < 8; i++) rect(1019 + i * 3.46, 815, 0.076, 2.58, ivory);
+  transitPavement(g);
   rect(620, 575, 26, 3.28, 0x866e56);
   for (let i = 0; i < 13; i++) rect(620, 575 + i * 0.25, 26, 0.035, 0x594b42);
 }
@@ -109,6 +146,12 @@ export function districtDecor(t: Town) {
   };
   waterfront(add);
   canopy(t, add);
+  transitStops(add,t.frozen);
+  for(const [x,y] of [[716.12,47.33],[726.42,55],[686.5,49.22],[704.4,49.54],[670.19,514.26],[681.03,504.36],[1019.16,817.97],[1047.53,817.97],[1035.75,832.76]]) standard(add,x,y,false,true);
+  for(const [x,y,w] of [[721,55,4.22],[716,46.93,5.27],[670,504,4.3],[675,504,4.8],[670,514,2.77],[678,514,2.78],[1020,826.29,3.24],[1027,826.29,3.52],[1035,826.29,3.63],[1043,826.29,4.29]]) {
+    bed(add,x,y,w,t.frozen, x%2?0xe69738:0xcd5043);
+    if(w>3.4) seat(add,x+.69,y+1.16,t.frozen);
+  }
   // Three tied through arches, diminishing at the outer spans. Leave a clear sightline along the deck.
   for (const x of [884.44, 891.56])
     for (const [y, d, h] of [
@@ -230,6 +273,10 @@ export function districtDecor(t: Town) {
     [998, 157, 11, 5.8, 0],
     [901, 579, 18, 0, 6.72],
     [994, 790, 11, 6.5, 0],
+    [1018,832,6,5.87,0],
+    [693.53,505,3,0,4.68],
+    [673,518,4,3.75,0],
+    [717.8,60.13,4,4.9,0],
     [935, 822, 12, 6.75, 0],
     [680, 26, 7, 0, 4],
     [725, 43, 7, 5, 0],

@@ -64,6 +64,30 @@
 :is(.title-open,.permit-logo) .permit-enter { animation-duration: .32s; }
 :is(.title-open,.permit-logo) .permit-hit .permit-stamp { animation-duration: .25s; }
 :is(.title-open,.permit-logo) .permit-hit .permit-form { animation-delay: .12s; }
+.title-open .desk-jobs { display:grid; grid-template-columns:1fr 1.2fr .79fr .63fr; gap:5px }
+#hud-root .operator-menu .drill-list {
+  width:min(430px,92vw); margin:auto; max-height:90dvh; overflow:auto; padding:20px;
+  color:#fff3d9; background:#152722; border:2px solid #d2a659; border-radius:8px;
+  font:600 15px/1.42 system-ui; box-shadow:0 12px 46px #030b088c; text-align:left;
+}
+.drill-list::backdrop { background:#091712cc }
+#hud-root .drill-list strong { font:900 22px/1.5 system-ui; color:#ffca63 }
+#hud-root .drill-list p { color:#e6e7d7; margin:10px 0 16px; font:500 14px/1.45 system-ui }
+#hud-root .drill-list label { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:14px; font:700 14px system-ui }
+#hud-root .drill-list select { min-height:40px; color:#ffce75; background:#11201c; border:1px solid #c9a459; font:700 14px system-ui; padding:6px 9px; border-radius:4px }
+#hud-root .drill-list button { float:right; min-width:34px; min-height:34px; padding:2px; font-size:22px }
+#hud-root .drill-list a {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px;
+  margin:6px 0 0; padding:13px 11px; border-radius:4px; color:#fff4da; background:#2b3e36;
+  border:1px solid #7e896f; font:bold 15px/1.25 system-ui; text-decoration:none;
+}
+#hud-root .drill-list a:is(:hover,:focus-visible) { outline:2px solid #ffd177 }
+#hud-root .drill-list small { color:#ffca63; font:700 11px/1.35 var(--mono) }
+@media(max-width:540px) {
+  #hud-root .operator-menu .desk-jobs svg { display:none }
+}
+#hud-root .operator-menu .desk-jobs .yard-key { font-size:clamp(11px,3vw,13px); padding:8px 4px; gap:5px; letter-spacing:0 }
+#hud-root .operator-menu .desk-jobs [data-menu-action=works] { color:#ffca63 }
 .title-open .desk-keys { position: relative; border-top: 5px solid #0e120e; }
 #hud-root .operator-menu :is(.ignition,.menu-resume,.yard-key,.menu-recent) {
   display: flex;
@@ -350,6 +374,45 @@
   .pause-open .my-list { font-size: 14px; }
 }
 
+#hud-root .pause-open .menu-body:has(.my-list) {display:block}
+#hud-root .pause-open .my-list {padding:10px 14px;margin:10px 0;border-radius:6px;font-size:15px}
+#hud-root .pause-open .my-list li {align-items:center;padding-block:6px}
+#hud-root .pause-open .my-list .current {color:#87401b}
+#hud-root .pause-open .my-list li em {
+  display:inline-block; margin-left:3px; padding:2px 6px;
+  background:#d5e2ba; color:#234e3c; border-radius:5px; font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+#hud-root .pause-open .my-list li strong {font:700 13px/1.1 Arial,sans-serif;max-width:13ch}
+#hud-root .pause-open .my-list summary {color:#713922;cursor:pointer;margin-left:20px;padding:10px 0;font:bold 14px/1.45 var(--mono)}
+#hud-root .my-list summary span {float:right}
+#hud-root .my-list details+details {border-top:1px dashed #70563c50}
+#hud-root .my-list .case-notes li {display:block;padding-left:22px;font-size:14px}
+#hud-root .operator-menu.pause-open .mission-exits:not(:has([data-cloud])) {grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:6px}
+#hud-root .operator-menu.pause-open .mission-exits button {display:flex;gap:6px;align-items:center;justify-content:center;min-height:46px;font:700 14px/1.2 Arial,sans-serif;border-radius:8px}
+#hud-root .pause-open .mission-exits .menu-icon {width:20px;height:20px}
+/* Keep all four routes balanced when the checklist shares a phone screen. */
+#hud-root .operator-menu.pause-open .mission-exits:has(> [data-menu-action=abort-state]:nth-child(4)) {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+@media (min-width:580px) and (min-height:541px) {
+  #hud-root .operator-menu.pause-open .mission-exits:has(> [data-menu-action=abort-state]:nth-child(4)) {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+  #hud-root .operator-menu.pause-open .mission-exits button {padding-inline:4px}
+}
+#hud-root .pause-open .pause-ledger:has(.pause-place) {background:#142623;border:1px solid #57675b;border-radius:9px;color:#c3cabc;align-items:center}
+#hud-root .pause-open .pause-ledger strong {color:#fff2cb}
+#hud-root .pause-open .pause-ledger .pause-place {color:#ffcb69}
+#hud-root .pause-open .menu-resume {border-radius:8px}
+@media (max-height:540px) and (min-width:630px) {
+  #hud-root .pause-open .menu-body:has(.my-list) {display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-items:start}
+  #hud-root .pause-open .menu-body:has(.my-list) .pause-ledger {grid-column:1;grid-row:1}
+  #hud-root .pause-open .menu-body:has(.my-list) .menu-resume {grid-column:2;grid-row:1}
+  #hud-root .pause-open .my-list {grid-column:1;grid-row:2/5;margin:0}
+  #hud-root .pause-open .menu-body:has(.my-list) :is(.mission-exits,.desk-tools) {grid-column:2;margin:0}
+}
+
 /* A stray red stamp on a strip of permit stock below the title controls. */
 .title-open .slop-stamp {
   display: flex;
@@ -473,3 +536,14 @@
 .sound-desk { color: #f3ebd8; background: #252a25; border: 1px solid #777969; border-radius: 4px; }
 .sound-desk summary { padding: 12px; font: bold 15px Arial,sans-serif; cursor: pointer; color: #ffda91; }
 .sound-desk summary:focus-visible { outline: 2px solid var(--brass); }
+
+#hud-root .desk-settings {gap:7px}
+#hud-root .operator-menu .desk-settings label {grid-template-columns:24px 1fr minmax(130px,45%);padding-left:8px;min-height:46px;background:#1223218a;border-radius:9px;color:#fff0d3}
+#hud-root .operator-menu .desk-settings label .cab-symbol {color:#ffc968;width:21px}
+#hud-root .operator-menu .desk-settings label select {width:100%;min-width:0;border:1px solid #718175;border-radius:8px;min-height:44px;background:#243630;color:#fff1ca}
+#hud-root .operator-menu .desk-settings button {border-radius:8px}
+#hud-root .desk-settings [data-nav=reset] {margin-top:0}
+@media(max-width:400px){
+ #hud-root .operator-menu .desk-settings label {padding-left:4px;grid-template-columns:20px 1fr minmax(124px,49%);gap:5px;font-size:13px}
+ #hud-root .operator-menu .desk-settings label select {font-size:14px}
+}

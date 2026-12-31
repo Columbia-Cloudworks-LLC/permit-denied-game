@@ -1,3 +1,4 @@
+import { ARMOR } from './armor';
 import type { PartRole, VehicleDefinition, VehiclePart } from './types';
 /** Standard body plans and the art each accepts, in body-picker order.
  * The first model is the default for older, resized files without modelId. */
@@ -450,7 +451,38 @@ export function refreshVehicleIndex() {
     byId.clear();
     for (const definition of VEHICLES) byId.set(definition.id, definition);
 }
+// Mission equipment has no traffic or designer spawn entry. It still runs
+// through the same suspension, towing, breakage and wreckage as road vehicles.
+function siegeArmor(): VehicleDefinition {
+    const { id, length, width, height, deck } = ARMOR;
+    const list = new PartList();
+    list.add('frame', 'frame', 0, 0, .23, length, width - .24, deck - .23, '', 'box', 'steel');
+    list.add('engine', 'engine', -1.05, 0, .43, .94, 1.09, .45, 'frame', 'box', 'dark');
+    for (const k of [-1, 1]) {
+        list.add('track-' + k, 'track', 0, k * (width / 2 - .18), 0, length - .06, .36, .54, 'frame', 'track', 'dark');
+        list.add('skirt-' + k, 'panel', -.04, k * (width / 2 - .08), .42, length - .12, .16, .34);
+    }
+    list.add('turret', 'cab', -.03, 0, deck, 1.68, 1.2, height - deck);
+    list.add('mantlet', 'equipment', .81, 0, .98, .34, .48, .24, 'turret', 'box', 'steel');
+    const mass = 9;
+    const total = list.parts.reduce((sum, p) => sum + p.mass, 0);
+    for (const p of list.parts) {
+        p.mass *= mass / total;
+        p.strength *= 2.15;
+        p.mount *= 2.15;
+    }
+    const def: VehicleDefinition = {
+        id, name: 'Tracked armor', family: 'machine', length, width, height, mass,
+        cash: 300, paints: [0x747e56, 0x899372], crushable: true, parts: list.parts,
+        drive: { steering: 'tracks', speed: 5, accel: 2, turn: 1.4, wheelbase: 2.1,
+            traction: .9, clearance: .25, push: mass * .65 },
+    };
+    validateVehicle(def);
+    return def;
+}
+let armor: VehicleDefinition | undefined;
 export function vehicleDefinition(id: string): VehicleDefinition {
+    if (id === ARMOR.id) return armor ??= siegeArmor();
     const d = byId.get(id);
     if (!d) throw new Error(`Unknown vehicle ${id}`);
     return d;

@@ -3,7 +3,7 @@ import {chromium} from 'playwright';import assert from 'node:assert/strict';impo
 const base=process.env.DEBUG_TEST_URL||'http://127.0.0.1:5178',out='artifacts/binder-coverage';await mkdir(out,{recursive:true});const browser=await chromium.launch();
 try{
  const p=await browser.newPage({viewport:{width:1440,height:1000}});await privacyTestSetup(p);await p.goto(base+'/?yard=1&debug=1');await p.waitForFunction(()=>window.__pd?.ready());await p.waitForFunction(()=>document.querySelector('[data-assets]')?.options.length>100);
- if(!await p.locator('#debug-panel').isVisible())await p.getByRole('button',{name:'Debug',exact:true}).filter({visible:true}).click();
+ await p.locator('#debug-panel').waitFor({state:'visible'});;
  await p.locator('[data-assets]').selectOption('vehicle:bus');
  await p.locator('[data-section]').evaluateAll(es=>es.forEach(e=>e.open=true));
  for(const viewport of [{width:1440,height:1000},{width:320,height:568}]){

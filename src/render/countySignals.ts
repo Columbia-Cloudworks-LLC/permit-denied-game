@@ -1,3 +1,4 @@
+import { submitWorks } from './worksStreet';
 import { salvage } from './scenery/cargo';
 import type { Dozer } from '../vehicle/dozer';
 import { forecastEntrance, lanePoints, policeActive } from '../vehicle/traffic';
@@ -54,7 +55,7 @@ const steel = 0x8396a3;
 
 // A swiveling survey pennant on the cab carries the same cross as the site mast.
 // Point to the next site and carry one brass tab per outstanding demolition.
-function surveyVane(driver: Dozer, site: Building, remaining: number, submit: (cmd: DivineCommand) => void) {
+function surveyVane(driver: Dozer, site: Building, remaining: number, submit: (cmd: DivineCommand) => void, street: boolean) {
   let dx = site.x + site.w * site.cellSize / 2 - driver.x;
   let dy = site.y + site.d * site.cellSize / 2 - driver.y;
   // A breached shell can have a completely empty center. At the site,
@@ -77,11 +78,13 @@ function surveyVane(driver: Dozer, site: Building, remaining: number, submit: (c
   if (Math.hypot(dx, dy) < 0.3) return;
   const foot = worldToScreen(driver.x, driver.y, (driver.elev ?? 0) + 1.25);
   const angle = Math.atan2(dy, dx);
-  const tip = worldToScreen(Math.cos(angle), Math.sin(angle));
-  const x = foot.x, y = foot.y - 54;
+  const span = street ? .7 : 1;
+  const tip = worldToScreen(Math.cos(angle)*span, Math.sin(angle)*span);
+  const x = foot.x, y = foot.y - (street ? 37 : 54);
   const u = x + tip.x, v = y + tip.y;
   submit({
-    key: 'county:vane', mobile: true, depth: 1e6 + 0.5,
+    key: 'county:vane', mobile: true, depth: (street ?
+      depthKey(driver.x,driver.y,(driver.elev ?? 0)+.4) + (driver.deckId ? driver.layer! * 17000 + 4500 : 0) : 1e6) + .5,
     run(g) {
       bar(g, x, foot.y, x, y, ink, 5);
       bar(g, x, foot.y, x, y, steel, 2);
@@ -141,9 +144,11 @@ export function submitCounty(
   list: MapObjectives | undefined,
   driver: Dozer,
   submit: (cmd: DivineCommand) => void,
-  visible: (x: number, y: number) => boolean,
+  visible: (x: number, y: number, margin?: number) => boolean,
   notice?: Point & { broken: boolean; elev: number },
 ) {
+  if (town.countyWorks) submitWorks(town.countyWorks,driver,submit,visible);
+  if (town.countyWorks?.siege?.end) return;
   const time = driver.motorTime;
   let id = 0;
   const place = (x: number, y: number, z: number, paint: (g: Graphics, p: Point) => void, offset = 0) => {
@@ -234,7 +239,7 @@ export function submitCounty(
         Math.max(0, run.approachCount - run.structures) +
         list.required.filter((task) => !task.done && task.target && !run.targets.includes(task.target)).length;
     }
-    if (site && !site.retired && !site.fullyDown) surveyVane(driver, site, remaining, submit);
+    if (site && !site.retired && !site.fullyDown) surveyVane(driver, site, remaining, submit, !!(town.countyWorks || town.works));
     const { x: sx, y: sy } = staging(town);
     place(sx, sy, ground(sx, sy), (g, p) => {
       if (list.salvageGoal) {

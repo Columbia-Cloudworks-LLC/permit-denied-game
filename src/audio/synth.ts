@@ -609,6 +609,69 @@ export class AudioBus {
     this.blip(b, kind === 'clear' ? 0.22 : 0.12, 0.045, 'square');
   }
 
+  wildlife(cue: 'break' | 'hooves' | 'flare' | 'hiss'): void {
+    if (!this.audible) return;
+    if (cue === 'hooves') {
+      this.noiseBurst(.084, .097, 315);
+      this.blip(72, .098, .078, 'sine');
+      this.blip(98, .061, .047, 'triangle', .052);
+    } else if (cue === 'flare') {
+      this.noiseBurst(.49, .12, 3300);
+      this.blip(155, .09, .1, 'triangle');
+    } else if (cue === 'hiss') this.noiseBurst(.18, .09, 1700);
+    else {
+      this.noiseBurst(.42, .12, 485);
+      this.blip(111, .54, .073, 'sawtooth');
+      this.blip(114, .39, .052, 'triangle', .12);
+    }
+  }
+
+  flypast(kind: import('../game/raidPlan').OrderKind):void {
+    if(!this.audible)return;
+    if(kind==='ice'){
+      this.noiseBurst(.96,.13,3440);
+      for(let i=0;i<10;i++)this.blip(82+i*2,.1,.038,'sawtooth',i*.082);
+    } else if(kind==='leopard'){
+      for(let i=0;i<3;i++)this.blip(63,.32,.11,'triangle',.28+i*.416);
+    } else if(kind==='hornet'||kind==='aurora'){
+      this.noiseBurst(1.32,.19,1020);
+      for(let i=0;i<13;i++) {
+        this.blip(175-i*6,.17,.04,'sawtooth',i*.065);
+        this.blip(114-i*4,.17,.035,'triangle',i*.065+.28);
+      }
+      if(kind==='aurora')this.blip(51,1.44,.085,'triangle',.43);
+    } else if(kind==='marine'||kind==='hook'){
+      for(let i=0;i<12;i++) this.blip(55+i*.8,.065,.06,'triangle',i*.081);
+      this.noiseBurst(.8,.1,470);
+    } else if(kind==='strafe'){
+      this.noiseBurst(.94,.17,1670);
+      for(let i=0;i<14;i++)this.blip(75-i*1.8,.078,.062,'sawtooth',i*.056);
+    } else if(kind==='stealth'){
+      this.noiseBurst(.92,.16,330);
+      this.blip(140,.64,.047,'triangle');
+      this.blip(82,.62,.065,'triangle',.17);
+    } else this.radio('clear');
+  }
+  siege(cue: import('../sim/capitolSiege').SiegeCue): void {
+    if (!this.audible) return;
+    if (cue === 'alarm') {
+      this.noiseBurst(.19,.074,2100);
+      this.blip(437,.25,.056,'sawtooth');
+      this.blip(384,.25,.05,'sawtooth',.28);
+    } else if (cue === 'boom') {
+      this.noiseBurst(.68,.21,215);
+      this.blip(54,.4,.13,'sine');
+      this.blip(36,.5,.11,'triangle',.08);
+    } else if (cue === 'rotor') {
+      this.noiseBurst(.38,.10,310);
+      for (let i=0;i<4;i++) this.blip(68+i,.065,.047,'triangle',i*.078);
+    } else {
+      this.noiseBurst(.24,.15,3800);
+      this.blip(140,.22,.065,'triangle');
+      this.blip(173,.41,.055,'triangle',.08);
+    }
+  }
+
   permitStamp(): void {
     const s = this.machineStage;
     if (s) {

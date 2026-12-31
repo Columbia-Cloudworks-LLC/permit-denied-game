@@ -11,7 +11,7 @@ const dark = 0x241c20,
   cream = 0xffedbc,
   amber = 0xffc141;
 const tau = Math.PI * 2;
-function bison(a: Pose, p: Animal, t: number) {
+export function bison(a: Pose, p: Pick<Animal,'id'|'speed'|'stride'>, t: number) {
   const { point: w, near, oval, line, poly, s, c } = a;
   const fur = illuminate(p.id % 2 ? 0x82452c : 0x975335, 0.44),
     mane = shade(fur, 0.55),
@@ -119,7 +119,7 @@ function goose(a: Pose, p: Animal, t: number, gold: boolean) {
     }
 }
 
-function gator(a: Pose, p: Animal, t: number, awake: boolean) {
+export function gator(a: Pose, p: Pick<Animal,'speed'|'stride'>, t: number, awake: boolean) {
   const { point: w, line, oval, poly, near } = a;
   const hide = illuminate(0x427147, 0.55),
     ridge = 0x8ba942,

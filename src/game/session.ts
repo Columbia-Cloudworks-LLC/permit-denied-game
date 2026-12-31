@@ -1,3 +1,4 @@
+import { OTTAWA_ID } from './nationalCapital';
 import { cityContract, type CityContract } from './cityContracts';
 import { isDensity, type Density } from './trafficPreference';
 import type { CampaignLevelId } from './campaign';
@@ -70,6 +71,13 @@ export const DEFAULT_DISTRICT_SEEDS: Record<DistrictId, number> = {
 };
 
 export interface SessionRules {
+  /** Isolated capital rehearsal. Never eligible for visits, clears or cash. */
+  siege?: true | 'full';
+  /** A U.S. expedition has its own medal record, separate from Canada's atlas. */
+  battle?: true;
+  raid?: import('./raidPlan').RaidId;
+  practice?: true;
+  jointExercise?: true;
   /** The unlisted title-screen sandbox. Never selected by a URL or a county. */
   cloud?: true;
   terrainStudy?: string;
@@ -77,7 +85,7 @@ export interface SessionRules {
   legends?: true;
   testMap?: TestMapRequest;
   towerTest?: boolean;
-  job?: boolean;
+  job?: boolean | 'public-works';
   /** The player's Home Yard: no clock, no enforcement, no pay; the Heavy Shop and dispatch live here. */
   home?: boolean;
   /**
@@ -147,6 +155,19 @@ function defaultSessionRules(): SessionRules {
 export function parseSessionFromSearch(search: string): SessionRules {
   const rules = defaultSessionRules();
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  if (params.get('battle') === 'ottawa') {
+    return { ...rules, kind: 'challenge', regionId: 'CA-ON', countyIndex: 7, destinationId: OTTAWA_ID,
+      season: params.get('season') === 'summer' ? 'summer' : 'winter', seasonExplicit: true,
+      weather: 'clear', battle: true, ...(params.get('joint')==='1' && {jointExercise:true as const}), ...((params.get('joint')==='1'||params.get('practice') === '1') && { practice: true as const }) };
+  }
+  const sortie = params.get('raid');
+  if (sortie && /^[1-8]$/.test(sortie)) {
+    const id = Number(sortie) as import('./raidPlan').RaidId;
+    return { ...rules, kind:'challenge', level:'governors-mansion', seed:0xace200+id,
+      season:id===3||id===5||id===8?'winter':'summer', seasonExplicit:true, raid:id,
+      ...(params.get('joint')==='1' && { jointExercise:true as const }),
+      ...((params.get('joint')==='1'||params.get('practice')==='1') && {practice:true as const}) };
+  }
   const sandboxLink = params.get("sandbox") === "1" || params.get("mode") === "sandbox";
   if (sandboxLink) rules.kind = "sandbox";
   if (params.get('mode') === 'challenge' || params.get('sandbox') === '0') rules.kind = 'challenge';
@@ -159,6 +180,9 @@ export function parseSessionFromSearch(search: string): SessionRules {
   applySeasonLink(rules, params.get("season"));
   applyLookLinks(rules, params);
   applyCountyLink(rules, params);
+  if (params.get('joint') === '1') rules.practice = true;
+  if (params.get("job") === "public-works" && params.get("home") !== "1")
+    return { ...defaultSessionRules(), kind: 'challenge', district: 'classic', seed: rules.seed, job: 'public-works' };
   if (params.get("job") === "brick") applyBrickJob(rules);
   if (params.get("home") === "1") Object.assign(rules, homeYardRules(rules.seed));
   const study = params.get("terrain");
@@ -309,5 +333,5 @@ export function sessionFailsOn(rules: SessionRules): { heat: boolean; track: boo
 /** Explicit scenario links retain their immediate-play behavior. */
 export function startsAtTitle(search: string): boolean {
   const params = new URLSearchParams(search);
-  return !['testAsset', 'yard', 'sandbox', 'mode', 'district', 'level', 'seed', 'ranch', 'demo', 'tower', 'job', 'perf', 'nhood', 'region', 'destination', 'home'].some(key => params.has(key));
+  return !['testAsset', 'yard', 'sandbox', 'mode', 'district', 'level', 'seed', 'ranch', 'demo', 'tower', 'job', 'perf', 'nhood', 'region', 'destination', 'home'].some(key => params.has(key)) && params.get('battle') !== 'ottawa' && !/^[1-8]$/.test(params.get('raid') ?? '');
 }

@@ -99,7 +99,7 @@ function wall(p: ReturnType<typeof wallPen>, b: Building, floor: number, east: b
       for (let i = 0; i < w; i += 0.18) p.rect(i, 0, 0.034, 0.66, 0xc6a675, 0.32);
       if (w >= 6) sign.label('J EDGAR HOOVER', 0.15, 0.34, ivory, 0.35, 1);
     }
-    if (id === 'annex' && w >= 5) {
+    if (id === 'annex' && w >= 5 && !east && floor === 0) {
       const dir = east ? -1 : floor ? 0 : 1;
       p.rect(0.4, 0.48, w - 0.8, 1.15, 0x234b62, 0.33);
       sign.label('YOU ARE HERE', 0.86, 0.52, ivory, 0.35, 1);
@@ -166,7 +166,7 @@ function wall(p: ReturnType<typeof wallPen>, b: Building, floor: number, east: b
     p.rect(0.42, 0.42, 1.93, 0.25, ivory, 0.13);
     p.rect(0.53, 0.67, 0.54, 0.21, stone, 0.13);
   }
-  if (w >= 3) {
+  if (w >= 3 && !east) {
     p.rect(0.05, 1.43, w - 0.1, 0.69, 0x213946, 0.15);
     sign.label(
       id === 'office' ? 'LEASING' : b.x < 1030 ? 'THE LOFT' : b.x < 1037 ? 'THE VIEW' : 'THE PARK',
@@ -191,7 +191,67 @@ function storefront(m: Masonry, b: Building) {
     wall(m.panel(w, 0, f * FLOOR_Z, d, true), b, f, true);
   }
   m.box(-0.045, -0.045, w + 0.09, d + 0.09, floors * FLOOR_Z, 0.12, stone);
-  m.box(0.2, 0.2, w - 0.4, d - 0.4, floors * FLOOR_Z + 0.12, 0.035, slate);
+  const z=floors*FLOOR_Z+.155;
+  m.box(.2,.2,w-.4,d-.4,z-.035,.035,slate);
+  const id=b.archetypeId.slice(3), p=m.panel(0,d,0,w);
+  if(id==='annex'){
+    // Parking deck with lift core, ventilation bank, parapet and
+    // arrow. The directional joke stays on one face of the annex.
+    m.box(.39,.32,w*.32,d*.48,z,1.26,0xaaa18e);
+    m.box(.28,.24,w*.32+.22,d*.48+.17,z+1.26,.12,stone);
+    m.box(.69,.34+d*.48,.73,.04,z,.95,glass);
+    for(let i=0;i<2;i++){
+      const x=w*.54+i*w*.19;
+      m.box(x,.46,w*.17,d*.38,z,.52,0x8d9897);
+      m.cylinder(x+w*.085,.46+d*.19,z+.52,w*.067,.04,ink,9);
+      m.cylinder(x+w*.085,.46+d*.19,z+.56,w*.023,.07,stone,6);
+    }
+    for(let i=0;i<5;i++) m.box(.51+i*(w-.94)/4,d-.24,.078,.081,z,.53,ink);
+    m.box(.35,d-.26,w-.64,.09,z+.5,.067,0x8da1a2);
+    const tower=m.frame(w-.96,d-.97,0,1);
+    tower.box(0,0,.95,.99,0,z+.91,0x21638d);
+    tower.box(-.09,-.02,1.13,1.1,z+.91,.19,amber);
+    tower.panel(0,.99,0,.95).label('P',z-.42,.99,ivory,.04);
+    return;
+  }
+  if(id!=='studio'&&id!=='office') return;
+  const k=id==='office'?3:b.x<1030?0:b.x<1037?1:2;
+  const tone=[brick,0x487777,0xdc9742,0x234765][k];
+  p.box(.04,.04,2.09,w-.08,.43,.19,tone);
+  for(const x of [.06,w-.29]) p.box(x,.06,.01,.23,.28,2.06,tone);
+  p.box(w*.48,.05,.01,.83,.08,1.36,0x244054);
+  p.rect(w*.48+.09,.24,.65,1.02,0x96b7be,.16);
+  p.rect(w*.48+.12,.45,.066,.49,ivory,.19);
+  for(const x of [.27,w-.91]) m.box(x,d+.12,.63,.27,.05,.29,0x876451);
+  for(let j=0;j<6;j++)m.box(w-.9+j*.084,d+.14,.12,.19,.34,.17+.15*Math.sin(j),0x598849);
+  if(k===0){
+    // Wrapped clerestory over the loft.
+    m.box(.44,.55,w-.88,d-1.49,z,.57,0x5496a4);
+    for(let i=0;i<6;i++) m.box(.44+(w-.98)*i/5,d-.94,.09,.06,z,.57,ink);
+    m.box(.32,.44,w-.64,d-1.24,z+.57,.105,tone);
+  } else if(k===1){
+    m.box(.26,.22,w-.52,.28,z,.83,tone);
+    m.face(tone,[.16,.18,z+.89],[w-.16,.18,z+.89],[w-.16,d-.22,z+.09],[.16,d-.22,z+.09]);
+    for(let i=0;i<7;i++){
+      const x=.19+i*(w-.44)/6;
+      m.face(0x84b1a4,[x,.18,z+.9],[x+.053,.18,z+.9],[x+.053,d-.22,z+.11],[x,d-.22,z+.11]);
+    }
+  } else if(k===2){
+    m.box(.28,.23,w-.56,d-.5,z,.06,0x587646);
+    for(let i=0;i<3;i++) for(let j=0;j<4;j++) m.box(.35+i*(w-.66)/3,.38+j*(d-.68)/4,(w-.94)/3,(d-1.31)/4,z+.06,.15+.15*Math.sin(i*3+j*4),[0x689856,0xa9b856,0x719d41][(i+j)%3]);
+    for(let i=0;i<9;i++) p.box(i*w/9,.18,1.26,w/10,.53,.14,i%2?tone:ivory);
+  } else {
+    m.box(.43,.39,w-.86,d-.83,z,.27,tone);
+    m.box(.59,.53,w-1.18,d-1.12,z+.27,.051,0x797e75);
+    m.box(.86,.64,1.36,1.14,z+.32,.39,0xb6c0b8);
+    m.cylinder(1.52,1.19,z+.71,.47,.07,ink,10);
+    for(let i=0;i<5;i++)m.box(1.19+i*.16,.85,.057,.67,z+.78,.04,stone);
+    const post=m.panel(w-1.21,d-.04,z+.22,.87);
+    post.box(0,0,0,.87,.11,1.11,brick);
+    post.rect(.14,.32,.59,.13,ivory,.13);
+    post.rect(.14,.58,.59,.13,ivory,.13);
+    for(let i=0;i<3;i++)post.rect(.15+.21*i,.82,.13,.12,ivory,.13);
+  }
 }
 export const localBuildings: Record<string, (m: Masonry, b: Building) => void> = {
   atlas: artDeco,

@@ -1,6 +1,8 @@
 import { blockColor } from '../structure/blockPlan';
 import { shade } from './palette';
+import { cabBeacon, screensCab, suspendedPose } from './cabVisibility';
 import { markerPlacement } from './markerPlacement';
+import { ARMOR } from '../vehicle/armor';
 import { mosqueHeadroom } from "./mosqueRegistry";
 import type { RoofJobs } from './roofJobs';
 import { shellRevision } from '../structure/silos';
@@ -207,6 +209,11 @@ export class WorldRenderer {
   private ignition?:import('./ignition').Ignition;
   private readonly actionLayer = new Graphics();
   private readonly contacts = new Graphics();
+  private screened = false;
+  private beacon = 0;
+  private get fireMark() {
+    return (this.device?.canvas as {fireMark?: {x:number; y:number}} | undefined)?.fireMark;
+  }
   readonly bowlingStrikes = new BowlingStrikes();
   readonly ambient = new AmbientActivity();
   airlift?: import('../game/airlift').Airlift;
@@ -281,6 +288,8 @@ export class WorldRenderer {
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
   private debrisPoses = new Map<number, string>();
   private readonly cmds: Cmd[] = [];
+  private readonly vehicleSkins = new Set<import('../vehicle/types').VehicleState>();
+  private readonly airspace: import('./divineDraw').DivineCommand[] = [];
   private staticBuildingCmds = new WeakMap<Building, {
     key: string; cmds: Cmd[]; raised?: ProjectedFacade;
   }>();
@@ -307,6 +316,8 @@ export class WorldRenderer {
   private flashKey = "";
   private readonly landmarkPin = new Graphics();
   markerTop = 0;
+  markerFloor = 0;
+  noticeShowing = false;
   private readonly hqPin = new Graphics();
   touchMarkers = false;
   private readonly fades = new VisibilityFades();
@@ -530,7 +541,10 @@ export class WorldRenderer {
     this.passLandforms(frame);
     this.passCityDecor(frame);
     this.shadows.groupParked = batch;
-    this.passDynamics(frame);
+    this.vehicleSkins.clear();
+    this.airspace.length = 0;
+    const sling = town.countyWorks?.command?.flights.find(a => a.sling?.cargo && a.age > 0 && a.age < 137);
+    const load = sling?.sling?.cargo;
     if (town.authority?.cia && frame.view.vehicles && !frame.view.overview) {
       this.response?.submitAgents(town.authority.cia, this.preset,
         (x, y, z) => this.visibleBox(x - .6, y - .6, 1.2, 1.2, z, z + 2),
@@ -549,9 +563,16 @@ export class WorldRenderer {
     if (town.loose && frame.view.debris) cityArt?.submitLoose(town.loose, field, frame.view.overview,
       (...args) => this.visibleBox(...args), cmd => this.cmds.push(cmd), this.zoom < 1.55);
     if (frame.showPlayer && !this.airlift?.active && !this.encore && (this.tasks || town.authority)) {
-      this.response?.submitCounty(town, this.tasks, frame.dozer, cmd => this.cmds.push(cmd),
-        (x,y) => this.visibleBox(x-3,y-3,6,6,-2,16), this.noticeTarget);
+      this.response?.submitCounty(town, this.tasks, frame.dozer, cmd => {
+        if (cmd.replaces) this.vehicleSkins.add(cmd.replaces);
+        if (load && cmd.replaces === load) this.airspace.push({ ...cmd, depth: 2.9e6 });
+        else if (cmd.airborne) this.airspace.push(cmd);
+        else this.cmds.push(cmd);
+      },
+        (x,y,r=3) => this.visibleBox(x-r,y-r,2*r,2*r,-2,22), this.noticeTarget);
     }
+    this.screened = false;
+    this.passDynamics(frame, load);
     if (this.divine && frame.showPlayer && !this.airlift?.active && !this.encore) {
       this.response?.submitDivine(this.divine, frame.dozer, this.shadows,
         cmd => this.cmds.push(cmd), (x, y, r) => this.visibleBox(x-r, y-r, r*2, r*2, -2, 26),
@@ -569,7 +590,7 @@ export class WorldRenderer {
         left: -this.root.x/this.zoom, top: -this.root.y/this.zoom, w: this.viewW/this.zoom, h: this.viewH/this.zoom, zoom: this.zoom,
       });
     const engine = this.survival && this.survival.engine < this.survival.maxEngine * .25 ? this.survival : undefined;
-    if (!this.ignition && cityArt && (town.hazards || this.encore || engine || prepared)) {
+    if (!this.ignition && cityArt && (town.hazards || town.countyWorks || this.encore || engine || prepared)) {
       const fire = this.ignition = new cityArt.Ignition(!!this.device && 'gl' in this.device);
       this.root.addChildAt(fire.ground,this.root.getChildIndex(this.overviewMesh?.mesh ?? this.drawing.root));
       this.root.addChildAt(fire.root,this.root.getChildIndex(this.actionLayer));
@@ -587,6 +608,16 @@ export class WorldRenderer {
     } else if (frame.view.vehicles && frame.showPlayer && !this.airlift?.carrying) this.pushPlayer(frame);
     if (this.encore?.show === 'Hostile Takeover')
       this.response?.submitConvoy(this.encore, this.shadows, cmd => this.cmds.push(cmd));
+    // Separate atmospheric depth from street depth. Roofs and low smoke
+    // occlude ground traffic, but never paint over an aircraft or its sling.
+    if (this.airspace.length) {
+      this.airspace.sort((a,b) => a.depth - b.depth);
+      if (this.ignition) this.ignition.drawMachine(
+        this.device && 'gl' in this.device && !this.meshFallback ? this.device : undefined,
+        g => { for (const c of this.airspace) c.run(g); }
+      );
+      else this.cmds.push(...this.airspace);
+    }
     this.passEffects(frame);
     const heap = this.airlift?.heap;
     if (heap && this.visibleBox(heap.x - 2, heap.y - 2, 4, 4, heap.z, heap.z + 1)) {
@@ -605,8 +636,16 @@ export class WorldRenderer {
     this.contacts.clear();
     if (!this.noHud && !frame.view.overview && frame.view.walls && (frame.view.effects || (showPlayer && !this.isolatedPreview)))
       cityArt?.drawWallHits(this.contacts, particles.wallHits.recent, this.zoom);
+    // Contacts are cleared after scene submission. Draw the cab cue last,
+    // above the same IGNITION plume that triggered it, and ease it back out.
+    const live = (town.countyWorks || town.works) && !town.countyWorks?.siege?.end &&
+      frame.showPlayer && !this.noHud && !this.airlift?.active && !this.encore &&
+      !frame.view.overview && !frame.dozer.fall && !this.divine?.rise;
+    const blocked = this.screened || frame.occluded || this.ignition?.foreground;
+    this.beacon = !live ? 0 : blocked ? 1 : Math.max(0, this.beacon-frame.dt*3.6);
+    if (this.beacon > 0) cabBeacon(this.contacts,frame.dozer,this.zoom,this.beacon);
     if (this.airlift?.carrying) this.airlift.paint(this.actionLayer);
-    else this.response?.drawSurvival(this.actionLayer, town, frame.dozer, this.survival, this.encore, this.groundOverlays);
+    else if (!town.countyWorks?.siege?.end) this.response?.drawSurvival(this.actionLayer, town, frame.dozer, this.survival, this.encore, this.groundOverlays);
   }
 
   /** Shared draw-frame state: camera caches, counters, and the current debug view. */
@@ -618,7 +657,7 @@ export class WorldRenderer {
   }
 
   private drawFlash(town: Town): void {
-    const flash = blastFlash(this.encore ? 0 : town.hazards?.flash ?? 0, town.weatherDetail, town.hazards?.flashTint);
+    const flash = blastFlash(this.encore || town.countyWorks?.siege?.end ? 0 : town.hazards?.flash ?? 0, town.weatherDetail, town.hazards?.flashTint);
     this.flashVeil.visible = !!flash;
     if (!flash) return;
     this.flashVeil.alpha = flash.alpha;
@@ -666,6 +705,7 @@ export class WorldRenderer {
 
   private beginDraw(town: Town, dozer: Dozer, particles: ParticlePool, birds: Bird[], dt: number, showPlayer: boolean): RenderFrame {
     if (this.weatherTown !== town) {
+      this.beacon = 0;
       this.weather.reset("");
       this.weatherTown = town;
       this.releaseOverviewMesh();
@@ -684,8 +724,13 @@ export class WorldRenderer {
     const strikeAt = worldToScreen(dozer.x, dozer.y, dozer.elev);
     this.bowlingStrikes.draw(dt, strikeAt.x, strikeAt.y, this.zoom);
     this.shadows.field = town.network.grade;
-    this.cashPopups.grouped = !!town.wreckage;
-    this.cashPopups.draw(dt, this.zoom, town.network.grade);
+    this.cashPopups.grouped = !!(town.wreckage || town.countyWorks || town.works);
+    this.cashPopups.draw(dt, this.zoom, town.network.grade, this.cashPopups.grouped ? {
+      x:this.root.x, y:this.root.y, width:this.viewW, height:this.viewH,
+      top:Math.max(40,this.markerTop + (this.noticeShowing ? 67 : 12)),
+      bottom:this.markerFloor+10, aim:this.fireMark,
+      cab:{x:strikeAt.x*this.zoom+this.root.x,y:strikeAt.y*this.zoom+this.root.y-17*this.zoom}
+    } : undefined);
     const children = this.root.children;
     if (children.at(-2) !== this.cashPopups.root || children.at(-1) !== this.bowlingStrikes.root) {
       this.root.setChildIndex(this.cashPopups.root, children.length - 1);
@@ -696,7 +741,9 @@ export class WorldRenderer {
     if (sun.key !== this.sunKey) { this.sunKey = sun.key; this.invalidate(); }
     setSunlight(sun);
     this.victoryEdges();
-    this.root.tint = presentationTint(sun.tint, town.weatherDetail);
+    const post = town.countyWorks?.command?.base?.id;
+    this.root.tint = post === 8 ? 0xbcdfff : post === 3 || post === 5 ? 0xe5f5ff :
+      post === 7 || town.countyWorks?.siege?.battle ? 0xeeffff : town.works ? 0xfffdf0 : presentationTint(sun.tint, town.weatherDetail);
     this.drawHaze(town, dozer);
     this.drawFlash(town);
     this.fades.begin();
@@ -1955,7 +2002,7 @@ export class WorldRenderer {
   }
 
   /** Debris, yard loads and traffic. */
-  private passDynamics(frame: RenderFrame): void {
+  private passDynamics(frame: RenderFrame, cargo?: import('../vehicle/types').VehicleState): void {
     const { town, view } = frame;
     const debrisPoses = new Map<number, string>();
     for (const r of view.debris ? town.rubble : []) this.pushDebris(frame, r, debrisPoses);
@@ -1964,6 +2011,19 @@ export class WorldRenderer {
 
     for(const load of town.yard?.loads??[]){const v=load.vehicle;this.cmds.push({key:'yard-load:'+v.id,mobile:true,version:[v.x,v.y,v.heading,load.z].join(':'),depth:depthKey(v.x,v.y,load.z)+3000,run:g=>drawOrientedIsoBox(g,v.x,v.y,v.heading,3.5,2.2,load.z,.25,0x9da5a0,0x565d5a,0x7c8580)});}
     for (const v of view.vehicles ? town.vehicles : []) {
+      const fitted = this.vehicleSkins.has(v);
+      if (town.countyWorks && !this.screened && cargo !== v && screensCab(frame.dozer,v,fitted)) this.screened = true;
+      if (fitted) {
+        // The caster follows the fitted hull, never the old truck canopy.
+        const large = town.countyWorks?.command?.post?.guards.some(u => u.v === v && u.role === 'chief');
+        const k = large ? ARMOR.chiefScale : 1;
+        const z = v.elev - (town.network.grade ? heightAt(town.network.grade, v.x, v.y) : 0);
+        this.shadows.batch('support:' + v.id, [v.x,v.y,z,v.heading,k].join(':'), g =>
+          cast(g, sweep(v.x,v.y,ARMOR.length*k,ARMOR.width*k,v.heading,z,z + ARMOR.deck*k),.88));
+        frame.total++;
+        frame.visible++;
+        continue;
+      }
       let paint: ReturnType<typeof vehiclePaint> | undefined;
       for (const group of vehicleRenderGroups(v)) {
         frame.total++;
@@ -1977,6 +2037,13 @@ export class WorldRenderer {
         }
         if (!screenAabbVisible(group.bounds, this.viewW, this.viewH, this.camX, this.camY, this.zoom)) continue;
         frame.visible++;
+        // The lifted load sits under the hook, above roofs and plumes.
+        // Keep detached pieces on their own physical plane.
+        if (v === cargo && group.roots.includes(undefined)) {
+          this.airspace.push({ key: 'sling-cargo', mobile: true, depth: 2.9e6,
+            run: g => drawVehicleAssembly(g, v, group.roots) });
+          continue;
+        }
         const { model, version, offsetX, offsetY } = paint;
         this.cmds.push({ vehicle: v, key: 'vehicle:' + v.id + ':' + group.roots.join(','), mobile: true, retain: this.batching && !!v.residential && v.status === "operational", version, offsetX, offsetY,
           depth: group.depth + (v.deckId ? v.layer * 17000 + 4500 : 0), run: g => drawVehicleAssembly(g, model, group.roots, model !== v) });
@@ -2027,16 +2094,21 @@ export class WorldRenderer {
   private pushPlayer(frame: RenderFrame): void {
     const { dozer } = frame;
     const field = frame.town.network.grade;
-    const rigged = !!this.encore?.flight;
+    const closing = frame.town.countyWorks?.siege?.end;
+    const street = !!(frame.town.countyWorks || frame.town.works) && !this.divine?.rise && !this.encore;
+    const lifting = closing?.won && closing.time >= 4.95;
+    const rigged = !!this.encore?.flight || !!lifting;
     frame.total++;
     frame.visible++;
-    if (!dozer.deckId && !this.divine?.rise) this.shadows.player(dozer);
+    const suspended = lifting ? suspendedPose(dozer,closing.time) : undefined;
+    if (suspended) this.shadows.player(suspended,true,'player',1-.49*Math.min(1,(closing!.time-4.95)/2.85));
+    else if (!dozer.deckId && !this.divine?.rise) this.shadows.player(dozer);
     // At the foot of a high-rise even a second street can be hidden by
     // the facade. Reuse the real track pose in a small locator above it.
     // Submit the vehicle only once, leaving its shadow on the road.
     const sheltered = frame.town.siteOccludes?.(dozer.x, dozer.y);
-    const locator = !this.noHud && !dozer.fall && (sheltered || (frame.occluded && !!frame.town.perimeter) || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
-    const emphasis = !this.encore && !this.noHud && !locator && (frame.hideDressing || this.zoom < 0.7);
+    const locator = !street && !lifting && !this.noHud && !dozer.fall && (sheltered || (frame.occluded && !!frame.town.perimeter) || frame.town.network.interchange?.obscures(dozer)) && !frame.view.overview;
+    const emphasis = !street && !this.encore && !this.noHud && !locator && (frame.hideDressing || this.zoom < 0.7);
     const loose = dozer.deckId || dozer.fall || this.divine?.rise ? undefined : frame.town.loose;
     const bed = loose?.support(dozer);
     const paint = (g: Graphics) => {
@@ -2048,7 +2120,8 @@ export class WorldRenderer {
         const bank = loose && bed && loose.bladeLoad && !emphasis && !locator && frame.view.debris;
         const facing = Math.cos(dozer.heading)+Math.sin(dozer.heading)>0;
         if(bank && !facing)cityArt?.drawBladeBank(g,loose,dozer,field,bed);
-        if ((field || bed?.z) && !dozer.fall) onTracks(field, dozer, () => {
+        if (suspended) onTracks(field, suspended, () => cityArt?.drawDozer(g, suspended, emphasis, 1, rigged));
+        else if ((field || bed?.z) && !dozer.fall) onTracks(field, dozer, () => {
           if ((dozer.deckId || (bed?.z ?? 0) > .05) && !locator) dozerContact(g, dozer);
           cityArt?.drawDozer(g, dozer, emphasis, 1, rigged);
         }, bed);
@@ -2057,7 +2130,11 @@ export class WorldRenderer {
         if (loose && bed && (bed.z || loose.rearLoad) && !emphasis && !locator && frame.view.debris)
           cityArt?.drawLooseContact(g, loose, dozer, field, bed);
     };
-    if (this.ignition?.foreground && !frame.view.overview && !this.divine?.rise) {
+    if (lifting) {
+      this.airspace.push({ key: 'hoist', depth: 3e6, mobile: true, run: paint });
+      return;
+    }
+    if (!street && this.ignition?.foreground && !frame.view.overview && !this.divine?.rise) {
       this.ignition.drawMachine(this.device && 'gl' in this.device && !this.meshFallback ? this.device : undefined, paint);
       return;
     }
@@ -2066,8 +2143,9 @@ export class WorldRenderer {
       offsetY: this.divine?.rise ? -ISO_Z * this.divine.rise : undefined,
       mobile: true,
       version: [dozer.x, dozer.y, dozer.heading, dozer.bladeDown, Math.floor(dozer.motorTime * 30), dozer.odo, dozer.elev, bed?.z, loose?.rearLoad, loose?.bladeLoad, bed?.pitch, bed?.roll, dozer.fall?.angle, Math.round(dozer.pitch * 400), Math.round(dozer.roll * 400), Math.round(dozer.lastImpact * 100), rigged, emphasis, locator, cityArt?.lookKey(dozer)].join(":"),
-      // Keep the entire pose above foreground foliage, elevated structures and debris.
-      depth: !frame.view.overview && !(sheltered && this.noHud) ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4) + (dozer.fall ? 46000 : dozer.deckId ? dozer.layer! * 17000 + 4500 : 0),
+      // Use the same ground plane as vehicles. A blast cannot lift the driver
+      // over another vehicle. Preserve the inset locator on complex interchanges.
+      depth: (!street || locator) && !frame.view.overview && !(sheltered && this.noHud) ? 1e6 : depthKey(dozer.x, dozer.y, (dozer.elev ?? 0) + .4) + (dozer.fall ? 46000 : dozer.deckId ? dozer.layer! * 17000 + 4500 : 0),
       run: paint,
     });
   }
@@ -2104,7 +2182,7 @@ export class WorldRenderer {
     for (const bird of view.effects ? birds : []) {
       this.pushFx(frame, bird.x - 0.4, bird.y - 0.4, 0.8, 0.8, bird.z, bird.z + 0.2, depthKey(bird.x, bird.y, bird.z), (g) => cityArt?.drawBird(g, bird));
     }
-    if (frame.showPlayer && this.survival && !this.encore?.flight?.airborne) {
+    if (frame.showPlayer && this.survival && !this.encore?.flight?.airborne && !town.countyWorks?.siege?.end) {
       this.response?.submitFleet(town, dozer, this.survival, this.encore, this.shadows, (depth, run) => {
         this.cmds.push({chunk:FX_CHUNK, mobile:true, depth, run});
       });
@@ -2190,7 +2268,7 @@ export class WorldRenderer {
     const hidden = frame.occluded && !view.overview;
     this.dozerHidden = hidden;
     cityArt?.drawDebugOverlay(this.debugOverlay, town, dozer, view);
-    this.hudOverlay.visible = this.cashPopups.root.visible = this.bowlingStrikes.root.visible = !this.noHud;
+    this.hudOverlay.visible = this.cashPopups.root.visible = this.bowlingStrikes.root.visible = !this.noHud && !town.countyWorks?.siege?.end;
     if (this.noHud) this.debugOverlay.clear();
     else this.drawLandmarkMarkers(town, dozer);
     this.fades.end();
@@ -2221,15 +2299,28 @@ export class WorldRenderer {
     const at = worldToScreen(dozer.x, dozer.y, dozer.elev);
     const draw = (g: Graphics, target: Building | WorldRenderer['noticeTarget'], primary: boolean) => {
       g.clear();
-      g.alpha = alpha;
-      if (!alpha || this.encore || !target) return;
+      // Hold back floating pins while a strike crosses the target.
+      const passes = town.countyWorks?.command?.flights;
+      g.alpha = passes?.some(a => a.age >= 45 && a.age <= 165) ? 0 : alpha;
+      if (!g.alpha || this.encore || !target) return;
       if ('broken' in target ? target.broken : target.fullyDown && target.archetypeId !== 'uc-split') return;
       const size = 'cellSize' in target ? target.cellSize : 1;
       const base = worldToScreen(target.x + target.w * size / 2, target.y + target.d * size / 2, target.elev);
       const x = base.x * this.zoom + this.root.x, y = base.y * this.zoom + this.root.y;
       const rise = (('floors' in target ? target.floors * FLOOR_Z : 2.5) + 1.2) * ISO_Z + (primary ? lift : 0);
       const mark = markerPlacement(this.viewW, this.viewH, this.markerTop, this.touchMarkers,
-        at.x * this.zoom + this.root.x, at.y * this.zoom + this.root.y, x, y, y - rise * this.zoom);
+        at.x * this.zoom + this.root.x, at.y * this.zoom + this.root.y, x, y, y - rise * this.zoom, this.markerFloor);
+      // Reserve the short-lived task receipt, especially in landscape where
+      // the notice shares the same narrow strip as the two bearings.
+      if (this.noticeShowing && Math.abs(mark.x-this.viewW/2)<Math.min(215,this.viewW*.23)) {
+        const minY = Math.min(this.markerTop + (this.touchMarkers ? 96 : 72), this.viewH*.48);
+        if (mark.y < minY) mark.y = minY;
+      }
+      const aim = this.fireMark;
+      if (aim) {
+        if (Math.hypot(x - aim.x, y - aim.y) < 78 || Math.hypot(mark.x-aim.x,mark.y-aim.y)<78) return;
+        g.alpha *= .44;
+      }
       g.position.set(mark.x, mark.y);
       g.rotation = mark.angle ?? 0;
       const ink = 0x151c1b, color = primary ? 0xffd052 : 0xf47357;

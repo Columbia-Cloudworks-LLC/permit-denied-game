@@ -134,6 +134,15 @@ export interface VehicleState extends RoadVehicle {
     rail?: RailSeat;
     /** The berth a ferry lies at, and whether it has been rammed loose; absent for everything on land. */
     afloat?: FloatSeat;
+    /** A parked roadblock can resist a broadside or rotate on the axle away from the blade. */
+    parkingBrake?: boolean;
+    /** Freshly ejected loads skid on steel until they slow down. */
+    skidding?: boolean;
+    pivot?: { axle: number; rate: number; travel: number; x: number; y: number };
+    /** Separation time filters chatter between blade samples and successive chassis parts. */
+    bladeHold?: number;
+    /** A supported wreck gets a short free slide when the operator lifts. */
+    seated?: boolean;
     /** Traffic driver state; absent for parked and yard vehicles. */
     traffic?: TrafficAgent;
 }

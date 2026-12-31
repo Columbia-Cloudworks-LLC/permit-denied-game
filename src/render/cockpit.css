@@ -1,89 +1,173 @@
-
-.health-dials { display:none }
-#hud-root.cockpit {
-  --brass-light:#ffce63;
-  --rail:linear-gradient(#35403c,#1c2523 55%,#161e1c);
+/* One cab for touch, mouse and keyboard. Only the instrument wells are opaque. */
+/* The field HUD has no instrument tray. A narrow desktop can enter the
+   small-screen breakpoint without ever gaining the touch-ui class. */
+:root:has(#hud-root.field) { --deck-base-height:0px; }
+#hud-root.field {
+  --edge-x:max(16px,env(safe-area-inset-left));
+  --edge-r:max(16px,env(safe-area-inset-right));
+  --edge-y:max(14px,env(safe-area-inset-top));
+  --dial:54px;
+  --bank:60px;
+  --cab:linear-gradient(158deg,#43534ff5,#20302ef5 36%,#121e20fa 85%);
+  --rim:inset 0 1px #e2fff658,inset 0 -2px #060f15a1,0 3px 9px #0413155e;
 }
-#hud-root.cockpit .top {
-  inset:0 0 auto; min-height:84px; padding:9px 2vw; gap:clamp(12px,2vw,38px);
-  background:var(--rail); border:0; border-bottom:3px solid #c09952;
-  box-shadow:inset 0 -2px #101814,0 3px 9px #0006; border-radius:0;
+#hud-root.field > .top {
+  display:flex; flex-flow:row nowrap; align-items:center; justify-content:flex-end;
+  inset:var(--edge-y) var(--edge-r) auto auto; min-height:0; width:max-content;
+  gap:7px; padding:0; background:none; border:none; box-shadow:none;
 }
-#hud-root.cockpit .top > #hud-permit,
-#hud-root.cockpit:not(.debug-link) #debug-toggle,
-#hud-root.cockpit .condition,
-#hud-root.cockpit.in-yard .cash-stat,
-#hud-root.cockpit.free-drive .clock-stat,
-#hud-root.cockpit .career-strip:has(.arcade-score:not([hidden])) .career-cell:not(.arcade-score),
-#hud-root.cockpit .career-cell.idle,
-#hud-root.cockpit .career-cell.escrow,
-#hud-root.cockpit :is(.gauge-min,.gauge-max) { display:none }
-#hud-root.cockpit .top .campaign-stat { order:-1; flex:1; min-width:0; border:none; padding:0; text-align:left }
-#hud-root.cockpit .top #hud-level-name { color:var(--brass-light); font:700 14px/1.4 Arial,sans-serif; letter-spacing:.05em }
-#hud-root.cockpit .top #hud-landmark { font:700 clamp(15px,1.35vw,22px)/1.25 Arial,sans-serif; white-space:normal; color:#fff5dc }
-#hud-root.cockpit .top .instrument-label { font:bold 14px Arial,sans-serif }
-#hud-root.cockpit .top .cash-counter { font-size:clamp(22px,2vw,32px) }
-#hud-root.cockpit .cash-target { font-size:14px }
-#hud-root.cockpit .hud-actions { order:6 }
-#hud-root.cockpit .clock-stat { order:5 }
-#hud-root.cockpit .career-strip:not([hidden]) { display:contents }
-#hud-root.cockpit :is(.career-cell,.career-hint,.job) {
-  position:static; background:none; border:none; padding:0; font:500 16px/1.3 Arial,sans-serif; max-width:36vw;
+#hud-root.field :is(.field-dials,.field-bank,.mobile-readouts,#hud-menu,#mobile-pause) {
+  background:var(--cab); box-shadow:var(--rim); border:1px solid #12201f; border-radius:13px;
 }
-#hud-root.cockpit .career-cell strong { font-size:20px; color:#c6f6c6 }
-#hud-root.cockpit .career-cell small { font-size:14px }
-#hud-root.cockpit .career-hint { margin-right:auto }
-#hud-root.cockpit .top:not(:has(.campaign-stat:not([hidden]))) .hud-actions { margin-left:auto }
-#hud-root.cockpit .instrument-deck {
-  gap:clamp(12px,1.65vw,32px); background:var(--rail); justify-content:center;
-  border-top:3px solid #c09952;
+#hud-root.field :is(.field-bank,.field-dials) { display:flex; align-items:center; height:var(--bank); padding:4px 8px; gap:4px }
+#hud-root.field .field-bank { gap:10px; padding:6px 11px }
+#hud-root.field .field-bank > div { min-width:0; padding:0; margin:0; border:0 }
+#hud-root.field .field-bank .clock-stat { display:flex; align-items:center; gap:5px; color:#ffcc68; padding-left:10px; border-left:1px solid #ffffff24 }
+#hud-root.field .equipment-clock, #hud-root.field .cash-counter { gap:1px; padding:0; margin:0; border:0; box-shadow:none; background:none; color:inherit }
+#hud-root.field .cash-counter { color:#fff4d8; font:900 22px/1.27 var(--mono) }
+#hud-root.field .cash-symbol {color:#93e4b2}
+#hud-root.field .clock-digit { width:15px; height:28px }
+#hud-root.field .clock-colon { width:6px; height:28px }
+#hud-root.field .clock-stat .cab-symbol { width:19px;height:19px }
+#hud-root.field .hud-actions {flex:0 0 auto; margin:0}
+#hud-root.field :is(#hud-menu,#mobile-pause) {
+  display:grid;place-items:center;padding:0;min-width:0; width:var(--bank);height:var(--bank);min-height:44px;color:#ffdc88;
 }
-#hud-root.cockpit .health-dials:not([hidden]) { display:contents }
-#hud-root.cockpit .health-dials .gauge:after { transform:scaleX(-1) rotate(-15deg) }
-#hud-root.cockpit .gauge-module .instrument-label { font:bold 14px Arial,sans-serif; letter-spacing:.09em; color:#ede5cd }
-#hud-root.cockpit .gauge output { font-size:17px; bottom:3px }
-#hud-root.cockpit .blade-module { width:clamp(220px,24vw,380px); padding:0 14px }
-#hud-root.cockpit .blade { font-size:16px; margin:0; color:#fff2ca; border-radius:4px }
-#hud-root.cockpit :is(#hud-advisory,#hud-authority) { font:700 14px/1.22 Arial,sans-serif; min-height:0; letter-spacing:0 }
-#hud-root.cockpit #hud-advisory:empty { display:none }
-#hud-root.cockpit .career-rig {
-  position:fixed; bottom:8px; right:2vw; width:13vw; min-width:0; height:104px;
-  padding:0; border:0; background:none; text-align:center; box-shadow:none;
-  display:flex; flex-direction:column; justify-content:center; align-items:center;
+#hud-root.field :is(#hud-menu,#mobile-pause):hover {color:#fff6d4; border-color:#ffce75}
+#hud-root.field .cash-target {font:bold 11px/1 Arial,sans-serif;display:block;text-align:center;margin-top:2px}
+#hud-root.field.field-goal #cash-target, #hud-root.field.in-yard .field-bank, #hud-root.field.free-drive .clock-stat,
+#hud-root.field :is(.condition,.mobile-hud,.instrument-deck),#hud-root.field .mobile-notices,
+#hud-root.field .mobile-meters, #hud-root.field .mobile-readouts small {display:none}
+#hud-root.field.clock-urgent :is(.field-bank .clock-stat,#mobile-clock) {color:#ff8760; filter:drop-shadow(0 0 4px #f24c205e)}
+#hud-root.field.modal-open :is(.field-cluster,.mobile-hud,#hud-advisory,.top,.career-strip) {visibility:hidden}
+#hud-root.field .field-cluster {position:absolute; top:var(--edge-y);left:var(--edge-x);display:grid;justify-items:start;gap:7px}
+.field-cluster .health-dials:not([hidden]) {display:contents}
+.meter-pod {
+  position:relative; border-radius:50%; color:#72ddfd; width:var(--dial); height:var(--dial);
+  background:radial-gradient(circle at 47% 65%,#30433d,#0b1518 68%); box-shadow:0 1px 1px #d6eee33a,inset 0 1px 4px #050b10;
 }
-#hud-root.cockpit [data-rig=blade] { left:2vw; right:auto }
-#hud-root.cockpit .career-rig .career-meter {
-  order:-1; height:54px; width:54px; border-radius:50%; border:2px solid #757969;
-  background:radial-gradient(circle,#14211c 53%,transparent 56%),conic-gradient(var(--brass-light) var(--charge),#0e1412 0);
+.meter-pod .meter-face {position:absolute;inset:0; width:100%;height:100%; fill:none}
+.meter-fill {stroke-dasharray:var(--level,0) 100;stroke-linecap:round}
+.meter-hand {transform-origin:24px 24px; transform:rotate(var(--needle))}
+#hud-root.field .meter-pod .cab-symbol {position:absolute; top:27%;left:30%;width:40%;height:40%;stroke-width:2}
+#hud-root.field .meter-pod output {position:absolute;bottom:1px;left:0;right:0; font:800 calc(var(--dial)*.21)/1.1 Arial,sans-serif; text-align:center; color:#fff7db}
+.meter-pod small { display:none }
+#gauge-engine {color:#8de6ac}
+#gauge-heat,#gauge-track {color:#edd7a1}
+#hud-root.field:not(.field-labels) .meter-pod.quiet {opacity:.70}
+#hud-root.field:not(.field-labels) .meter-pod.quiet output {display:none}
+#hud-root.field:not(.field-labels) .meter-pod.quiet .cab-symbol {top:31%}
+#hud-root.field .meter-pod.warning {color:#ffb54e; box-shadow:inset 0 0 12px #f690124f,0 0 0 1px currentColor}
+#hud-root.field .meter-pod.critical {color:#ff784e; background:#49211a; box-shadow:0 0 0 1px currentColor,0 0 8px #ff440980}
+#hud-root.field.field-labels .field-dials {height:calc(var(--bank) + 14px);padding-bottom:17px}
+.field-labels .meter-pod small {display:block;position:absolute;top:100%;left:50%;transform:translateX(-50%);font:700 10px/13px Arial,sans-serif}
+.field-beacon,.blade-state {display:grid;place-items:center; width:calc(var(--dial) * .65);color:#98ada7}
+.field-beacon:has([hidden]) {display:none}
+.field-beacon:has([data-level=full]) {color:#ff9163}
+.field-beacon:has([data-level=degraded]) {color:#ffd574}
+.field-beacon:has([data-level=offline]) {opacity:.4}
+.blade-live .blade-state {color:#ffd366;filter:drop-shadow(0 0 4px #ffb111aa)}
+#hud-root.field #hud-campaign {
+  display:flex;align-items:center;gap:9px; border-radius:9px;background:#101e20ed;
+  box-shadow:0 2px 6px #08131145,inset 0 1px #f6ffff38; padding:7px 12px; max-width:min(45vw,430px);
+  color:#fff5db;font:700 16px/1.15 Arial,sans-serif; font-variant-numeric:tabular-nums;
 }
-#hud-root.cockpit .career-meter i { display:none }
-#hud-root.cockpit .career-meter:before { content:'Q'; font:bold 17px/50px var(--mono); color:#fff0cf }
-#hud-root.cockpit [data-rig=aux] .career-meter:before { content:'⇧' }
-#hud-root.cockpit .career-rig strong { color:var(--brass-light); font-size:14px }
-#hud-root.cockpit .career-rig.hot strong { color:#a3e2a4 }
-@media(max-width:1150px) {
-  #hud-root.cockpit .instrument-deck { gap:12px }
-  #hud-root.cockpit .blade-module { width:208px }
+#hud-root.field #hud-campaign .cab-symbol {width:20px;height:20px;color:#ffcd60;flex:none}
+#hud-root.field #hud-landmark {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud-root.field #hud-advisory, #hud-root.field .cw .cw-report, #hud-root.field #task-notice, #hud-root.field .chi-radio {
+  position:fixed;top:var(--edge-y); bottom:auto;left:50%;right:auto;transform:translateX(-50%);
+  background:#0c1c1ee8; color:#fce4ab; border:1px solid #d5bb7559; border-radius:9px;
+  font:700 13px/1.2 Arial,sans-serif; width:max-content; max-width:min(31vw,450px);
+  min-height:0;padding:8px 13px;margin:0;text-align:center;pointer-events:none;box-shadow:0 3px 9px #030f1538;
 }
-
-#hud-root.cockpit #villa-guide { position:static; order:4; font-size:14px; pointer-events:auto }
-#hud-root.cockpit .top:has(#villa-guide:not([hidden])) .hud-actions { margin-left:0 }
-#hud-root.cockpit #hud-authority:not([hidden])::before {
-  content:''; display:inline-block; margin-right:8px; width:9px; height:9px;
-  border-radius:50%; background:currentColor; box-shadow:0 0 7px currentColor;
+#hud-root.field #hud-advisory:empty, #hud-root.field:has(#hud-advisory:not(:empty)) .cw .cw-report,
+#hud-root.field:has(#task-notice:not([hidden])) .cw .cw-report {display:none}
+/* Mission radio shares the center with dispatch. Keep the actionable line. */
+#hud-root.field:has(#hud-advisory:not(:empty), #task-notice:not([hidden]), .cw-report:not([hidden]):not(:empty)) .chi-radio {display:none}
+/* Override the city's inline marker height when the corner tools wrap. */
+@media(max-width:900px) {
+  #hud-root.field .chi-radio {font-size:12px}
 }
-#hud-root.cockpit #hud-authority[data-level=offline]::before { box-shadow:none }
-#hud-root.cockpit .top .cash-stat { display:grid; grid-template-columns:auto auto; align-items:center; column-gap:10px }
-#hud-root.cockpit .cash-stat #hud-cash { grid-column:2; grid-row:1/3 }
-#hud-root.cockpit .cash-stat .cash-target { grid-column:1; grid-row:2 }
-#hud-root.cockpit .clock-stat { display:flex; align-items:center; gap:10px }
-#hud-root.cockpit .top .clock-stat .instrument-label { max-width:65px; white-space:normal }
-#hud-root.cockpit .top .cash-stat .instrument-label { text-align:left }
-#hud-root.cockpit .top .cash-stat .cash-target { text-align:left; margin:0 }
-#hud-root.cockpit .top .cash-stat .cash-counter { padding:4px }
-@media(max-width:1150px) {
-  #hud-root.cockpit .top .clock-stat .instrument-label { display:none }
-  #hud-root.cockpit .top { gap:10px }
+#hud-root.field.field-danger #hud-advisory {background:#62281bf0;color:#fff1b6;border-color:#ff9163}
+#hud-root.field #task-notice {color:#9ff1c0; top:calc(var(--edge-y) + 42px)}
+#hud-root.field :is(.career-strip,.career-strip:not([hidden])) {display:contents}
+#hud-root.field:not(.in-yard) .career-strip .career-cell:not(.arcade-score),
+#hud-root.field .career-strip .arcade-score small {display:none}
+#hud-root.field .career-strip .arcade-score {
+ position:absolute;inset:calc(var(--hud-bottom) + 47px) auto auto var(--edge-x);width:max-content;max-width:36vw;
+ background:#102121df; border:0; padding:5px 10px;border-radius:7px;
+}
+#hud-root.field .arcade-score strong {font:800 14px/1 var(--mono);color:var(--rank)}
+#hud-root.field .arcade-score .career-combo {height:3px;margin-top:4px}
+#hud-root.field.in-yard .career-strip:not([hidden]) {display:flex;left:var(--edge-x);top:calc(var(--hud-bottom) + 8px)}
+html:not(.touch-ui) #hud-root.field button.career-rig {position:fixed;right:var(--edge-r);bottom:20px;z-index:9}
+html:not(.touch-ui) #hud-root.field button[data-rig=aux] {right:calc(var(--edge-r) + 62px)}
+#hud-root.field .fire-hud {padding-bottom:max(16px, env(safe-area-inset-bottom))}
+#hud-root.field:not(.in-yard) .touch-overview {position:fixed;left:var(--edge-x);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 109px);top:auto;width:46px;border-radius:10px}
+.touch-portrait #hud-root.field .fire-hud {padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 123px)}
+@media(max-width:1120px),(max-height:580px) {
+  #hud-root.field {--dial:41px;--edge-x:max(10px,env(safe-area-inset-left));--edge-r:max(10px,env(safe-area-inset-right));--edge-y:max(7px,env(safe-area-inset-top));--bank:49px}
+  #hud-root.field #hud-campaign {font-size:14px;gap:6px;padding:6px 9px}
+  #hud-root.field .cash-counter {font-size:17px}
+  #hud-root.field .clock-digit {width:12px;height:23px}
+  #hud-root.field .field-bank {padding:5px 7px;gap:6px}
+  #hud-root.field :is(.field-beacon,.blade-state) .cab-symbol {width:19px;height:19px}
+  #hud-root.field .field-bank .clock-stat {padding-left:7px}
+  #hud-root.field #task-notice,#hud-root.field #hud-advisory,#hud-root.field .cw .cw-report {font-size:12px;top:calc(var(--edge-y) + 3px);max-width:calc(100vw - 610px)}
+  #hud-root.field:has(#hud-advisory:not(:empty)) #task-notice {top:calc(var(--hud-bottom) + 5px)}
+}
+@media(max-width:900px) {
+  #hud-root.field .field-dials {gap:2px;padding-inline:5px}
+  #hud-root.field .clock-stat .cab-symbol {display:none}
+  #hud-root.field .cw .cw-report:not(.cf-urgent) {display:none}
+  #hud-root.field :is(#task-notice, .cw .cw-report, #hud-advisory, .chi-radio) {
+    max-width:calc(100vw - 508px - var(--edge-x) - var(--edge-r));
+    padding:6px 9px;top:calc(var(--edge-y) + 4px)!important;
+  }
+  #hud-root.field #task-notice .bonus-detail {display:none}
+  #hud-root.field:has(#hud-advisory:not(:empty)) #task-notice {display:none}
+  #hud-root.field .career-strip .arcade-score {max-width:26vw}
+  #hud-root.field .arcade-score strong {font-size:12px}
+}
+@media(max-width:699px) {
+  #hud-root.field #hud-campaign {font-size:13px;padding:5px 8px}
+  #hud-root.field #hud-campaign .cab-symbol {width:16px;height:16px}
+}
+@media(min-width:560px) and (max-width:699px) {
+  #hud-root.field #hud-campaign {max-width:calc(50vw - 124px)}
+  #hud-root.field :is(#task-notice, .cw .cw-report, #hud-advisory,.chi-radio) {
+    top:calc(var(--hud-bottom) + 8px)!important;
+    max-width:calc(100vw - 419px - 2 * var(--edge-r));padding:4px;font-size:11px;
+  }
+}
+@media(max-width:559px) {
+  #hud-root.field {--bank:46px;--dial:clamp(30px,9.3vw,40px);--edge-x:max(8px,env(safe-area-inset-left));--edge-r:max(8px,env(safe-area-inset-right))}
+  #hud-root.field > .top {display:none}
+  #hud-root.field .mobile-hud {display:block;position:absolute;inset:var(--edge-y) var(--edge-r) auto auto;width:max-content;height:auto;padding:0;border:0;background:none}
+  #hud-root.field .mobile-hud .mobile-readouts {padding:0 0 0 9px;display:grid;grid-template-columns:auto 45px;grid-template-rows:1fr 1fr;gap:0 5px;height:46px;align-items:center}
+  #hud-root.field .mobile-readouts > div {grid-column:1;align-items:flex-start;line-height:1;gap:0}
+  #hud-root.field #mobile-pause {grid-area:1/2/3/3;width:44px;height:44px;border:0;border-left:1px solid #ffffff20;border-radius:0 12px 12px 0;box-shadow:none}
+  #hud-root.field #mobile-cash {font:800 14px/1 Arial,sans-serif;color:#a5ecbf}
+  #hud-root.field #mobile-cash.long-value {font-size:11px}
+  #hud-root.field #mobile-clock {font:bold 16px/1 var(--mono);color:#ffd269}
+  #hud-root.field .field-cluster {gap:5px}
+  #hud-root.field #hud-campaign {max-width:calc(100vw - 20px)}
+  #hud-root.field .field-bank,.field-dials .blade-state {display:none}
+  #hud-root.field {--tools-gap:40px}
+  #hud-root.field:not(.in-yard) .touch-overview {top:calc(var(--hud-bottom) + var(--tools-gap));bottom:auto}
+  #hud-root.field .career-strip .arcade-score {top:calc(var(--hud-bottom) + 8px);right:var(--edge-r);left:auto;max-width:36vw}
+  #hud-root.field:has(.arcade-score:not([hidden])) #hud-campaign {max-width:58vw}
+  #hud-root.field :is(#task-notice,#hud-advisory,.cw .cw-report,.chi-radio) {
+    top:calc(var(--hud-bottom) + 90px)!important;max-width:90vw;
+  }
+  #hud-root.field .meter-pod output {font-size:9px}
+  #hud-root.field.field-labels .meter-pod small {font-size:9px}
+}
+@media(max-width:365px) {
+  #hud-root.field .field-beacon {display:none}
+  #hud-root.field .meter-pod {width:30px;height:30px}
+  #hud-root.field #mobile-cash {font-size:12px}
+  #hud-root.field #mobile-cash.long-value {font-size:10px}
 }
 
 /* Keep task confirmations separate from damage and temperature warnings. */
@@ -95,9 +179,118 @@
 }
 .touch-ui #task-notice { bottom: 110px; font-size: 12px; max-width: min(58vw, 100vw - 280px); }
 .touch-portrait #task-notice { bottom: calc(180px + max(16px, env(safe-area-inset-bottom))); max-width: 88vw; }
-#hud-panel .list-summary {
-  display: grid; gap: 4px; margin: 8px 0; padding: 10px 12px; background: #121c19;
-  border-left: 3px solid #f7c656; text-align: left; color: #f4f0dc; font: bold 14px/1.3 var(--mono);
+#hud-root.field #hud-panel {background:linear-gradient(145deg,#2e423efc,#101f21fc 80%);border:1px solid #70857c;border-top:5px solid #ffc75b;border-radius:14px;box-shadow:0 20px 70px #061315ab,0 0 0 4px #0d191c95}
+#hud-panel #result-heading {display:flex;align-items:center;gap:12px;color:#ffcd61;line-height:1.05}
+#hud-panel #result-heading svg {width:34px;height:34px;flex:none}
+#hud-panel .list-summary {display:grid;gap:6px;margin:6px 0;padding:12px;background:#0e1b1dbf;border:1px solid #435b55;border-radius:8px;text-align:left;color:#f4f0dc;font:700 14px/1.3 Arial,sans-serif}
+#hud-panel .list-summary strong {color:#ffcf5a;font:bold 16px/1.2 Arial,sans-serif}
+#hud-panel .list-summary small {color:#b5e6c3;font-size:13px}
+#hud-panel .field-log {font:14px/1.45 Arial,sans-serif;color:#bde4d3}
+#hud-panel .field-log div {padding:5px 8px;border-left:2px solid #789684}
+#hud-panel .field-log summary {cursor:pointer;padding:11px 0;min-height:44px;font-weight:700;color:#fff0cd}
+#hud-root #hud-panel .result-actions {grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));margin-top:6px}
+#hud-root #hud-panel .result-actions button {border-radius:8px;min-height:46px;display:flex;justify-content:center;align-items:center;gap:7px;font:700 14px/1.15 Arial,sans-serif}
+#hud-root #hud-panel .result-actions button:not(.primary) {background:linear-gradient(#364842,#1f302c);color:#ecf0dd}
+#hud-root #hud-panel .result-actions .primary {grid-column:1/-1;grid-row:1;min-height:50px;font-size:17px}
+#hud-root #hud-panel .result-actions button svg {width:20px;height:20px;flex:none}
+#hud-root #hud-panel .result-actions button:is(:hover,:focus-visible) {outline:2px solid #ffcd60;outline-offset:1px}
+#hud-root #hud-panel .op-ribbons > span {border-radius:7px}
+#hud-root #hud-panel .op-ribbons .earned b {color:#ffdc72;text-shadow:0 2px #6b3313,0 0 12px #ffcb555e}
+#hud-root #hud-panel .county-receipt {font:14px/1.35 Arial,sans-serif;gap:4px}
+@media(max-width:465px) {
+  #hud-root #hud-panel .result-actions {grid-template-columns:1fr 1fr}
+  #hud-root #hud-panel .result-actions button {font-size:13px}
+  #hud-root #hud-panel .result-actions .primary {font-size:16px}
 }
-#hud-panel .list-summary strong { color: #ffcf5a; font: bold 16px/1.2 Arial,sans-serif; text-transform: uppercase; }
-#hud-panel .list-summary small { color: #b5e6c3; font-size: 13px; }
+
+#hud-root.field #hud-job:not(.works):not([hidden]) {display:block;top:calc(var(--hud-bottom) + 8px);left:var(--edge-x);max-width:min(75vw,330px);padding:6px 10px;border-radius:8px;background:#102121e6;color:#ffdc93;line-height:1.3}
+#hud-root.field.modal-open #hud-job {visibility:hidden}
+@media(max-width:365px) {
+  #hud-root.field .mobile-readouts {max-width:calc(100vw - 164px)}
+  #hud-root.field #mobile-clock {font-size:13px}
+  #hud-root.field #mobile-cash {white-space:nowrap;overflow:hidden;max-width:calc(100vw - 224px);text-overflow:ellipsis}
+}
+@media (max-width:309px) {
+  #hud-root.field .field-cluster {top:calc(var(--edge-y) + 50px)}
+  #hud-root.field .mobile-readouts {max-width:none}
+  #hud-root.field #mobile-cash {max-width:none}
+}
+@media (max-width:1090px) {
+  html:not(.touch-ui) #hud-root.field .fire-dock {max-width:calc(100vw - 310px)}
+}
+@media (max-width:700px) {
+  html:not(.touch-ui) #hud-root.field .fire-dock {max-width:94vw}
+  html:not(.touch-ui) #hud-root.field:has(.career-rig:not([hidden])) .fire-hud {padding-bottom:88px}
+}
+
+/* Leave room for the extraction flight in the last shot. */
+@media (min-width:780px) and (max-width:1179px) {
+  #hud-root #hud-overlay:has(.op-ribbons) {
+    justify-content:flex-end;
+    padding-right:max(5vw,env(safe-area-inset-right));
+  }
+}
+@media (max-width:779px) and (min-height:530px) {
+  #hud-root #hud-overlay:has(.op-ribbons) {
+    align-items:flex-end;
+    padding-bottom:max(env(safe-area-inset-bottom),clamp(12px,22vh - 108px,120px));
+    background:linear-gradient(#10191342,#10191388 52%,#0e1c1e 94%);
+  }
+}
+@media (max-height:480px), (max-width:375px) {
+  #hud-root #hud-panel:has(.op-ribbons) {padding:7px 12px}
+  #hud-root #hud-panel:has(.op-ribbons) #result-heading {font-size:20px;gap:7px;margin:0 0 4px}
+  #hud-root #hud-panel:has(.op-ribbons) #result-heading svg {width:24px;height:24px}
+  #hud-root #hud-panel:has(.op-ribbons) .list-summary {gap:3px;margin:0;padding:5px 8px;font-size:13px}
+  #hud-root #hud-panel .op-ribbons {margin:0}
+  #hud-root #hud-panel .op-ribbons > span {display:flex;align-items:center;justify-content:center;padding:4px 2px}
+  #hud-root #hud-panel .op-ribbons b {font-size:17px}
+  #hud-root #hud-panel:has(.op-ribbons) .result-actions {margin:0;gap:4px}
+  #hud-root #hud-panel:has(.op-ribbons) .result-actions button {min-height:44px;padding:4px;margin:0}
+}
+
+@media (min-width:466px) and (max-width:1179px) {
+  #hud-root #hud-panel:has(.op-ribbons) .result-actions {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:465px) {
+  #hud-root #hud-panel:has(.op-ribbons) .result-actions > :nth-child(1 of :not(.primary)) {grid-column:1/-1}
+}
+@media (min-width:780px) and (max-width:1179px) and (max-height:480px) {
+  #hud-root #hud-overlay:has(.op-ribbons) {background:linear-gradient(#10191355 36%,#0e1c1e 71%)}
+}
+@media (max-width:779px) and (max-height:480px) {
+  #hud-root #hud-overlay:has(.op-ribbons) {background:#102022ef}
+}
+
+/* The two dozer modules live between the stick and blade on narrow phones. */
+@media(max-width:354px) {
+  .touch-portrait #hud-root.field .touch-stick {--stick-size:96px}
+  .touch-portrait #hud-root.field .career-strip button.career-rig:not([hidden]),
+  .touch-portrait #hud-root.field .career-strip .career-rig .career-meter {
+    width:46px;min-width:46px;max-width:46px;height:46px;min-height:46px;
+  }
+  .touch-portrait #hud-root.field .career-strip button.career-rig {right:100px}
+  .touch-portrait #hud-root.field .career-strip button[data-rig=aux] {right:151px}
+}
+
+#hud-root.field.in-yard .career-strip:not([hidden]) {
+  display:flex;align-items:center;gap:7px;
+  width:auto;right:auto;max-width:calc(100vw - var(--edge-x) - var(--edge-r) - 200px);
+}
+#hud-root.field.in-yard .career-strip :is(.career-cell,.career-hint) {
+  background:#102121ec;color:#fff4d9;box-shadow:var(--rim);
+  padding:7px 12px;border:1px solid #304944;border-radius:9px;
+}
+#hud-root.field.in-yard .career-strip .career-cell strong {color:#aff0bc}
+#hud-root.field.in-yard .career-strip .career-hint {font:600 14px/1.24 Arial,sans-serif}
+#hud-root.field.in-yard .career-strip button.yard-shop {
+  color:#142220;background:linear-gradient(#ffda7c,#f9b944);
+  border-color:#ffdb8a;box-shadow:var(--rim)
+}
+@media(max-width:820px),(pointer:coarse) {
+  #hud-root.field.in-yard .career-strip:not([hidden]) {
+    max-width:calc(100vw - var(--edge-x) - var(--edge-r) - 59px);flex-wrap:wrap;
+  }
+  #hud-root.field.in-yard .career-strip .career-cell:not([hidden]) {display:block}
+  #hud-root.field.in-yard .career-strip .career-hint {font-size:12px;padding:6px 9px}
+}

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Bounds } from "pixi.js";
 import { cashAnchor, CashPopups, popupText, POPUP_SECONDS } from "./cashPopups";
 
 describe("cash popups", () => {
@@ -38,6 +39,33 @@ describe("cash popups", () => {
     expect(new Set(nodes.map((node) => String(node.style.fill))).size).toBe(3);
     expect(popupText(1250, "mechanical")).toBe("+$1,250 SCRAP");
     expect(popupText(7)).toBe("+$7");
+  });
+
+  it("keeps grouped rewards on-screen, separated, and out of a live sight", () => {
+    const p = new CashPopups();
+    p.grouped = true;
+    p.credit(2500,0,0,0);
+    p.credit(32,0,0,0,'copper');
+    p.credit(64,0,0,0,'mechanical');
+    // Pixi's text measurement requires a browser canvas. Exercise layout
+    // with three known widths, including the wider salvage label.
+    p.root.children.forEach((child,i)=>{
+      const width=[69,125,106][i];
+      vi.spyOn(child,'getLocalBounds').mockReturnValue(new Bounds(-width*.5,-22,width*.5,0));
+    });
+    const view = { x:4, y:299, width:390, height:844, top:130, bottom:144,
+      cab:{x:260,y:370}, aim:{x:222,y:278} };
+    p.draw(.2,1,undefined,view);
+    const rows=p.root.children.map(c=>c.position.y);
+    expect(Math.min(...rows)+view.y).toBeGreaterThan(view.top);
+    expect(new Set(rows).size).toBe(3);
+    for (const child of p.root.children) {
+      expect(child.visible).toBe(true);
+      expect(view.x+child.position.x-child.getLocalBounds().width/2).toBeGreaterThanOrEqual(44);
+    }
+    p.draw(.1,1,undefined,{...view, x:-160});
+    expect(p.root.children.every(c=>!c.visible)).toBe(true);
+    expect(p.amounts()).toEqual([2500,32,64]);
   });
 
   it("anchors on the paying event, else the latest damage", () => {

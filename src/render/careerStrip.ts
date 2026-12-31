@@ -1,3 +1,4 @@
+import { glyph } from './glyph';
 import type { RigReadout } from '../vehicle/attachments';
 
 export interface CareerStripState {
@@ -28,6 +29,7 @@ class RigButton {
   private readonly label = el('span', 'instrument-label');
   private readonly meter = el('i', '');
   private readonly status = el('strong', '');
+  private readonly icon=el('span','rig-symbol');
   private readonly key: string;
 
   constructor(slot: 'blade' | 'aux') {
@@ -35,14 +37,22 @@ class RigButton {
     this.root.dataset.rig = slot;
     this.key = slot === 'blade' ? 'Q' : 'SHIFT';
     const track = el('span', 'career-meter');
-    track.append(this.meter);
+    track.append(this.meter,this.icon);
     this.root.append(this.label, track, this.status);
     this.root.hidden = true;
   }
 
-  update(r: { label: string; fill: number; status: string } | undefined, flash: boolean): void {
+  update(r: { label: string; fill: number; status: string; seconds?:number } | undefined, flash: boolean): void {
     this.root.hidden = !r;
     if (!r) return;
+    const name=r.label.split(' ')[0];
+    const icon=name==='JATO'?'jato':name==='RIPPER'?'ripper':name==='HARPOON'?'harpoon':'charge';
+    if(this.icon.dataset.kind!==icon){this.icon.dataset.kind=icon;this.icon.innerHTML=glyph(icon)}
+    this.root.classList.toggle('firing', ['ARMED','DOWN','TAUT','BURN'].includes(r.status));
+    this.root.setAttribute('aria-disabled',String(r.status==='RELOAD'||r.status==='CHARGING'));
+    const count=r.seconds?String(r.seconds):'';
+    if(this.icon.dataset.count!==count)this.icon.dataset.count=count;
+    this.root.title=r.label+' · '+r.status+' ('+this.key+')';
     setText(this.label, `${r.label} · ${this.key}`);
     setText(this.status, flash ? `${r.status} · BLADE DOWN!` : r.status);
     this.root.style.setProperty('--charge', Math.round(r.fill * 100) + '%');
@@ -73,16 +83,25 @@ export class CareerStrip {
   private readonly salvage = el('div', 'career-cell', '<span class="instrument-label">SALVAGE</span><strong></strong><span class="career-combo"><i></i></span><small></small>');
   private readonly blade = new RigButton('blade');
   private readonly aux = new RigButton('aux');
+  private readonly range=el('button','yard-function',glyph('reset'));
+  private readonly shop=el('button','yard-function yard-shop',glyph('wrench'));
+  onRange?:()=>void;
+  onShop?:()=>void;
   onBlade?: () => void;
   onAux?: () => void;
 
   constructor(host: HTMLElement) {
     this.root.setAttribute('aria-live', 'polite');
     this.banked.hidden = true;
+    for(const [b,title,fn] of [[this.range,'Reset practice range',()=>this.onRange?.()],[this.shop,'Heavy Shop',()=>this.onShop?.()]] as const){
+      b.type='button';b.hidden=true;b.setAttribute('aria-label',title);b.title=title;b.onclick=()=>{b.blur();fn()};this.root.append(b)
+    }
     this.root.append(this.wallet, this.hint, this.escrow, this.salvage, this.points, this.blade.root, this.aux.root);
     host.append(this.root, this.banked);
     this.root.addEventListener('click', e => {
       const slot = (e.target as Element).closest<HTMLElement>('[data-rig]')?.dataset.rig;
+      if((e.target as Element).closest('button[aria-disabled="true"]'))return;
+      if(slot)(e.target as Element).closest('button')?.blur();
       if (slot === 'blade') this.onBlade?.();
       if (slot === 'aux') this.onAux?.();
     });
@@ -92,6 +111,7 @@ export class CareerStrip {
     this.root.hidden = !s;
     this.banked.hidden = !s?.banked;
     if (!s) return;
+    this.range.hidden=this.shop.hidden=!s.home;
     this.wallet.hidden = this.hint.hidden = !s.home;
     if (s.home) {
       setText(this.wallet.querySelector('strong')!, money(s.home.wallet));

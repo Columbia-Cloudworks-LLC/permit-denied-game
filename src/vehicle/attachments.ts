@@ -209,8 +209,8 @@ export function spendBlast(rig: AttachmentRig): void {
 
 /** HUD readout for each slot: label, 0..1 fill, and a status word. */
 export interface RigReadout {
-  blade?: { label: string; fill: number; status: 'CHARGING' | 'READY' | 'ARMED' };
-  aux?: { label: string; fill: number; status: string };
+  blade?: { label: string; fill: number; seconds?: number; status: 'CHARGING' | 'READY' | 'ARMED' };
+  aux?: { label: string; fill: number; seconds?: number; status: string };
 }
 
 const TIER_NAME = ['', 'Mk I', 'Mk II', 'Mk III'] as const;
@@ -222,6 +222,7 @@ export function rigReadout(rig: AttachmentRig): RigReadout {
     const spec = EXPLOSIVE_TIERS[b.tier];
     out.blade = {
       label: `CHARGE ${TIER_NAME[b.tier]}`,
+      ...(b.state==='charging'?{seconds:Math.ceil(b.cooldown)}:{}),
       fill: b.state === 'charging' ? 1 - b.cooldown / spec.cooldown : b.state === 'armed' ? b.window / spec.window : 1,
       status: b.state === 'charging' ? 'CHARGING' : b.state === 'ready' ? 'READY' : 'ARMED',
     };
@@ -238,7 +239,7 @@ export function rigReadout(rig: AttachmentRig): RigReadout {
       fill = 1 - a.cooldown / total;
       status = 'RELOAD';
     }
-    out.aux = { label: `${name} ${TIER_NAME[a.tier]}`, fill, status };
+    out.aux = { label: `${name} ${TIER_NAME[a.tier]}`, fill, status,...(status==='RELOAD'?{seconds:Math.ceil(a.cooldown)}:{}) };
   }
   return out;
 }

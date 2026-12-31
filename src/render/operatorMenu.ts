@@ -19,6 +19,7 @@ import type { AtlasData } from '../world/atlas';
 import type { AtlasState, AtlasView } from './atlasView';
 import { MENU_LABELS as L, MODE_LABELS } from '../game/menuLabels';
 import { labeledMenuButton, MENU_ICONS, soundButtonContent } from './menuIcons';
+import { glyph } from './glyph';
 
 type MapMenu = typeof import('../game/mapMenu');
 type Page = 'home' | 'overworld' | 'region' | 'controls' | 'about' | 'cities' | 'equipment' | 'settings' | 'reset';
@@ -54,6 +55,7 @@ interface RunningCounty {
   mapSeed: number;
 }
 export interface MenuActions {
+  works?(): Promise<void> | void;
   cloud?(effects: WeatherDetail): Promise<void> | void;
   page?(page: Page | null, host?: HTMLElement): void;
   abortMap?(region: boolean): void;
@@ -180,6 +182,7 @@ export class OperatorMenu {
   }
 
   constructor(parent: HTMLElement, private actions: MenuActions) {
+    if (preference('instruments') === 'detailed') parent.classList.add('field-labels');
     this.root.className = 'operator-menu';
     this.root.hidden = true;
     this.root.setAttribute('role', 'dialog');
@@ -192,6 +195,14 @@ export class OperatorMenu {
     this.root.addEventListener('click', e => this.onClick(e));
     this.body.addEventListener('change', e => {
       const input = e.target as HTMLSelectElement;
+      if (input.name === 'siege-route') {
+        for (const a of this.body.querySelectorAll<HTMLAnchorElement>('.drill-list a')) {
+          const params = new URLSearchParams(a.search);
+          params.set('siege', input.value);
+          a.search = params.toString();
+        }
+        return;
+      }
       if (input.name === 'uc-job') {
         const id = input.value;
         this.contract = cityContract(id, this.destinationId) ? id : undefined;
@@ -224,8 +235,22 @@ export class OperatorMenu {
   }
 
   private readonly menuActs: Record<string, () => void> = {
+    raids: () => {
+      const panel=this.body.querySelector<HTMLDialogElement>('.raids');
+      if (!panel) return;
+      panel.showModal();
+      void import('./raidRoom').then(({fillRoom})=>{if(panel.isConnected)fillRoom(panel);},()=>{
+        panel.querySelector('p')!.textContent='Command could not load. Reopen this panel to try again.';
+      });
+    },
+    'close-raids': () => this.body.querySelector<HTMLDialogElement>('.raids')?.close(),
+    sieges: () => this.body.querySelector<HTMLDialogElement>('.drill-list')?.showModal(),
+    'close-sieges': () => this.body.querySelector<HTMLDialogElement>('.drill-list')?.close(),
+    works: () => {
+      if (this.mode === 'title' && this.page === 'home') void this.openSpecial(true);
+    },
     cloud: () => {
-      if (this.mode === 'title' && this.page === 'home') void this.openCloud();
+      if (this.mode === 'title' && this.page === 'home') void this.openSpecial();
     },
     resume: () => this.actions.resume(),
     'abort-world': () => this.checkOut('Abort mission and return to World Map?', 'Abort Mission', () => this.actions.abortMap?.(false)),
@@ -617,6 +642,7 @@ export class OperatorMenu {
   };
 
   private onKey(e: KeyboardEvent): void {
+    if (this.body.querySelector('.drill-list[open],.raids[open]')) return;
     const target = e.target as Element;
     if (['Enter', ' '].includes(e.key) && target.closest('[data-replay-permit]')) {
       e.preventDefault();
@@ -811,17 +837,26 @@ export class OperatorMenu {
       this.body.innerHTML = `<div class="desk-settings">
         <button data-menu-action="mute"></button>
         <details class="sound-desk"><summary>Sound mixer</summary><div data-mix></div></details>
-        <label>Graphics<select id="display-mode"><option value="standard">Standard</option><option value="balanced">Balanced</option><option value="saver">Battery saver</option></select></label>
-        ${navigator.wakeLock ? `<label>Keep screen awake during play<select id="keep-awake"><option value="on">On</option><option value="off" ${this.keepAwake ? '' : 'selected'}>Off</option></select></label>` : ''}
-        ${typeof navigator.vibrate === 'function' ? `<label>Blade and impact vibration<select id="haptics"><option value="off">Off</option><option value="on" ${this.haptics ? 'selected' : ''}>On</option></select></label>` : ''}
-        <label>Title animation<select id="skip-stamp"><option value="show">Play once</option><option value="skip">Skip</option></select></label>
-        <label>Weather effects for new trips<select id="default-effects"><option value="on">Full</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
-        ${this.mode === 'title' ? '<button data-nav="reset">Clear progress…</button>' : `<button class="desk-debug" data-menu-action="debug">${MENU_ICONS.wrench}${L.debug}</button>`}
+        <label>${glyph('screen')}<span>Graphics</span><select id="display-mode"><option value="standard">Standard</option><option value="balanced">Balanced</option><option value="saver">Battery saver</option></select></label>
+        ${navigator.wakeLock ? `<label>${glyph('sun')}<span>Keep awake</span><select id="keep-awake"><option value="on">On</option><option value="off" ${this.keepAwake ? '' : 'selected'}>Off</option></select></label>` : ''}
+        ${typeof navigator.vibrate === 'function' ? `<label>${glyph('blade')}<span>Vibration</span><select id="haptics"><option value="off">Off</option><option value="on" ${this.haptics ? 'selected' : ''}>On</option></select></label>` : ''}
+        <label>${glyph('timer')}<span>Instruments</span><select id="field-density"><option value="auto">Adaptive</option><option value="detailed">Labels &amp; values</option></select></label>
+        <label>${glyph('sweep')}<span>Title animation</span><select id="skip-stamp"><option value="show">Play once</option><option value="skip">Skip</option></select></label>
+        <label>${glyph('weather')}<span>Weather FX</span><select id="default-effects"><option value="on">Full</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
+        <button type="button" class="desk-debug" data-menu-action="debug">${MENU_ICONS.wrench}Debug tools · Test map</button>
+        ${this.mode === 'title' ? '<button data-nav="reset">'+MENU_ICONS.caution+' Clear progress…</button>' : ''}
       </div>`;
       const panel = this.body.querySelector<HTMLDetailsElement>('.sound-desk')!;
       panel.ontoggle = () => {
         const host = panel.querySelector<HTMLElement>('[data-mix]')!;
         if (panel.open && !host.childElementCount) this.actions.mixer?.(host);
+      };
+      const density = this.body.querySelector<HTMLSelectElement>('#field-density')!;
+      const hud = this.root.parentElement;
+      if (hud?.classList.contains('field-labels')) density.value = 'detailed';
+      density.onchange = () => {
+        hud?.classList.toggle('field-labels', density.value === 'detailed');
+        remember('instruments', density.value);
       };
       this.body.querySelector<HTMLSelectElement>('#default-effects')!.value = isWeatherDetail(this.defaultEffects) ? this.defaultEffects : 'on';
       this.body.querySelector<HTMLSelectElement>('#display-mode')!.value = this.display;
@@ -861,18 +896,20 @@ export class OperatorMenu {
     });
   }
 
-  private async openCloud(): Promise<void> {
+  private async openSpecial(works = false): Promise<void> {
     const keys = this.body.querySelector<HTMLElement>('.desk-keys')!;
     if (keys.inert) return;
     keys.inert = true;
     const status = keys.querySelector<HTMLElement>('.cloud-status')!;
-    status.textContent = 'Opening The Cloud…';
+    const name = works ? 'Public Works' : 'The Cloud';
+    status.textContent = 'Opening ' + name + '…';
     try {
-      await this.actions.cloud?.(this.effects);
+      if (works) await this.actions.works?.();
+      else await this.actions.cloud?.(this.effects);
       status.textContent = '';
     } catch (error) {
       console.error(error);
-      status.textContent = 'The Cloud could not load. Try again.';
+      status.textContent = name + ' could not load. Try again.';
     } finally {
       keys.inert = false;
     }
@@ -880,16 +917,38 @@ export class OperatorMenu {
 
   private homeHtml(): string {
     const tools = `<nav class="desk-tools" aria-label="Game menu">
-      <button data-nav="settings">Settings</button>
+      <button data-nav="settings">${MENU_ICONS.wrench}Settings</button>
       <button data-nav="controls">${labeledMenuButton(MENU_ICONS.gamepad, L.controls)}</button>
-      <button data-nav="about">${L.about}</button>
+      <button data-nav="about">${MENU_ICONS.about}${L.about}</button>
       <button data-menu-action="mute" title="Sound"></button>
     </nav>`;
     if (this.mode === 'title') {
       return `${permitDocument()}<div class="desk-keys">
         <button class="ignition primary" data-menu-action="open-map">${MENU_ICONS.map}<span>${L.play}</span><span aria-hidden="true">↗</span></button>
         <button hidden class="menu-recent" data-menu-action="revisit"></button>
-        <button class="yard-key" data-menu-action="home-yard">${MENU_ICONS.yard} Home Yard</button>
+        <div class="desk-jobs">
+          <button class="yard-key" data-menu-action="home-yard">${MENU_ICONS.yard} Home Yard</button>
+          <button class="yard-key" data-menu-action="works">${MENU_ICONS.wrench} Public Works</button>
+          <button class="yard-key" data-menu-action="sieges">${MENU_ICONS.globe}Sieges</button>
+          <button class="yard-key" data-menu-action="raids"><svg class="menu-icon" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 2h2l2 8 8 4v2l-9-2v5l3 2v2l-5-1-5 1v-2l3-2v-5l-9 2v-2l8-4z"/></svg>Acts II–IV</button>
+          <dialog class="raids" aria-label="Commander-in-Chief">
+            <button aria-label="Close command" data-menu-action="close-raids">×</button>
+            <section><p>Opening command…</p></section>
+          </dialog>
+          <dialog class="drill-list" aria-label="Siege rehearsals">
+            <button data-menu-action="close-sieges" aria-label="Close rehearsals">×</button>
+            <strong>Siege rehearsals</strong>
+            <p>Practice without changing your career. Clear the defenses for a quick extraction or take on every city work order.</p>
+            <label>Objectives<select name="siege-route" aria-label="Rehearsal objectives">
+              <option value="1">Break the cordon</option>
+              <option value="full">Full city checklist</option>
+            </select></label>
+            <a href="?mode=challenge&amp;region=US-DC&amp;county=6&amp;season=summer&amp;siege=1">Washington, D.C.<small>Executive motorcade</small></a>
+            <a href="?mode=challenge&amp;region=CA-ON&amp;county=7&amp;destination=${OTTAWA_ID}&amp;season=summer&amp;siege=1">Ottawa<small>River defenses</small></a>
+            <a href="?mode=challenge&amp;region=US-WI&amp;county=7&amp;season=summer&amp;siege=1">Madison<small>State capitol</small></a>
+            <a href="?mode=challenge&amp;region=CA-QC&amp;county=7&amp;season=winter&amp;siege=1">Québec<small>Winter cordon</small></a>
+          </dialog>
+        </div>
         ${tools}
         <div class="slop-stamp"><span>Warning: This Game is <button type="button" data-menu-action="cloud">A.I. Slop</button>!</span></div>
         <div role="status" class="cloud-status"></div></div>`;
@@ -899,15 +958,15 @@ export class OperatorMenu {
     if (!this.home) return `<header class="pause-ledger"><strong class="pause-place"></strong>
       <div><strong>${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
       <div><strong>${dollars(setup.escrow)}</strong>${setup.session === 'sandbox' ? 'Score' : 'Pending'}</div></header>
+      <button class="primary menu-resume" data-menu-action="resume">${MENU_ICONS.play} Resume</button>
       ${setup.checklist ? checklistHtml(setup.checklist) : ''}
       ${setup.divine ? '<div class="divine-summary">' + setup.divine + '</div>' : ''}
       ${setup.cloud?.report() ?? ''}
-      <button class="primary menu-resume" data-menu-action="resume">Resume</button>
-      <div class="desk-actions mission-exits">${setup.cloud?.exits ?? `${setup.checklist ? '<button data-menu-action="restart">Restart Map</button>' : ''}<button data-menu-action="abort-yard">Abort Mission – Return to Home Yard</button>
-         <button data-menu-action="abort-world">Abort Mission – Return to World Map</button>
-         ${setup.regionId ? '<button data-menu-action="abort-state">Abort Mission – Return to '+(setup.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map')+'</button>' : ''}`}
+      <div class="desk-actions mission-exits">${setup.cloud?.exits ?? `${setup.checklist ? '<button data-menu-action="restart">' + MENU_ICONS.restart + 'Restart</button>' : ''}<button data-menu-action="abort-yard">${MENU_ICONS.yard}<span class="sr-only">Abort Mission – Return to </span>Home Yard</button>
+         <button data-menu-action="abort-world">${MENU_ICONS.globe}<span class="sr-only">Abort Mission – Return to </span>World Map</button>
+         ${setup.regionId ? '<button data-menu-action="abort-state">'+MENU_ICONS.map+'<span class="sr-only">Abort Mission – Return to </span>'+(setup.destinationId === OTTAWA_ID ? 'Ontario' : 'State Map')+'</button>' : ''}`}
       </div>
-      <nav class="desk-tools">${setup.checklist ? '' : '<button data-nav="equipment">Equipment &amp; Objective</button>'}<button data-nav="settings">Options</button><button data-nav="controls">Controls</button><button data-nav="about">About</button></nav>`;
+      <nav class="desk-tools">${setup.checklist ? '' : '<button data-nav="equipment">'+MENU_ICONS.clipboard+'Equipment &amp; Objective</button>'}<button data-nav="settings">${MENU_ICONS.wrench}Settings</button><button data-nav="controls">${MENU_ICONS.gamepad}Controls</button><button data-nav="about">${MENU_ICONS.about}About</button></nav>`;
     return `<header class="pause-ledger">
       <div><strong class="pause-place"></strong>${this.home ? '' : MODE_LABELS[setup.session]}</div>
       ${this.home ? '' : `<div><strong aria-label="${clock.accessible}">${clock.display}</strong>${setup.elapsedClock ? 'Elapsed' : 'Remaining'}</div>
@@ -929,16 +988,20 @@ export class OperatorMenu {
 function checklistHtml(list: import('../game/objectives').Checklist) {
   const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const current = list.required.find(t => !t.done);
-  function group(title: string, rows: typeof list.required) {
-    return `<h3>${title} <span>${rows.filter(t => t.done).length}/${rows.length}</span></h3>
+  function group(rows: typeof list.required) {
+    return `
       <ul>${rows.map(t => {
         const reward = t.cash ? '+$' + t.cash.toLocaleString('en-US') : t.seconds ? '+' + t.seconds + 's' : escape(t.reward ?? '');
         return `<li class="${t.done ? 'checked' : t === current ? 'current' : ''}">
           <b aria-label="${t.done ? 'Completed' : 'Pending'}">${t.done ? '✓' : '□'}</b>
-          <span>${escape(t.text)}${!t.done && t.detail ? ' <em>' + escape(t.detail) + '</em>' : ''}</span>
+          <span>${escape(t.short || t.text)}${!t.done && t.detail && t.detail !== '0%' ? ' <em>' + escape(t.detail) + '</em>' : ''}</span>
           <strong>${reward}</strong></li>`;
       }).join('')}</ul>`;
   }
-  return `<section class="my-list" aria-label="My checklist" tabindex="0">
-    ${group('My list · Required', list.required)}${group('While I’m here · Optional', list.extras)}</section>`;
+  const tally = (rows: typeof list.required) => rows.filter(t => t.done).length + '/' + rows.length;
+  const optional = list.extras.length ? '<details><summary>Optional <span>' + tally(list.extras) + '</span></summary>' + group(list.extras) + '</details>' : '';
+  const notes = [...list.required, ...list.extras].map(t => '<li>' + escape(t.text) + '</li>').join('');
+  return `<section class="my-list" aria-label="My checklist">
+    <h3>Required <span>${tally(list.required)}</span></h3>${group(list.required)}${optional}
+    <details class="case-notes"><summary>Field notes</summary><ul>${notes}</ul></details></section>`;
 }

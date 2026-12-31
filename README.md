@@ -63,6 +63,29 @@ To check installed updates locally, keep the previous production build in `artif
 
 ## Play
 
+[Live controls](docs/live-controls.md) let you tap a ready weapon, then tap its target. Missions and movement continue while you aim. Each military unit has its own cooldown.
+
+**Act IV · Joint Command** starts with a career Ottawa win or an existing Ottawa atlas clear. Capture four Canadian posts under **Acts II–IV**. Take both rosters to any campaign map with **F**. Use **J** to link orders from different countries. [Try the full arsenal in a county](http://localhost:5173/?mode=challenge&region=US-WI&county=1&joint=1), [attack Fort Midnight Sun](http://localhost:5173/?raid=8&joint=1) or [read the joint command field guide](docs/joint-command.md).
+
+**Act III · Battle of Ottawa** opens to a commander who has won Washington, D.C. Choose **Acts II–IV** on the title screen. Press **B** to cut a crossing, open the Rideau locks or direct the relief column. Press **F** for field orders and hold **Space** for shelter. [Practice with the full fleet](http://localhost:5173/?battle=ottawa&practice=1) or [read the Ottawa field guide](docs/battle-of-ottawa.md).
+
+**Act II** starts after a Washington, D.C. Time Challenge win. Open **Acts II–IV** on the title screen to deploy or practice any of four fictional base raids. Press **F** for a suggested unit, rotate a pass with **R** and confirm with **Enter**. Take the striped transfer pad with the blade down. Earned powers work across the campaign. [Play Fort Carbon Copy](http://localhost:5173/?raid=1&practice=1) or [read the field guide](docs/act-two.md).
+
+**Capitol sieges** appear in Time Challenge at County 7, Washington, D.C. and Ottawa. Choose **Sieges** on the title screen to rehearse the cordon or the full city checklist without career credit. Try [Washington](http://localhost:5173/?mode=challenge&region=US-DC&county=6&siege=full&season=summer) or [Ottawa](http://localhost:5173/?mode=challenge&region=CA-ON&county=7&destination=gn-6094817&siege=1&season=summer). Press **B** to see the motorcade and redirect a marked round. [Read the field guide](docs/capitol-siege.md) for all three defenses, batteries and extraction.
+
+**Public Works in the campaign** runs on the normal county maps in Time Challenge and Sandbox. Try [Iron River](http://localhost:5173/?mode=challenge&region=US-WI&county=1&season=summer) with a stock machine. After the drop, press **C** or tap **Public Works**. Pick No. 14 and **Dispatch sweep**. The clock holds while the board is open. Watch the wreck cross the main, transformer and wall. Drive to take back the camera.
+
+- **C** opens and closes dispatch. Use **G** in the board for the county view, left/right to change crews and **1 / 2 / 3** for Sweep, Flush or Trip. Choose the blade angle or arm a main for a passing patrol. In Overtime, holding C still cashes out.
+- **E** or **Tow** hooks a nearby vehicle. Steer to swing it, then press again to release. A standing wall blocks the line. A lowered blade on the rear of a ready plow starts a free square pass.
+- Campaign radio orders are limited. Use the blade and the recovery line when they run out. Public Works bonuses appear on the optional checklist. Finish the original contract to bank the escrow. See [crew rules and examples](docs/traffic.md#county-dispatch).
+
+**The county fights back.** After the first sweep in [Iron River](http://localhost:5173/?mode=challenge&region=US-WI&county=1&season=summer), wait for **Locked** and use **E** or **Tow** on the code van. The first reversal earns $750 in escrow and another order. Open **C → Case file** to see what the county learned. [Threats and countermeasures](docs/county-response.md).
+
+**Wildlife crossings** share the county maps. Start in [Selawik, Alaska](http://localhost:5173/?mode=challenge&region=US-AK&county=1&season=summer). Press **H** after the drop and **Enter** to drive the moose through a patrol. Press **H** again during the rush to spend another flare and turn the herd. Try [Ulukhaktok](http://localhost:5173/?mode=challenge&region=CA-NT&county=1&season=winter) for a caribou crossing or [Clyde River](http://localhost:5173/?mode=challenge&region=CA-NU&county=6&season=winter) for the muskox crescent. See the [field guide](docs/wildlife.md) for touch controls, wardens and rewards.
+
+**Public Works on the title screen** opens a standalone demolition order from the title screen or `?job=public-works`. Demolish the permit booth. For the county assist, leave the starting line on **3 Tail**, hold **W + Space**, and let go of both as soon as the dump truck starts to swing. Keep the road clear for No. 14. A missed pass still leaves the booth open to a direct hit. Press **R** to reset and try **1 Cab** or **2 Center**. Touch controls include the same starting positions and a restart button.
+
+
 https://permitdenied.app (also https://www.permitdenied.app)
 
 On current Android Chrome, open the site and use **Install app**. That installs PERMIT DENIED as an application, not a browser bookmark: the home screen and launcher show the game icon, and launch opens `https://permitdenied.app/` fullscreen in landscape without browser tabs or the address bar. After one successful online load, the installed app can reopen its cached shell while briefly offline. Catalog, designer, privacy, and terms pages are not part of that shell and fail clearly without a network. Online launches request the current game first. If the connection fails or stalls, the last installed build remains playable. The game checks again when it comes back online, returns to the foreground or reaches the title screen. A newer release loads automatically at the title. An active or paused run can finish without interruption.
@@ -91,7 +114,7 @@ For a local preview, run `npx playwright install chromium`, `npm run build`, and
 
 ## Controls
 
-On touch devices the world fills the screen, with floating corner controls and compact cash, time, heat and track readouts. Pause opens equipment/objective details, permit resubmission and Debug.
+On touch devices the world fills the screen, with floating corner controls and compact cash, time, heat and track readouts. Pause opens equipment and objective details, permit resubmission and Settings.
 
 Switching tabs or apps pauses live play. Choose Resume to continue. The game clears held inputs and retries interrupted audio when you return or interact again.
 
@@ -99,7 +122,7 @@ Switching tabs or apps pauses live play. Choose Resume to continue. The game cle
 
 Touch controls appear automatically on coarse-pointer devices; use `?controls=1` to preview them on desktop. The left stick drives forward/reverse and steers relative to the dozer, with a 15% dead zone and proportional speed. Hold the right POWER BLADE button to power the blade while driving. Releasing the stick coasts; releasing the blade lets an already-started powered push finish.
 
-The operator console includes engine-heat and track-stress gauges, a hydraulic blade indicator, and touch controls at the lower corners. The top bar shows rolling cash wheels and an amber digital clock. Pause (or Escape) opens the game menu with Resume, State Map and World Map, Restart Site, Bail Out to Yard, Main Menu, and icon buttons for Controls, Sound and About. There is no New Game during a run: deploy another county from the maps instead. Before you leave, restart or replace an active run, the confirmation shows the actual settlement. **Settings** includes the [sound mixer](docs/audio.md), title animation, weather effects, Sandbox traffic and a guarded progress reset. **Debug** opens from gameplay or pause. Use **Assets** to search, pin and copy stable identifiers, **Inspector** for scene diagnostics, **Atlas** to inspect coordinates and open a Sandbox test in a separate tab, and **Session** for scenarios. Freeze Simulation and Step One Frame remain above the tabs. Opening Debug releases held input without pausing the simulation; Escape closes it first. Menus and results dismiss Debug. **Record Playthrough** restarts the site and captures every fixed step until you stop it from the on-screen badge. **Replay Last** / **Load Replay…** rebuild that site and replay the recorded inputs without live control, then report MATCH or DRIFT against the recorded end state. See [docs/testing.md](docs/testing.md#recorded-playthroughs). Rotation, backgrounding, menus, and gameplay overlays release held controls.
+The operator console includes engine-heat and track-stress gauges, a hydraulic blade indicator, and touch controls at the lower corners. The top bar shows rolling cash wheels and an amber digital clock. Pause (or Escape) opens the game menu with Resume, State Map and World Map, Restart Site, Bail Out to Yard, Main Menu, and icon buttons for Controls, Sound and About. There is no New Game during a run: deploy another county from the maps instead. Before you leave, restart or replace an active run, the confirmation shows the actual settlement. **Settings** includes the [sound mixer](docs/audio.md), title animation, weather effects, Sandbox traffic and a guarded progress reset. Choose **Settings → Debug tools · Test map** from the title or pause menu. Entering the All Assets Sandbox replaces the current site after confirmation. Debug shortcuts work only on test maps. Use **Assets** to search, pin and copy stable identifiers, **Inspector** for scene diagnostics, **Atlas** to inspect coordinates and open a Sandbox test in a separate tab, and **Session** for scenarios. Freeze Simulation and Step One Frame remain above the tabs. Opening Debug releases held input without pausing the simulation; Escape closes it first. Menus and results dismiss Debug. **Record Playthrough** restarts the site and captures every fixed step until you stop it from the on-screen badge. **Replay Last** / **Load Replay…** rebuild that site and replay the recorded inputs without live control, then report MATCH or DRIFT against the recorded end state. See [docs/testing.md](docs/testing.md#recorded-playthroughs). Rotation, backgrounding, menus, and gameplay overlays release held controls.
 
 | Key | Action |
 | --- | --- |
@@ -111,15 +134,15 @@ The operator console includes engine-heat and track-stress gauges, a hydraulic b
 | Enter / Esc | Skip the celebration after the initial impact |
 | R | Restart the same layout and seed |
 | N | New seed (same level) |
-| Q | Blade-slot attachment: arm a ready Shaped-Charge Blade (blade must be down) |
+| Q | Arm a ready Shaped-Charge Blade while holding the blade down. The touch icon also lowers the blade. |
 | Shift | Aux-slot attachment: JATO burn, ripper up/down, or harpoon fire/release |
 | T | Home Yard: rebuild the proving-ground lanes |
 | Esc | Pause |
 | M | Mute |
-| V | Spawn a lighter test road vehicle on a generated route |
-| P | Sandbox: send one police cruiser in from a map edge |
+| V | Spawn a road vehicle on the test map |
+| P | Send a police cruiser onto the test map |
 | G | Frame the whole town. Neighborhood graph is a Debug switch (`?nhood=1` frames and draws it) |
-| ` | Toggle technical timing overlay |
+| Grave accent / F8 | Test map only. Toggle performance timings or HUD visibility. |
 
 HUD shows **BLADE UP** / **BLADE DOWN**. Deaths: **ENGINE COOKED** (overheating or depleted engine health), **TRACK THROWN** (high-speed pole/impact stress), **COUNTY CLOCK** (time).
 

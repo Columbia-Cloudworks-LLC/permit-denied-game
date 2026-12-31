@@ -29,9 +29,12 @@ for(const touch of [false,true]) {
   await page.evaluate(([cash,elapsed])=>{Object.assign(window.fixture.state,{cash,elapsed});window.fixture.hud.render(window.fixture.state);},values);
   for(const width of [1536,1024,768,600,500,430,390,360,320,280,240]) {
    await page.setViewportSize({width,height:768});await page.waitForTimeout(80);
-   const report=await page.evaluate(()=>({width:innerWidth,mode:document.querySelector('#hud-root').dataset.hudMode,cash:document.querySelector('#hud-cash').getAttribute('aria-label'),time:document.querySelector('#hud-time').getAttribute('aria-label'),overflow:document.documentElement.scrollWidth>innerWidth,visible:[...document.querySelectorAll('.top .stat,.top .hud-actions,.mobile-readouts strong')].filter(e=>e.getBoundingClientRect().height>0).map(e=>({id:e.id||e.className,r:e.getBoundingClientRect().toJSON()}))}));
+   const report=await page.evaluate(()=>({width:innerWidth,mode:document.querySelector('#hud-root').dataset.hudMode,cash:document.querySelector('#hud-cash').getAttribute('aria-label'),time:document.querySelector('#hud-time').getAttribute('aria-label'),overflow:document.documentElement.scrollWidth>innerWidth,visible:[...document.querySelectorAll('.field-dials,.field-bank,.top .hud-actions,.mobile-readouts strong')].filter(e=>e.getBoundingClientRect().height>0).map(e=>({id:e.id||e.className,r:e.getBoundingClientRect().toJSON()}))}));
    assert.equal(report.overflow,false,JSON.stringify(report));
-   assert.equal(await page.locator('.mobile-hud').isVisible(),touch||report.mode!=='full','Auxiliary meters are visible only for touch or constrained layouts');
+   assert.equal(await page.locator('.mobile-hud').isVisible(),report.mode==='text','Small readout is visible only when the mechanical counter is hidden');
+   assert.equal(await page.locator('.field-dials').isVisible(),true);
+   assert.equal(await page.locator('.field-bank').isVisible(),report.mode!=='text');
+   assert.equal(await page.locator('#hud-menu:visible,#mobile-pause:visible').count(),1);
    for(const v of report.visible) assert.ok(v.r.left>=0&&v.r.right<=width+1,JSON.stringify(report));
    reports.push({...report,touch,values});
    if(touch&&values[0]===1000)await page.screenshot({path:`${out}/${width}-${report.mode}.png`});
@@ -65,12 +68,41 @@ for(const touch of [false,true]) {
   await page.setViewportSize({width,height:768});await page.waitForTimeout(80);
   const campaign=await page.evaluate(()=>{
    const mode=document.querySelector('#hud-root').dataset.hudMode;
-   const el=document.querySelector(mode==='full'?'#hud-landmark':'#mobile-job');
+   const el=document.querySelector('#hud-landmark');
    return {mode,text:el.textContent,rect:el.getBoundingClientRect().toJSON(),overflow:document.documentElement.scrollWidth>innerWidth};
   });
   assert.ok(campaign.text.includes('37%')&&campaign.rect.height>0&&campaign.rect.left>=0&&campaign.rect.right<=width&&!campaign.overflow,JSON.stringify(campaign));
   reports.push({touch,width,campaign,mode:campaign.mode});await page.screenshot({path:`${out}/campaign-${width}-${touch}.png`});
  }
+ // The small landscape objective has to fit between the dials and the radio.
+ if(touch){
+  await page.evaluate(()=>{
+   const {state,hud}=window.fixture;
+   state.campaign.checklist={required:['Permit office','Radio','Records'].map(short=>({short,done:false})),extras:[]};
+   hud.render(state);
+  });
+  for(const width of [560,568,667,699,700]){
+   await page.setViewportSize({width,height:320});
+   const label=await page.locator('#hud-landmark').evaluate(el=>[el.textContent,el.clientWidth,el.scrollWidth]);
+   assert.equal(label[0],'0/3 · Permit office');
+   assert.ok(label[1]>0 && label[1]===label[2],`Clipped objective at ${width}px ${JSON.stringify(label)}`);
+  }
+  await page.setViewportSize({width:240,height:768});
+ }
+ // Washington and Chicago use the same radio. A joke must never overprint a task or warning.
+ const priority=await page.evaluate(()=>{
+   const root=document.querySelector('#hud-root'), task=root.querySelector('#task-notice'), warning=root.querySelector('#hud-advisory');
+   const radio=document.createElement('div');
+   radio.className='chi-radio';radio.style.top='78px';radio.textContent='Radio';root.append(radio);
+   const visible=()=>radio.getBoundingClientRect().height>0;
+   task.hidden=true;warning.textContent='';
+   const result=[visible()];
+   task.hidden=false;task.textContent='Completed';result.push(visible());
+   task.hidden=true;warning.textContent='High heat';result.push(visible());
+   warning.textContent='';result.push(visible());
+   return result;
+ });
+ assert.deepEqual(priority,[true,false,false,true]);
  await page.close();
 }
 // Compact widths share one layout. The wide desktop deck fits without the touch readouts.

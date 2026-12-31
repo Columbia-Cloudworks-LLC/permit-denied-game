@@ -230,6 +230,7 @@ function blockRoad(town: Town, state: AuthorityState, at: RoadPoint, assetId: st
   if (vehicleId) {
     if (town.vehicles.some(v => Math.hypot(v.x - at.x, v.y - at.y) < 5)) return false;
     const truck = createVehicle(vehicleId, at.x, at.y, Math.atan2(py, px), state.rng.int(0, 1));
+    truck.parkingBrake = vehicleId === 'dot-dump-truck';
     if (town.network.grade) seatOnTerrain(town.network.grade, truck);
     town.vehicles.push(truck);
     placed = true;
@@ -486,10 +487,10 @@ function stepLines(town: Town, state: AuthorityState, dozer: Dozer, dt: number):
     }
   }
 
-  if (state.level === 'offline') return;
+  if (state.level === 'offline' || town.countyWorks?.siege?.locked || town.countyWorks?.siege?.cut) return;
   // Dispatch fills the gaps from whatever line-holding units are loose, nearest first.
   // A unit shoved out of its line regroups once the dozer has moved on, and may take a slot again.
-  const holders = [...units.values()].filter(v => !v.traffic!.post && AUTHORITY_UNITS[v.definitionId]?.holds);
+  const holders = [...units.values()].filter(v => !v.traffic!.post && v !== town.countyWorks?.detail?.lead && AUTHORITY_UNITS[v.definitionId]?.holds);
   for (const v of holders) if (v.traffic!.breached && Math.hypot(v.x - dozer.x, v.y - dozer.y) > REGROUP_RANGE) v.traffic!.breached = false;
   const loose = holders.filter(v => !v.traffic!.breached);
   let open = -holders.length - traffic.ordered.length;
@@ -548,13 +549,17 @@ export function stepAuthority(town: Town, dozer: Dozer, dt: number): void {
   stepLines(town, state, dozer, dt);
   state.cia?.step(town, dozer, dt);
 
-  if (state.relief === 'pending') {
+  const siege = town.countyWorks?.siege;
+  if (state.relief === 'pending' && !siege) {
     if (state.level === 'offline') { state.relief = 'beaten'; cue(state, 'relief-beaten'); }
     else if ((state.reliefT -= dt) <= 0) { state.reliefT = 0; state.relief = 'arrived'; state.waveT = 0; cue(state, 'relief-arrived'); }
   }
 
   const traffic = town.traffic;
   if (!traffic) return;
+  // The field units and Guard relief keep moving on backup radios.
+  // A tripped feeder stops the next dispatch and new roadblocks.
+  if (town.countyWorks?.blackout || siege?.cut || siege?.locked) return;
   const strength = waveStrength(profile, state.level, state.relief === 'arrived' && state.level !== 'offline');
   if (strength.maxActive > 0) {
     const escalation = Math.min(4, Math.floor((state.overtime ?? 0) / 30));
@@ -562,7 +567,7 @@ export function stepAuthority(town: Town, dozer: Dozer, dt: number): void {
     if (state.waveT <= 0) {
       state.waveT = waveInterval(profile, state.level, state.spotterUp);
       const extra = state.level === 'offline' ? 0 : escalation;
-      if (extra) traffic.dispatch = authorityProfile(Math.min(7, profile.county + 2 * extra)).units;
+      if (extra) traffic.dispatch = authorityProfile(Math.min(town.countyWorks?.detail && profile.county < 7 ? 6 : 7, profile.county + 2 * extra)).units;
       const send = Math.min(strength.waveSize, strength.maxActive + extra - policeActive(town) - (traffic.policeQueued - traffic.ordered.length));
       if (send > 0) {
         requestPolice(traffic, send);

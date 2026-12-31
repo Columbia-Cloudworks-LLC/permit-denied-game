@@ -34,6 +34,12 @@ export function prepareWorld(
 }
 export { prepareImpacts } from './galenaImpact';
 export { prepareEffects } from '../render/warmEffects';
+export { buildPost } from '../world/raidPost';
+export { operation } from './raidPlan';
+export { Command, raidObjectives } from '../sim/command';
+export { CountyWorks } from './countyWorks';
+export { WorksDesk } from '../render/worksDesk';
+export { populatePublicWorks } from './publicWorks';
 export { stepWorld } from '../sim/worldSim';
 export { Airlift } from './airlift';
 export { Rampage } from './rampage';

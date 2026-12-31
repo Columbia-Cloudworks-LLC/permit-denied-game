@@ -30,7 +30,7 @@ async function deployFirstCounty(page) {
   const go = page.locator('.atlas-go').last();
   assert.equal(await go.innerText(), 'Go to Illinois');
   assert.equal(await page.locator('[data-atlas-bar=macro] [data-county-slot]').count(), 7);
-  await page.screenshot({ path: `${output}/atlas-macro.png` });
+  await page.screenshot({timeout:frameTimeout, path: `${output}/atlas-macro.png` });
   await go.tap();
   await page.locator('.atlas-sheet').waitFor();
   // The sheet unfolds in from the right; measure label positions only once it has settled.
@@ -48,7 +48,7 @@ async function deployFirstCounty(page) {
   assert.equal(await page.locator('.atlas-sheet [data-county-index="1"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await go.innerText(), 'Start engine');
   assert.equal(await go.getAttribute('aria-label'), 'Start engine in ' + await page.locator('#county-card-title').textContent());
-  await page.screenshot({ path: `${output}/atlas-sheet.png` });
+  await page.screenshot({timeout:frameTimeout, path: `${output}/atlas-sheet.png` });
   await go.tap();
 }
 
@@ -87,7 +87,12 @@ const output = process.argv[2] || 'docs/visual-verification/mobile-ui';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const errors = [];
+// On a software renderer a full-resolution frame can outlast the default
+// screenshot timeout. Keep interaction assertions and layout checks intact.
+const frameTimeout = Number(process.env.MOBILE_FRAME_TIMEOUT) || 90000;
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+// Opt in to a longer wait for layout on busy software WebGL hosts.
+if (process.env.MOBILE_FRAME_TIMEOUT) page.setDefaultTimeout(frameTimeout);
 await privacyTestSetup(page);
 page.on('dialog', dialog => dialog.accept());
 page.on('pageerror', error => errors.push(error.message));
@@ -126,18 +131,17 @@ try {
   await assertPwaDiscovery(page);
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${output}/installed-landscape.png` });
+  await page.screenshot({timeout:frameTimeout, path: `${output}/installed-landscape.png` });
   console.log('installed landscape 844x390: PWA manifest and icons available');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await deployFirstCounty(page);
+  console.log('Illinois sandbox selected through the road atlas');
   // The arrival animation intercepts touches even after the HUD becomes visible.
   const arrival = page.locator('.airlift.arrival');
-  // The drop is already animating when its first WebGL frame compiles.
-  // Hit-test the real button instead of waiting for two stable animation frames.
-  // Initial county generation has a separate cold-start allowance on software WebGL.
-  await arrival.waitFor({ state: 'attached', timeout: 90000 });
-  // Test the first exposed game control after the travel card gives way.
+  // Budget for county generation and cold WebGL shaders. Hit-test the button
+  // as soon as the travel cover clears, while the drop is still animating.
+  await arrival.waitFor({ state: 'attached', timeout: Math.max(frameTimeout, 90000) });
   await page.locator('.travel-cover').waitFor({ state: 'hidden' });
   const skip = await arrival.locator('button').evaluate(button => {
     const rect = button.getBoundingClientRect();
@@ -148,8 +152,9 @@ try {
   });
   await page.touchscreen.tap(skip.x, skip.y);
   await page.waitForFunction(() => window.__arrivalTapped === true);
+  console.log('Arrival skipped by touch');
   await arrival.waitFor({ state: 'hidden' });
-  await page.locator('.mobile-hud').waitFor({ state: 'visible' });
+  await page.locator('.field-dials').waitFor({ state: 'visible' });
   for (const selector of ['.touch-stick', '.stick-guide', '.touch-blade', '#mobile-pause']) {
     const style = await page.locator(selector).evaluate(el => {
       const css = getComputedStyle(el);
@@ -163,7 +168,7 @@ try {
     await page.waitForTimeout(200);
     const geometry = await page.evaluate(() => {
       const rect = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom }; };
-      return { mode:document.querySelector('#hud-root').dataset.hudMode, actions:rect('.hud-actions'), cashStat:rect('.cash-stat'), clockStat:rect('.clock-stat'), game:rect('#game-root'), hud:rect('.mobile-hud'), stick:rect('.touch-stick'), blade:rect('.touch-blade'), pause:rect(document.querySelector('#hud-root').dataset.hudMode === 'text' ? '#mobile-pause' : '#hud-menu'), overflow:document.documentElement.scrollWidth > innerWidth, center:document.elementFromPoint(innerWidth/2,innerHeight/2)?.tagName };
+      return { mode:document.querySelector('#hud-root').dataset.hudMode, actions:rect('.hud-actions'), cashStat:rect('.cash-stat'), clockStat:rect('.clock-stat'), game:rect('#game-root'), hud:rect('.field-dials'),bank:rect(document.querySelector('#hud-root').dataset.hudMode === 'text' ? '.mobile-readouts' : '.field-bank'), stick:rect('.touch-stick'), blade:rect('.touch-blade'), pause:rect(document.querySelector('#hud-root').dataset.hudMode === 'text' ? '#mobile-pause' : '#hud-menu'), overflow:document.documentElement.scrollWidth > innerWidth, center:document.elementFromPoint(innerWidth/2,innerHeight/2)?.tagName };
     });
     assert.equal(geometry.game.h, height);
     assert.equal(geometry.game.w, width);
@@ -175,13 +180,12 @@ try {
     assert.equal(geometry.center,'CANVAS');
     for (const box of [geometry.hud,geometry.stick,geometry.blade]) assert.ok(box.x >= 0 && box.right <= width && box.y >= 0 && box.bottom <= height);
     assert.ok(geometry.stick.right < geometry.blade.x);
-    if (width > height && height <= 500 && geometry.mode !== 'text') {
-      // Landscape phones split the dash: controls rail left, readouts rail right, meters under the readouts.
-      assert.ok(geometry.actions.right < width / 2 && geometry.actions.right < geometry.cashStat.x, JSON.stringify(geometry));
-      assert.ok(geometry.clockStat.right >= width - 24 && geometry.clockStat.right <= width, JSON.stringify(geometry));
-      assert.ok(Math.abs(geometry.hud.x - geometry.cashStat.x) <= 1 && geometry.hud.y >= geometry.cashStat.bottom, JSON.stringify(geometry));
+    assert.ok(geometry.hud.right < geometry.bank.x,JSON.stringify(geometry));
+    if (geometry.mode !== 'text') {
+      assert.ok(geometry.actions.x > geometry.cashStat.right,JSON.stringify(geometry));
+      assert.ok(geometry.actions.right <= width && geometry.bank.right < geometry.actions.x,JSON.stringify(geometry));
     }
-    await page.screenshot({ path:`${output}/${width}x${height}.png` });
+    await page.screenshot({timeout:frameTimeout, path:`${output}/${width}x${height}.png` });
     console.log(`${width}x${height}: canvas ${geometry.game.h}px, HUD ${geometry.hud.h}px`);
   }
   await page.setViewportSize({ width:390,height:844 });
@@ -196,37 +200,48 @@ try {
   assert.match(await page.locator('.equipment-details').innerText(),/Sandbox · demolish freely/);
   await page.getByRole('button',{name:'Back',exact:true}).click();
   await page.locator('[data-nav=settings]').click();
+  await page.locator('#field-density').selectOption('detailed');
+  assert.equal(await page.locator('#hud-root').evaluate(el=>el.classList.contains('field-labels')),true);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('pd.instruments')),'detailed');
+  await page.locator('#field-density').selectOption('auto');
   for (const [mode, density] of [['saver', 1], ['balanced', 1.5], ['standard', 2]]) {
     await page.locator('#display-mode').selectOption(mode);
     const canvas = await page.locator('#game-root canvas').evaluate(el => [el.width, el.clientWidth]);
     assert.deepEqual(canvas, [390 * density, 390], mode);
     assert.equal(await page.evaluate(() => localStorage.getItem('pd.display')), mode);
   }
-  await page.locator('.operator-menu').getByRole('button',{name:'Debug',exact:true}).click();
+  await page.locator('[data-menu-action=debug]').click();
+  await page.waitForFunction(() => location.search.includes('yard=1'));
+  assert.equal(await page.locator('#debug-toggle,#mobile-debug').count(),0);
   await page.getByRole('checkbox',{name:'Freeze Simulation',exact:true}).check();
   await page.getByRole('button',{name:'Step One Frame',exact:true}).click();
   await page.getByRole('checkbox',{name:'Freeze Simulation',exact:true}).uncheck();
   await page.getByRole('tab',{name:'Session',exact:true}).click();
   await page.getByRole('tab',{name:'Assets',exact:true}).click();
-  await page.screenshot({path:`${output}/debug-menu.png`});
+  await page.screenshot({timeout:frameTimeout,path:`${output}/debug-menu.png`});
   await page.getByRole('button',{name:'Close Debug',exact:true}).click();
-  await page.locator('.mobile-hud').waitFor({state:'visible'});
+  await page.locator('.field-dials').waitFor({state:'visible'});
 
   await page.getByRole('button',{name:'Pause',exact:true}).filter({visible:true}).click();
   await page.locator('[data-nav=settings]').click();
-  await page.locator('.operator-menu').getByRole('button',{name:'Debug',exact:true}).click();
+  await page.locator('[data-menu-action=debug]').click();
   await page.getByRole('tab',{name:'Session',exact:true}).click();
   await page.getByRole('button',{name:'Brick Building Demolition',exact:true}).click();
-  await page.locator('#mobile-job').waitFor({state:'visible'});
+  await page.locator('#hud-job').waitFor({state:'visible'});
+  console.log('Settings, test yard, and demolition job passed');
+  // Release the mobile WebGL scene before starting the desktop renderer.
+  // The touch fixture below navigates to its own page.
+  await page.goto('about:blank');
 
   const desktop = await browser.newPage({viewport:{width:1440,height:900}});
+  if (process.env.MOBILE_FRAME_TIMEOUT) desktop.setDefaultTimeout(frameTimeout);
   desktop.on('pageerror',error=>errors.push(error.message));
   await privacyTestSetup(desktop);
   await desktop.goto(`${base}/?sandbox=1`);
   await desktop.locator('#hud-root.free-drive .top').waitFor({state:'visible'});
   assert.equal(await desktop.locator('#hud-cash').isVisible(),true);
   assert.equal(await desktop.locator('#hud-time').isVisible(),false,'Free drive hides the county clock');
-  await desktop.screenshot({path:`${output}/desktop-sandbox.png`});
+  await desktop.screenshot({timeout:frameTimeout,path:`${output}/desktop-sandbox.png`});
 
   // The same cockpit must show a countdown when a timed contract starts.
   await desktop.goto(`${base}/?mode=challenge&destination=gn-6172763&contract=shutdown`);
@@ -238,7 +253,7 @@ try {
   assert.equal(await desktop.locator('#hud-cash').isVisible(),true);
   assert.equal(await desktop.locator('#hud-time').isVisible(),true);
   assert.equal(await desktop.locator('#hud-clock-label').textContent(),'County Clock');
-  await desktop.screenshot({path:`${output}/desktop.png`});
+  await desktop.screenshot({timeout:frameTimeout,path:`${output}/desktop.png`});
   await desktop.close();
 
   const sourceHud = await page.request.get(new URL('/src/render/hud.ts', base).href);
@@ -269,9 +284,9 @@ try {
   });
   assert.equal(await page.locator('#mobile-clock').innerText(),'1:01:01');
   assert.equal(await page.locator('#mobile-cash').innerText(),'$123,456,789');
-  assert.match(await page.locator('#mobile-warning').innerText(),/HIGH HEAT/);
-  assert.equal(await page.locator('#mobile-track').getAttribute('aria-valuenow'),'88');
-  await page.screenshot({path:`${output}/warnings-job.png`});
+  assert.match(await page.locator('#hud-advisory').innerText(),/HIGH HEAT/);
+  assert.equal(await page.locator('#gauge-track').getAttribute('aria-valuenow'),'88');
+  await page.screenshot({timeout:frameTimeout,path:`${output}/warnings-job.png`});
   const client = await page.context().newCDPSession(page);
   const stick = await page.locator('.touch-stick').boundingBox();
   const blade = await page.locator('.touch-blade').boundingBox();
@@ -301,7 +316,7 @@ try {
   assert.equal(await page.evaluate(()=>window.mobileFixture.state.cash),111111111);
   assert.equal(await page.locator('.menu-permit-host .resubmitting').count(),1);
   await page.waitForTimeout(800);
-  await page.screenshot({path:`${output}/permit-menu.png`});
+  await page.screenshot({timeout:frameTimeout,path:`${output}/permit-menu.png`});
   assert.equal(await page.getByRole('button',{name:'Re-apply In 6 Months',exact:true}).getAttribute('aria-disabled'),'true');
   await page.getByRole('button',{name:'Re-apply In 6 Months',exact:true}).dispatchEvent('click');
   assert.equal(await page.evaluate(()=>window.mobileFixture.state.cash),111111111);

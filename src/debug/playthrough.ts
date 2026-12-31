@@ -22,9 +22,15 @@ export type PlaythroughAction =
   | { at: number; kind: "resubmit"; fee: number }
   | { at: number; kind: "rampage" }
   | { at: number; kind: "rooftop" }
+  | { at: number; kind: "approach"; lane: number }
+  | { at:number; kind:"command"; order: import('../sim/command').FireOrder }
+  | { at: number; kind: "divert"; mark?: import('../game/worksSites').Point; beacon: import("../sim/capitolSiege").Beacon }
+  | { at: number; kind: "tow" }
+  | { at: number; kind: "flare"; aim: import("../sim/wildlife").Flare }
+  | { at: number; kind: "dispatch"; order: import("../game/countyWorks").WorkOrder }
   | { at: number; kind: "road-vehicle" }
   | { at: number; kind: "police" }
-  | { at: number; kind: "ability"; slot: "blade" | "aux" }
+  | { at: number; kind: "ability"; slot: "blade" | "aux"; tap?:boolean }
   | { at: number; kind: "range-reset" };
 
 type WithoutAt<A> = A extends unknown ? Omit<A, "at"> : never;
@@ -43,6 +49,21 @@ export interface PlaythroughDigest {
 }
 
 export interface PlaythroughSetup {
+  /** Older captures predate the parked service fleet. */
+  countyWorks?: boolean;
+  /** Command hits move rubble and start secondary fires from this revision on. */
+  ignitionImpacts?: boolean;
+  /** First recordings used troop-truck contacts for armored units. */
+  trackedArmor?: boolean;
+  /** Older counties have Public Works but no specialist reserve. */
+  countyDetail?: boolean;
+  /** A migration changes contacts even if the player never fires a flare. */
+  wildlife?: boolean;
+  siege?: boolean;
+  commander?: number;
+  canadaRank?: number;
+  /** Ottawa remembers federal support at deployment, independent of local progress. */
+  allied?: boolean;
   /** Missing on recordings made before divine hazards existed. */
   retribution?: import('../game/retribution').DivineSave;
   /** Absent on historical Standard recordings. */

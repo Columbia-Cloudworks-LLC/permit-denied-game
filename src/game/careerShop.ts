@@ -65,13 +65,13 @@ export interface AttachmentSpec {
 
 export const ATTACHMENTS: Record<AttachmentId, AttachmentSpec> = {
   explosive_blade: { id: 'explosive_blade', name: 'Shaped-Charge Blade', slot: 'blade', costs: [65000, 110000, 185000],
-    blurb: 'Charge by wrecking. BLADE DOWN + Q fires a burst. Hydraulics boost damage to steel and concrete.' },
+    blurb: 'Wreck to charge. Hydraulics boost damage to steel and concrete.' },
   jato_thrusters: { id: 'jato_thrusters', name: 'JATO Thrusters', slot: 'aux', costs: [50000, 85000, 140000],
-    blurb: 'Shift lights twin rockets: a short burst far past cruiser speed with five times the hit.' },
+    blurb: 'Twin rockets give a brief speed boost and 5× impact.' },
   seismic_ripper: { id: 'seismic_ripper', name: 'Seismic Ripper', slot: 'aux', costs: [75000, 120000, 190000],
-    blurb: 'Shift drops the rear shank. Ballast increases the damage each pulse can do to foundations.' },
+    blurb: 'Pulse the rear shank through foundations. Ballast boosts damage.' },
   wrecking_harpoon: { id: 'wrecking_harpoon', name: 'Wrecking Harpoon', slot: 'aux', costs: [90000, 135000, 210000],
-    blurb: 'Shift fires a winch cable into the nearest support ahead. Drive away to rip it out.' },
+    blurb: 'Hook the nearest support ahead. Drive away to tear it out.' },
 };
 
 export function attachmentCost(id: AttachmentId, tier: AttachmentTier): number {

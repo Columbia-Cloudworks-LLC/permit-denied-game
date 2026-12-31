@@ -18,12 +18,25 @@ try {
   await finishArrival(page);
   await page.getByRole('button', { name: 'Pause', exact: true }).filter({ visible: true }).click();
   await page.locator('[data-nav=settings]').click();
-  await page.locator('[data-menu-action=debug]').click();
-  await page.waitForFunction(() => window.__pd.inspect().debug.freeze && !document.querySelector('#debug-panel').hidden);
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'debug-panel', 'Keyboard focus follows the paused Debug transition');
+  const start = page.locator('[data-menu-action=debug]');
+  const original = await page.evaluate(() => [location.href, window.__pd.inspect().elapsed]);
+  assert.equal(await page.locator('#debug-toggle,#mobile-debug').count(), 0);
+  page.once('dialog', async dialog => {
+    assert.match(dialog.message(), /replaces your current run.*cannot undo/i);
+    await dialog.dismiss();
+  });
+  await start.click();
+  assert.deepEqual(await page.evaluate(() => [location.href, window.__pd.inspect().elapsed]), original);
+  assert.equal(await page.locator('#debug-panel').isVisible(), false);
+  page.once('dialog', dialog => dialog.accept());
+  await start.click();
+  await page.waitForFunction(() => window.__pd.inspect().request?.kind === 'yard' && !document.querySelector('#debug-panel').hidden);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'debug-panel', 'Keyboard focus follows the test map transition');
+  await page.locator('[data-debug=freeze]').check();
+  await page.waitForFunction(() => window.__pd.inspect().debug.freeze);
   const elapsed = await page.evaluate(() => window.__pd.inspect().elapsed);
   await page.waitForTimeout(200);
-  assert.equal(await page.evaluate(() => window.__pd.inspect().elapsed), elapsed, 'Pause-to-Debug must not spend challenge time');
+  assert.equal(await page.evaluate(() => window.__pd.inspect().elapsed), elapsed, 'Frozen yard keeps the clock still');
   await page.locator('#debug-step').click();
   assert.ok(Math.abs(await page.evaluate(() => window.__pd.inspect().elapsed) - elapsed - 1/60) < 1e-6);
   await page.locator('#debug-close').click();
@@ -31,7 +44,9 @@ try {
   await page.locator('#resume-simulation').click();
   await page.waitForFunction(value => window.__pd.inspect().elapsed > value + 1/60, elapsed);
   assert.equal(await page.locator('#simulation-frozen').isVisible(), false);
-  await page.getByRole('button', { name: 'Debug', exact: true }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).filter({ visible: true }).click();
+  await page.locator('[data-nav=settings]').click();
+  await start.click();
   await page.locator('[data-debug=freeze]').check();
   await page.waitForFunction(() => document.querySelector('[data-assets]')?.options.length > 100);
   const snapshot = () => page.evaluate(() => {

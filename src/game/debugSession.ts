@@ -27,12 +27,12 @@ export function debugMapLabel(view: DebugSessionView): string {
   return `${MODE_LABELS[view.session]} · ${view.district}`;
 }
 
-/** Sandbox sizes and the brick objective stay off during Time Challenge and the asset yard. */
+/** The test yard is the entry point for all debug scenarios. Leaving it retires the tools. */
 export function debugSessionPanels(view: DebugSessionView): {
   levels: boolean;
   job: boolean;
 } {
-  if (view.testMapName) return { levels: false, job: false };
+  if (view.testMapName) return { levels: true, job: true };
   if (view.session === "challenge") return { levels: true, job: false };
   return { levels: true, job: true };
 }

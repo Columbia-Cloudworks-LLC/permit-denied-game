@@ -83,7 +83,13 @@ export function displayReceipt(panel: HTMLElement, report: RunReport, receipt: R
     line(`First clears · ${structures} structures · $${payout.toLocaleString('en-US')} · ${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`, 'b');
   }
   if (!won && arcade.status) line(arcade.status);
-  line(`${run.score.toLocaleString('en-US')} pts · ${run.multiplier}× peak · ${run.streak} in a row · ${run.structures} down`);
+  const log = panel.querySelector('.field-log');
+  if (log) {
+    const stats = document.createElement('div');
+    stats.textContent = `${run.multiplier}× peak · ${run.streak} in a row · ${run.structures} down`;
+    log.append(stats);
+    line(`${run.score.toLocaleString('en-US')} pts`, 'b');
+  } else line(`${run.score.toLocaleString('en-US')} pts · ${run.multiplier}× peak · ${run.streak} in a row · ${run.structures} down`);
   line(`$${run.payout.toLocaleString('en-US')} banked · ${Math.floor(report.elapsed / 60)}:${String(Math.floor(report.elapsed % 60)).padStart(2, '0')} elapsed`);
   if (!eligible) line('Practice · No record filed');
   if (record) line('NEW PERSONAL BEST', 'b');
