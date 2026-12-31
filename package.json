@@ -1,7 +1,7 @@
 {
   "name": "permit-denied",
   "private": true,
-  "version": "2.0.17",
+  "version": "2.0.18",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,6 +18,8 @@
     "test:bench": "vitest run --project bench --maxWorkers=1",
     "test:all": "vitest run",
     "repo:preflight": "node scripts/repo-preflight.mjs",
+    "wiki:build": "node scripts/wiki.mjs",
+    "wiki:check": "node --test scripts/wiki.test.mjs",
     "test:mobile": "node scripts/verify-mobile.mjs",
     "test:startup": "node scripts/verify-startup.mjs",
     "test:pwa": "node scripts/verify-pwa.mjs",
