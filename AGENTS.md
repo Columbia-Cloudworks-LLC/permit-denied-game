@@ -2,6 +2,15 @@
 
 Follow CLAUDE.md for repository conventions and checks. For /author-city or $author-city, use .agents/skills/author-city/SKILL.md.
 
+## Maintain the public wiki
+
+Read the relevant [wiki source](docs/wiki/README.md) before changing a city, job, joke, asset, destruction rule or player workflow. Update the source in the same PR. Edit the templates in `docs/wiki/` or the underlying game data. Leave generated files in `artifacts/wiki/` out of Git.
+
+- Follow ISO 24495-1:2023 plain language principles. Lead with the reader’s action. Use descriptive headings, short paragraphs, active voice and direct address. Define technical terms. Give exact steps, thresholds and exceptions. Keep quoted dialogue intact.
+- For each new or revised joke, document the trigger and payoff. Link the game code and any verified public source. Distinguish documented inspiration, background, anecdote and fiction. Never infer authorship or publish private research.
+- Check the generated city, mission and asset lists when changing catalogs. Explain physical jokes and conditional results by hand. If a new data shape changes extraction, update the generator and its tests.
+- Run `npm run wiki:check` and `npm run wiki:build`. Review affected pages and mention the wiki impact in the PR. After merge, check the Publish wiki workflow and the [live wiki](https://github.com/Columbia-Cloudworks-LLC/permit-denied-game/wiki). Resolve any direct edits using the recovery guide before retrying.
+
 ## Before every production PR
 
 Before opening a PR targeting main, review the available task conversation, test failures and user corrections for problems encountered at least twice. Group by underlying cause. Repeated polling of one failure counts once.

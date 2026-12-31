@@ -2,6 +2,8 @@
 
 The County Said No.
 
+[Open the project wiki](https://github.com/Columbia-Cloudworks-LLC/permit-denied-game/wiki) for the city directory, jokes and sources, game design, asset catalog and destruction guide. [Update a guide](docs/wiki/README.md).
+
 A browser demolition arcade: you drive a bulldozer through a compact isometric town, grind buildings apart, and finish the work order before the county clock hits zero. Sandbox mode plays the same seven campaign levels without the county clock.
 
 At home, visit [Villa Porvenir](docs/villa-porvenir.md). Select México on the continental atlas, or search for Home. Press **J** in the yard for a town map, fast shop and dispatch access, La Voz and your collection.
