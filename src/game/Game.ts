@@ -439,7 +439,11 @@ class Game {
     let application: Pick<SessionRules,'regionId'|'countyIndex'|'destinationId'> | undefined;
     // A county link needs the overworld manifest before the first town is built.
     if (this.rules.regionId || this.rules.destinationId !== undefined) {
-      (await this.ensureOverworld()).resolveCountyLink(this.rules, this.rules.battle ? '' : window.location.search);
+      const world = await this.ensureOverworld();
+      const requested = this.rules.destinationId && world.destinationById(this.rules.destinationId);
+      const requestedRegion = requested ? requested.regionId : this.rules.regionId;
+      if (requestedRegion) await world.prepareCountyArt(requestedRegion, this.rules.destinationId);
+      world.resolveCountyLink(this.rules, this.rules.battle ? '' : window.location.search);
       if (this.rules.battle && !this.countyProgress?.clearance) this.rules.practice = true;
       const { regionId, countyIndex, kind } = this.rules;
       const destinationId = this.rules.destinationId;
@@ -453,7 +457,7 @@ class Game {
         delete this.rules.countyIndex;
         delete this.rules.destinationId;
         delete this.rules.level;
-      } else if (regionId) await this.overworld!.prepareCountyArt(regionId, this.rules.destinationId);
+      }
       // A locked capital link remains explorable but cannot grant a challenge clear.
       if (!this.rules.battle && !drill && !application && regionId && countyIndex && !this.countyProgress!.isUnlocked(kind, regionId, countyIndex, destinationId)) {
         this.rules.kind = "sandbox";
@@ -918,11 +922,15 @@ class Game {
 
   /** Start the county the map's detail card deployed, in Sandbox or as a Time Challenge run. */
   private async deployCounty(deploy: CountyDeployment): Promise<void> {
-    const [{ countyAt, countyEnvironment, regionById }] = await Promise.all([this.ensureOverworld(), this.ensureResponse()]);
+    const world = await this.ensureOverworld();
+    const { countyAt, countyEnvironment, regionById } = world;
+    const site = world.destinationFor(deploy.regionId, deploy.countyIndex, deploy.destinationId);
+    // Only procedural farmsteads exclude every high-rise and estate archetype.
+    const farm = site?.index === 1 && !site.planId;
+    await Promise.all([world.prepareCountyArt(deploy.regionId, deploy.destinationId), this.ensureResponse(farm)]);
     const county = countyAt(deploy.regionId, deploy.countyIndex, deploy.destinationId);
     const region = regionById(deploy.regionId);
     if (!county || !region || !this.countyProgress!.isUnlocked(deploy.kind, region.id, county.index, county.destinationId)) return;
-    await this.overworld!.prepareCountyArt(region.id, county.destinationId);
     this.settleOpenRun("bailout");
     this.contract = mapJob(county.destinationId);
     if (deploy.daylight) this.renderer.preset = deploy.daylight;
@@ -1152,8 +1160,15 @@ class Game {
   /** A plain title visit has no playable county. Load before dispatch or a direct link,
    * so the response always starts on the first fixed tick, including in replays. */
   private finishEffects?: () => void;
-  private async ensureResponse() {
-    this.response ??= await import('./responseKit');
+  private urbanDeferred = false;
+  private async ensureUrbanArt() {
+    await import('../render/installUrban');
+    this.urbanDeferred = false;
+  }
+  private async ensureResponse(farm = false) {
+    if (farm && !this.response) this.urbanDeferred = true;
+    const [kit] = await Promise.all([this.response ?? import('./responseKit'), farm ? undefined : this.ensureUrbanArt()]);
+    this.response = kit;
     this.reports ??= this.response.createReports(this.app, this.renderer, this.hud, this.deviceEvents.signal,
       () => this.rules, () => this.town, () => this.overworld);
     this.finishEffects ??= this.response.prepareEffects(this.app.renderer);
@@ -2457,7 +2472,7 @@ class Game {
     if (playthrough.rules.terrainStudy && !this.studies) {
       loads.push(import("../world/terrainStudies").then(module => { this.studies = module; }));
     }
-    if (!this.response) loads.push(this.ensureResponse());
+    if (!this.response || this.urbanDeferred) loads.push(this.ensureResponse());
     if (playthrough.rules.home && !this.homeBase) loads.push(this.ensureHomeBase());
     else if ((playthrough.rules.regionId || playthrough.rules.destinationId || playthrough.campaign?.county) && !this.overworld) loads.push(this.ensureOverworld());
     const region = playthrough.rules.regionId ?? playthrough.campaign?.county?.regionId;
@@ -2545,6 +2560,11 @@ class Game {
   }
 
   jumpCampaignLevel(id: CampaignLevelId): void {
+    if (this.urbanDeferred) {
+      const before = this.rules;
+      void this.ensureUrbanArt().then(() => { if (this.rules === before) this.jumpCampaignLevel(id); });
+      return;
+    }
     delete this.rules.battle;
     delete this.rules.raid;
     delete this.rules.jointExercise;
@@ -3076,8 +3096,13 @@ private authorityHud(): HudState["authority"] {
         this.reset('same');
         this.syncSessionUrl();
       },
-      onNextLevel: () => {
+      onNextLevel: async () => {
         if (!this.campaign || !this.campaign.complete || this.resultRoute()?.finished || this.campaign.victory) return;
+        if (this.urbanDeferred) {
+          const previous = this.campaign;
+          await this.ensureUrbanArt();
+          if (this.campaign !== previous || this.mode !== 'results') return;
+        }
         this.campaign = this.advanceCounty(this.campaign);
         this.contract = mapJob(this.campaign.county?.destinationId);
         this.rules.seed = this.campaign.levelSeed;
@@ -3129,7 +3154,7 @@ private authorityHud(): HudState["authority"] {
   }
 
   private async ensureYardPanel(): Promise<void> {
-    if (!this.response) await this.ensureResponse();
+    if (!this.response || this.urbanDeferred) await this.ensureResponse();
     if (this.yardPanel) return;
     this.yardPanelInit ??= this.attachYardPanelOnce();
     await this.yardPanelInit;

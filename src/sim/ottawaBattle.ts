@@ -2,6 +2,7 @@ import { ARMOR } from '../vehicle/armor';
 import type { CapitolSiege, Beacon, Target } from './capitolSiege';
 import type { Command, Aim, Sortie, Burst } from './command';
 import { blast } from './blast';
+import { SortieClock } from './sortieClock';
 import type { VehicleState } from '../vehicle/types';
 import { createVehicle } from '../vehicle/runtime';
 import { heightAt } from '../world/elevation';
@@ -57,6 +58,7 @@ export class OttawaBattle {
   private skid = 0;
   private snow = 0;
   salvo = 0;
+  private readonly sortieClock = new SortieClock();
   private tick = 0;
   private signalled = false;
   private lastStand = false;
@@ -459,7 +461,8 @@ export class OttawaBattle {
       t = w.town,
       a = t.authority!;
     let cash = 0;
-    this.tick++;
+    const ticks = this.sortieClock.advance(dt);
+    this.tick += ticks;
     this.actionLock = Math.max(0, this.actionLock - dt);
     this.monitor -= dt;
     this.cover = Math.max(0, this.cover - dt);
@@ -531,11 +534,13 @@ export class OttawaBattle {
         hit(shot.spot, shot.heavy ? 3.4 : 1.85, shot.heavy ? 265 : 100);
       if (shot.age > shot.duration + 1.1) this.shots.splice(i, 1);
     }
-    for (let i = this.passes.length - 1; i >= 0; i--) {
-      const pass = this.passes[i];
-      pass.age++;
-      for (const b of pass.bursts) if (b.tick === pass.age) hit(b, b.radius, b.power, pass);
-      if (pass.age >= pass.end) this.passes.splice(i, 1);
+    for (let tick = 0; tick < ticks; tick++) {
+      for (let i = this.passes.length - 1; i >= 0; i--) {
+        const pass = this.passes[i];
+        pass.age++;
+        for (const b of pass.bursts) if (b.tick === pass.age) hit(b, b.radius, b.power, pass);
+        if (pass.age >= pass.end) this.passes.splice(i, 1);
+      }
     }
     if (this.aa > 0 && this.aa < 3 && !this.signalled) {
       this.signalled = true;

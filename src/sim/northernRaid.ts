@@ -73,11 +73,14 @@ export class NorthernRaid {
       .filter((u) => !u.down)
       .map(({ v, name, role }) => ({ x: v.x, y: v.y, name, kind: role === 'ice' ? 'skater' : 'guard' }));
   }
-  step(d: Dozer, dt: number) {
+  step(d: Dozer, dt: number, ticks: number) {
     const c = this.c,
       w = c.w,
       s = w.siege!;
-    if (this.aircraft && ++this.aircraft.age > 174) this.aircraft = undefined;
+    if (this.aircraft) {
+      this.aircraft.age += ticks;
+      if (this.aircraft.age > 174) this.aircraft = undefined;
+    }
     this.warning = Math.max(0, this.warning - dt);
     if (this.base.id === 8 && !this.second && c.score === c.lots.length) {
       this.second = true;

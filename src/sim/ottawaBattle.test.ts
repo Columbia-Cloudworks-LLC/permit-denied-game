@@ -99,7 +99,16 @@ it('takes the winter expedition from a stock dozer to northbound pickup on the l
   expect(s.redirect('target')).toBe(true);
   expect(c.charges).toBe(before - 2);
   expect(b.passes.length).toBeGreaterThanOrEqual(3);
-  step(256);
+  // A boost splits one blade sweep into several physics calls. Formation
+  // passes must still wait for a complete tick before advancing.
+  const ages = b.passes.map(pass => pass.age);
+  for (let i = 0; i < 3; i++) {
+    stepWorld(t, d, fx, 1 / 180);
+    expect(b.passes.map(pass => pass.age)).toEqual(ages.map(age => age + (i === 2 ? 1 : 0)));
+  }
+  list.step(0);
+  s.left -= 1 / 60;
+  step(255);
   expect(s.redirect('target')).toBe(false);
   expect(b.reinforcements).toBe(0);
   expect(c.cleared).toBe(true);

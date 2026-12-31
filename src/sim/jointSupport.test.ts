@@ -18,7 +18,7 @@ import { CountyWorks } from '../game/countyWorks';
 import { ParticlePool } from '../fx/particles';
 import { stepWorld, prepareWorld } from '../sim/worldSim';
 import { createDozer, stepDozer } from '../vehicle/dozer';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { CountyProgress } from '../game/countyProgress';
 import { parseSessionFromSearch, startsAtTitle } from '../game/session';
 function field(base: (typeof operations)[number], usa = 0, north = base.id - 4) {
@@ -70,6 +70,34 @@ describe('Canadian command', () => {
     expect(c.remaining('marine')).toBeCloseTo(3, 2);
     w.time += 3;
     expect(c.issue(a)).toBe(true);
+  });
+  it('keeps linked launches and ice impacts on the same tick across split blade sweeps', () => {
+    const { c, d, w } = field(operations[0], 5, 5);
+    const fx = new ParticlePool();
+    const primary = { kind: 'ice' as const, x: 38, y: 70, angle: 0 };
+    expect(c.issue({ ...primary, partner: { kind: 'marine', x: 75, y: 68, angle: 0 } })).toBe(true);
+    const [lead, wing] = c.flights;
+    const delay = wing.age;
+    // Disable the defending ice truck so only this order lays a fresh strip.
+    w.blackout = 10;
+    const paint = vi.spyOn(w.detail!.terrain, 'land');
+    const sweep = (parts: number) => c.step(d, 1 / 60 / parts, fx, []);
+    for (let tick = 1; tick <= lead.end; tick++) {
+      const parts = [6, 2, 3, 1][tick % 4];
+      for (let i = 1; i < parts; i++) {
+        sweep(parts);
+        expect(lead.age).toBe(tick - 1);
+        if (tick === 36) expect(paint).not.toHaveBeenCalled();
+      }
+      sweep(parts);
+      expect(lead.age).toBe(tick);
+      expect(wing.age).toBe(delay + tick);
+      if (tick === 36) {
+        expect(paint).toHaveBeenCalledTimes(1);
+        expect(paint.mock.calls[0][0].move).toBe('ice');
+      }
+    }
+    expect(c.flights).toHaveLength(0);
   });
   it('migrates both Ottawa career stamps, rejects skipped raids and preserves US medals', () => {
     let raw = JSON.stringify({ cleared: ['US-DC#6'], expedition: 2, raids: [3, 2, 2, 1] });

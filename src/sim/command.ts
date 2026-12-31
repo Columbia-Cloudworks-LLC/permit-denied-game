@@ -18,6 +18,7 @@ import {
 } from './jointSupport';
 import { canadian, canadaPowers, powers, service, type Operation, type OrderKind } from '../game/raidPlan';
 import { blast } from './blast';
+import { SortieClock } from './sortieClock';
 import { orderUnit } from '../vehicle/traffic';
 
 export interface FireOrder extends Point {
@@ -116,6 +117,7 @@ export const recharge: Record<OrderKind, number> = {
 };
 
 export class Command {
+  private readonly sortieClock = new SortieClock();
   private readonly clocks = new Map<OrderKind, number>();
   private readonly airborne: Sortie[] = [];
   remaining(k: OrderKind) {
@@ -540,31 +542,34 @@ export class Command {
       a = this.active;
     let cash = 0;
     this.holdFire = Math.max(0, this.holdFire - dt);
-    this.post?.step(d, dt);
+    const ticks = this.sortieClock.advance(dt);
+    this.post?.step(d, dt, ticks);
     if (this.escorts.length) overwatch(this);
-    for (const a of this.flights) {
-      a.age++;
-      if (a.age < 0) continue;
-      if (canadian(a.kind)) advanceForce(this, a, d);
-      if (a.kind === 'hook' && a.age === 9 && w.siege) w.siege.cue = 'rotor';
-      if (a.age === 8 && !a.onFoot && a.kind === 'marine' && w.siege) w.siege.cue = 'rotor';
-      for (const b of a.bursts)
-        if (a.age === b.tick) {
-          const hit = blast(w, b, b.radius, b.power, d, fx, events, a);
-          cash += hit.cash;
-          this.hits += hit.vehicles;
-          if (w.siege) w.siege.cue = 'boom';
-          else if (b === a.bursts[0]) w.cue = 'alert';
-        }
-    }
-    for (let i = this.airborne.length - 1; i >= 0; i--) {
-      const flight = this.airborne[i];
-      if (flight.age >= flight.end) this.airborne.splice(i, 1);
-    }
-    if (a && a.age >= a.end) {
-      this.active = undefined;
-      this.partner = undefined;
-      if (!a.live || a.follow) w.watch = 0;
+    for (let tick = 0; tick < ticks; tick++) {
+      for (const a of this.flights) {
+        a.age++;
+        if (a.age < 0) continue;
+        if (canadian(a.kind)) advanceForce(this, a, d);
+        if (a.kind === 'hook' && a.age === 9 && w.siege) w.siege.cue = 'rotor';
+        if (a.age === 8 && !a.onFoot && a.kind === 'marine' && w.siege) w.siege.cue = 'rotor';
+        for (const b of a.bursts)
+          if (a.age === b.tick) {
+            const hit = blast(w, b, b.radius, b.power, d, fx, events, a);
+            cash += hit.cash;
+            this.hits += hit.vehicles;
+            if (w.siege) w.siege.cue = 'boom';
+            else if (b === a.bursts[0]) w.cue = 'alert';
+          }
+      }
+      for (let i = this.airborne.length - 1; i >= 0; i--) {
+        const flight = this.airborne[i];
+        if (flight.age >= flight.end) this.airborne.splice(i, 1);
+      }
+      if (a && a.age >= a.end) {
+        this.active = undefined;
+        this.partner = undefined;
+        if (!a.live || a.follow) w.watch = 0;
+      }
     }
     const credit =
       Number(w.breached > 0) +
