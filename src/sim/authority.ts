@@ -372,7 +372,7 @@ function garrison(town: Town, state: AuthorityState): void {
   if (!targets.length) return;
   const park = (target: Building, bearing: number, posts: TrafficPost[]) => {
     // Through traffic must not start inside a deployed line.
-    town.vehicles = town.vehicles.filter(v => v.traffic?.role !== 'civilian' || posts.every(post => Math.hypot(v.x - post.x, v.y - post.y) > 4));
+    town.vehicles = town.vehicles.filter(v => v.suspended || v.traffic?.role !== 'civilian' || posts.every(post => Math.hypot(v.x - post.x, v.y - post.y) > 4));
     state.lines.push({ target, bearing, slots: posts.map(post => ({ post, unit: garrisonUnit(town, traffic, unit.id, post)?.id ?? 0 })) });
   };
   // Deploy the same Guard complement in depth. Keep at least one line for the residence.
@@ -591,7 +591,7 @@ export function stepAuthority(town: Town, dozer: Dozer, dt: number): void {
  * hulls for the vehicle step to carry. Call it after the step's wreck count has been read.
  */
 export function towAuthorityWrecks(town: Town, dozer: Dozer): number {
-  const wrecks = town.vehicles.filter(v => v.traffic?.role === 'police' && v.status === 'wreck' && v.paid && v.pendingCash === 0);
+  const wrecks = town.vehicles.filter(v => !v.suspended && v.traffic?.role === 'police' && v.status === 'wreck' && v.paid && v.pendingCash === 0);
   let over = wrecks.length - WRECK_CAP;
   if (over <= 0) return 0;
   const gone = new Set<number>();

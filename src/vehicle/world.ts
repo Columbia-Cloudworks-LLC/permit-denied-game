@@ -123,7 +123,7 @@ function axisOverlap(a: VehicleBox, b: VehicleBox, x: number, y: number): { nx: 
 /** A roof under a tread takes the load. A car below an intact landing deck does not. */
 export function crushUnderTracks(town: Town, tracks: VehicleBox, speed: number): void {
     for (const v of town.vehicles) {
-        if (!v.alive || v.status === 'wreck' || Math.abs(v.elev - (tracks.z + .34)) > .82) continue;
+        if (v.suspended || !v.alive || v.status === 'wreck' || Math.abs(v.elev - (tracks.z + .34)) > .82) continue;
         const def = vehicleDefinition(v.definitionId);
         if (!boxContact(tracks, { x: v.x, y: v.y, w: def.length * v.scale, d: def.width * v.scale, heading: v.heading, z: v.elev, h: .8 })) continue;
         wreckFromAbove(v, speed);
@@ -131,6 +131,7 @@ export function crushUnderTracks(town: Town, tracks: VehicleBox, speed: number):
 }
 // Reject remote structural loads without posing every part of every pristine driveway car.
 function outsideLoad(v: VehicleState, x0: number, y0: number, x1: number, y1: number, radius: number): boolean {
+    if (v.suspended) return true;
     if (!onDriveway(v)) return false;
     const d = vehicleDefinition(v.definitionId), reach = radius + (d.length + d.width) * .5;
     return v.x < Math.min(x0, x1) - reach || v.x > Math.max(x0, x1) + reach ||
@@ -239,7 +240,7 @@ export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePo
     // Resolve the final footprint without applying drag or gravity twice.
     const field = town.network.grade;
     if (field) for (const v of town.vehicles) {
-        if (v.layer || v.afloat || v.dropSpeed !== undefined) continue;
+        if (v.suspended || v.layer || v.afloat || v.dropSpeed !== undefined) continue;
         const pile = town.pile.heightAt(v.x, v.y);
         v.elev = heightAt(field, v.x, v.y) + (pile > 0 ? Math.min(pile, vehicleDefinition(v.definitionId).drive.clearance) : 0);
     }
@@ -297,7 +298,10 @@ class FleetIndex {
         this.moving.length = 0;
         for (const body of this.parked.values()) body.order = -1;
         for (let order = 0; order < vehicles.length; order++) {
-            const v = vehicles[order]!, boxes = vehicleBoxes(v);
+            const v = vehicles[order]!;
+            // A previously parked load stays marked for removal at the end of refresh.
+            if (v.suspended) continue;
+            const boxes = vehicleBoxes(v);
             const old = this.parked.get(v);
             const dormant = v.sleeping && !v.autonomous;
             if (dormant && old?.boxes === boxes) {
@@ -342,9 +346,11 @@ function runSubstep(ctx: SubstepContext, particles: ParticlePool): void {
     ctx.dynamic.refresh(town.vehicles);
     ctx.pending.clear();
     ctx.solvedPairs.clear();
-    for (const v of town.vehicles)
+    for (const v of town.vehicles) {
+        if (v.suspended) continue;
         if (!dormant(v, dozer) || v.layer > 0 || v.dropSpeed !== undefined)
             stepVehicleSubstep(ctx, v);
+    }
     for (const [v, list] of ctx.pending) {
         hitVehicle(v, list);
         if (list.some(c => c.impulse > 1)) {

@@ -87,6 +87,8 @@ export interface Compaction {
 export interface VehicleState extends RoadVehicle {
     custom?: import('../garage/damage').Damage;
     scorched?: boolean;
+    /** The sling owns the chassis pose until impact. Keep its identity for rendering and scoring. */
+    suspended?: boolean;
     /** Downward speed after losing an independent road. Absent on ground vehicles. */
     dropSpeed?: number;
     deckId?: string;

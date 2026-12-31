@@ -22,6 +22,7 @@ export class RecoveryLine {
     if (
       d.deckId ||
       d.fall ||
+      v.suspended ||
       v.layer ||
       v.afloat ||
       v.rail ||

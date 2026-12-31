@@ -105,7 +105,8 @@ export function advanceForce(c: Command, a: Sortie, d: Dozer) {
     if (age === 1) {
       const candidates = t.vehicles.filter(
         (v) =>
-          !v.afloat && !v.rail && !v.layer && !v.pivot && !v.bladeHold && w.line.link?.vehicle !== v && range(v, d) < 16
+          !v.suspended && v.dropSpeed === undefined && !v.afloat && !v.rail && !v.layer && !v.pivot &&
+          !v.bladeHold && w.line.link?.vehicle !== v && range(v, d) < 16
       );
       const cargo = candidates.sort(
         (a, b) => Number(b.status === 'wreck') - Number(a.status === 'wreck') || range(a, d) - range(b, d)
@@ -114,6 +115,7 @@ export function advanceForce(c: Command, a: Sortie, d: Dozer) {
       a.sling = { source, cargo };
       if (cargo) {
         w.toss(cargo, true);
+        cargo.suspended = true;
         cargo.control = undefined;
         cargo.parkingBrake = false;
       }
@@ -136,7 +138,11 @@ export function advanceForce(c: Command, a: Sortie, d: Dozer) {
       cargo.elev = q.z;
       cargo.vx = cargo.vy = cargo.omega = 0;
       cargo.heading += 0.019;
-      if (age === 137) w.toss(cargo, true);
+      if (age === 137) {
+        // Restore contact before the delivery burst is resolved on this tick.
+        delete cargo.suspended;
+        w.toss(cargo, true);
+      }
     }
   }
 }

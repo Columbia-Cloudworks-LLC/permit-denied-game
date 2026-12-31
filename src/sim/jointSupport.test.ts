@@ -1,7 +1,7 @@
 import { overwatch } from './jointSupport';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { ARMOR } from '../vehicle/armor';
-import { vehicleBoxes } from '../vehicle/world';
+import { vehicleBoxes, stepVehicleWorld } from '../vehicle/world';
 import { submitWorks } from '../render/worksStreet';
 import { depthKey } from '../world/iso';
 import { Command, raidObjectives } from '../sim/command';
@@ -13,7 +13,7 @@ import { CAMPAIGN_LEVELS } from '../game/campaign';
 import { ArcadeRun } from '../game/arcade';
 import { createAuthority } from '../sim/authority';
 import { authorityProfile } from '../game/authority';
-import { createTraffic, trafficConfigFor } from '../vehicle/traffic';
+import { createTraffic, obstacles, trafficConfigFor } from '../vehicle/traffic';
 import { CountyWorks } from '../game/countyWorks';
 import { ParticlePool } from '../fx/particles';
 import { stepWorld, prepareWorld } from '../sim/worldSim';
@@ -237,6 +237,7 @@ describe('Canadian command', () => {
     expect(s.rounds).toContain(round);
   }, 60000);
   it('drops a real vehicle, repairs the dozer and spends the once-only mass order', () => {
+    const street = createTown({ seed: 727, populate: town => town });
     const { c, w, t, step, d } = field(operations[0], 5, 5);
     step(4);
     const v = t.vehicles[0];
@@ -245,9 +246,26 @@ describe('Canadian command', () => {
     d.track = 55;
     expect(c.issue({ x: 75, y: 32, kind: 'hook', angle: 0 })).toBe(true);
     step(81);
-    expect(c.active?.sling?.cargo).toBeTruthy();
+    const cargo = c.active!.sling!.cargo!;
+    expect(cargo.suspended).toBe(true);
     expect(d.track).toBeLessThan(40);
-    step(170);
+    // Exercise the vehicle pass in isolation, before the next sling update can
+    // hide a snap to the road. The chassis still belongs to the visible fleet.
+    expect(t.vehicles.includes(cargo)).toBe(true);
+    const under = createDozer(cargo.x, cargo.y, 0);
+    const pose = [cargo.x, cargo.y, cargo.elev, cargo.heading];
+    street.vehicles.push(cargo);
+    stepVehicleWorld(street, under, new ParticlePool(), [], 1 / 60);
+    expect([cargo.x, cargo.y, cargo.elev, cargo.heading]).toEqual(pose);
+    expect([under.x, under.y, under.vx, under.vy]).toEqual([pose[0], pose[1], 0, 0]);
+    const blocksTraffic = () => obstacles(t, d, t.traffic!).all.some(o => o.key === 'v' + cargo.id);
+    expect(blocksTraffic()).toBe(false);
+    step(55);
+    expect(cargo.suspended).toBe(true);
+    step(1);
+    expect(cargo.suspended).toBeUndefined();
+    expect(blocksTraffic()).toBe(true);
+    step(114);
     expect(c.reject('hook')).toBeTruthy();
     expect(c.issue({ x: 38, y: 70, kind: 'aurora', angle: 0 })).toBe(true);
     expect(c.active!.bursts.length).toBeGreaterThan(40);

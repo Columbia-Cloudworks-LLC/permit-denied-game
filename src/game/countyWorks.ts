@@ -180,7 +180,7 @@ export class CountyWorks {
   }
 
   carried(v: VehicleState) {
-    return this.line.link?.vehicle === v || this.sources.has(v);
+    return !!v.suspended || this.line.link?.vehicle === v || this.sources.has(v);
   }
 
   receipt() {
@@ -388,7 +388,7 @@ export class CountyWorks {
       d.vy += dy * push;
     }
     for (const v of this.town.vehicles) {
-      if (jet.moved.has(v) || v.layer || v.rail || v.afloat || v.bladeHold || v.dropSpeed !== undefined) continue;
+      if (v.suspended || jet.moved.has(v) || v.layer || v.rail || v.afloat || v.bladeHold || v.dropSpeed !== undefined) continue;
       const factor = strength(v.x, v.y, v.elev);
       if (!factor) continue;
       jet.moved.add(v);
@@ -412,7 +412,7 @@ export class CountyWorks {
       s.phase = result;
       this.report(why, 'alert');
     };
-    if (v.status !== 'operational' || v.dropSpeed !== undefined || !roadSurfaceAt(this.town.network, v.x, v.y, 0).on) {
+    if (v.suspended || v.status !== 'operational' || v.dropSpeed !== undefined || !roadSurfaceAt(this.town.network, v.x, v.y, 0).on) {
       halt('stalled', 'No. ' + s.number + '  •  Out of service');
       return;
     }
@@ -427,7 +427,7 @@ export class CountyWorks {
     const fwd = v.vx * Math.cos(v.heading) + v.vy * Math.sin(v.heading);
     if (fwd > 1.25)
       for (const o of this.town.vehicles) {
-        if (o === v || o.layer || o.afloat || o.rail || o.bladeHold || range(o, wing) > 6) continue;
+        if (o === v || o.suspended || o.layer || o.afloat || o.rail || o.bladeHold || range(o, wing) > 6) continue;
         if (!vehicleBoxes(o).some((box) => !o.parts[box.part!]!.detached && boxContact(wing, box))) continue;
         const a = v.heading + (s.side * Math.PI) / 2 + s.trim * 0.44;
         const boot = o === s.load ? (this.detail?.unseal(s, s.trim) ?? 1) : 1;
@@ -477,7 +477,7 @@ export class CountyWorks {
           if (
             v.traffic?.role !== 'police' ||
             v.status !== 'operational' ||
-            v.layer ||
+            v.suspended || v.layer ||
             Math.abs(v.elev - s.water.elev) > 1.4
           )
             return false;

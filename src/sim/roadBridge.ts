@@ -175,7 +175,7 @@ function landSpan(town: Town, dozer: Dozer, state: RoadBridgeState, span: RoadBr
     for (const head of pair) head.broken = true;
   });
   vehicleLoadBox(town, box, 1.5, 8, `bridge:${span.from}`);
-  const sunk = town.vehicles.filter(v => !v.afloat && v !== town.roadCar && inBox(box, v.x, v.y));
+  const sunk = town.vehicles.filter(v => !v.suspended && !v.afloat && v !== town.roadCar && inBox(box, v.x, v.y));
   if (sunk.length) {
     const gone = new Set(sunk);
     town.vehicles = town.vehicles.filter(v => !gone.has(v));

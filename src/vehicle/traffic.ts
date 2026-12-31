@@ -550,7 +550,7 @@ export function newAgent(role: TrafficRole, exitLane: string, cruise: number): T
 // Intact driveway cars are off-road. They cannot reserve a lane spawn or occupy the
 // approach to an exit. Once struck, they can obstruct traffic like any other car.
 function spotClear(town: Town, x: number, y: number, radius: number, onLane = false): boolean {
-  return !town.vehicles.some(v => !(onLane && onDriveway(v)) && Math.hypot(v.x - x, v.y - y) < radius);
+  return !town.vehicles.some(v => !v.suspended && !(onLane && onDriveway(v)) && Math.hypot(v.x - x, v.y - y) < radius);
 }
 
 /** Pick among reachable, clear destinations only. Avoiding trivial returns at entry and
@@ -630,7 +630,7 @@ function entranceOrder(state: TrafficState, rng: Rng) {
 
 function entranceClear(town: Town, dozer: Dozer, e: Gateway) {
   return Math.hypot(e.x - dozer.x, e.y - dozer.y) >= 16 && !town.vehicles.some(o => {
-    if (onDriveway(o)) return false;
+    if (o.suspended || onDriveway(o)) return false;
     const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy);
     return d < 6 || (d < EXIT_CLEAR && dx * Math.cos(o.heading) + dy * Math.sin(o.heading) > 0.85 * d);
   });
@@ -757,11 +757,13 @@ interface Obstacles {
 
 export function obstacles(town: Town, dozer: Dozer, state: TrafficState): Obstacles {
   const live = new Set<number>();
-  const out: Obstacle[] = town.vehicles.map(v => {
+  const out: Obstacle[] = [];
+  for (const v of town.vehicles) {
+    if (v.suspended) continue;
     if (v.status === 'operational') live.add(v.id);
     const d = vehicleDefinition(v.definitionId);
-    return { x: v.x, y: v.y, z: v.elev, deck: v.deckId, heading: v.heading, hl: d.length * v.scale * 0.5, hw: d.width * v.scale * 0.5, vx: v.vx, vy: v.vy, speed: Math.hypot(v.vx, v.vy), key: `v${v.id}`, agent: v.traffic && v.status === 'operational' && !v.traffic.braced ? v.traffic : undefined };
-  });
+    out.push({ x: v.x, y: v.y, z: v.elev, deck: v.deckId, heading: v.heading, hl: d.length * v.scale * 0.5, hw: d.width * v.scale * 0.5, vx: v.vx, vy: v.vy, speed: Math.hypot(v.vx, v.vy), key: `v${v.id}`, agent: v.traffic && v.status === 'operational' && !v.traffic.braced ? v.traffic : undefined });
+  }
   // The dozer's box runs from its tail to the blade edge and is as wide as the blade.
   const front = DOZER.bladeReach + DOZER.bladeDepth, mid = (front - DOZER.length * 0.5) * 0.5;
   const bx = dozer.x + Math.cos(dozer.heading) * mid, by = dozer.y + Math.sin(dozer.heading) * mid;
@@ -1053,7 +1055,7 @@ function junctionConflict(town: Town, state: TrafficState, v: VehicleState, j: J
   const live = (state.junctions.get(j.id) ?? []).filter(h => h.id !== v.id && state.time - h.at < 10 && obs.live.has(h.id));
   for (const h of live) if (!flowsTogether(h, j, state.time)) return { reason: 'reservation', blocker: `v${h.id}` };
   // Someone standing in the junction with no matching claim closes only the lines that run over them.
-  const occupant = town.vehicles.find(o => o !== v && o.traffic && o.status === 'operational' && Math.hypot(o.x - j.x, o.y - j.y) < j.radius &&
+  const occupant = town.vehicles.find(o => o !== v && !o.suspended && o.traffic && o.status === 'operational' && Math.hypot(o.x - j.x, o.y - j.y) < j.radius &&
     !live.some(h => h.id === o.id && flowsTogether(h, j, state.time)) && linesCross([o, o], j.line, STANDING_GAP));
   if (occupant) return { reason: 'occupied', blocker: `v${occupant.id}` };
 }
@@ -1630,6 +1632,7 @@ function refreshBlocked(town: Town, state: TrafficState, dozer?: Dozer): void {
 
   state.congestion.clear();
   for (const v of town.vehicles) {
+    if (v.suspended) continue;
     const a = v.traffic;
     if (a && v.status === 'operational' && !a.braced) {
       const lane = a.lanes[a.path[a.pathIndex]?.lane ?? 0];
@@ -1708,7 +1711,7 @@ export function stepTraffic(town: Town, dozer: Dozer, dt: number, solids?: Spati
     const a = v.traffic;
     if (!a) continue;
     if (v.status !== 'operational') { v.control = undefined; continue; }
-    if (town.countyWorks?.carried(v)) { v.control = undefined; continue; }
+    if (v.suspended || town.countyWorks?.carried(v)) { v.control = undefined; continue; }
     a.hitCd = Math.max(0, a.hitCd - dt);
     if (town.countyWorks?.detail?.control(v, dozer)) {
       if (town.countyWorks.detail.charge && v === town.countyWorks.detail.lead) noseStrike(v, a, dozer);
@@ -1760,7 +1763,7 @@ export function settleTraffic(town: Town, dozer: Dozer, events: WorldEvent[], dt
     a.dozerContact = 0;
     a.bladeContact = 0;
     a.ramContact = 0;
-    if (a.role !== 'police' || v.status !== 'operational') continue;
+    if (v.suspended || a.role !== 'police' || v.status !== 'operational') continue;
     const unit = unitOf(v), pins = unit.wedge >= PIN_WEDGE;
     if (contact > 0 || ram > 0) {
       wedge += unit.wedge;
