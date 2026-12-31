@@ -54,7 +54,7 @@ These examples use **game-only** evidence. The links show what triggers each res
 
 | Try this | Watch for the payoff |
 | --- | --- |
-| [Public Works](../../src/game/publicWorks.ts) · Swing the dump truck’s tail and get out of No. 14’s way. | The county plow can send the wreck into its own permit booth. Block the plow or miss the booth and you have to finish the job yourself. |
+| [Public Works](../../src/game/publicWorks.ts) · Swing the dump truck’s tail. Let No. 14 sweep the inspection car into the county’s own permit booth. Keep your dozer off the booth. | [Dispatch](#public-works) has footage of the incident. When the county gets credit for the demolition, the [receipt](../../src/render/publicWorks.ts) turns the evidence against it. “Good. Keep the part where you did it.” |
 | [Chinook recovery](../../src/sim/jointSupport.ts) · Call for a lift near a wreck. | The recovery crew delivers the wreck to the spot you marked. With no eligible vehicle nearby, the crew delivers a salvage crate. Both calls cool the dozer and boost reloading. |
 | [Los Angeles](../../src/game/losAngelesMission.ts) · Break an injury lawyer’s ad while another still stands. | The next intact billboard advertises help for people hit by a bulldozer. The radio line can still play if no sign survives. |
 | [Dubuque](../../src/game/dubuqueMission.ts) · Flip all six alley panels. | The driver jumps ahead to 2040. The final panel must finish its half-turn first. |
@@ -64,7 +64,7 @@ These examples use **game-only** evidence. The links show what triggers each res
 
 ## City scripts
 
-Search {{lineCount}} entries from {{missionCount}} [mission files](https://github.com/Columbia-Cloudworks-LLC/permit-denied-game/tree/main/src/game). The tables quote game text. They include setup, directions and alternative outcomes. A source link takes you to the line in the game code.
+Search {{lineCount}} entries from {{missionCount}} [game files](https://github.com/Columbia-Cloudworks-LLC/permit-denied-game/tree/main/src/game). Choose [Public Works](#public-works) for the standalone job or [County Works](#county-works) for campaign radio calls. Each source link takes you to the line in the game code.
 
 You may hear only one branch of a joke. The index reads fixed text in notices, radio lines, tasks and results. It skips lines the game assembles from variables. Check the sources above before treating a character’s claim as a fact.
 

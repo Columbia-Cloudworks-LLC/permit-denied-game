@@ -32,7 +32,13 @@ Use the [research prompts](../prompts/README.md) to gather local evidence. Keep 
 
 ### Take Public Works into the campaign
 
-Start with **Public Works**. Pick the tail of the dump truck and push until it swings. Leave a lane for plow No. 14. If it misses, finish the permit booth with your blade.
+Open **Public Works** on the title screen. Choose **3 Tail** and hold **W + Space**. Release both keys as soon as the dump truck swings. Leave the lane clear so No. 14 can sweep the inspection car into the permit booth.
+
+If the car damages the booth and your dozer never touches it, you earn the $900 county bonus and see the [receipt joke](./The-Big-List-of-Jokes.md#physical-comedy). If the plow misses, finish the booth yourself.
+
+[Order 014 pays once](../../src/game/publicWorks.test.ts) when the roof settles. You earn $1,200 for the booth and $350 for sparing the pie shop. With the shop intact, you get $2,450 with the county assist or $1,550 for a direct hit.
+
+In Time Challenge or Sandbox, press **C** to open [county dispatch](../traffic.md#county-dispatch). The clock pauses while the board stays open. To call a crew while the clock runs, use the map controls below.
 
 1. In a county, tap a ready plow, hydrant or lightning bolt and tap the street you want to use. The nearest eligible service responds. The clock keeps running. Tap the same icon again before choosing a spot to cancel. [Check the field controls](../live-controls.md).
 2. To turn a [herd](../wildlife.md) through a roadblock, tap the antlers and mark the open ground behind the patrol. Allow time for the herd to turn. Watch for the [county response](../county-response.md) on the next approach.

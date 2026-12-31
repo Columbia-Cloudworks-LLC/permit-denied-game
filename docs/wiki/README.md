@@ -21,7 +21,7 @@ Use the [plain language principles in ISO 24495-1:2023](../../AGENTS.md#maintain
 3. Label an inspiration **documented** when the project records the connection. Use **background** for a plausible reference. Name any change to the date, location, scale or premise. If you can verify only the game, use **game only**. Never guess an author.
 4. Keep private reports, chat transcripts, local paths, unreleased ideas and personal details out of the public repository and wiki.
 
-[The script reader](../../scripts/wiki-dialogue.mjs) finds fixed dialogue in city missions. It skips computed strings and cannot infer the origin of a joke. If a new mission uses a different structure, add a reader test or describe the interaction by hand. The generator also reads the regional brands, legend jobs, Divine Retribution dialogue and La Voz issues.
+[The script reader](../../scripts/wiki-dialogue.mjs) finds fixed dialogue in city missions and the first argument of Public Works radio calls (`this.say` and `this.report`). It skips computed strings and cannot infer the origin of a joke. If a new mission uses a different structure, add a reader test or describe the interaction by hand. The generator also reads the regional brands, legend jobs, Divine Retribution dialogue and La Voz issues.
 
 ## Preview and check a change
 
