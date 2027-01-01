@@ -2,13 +2,13 @@
 
 You took Washington. Four garrisons are still sending the paperwork back.
 
-Win **Washington, D.C. in Time Challenge** to receive your commission. A saved District clear counts. Choose **Act II · Take Command** after the pickup or **Acts II–IV** on the title screen. Use **Deploy** to earn medals, orders and the next raid. Each deployment takes a fresh dozer into a fictional military post.
+Win **Washington, D.C. in Time Challenge** to receive your commission. A saved District clear counts. Choose **Act II · Take Command** after the pickup to start the first raid. Capture each post to earn medals, orders and access to the next raid. Each deployment takes a fresh dozer into a fictional military post.
 
 **Practice** lets you play any post with its intended clearance. Entering a locked raid by URL also starts practice. It leaves your promotions, career and atlas alone. A D.C. siege rehearsal doesn't grant a commission. Keep using the same browser profile and server address for your campaign.
 
 ## Northbound
 
-Your commission also opens the [Battle of Ottawa](battle-of-ottawa.md). Deploy from **Acts II–IV** or the final base debrief. Each post adds capabilities to your expedition. Mount Appropriations authorizes the joint All Wings order.
+Your commission also opens the [Battle of Ottawa](battle-of-ottawa.md). Use the [expedition link](http://localhost:5173/?battle=ottawa) or choose **Battle of Ottawa** after the fourth U.S. raid. Each post adds capabilities to your expedition. Mount Appropriations authorizes the joint All Wings order.
 
 ## First deployment
 

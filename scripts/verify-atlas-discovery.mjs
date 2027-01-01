@@ -35,13 +35,18 @@ try {
   await search.fill('Hamilton OH');
   await search.press('Enter');
   assert.match(await page.locator('.road-print figcaption').textContent(), /Generated/);
+  assert.equal(await page.locator('#county-card-title').innerText(), 'Hamilton');
   await page.tap('.atlas-sheet .atlas-go');
   await page.waitForSelector('#hud-menu:visible, #mobile-pause:visible');
+  // The HUD mounts before the county finishes loading and records the visit.
+  await page.locator('.travel-cover').waitFor({ state: 'hidden' });
   await page.goto(origin);
-  await page.tap('[data-menu-action=revisit]');
-  assert.equal(await page.locator('#county-card-title').innerText(), 'Hamilton');
+  await page.tap('[data-menu-action=open-map]');
   await open();
-  assert.match(await page.locator('.places button').first().innerText(), /Hamilton/);
+  const recent = page.locator('.places button').first();
+  assert.match(await recent.innerText(), /Hamilton/);
+  await recent.tap();
+  assert.equal(await page.locator('#county-card-title').innerText(), 'Hamilton');
   assert.deepEqual(errors, []);
   console.log('Discovery, fallback, recent stop, cancellation, surprise and deployment passed.');
 } finally {

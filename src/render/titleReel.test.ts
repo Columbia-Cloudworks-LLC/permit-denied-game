@@ -68,7 +68,7 @@ it('paints the poster before requesting a muted loop and follows the cut back to
   expect(clip.classList.contains('playing')).toBe(false);
   clip.dispatchEvent(new Event('playing'));
   expect(clip.classList.contains('playing')).toBe(true);
-  for (const [seconds, place] of [[0, 'HOME YARD'], [6, 'TEXAS'], [13, 'BRIDGE'], [18, 'CHICAGO'], [19.9, 'HOME YARD']] as const) {
+  for (const [seconds, place] of [[0, 'HOME YARD'], [6, 'HEAVY SHOP'], [13, 'JATO + SHAPED-CHARGE BLADE'], [18, 'CHICAGO'], [19.9, 'HOME YARD']] as const) {
     clip.currentTime = seconds;
     clip.dispatchEvent(new Event('timeupdate'));
     expect(root.dataset.location).toContain(place);

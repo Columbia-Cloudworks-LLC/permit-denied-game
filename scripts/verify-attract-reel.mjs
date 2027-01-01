@@ -67,6 +67,13 @@ await withGameCapture(async ({ browser, origin }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await video.waitFor({ state: 'detached' });
   assert.equal(await root.getAttribute('data-location'), labels[0]);
+  // Both sides of the short desktop breakpoint must leave room for the
+  // permit, the warning stamp and the legal links without scrolling.
+  for (const height of [526, 540, 580, 581]) {
+    await page.setViewportSize({ width: 960, height });
+    const overflow = await root.locator('.console-panel').evaluate(el => el.scrollHeight - el.clientHeight);
+    assert.equal(overflow, 0, 'Title scrolls at 960 x ' + height);
+  }
   assert.deepEqual(errors, []);
   console.log('Title verified at 1199 × 630:', version, 'two loops, video requests:', requests.length, result);
 }, { edge: process.argv.includes('--edge') });

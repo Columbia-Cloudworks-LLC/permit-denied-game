@@ -4,9 +4,9 @@ In Time Challenge the last county now has its own defense plan. The state or pro
 
 ## Try a run
 
-Open **Sieges** on the title screen. Choose **Break the cordon** for a fast extraction, or **Full city checklist** to practice the actual demolition job. Pick Washington, Ottawa, Madison or Québec. Both options leave career cash, clears and visits alone. Select the regular **Time Challenge** on the atlas for a scored attempt.
+Choose **Play**, select a capital on the atlas and start **Time Challenge** for a scored attempt. For practice, add `&siege=1` to the challenge URL to break the cordon or `&siege=full` to include the city checklist. Both rehearsals leave career cash, clears and visits alone.
 
-For a local dev build try [the full District](http://localhost:5173/?mode=challenge&region=US-DC&county=6&season=summer&siege=full) or [the Ottawa crossing](http://localhost:5173/?mode=challenge&region=CA-ON&county=7&destination=gn-6094817&season=summer&siege=1). Use the port printed by Vite. Other capital challenge URLs also accept `siege=1` or `siege=full`.
+For a local dev build try [the full District](http://localhost:5173/?mode=challenge&region=US-DC&county=6&season=summer&siege=full) or [the Ottawa crossing](http://localhost:5173/?mode=challenge&region=CA-ON&county=7&destination=gn-6094817&season=summer&siege=1). Use the port printed by Vite. You can also rehearse in [Madison](http://localhost:5173/?mode=challenge&region=US-WI&county=7&season=summer&siege=1) or [Québec](http://localhost:5173/?mode=challenge&region=CA-QC&county=7&season=winter&siege=1).
 
 ### A clean opening in Washington
 

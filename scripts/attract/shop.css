@@ -1,0 +1,47 @@
+/* Title recording only. Use the compact layout and crop to the two
+   departments, turntable, primary stat and installation control. */
+#game-root, #hud-root > :not(.heavy-shop) { display:none !important }
+#hud-root .heavy-shop {
+  position:fixed; inset:0; padding:0; justify-content:flex-start; align-items:flex-start;
+  background:transparent; backdrop-filter:none;
+}
+#hud-root .heavy-shop::before {
+  content:""; position:absolute; inset:0; background:#0c100f5e; backdrop-filter:blur(4px);
+  opacity:var(--reveal);
+}
+#hud-root .shop-panel {
+  position:absolute; left:933px; top:130px; width:500px; height:584px;
+  padding:20px 22px; max-height:none; overflow:hidden; border-top-width:6px;
+}
+#hud-root .shop-head { padding-bottom:10px; gap:8px; white-space:nowrap }
+#hud-root .shop-head h2 { font-size:36px; margin:0 }
+#hud-root .shop-head .instrument-label { font-size:18px }
+#hud-root .shop-wallet { display:none }
+#hud-root .shop-head::after {
+  content:attr(data-benefit); padding:9px 11px; background:#ffca60; color:#201b11;
+  font:700 19px/1.15 Arial,sans-serif; border-radius:4px;
+}
+#hud-root .turntable .shop-sample { display:block; inset:0 0 6px }
+#hud-root .shop-tabs { grid-template-columns:1fr 1fr; gap:10px; margin:12px 0 }
+#hud-root .shop-panel .shop-tabs button { font-size:22px; padding:9px 4px }
+#hud-root .shop-panel :is([data-shop-tab=business],[data-shop-tab=prestige],.parts-list,.shop-foot,
+  .turntable button,.shop-slots,.shop-row .fine-print,.shop-gain,.shop-trigger,.shop-stats div+div,
+  .shop-message:empty,.part-detail:has(.shop-message:not(:empty)) .shop-row button,.part-detail button[data-equip]) { display:none }
+#hud-root .shop-panel .shop-body { grid-template-columns:1fr; grid-template-rows:222px auto; height:auto; gap:10px }
+#hud-root .shop-panel .part-detail { overflow:visible }
+#hud-root .shop-panel .shop-row { padding:0; gap:12px }
+#hud-root .shop-panel .shop-row-main { display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center }
+#hud-root .shop-panel .shop-row-main strong { font-size:28px; letter-spacing:-.03em }
+#hud-root .shop-panel .shop-level { font-size:18px; letter-spacing:0 }
+#hud-root .shop-panel .shop-pips { grid-column:1/-1 }
+#hud-root .shop-panel .shop-stats { font-size:23px }
+#hud-root .shop-panel .shop-stats > div { padding:7px 0 }
+#hud-root .shop-panel .shop-stats dd { gap:6px }
+#hud-root .shop-panel .shop-stats em { color:#a3f2b8 }
+#hud-root .shop-panel .shop-row button,
+#hud-root .shop-panel .shop-message:not(:empty) {
+  display:flex; align-items:center; justify-content:center; position:absolute;
+  left:22px; right:22px; bottom:21px; width:auto; height:52px; margin:0; gap:10px;
+  padding:0; font-size:24px; border-radius:8px;
+}
+#hud-root .shop-panel .shop-message:not(:empty) { background:#204b38; font-weight:700; color:#b2ffd0 }

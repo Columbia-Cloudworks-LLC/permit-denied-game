@@ -2,7 +2,6 @@ import { gameUpdates } from '../pwa/update';
 import { OTTAWA_ID, isNationalCapital } from '../game/nationalCapital';
 import { cityContract } from '../game/cityContracts';
 import { TRIP_LIGHT, tripLight } from './tripLight';
-import { lastStop } from '../game/lastStop';
 import './dispatchDesk.css';
 import { mountTitleReel } from './titleReel';
 import { clockValue } from './instrumentValues';
@@ -55,7 +54,6 @@ interface RunningCounty {
   mapSeed: number;
 }
 export interface MenuActions {
-  works?(): Promise<void> | void;
   cloud?(effects: WeatherDetail): Promise<void> | void;
   page?(page: Page | null, host?: HTMLElement): void;
   abortMap?(region: boolean): void;
@@ -195,14 +193,6 @@ export class OperatorMenu {
     this.root.addEventListener('click', e => this.onClick(e));
     this.body.addEventListener('change', e => {
       const input = e.target as HTMLSelectElement;
-      if (input.name === 'siege-route') {
-        for (const a of this.body.querySelectorAll<HTMLAnchorElement>('.drill-list a')) {
-          const params = new URLSearchParams(a.search);
-          params.set('siege', input.value);
-          a.search = params.toString();
-        }
-        return;
-      }
       if (input.name === 'uc-job') {
         const id = input.value;
         this.contract = cityContract(id, this.destinationId) ? id : undefined;
@@ -235,22 +225,8 @@ export class OperatorMenu {
   }
 
   private readonly menuActs: Record<string, () => void> = {
-    raids: () => {
-      const panel=this.body.querySelector<HTMLDialogElement>('.raids');
-      if (!panel) return;
-      panel.showModal();
-      void import('./raidRoom').then(({fillRoom})=>{if(panel.isConnected)fillRoom(panel);},()=>{
-        panel.querySelector('p')!.textContent='Command could not load. Reopen this panel to try again.';
-      });
-    },
-    'close-raids': () => this.body.querySelector<HTMLDialogElement>('.raids')?.close(),
-    sieges: () => this.body.querySelector<HTMLDialogElement>('.drill-list')?.showModal(),
-    'close-sieges': () => this.body.querySelector<HTMLDialogElement>('.drill-list')?.close(),
-    works: () => {
-      if (this.mode === 'title' && this.page === 'home') void this.openSpecial(true);
-    },
     cloud: () => {
-      if (this.mode === 'title' && this.page === 'home') void this.openSpecial();
+      if (this.mode === 'title' && this.page === 'home') void this.openCloud();
     },
     resume: () => this.actions.resume(),
     'abort-world': () => this.checkOut('Abort mission and return to World Map?', 'Abort Mission', () => this.actions.abortMap?.(false)),
@@ -266,7 +242,6 @@ export class OperatorMenu {
     debug: () => this.actions.debug?.(),
     title: () => this.checkOut('Return to main menu?', 'Leave', () => this.actions.title()),
     mute: () => this.actions.mute(),
-    revisit: () => this.openMap(true),
     gazetteer: () => this.world.findPlace(this.world.sharedCountyProgress(), this.session, place => {
       this.regionId = place.regionId;
       this.countyIndex = place.index;
@@ -404,10 +379,10 @@ export class OperatorMenu {
   openResultsMap(setup: MenuSetup): void {
     this.show('title');
     this.adoptSetup(setup, false);
-    this.openMap(false, setup);
+    this.openMap(setup);
   }
 
-  private openMap(revisit = false, finished?: MenuSetup): void {
+  private openMap(finished?: MenuSetup): void {
     this.requestMap(() => {
       this.mapSeed = (this.actions.mapSeed?.() ?? Math.floor(Math.random() * 0x100000000)) >>> 0;
       this.weatherOverrides.clear();
@@ -427,13 +402,7 @@ export class OperatorMenu {
         if (isNationalCapital(this.regionId,this.destinationId)) this.atlasView?.showDistrictRequirements();
         return;
       }
-      const stop = revisit && this.world.recentPlaces()[0];
-      if (stop) {
-        this.regionId = stop.regionId;
-        this.countyIndex = stop.index;
-        this.destinationId = stop.id;
-      }
-      this.navigate(stop ? 'region' : 'overworld');
+      this.navigate('overworld');
     });
   }
 
@@ -642,7 +611,6 @@ export class OperatorMenu {
   };
 
   private onKey(e: KeyboardEvent): void {
-    if (this.body.querySelector('.drill-list[open],.raids[open]')) return;
     const target = e.target as Element;
     if (['Enter', ' '].includes(e.key) && target.closest('[data-replay-permit]')) {
       e.preventDefault();
@@ -822,14 +790,6 @@ export class OperatorMenu {
   private readonly pages: Record<Page, () => void> = {
     home: () => {
       this.body.innerHTML = this.homeHtml();
-      const revisit = this.body.querySelector<HTMLButtonElement>('.menu-recent');
-      if (revisit) {
-        const stop = lastStop();
-        if (stop) {
-          revisit.textContent = 'Revisit ' + stop.name + ' · ' + stop.regionId.slice(3);
-          revisit.hidden = false;
-        }
-      }
       const place = this.body.querySelector('.pause-place');
       if (place) place.textContent = this.home ? 'Home Yard' : this.paused?.place && this.paused.place !== 'County' ? this.paused.place : 'Demolition site';
     },
@@ -896,20 +856,18 @@ export class OperatorMenu {
     });
   }
 
-  private async openSpecial(works = false): Promise<void> {
+  private async openCloud(): Promise<void> {
     const keys = this.body.querySelector<HTMLElement>('.desk-keys')!;
     if (keys.inert) return;
     keys.inert = true;
     const status = keys.querySelector<HTMLElement>('.cloud-status')!;
-    const name = works ? 'Public Works' : 'The Cloud';
-    status.textContent = 'Opening ' + name + '…';
+    status.textContent = 'Opening The Cloud…';
     try {
-      if (works) await this.actions.works?.();
-      else await this.actions.cloud?.(this.effects);
+      await this.actions.cloud?.(this.effects);
       status.textContent = '';
     } catch (error) {
       console.error(error);
-      status.textContent = name + ' could not load. Try again.';
+      status.textContent = 'The Cloud could not load. Try again.';
     } finally {
       keys.inert = false;
     }
@@ -925,30 +883,8 @@ export class OperatorMenu {
     if (this.mode === 'title') {
       return `${permitDocument()}<div class="desk-keys">
         <button class="ignition primary" data-menu-action="open-map">${MENU_ICONS.map}<span>${L.play}</span><span aria-hidden="true">↗</span></button>
-        <button hidden class="menu-recent" data-menu-action="revisit"></button>
-        <div class="desk-jobs">
-          <button class="yard-key" data-menu-action="home-yard">${MENU_ICONS.yard} Home Yard</button>
-          <button class="yard-key" data-menu-action="works">${MENU_ICONS.wrench} Public Works</button>
-          <button class="yard-key" data-menu-action="sieges">${MENU_ICONS.globe}Sieges</button>
-          <button class="yard-key" data-menu-action="raids"><svg class="menu-icon" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 2h2l2 8 8 4v2l-9-2v5l3 2v2l-5-1-5 1v-2l3-2v-5l-9 2v-2l8-4z"/></svg>Acts II–IV</button>
-          <dialog class="raids" aria-label="Commander-in-Chief">
-            <button aria-label="Close command" data-menu-action="close-raids">×</button>
-            <section><p>Opening command…</p></section>
-          </dialog>
-          <dialog class="drill-list" aria-label="Siege rehearsals">
-            <button data-menu-action="close-sieges" aria-label="Close rehearsals">×</button>
-            <strong>Siege rehearsals</strong>
-            <p>Practice without changing your career. Clear the defenses for a quick extraction or take on every city work order.</p>
-            <label>Objectives<select name="siege-route" aria-label="Rehearsal objectives">
-              <option value="1">Break the cordon</option>
-              <option value="full">Full city checklist</option>
-            </select></label>
-            <a href="?mode=challenge&amp;region=US-DC&amp;county=6&amp;season=summer&amp;siege=1">Washington, D.C.<small>Executive motorcade</small></a>
-            <a href="?mode=challenge&amp;region=CA-ON&amp;county=7&amp;destination=${OTTAWA_ID}&amp;season=summer&amp;siege=1">Ottawa<small>River defenses</small></a>
-            <a href="?mode=challenge&amp;region=US-WI&amp;county=7&amp;season=summer&amp;siege=1">Madison<small>State capitol</small></a>
-            <a href="?mode=challenge&amp;region=CA-QC&amp;county=7&amp;season=winter&amp;siege=1">Québec<small>Winter cordon</small></a>
-          </dialog>
-        </div>
+        <button class="desk-option" data-menu-action="home-yard">${MENU_ICONS.yard} Home Yard</button>
+        <a class="desk-option" href="/designer/">${MENU_ICONS.cube} Designer</a>
         ${tools}
         <div class="slop-stamp"><span>Warning: This Game is <button type="button" data-menu-action="cloud">A.I. Slop</button>!</span></div>
         <div role="status" class="cloud-status"></div></div>`;

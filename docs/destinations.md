@@ -137,7 +137,7 @@ All 1,000 sites match the source jurisdiction and their assigned printed distric
 
 ## Dispatch, progress and postcards
 
-Each of the 441 districts has an established stop and up to two alternatives. A new dispatch carries a stable ID. Regional unlocks and first-win rewards count districts. See [procedural profiles](profiles.md). Search normalizes accents, matches aliases and region codes, then pages the results. Surprise me draws from unlocked matches and prefers unvisited stops. Only entering a run writes a bookmark. The title page reads a compact recent-stop record and resolves the latest ID when the overworld loads.
+Each of the 441 districts has an established stop and up to two alternatives. A new dispatch carries a stable ID. Regional unlocks and first-win rewards count districts. See [procedural profiles](profiles.md). Search normalizes accents, matches aliases and region codes, then pages the results. Surprise me draws from unlocked matches and prefers unvisited stops. Only entering a run writes a bookmark. Choose **Play → Search** to find recent stops first. The atlas resolves each saved ID against the current list of places.
 
 A link such as `/?region=US-IL&county=6&destination=gn-4883817&mode=sandbox` names Aurora. Omitting the destination preserves Chicago. See [save compatibility](atlas-saves.md). Run `ATLAS_URL=http://localhost:4173 node scripts/verify-living-atlas.mjs` against preview for three neighboring sites, including pause, favorites, mode selection and actual running seed checks.
 

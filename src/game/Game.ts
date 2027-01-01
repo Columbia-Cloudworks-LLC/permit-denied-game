@@ -146,7 +146,6 @@ function trackSurface(town: Town, d: Dozer) {
 export type FirstTrip =
   | { kind: 'county'; deployment: CountyDeployment }
   | { kind: 'yard' }
-  | { kind: 'works' }
   | { kind: 'cloud'; effects: SessionRules['weatherDetail'] };
 
 class Game {
@@ -389,10 +388,6 @@ class Game {
     // A test-map link's climate preset carries into the binder, so the next asset keeps it.
     if (this.rules.testMap && this.rules.climateId) Object.assign(this.hud.binder, { climateId: this.rules.climateId, season: this.rules.season });
     this.bindHud();
-    this.hud.onPublicWorks = async () => {
-      await this.ensureResponse();
-      if (this.mode === 'title') this.startJob(true);
-    };
     void import("../render/careerStrip").then(({ CareerStrip }) => {
       this.careerStrip = new CareerStrip(hudRoot);
       this.careerStrip.onBlade = () => this.queueAbility("arm");
@@ -484,7 +479,6 @@ class Game {
       this.mode = 'title';
       if (trip.kind === 'county') await this.deployCounty(trip.deployment);
       else if (trip.kind === 'yard') await this.goHome();
-      else if (trip.kind === 'works') { await this.ensureResponse(); this.startJob(true); }
       else await this.enterCloud(trip.effects);
       if (!this.town) throw new Error('Destination unavailable');
     } else bootOpenedSession({

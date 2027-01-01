@@ -9,33 +9,35 @@ Run `npm run build:release` to rehearse a release locally. It builds the game, r
 
 ## Select a highlight
 
-[The manifest](../config/attract-reel.json) owns the fixed order, shot lengths, dissolves and replay pins. A release with no entry is valid. Its opening always uses Home Yard. The wide shot searches the City Index for that exact version, preferring a new destination, then a first authored plan, then a city-specific edit. Numeric GeoNames ID breaks ties. If none match, the camera follows the approved Austin river route. A different city gets a pullback from its tallest building toward the town overview. The other two pins are the Congress Avenue Bridge and Chicago's tower.
+[The manifest](../config/attract-reel.json) owns the fixed order, shot lengths, dissolves and replay pins. A release with no entry is valid. Its opening always uses Home Yard. The wide shot searches the City Index for that exact version, preferring a new destination, then a first authored plan, then a city-specific edit. Numeric GeoNames ID breaks ties. Austin is the default backdrop. The camera pulls back from the selected city's tallest building while the Heavy Shop shows the drivetrain, JATO thrusters and shaped-charge blade. The two action shots follow the upgraded dozer through Austin storefronts and end with the Chicago tower collapse.
 
-For a particular update add an exact version key to `releases`. This example would request Ottawa, a morning bridge crossing and the Chicago payoff. Add the named replay alongside the existing keys in `replays`. All three overrides are optional.
+The shop uses its own temporary Home Yard profile. The recorder clicks the actual Performance and Equipment tabs, buys the last level of each upgrade and records the change in the primary stat. The camera crops out unrelated parts and controls to keep the preview, price, stat and installation status readable beside the menu. Only the recording uses [the compact layout](../scripts/attract/shop.css) and benefit captions. The next replay starts fully charged with the same level 10 drivetrain and Mk III attachments. It must ignite JATO, destroy building cells and trigger at least three blasts.
+
+For a particular update add an exact version key to `releases`. This example would request Ottawa, a morning boost run and the Chicago payoff. Add the named replay alongside the existing keys in `replays`. All three overrides are optional.
 
 ```json
 {
   "releases": {
     "2.1.3": {
       "featuredCity": "gn-6094817",
-      "featuredGimmick": "morning-bridge",
+      "featuredGimmick": "morning-boost",
       "featuredPayoff": "hancock"
     }
   },
   "replays": {
-    "morning-bridge": {
-      "action": "bridge",
+    "morning-boost": {
+      "action": "boost",
       "destination": "gn-4671654",
       "seed": 1212444600,
-      "label": "AUSTIN / MORNING CROSSING",
-      "start": [126.4, 188, 90],
+      "label": "AUSTIN / MORNING BOOST",
+      "start": [209.4, 161, -90],
       "light": "morning"
     }
   }
 }
 ```
 
-Use stable atlas IDs. Verify the site seed with the game or atlas before pinning a replay. `start` holds world X, Y and heading in degrees. The action slots accept a `bridge` (optional zero-based `bridgeIndex`), `tower` (target archetype and `secondPass` pose) or `ram` (straight heavy blade, optional `skipTicks` and `reverseTick` at 60 Hz). Bridge and tower cameras follow the approved approaches. A new type of set piece needs a camera, deterministic inputs and an impact check in [the capture scripts](../scripts/attract/). Check the framing before using a new replay.
+Use stable atlas IDs. Verify the site seed with the game or atlas before pinning a replay. `start` holds world X, Y and heading in degrees. The action slots accept a `boost` (northbound JATO and shaped-charge run), `bridge` (optional zero-based `bridgeIndex`), `tower` (target archetype and `secondPass` pose) or `ram` (straight heavy blade, optional `skipTicks` and `reverseTick` at 60 Hz). Bridge and tower cameras follow the approved approaches. A new type of set piece needs a camera, deterministic inputs and an impact check in [the capture scripts](../scripts/attract/). Check the framing before using a new replay.
 
 A missing ID, failed load, wrong destination or missed impact retries just the affected slot with its pin. A failed pin or failed media check blocks the release. The log and `artifacts/attract-reel/report.json` identify the version, commit, actual shots, seeds, simulation evidence, fallback reasons, digests and measurements. The report separates each slot's total capture time (including loads and retries) from the successful frame sequence, then records encoding and verification time in milliseconds. The matrix jobs overlap, so compare their longest wall time with the overall workflow time. Change city history only for real atlas changes.
 
@@ -44,7 +46,7 @@ A missing ID, failed load, wrong destination or missed impact retries just the a
 Seven Linux workers run `npm run capture:reel -- --slot <worker>` in fresh profiles. The capture page uses the existing performance harness, fixed 60 Hz simulation and scripted cameras. Only that page requests full motion. The national capitals use the same temporary saves as the existing city captures.
 
 - `origin`, `gimmick` and `payoff` each capture a complete shot. For the tower, the capture camera keeps floating rewards together with at least 80 source pixels of headroom before the title crop.
-- `wide-1` through `wide-4` cover source frames 0–86, 87–127, 128–153 and 154–174, including pre-roll. Later frames show more buildings and cost more to render. Each worker advances the same simulation, camera and renderer state from the beginning, submitting only its assigned frames to WebGL. The ordinary `--slot wide` path still records the entire shot.
+- `wide-1` through `wide-4` cover source frames 0–86, 87–127, 128–153 and 154–174, including pre-roll. Later frames show more buildings and cost more to render. Each worker advances the same simulation, camera and renderer state from the beginning, submitting only its assigned frames to WebGL. It replays earlier shop purchases before its first frame and times installation effects by frame number. The ordinary `--slot wide` path still records the entire shot.
 - The stitcher validates the build, replay, start and length of every range and reads every expected frame. If a featured city fails on one worker, that worker records a complete pinned Austin shot. Assembly uses that pin for the entire beat. The report lists individual worker times and uses the longest capture as the wide shot's capture time. Use Actions job timestamps to measure real elapsed time including setup, scheduling and upload.
 
 Each worker uploads its JPEG sequence and shot record for one day. To reproduce CI assembly, download all seven `reel-*` artifacts from one run as separate directories under `artifacts/attract-shots/`, use the same `DEPLOY_SHA` and run `npm run capture:reel -- --stitch --split-wide`. For four whole slots, omit `--split-wide`. Rerun capture if the inputs have expired.

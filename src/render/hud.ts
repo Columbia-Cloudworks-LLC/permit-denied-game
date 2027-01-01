@@ -181,7 +181,6 @@ export class Hud {
   onDistrict?: (id: DistrictId) => void;
   onCampaignLevel?: (id: CampaignLevelId) => void;
   onJob?: () => void;
-  onPublicWorks?: () => Promise<void>;
   onDebugToggle?: (key: DebugToggle, value: boolean) => void;
   onDebugFloor?: (floor: number) => void;
   onDebugReset?: () => void;
@@ -288,7 +287,6 @@ export class Hud {
       titleSound: (kind, index) => this.onTitleSound?.(kind, index),
       abortMap: region => this.onResultMap?.(region),
       cloud: effects => this.onCloud?.(effects),
-      works: () => this.onPublicWorks?.(),
       homeYard: () => this.onHomeYard?.(),
       clearProgress: () => this.onClearProgress?.(),
     });
