@@ -75,36 +75,43 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="game-root"><canvas tabindex="0"></canvas></div><div id="host"></div>';
   parent = document.querySelector<HTMLElement>('#host')!;
   actions = {
-    works: vi.fn(), mixer: vi.fn(), pageSound: vi.fn(), cloud: vi.fn(), abortMap: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
+    mixer: vi.fn(), pageSound: vi.fn(), cloud: vi.fn(), abortMap: vi.fn(), page: vi.fn(), resume: vi.fn(), start: vi.fn(), mapSeed: vi.fn(() => 1234), restart: vi.fn(), debug: vi.fn(), title: vi.fn(), mute: vi.fn(),
     click: vi.fn(), unlockSound: vi.fn(() => Promise.resolve()), titleSound: vi.fn(), homeYard: vi.fn(), clearProgress: vi.fn(),
   };
   menu = new OperatorMenu(parent, actions);
 });
 
-it('offers rehearsals on the title without sending a scored county start', () => {
+it('keeps the same three destinations and four tools on the title after a visit', () => {
+  localStorage.setItem('permit-denied.stops.v1', JSON.stringify([
+    { id: 'gn-4883817', regionId: 'US-IL', index: 6, name: 'Aurora' },
+  ]));
   menu.show('title');
-  button('[data-menu-action=sieges]').click();
-  const dialog=parent.querySelector<HTMLDialogElement>('.drill-list')!;
-  expect(dialog.open).toBe(true);
-  const links=[...dialog.querySelectorAll('a')].map(a=>new URL(a.getAttribute('href')!, 'http://127.0.0.1/'));
-  expect(links).toHaveLength(4);
-  expect(links.every(url=>url.searchParams.get('siege')==='1')).toBe(true);
-  expect(links.some(url=>url.searchParams.get('destination')==='gn-6094817')).toBe(true);
-  const route=dialog.querySelector('select')!;
-  route.value='full';
-  route.dispatchEvent(new Event('change', {bubbles:true}));
-  expect([...dialog.querySelectorAll('a')].every(a=>new URLSearchParams(a.search).get('siege')==='full')).toBe(true);
-  button('[data-menu-action=close-sieges]').click();
-  expect(dialog.open).toBe(false);
-  expect(actions.start).not.toHaveBeenCalled();
+  const choices = [...menu.root.querySelectorAll<HTMLElement>('.desk-keys button:not([data-menu-action=cloud]), .desk-keys a')];
+  expect(choices.map(el => el.dataset.menuAction ?? el.dataset.nav ?? el.getAttribute('href'))).toEqual([
+    'open-map', 'home-yard', '/designer/', 'settings', 'controls', 'about', 'mute',
+  ]);
+  expect(choices[0].querySelector('span')?.textContent).toBe('Play');
+  expect(choices.slice(1, -1).map(el => el.textContent?.trim())).toEqual([
+    'Home Yard', 'Designer', 'Settings', 'Controls', 'About',
+  ]);
+  expect(menu.root.querySelector('.desk-keys dialog')).toBeNull();
 });
 
-it('opens the Public Works order from the main menu', async () => {
+it('switches the title speaker icon and accessible state together', () => {
   menu.show('title');
-  button('[data-menu-action=works]').click();
-  await Promise.resolve();
-  expect(actions.works).toHaveBeenCalledOnce();
-  expect(actions.start).not.toHaveBeenCalled();
+  const sound = button('.desk-tools [data-menu-action=mute]');
+  const checkSound = (muted: boolean) => {
+    expect(sound.querySelector('svg')?.getAttribute('data-menu-icon')).toBe(muted ? 'speaker-muted' : 'speaker');
+    expect(sound.getAttribute('aria-label')).toBe(muted ? L.soundOff : L.soundOn);
+    expect(sound.getAttribute('aria-pressed')).toBe(String(!muted));
+  };
+  checkSound(false);
+  sound.click();
+  expect(actions.mute).toHaveBeenCalledOnce();
+  menu.syncMuted(true);
+  checkSound(true);
+  menu.syncMuted(false);
+  checkSound(false);
 });
 
 it('only the A.I. Slop text on the main menu opens The Cloud', async () => {

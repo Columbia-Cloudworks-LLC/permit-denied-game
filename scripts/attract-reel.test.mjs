@@ -17,8 +17,15 @@ test('the permanent four slots and title cues match the approved edit', () => {
   const plan = selectBeats('9.9.9', sites);
   assert.ok(plan.every(choice => !choice.pick));
   const beats = plan.map(choice => choice.pin);
-  assert.deepEqual(beats.map(b => b.id), ['yard', 'austin', 'congress', 'hancock']);
+  assert.deepEqual(beats.map(b => b.id), ['yard', 'austin', 'boost', 'hancock']);
   assert.deepEqual(timeline(beats).map(cue => cue.frame), [589, 130, 295, 460]);
+  assert.deepEqual(timeline(beats).map(cue => cue.label), [
+    'HOME YARD / PROVING GROUND', 'HOME YARD / HEAVY SHOP',
+    'AUSTIN / JATO + SHAPED-CHARGE BLADE', 'CHICAGO / ILLINOIS',
+  ]);
+  const featured = selectBeats(version, sites).map(({ pick, pin }) => pick ?? pin);
+  assert.equal(featured[1].destination, site.id);
+  assert.equal(timeline(featured)[1].label, 'HOME YARD / HEAVY SHOP');
   const filter = transitions(beats);
   assert.equal(filter.match(/xfade=/g).length, 4);
   assert.match(filter, /trim=end_frame=18/);
@@ -39,10 +46,10 @@ test('priority is new destination, newly authored plan, then edit with a stable 
 });
 
 test('release picks can change the city and both action slots without reordering or leaking into the next version', () => {
-  const config = release({ featuredCity: site.id, featuredGimmick: 'hancock', featuredPayoff: 'congress' });
+  const config = release({ featuredCity: site.id, featuredGimmick: 'hancock', featuredPayoff: 'boost' });
   const cities = [...sites, { ...site, id: 'gn-9', introduced: version }];
   const plan = selectBeats(version, cities, config);
-  assert.deepEqual(plan.map(({ pin, pick }) => (pick ?? pin).id), ['yard', site.id, 'hancock', 'congress']);
+  assert.deepEqual(plan.map(({ pin, pick }) => (pick ?? pin).id), ['yard', site.id, 'hancock', 'boost']);
   assert.deepEqual(plan.map(({ pin, pick }) => (pick ?? pin).frames), [135, 165, 165, 135]);
   assert.ok(selectBeats('2.1.4', cities, config).every(x => !x.pick));
 });
@@ -57,7 +64,7 @@ test('bad pointers and missed impacts retry their own pin, while broken pins fai
     if (beat.id === 'hancock') throw Error('missed impact');
     return 'ok';
   });
-  assert.deepEqual(attempts, ['hancock', 'congress']);
+  assert.deepEqual(attempts, ['hancock', 'boost']);
   assert.equal(shot.evidence, 'ok');
   assert.match(shot.reason, /missed impact/);
   await assert.rejects(resolveBeat(plan[0], async () => { throw Error('bad pin'); }), /bad pin/);

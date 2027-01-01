@@ -4,7 +4,7 @@
 
 The first thing to do with the most powerful air force in the world is get it permission to land. Ottawa has declined.
 
-Open **Acts II–IV** on the title screen. Pick **Battle of Ottawa** or follow the link from the last base debrief. The expedition takes the city in winter. The summer variant uses the same defenses, including the ice resurfacer.
+Choose **Battle of Ottawa** after the fourth U.S. raid or use a deployment link below. The expedition takes the city in winter. The summer variant uses the same defenses, including the ice resurfacer.
 
 A career extraction or an existing Ottawa atlas clear activates **Icebreaker** and [Act IV · Joint Command](joint-command.md). Press **F** to use earned Canadian units back home, or deploy to Camp Thin Ice from your debrief.
 
@@ -15,7 +15,7 @@ A career extraction or an existing Ottawa atlas clear activates **Icebreaker** a
 | [Summer exercise](http://localhost:5173/?battle=ottawa&practice=1&season=summer) | Clear weather and green lawns make the ice and tracks easier to see. |
 | Ottawa on the world map | Earn Canada's usual references. A commissioned commander fights this battle **and** completes the Ottawa city checklist for the national clear. Without a commission, the original Canadian siege remains available. |
 
-The links use Vite's usual development port. Use your running game's port to continue an existing save. **Sieges** on the title screen still offers the original rehearsals.
+The links use Vite's usual development port. Use your running game's port to continue an existing save. Use the [capitol siege links](capitol-siege.md#try-a-run) to rehearse the original defenses.
 
 ## 1 · The river
 

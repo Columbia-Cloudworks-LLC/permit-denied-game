@@ -36,12 +36,12 @@ await withGameCapture(async ({ browser, origin }) => {
   const page = await context.newPage();
   const files = new Set();
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('request', req => {
+  context.on('weberror', event => errors.push(event.error().message));
+  context.on('request', req => {
     const { pathname } = new URL(req.url());
     if (pathname.startsWith('/assets/')) files.add(pathname);
   });
-  page.on('response', response => {
+  context.on('response', response => {
     if (new URL(response.url()).pathname.startsWith('/assets/') && !response.ok()) errors.push(response.url());
   });
   const banks = () => [...files].filter(file => file.endsWith('.mp3'));
@@ -119,11 +119,15 @@ await withGameCapture(async ({ browser, origin }) => {
   // A different region must still start with a cold module graph and no network.
   const requested = name => [...files].some(file => file.startsWith('/assets/' + name + '-'));
   for (const name of ['dubuqueMission', 'installUrban']) assert.ok(!requested(name), 'Farm loaded ' + name);
-  const authored = await page.goto(origin + '/?mode=challenge&destination=gn-4854529');
+  // Release the farm's WebGL context before the cold urban boot. Keep
+  // the installed service worker and offline state in this browser context.
+  await page.close();
+  const city = await context.newPage();
+  const authored = await city.goto(origin + '/?mode=challenge&destination=gn-4854529');
   assert.ok(authored?.fromServiceWorker(), 'Authored destination must open offline');
   // The HUD is mounted before the county and its mission are ready.
-  await page.locator('#game-root canvas').waitFor();
-  await page.locator('.travel-cover').waitFor({ state: 'hidden' });
+  await city.locator('#game-root canvas').waitFor();
+  await city.locator('.travel-cover').waitFor({ state: 'hidden' });
   for (const name of ['dubuqueMission', 'installUrban']) assert.ok(requested(name), 'Dubuque missed ' + name);
   assert.deepEqual(errors, []);
   console.log('Offline title, sound check, atlas, deployment, controls, saved dispatch and authored destination passed.');

@@ -3,7 +3,7 @@
   "beats": [
     { "slot": "origin", "frames": 135, "leadIn": 18, "dissolve": 14, "fallback": "yard" },
     { "slot": "wide", "frames": 165, "leadIn": 10, "dissolve": 10, "fallback": "austin" },
-    { "slot": "gimmick", "frames": 165, "leadIn": 10, "dissolve": 10, "fallback": "congress" },
+    { "slot": "gimmick", "frames": 165, "leadIn": 10, "dissolve": 10, "fallback": "boost" },
     { "slot": "payoff", "frames": 135, "leadIn": 10, "dissolve": 10, "fallback": "hancock" }
   ],
   "replays": {
@@ -12,12 +12,12 @@
       "start": [36.3, 69.725, -90], "light": "golden-hour"
     },
     "austin": {
-      "action": "river", "destination": "gn-4671654", "seed": 1212444600,
-      "label": "AUSTIN / TEXAS", "start": [123.2, 219.7, -90]
+      "action": "pan", "destination": "gn-4671654", "seed": 1212444600,
+      "label": "AUSTIN / TEXAS"
     },
-    "congress": {
-      "action": "bridge", "destination": "gn-4671654", "seed": 1212444600,
-      "label": "AUSTIN / CONGRESS AVENUE BRIDGE", "start": [126.4, 188, 90]
+    "boost": {
+      "action": "boost", "destination": "gn-4671654", "seed": 1212444600,
+      "label": "AUSTIN / JATO + SHAPED-CHARGE BLADE", "start": [209.4, 161, -90]
     },
     "hancock": {
       "action": "tower", "destination": "gn-4887398", "seed": 1260318023,
@@ -25,5 +25,7 @@
       "start": [115.6, 15.45, 180], "secondPass": [115.6, 14.8, 180]
     }
   },
-  "releases": {}
+  "releases": {
+    "2.0.20": { "featuredCity": "gn-4140963" }
+  }
 }

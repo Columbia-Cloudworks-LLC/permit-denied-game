@@ -33,10 +33,10 @@ html.game-playing { overscroll-behavior-y: none; }
 }
 #hud-root button { touch-action: manipulation; }
 /* Chunky equipment button, shared with the site pages that import this sheet. */
-#hud-root button, #hud-root .menu-social, body.site-page button, body.site-page .site-nav a { min-height: 44px; border: 1px solid #6d7263; border-bottom: 3px solid #0b100d; border-radius: 4px; padding: 12px 16px; color: var(--cream); background: linear-gradient(#39403a, #292f29); font: bold 12px/1.35 var(--mono); letter-spacing: .055em; cursor: pointer; box-shadow: inset 0 1px #ffffff0d, 0 2px 3px #0003; }
-#hud-root button, #hud-root .menu-social { transition: background .12s, transform .12s; }
-#hud-root button:hover, #hud-root .menu-social:hover { background: #454d40; border-color: var(--yellow); }
-#hud-root button:active, #hud-root .menu-social:active { transform: translateY(2px); border-bottom-width: 1px; }
+#hud-root button, #hud-root .menu-social, #hud-root a.desk-option, body.site-page button, body.site-page .site-nav a { min-height: 44px; border: 1px solid #6d7263; border-bottom: 3px solid #0b100d; border-radius: 4px; padding: 12px 16px; color: var(--cream); background: linear-gradient(#39403a, #292f29); font: bold 12px/1.35 var(--mono); letter-spacing: .055em; cursor: pointer; box-shadow: inset 0 1px #ffffff0d, 0 2px 3px #0003; }
+#hud-root button, #hud-root .menu-social, #hud-root a.desk-option { transition: background .12s, transform .12s; }
+#hud-root button:hover, #hud-root .menu-social:hover, #hud-root a.desk-option:hover { background: #454d40; border-color: var(--yellow); }
+#hud-root button:active, #hud-root .menu-social:active, #hud-root a.desk-option:active { transform: translateY(2px); border-bottom-width: 1px; }
 #hud-root button:disabled { opacity: .4; cursor: default; transform: none; }
 #hud-root button.primary { background: var(--yellow); color: var(--ink); border-color: #f0cf73 #a57a26 #735620; }
 #hud-root button.primary:hover { background: #efc45a; }
@@ -95,7 +95,7 @@ h1:focus, .panel:focus { outline: none; }
 .tagline { font: italic 18px Georgia, serif; color: #d9bc7c; margin: 14px 0 8px; }
 .menu-body > .primary { width: 100%; min-height: 56px; }
 #hud-root .ignition { display: flex; align-items: center; gap: 18px; text-align: left; margin: 24px 0 16px; padding: 18px 22px; font-size: 18px; }
-.ignition > span:last-child { margin-left: auto; font-size: 28px; }
+.ignition > span:last-child { position: absolute; right: 16px; font-size: 28px; }
 .ignition-symbol { display: inline-flex; align-items: center; justify-content: center; width: 2.45em; height: 2.45em; border: 2px solid #584d27; border-radius: 50%; flex-shrink: 0; }
 .ignition-symbol .menu-icon { width: 1.35em; height: 1.35em; }
 .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
@@ -234,7 +234,6 @@ dt { color: #d9b96f; font: bold 11px/1.5 var(--mono); } dd { margin: 0; color: #
 @media (max-height: 740px) and (min-width: 621px) {
   .title-open h1 { font-size: 54px; max-width: none; }
   .title-open .menu-heading { padding-top: 22px; }
-  .title-open .ignition { margin-top: 18px !important; padding-top: 14px !important; padding-bottom: 14px !important; }
 }
 .session h3 { width: 100%; margin: 6px 0 0; color: #cab67e; font: 10px var(--mono); letter-spacing: .1em; }
 #game-root canvas:focus { outline: none; }

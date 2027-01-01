@@ -5,9 +5,16 @@ export async function prepareScene(beat) {
   const game = window.game;
   const renderer = game.renderer;
   const { action, seed, destination, start, frames } = beat;
-  const wide = action === 'pan' || action === 'river';
+  const wide = action === 'pan';
   const upgrades = game.career.profile.coreUpgrades;
   for (const key of Object.keys(upgrades)) upgrades[key] = wide ? 0 : 10;
+  if (action === 'boost') {
+    const gear = game.career.profile.attachments;
+    gear.unlockedTiers = { explosive_blade: 3, jato_thrusters: 3 };
+    gear.equippedBladeSlot = 'explosive_blade';
+    gear.equippedAuxSlot = 'jato_thrusters';
+    await game.ensureKit();
+  }
   game.reset('same');
   renderer.airlift?.landForRecording();
   await game.ensureResponse();
@@ -38,6 +45,11 @@ export async function prepareScene(beat) {
     game.dozer.elev = game.ground(x, y);
   }
   if (start) position(start);
+  if (action === 'boost') {
+    // Roll in with a full charge. The actual ignition, hits and blasts
+    // below use the same ability queue and collision path as a player.
+    game.kit.stepRig(game.rig, game.rig.blade.cooldown, { cellsDestroyed: 0, vehiclesWrecked: 0 });
+  }
   const anchor = action === 'pan' && town.buildings.reduce((best, building) =>
     !best || building.floors > best.floors ? building : best, null);
   if (action === 'pan' && !anchor) throw Error('No skyline to frame');
@@ -57,13 +69,14 @@ export async function prepareScene(beat) {
   function nextTick(i) {
     switch (action) {
       case 'yard': return at(i, [[-18,0],[0,9],[35,54],[38,54],[74,143],[111,256],[135,338]]);
+      case 'boost': return at(i, [[-10,22],[0,27],[18,35],[31,39],[44,45],[68,82],[76,87],[106,121],[134,151],[165,202]]);
       case 'bridge': return at(i, [[-10,0],[0,8],[43,53],[46,53],[99,106],[143,183],[165,230]]);
       case 'tower': return at(i, [[-10,769],[0,782],[21,826],[23,826],[46,897],[103,1257],[135,1320]]);
       case 'ram': return (beat.skipTicks ?? 0) + (i + beat.leadIn) * 2;
       default: return 21 + (i + beat.leadIn) * 2;
     }
   }
-  let tick = 0;
+  let tick = 0, boosted = false;
   const dropped = () => bridge.spans.some(span => span.phase !== 'up');
   function advance() {
     if (action === 'tower' && tick === 768) {
@@ -72,6 +85,11 @@ export async function prepareScene(beat) {
     }
     let throttle = 1;
     if (action === 'pan') throttle = 0;
+    if (action === 'boost') {
+      if (tick === 5) game.queueAbility('arm');
+      if (tick === 27) game.queueAbility('aux');
+      if (tick >= 191) throttle = 0;
+    }
     if (action === 'yard' && tick > 185) throttle = -1;
     if (action === 'ram' && tick >= beat.reverseTick) throttle = -1;
     if (action === 'bridge' && dropped()) throttle = tick < 100 ? -1 : 0;
@@ -80,6 +98,7 @@ export async function prepareScene(beat) {
     }
     game.input.setTouch({ throttle, steer: 0, blade: !wide && throttle === 1 });
     game.step(1 / 60);
+    if (action === 'boost' && game.rig.aux.burn > 0) boosted = true;
     tick++;
   }
 
@@ -95,9 +114,6 @@ export async function prepareScene(beat) {
       const a = ease((i + 5) / 43), b = ease((i - 38) / 91);
       aim(36.3, mix(d.y, 57.645, .043 + a * .19 + b * .39) + .68 * b, .7 + .55 * a,
         3.96 - 1.31 * a - .55 * b, 1148 - 38 * b, 440 + 96 * a - 23 * b);
-    } else if (action === 'river') {
-      const a = ease((i + 14) / 187);
-      aim(mix(124, 111, a), mix(208, 166, a), mix(1, 56, a), curve(1.33, .183, a), 1130, 455);
     } else if (action === 'pan') {
       // Start on the tallest building, ease toward the game's own overview.
       game.frameNhood(0);
@@ -109,6 +125,10 @@ export async function prepareScene(beat) {
       renderer.camX = mix((x - y) * 22, renderer.camX / renderer.zoom, a * .72) * zoom - 325;
       renderer.camY = mix((x + y) * 11 - z * 14, renderer.camY / renderer.zoom, a * .72) * zoom - 25;
       renderer.zoom = zoom;
+    } else if (action === 'boost') {
+      const launch = ease((i - 4) / 47), clear = ease((i - 105) / 55);
+      aim(d.x, d.y - .45 - 2.35 * launch + 4 * clear, d.elev + 1.4,
+        curve(3.98, 1.86, launch) - .48 * clear, 1180, 456 + 55 * launch);
     } else if (action === 'bridge') {
       const a = ease((i + 10) / 56), b = ease((i - 38) / 131);
       aim(start[0] - .75 * a, d.y + 1.7 + 5 * b + Math.max(0, start[1] + 9.5 - d.y) * .55 * b,
@@ -127,7 +147,7 @@ export async function prepareScene(beat) {
 
   window.reelFrame = (frame, capture = true) => {
     // A named replay can be featured in either of the last two slots.
-    const duration = action === 'tower' ? 135 : action === 'bridge' ? 165 : frames;
+    const duration = action === 'tower' ? 135 : action === 'bridge' || action === 'boost' ? 165 : frames;
     const i = frame < 0 ? frame : frame * duration / frames;
     const next = nextTick(i);
     while (tick < next) advance();
@@ -135,7 +155,7 @@ export async function prepareScene(beat) {
     renderer.noHud = true;
     renderer.layout(1600, 900, 0, 0);
     for (let n = frame === -beat.leadIn ? 4 : 1; n; n--) {
-      if (action === 'tower' || action === 'river') renderer.facadeDetail = .67;
+      if (action === 'tower' || wide) renderer.facadeDetail = .67;
       renderer.draw(town, game.dozer, game.particles, game.birds, n > 1 ? 1 / 60 : 1 / 30, true);
       renderer.hudOverlay.visible = false;
       renderer.cashPopups.root.visible = action === 'tower' || action === 'ram';
@@ -151,6 +171,7 @@ export async function prepareScene(beat) {
     }
     if (!capture) return;
     const evidence = { tick, cells: game.runCells };
+    if (action === 'boost') Object.assign(evidence, { boosted, blasts: game.rig.blade.blasts });
     if (action === 'bridge') evidence.dropped = dropped();
     if (action === 'tower') {
       evidence.phase = tower.coreCollapse.phase;

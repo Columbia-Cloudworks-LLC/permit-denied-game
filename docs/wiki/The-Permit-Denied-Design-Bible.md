@@ -15,6 +15,8 @@ Use the [research prompts](../prompts/README.md) to gather local evidence. Keep 
 
 ## Choose a contract
 
+Choose **Play** to open the atlas. Use **Search** to return to a recent stop. **Home Yard** takes you to Villa Porvenir. **Designer** opens the [editor](../asset-editor.md). The row below holds **Settings**, **Controls**, **About** and a speaker icon. Tap the speaker to turn sound on or off.
+
 | If the player wants to… | Choose | How you know it works |
 | --- | --- | --- |
 | Explore a layout or practice a hit | Sandbox | The player can repeat the approach without the county clock. Sandbox gives no campaign clear. |
@@ -32,7 +34,7 @@ Use the [research prompts](../prompts/README.md) to gather local evidence. Keep 
 
 ### Take Public Works into the campaign
 
-Open **Public Works** on the title screen. Choose **3 Tail** and hold **W + Space**. Release both keys as soon as the dump truck swings. Leave the lane clear so No. 14 can sweep the inspection car into the permit booth.
+Open [Public Works order 014](https://permitdenied.app/?job=public-works) to practice at the crossing. Choose **3 Tail** and hold **W + Space**. Release both keys as soon as the dump truck swings. Leave the lane clear so No. 14 can sweep the inspection car into the permit booth.
 
 If the car damages the booth and your dozer never touches it, you earn the $900 county bonus and see the [receipt joke](./The-Big-List-of-Jokes.md#physical-comedy). If the plow misses, finish the booth yourself.
 
@@ -42,10 +44,10 @@ In Time Challenge or Sandbox, press **C** to open [county dispatch](../traffic.m
 
 1. In a county, tap a ready plow, hydrant or lightning bolt and tap the street you want to use. The nearest eligible service responds. The clock keeps running. Tap the same icon again before choosing a spot to cancel. [Check the field controls](../live-controls.md).
 2. To turn a [herd](../wildlife.md) through a roadblock, tap the antlers and mark the open ground behind the patrol. Allow time for the herd to turn. Watch for the [county response](../county-response.md) on the next approach.
-3. Try a [capitol siege](../capitol-siege.md) in Time Challenge. A Washington, D.C. win unlocks the U.S. commission and [four base raids](../act-two.md). Choose **Acts II–IV** to reach the [Battle of Ottawa](../battle-of-ottawa.md).
+3. Try a [capitol siege](../capitol-siege.md) in Time Challenge. A Washington, D.C. win unlocks the U.S. commission and [four base raids](../act-two.md). Choose **Act II · Take Command** after the D.C. win. The fourth U.S. raid leads to the [Battle of Ottawa](../battle-of-ottawa.md).
 4. Win the expedition in career play or use an existing Ottawa atlas clear to unlock the Canadian commission. Capture the four Canadian posts to expand your roster. For a [joint order](../joint-command.md), tap a unit, the chain and the first target. Tap a ready unit from the other country and its target. Both units reload 20% faster for that order.
 
-Use **Practice** to try a locked post without changing your career. For diagnostic controls, open **Settings → Debug tools · Test map**. If you are already driving, confirm that you want to replace the current run.
+A direct link to a locked post starts a practice run without changing your career. For diagnostic controls, open **Settings → Debug tools · Test map**. If you are already driving, confirm that you want to replace the current run.
 
 ## Write the joke
 

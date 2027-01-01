@@ -6,7 +6,7 @@ Ottawa signed the surrender. Four base commanders returned their copies marked *
 
 A career win at the [Battle of Ottawa](battle-of-ottawa.md) or an existing Ottawa clear on the atlas puts **Icebreaker** on your radio immediately. A Washington, D.C. clear gives you the [American commission](act-two.md). They work independently. The expedition keeps its own medals and leaves your atlas references alone.
 
-Open **Acts II–IV** on the title screen. Switch between **II · United States** and **IV · Canada**. **Deploy** counts toward your career. **Practice** gives you the roster for that post, regardless of progress. A locked post opened by URL becomes practice. **Two Flags** gives you every unit in a county or at Fort Midnight Sun without changing your record.
+Choose **Act IV · Canadian Raids** after winning in Ottawa or open a post below. Add `&practice=1` to a post link to use its roster without changing your career. A link to a locked post always starts practice. **Two Flags** gives you every unit in a county or at Fort Midnight Sun without changing your record.
 
 | Canadian post | What to watch for | Reward |
 | --- | --- | --- |
