@@ -140,3 +140,22 @@ function encodeRuns(text) {
   }
   return result.reverse().join("");
 }
+
+/**
+ * Share region and feature codes in the generated atlas. Emit ordinary array
+ * literals so the browser does no unpacking when the map opens.
+ * @param {unknown[][]} rows
+ */
+export function placeRowsModule(rows) {
+  const codes = new Map();
+  const records = rows.map(row => {
+    const values = row.map((value, column) => {
+      if ((column !== 2 && column !== 9) || typeof value !== "string") return JSON.stringify(value);
+      if (!codes.has(value)) codes.set(value, "code" + codes.size);
+      return codes.get(value);
+    });
+    return "[" + values.join(",") + "]";
+  });
+  const declarations = Array.from(codes, ([code, name]) => "const " + name + "=" + JSON.stringify(code) + ";");
+  return declarations.join("\n") + "\nexport const PLACES=[" + records.join(",") + "];";
+}

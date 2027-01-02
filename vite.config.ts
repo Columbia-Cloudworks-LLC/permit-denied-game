@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 import { facebookMetadata, facebookPageUrl } from "./scripts/facebook-metadata.mjs";
 import { version } from './package.json';
 import { reelAssets } from "./scripts/attract/pack.mjs";
-import { compactRawJson } from "./scripts/compact-raw-json.mjs";
+import { compactRawJson, placeRowsModule } from "./scripts/compact-raw-json.mjs";
 
 /** Heavy generation matrices. Windows also runs the cross-mode map checks. */
 const INTEGRATION_TESTS = [
@@ -69,12 +69,17 @@ function atlasCards(): Plugin {
     name: 'atlas-plan-cards',
     configureServer(server) { dev = server; },
     async load(id, options) {
-      if (options?.ssr || !id.endsWith('/src/world/planCards.ts')) return;
+      const places = !dev && id.endsWith('/src/world/places.ts');
+      if (options?.ssr || (!places && !id.endsWith('/src/world/planCards.ts'))) return;
       const server = dev ?? await createServer({
         configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true },
         server: { middlewareMode: true, hmr: false, watch: null },
       });
       try {
+        if (places) {
+          const { PLACES } = await server.ssrLoadModule('/src/world/places.ts');
+          return placeRowsModule(PLACES);
+        }
         const { planCards } = await server.ssrLoadModule('/src/world/planCards.ts');
         return 'export const planCards = ' + JSON.stringify(planCards) + ';';
       } finally {

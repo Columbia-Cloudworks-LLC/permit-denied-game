@@ -24,6 +24,10 @@ The Midtown overview uses the rush preset and the nearest 40 eligible cores with
 - **Memory** estimates JavaScript allocation from positive heap growth between consecutive main-thread V8 collections. This excludes the tails outside the first and last collections, native memory and GPU storage. Collection durations and GPU query times are separate from CPU and frame intervals. The GPU timer covers the final Pixi render. It may be unavailable or disjoint.
 - **Parity** uses an independent 60 Hz fixed-step replay. It renders every tick through 120, then advances between later checkpoints. The comparator checks eight PNGs per mode, live and submitted counts, body IDs, material arrays, and state fingerprints. It returns a failure for any differing pixel or state, missing strict effect, or incompatible workload. A desktop trace cannot establish a mobile frame-rate guarantee.
 
+### Checking the release build
+
+Before shipping a renderer change, run `npm run test:startup` on the release build with its matching reel, full deployment SHA and public metadata. A local build can leave a few hundred bytes of apparent headroom that the release metadata consumes. Check cumulative gameplay bytes as well as the size of each script.
+
 ### Checking long frames
 
 Pair each cold launch with the other build and repeat in reverse order. For each mode, report P99 from both full runs and check the counts for all 40 towers falling. Keep strict and standard results separate. For each frame, intersect every main-thread collection with the frame interval and take the union of those overlaps. Several short collections can together exceed 16.6 ms even if the longest event looks safe. Inspect the release frame separately from steady play. A GC event overlapping a slow frame does not explain all of its time.
