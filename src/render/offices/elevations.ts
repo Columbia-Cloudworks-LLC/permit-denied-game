@@ -250,21 +250,11 @@ function upper(p: Pen, b: Building, front: boolean, i: number, f: number, detail
 export function wall(g: Graphics, b: Building, s: WallSpan, alpha: number, detail: boolean) {
   if (s.visual === "broken-edge") return false;
   const front = s.dir === "south",
-    f = s.floor,
-    cs = b.cellSize;
+    f = s.floor;
   for (let i = front ? s.gx0 : s.gy0; i <= (front ? s.gx1 : s.gy1); i++) {
     const c = b.grid[f]?.[front ? i : s.gx0]?.[front ? s.gy0 : i];
     if (!c?.exterior[s.dir] || !cellPresent(c) || c.cladding?.hp === 0) continue;
-    const p = new Pen(
-      g,
-      (u, z, d = 0) => ({
-        x: b.x + (c.gx + (front ? u : 1)) * cs + (front ? 0 : d),
-        y: b.y + (c.gy + (front ? 1 : u)) * cs + (front ? d : 0),
-        z: f * H + z * (1 - (c.sag * 0.38) / H),
-      }),
-      alpha,
-      1,
-    );
+    const p = Pen.wall(g, b, c, front, f, alpha);
     if (!panePresent(c)) fracture(p, finishOf(b).frame, b.archetypeId !== slab);
     else if (f) upper(p, b, front, i, f, detail);
     else lobby(p, b, front, i, detail);

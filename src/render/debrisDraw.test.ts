@@ -1,7 +1,7 @@
 import './installCityArt';
 import { ParticlePool } from '../fx/particles';
 import { drawParticle, drawParticleSpeck } from './effectsDraw';
-import { illuminate } from "./lighting";
+import { daylight, illuminate, setSunlight } from "./lighting";
 import { describe, expect, it } from 'vitest';
 import { Graphics } from 'pixi.js';
 import { PileField } from '../sim/pile';
@@ -28,6 +28,37 @@ function fills(r: Rubble): number[] {
   g.destroy();
   return colors;
 }
+
+it('keeps each slab independent across page changes and refreshes its lighting', () => {
+  const sun = daylight();
+  const paint: number[] = [];
+  const g = new Graphics();
+  Object.assign(g, {overviewFaces: {
+    beginSlab: () => true,
+    slabFace(...args: number[]) { paint.push(...args); },
+  }});
+  function read(r: Rubble) {
+    paint.length = 0;
+    r.pitch = .23;
+    drawDebris(g,r);
+    return paint.slice();
+  }
+  try {
+    const target = body('concrete','remnant','chunk'), initial = read(target);
+    expect(initial.length).toBeGreaterThan(0);
+    for (let i=0; i<96; i++) read(body(i%2 ? 'brick' : 'concrete','remnant','chunk',17+i));
+    expect(read(target)).toEqual(initial);
+    setSunlight({...sun, warmth:sun.warmth+.7, direct:sun.direct+.15});
+    const relit = read(target);
+    expect(relit).not.toEqual(initial);
+    expect(relit).toEqual(read({...target}));
+    setSunlight(sun);
+    expect(read(target)).toEqual(initial);
+  } finally {
+    setSunlight(sun);
+    g.destroy();
+  }
+});
 
 describe('debris reads as its material', () => {
   it('bonds brick remnants with mortar and leaves fragments as single bricks', () => {

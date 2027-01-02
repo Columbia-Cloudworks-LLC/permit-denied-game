@@ -72,7 +72,11 @@ export function initializeCore(b: Building, definition: CoreCollapseDef): void {
 export function stepCoreCollapse(b: Building, dt: number, result: StructureStepResult, particles: ParticlePool, events: WorldEvent[]): void {
   const s = b.coreCollapse!, def = s.definition;
   // Local damage does not sever the load path of the entire facade above it.
-  for (const c of b.cells) if (c.state === 'breached') dropBreachedCell(b, c, result);
+  // Release consumes every non-silo cell. Only a separate silo can
+  // still breach while the frozen shell is descending.
+  if (s.phase === 'standing' || s.phase === 'warning' || b.silos?.length) {
+    for (const c of b.cells) if (c.state === 'breached') dropBreachedCell(b, c, result);
+  }
   if (s.phase === 'settled') { b.structureDirty = false; return; }
   updateCoreCapacity(b, s, particles, events);
   if (s.phase === 'standing' || s.phase === 'warning') {
@@ -117,10 +121,19 @@ function beginCoreFall(b: Building, s: CoreCollapseState, result: StructureStepR
   // Preserve the exterior and exposed top floor still attached at release. The live cells are
   // consumed below for collisions and payouts, even on frames skipped by the renderer.
   if (!b.openDecks) {
+    // Freeze the list and grid together. Avoid scanning the snapshot a
+    // second time to decide whether to preserve shop fixtures.
     const grid = b.grid.map(f => f.map(column => column.slice()));
-    const cells = b.cells.map(c => grid[c.floor][c.gx][c.gy] = { ...c });
+    const cells = new Array<Cell>(b.cells.length);
+    let breached = false;
+    for (let i = 0; i < b.cells.length; i++) {
+      const c = b.cells[i];
+      cells[i] = grid[c.floor][c.gx][c.gy] = { ...c };
+      if (!c.floor && c.state === 'gone') breached = true;
+    }
+
     const shell = { ...b, cells, grid, roofs: b.roofs.map(r => ({ ...r })), rooftop: b.rooftop.map(f => ({ ...f })) };
-    if (!b.strippedCrown && cells.some(c => c.floor === 0 && c.state === 'gone')) {
+    if (!b.strippedCrown && breached) {
       // The breached shop remains visible below the first sinking slab.
       // Ground tiles survive collapseInterior, but the fixtures do not.
       shell.fixtures = b.fixtures.filter(f => f.floor === 0 && !f.broken).map(f => ({ ...f }));
@@ -161,15 +174,19 @@ function collapseInterior(b: Building, s: CoreCollapseState): void {
   }
 }
 
+export function coreDrop(count: number, progress: number): number {
+  // Accelerate between floors, checking momentum as each slab hits the next.
+  // This mapping stays monotone and preserves the authored duration and mass.
+  const floors = count * progress ** 1.78;
+  const phase = floors - Math.floor(floors);
+  return FLOOR_Z * (floors - .105 * Math.sin(2 * Math.PI * phase));
+}
+
 /** Drop the stack floor by floor, emitting one impact pulse per storey passed. */
 function advanceCoreFall(b: Building, s: CoreCollapseState, dt: number, result: StructureStepResult): void {
   s.elapsed += dt;
   const progress = Math.min(1, s.elapsed / s.definition.duration);
-  // Accelerate between floors, checking momentum as each slab hits the next.
-  // This mapping stays monotone and preserves the authored duration and mass.
-  const floors = b.floors * progress ** 1.78;
-  const phase = floors - Math.floor(floors);
-  s.drop = FLOOR_Z * (floors - .105 * Math.sin(2 * Math.PI * phase));
+  s.drop = coreDrop(b.floors,progress);
   const pulses = Math.min(b.floors, 1 + Math.floor(s.drop / FLOOR_Z));
   while (s.pulses < pulses) {
     const mass: CoreImpact['mass'] = {};

@@ -8,6 +8,7 @@ import { createRoadVehicle, roadSpeed, stepRoadVehicle } from "../vehicle/roadVe
 import { createTown } from "../world/town";
 import {
   addDebrisBody,
+  reserveRubble,
   crushBody,
   obstructionAt,
   spawnCollapseDebris,
@@ -412,4 +413,28 @@ describe("obstruction query and restart", () => {
     expect(out.debrisLoad).toBeGreaterThanOrEqual(0);
     expect(Array.isArray(out.events)).toBe(true);
   });
+});
+
+it('issues pristine rubble once in ID order and keeps growing past the idle reservation', () => {
+  function release(warm: boolean) {
+    const town = createTown({seed:413});
+    const spare = warm ? reserveRubble(town,2).slice() : [];
+    expect(town.rubble).toHaveLength(0);
+    const init = {x:1, y:2, w:.23, d:.41, layer:'fragment' as const, material:'concrete' as const};
+    const a = addDebrisBody(town,{...init, tint:0, yardOwner:'hall', omega:2.3, vx:-.2});
+    const b = addDebrisBody(town,{...init, seed:0, mass:.57, heading:1, material:'wood'});
+    const c = addDebrisBody(town,init);
+    if (warm) {
+      expect(a).toBe(spare[1]);
+      expect(b).toBe(spare[0]);
+      expect(spare).not.toContain(c);
+    }
+    expect(new Set(town.rubble).size).toBe(3);
+    expect(b).not.toHaveProperty('tint');
+    expect(c).not.toHaveProperty('tint');
+    expect(a.tint).toBe(0);
+    expect(a.yardOwner).toBe('hall');
+    return town.rubble;
+  }
+  expect(release(true)).toEqual(release(false));
 });

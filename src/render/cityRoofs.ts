@@ -1,3 +1,4 @@
+import { staticTrim } from './staticTrim';
 import { rooftopCells } from '../structure/rooftop';
 import type { Building } from '../structure/types';
 import type { Town } from '../world/town';
@@ -19,7 +20,7 @@ export function roofScreens(town: Town, district: District) {
       const cost = Math.abs(i + width / 2 - b.w / 2) + Math.abs(j + 1 - b.d / 2);
       if (cost >= best || occupied.some(p => p.gx >= i && p.gx < i + width && p.gy >= j && p.gy < j + 2)) continue;
       best = cost;
-      b.placeRoof = screen(b, district, tank, i, j, width, choice);
+      b.placeRoof = staticTrim(screen(b, district, tank, i, j, width, choice));
     }
   }
 }

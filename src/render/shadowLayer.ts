@@ -4,7 +4,7 @@ import { cityArt } from './cityArt';
 import type { OverviewMesh } from './overviewMesh';
 import { AlphaFilter, Bounds, Container, type Graphics, type Renderer, type WebGLRenderer } from "pixi.js";
 import type { DebugView } from "../debug/view";
-import { ISO_H, ISO_W, ISO_Z } from "../game/constants";
+import { FLOOR_Z, ISO_H, ISO_W, ISO_Z } from "../game/constants";
 import type { Building, Prop } from "../structure/types";
 import type { Dozer } from "../vehicle/dozer";
 import type { VehicleState } from "../vehicle/types";
@@ -12,7 +12,7 @@ import { screenAabbVisible, worldBoundsToScreen } from "../world/iso";
 import type { Town } from "../world/town";
 import { groundPatchContains, surfaceAt } from "../world/terrain";
 import type { SeasonId } from "../world/season";
-import { drawFootings, drawStructureShade, mergeColumns, shadowColumns } from "./buildingShade";
+import { drawFootings, drawStructureShade, fallingColumns, mergeColumns, shadowColumns } from "./buildingShade";
 import { DrawCache, type CachedDraw } from "./drawCache";
 import type { ForestGarnish } from "./forestCanopy";
 import { daylight } from "./lighting";
@@ -175,14 +175,32 @@ export class ShadowLayer {
       if (!view.walls) return [];
       const saved = b.silos && !moving && this.binColumns.get(b);
       if (saved && saved.version === baseVersion) return runs = saved.runs;
-      runs = mergeColumns(shadowColumns(b, view.maxFloor));
+      runs = b.coreCollapse?.phase === 'falling' ? fallingColumns(b, view.maxFloor)
+        : mergeColumns(shadowColumns(b, view.maxFloor));
       if (b.silos && !moving) this.binColumns.set(b, {version:baseVersion, runs});
       return runs;
     };
     // An empty Graphics contributes the origin to Pixi's filter bounds.
     // Keep collapsed casters separate so grouping cannot shift shadow sampling.
     this.silhouettes.push({ key, version, retain: !moving && !b.fullyDown, run: g => drawStructureShade(g, b, view, detail, columns()) });
-    if (view.walls) this.contacts.push({ key, version:baseVersion, retain: !moving, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
+    if (view.walls) {
+      const core = b.coreCollapse;
+      let contactVersion = baseVersion;
+      // A falling tower moves its sun shadow every frame. Its footing is
+      // fixed until the next floor crossing unless a band is fading in or
+      // out. Reuse that projection only while all visible contacts are flat.
+      if (core?.phase === 'falling') {
+        const floor = Math.floor(core.drop/FLOOR_Z);
+        const cols = columns();
+        let fixed = true;
+        for (const c of cols) if (c.lo < 1 && (c.lo !== 0 || c.exposure !== 1)) {
+          fixed = false;
+          break;
+        }
+        if (fixed) contactVersion = `foot:${floor}:${view.maxFloor}:${this.field?.revision}:${this.footingStrength(b,town)}`;
+      }
+      this.contacts.push({ key, version:contactVersion, retain: !moving, run: g => drawFootings(g, columns(), this.footingStrength(b, town)) });
+    }
   }
 
   prop(p: Prop, season: SeasonId, version: string | number): void {
@@ -216,15 +234,21 @@ export class ShadowLayer {
   }
 
   groupParked = false;
+  readonly #vehiclePoses = new WeakMap<VehicleState, NonNullable<Parameters<typeof vehicleShade>[3]>>();
 
   vehicle(v: VehicleState, version: string, offsetX = 0, offsetY = 0): void {
     const retain = this.groupParked && !!v.residential && v.status === "operational";
     const key = "v" + v.id;
-    // Both shadow passes use the same exact physics pose. Keep the scratch
-    // array local to this submission so it cannot outlive a simulation step.
-    let poses: Parameters<typeof vehicleShade>[3];
-    this.silhouettes.push({ vehicle: v, key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, false, poses = []) });
-    this.contacts.push({ vehicle: v, key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, true, poses) });
+    // A cache hit can skip either pass. Reuse values only when the
+    // silhouette actually ran for this submission, otherwise refill them.
+    let poses = this.#vehiclePoses.get(v);
+    if (!poses) this.#vehiclePoses.set(v, poses = []);
+    let ready = false;
+    this.silhouettes.push({ vehicle: v, key, version, offsetX, offsetY, retain, run: g => {
+      vehicleShade(g, v, false, poses);
+      ready = true;
+    } });
+    this.contacts.push({ vehicle: v, key, version, offsetX, offsetY, retain, run: g => vehicleShade(g, v, true, poses, ready) });
   }
 
   player(d: Dozer, recovery = false, key = 'player', strength = 1): void {

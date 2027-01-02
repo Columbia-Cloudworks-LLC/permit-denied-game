@@ -1,3 +1,4 @@
+import { wheelPanels, type Wheel } from './wheelPanels';
 import type { VehicleState } from '../vehicle/types';
 import { partPose } from '../vehicle/runtime';
 import { PartSkin } from './modularVehicle';
@@ -218,6 +219,9 @@ export class Model {
 
 // Deep sidewalls and pressed-steel hubs. The outside face turns with its axle.
 export function roadWheel(m: PartSkin, v: VehicleState, road: boolean) {
+  wheelPanels(m,v,road,paintWheel);
+}
+function paintWheel(m: Wheel, v: VehicleState, road: boolean) {
   const { q, p, d } = m,
     heavy = d.id.startsWith('guard-') || d.id === 'tactical-van' || d.id === 'dot-dump-truck';
   const lift = d.id === 'forklift',

@@ -1,4 +1,5 @@
 import { contactPlane, heightAt, type Relief } from "../world/elevation";
+import { ISO_H, ISO_W, ISO_Z } from '../game/constants';
 import { worldToScreen } from "../world/iso";
 
 type Point = { x: number; y: number; z?: number };
@@ -41,7 +42,12 @@ export const groundPoint = (x: number, y: number, z = 0) => worldToScreen(x, y, 
  * leaves pavement, striping and cast shadows hanging beyond the cut. */
 function clipped(points: readonly Point[], f: Relief) {
   const xmax = f.ox + f.cols - 1, ymax = f.oy + f.rows - 1;
-  if (points.every(p => p.x >= f.ox && p.x <= xmax && p.y >= f.oy && p.y <= ymax)) return points;
+  let inside = 0;
+  for (; inside < points.length; inside++) {
+    const p = points[inside];
+    if (p.x < f.ox || p.x > xmax || p.y < f.oy || p.y > ymax) break;
+  }
+  if (inside === points.length) return points;
   for (const [axis, bound, sign] of [["x",f.ox,1],["x",xmax,-1],["y",f.oy,1],["y",ymax,-1]] as const) {
     const out: Point[] = [];
     let a = points.at(-1)!;
@@ -61,25 +67,28 @@ function clipped(points: readonly Point[], f: Relief) {
 }
 
 /** Split outlines at a subcell cadence, including long lot boundaries and cut road shoulders. */
-export function drape(points: readonly Point[], offset = 0): number[] {
+export function drape(points: readonly Point[], offset = 0, out?: number[]): number[] {
   if (receiver && !tangent) points = clipped(points, receiver);
-  return drapeUnclipped(points, offset);
+  return drapeUnclipped(points, offset, out);
 }
 
 /** Visual continuations can cross the survey line. Height still clamps to the edge. */
-export function drapeUnclipped(points: readonly Point[], offset = 0): number[] {
+export function drapeUnclipped(points: readonly Point[], offset = 0, result: number[] = []): number[] {
   let a = points[points.length - 1];
-  const result: number[] = [];
+  let cursor = 0;
   for (const b of points) {
     const dx = b.x - a.x, dy = b.y - a.y;
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 2));
+    const za = a.z ?? 0, zb = b.z ?? 0;
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
-      const z = (a.z ?? 0) * (1 - t) + (b.z ?? 0) * t;
-      const p = groundPoint(a.x + dx * t, a.y + dy * t, z + offset);
-      result.push(p.x, p.y);
+      const z = za * (1 - t) + zb * t;
+      const x = a.x + dx * t, y = a.y + dy * t;
+      result[cursor++] = (x-y)*ISO_W;
+      result[cursor++] = (x+y)*ISO_H - (groundZ(x,y) + (z + offset))*ISO_Z;
     }
     a = b;
   }
+  if (result.length !== cursor) result.length = cursor;
   return result;
 }

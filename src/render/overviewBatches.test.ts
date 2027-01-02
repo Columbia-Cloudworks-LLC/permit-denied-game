@@ -142,3 +142,16 @@ it('keeps zeroes, subpixel depths and ties stable across growth, reuse and large
   cache.clear();
   check();
 });
+
+it('keeps dense clouds in stable painter order for signed and nearly equal depths', () => {
+  const cache = new OverviewBatches();
+  const pieces = Array.from({length: 9200}, (_, i) => art(i.toString(), i % 7 ?
+    (i%2 ? 1 : -1)*(57222 + (i*387 % 41)*1e-8) : 0));
+  for (let i = 0; i < 4; i++) {
+    const sorted = [...pieces].sort((a,b) => a.depth-b.depth);
+    expect(cache.sort(pieces).map(c=>c.key)).toEqual(sorted.map(c=>c.key));
+    if (i===0) pieces[189].depth = -1e6;
+    if (i===1) pieces.reverse();
+    if (i===2) pieces.length = 42;
+  }
+});

@@ -180,17 +180,11 @@ export function drawFaceWindow(
   color: number,
   alpha: number,
 ): void {
-  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-  const p = (u: number, v: number) => {
-    const x = lerp(x0, x1, u);
-    const y = lerp(y0, y1, u);
-    const z = lerp(z0, z1, v);
-    return worldToScreen(x, y, z);
-  };
-  const a = p(u0, v1);
-  const b = p(u1, v1);
-  const e = p(u0, v0);
-  solidFace(g, a.x, a.y, b.x, b.y, e.x, e.y, color, alpha);
+  const ax = x0 + (x1 - x0) * u0, ay = y0 + (y1 - y0) * u0;
+  const bx = x0 + (x1 - x0) * u1, by = y0 + (y1 - y0) * u1;
+  const top = (z0 + (z1 - z0) * v1) * ISO_Z, bottom = (z0 + (z1 - z0) * v0) * ISO_Z;
+  const sx = (ax - ay) * ISO_W, sy = (ax + ay) * ISO_H;
+  solidFace(g, sx, sy - top, (bx - by) * ISO_W, (bx + by) * ISO_H - top, sx, sy - bottom, color, alpha);
 }
 
 /** @deprecated Use roofSlopeLight — fixed sun, not camera facing. */
@@ -228,7 +222,7 @@ export function drawWorldPoly(
   if (verts.length < 3) return;
   if (!currentGround()) return drawSlopedQuad(g, verts, fill, fill, alpha);
   const fast = (g as FaceGraphics).overviewFaces;
-  const pts = drape(verts);
+  const pts = drape(verts, 0, fast ? drapedPanel : undefined);
   if (pts.length < 6) return;
   if (fast) return fast.polygon(pts,fill,alpha);
   g.poly(pts);
@@ -236,7 +230,8 @@ export function drawWorldPoly(
 }
 
 // Direct mesh emission consumes coordinates synchronously.
-const projectedQuad = new Array<number>(8);
+const drapedPanel: number[] = [];
+const projectedQuad = new Array<number>(8), projectedHex = new Array<number>(12);
 
 /** One projected polygon. No stroke or edge extrusion — those sit on top of the wall eave. */
 export function drawSlopedQuad(
@@ -249,7 +244,8 @@ export function drawSlopedQuad(
   if (verts.length < 3) return;
   const fast = (g as FaceGraphics).overviewFaces;
   // Pixi keeps the coordinates. Only the synchronous mesh path can reuse scratch.
-  const pts = fast && verts.length === 4 ? projectedQuad : new Array<number>(verts.length * 2);
+  const pts = fast && verts.length === 4 ? projectedQuad :
+    fast && verts.length === 6 ? projectedHex : new Array<number>(verts.length * 2);
   let i = 0;
   for (const v of verts) {
     pts[i++] = (v.x - v.y) * ISO_W;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLES, vehicleDefinition, validateVehicle } from './definitions';
-import { assemblyMass, createVehicle, CRUSH, detachedRoot, hitVehicle, parkVehicle, partPose, pushMass, runVehicle, stepDetached, stepVehicle } from './runtime';
+import { assemblyMass, createVehicle, CRUSH, detachedRoot, hitVehicle, parkVehicle, partPose, scanPartPose, pushMass, runVehicle, stepDetached, stepVehicle } from './runtime';
 import { boxContact, vehicleBoxes, stepVehicleWorld, vehicleLoad, vehicleLoadAlong, vehicleLoadBox, vehicleStats } from './world';
 import { createTown } from '../world/town';
 import { createDozer, stepDozer } from './dozer';
@@ -15,6 +15,23 @@ function contact(v: ReturnType<typeof createVehicle>, id: string, impulse = 8): 
 }
 const empty = () => { const t = createTown(); t.buildings = []; t.props = []; t.vehicles = []; t.roadCar = null; t.rubble = []; return t; };
 describe('modular vehicle contract', () => {
+    it('reuses a pose for collision scans without mutating parent or retained poses', () => {
+        const car = createVehicle('car',11,17,.45);
+        const retained = car.parts.map((_,i)=>partPose(car,i));
+        const copy = structuredClone(retained);
+        const slot = scanPartPose(car,0);
+        for (const detached of [false,true,false]) {
+            car.parts[0].detached = detached;
+            car.parts[0].bendY += .02;
+            car.heading += .021;
+            for (let i = 0; i < car.parts.length; i++) {
+                const value = scanPartPose(car,i);
+                expect(value).toBe(slot);
+                expect(value).toEqual(partPose(car,i));
+            }
+        }
+        expect(retained).toEqual(copy);
+    });
     it('keeps parked solids until moved or loaded, then wakes without changing identity or paying a household bounty', () => {
         const t = empty(), d = createDozer(2, 2, 0), particles = new ParticlePool();
         const parked = createVehicle('car', 23, 18, 0, 0, { project: false, snow: false, paint: 0 });

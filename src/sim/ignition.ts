@@ -1,3 +1,4 @@
+import { preserveEffects } from '../fx/fidelity';
 import type { Town } from '../world/town';
 import type { ParticlePool } from '../fx/particles';
 import { heightAt } from '../world/elevation';
@@ -71,7 +72,7 @@ export function burstAt(
   dy = 0,
 ) {
   const fronts = h.burn.fronts;
-  if (fronts.length >= 32) fronts.shift();
+  if (!preserveEffects && fronts.length >= 32) fronts.shift();
   fronts.push({ kind, x, y, z, size, dx, dy, age: 0 });
 }
 

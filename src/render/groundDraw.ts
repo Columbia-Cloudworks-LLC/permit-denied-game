@@ -13,7 +13,8 @@ import type { Material } from "../structure/materials";
 import type { CollapsedSite, GroundKind, GroundMark, GroundPatch, SiteMarkKind } from "../structure/types";
 import { coverColor, coverDark, type GroundTone } from "./coverPalette";
 import { drawGroundPoly, drawIsoBox, drawOrientedGround, drawOrientedIsoBox, drawWorldPoly, PAL } from "./drawIso";
-import { currentGround, groundPoint as worldToScreen } from "./groundProjection";
+import { ISO_H, ISO_W, ISO_Z } from '../game/constants';
+import { currentGround, groundZ, groundPoint as worldToScreen } from "./groundProjection";
 import { drawMesaShadow, drawWash } from "./landformDraw";
 import { shade } from "./palette";
 import { illuminate } from "./lighting";
@@ -335,34 +336,40 @@ function markColor(mark: GroundMark, season: SeasonId = "summer"): number {
 }
 
 /** A burn: a ragged soot stain, `w` across, with a blacker heart. The ragged edge comes from the mark's seed. */
-function drawStain(g: Graphics, mark: GroundMark, color: number): void {
+const scorchLayers = [[1.42,.11],[1.21,.19],[.92,.34],[.64,.46],[.37,.32]] as const;
+const dustLayers = [[1,.5],[.58,.75]] as const;
+type StainMesh = Pick<import('./overviewMesh').OverviewMesh, 'polygon'>;
+const scorchPath = new Array<number>(86), dustPath = new Array<number>(24);
+function drawStain(g: Graphics, mark: GroundMark, color: number, mesh?: StainMesh): void {
   const burnt=mark.kind==='scorch';
   const count=burnt?43:12;
-  const layers=burnt?[[1.42,.11],[1.21,.19],[.92,.34],[.64,.46],[.37,.32]] as const:[[1,.5],[.58,.75]] as const;
+  const layers = burnt ? scorchLayers : dustLayers;
+  const fx=Math.cos(mark.heading),fy=Math.sin(mark.heading);
   for (const [scale,alpha] of layers) {
-    const pts: number[] = [];
+    // The mesh ingests points immediately. Pixi Graphics retains the path.
+    const pts = mesh ? (burnt ? scorchPath : dustPath) : new Array<number>(count * 2);
     for (let i = 0; i < count; i++) {
       const a = mark.heading + (i / count) * Math.PI * 2;
       const jag = 0.78 + (((mark.seed * (i + 3) * 2654435761) >>> 0) % 1000) / 1000 * 0.38;
       const r = .5 * scale * jag * (burnt ? 1+.16*Math.sin(5*a)+.09*Math.sin(13*a+scale*5)+.13*Math.cos(i*17+mark.seed*22) : 1);
       const along = Math.cos(a-mark.heading)*r*mark.w, across = Math.sin(a-mark.heading)*r*mark.d;
-      const fx=Math.cos(mark.heading),fy=Math.sin(mark.heading);
-      const s = worldToScreen(mark.x+fx*along-fy*across, mark.y+fy*along+fx*across, 0);
-      pts.push(s.x, s.y);
+      const x = mark.x+fx*along-fy*across, y = mark.y+fy*along+fx*across;
+      pts[2*i] = (x-y)*ISO_W;
+      pts[2*i+1] = (x+y)*ISO_H - groundZ(x,y)*ISO_Z;
     }
-    g.poly(pts);
-    g.fill({ color, alpha: mark.alpha * alpha });
+    if (mesh) mesh.polygon(pts, color, mark.alpha * alpha);
+    else g.poly(pts).fill({ color, alpha: mark.alpha * alpha });
   }
 }
 
-export function drawGroundMark(g: Graphics, mark: GroundMark, season: SeasonId = "summer"): void {
+export function drawGroundMark(g: Graphics, mark: GroundMark, season: SeasonId = "summer", mesh?: StainMesh): void {
   const color = markColor(mark, season);
   if (mark.kind === "crack" && mark.w >= .48 && mark.d >= .48) {
     drawFracture(g,mark,color,season==="winter");
     return;
   }
   if (mark.kind === "scorch" || mark.kind === "dust" || mark.kind === "oil") {
-    drawStain(g, mark, mark.kind === "dust" ? DUST_TINT[mark.material] ?? color : color);
+    drawStain(g, mark, mark.kind === "dust" ? DUST_TINT[mark.material] ?? color : color, mesh);
     return;
   }
   const quad=groundQuad(mark.x, mark.y, mark.heading, mark.w, mark.d);
@@ -371,8 +378,8 @@ export function drawGroundMark(g: Graphics, mark: GroundMark, season: SeasonId =
     quad[1]=(quad[1]+quad[3])*.5;
     if (mark.kind!=="chip" || mark.seed%2) quad.splice(2,2);
   }
-  g.poly(quad);
-  g.fill({ color, alpha: mark.alpha });
+  if (mesh) mesh.polygon(quad, color, mark.alpha);
+  else g.poly(quad).fill({ color, alpha: mark.alpha });
   if (mark.kind === "tire" || mark.kind === "season-track") drawTreadGrooves(g, mark, color);
 }
 
@@ -392,15 +399,14 @@ function drawTreadGrooves(g: Graphics, mark: GroundMark, color: number): void {
 /** Screen polygon of a w (along heading) by d ground rectangle centred on (x, y). */
 function groundQuad(x: number, y: number, heading: number, w: number, d: number): number[] {
   const fx = Math.cos(heading), fy = Math.sin(heading), hx = w * 0.5, hy = d * 0.5;
-  return [
-    { x: x + fx * hx - fy * hy, y: y + fy * hx + fx * hy },
-    { x: x + fx * hx + fy * hy, y: y + fy * hx - fx * hy },
-    { x: x - fx * hx + fy * hy, y: y - fy * hx - fx * hy },
-    { x: x - fx * hx - fy * hy, y: y - fy * hx + fx * hy },
-  ].flatMap((p) => {
-    const s = worldToScreen(p.x, p.y, 0);
-    return [s.x, s.y];
-  });
+  const points = new Array<number>(8);
+  for (let i = 0; i < 4; i++) {
+    const a = i < 2 ? hx : -hx, b = i === 0 || i === 3 ? hy : -hy;
+    const wx = x + fx * a - fy * b, wy = y + fy * a + fx * b;
+    points[2*i] = (wx-wy)*ISO_W;
+    points[2*i+1] = (wx+wy)*ISO_H - groundZ(wx,wy)*ISO_Z;
+  }
+  return points;
 }
 
 

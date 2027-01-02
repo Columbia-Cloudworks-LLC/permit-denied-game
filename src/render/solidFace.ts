@@ -1,6 +1,6 @@
 import { Texture, type Graphics } from 'pixi.js';
 
-export type FaceGraphics = Graphics & { overviewFaces?: Pick<import('./overviewMesh').OverviewMesh, 'quad' | 'polygon' | 'appendFrame' | 'beam' | 'segment' | 'ellipse' | 'radial' | 'segment' | 'ellipse'> };
+export type FaceGraphics = Graphics & { overviewFaces?: Pick<import('./overviewMesh').OverviewMesh, 'quad' | 'polygon' | 'appendFrame' | 'beam' | 'segment' | 'ellipse' | 'radial' | 'beginSlab' | 'slabFace'> };
 
 /**
  * Projected rectangular faces remain parallelograms under isometric projection.

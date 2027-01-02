@@ -136,3 +136,11 @@ it("restores the complete eager building glob with canonical paths and content",
   }
   assert.deepEqual(files,expected);
 });
+
+it("shares atlas codes without changing any place, alias or coordinate", async () => {
+  const { placeRowsModule } = await import("./compact-raw-json.mjs");
+  const { PLACES } = await import("../src/world/places.ts");
+  const source = placeRowsModule(PLACES);
+  const packed = await import("data:text/javascript," + encodeURIComponent(source));
+  assert.deepEqual(packed.PLACES, PLACES);
+});

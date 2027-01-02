@@ -91,36 +91,31 @@ function gallery(q: Bay) {
   const curve = id === wave || id === crown,
     stone = id === wave ? 0xf2ffff : frame;
   const at = (u: number) => projection(id, f, i + u, n, front);
-  const pieces = curve && detail ? 4 : 1,
-    point = p.point;
+  const pieces = curve && detail ? 4 : 1;
+  const glass = detail ? p.plane(p.point, 1, 0.38) : undefined;
 
   for (let j = 0; j < pieces; j++) {
     const a = j / pieces,
       c = (j + 1) / pieces,
       x = at(a),
       y = at(c);
-    const face = (lo: number, hi: number, color: number, pen = p) =>
-      pen.world([point(a, lo, x), point(c, lo, y), point(c, hi, y), point(a, hi, x)], color);
-    p.world(
-      [point(a, 0.233, 0), point(c, 0.233, 0), point(c, 0.233, y), point(a, 0.233, x)],
-      shade(stone, 0.83),
-    );
-    face(0.013, 0.233, stone);
-    if (detail) {
-      face(0.237, 0.827, id === crown ? 0x296a6c : 0x263c4e, p.plane(p.point, 1, 0.38));
+    p.ledge(a, c, 0.233, x, y, shade(stone, 0.83));
+    p.band(a, c, 0.013, 0.233, x, y, stone);
+    if (glass) {
+      glass.band(a, c, 0.237, 0.827, x, y, id === crown ? 0x296a6c : 0x263c4e);
       p.rect(a, 0.222, 0.026, 0.636, graphite, x);
-      if (id === crown) face(0.24, 0.351, gold);
+      if (id === crown) p.band(a, c, 0.24, 0.351, x, y, gold);
     }
-    face(0.794, 0.862, ink);
+    p.band(a, c, 0.794, 0.862, x, y, ink);
   }
   if (!detail) return;
   if (seed < 0.277 && at(0.51) > 0.53) pot(p, 0.31, 0.156, 0.249, seed);
   for (const u of [0, 1]) {
     const d = at(u);
-    const side = p.plane((s, z) => point(u, z, s), d);
-    side.rect(0, 0.012, d, 0.227, shade(stone, 0.69));
-    side.rect(0, 0.789, d, 0.071, graphite);
-    side.rect(d - 0.036, 0.23, 0.036, 0.591, ink);
+    p.band(u, u, 0.012, 0.012 + 0.227, 0, d, shade(stone, 0.69));
+    p.band(u, u, 0.789, 0.789 + 0.071, 0, d, graphite);
+    const post = d - 0.036;
+    p.band(u, u, 0.23, 0.23 + 0.591, post, post + 0.036, ink);
   }
 }
 

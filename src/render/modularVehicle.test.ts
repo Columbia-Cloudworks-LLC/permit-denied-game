@@ -4,7 +4,10 @@ import { VEHICLES, vehicleDefinition } from '../vehicle/definitions';
 import { createVehicle, hitVehicle, partPose, stepDetached, stepVehicle } from '../vehicle/runtime';
 import { worldToScreen, screenToWorld } from '../world/iso';
 import { ISO_H, ISO_Z } from '../game/constants';
-import { vehicleFaces, vehicleRenderGroups } from './modularVehicle';
+import { vehiclePanel } from './solidFace';
+import { PanelPainter } from './vehiclePanels';
+import type { Graphics } from 'pixi.js';
+import { drawVehicleAssembly, vehicleFaces, vehicleRenderGroups } from './modularVehicle';
 import { cross, orderVehicleFaces, type VehicleFace, type Vertex } from './vehiclePainter';
 const subtract = (a: Vertex, b: Vertex): Vertex => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const dot = (a: Vertex, b: Vertex) => a.x * b.x + a.y * b.y + a.z * b.z;
@@ -23,7 +26,39 @@ function sample(face: VehicleFace, x: number, y: number, points = project(face))
     const o = { ...screenToWorld(x, y), z: 0 }, view = { x: 1, y: 1, z: 2 * ISO_H / ISO_Z };
     return dot(n, subtract(a, o)) / dot(n, view);
 }
+it('emits only live panels after reusing a larger stable sort workspace', () => {
+    const painter = new PanelPainter();
+    for (const n of [64, 2, 1, 0, 5, 17, 3]) {
+        painter.begin();
+        for (let i=0; i<n; i++) {
+            painter.world([{x:0,y:0,z:0},{x:1,y:0,z:0},{x:0,y:1,z:0}],i);
+        }
+        const result: number[] = [];
+        painter.draw((_,color)=>result.push(color),undefined,true);
+        painter.busy = false;
+        expect(result).toEqual(Array.from({length:n},(_,i)=>i));
+    }
+});
+
 describe('vehicle surface rendering', () => {
+    it('reuses panels across different assemblies without changing projected coordinates or order', () => {
+        const record = (out: number[][]) => ({ overviewFaces: {
+            quad: (...xy: number[]) => out.push(xy),
+            polygon: (points: number[], color: number) => out.push([...points, color]),
+        } }) as unknown as Graphics;
+        for (const { id } of VEHICLES) for (const road of [true, false]) {
+            const v = createVehicle(id, 1, 3, road ? -1.34 : .43);
+            Object.assign(v, { pitch: .13, roll: -.08, elev: 1.3, steer: .09, scale: .89 });
+            if (!road) v.parts[0]!.crush = .3;
+            const expected: number[][] = [], actual: number[][] = [];
+            for (const face of vehicleFaces(v, undefined, road)) {
+                vehiclePanel(record(expected), project(face).flatMap(p => [p.x, p.y]), face.color);
+            }
+            drawVehicleAssembly(record(actual), v, [undefined], road);
+            expect(actual.length).toBeGreaterThan(0);
+            expect(actual).toEqual(expected);
+        }
+    });
     it('retains parked bounds but recomputes them for every pose input', () => {
         const v = createVehicle('car', 13, 24);
         let groups = vehicleRenderGroups(v);
@@ -62,6 +97,26 @@ describe('vehicle surface rendering', () => {
                 expect(hits.at(-1)).toBeCloseTo(Math.max(...hits), 5);
             }
         }
+    });
+    it('reuses cut panels without changing stable order or borrowing retained geometry', () => {
+        const panel = (part: string, z0: number, z1: number): VehicleFace => ({
+            part, color: part.charCodeAt(0),
+            points: [{x:-1,y:-1,z:z0},{x:1,y:-1,z:z1},{x:1,y:1,z:z1},{x:-1,y:1,z:z0}],
+        });
+        const a = panel('a',0,2), b = panel('b',2,0), c = panel('c',1,1);
+        const retained = orderVehicleFaces([a,b,c]), original = structuredClone(retained);
+        const painter = new PanelPainter();
+        for (const input of [[a,b,c],[b],[c,b,a],[],[a,b,c]]) {
+            const painted: number[][] = [];
+            painter.begin();
+            for (const face of input) painter.world(face.points, face.color);
+            painter.draw((xy, color) => painted.push([...xy, color]));
+            painter.busy = false;
+            expect(painted).toEqual(orderVehicleFaces(input).map(face => [
+                ...project(face).flatMap(p => [p.x, p.y]), face.color,
+            ]));
+        }
+        expect(retained).toEqual(original);
     });
     it('insets every windshield below its roof and keeps it attached under cab compression', () => {
         // Boxcars and tank cars have no cab.

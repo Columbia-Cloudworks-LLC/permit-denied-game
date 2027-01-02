@@ -2,6 +2,76 @@
 
 Run from a clean checkout with the repository's Node version and Playwright browsers. Nothing in `scripts/perf/` is imported by the game. Keep the server in one terminal and run the lab in another. Results and optional PNGs land in the ignored `artifacts/` tree.
 
+## Maximum Chaos
+
+Use a fresh build tag for each revision. From the repository root, run the first pair before editing the engine, then run the second pair on the same host after editing. Keep the harness files identical. The optional `--edge` runs installed Edge with D3D11 on Windows. Omitting it selects Chromium with software rendering. Record the reported renderer and avoid running tests or builds during measurement.
+
+```sh
+node scripts/perf/build-chaos.mjs before
+node scripts/perf/chaos.mjs before --edge
+node scripts/perf/build-chaos.mjs after
+node scripts/perf/chaos.mjs after --edge
+node scripts/perf/compare-chaos.mjs before after
+```
+
+The build command injects local probes into its own Vite output under `artifacts/chaos`. Never publish this build. The runner opens it only over loopback. The normal Vite build has no test bridge. Use `--live-only` or `--check-only` for a single pass and `--standard-only` or `--strict-only` for one workload.
+
+The Midtown overview uses the rush preset and the nearest 40 eligible cores with a 1.2 second warning. Advance dispatch 24 ticks and warm up 16 stationary frames. Breach each target's ground floor, shorten the warning to one tick, then set off eight propane blasts at eight burning sites. Fall durations and pile pulses stay unchanged. The measured interval includes the initial release.
+
+- **Standard** retains ordinary game limits. It measures the cost of the existing experience.
+- **Strict** adds `preserveEffects=1` to the session URL. While loading a town, full preservation allocates a reserve based on the number of core ground cells. County session links keep the preservation flag when the game rewrites the URL, so a refresh keeps the same limits. The reserve target is 60 slots per cell, up to 81,920 including existing particle slots. Spare objects stay outside both live lists until requested. Both pools can keep growing after the reserve is exhausted. Debris skips budget conversion and distance cleanup. Fire draws without the normal screen budget. This mode can require substantial memory. Particles still expire or leave surface marks, pieces can physically shatter, and upper floors still deliver the game's authored mass pulses.
+- **Timing** covers at least 30 wall-clock seconds. Each frame interval runs from one animation callback to the next, including the callback after the last draw. The game receives at most 50 ms per callback. Inspect clamped time, discarded simulation time, and ticks completed. Compare both the full run and frames where all 40 cores are falling and submitted. The nearest-rank percentiles include the release. Timing includes the tracing overhead.
+- **Memory** estimates JavaScript allocation from positive heap growth between consecutive main-thread V8 collections. This excludes the tails outside the first and last collections, native memory and GPU storage. Collection durations and GPU query times are separate from CPU and frame intervals. The GPU timer covers the final Pixi render. It may be unavailable or disjoint.
+- **Parity** uses an independent 60 Hz fixed-step replay. It renders every tick through 120, then advances between later checkpoints. The comparator checks eight PNGs per mode, live and submitted counts, body IDs, material arrays, and state fingerprints. It returns a failure for any differing pixel or state, missing strict effect, or incompatible workload. A desktop trace cannot establish a mobile frame-rate guarantee.
+
+### Checking the release build
+
+Before shipping a renderer change, run `npm run test:startup` on the release build with its matching reel, full deployment SHA and public metadata. A local build can leave a few hundred bytes of apparent headroom that the release metadata consumes. Check cumulative gameplay bytes as well as the size of each script.
+
+### Checking long frames
+
+Pair each cold launch with the other build and repeat in reverse order. For each mode, report P99 from both full runs and check the counts for all 40 towers falling. Keep strict and standard results separate. For each frame, intersect every main-thread collection with the frame interval and take the union of those overlaps. Several short collections can together exceed 16.6 ms even if the longest event looks safe. Inspect the release frame separately from steady play. A GC event overlapping a slow frame does not explain all of its time.
+
+Run allocation sampling separately from timing. Compare the same fixed ticks for the release, falling and settlement phases. Include collected objects and keep startup separate. Moving storage to town loading can reduce the cost of a hit while increasing retained memory. Observe the first load on the target device before enabling full preservation by default.
+
+### Renderer checks
+
+Use Strict when checking a renderer change. Compare matched simulation ticks as well as wall time. A faster build can advance past the collapse during the same 30-second interval. Check the all-falling frame count, release cost and longest collection alongside the percentiles. Run the pair again in reverse order on a shared machine. Avoid building or running other tests while recording frame times.
+
+Compare the frames with both `falling === 40` and `shown === 40` separately. Report the sample size, nearest-rank P99 and the release and second frame for each timed run. Match each main-thread GC interval to its frame, clipping at both frame boundaries and merging overlaps. Also inspect the individual events. A frame can lose a full budget across several short collections. For a long second texture upload, check compositor and raster work from the first payout in a separate trace. Compare the cash HUD at rest before and after the payout separately from the WebGL framebuffer.
+
+The WebGL mesh uses one exact painter order for ordinary commands and streamed particle slots. Dense scenes pack a contiguous buffer. Smaller scenes retain sparse updates. The CPU path reconstructs the original commands when an unsupported material forces a fallback. Particle slots, terrain shadow outlines and broad-phase debris queries reuse storage. The collision grid must preserve the original cell and insertion order.
+
+For vehicle panel changes, compare the ordered, projected coordinates and colors against the retained painter across the roster. The immediate painter reuses its double-precision clipping workspace. Only an unshared road pose consumed by the synchronous mesh can donate its projected storage. Check old poses again after steering and relighting. For ground marks, compare all five scorch layers. Dense solid buckets can use the same instanced faces as the overview. Stroke and tread buckets keep their Graphics path, including when a bucket changes type. Check the positions of surrounding buckets on replacement.
+
+The game primes the geometry shader alongside fire and water during town loading. Record startup separately from frame times. In the WebGL 2 overview, the vertex shader expands airborne dust and moving brick and concrete from a table of poses. The renderer selects this path when at least 2,048 particle slots may be active or 64 debris bodies change pose. The upload grows in blocks of 16 rows above the first 16 rows. Measure floating-point texture transfers alongside buffer traffic. CPU projection remains available for small batches, settled pieces, edge-on shapes, unsupported hardware and table overflow. Changing paths never shortens a particle lifetime.
+
+In the WebGL 2 overview, a persistent floating-point texture holds ordinary projected faces. Each instance references two adjacent texels and carries its own packed color. Cache hits keep their addresses even if the painter sorts particles across them. One end of the texture stores reusable faces and the other stages transient paint. A generation change retires obsolete addresses together. The CPU mirror survives GPU resource eviction. A full texture returns the frame to the vector painter. Unchanged stretches at either end of the order buffer need no upload.
+
+With full preservation enabled, the WebGL 2 renderer can prepare up to 24 MiB of static upper-storey geometry during town loading. Compare startup and memory as well as the first collapse. Ground floors always repaint at release. Custom upper-floor painters must opt in to caching when their trim is static. Damage to the upper structure, a roof or a mounted fixture invalidates the prepared set, as do a different sun, a power outage and snow changes. The live painter also handles burial and changes of opacity. The optional strict renderer loads this preparation code separately. For large strict towns the standing overview also reserves burst storage before any tickets are issued. It budgets 60 particle records per occupied ground cell in a collapsible building, up to 81,920 idle slots, and sizes the sort workspace, pose table and face atlas from that estimate and the standing scene. The same large towns also reserve up to 6,144 fresh body and draw records at five per cell. These records receive their IDs when released. No body returns to the reserve. The particle staging buffer uses five words per packet. A dust pose uses the same slot as a chip, with a sentinel width and integer pose address. Check both directions of a material change and the first pose in a new texture row. Smaller towns and standard mode grow their renderer buffers on demand. All reserves can be exceeded. Check cold startup and retained memory alongside release-frame collections.
+
+Long draped shadows use bounds aligned with the outline to reject groups of possible ear blockers. The clipping tests still use the original screen coordinates. Check the triangle order across winding changes, folds and near-vertical edges, then compare the full image while the sun and collapse height change.
+
+The dense painter translates moving faces from their original double-precision coordinates into the transient texture in one pass. Check a moving piece at its starting position again after several offsets, including after a switch back to CPU painting. Settled specks reuse their projected faces until the fade or position changes. Masonry parts share small storage pages and reuse face colors while illumination is unchanged. Test a lighting change as well as a change of pose.
+
+For a preserved WebGL 2 burst, compare a landed chip across a pose change, a fade step and reuse of its pool slot. Each 1,024-slot page stores the original packed chip and its paint inputs. The painter inserts it at its current depth with the same tie order as airborne particles. The ground height can change independently of its local pose. Compare rolling wheels at both zoom levels, including a turn, a damaged vehicle and a smaller model after a larger one. Only the local wheel shape is reusable. Reproject it at the new pose and sort just the live panel count.
+
+For paired runs, use the same build output for each repeat. Run each mode in the order baseline, candidate, candidate, baseline and then reverse that order. Keep separate results for the full interval, the frames showing all 40 falling buildings and the common prefix of identical simulation ticks. Pool the original frame intervals before calculating percentiles. Report how many pairs improved alongside the pooled metrics.
+
+When reviewing the 16.6 ms budget, sum the non-overlapping portions of all main-thread collections inside each frame. A frame can lose more than the budget even when every individual collection is short. Keep the release frame and report the largest individual pause separately.
+
+After a large burst, a pool of at least 4,096 slots keeps the resident path through settlement. The shader generates dust and moving masonry from the pose texture. Include both the pose and face textures when measuring transfers. Compare the first release, dense motion and settlement separately. Count visible submissions and compare full-frame RGBA at fixed ticks. Raw instance totals can change when unused page padding disappears.
+
+The debris contact solver reads a snapshot of double-precision positions, velocities and axes. It resolves the original pairs in order, wakes bodies immediately and writes touched poses back after the final pass. The grid and solver grow reusable arrays at high-water marks. Particle emission, gameplay events, vehicle logic and other work can still allocate. Measure those costs in a separate sampling run and check the GC trace from the timed run.
+
+Large particle pools maintain an ordered list of surviving slots. The next simulation step merges newly allocated slots in index order. Rendering after a late emission checks the full pool until the next step rebuilds the list.
+
+Run the resident face, pose, packet, contour, mesh, sort, pool and grid tests when changing these paths.
+
+```sh
+npm test -- src/render/residentFaces.test.ts src/render/geometryPoses.test.ts src/fx/particles.test.ts src/render/particleStream.test.ts src/render/contour.test.ts src/render/overviewMesh.test.ts src/render/overviewBatches.test.ts src/sim/bodyGrid.test.ts
+```
+
 ## Reproduce a comparison
 
 ```sh

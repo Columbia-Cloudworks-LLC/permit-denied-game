@@ -1,3 +1,4 @@
+import { preserveEffects } from '../fx/fidelity';
 import type { ParticlePool } from "../fx/particles";
 import { spill } from './deluge';
 import { DEBRIS } from "../game/constants";
@@ -59,7 +60,7 @@ export function breakYardAsset(town: Town, prop: Prop, def: AssetDef, nx: number
 
   function toss(share: number, w: number, d: number, z: number, tint: number, opts: Piece = {}) {
     const mass = share * def.mass, material = opts.material ?? def.material;
-    if (town.rubble.length >= DEBRIS.remnantCap + DEBRIS.fragmentCap) {
+    if (!preserveEffects && town.rubble.length >= DEBRIS.remnantCap + DEBRIS.fragmentCap) {
       town.pile.addMass(x, y, mass, material);
       return;
     }

@@ -1,3 +1,4 @@
+import { preserveEffects } from '../fx/fidelity';
 import { keepInside } from "../world/survey";
 import { gradient, heightAt } from "../world/elevation";
 import { deckBelow, terrainHeightAt } from "../world/roads";
@@ -22,7 +23,7 @@ import type { Dozer } from "../vehicle/dozer";
 import { dozerForward, dozerSpeed } from "../vehicle/dozer";
 import type { Town } from "../world/town";
 import { pointOnRoad } from "../world/roads";
-import { SpatialHash } from "./spatial";
+import { BodyGrid } from "./bodyGrid";
 import { pileResistance, queryObstruction } from "./pile";
 import { siteContaining, siteFeel } from "../structure/site";
 
@@ -30,7 +31,7 @@ let nextDebrisId = 1;
 const playRng = new Rng(0xdeb415);
 const nearbyBodies: Rubble[] = [];
 /** Cells near a fragment's own size, so a query in a dense heap returns its real neighbours. */
-const bodyHash = new SpatialHash<Rubble>(0.8);
+const bodyHash = new BodyGrid<Rubble>(0.8);
 const contacted = new Set<number>();
 
 export interface DebrisStepStats {
@@ -84,7 +85,7 @@ export function resetDebrisSim(seed = 0xdeb415): void {
   nextDebrisId = 1;
   bodyHashTown = null; bodySnapshot = []; bodyHash.clear();
   remnantHash.clear(); remnantCount = -1;
-  pairBodies.length = contactBodies.length = nearbyBodies.length = guardCars.length = 0;
+  pairCount = nearbyBodies.length = guardCars.length = 0;
   unattendedSince = new WeakMap();
   playRng.reset(seed ^ 0xdeb415);
   contacted.clear();
@@ -129,6 +130,25 @@ function cellVolume(cellSize: number): number {
   return cellSize * cellSize * 1.85;
 }
 
+// A reservation holds unused records only. Released bodies never return
+// here because collisions, ownership and cached geometry retain identity.
+const unused = new WeakMap<Town, Rubble[]>();
+function blankRubble(): Rubble {
+  return {
+    id:0, x:NaN, y:NaN, vx:NaN, vy:NaN, vz:NaN, heading:NaN, omega:NaN,
+    w:NaN, d:NaN, elev:NaN, thickness:NaN, mass:NaN, material:'concrete',
+    shape:'chunk', layer:'fragment', skin:'default', seed:0, hp:NaN,
+    damage:0, crushability:NaN, friction:NaN, sleeping:false, sleepT:0,
+    touchedAt:NaN, yardOwner:undefined,
+  };
+}
+
+export function reserveRubble(town: Town, count: number) {
+  const slots = Array.from({length:count},blankRubble);
+  unused.set(town,slots);
+  return slots;
+}
+
 function makeRubble(init: {
   yardOwner?: string;
   x: number;
@@ -149,39 +169,24 @@ function makeRubble(init: {
   vz?: number;
   omega?: number;
   seed?: number;
-}, id: number): Rubble {
+}, id: number, slot?: Rubble): Rubble {
   const shape = init.shape ?? defaultShape(init.material, init.layer, init.w, init.d);
   const thickness = init.thickness ?? defaultThickness(init.material, shape, init.layer);
   const mass = init.mass ?? Math.max(0.08, init.w * init.d * thickness * materialDensity(init.material) * 3.4);
   const seed = init.seed ?? ((id * 1103515245 + Math.floor(init.x * 97) + Math.floor(init.y * 53)) >>> 0);
-  return {
-    id,
-    x: init.x,
-    y: init.y,
-    vx: init.vx ?? 0,
-    vy: init.vy ?? 0,
-    vz: init.vz ?? 0,
-    heading: init.heading ?? 0,
-    omega: init.omega ?? 0,
-    w: init.w,
-    d: init.d,
-    elev: init.elev ?? 0,
-    thickness,
-    mass,
-    material: init.material,
-    shape,
-    layer: init.layer,
-    skin: init.skin ?? "default",
-    ...(init.tint === undefined ? {} : { tint: init.tint }),
-    seed,
-    hp: 14 + mass * 8,
-    damage: 0,
-    crushability: crushabilityOf(init.material),
-    friction: frictionOf(init.material),
-    sleeping: false,
-    sleepT: 0,
-    touchedAt: debrisClock,
-  };
+  const r = slot ?? blankRubble();
+  r.id = id;
+  r.x = init.x; r.y = init.y;
+  r.vx = init.vx ?? 0; r.vy = init.vy ?? 0; r.vz = init.vz ?? 0;
+  r.heading = init.heading ?? 0; r.omega = init.omega ?? 0;
+  r.w = init.w; r.d = init.d; r.elev = init.elev ?? 0;
+  r.thickness = thickness; r.mass = mass; r.material = init.material;
+  r.shape = shape; r.layer = init.layer; r.skin = init.skin ?? "default";
+  if (init.tint !== undefined) r.tint = init.tint;
+  r.seed = seed; r.hp = 14 + mass * 8;
+  r.crushability = crushabilityOf(init.material); r.friction = frictionOf(init.material);
+  r.touchedAt = debrisClock;
+  return r;
 }
 
 function defaultShape(material: Material, layer: DebrisLayer, w: number, d: number): DebrisShape {
@@ -202,7 +207,7 @@ function defaultThickness(material: Material, shape: DebrisShape, layer: DebrisL
 }
 
 export function addDebrisBody(town: Town, init: Parameters<typeof makeRubble>[0]): Rubble {
-  const r = makeRubble(init, town.presentationDebrisId === undefined ? nextDebrisId++ : town.presentationDebrisId--);
+  const r = makeRubble(init, town.presentationDebrisId === undefined ? nextDebrisId++ : town.presentationDebrisId--, unused.get(town)?.pop());
   if (town.perimeter) keepInside(town, r, Math.hypot(r.w, r.d) / 2);
   r.yardOwner = init.yardOwner ?? town.debrisOwnerAt?.(init.x, init.y);
   const support = town.pile.heightAt(r.x, r.y);
@@ -248,7 +253,7 @@ export function addSurfaceMark(
   heading = 0,
   owner?: string,
 ): void {
-  if (town.marks.length >= DEBRIS.cosmeticCap) {
+  if (!preserveEffects && town.marks.length >= DEBRIS.cosmeticCap) {
     town.marks.splice(0, 24);
   }
   const rng = playRng;
@@ -303,7 +308,7 @@ export function spawnCollapseDebris(town: Town, spawn: CollapseSpawn, bodyLimit 
   const budget = volume * materialDensity(spawn.material);
   // A large collapse must not allocate thousands of bodies before the cleanup
   // pass. Keep the excess as owned, editable pile mass at the collapse location.
-  if (town.rubble.length >= bodyLimit) {
+  if (!preserveEffects && town.rubble.length >= bodyLimit) {
     town.pile.addMass(spawn.x, spawn.y, budget, spawn.material);
     return [];
   }
@@ -341,6 +346,15 @@ function spawnRemnants(burst: CollapseBurst): void {
   }
 }
 
+// addDebrisBody consumes the spawn parameters synchronously, copying
+// them to a distinct body before any ownership callback. Separate scratch
+// records keep remnant thickness and skins out of fragment defaults.
+type SpawnInput = Parameters<typeof makeRubble>[0];
+const remnantInput: SpawnInput = { x:NaN,y:NaN,w:NaN,d:NaN,layer:'remnant',material:'brick',
+  heading:NaN,elev:NaN,thickness:NaN,mass:NaN,vx:NaN,vy:NaN,omega:NaN,seed:0 };
+const fragmentInput: SpawnInput = { x:NaN,y:NaN,w:NaN,d:NaN,layer:'fragment',material:'brick',
+  heading:NaN,elev:NaN,mass:NaN,vx:NaN,vy:NaN,vz:NaN,omega:NaN,seed:0 };
+
 /** Roof panels slide off gently; wall sections are thrown and spun harder. */
 const ROOF_REMNANT = { jitter: 0.08, turn: 0.28, minSpeed: 0.15, maxSpeed: 0.7, spin: 1.6 } as const;
 const WALL_REMNANT = { jitter: 0.28, turn: 0.9, minSpeed: 0.4, maxSpeed: 1.8, spin: 4 } as const;
@@ -362,24 +376,23 @@ function remnantBody(
   const fling = inertia * (roofing ? 1 : throwScale(spawn.material) * (1 + Math.min(4, spawn.floor) * .18));
   const ox = (rng.range(-jitter, jitter) + plan.along * dx) * scale;
   const oy = (rng.range(-jitter, jitter) + plan.along * dy) * scale;
-  return {
-    x: spawn.x + ox,
-    y: spawn.y + oy,
-    w: plan.w,
-    d: plan.d,
-    material: spawn.material,
-    layer: "remnant",
-    shape: plan.shape,
-    skin: plan.skin,
-    heading: exactPanel ? baseHeading : baseHeading + rng.range(-tune.turn, tune.turn),
-    elev: Math.max(burst.heap, startElev + (roofing ? plan.along * 0.04 : rng.range(0, 0.08))),
-    thickness: plan.thickness,
-    mass,
-    vx: dx * rng.range(tune.minSpeed, tune.maxSpeed) * fling + rng.range(-0.28, 0.28),
-    vy: dy * rng.range(tune.minSpeed, tune.maxSpeed) * fling + rng.range(-0.28, 0.28),
-    omega: exactPanel ? 0 : rng.range(-tune.spin, tune.spin) * inertia,
-    seed: rng.int(1, 0x7fffffff),
-  };
+  const init = remnantInput;
+  init.x = spawn.x + ox;
+  init.y = spawn.y + oy;
+  init.w = plan.w;
+  init.d = plan.d;
+  init.material = spawn.material;
+  init.shape = plan.shape;
+  init.skin = plan.skin;
+  init.heading = exactPanel ? baseHeading : baseHeading + rng.range(-tune.turn, tune.turn);
+  init.elev = Math.max(burst.heap, startElev + (roofing ? plan.along * 0.04 : rng.range(0, 0.08)));
+  init.thickness = plan.thickness;
+  init.mass = mass;
+  init.vx = dx * rng.range(tune.minSpeed, tune.maxSpeed) * fling + rng.range(-0.28, 0.28);
+  init.vy = dy * rng.range(tune.minSpeed, tune.maxSpeed) * fling + rng.range(-0.28, 0.28);
+  init.omega = exactPanel ? 0 : rng.range(-tune.spin, tune.spin) * inertia;
+  init.seed = rng.int(1, 0x7fffffff);
+  return init;
 }
 
 /** A few small flying fragments thrown outward. */
@@ -408,24 +421,23 @@ function fragmentBody(burst: CollapseBurst, mass: number): Parameters<typeof mak
   const ang = rng.range(0, Math.PI * 2);
   const rad = rng.range(0.12, 0.55) * spawn.cellSize * (spawn.material==="glass"?1.36:1);
   const fling = throwScale(spawn.material) * (1 + spawn.floor * 0.18);
-  return {
-    x: spawn.x + Math.cos(ang) * rad + dx * 0.25,
-    y: spawn.y + Math.sin(ang) * rad + dy * 0.25,
-    w: rng.range(w0, w1),
-    d: rng.range(d0, d1),
-    material: spawn.material,
-    layer: "fragment",
-    shape: spawn.material === "wood" || spawn.material === "metal" ? "beam" : "chunk",
-    heading: ang + rng.range(-0.4, 0.4),
-    elev: burst.roofing ? burst.heap + rng.range(0.02, 0.16 + spawn.floor * 0.05) : burst.heap + dropHeight(spawn.floor, rng),
-    mass,
-    vx: (dx * rng.range(0.8, 2.6) + Math.cos(ang) * rng.range(0.4, 1.8)) * fling,
-    vy: (dy * rng.range(0.8, 2.6) + Math.sin(ang) * rng.range(0.4, 1.8)) * fling,
-    // Small pieces are kicked up and out; they arc and land after the big ones.
-    vz: rng.range(0.6, 2.4) * (spawn.material === "concrete" ? .55 : spawn.material === "wood" ? 1.25 : 1),
-    omega: rng.range(-8, 8),
-    seed: rng.int(1, 0x7fffffff),
-  };
+  const init = fragmentInput;
+  init.x = spawn.x + Math.cos(ang) * rad + dx * 0.25;
+  init.y = spawn.y + Math.sin(ang) * rad + dy * 0.25;
+  init.w = rng.range(w0, w1);
+  init.d = rng.range(d0, d1);
+  init.material = spawn.material;
+  init.shape = spawn.material === "wood" || spawn.material === "metal" ? "beam" : "chunk";
+  init.heading = ang + rng.range(-0.4, 0.4);
+  init.elev = burst.roofing ? burst.heap + rng.range(0.02, 0.16 + spawn.floor * 0.05) : burst.heap + dropHeight(spawn.floor, rng);
+  init.mass = mass;
+  init.vx = (dx * rng.range(0.8, 2.6) + Math.cos(ang) * rng.range(0.4, 1.8)) * fling;
+  init.vy = (dy * rng.range(0.8, 2.6) + Math.sin(ang) * rng.range(0.4, 1.8)) * fling;
+  // Small pieces are kicked up and out; they arc and land after the big ones.
+  init.vz = rng.range(0.6, 2.4) * (spawn.material === "concrete" ? .55 : spawn.material === "wood" ? 1.25 : 1);
+  init.omega = rng.range(-8, 8);
+  init.seed = rng.int(1, 0x7fffffff);
+  return init;
 }
 
 /** Ground marks: glass shards, wood splinters, or a dust patch and chips. */
@@ -771,18 +783,22 @@ function asObb(r: Rubble): Obb {
 }
 
 /** Result of the last obbOverlap call; read it before the next call. */
-const overlap = { nx: 0, ny: 0, depth: 0, px: 0, py: 0 };
+const overlap = new Float64Array(5); // nx, ny, depth, px, py
 
 /**
  * Separating-axis test of two oriented boxes. On a hit, fills `overlap` with the
  * minimum-depth axis (pointing from a to b) and the midpoint, and returns true.
  */
-function obbOverlap(
-  ax: number, ay: number, aHeading: number, ahl: number, ahw: number,
-  bx: number, by: number, bHeading: number, bhl: number, bhw: number,
-): boolean {
-  const afx = Math.cos(aHeading), afy = Math.sin(aHeading);
-  const bfx = Math.cos(bHeading), bfy = Math.sin(bHeading);
+function obbOverlap(data:Float64Array, a:number, b:number): boolean {
+  const ax = data[a+X], ay = data[a+Y], afx = data[a+COS], afy = data[a+SIN];
+  const bx = data[b+X], by = data[b+Y], bfx = data[b+COS], bfy = data[b+SIN];
+  const ahl = data[a+HALF_W], ahw = data[a+HALF_D];
+  const bhl = data[b+HALF_W], bhw = data[b+HALF_D];
+  // Perpendicular axes share the same two absolute projections. Retain
+  // the computed squared lengths (not exactly 1) and axis order so that
+  // bit-level tie breaks and grazing contacts resolve as before.
+  const aa = afx*afx + afy*afy, bb = bfx*bfx + bfy*bfy;
+  const along = Math.abs(afx*bfx + afy*bfy), across = Math.abs(afx*bfy - afy*bfx);
   // The four face normals: a's forward and side, then b's.
   SAT_X[0] = afx; SAT_Y[0] = afy; SAT_X[1] = -afy; SAT_Y[1] = afx;
   SAT_X[2] = bfx; SAT_Y[2] = bfy; SAT_X[3] = -bfy; SAT_Y[3] = bfx;
@@ -791,9 +807,11 @@ function obbOverlap(
   for (let k = 0; k < 4; k++) {
     const x = SAT_X[k]!, y = SAT_Y[k]!;
     const ca = ax * x + ay * y;
-    const ea = ahl * Math.abs(afx * x + afy * y) + ahw * Math.abs(-afy * x + afx * y);
+    const ea = k < 2 ? (k === 0 ? ahl : ahw)*aa
+      : k === 2 ? ahl*along + ahw*across : ahl*across + ahw*along;
     const cb = bx * x + by * y;
-    const eb = bhl * Math.abs(bfx * x + bfy * y) + bhw * Math.abs(-bfy * x + bfx * y);
+    const eb = k >= 2 ? (k === 2 ? bhl : bhw)*bb
+      : k === 0 ? bhl*along + bhw*across : bhl*across + bhw*along;
     const o = Math.min(ca + ea, cb + eb) - Math.max(ca - ea, cb - eb);
     if (o <= 0) return false;
     if (o < minDepth) {
@@ -802,11 +820,11 @@ function obbOverlap(
     }
   }
   const flip = (bx - ax) * SAT_X[best]! + (by - ay) * SAT_Y[best]! < 0 ? -1 : 1;
-  overlap.nx = SAT_X[best]! * flip;
-  overlap.ny = SAT_Y[best]! * flip;
-  overlap.depth = minDepth;
-  overlap.px = (ax + bx) * 0.5;
-  overlap.py = (ay + by) * 0.5;
+  overlap[0] = SAT_X[best]! * flip;
+  overlap[1] = SAT_Y[best]! * flip;
+  overlap[2] = minDepth;
+  overlap[3] = (ax + bx) * 0.5;
+  overlap[4] = (ay + by) * 0.5;
   return true;
 }
 
@@ -875,52 +893,101 @@ function applyImpulse(
   r.omega += (rx * iy - ry * ix) * ii;
 }
 
-/**
- * Resolve one overlapping pair. `a` is awake; `b` may be asleep, and then acts as a fixed
- * obstacle unless `a` strikes it hard enough to wake it. Resting overlap alone never wakes a
- * sleeper, so a settled heap stays out of the solver.
- */
-function resolveBodies(a: Rubble, b: Rubble, reach: number): number {
-  // Positions change in the solver. The bounding radii stay fixed.
-  const dx = b.x - a.x, dy = b.y - a.y;
-  if (dx * dx + dy * dy > reach * reach) return 0;
-  if (!obbOverlap(a.x, a.y, a.heading, a.w * 0.5, a.d * 0.5, b.x, b.y, b.heading, b.w * 0.5, b.d * 0.5)) return 0;
-  const { nx, ny, depth, px, py } = overlap;
-  const imA = invMass(a);
-  if (b.sleeping) {
-    const closing = (a.vx - a.omega * (py - a.y)) * nx + (a.vy + a.omega * (px - a.x)) * ny;
-    if (closing > DEBRIS.sleepSpeed && closing / Math.max(1e-5, imA) > DEBRIS.wakeImpulse) wake(b);
-  }
-  const imB = invMass(b);
-  const invSum = imA + imB;
-  if (invSum <= 1e-8) return 0;
-  const corr = Math.min(DEBRIS.maxCorrect, Math.max(0, depth - DEBRIS.slop) * DEBRIS.baumgarte);
-  a.x -= nx * corr * (imA / invSum);
-  a.y -= ny * corr * (imA / invSum);
-  b.x += nx * corr * (imB / invSum);
-  b.y += ny * corr * (imB / invSum);
+// Scratch for the sequential impulse solver. The hash snapshot must keep
+// its original positions until the next rebuild. Work on a separate set
+// of doubles and commit only touched slots after the last pass. This keeps
+// every intermediate correction out of the JS object graph.
+const STATE = 12;
+const X = 0, Y = 1, VX = 2, VY = 3, SPIN = 4, IM = 5, II = 6, GRIP = 7;
+const COS = 8, SIN = 9, HALF_W = 10, HALF_D = 11;
+const bladePair = new Float64Array(2*STATE);
+let state = new Float64Array(0);
+let touched = new Uint8Array(0);
 
-  const rax = px - a.x;
-  const ray = py - a.y;
-  const rbx = px - b.x;
-  const rby = py - b.y;
-  const rvx = a.vx - a.omega * ray - (b.vx - b.omega * rby);
-  const rvy = a.vy + a.omega * rax - (b.vy + b.omega * rbx);
-  // The normal points from a to b, so a positive normal speed is the pair closing.
+function beginSolver() {
+  const n = bodySnapshot.length;
+  if (n > touched.length) {
+    const cap = Math.max(n, touched.length*2, 256);
+    touched = new Uint8Array(cap);
+    state = new Float64Array(cap*STATE);
+  }
+  touched.fill(0,0,n);
+  for (let i=0,k=0; i<n; i++,k+=STATE) {
+    const r = bodySnapshot[i];
+    state[k+X] = r.x; state[k+Y] = r.y;
+    state[k+VX] = r.vx; state[k+VY] = r.vy;
+    state[k+SPIN] = r.omega;
+    state[k+IM] = invMass(r);
+    state[k+II] = invInertia(r);
+    state[k+GRIP] = r.friction;
+    const p = i*POSE;
+    state[k+COS] = poseSnapshot[p+7]; state[k+SIN] = poseSnapshot[p+8];
+    state[k+HALF_W] = poseSnapshot[p+2]*.5; state[k+HALF_D] = poseSnapshot[p+3]*.5;
+  }
+}
+
+function finishSolver() {
+  for (let i=0,k=0; i<bodySnapshot.length; i++,k+=STATE) {
+    if (!touched[i]) continue;
+    const r = bodySnapshot[i];
+    r.x = state[k+X]; r.y = state[k+Y];
+    r.vx = state[k+VX]; r.vy = state[k+VY];
+    r.omega = state[k+SPIN];
+  }
+}
+
+// Pass indices through the hot calls. Crossing JS function boundaries
+// with twelve doubles per test can box them even with typed storage.
+function resolveBodies(pair:number): boolean {
+  const i = pairSlots[pair*2], j = pairSlots[pair*2+1], reach = pairReach[pair];
+  const a = i*STATE, b = j*STATE;
+  const ax = state[a+X], ay = state[a+Y], bx = state[b+X], by = state[b+Y];
+  const dx = bx - ax, dy = by - ay;
+  if (dx * dx + dy * dy > reach * reach) return false;
+  if (!obbOverlap(state,a,b)) return false;
+  const nx = overlap[0], ny = overlap[1], depth = overlap[2], px = overlap[3], py = overlap[4];
+  const imA = state[a+IM];
+  if (!state[b+IM] && bodySnapshot[j].sleeping) {
+    const closing = (state[a+VX] - state[a+SPIN] * (py - ay)) * nx + (state[a+VY] + state[a+SPIN] * (px - ax)) * ny;
+    if (closing > DEBRIS.sleepSpeed && closing / Math.max(1e-5, imA) > DEBRIS.wakeImpulse) {
+      const r = bodySnapshot[j];
+      wake(r);
+      state[b+IM] = invMass(r);
+      state[b+II] = invInertia(r);
+    }
+  }
+  const imB = state[b+IM], invSum = imA + imB;
+  if (invSum <= 1e-8) return false;
+  touched[i] = touched[j] = 1;
+  const corr = Math.min(DEBRIS.maxCorrect, Math.max(0, depth - DEBRIS.slop) * DEBRIS.baumgarte);
+  state[a+X] -= nx * corr * (imA / invSum);
+  state[a+Y] -= ny * corr * (imA / invSum);
+  state[b+X] += nx * corr * (imB / invSum);
+  state[b+Y] += ny * corr * (imB / invSum);
+
+  const rax = px - state[a+X], ray = py - state[a+Y];
+  const rbx = px - state[b+X], rby = py - state[b+Y];
+  const rvx = state[a+VX] - state[a+SPIN] * ray - (state[b+VX] - state[b+SPIN] * rby);
+  const rvy = state[a+VY] + state[a+SPIN] * rax - (state[b+VY] + state[b+SPIN] * rbx);
   const vn = rvx * nx + rvy * ny;
-  if (vn <= 0) return depth;
-  const rnA = rax * ny - ray * nx;
-  const rnB = rbx * ny - rby * nx;
-  const denom = Math.max(1e-5, invSum + rnA * rnA * invInertia(a) + rnB * rnB * invInertia(b));
-  const jn = clamp(((1 + DEBRIS.rest) * vn) / denom, 0, 4.5);
-  // a's slide along its own tangent (ny, -nx); friction opposes it on a and drags b along.
+  if (vn <= 0) return true;
+  const rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
+  const denom = Math.max(1e-5, invSum + rnA * rnA * state[a+II] + rnB * rnB * state[b+II]);
+  const jn = Math.min(4.5,((1 + DEBRIS.rest) * vn) / denom);
   const slide = ny * rvx - nx * rvy;
-  const mu = Math.min(a.friction, b.friction);
-  const jt = -clamp(slide / denom, -jn * mu, jn * mu);
-  // Equal and opposite: a is pushed back along the normal, b forward.
-  applyImpulse(a, -nx, -ny, px, py, jn, jt);
-  applyImpulse(b, nx, ny, px, py, jn, jt);
-  return jn;
+  const mu = Math.min(state[a+GRIP], state[b+GRIP]);
+  const jt = -Math.max(-jn * mu, Math.min(jn * mu,slide / denom));
+  const ix = nx * jn - ny * jt, iy = ny * jn + nx * jt;
+  const axImpulse = -nx * jn - -ny * jt, ayImpulse = -ny * jn + -nx * jt;
+  state[a+VX] += axImpulse * imA;
+  state[a+VY] += ayImpulse * imA;
+  state[a+SPIN] += (rax * ayImpulse - ray * axImpulse) * state[a+II];
+  if (imB) {
+    state[b+VX] += ix * imB;
+    state[b+VY] += iy * imB;
+    state[b+SPIN] += (rbx * iy - rby * ix) * state[b+II];
+  }
+  return jn > 0;
 }
 
 interface VehicleContact {
@@ -962,23 +1029,22 @@ function resolveVehicleBody(
   const top = r.elev + r.thickness;
   if (useBlade && v.blade) {
     if (top < v.blade.z0 + 0.04) return 0;
-    const bladeObb = {
-      x: v.blade.cx,
-      y: v.blade.cy,
-      heading: v.blade.heading,
-      hl: v.blade.hl,
-      hw: v.blade.hw,
-    };
-    if (!obbOverlap(bladeObb.x, bladeObb.y, bladeObb.heading, bladeObb.hl, bladeObb.hw, r.x, r.y, r.heading, r.w * 0.5, r.d * 0.5)) return 0;
-    const depth = overlap.depth;
-    const fx = Math.cos(bladeObb.heading);
-    const fy = Math.sin(bladeObb.heading);
+    const blade = v.blade;
+    const fx = Math.cos(blade.heading), fy = Math.sin(blade.heading);
+    bladePair[X] = blade.cx; bladePair[Y] = blade.cy;
+    bladePair[COS] = fx; bladePair[SIN] = fy;
+    bladePair[HALF_W] = blade.hl; bladePair[HALF_D] = blade.hw;
+    bladePair[STATE+X] = r.x; bladePair[STATE+Y] = r.y;
+    bladePair[STATE+COS] = Math.cos(r.heading); bladePair[STATE+SIN] = Math.sin(r.heading);
+    bladePair[STATE+HALF_W] = r.w*.5; bladePair[STATE+HALF_D] = r.d*.5;
+    if (!obbOverlap(bladePair,0,STATE)) return 0;
+    const depth = overlap[2];
     const rx = -fy;
     const ry = fx;
-    const across = clamp((r.x - bladeObb.x) * rx + (r.y - bladeObb.y) * ry, -bladeObb.hw, bladeObb.hw);
+    const across = clamp((r.x - blade.cx) * rx + (r.y - blade.cy) * ry, -blade.hw, blade.hw);
     const front = {
-      x: bladeObb.x + fx * bladeObb.hl + rx * across,
-      y: bladeObb.y + fy * bladeObb.hl + ry * across,
+      x: blade.cx + fx * blade.hl + rx * across,
+      y: blade.cy + fy * blade.hl + ry * across,
     };
     const onDebris = closestOnObb(front.x, front.y, asObb(r));
     const nx = r.x - onDebris.x || fx;
@@ -1138,7 +1204,7 @@ function land(town: Town, r: Rubble, impact: number, particles: ParticlePool): v
   r.vy *= 1 - grip;
   r.omega *= r.layer === "remnant" ? .5 / (1 + r.mass * .4) : .5;
   if (impact>2.75 && r.skin==="reel") particles.scatter(r.x,r.y,r.elev+.2,"strip",10,2.3,2,[0xd99b37,0xe6bd57]);
-  if (impact < 2.4 || r.layer !== "remnant" || landingPuffs >= 3) return;
+  if (impact < 2.4 || r.layer !== "remnant" || (!preserveEffects && landingPuffs >= 3)) return;
   landingPuffs++;
   const force = clamp(impact * Math.sqrt(r.mass) / 9, .3, 1.6);
   // Two low jets at opposite edges and a slower plume through the fracture.
@@ -1155,6 +1221,7 @@ function land(town: Town, r: Rubble, impact: number, particles: ParticlePool): v
  * In the air a piece keeps its throw. On the ground it drags by its material's friction, loose
  * fragments slide down soft pile slopes, and a piece nearly stopped is held by static friction.
  */
+const slopeSample = {dx:0,dy:0};
 function slideBody(town: Town, r: Rubble, airborne: boolean, dt: number): void {
   if (airborne) {
     r.vx *= 1 - 0.3 * dt;
@@ -1164,7 +1231,7 @@ function slideBody(town: Town, r: Rubble, airborne: boolean, dt: number): void {
     if (!r.deckId && r.layer === "fragment" && town.pile.compactAt(r.x, r.y) < 0.72) {
       // Only awake, unconsolidated fragments creep. Cap the force on scarps.
       if (town.network.grade) {
-        const { dx, dy } = gradient(town.network.grade, r.x, r.y);
+        const { dx, dy } = gradient(town.network.grade, r.x, r.y, .75, slopeSample);
         const slope = Math.hypot(dx, dy);
         if (slope > .23) {
           const impulse = Math.min(3.6, (slope - .23) * 7) * dt / slope;
@@ -1181,7 +1248,7 @@ function slideBody(town: Town, r: Rubble, airborne: boolean, dt: number): void {
     }
     if (r.binSheet && !r.deckId && town.loose) {
       const bed=town.loose;
-      const terrain=town.network.grade && gradient(town.network.grade,r.x,r.y);
+      const terrain=town.network.grade && gradient(town.network.grade,r.x,r.y,.75,slopeSample);
       const dx=bed.surface(r.x+.5,r.y)-bed.surface(r.x-.5,r.y)+(terrain?.dx??0);
       const dy=bed.surface(r.x,r.y+.5)-bed.surface(r.x,r.y-.5)+(terrain?.dy??0);
       const slope=Math.hypot(dx,dy);
@@ -1258,8 +1325,9 @@ function calculateSupportHeight(town: Town, r: Rubble): number {
   let support = Math.min(0.7, town.pile.heightAt(r.x, r.y));
   if (r.layer === "remnant") return support;
   const ext = rubbleExtent(r);
-  remnantHash.query(r.x - ext, r.y - ext, ext * 2, ext * 2, nearbyBodies);
-  for (const other of nearbyBodies) {
+  const n = remnantHash.scan(r.x - ext, r.y - ext, ext * 2, ext * 2);
+  for (let i=0; i<n; i++) {
+    const other = remnantHash.hit(i);
     if (other.deckId || other.elev > r.elev + 0.02) continue;
     const dx = other.x - r.x;
     const dy = other.y - r.y;
@@ -1273,13 +1341,13 @@ function calculateSupportHeight(town: Town, r: Rubble): number {
 
 let bodyHashTown: Town | null = null;
 /** Remnants only: what loose fragments can ride on. Rebuilt when a remnant moves, joins or leaves. */
-const remnantHash = new SpatialHash<Rubble>(1.6);
+const remnantHash = new BodyGrid<Rubble>(1.6);
 let remnantRevision = 0;
 let remnantCount = -1;
-/** Bodies and poses the hash was built from: six numbers per body. */
+/** Bodies and poses the hash was built from: the first six values determine whether the grid is current. */
 let bodySnapshot: Rubble[] = [];
 let poseSnapshot = new Float64Array(0);
-const POSE = 6;
+const POSE = 10; // x, y, w, d, heading, elevation, diagonal, cos, sin, hash extent
 
 function poseMatches(r: Rubble, i: number): boolean {
   const j = i * POSE;
@@ -1300,7 +1368,11 @@ function rebuildBodyHash(town: Town): void {
   let remnants = 0;
   let remnantsMoved = bodyHashTown !== town;
   bodyHashTown = town;
-  if (poseSnapshot.length < bodies.length * POSE) poseSnapshot = new Float64Array(Math.max(256, bodies.length * 2) * POSE);
+  if (poseSnapshot.length < bodies.length * POSE) {
+    poseSnapshot = new Float64Array(Math.max(256, bodies.length * 2) * POSE);
+    // The new buffer has no valid trig or radius samples, even for zero angles.
+    bodySnapshot.length = 0;
+  }
   const known = bodySnapshot.length;
   bodySnapshot.length = bodies.length;
   bodyHash.clear();
@@ -1310,20 +1382,27 @@ function rebuildBodyHash(town: Town): void {
       remnants++;
       if (i >= known || !poseMatches(r, i)) remnantsMoved = true;
     }
+    if (i >= known || poseSnapshot[j+2] !== r.w || poseSnapshot[j+3] !== r.d) {
+      poseSnapshot[j+6] = Math.hypot(r.w, r.d);
+      poseSnapshot[j+9] = .5 * poseSnapshot[j+6] + .06;
+    }
+    if (i >= known || poseSnapshot[j+4] !== r.heading) {
+      poseSnapshot[j+7] = Math.cos(r.heading);
+      poseSnapshot[j+8] = Math.sin(r.heading);
+    }
     bodySnapshot[i] = r;
     poseSnapshot[j] = r.x; poseSnapshot[j + 1] = r.y; poseSnapshot[j + 2] = r.w; poseSnapshot[j + 3] = r.d;
     poseSnapshot[j + 4] = r.heading; poseSnapshot[j + 5] = r.elev;
-    const ext = rubbleExtent(r);
-    bodyHash.insert(r.x - ext, r.y - ext, ext * 2, ext * 2, r);
+    bodyHash.insertSquare(r,r,poseSnapshot,j+9);
   }
   if (!remnantsMoved && remnants === remnantCount) return;
   remnantCount = remnants;
   remnantRevision++;
   remnantHash.clear();
-  for (const r of bodies) {
+  for (let i=0; i<bodies.length; i++) {
+    const r = bodies[i];
     if (r.layer !== "remnant") continue;
-    const ext = rubbleExtent(r);
-    remnantHash.insert(r.x - ext, r.y - ext, ext * 2, ext * 2, r);
+    remnantHash.insertSquare(r,r,poseSnapshot,i*POSE+9);
   }
 }
 
@@ -1539,17 +1618,19 @@ export function stepDebris(
   // Do not splice the active list while walking it.
   for (const r of shattered) if (town.rubble.includes(r)) crushBody(town, r, particles, true);
   shattered.length = 0;
-  enforceDistanceCleanup(town, dozer.x, dozer.y, contacted);
-  trimActive(town, dozer.x, dozer.y);
+  if (!preserveEffects) {
+    enforceDistanceCleanup(town, dozer.x, dozer.y, contacted);
+    trimActive(town, dozer.x, dozer.y);
+  }
   recordDebrisStats(town, contactPairs);
   return { load };
 }
 
-const activeIds = new Set<number>();
-/** This step's candidate pairs, flattened as [a0, b0, a1, b1, ...]; `a` is always awake at collection. */
-const pairBodies: Rubble[] = [];
-const pairReach: number[] = [];
-const contactBodies: Rubble[] = [];
+// Slots in the collision snapshot remain valid through every relaxation
+// pass. Reuse the high-water capacity, even after the heap settles.
+let pairSlots = new Uint32Array(1024);
+let pairReach = new Float64Array(512);
+let pairCount = 0;
 /** Bodies shift a few centimetres per solver pass; pairs within this gap are kept for the later passes. */
 const PAIR_MARGIN = 0.3;
 
@@ -1558,33 +1639,33 @@ const PAIR_MARGIN = 0.3;
  * hash as targets), then a few solver passes relax that pair list. Returns the pairs collected.
  */
 function solveBodyContacts(town: Town): number {
-  activeIds.clear();
-  for (const r of town.rubble) if (!r.sleeping) activeIds.add(r.id);
-  if (!activeIds.size) return 0;
-  pairBodies.length = 0;
-  for (const r of town.rubble) if (!r.sleeping) collectPairs(town, r);
+  // No solver runs until collection is complete, so sleep flags are stable.
+  pairCount = 0;
+  for (let i=0; i<bodySnapshot.length; i++) if (!bodySnapshot[i].sleeping) collectPairs(town, i);
+  if (!pairCount) return 0;
+  beginSolver();
   for (let iter = 0; iter < DEBRIS.solverIters; iter++) {
     let touching = false;
-    for (let i = 0; i < pairBodies.length; i += 2) {
-      if (resolveBodies(pairBodies[i]!, pairBodies[i + 1]!, pairReach[i >> 1]!) > 0) touching = true;
+    for (let i = 0; i < pairCount; i++) {
+      if (resolveBodies(i)) touching = true;
     }
     if (!touching) break;
   }
-  const pairs = pairBodies.length / 2;
-  pairBodies.length = 0;
-  return pairs;
+  finishSolver();
+  return pairCount;
 }
 
 /** Queue each neighbour close enough to touch `r` this step; a pair of awake bodies is queued once, by the lower id. */
-function collectPairs(town: Town, r: Rubble): void {
-  const diameter = Math.hypot(r.w, r.d);
+function collectPairs(town: Town, index: number): void {
+  const r = bodySnapshot[index];
+  const diameter = poseSnapshot[index * POSE+6];
   const ext = .5 * diameter + .06 + PAIR_MARGIN * 0.5;
-  bodyHash.query(r.x - ext, r.y - ext, ext * 2, ext * 2, contactBodies);
+  const n = bodyHash.scan(r.x - ext, r.y - ext, ext * 2, ext * 2);
   const radius = diameter * 0.5 + PAIR_MARGIN;
-  for (let i = 0; i < contactBodies.length; i++) {
-    const other = contactBodies[i]!;
-    if (other.id === r.id || (other.id < r.id && activeIds.has(other.id))) continue;
-    const otherDiameter = Math.hypot(other.w, other.d);
+  for (let i = 0; i < n; i++) {
+    const slot = bodyHash.hits[i], other = bodySnapshot[slot];
+    if (other.id === r.id || (other.id < r.id && !other.sleeping)) continue;
+    const otherDiameter = poseSnapshot[slot*POSE+6];
     const dx = other.x - r.x, dy = other.y - r.y, reach = radius + otherDiameter * 0.5;
     if (dx * dx + dy * dy > reach * reach) continue;
     if (town.network.hasDecks) {
@@ -1592,8 +1673,15 @@ function collectPairs(town: Town, r: Rubble): void {
       const b = terrainHeightAt(town.terrain, other.x, other.y) + other.elev;
       if (a > b + other.thickness || b > a + r.thickness) continue;
     }
-    pairReach[pairBodies.length >> 1] = (diameter + otherDiameter) * .5;
-    pairBodies.push(r, other);
+    if (pairCount === pairReach.length) {
+      const ids = new Uint32Array(pairSlots.length*2), reach = new Float64Array(pairCount*2);
+      ids.set(pairSlots); reach.set(pairReach);
+      pairSlots = ids; pairReach = reach;
+    }
+    pairReach[pairCount] = (diameter + otherDiameter) * .5;
+    pairSlots[2*pairCount] = index;
+    pairSlots[2*pairCount+1] = slot;
+    pairCount++;
   }
 }
 
@@ -1666,20 +1754,17 @@ function recordDebrisStats(town: Town, contactPairs: number): void {
     if (r.sleeping) continue;
     active++;
   }
-  stepStats = {
-    active,
-    sleeping: town.rubble.length - active,
-    contactPairs,
-    conversions: stepStats.conversions,
-    distanceCleanups: stepStats.distanceCleanups,
-    emergencyCleanups: stepStats.emergencyCleanups,
-    bodyMass,
-    pileMass: town.pile.massEstimate(),
-  };
+  stepStats.active = active;
+  stepStats.sleeping = town.rubble.length - active;
+  stepStats.contactPairs = contactPairs;
+  stepStats.bodyMass = bodyMass;
+  stepStats.pileMass = town.pile.massEstimate();
 }
 
 export function depositSettledParticles(town: Town, particles: ParticlePool): void {
-  for (const p of particles.items) {
+  const {items,liveItems} = particles;
+  for (let n=0, end=liveItems?.count ?? items.length; n<end; n++) {
+    const p = items[liveItems ? liveItems.slots[n] : n];
     if (!p.alive || !p.settled || p.kind === "dust" || p.kind === "crop" || p.kind === "spark" || p.kind === "arc" || p.kind === "flame" || isVapor(p.kind)) continue;
     if (p.life > 0.4) continue;
     const kind: GroundKind = p.kind === "glass" ? "glass" : p.kind === "wood" ? "splinter" : "chip";

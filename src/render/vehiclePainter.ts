@@ -53,36 +53,39 @@ export function faceVisible(points: Vertex[]): boolean {
 }
 /** Insert a face into a BSP node: coplanar faces join it, a face spanning its plane is split in two. */
 function insert(node: Node | undefined, face: VehicleFace): Node | undefined {
-    if (!node) {
-        const plane = face.plane ?? planeOf(face.points);
-        return plane ? { plane, faces: [face] } : undefined;
+    // Only a straddling face needs recursion. For an ordinary panel, walk
+    // straight to its leaf without rewriting every parent on the way back.
+    const head = node;
+    while (node) {
+        const { normal, offset } = node.plane;
+        let front = false, back = false;
+        const points = face.points;
+        for (let i = 0; i < points.length; i++) {
+            const p = points[i]!;
+            const d = normal.x * p.x + normal.y * p.y + normal.z * p.z - offset;
+            if (d > EPSILON) front = true;
+            else if (d < -EPSILON) back = true;
+            if (front && back) break;
+        }
+        if (front && back) {
+            // Clipping may change the first valid triangle of a nonplanar tyre.
+            const halves = splitFace(points, node.plane);
+            node.front = insert(node.front, { ...face, points: halves.front, plane: undefined });
+            node.back = insert(node.back, { ...face, points: halves.back, plane: undefined });
+        } else if (front) {
+            if (node.front) { node = node.front; continue; }
+            node.front = leaf(face);
+        } else if (back) {
+            if (node.back) { node = node.back; continue; }
+            node.back = leaf(face);
+        } else node.faces.push(face);
+        return head;
     }
-    // Most faces lie wholly on one side. Do not allocate a distances array
-    // and three callbacks for every level of the tree they pass through.
-    let front = false, back = false;
-    const plane = node.plane;
-    const { x, y, z } = plane.normal;
-    for (let i = 0; i < face.points.length; i++) {
-        const point = face.points[i]!;
-        const distance = x * point.x + y * point.y + z * point.z - plane.offset;
-        if (distance > EPSILON) front = true;
-        else if (distance < -EPSILON) back = true;
-        if (front && back) break;
-    }
-    if (!front && !back)
-        node.faces.push(face);
-    else if (!back)
-        node.front = insert(node.front, face);
-    else if (!front)
-        node.back = insert(node.back, face);
-    else {
-        const halves = splitFace(face.points, plane);
-        // Clipping can change the first valid triangle. Recompute its
-        // exact plane for both fragments, including non-planar tyres.
-        node.front = insert(node.front, { ...face, points: halves.front, plane: undefined });
-        node.back = insert(node.back, { ...face, points: halves.back, plane: undefined });
-    }
-    return node;
+    return leaf(face);
+}
+function leaf(face: VehicleFace): Node | undefined {
+    const plane = face.plane ?? planeOf(face.points);
+    return plane ? { plane, faces: [face] } : undefined;
 }
 /** Points on each side of a plane, with each edge crossing added to both. */
 function splitFace(points: Vertex[], plane: Plane): { front: Vertex[]; back: Vertex[] } {

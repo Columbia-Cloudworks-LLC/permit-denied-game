@@ -1,9 +1,10 @@
 import { farms } from "./farms/registry";
-import { vehiclePanel } from './solidFace';
+import { vehiclePanel, type FaceGraphics } from './solidFace';
 import { cityArt } from './cityArt';
 import { daylight, illuminate, sideLight } from "./lighting";
-import type { Graphics } from 'pixi.js';
 import { ISO_W, ISO_Z } from '../game/constants';
+import { PanelPainter, type Projection } from './vehiclePanels';
+import type { Graphics } from 'pixi.js';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { partPose, detachedRoot, customVehicle } from '../vehicle/runtime';
 import type { VehicleState } from '../vehicle/types';
@@ -61,20 +62,24 @@ interface VehiclePaint {
     offsetY: number;
 }
 const roadPoses = new WeakMap<VehicleState, VehiclePaint>();
-// Only temporary origin-relative road models are eligible. A new pose gets
-// a new model, so the previous projected panels can be garbage collected.
+// Only a private, synchronously consumed road cache can donate its storage.
+// Retained Graphics paths and shared opening poses have independent lifetimes.
 interface RoadPanels {
     /** Minimum height before culling, including the far tyre surfaces. */
     clearance: number;
     sun?: string;
-    panels: { points: number[]; color: number }[];
+    panels: Projection[];
+    retained?: boolean;
 }
 const projectedRoad = new WeakMap<VehicleState, RoadPanels>();
 // Only after the mesh verifies owner, pose, offset and light. The next
 // translation can reuse the projected doubles instead of rebuilding a BSP.
 export function adoptRoadPanels(v: VehicleState, model: VehicleState) {
     const pose = roadPoses.get(v), panels = projectedRoad.get(model);
-    if (pose && panels) projectedRoad.set(pose.model, panels);
+    if (pose && panels?.sun) {
+        panels.retained = true;
+        projectedRoad.set(pose.model, panels);
+    }
 }
 const ROAD_ZOOM = 1.35;
 const PROJECT = Math.SQRT2 * ISO_W * ROAD_ZOOM;
@@ -130,7 +135,14 @@ export function vehiclePaint(v: VehicleState, zoom: number, player?: { x: number
         : ['lane', v.definitionId, v.variant, paint, bin, wheel, base, v.scale].join(':');
     if (pose?.version !== version) {
         const model = { ...v, x: 0, y: 0, elev: base, pitch, roll, heading: bin * (Math.PI / 2) / divisions, steer: wheel / (v.scale * 60) };
-        projectedRoad.set(model, { panels: [], clearance: Infinity });
+        const old = pose && projectedRoad.get(pose.model);
+        let panels: Projection[] = [];
+        if (old?.sun && !old.retained && !panelPainter.busy) {
+            panels = old.panels;
+            old.panels = [];
+            old.sun = undefined; // a caller can still repaint the previous model
+        }
+        projectedRoad.set(model, { panels, clearance: Infinity });
         roadPoses.set(v, pose = { model, version, offsetX: 0, offsetY: 0 });
     }
     pose.offsetX = at.x;
@@ -153,7 +165,7 @@ export class PartSkin {
     private readonly cos: number;
     private readonly sin: number;
     private readonly road?: RoadPanels;
-    constructor(readonly d: VehicleDef, readonly p: PartDef, readonly s: VehicleState['parts'][number], readonly q: ReturnType<typeof partPose>, v: VehicleState) {
+    constructor(readonly d: VehicleDef, readonly p: PartDef, readonly s: VehicleState['parts'][number], readonly q: ReturnType<typeof partPose>, v: VehicleState, readonly painter?: PanelPainter) {
         if (v.custom) {
             const a = vehicleDefinition(v.definitionId).garage;
             if (a) this.sculpt = customVehicle.profile(a.design);
@@ -189,8 +201,26 @@ export class PartSkin {
             y: q.y + this.sin * x + this.cos * y, z: height };
     }
     poly(points: Vertex[], tint: number, modelPoints?: [number,number,number][]): void {
+        // Ordinary bodywork can write straight into the BSP. Loose tyres
+        // retain their wobble transform and are submitted by worldPoly.
+        if (this.painter && !(this.s.detached && this.p.shape === 'wheel')) {
+            const p = this.painter.startPanel(), q = this.q;
+            let k = 0;
+            for (let i=0; i<points.length; i++) {
+                const a = points[i]!, t = a.z / q.height;
+                const x = a.x + q.shearX * t, y = a.y + q.shearY * t;
+                const height = Math.max(0, q.z + a.z + q.pitch*x + q.roll*y);
+                if (this.road && height < this.road.clearance) this.road.clearance = height;
+                p[k++] = q.x + this.cos*x - this.sin*y;
+                p[k++] = q.y + this.sin*x + this.cos*y;
+                p[k++] = height;
+            }
+            return this.painter.endPanel(k, tint);
+        }
         const start = this.faces.length;
-        this.worldPoly(points.map(point => this.transform(point)), tint);
+        const world = new Array<Vertex>(points.length);
+        for (let i = 0; i < points.length; i++) world[i] = this.transform(points[i]!);
+        this.worldPoly(world, tint);
         if (this.d.modelId && this.faces.length > start) {
             // Shared farm machinery still builds in the damage part's local space.
             const { d, p, q } = this;
@@ -206,6 +236,7 @@ export class PartSkin {
         }
     }
     worldPoly(world: Vertex[], tint: number): void {
+        if (this.painter) return this.painter.world(world, tint);
         const plane = facingPlane(world);
         if (plane) this.faces.push({ points: world, color: tint, part: this.p.id, plane });
     }
@@ -226,7 +257,7 @@ export class PartSkin {
         this.poly([offset(a, 1), offset(b, 1), offset(b, -1), offset(a, -1)], tint);
     }
 }
-export function partFaces(v: VehicleState, i: number, hubcaps: boolean, pose = partPose(v,i)): VehicleFace[] {
+export function partFaces(v: VehicleState, i: number, hubcaps: boolean, pose = partPose(v,i), painter?: PanelPainter): VehicleFace[] {
     const d = vehicleDefinition(v.definitionId), p = d.parts[i]!, s = v.parts[i]!;
     if (p.role === 'glass' && s.damage > .7)
         return [];
@@ -236,7 +267,7 @@ export function partFaces(v: VehicleState, i: number, hubcaps: boolean, pose = p
         return mount.faces;
     }
     const body = d.garage?.model ?? (d.modelId ? { ...d, id: d.modelId } : d);
-    const part = new PartSkin(body, p, s, pose, v);
+    const part = new PartSkin(body, p, s, pose, v, painter);
     if (d.garage?.special) {
         customVehicle.special(part, d.garage.design);
         return part.faces;
@@ -402,37 +433,48 @@ function drawGlassMullions(part: PartSkin): void {
     for (let n = 1; n < 6; n++)
         part.strip(part.skin(q.length * (n / 6 - .5), b, .01), part.skin(q.length * (n / 6 - .5), b, .99), vertex(0, side, 0), 0x283936, .04);
 }
-export function vehicleFaces(v: VehicleState, root?: number | readonly (number | undefined)[], hubcaps = false): VehicleFace[] {
+function collectFaces(v: VehicleState, root: number | undefined | readonly (number | undefined)[], hubcaps: boolean) {
     const roots = Array.isArray(root) ? root : [root];
     const faces: VehicleFace[] = [];
     for (let i = 0; i < v.parts.length; i++) {
         if (roots.includes(detachedRoot(v, i))) faces.push(...partFaces(v, i, hubcaps));
     }
-    return orderVehicleFaces(faces);
+    return faces;
 }
+
+export function vehicleFaces(v: VehicleState, root?: number | readonly (number | undefined)[], hubcaps = false): VehicleFace[] {
+    return orderVehicleFaces(collectFaces(v,root,hubcaps));
+}
+const panelPainter = new PanelPainter();
 export function drawVehicleAssembly(g: Graphics, v: VehicleState, root: number | undefined | readonly (number | undefined)[], hubcaps = false): void {
     if (v.custom && customVehicle.paint && typeof document !== 'undefined') return customVehicle.paint(g, v, root);
     // Even a pure translation requires fresh instance positions. Keep the
     // original projected doubles and BSP order until lighting or pose changes.
     const road = hubcaps && !v.debugParts && Array.isArray(root) && root.length === 1 && root[0] === undefined
         ? projectedRoad.get(v) : undefined;
+    const synchronous = !!(g as FaceGraphics).overviewFaces;
     if (road) {
+        if (!synchronous) road.retained = true;
         if (road.sun === daylight().key) {
             for (const panel of road.panels) vehiclePanel(g, panel.points, panel.color);
             return;
         }
-        road.panels.length = 0;
+        if (road.retained) road.panels = [];
+        road.sun = undefined;
     }
-    for (const face of vehicleFaces(v, root, hubcaps)) {
-        const points = new Array<number>(face.points.length * 2);
-        let i = 0;
-        for (const p of face.points) {
-            const t = worldToScreen(p.x, p.y, p.z);
-            points[i++] = t.x;
-            points[i++] = t.y;
+    const paint = panelPainter.busy ? new PanelPainter() : panelPainter;
+    paint.begin();
+    try {
+        const roots = Array.isArray(root) ? root : [root];
+        for (let i = 0; i < v.parts.length; i++) {
+            if (!roots.includes(detachedRoot(v, i))) continue;
+            // Some artists use a separate parent frame for an inset.
+            const other = partFaces(v, i, hubcaps, partPose(v,i), paint);
+            for (const face of other) paint.world(face.points, face.color);
         }
-        vehiclePanel(g, points, face.color);
-        if (road) road.panels.push({ points, color: face.color });
+        paint.draw((points, color) => vehiclePanel(g, points, color), road?.panels, synchronous);
+    } finally {
+        paint.busy = false;
     }
     if (road) road.sun = daylight().key;
     if (v.debugParts) {

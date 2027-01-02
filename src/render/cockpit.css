@@ -26,6 +26,12 @@
 #hud-root.field .equipment-clock, #hud-root.field .cash-counter { gap:1px; padding:0; margin:0; border:0; box-shadow:none; background:none; color:inherit }
 #hud-root.field .cash-counter { color:#fff4d8; font:900 22px/1.27 var(--mono) }
 #hud-root.field .cash-symbol {color:#93e4b2}
+/* The reels already have compositor layers. Keep their separators off
+   the filtered background when the first large payout adds a comma. */
+@media (prefers-reduced-motion: no-preference) {
+  #hud-cash :is(.cash-symbol,.cash-comma),
+  #hud-cash.cash-lit .cash-wheel, #hud-cash.cash-lit .cash-wheel::after {will-change:transform}
+}
 #hud-root.field .clock-digit { width:15px; height:28px }
 #hud-root.field .clock-colon { width:6px; height:28px }
 #hud-root.field .clock-stat .cab-symbol { width:19px;height:19px }

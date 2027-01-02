@@ -1,3 +1,4 @@
+import { preserveEffects } from '../fx/fidelity';
 import { windHeading } from "../fx/seasonWeather";
 import { damageObservers, strikeNeighbour } from './demolition';
 import { prepareVehicleContacts, stepVehicleWorld, migrateVehicles, boxContact, crushUnderTracks } from '../vehicle/world';
@@ -180,7 +181,7 @@ function hashBuilding(world: WorldCollision, b: Building, order: number): void {
 export function spawnFixtureFrags(town: Town, frags: FixtureFrag[], bodyLimit = Infinity): void {
   for (const frag of frags) {
     if (frag.pileMass) town.pile.addMass(frag.x, frag.y, frag.pileMass, frag.material);
-    if (town.rubble.length >= bodyLimit) {
+    if (!preserveEffects && town.rubble.length >= bodyLimit) {
       town.pile.addMass(frag.x, frag.y, frag.mass, frag.material);
       continue;
     }
@@ -856,7 +857,7 @@ export function spawnStructurePiece(town:Town, spawn:StructureStepResult['rubble
       sheet.pitch=-.63;
       return;
     }
-    const cap = spawn.aggregate ? DEBRIS.activeCap : bodyLimit;
+    const cap = preserveEffects ? Infinity : spawn.aggregate ? DEBRIS.activeCap : bodyLimit;
     if (spawn.wreckRule?.debris && town.wreckSpawn) {
       town.wreckSpawn(town, spawn, cap, spawn.wreckRule);
       return;

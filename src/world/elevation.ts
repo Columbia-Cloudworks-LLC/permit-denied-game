@@ -94,11 +94,12 @@ export function heightAt(f: TerrainField, x: number, y: number): number {
 }
 
 /** Centered footprint, for normals and contact attitude across cell boundaries. */
-export function gradient(f: Relief, x: number, y: number, radius = .75) {
+export function gradient(f: Relief, x: number, y: number, radius = .75, out = {dx:0,dy:0}) {
   const r = Number.isFinite(radius) && radius >= .01 ? radius : .75;
   const dx = (heightAt(f, x + r, y) - heightAt(f, x - r, y)) / (2 * r);
   const dy = (heightAt(f, x, y + r) - heightAt(f, x, y - r)) / (2 * r);
-  return { dx, dy };
+  out.dx = dx; out.dy = dy;
+  return out;
 }
 
 /** Contact plane of a rigid hull. Positive pitch lifts the nose, roll lifts its right track. */

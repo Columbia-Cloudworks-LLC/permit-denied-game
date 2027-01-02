@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 import { facebookMetadata, facebookPageUrl } from "./scripts/facebook-metadata.mjs";
 import { version } from './package.json';
 import { reelAssets } from "./scripts/attract/pack.mjs";
-import { compactRawJson } from "./scripts/compact-raw-json.mjs";
+import { compactRawJson, placeRowsModule } from "./scripts/compact-raw-json.mjs";
 
 /** Heavy generation matrices. Windows also runs the cross-mode map checks. */
 const INTEGRATION_TESTS = [
@@ -69,12 +69,17 @@ function atlasCards(): Plugin {
     name: 'atlas-plan-cards',
     configureServer(server) { dev = server; },
     async load(id, options) {
-      if (options?.ssr || !id.endsWith('/src/world/planCards.ts')) return;
+      const places = !dev && id.endsWith('/src/world/places.ts');
+      if (options?.ssr || (!places && !id.endsWith('/src/world/planCards.ts'))) return;
       const server = dev ?? await createServer({
         configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true },
         server: { middlewareMode: true, hmr: false, watch: null },
       });
       try {
+        if (places) {
+          const { PLACES } = await server.ssrLoadModule('/src/world/places.ts');
+          return placeRowsModule(PLACES);
+        }
         const { planCards } = await server.ssrLoadModule('/src/world/planCards.ts');
         return 'export const planCards = ' + JSON.stringify(planCards) + ';';
       } finally {
@@ -119,13 +124,36 @@ const testShared = {
   pool: "forks" as const,
 };
 
+/** esbuild leaves whitespace and line comments inside shader strings.
+ * Only mark single-level templates with plain substitutions. Keep directives
+ * line-oriented and never join adjacent operators or identifiers. */
+function compactShaders(): Plugin {
+  return {
+    name: 'compact-glsl',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.includes('/src/render/') || !code.includes('/* glsl */')) return;
+      return code.replace(/\/\* glsl \*\/\s*`([^`]*)`/g, (source, body: string) => {
+        if (/[#\\]/.test(body)) return source;
+        // Interpolations are JavaScript. Compact only the shader segments.
+        const parts = body.split(/(\$\{[^{}]*\})/g);
+        if (parts.some((s,i) => !(i%2) && s.includes('${'))) return source;
+        return '`' + parts.map((s,i) => i%2 ? s : s.replace(/\/\/[^\n]*/g, '')
+          .replace(/\s+/g, ' ').replace(/ *([,;(){}?:\[\]]) */g, '$1')
+          .replace(/([\w.)\]]) +([=*+\/<>-]) +(?=[\w.(])/g, '$1$2')).join('') + '`';
+      });
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __TITLE_CUES__: JSON.stringify(reelAssets(version, deploySha).cues),
     "import.meta.env.VITE_DEPLOY_SHA": JSON.stringify(deploySha),
     "import.meta.env.VITE_DEPLOY_ENV": JSON.stringify(process.env.VERCEL_ENV ?? ""),
     "import.meta.env.VITE_FACEBOOK_PAGE_URL": JSON.stringify(facebookPageUrl(process.env.FACEBOOK_PAGE_URL, process.env.REQUIRE_FACEBOOK_APP_ID === "1")) },
-  plugins: [process.env.VITEST && testPackages(), atlasCards(), compactRawJson(), {
+  plugins: [process.env.VITEST && testPackages(), atlasCards(), compactRawJson(), compactShaders(), {
     name: 'facebook-app-metadata',
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ version, commit: deploySha }) });

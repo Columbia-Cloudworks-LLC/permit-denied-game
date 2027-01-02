@@ -101,6 +101,33 @@ export function shadeDeck(g: Graphics, deck: FlatDeck, alpha: number, receiver?:
   cast(g, cover, alpha * daylight().opacity * .84, deck.z);
 }
 
+// A facade receives a convex four- or five-point silhouette. Each clipping
+// plane can add at most one vertex. Double-buffer the outline and keep a
+// separate copy of the largest receiver for the final draw.
+const facadeA = new Float64Array(20), facadeB = new Float64Array(20);
+const facadeCover = new Float64Array(20);
+const surfaces = Array.from({length:11}, (_,n)=>Array.from({length:n},()=>({x:0,y:0,z:0})));
+
+function clipEdge(from: Float64Array, n: number, to: Float64Array, axis: number, limit: number, low: boolean) {
+  if (n < 6) return 0;
+  let prev = n-2, count = 0;
+  for (let i=0; i<n; i+=2) {
+    const a=from[prev+axis], b=from[i+axis];
+    const inside = low ? b >= limit : b <= limit;
+    if (inside !== (low ? a >= limit : a <= limit)) {
+      const f = (limit-a)/(b-a);
+      to[count++] = from[prev]+f*(from[i]-from[prev]);
+      to[count++] = from[prev+1]+f*(from[i+1]-from[prev+1]);
+    }
+    if (inside) {
+      to[count++] = from[i];
+      to[count++] = from[i+1];
+    }
+    prev=i;
+  }
+  return count;
+}
+
 /** Project the near and far top edges to the receiving wall plane. In this
  * local clip space x is distance along the facade and y is height. */
 export function shadeFacade(g: Graphics, b: Building, span: WallSpan, alpha: number, receiver?: Receiver): void {
@@ -112,7 +139,7 @@ export function shadeFacade(g: Graphics, b: Building, span: WallSpan, alpha: num
   const plane = south ? b.y + (span.gy0 + 1) * cs : b.x + (span.gx0 + 1) * cs;
   const x0 = south ? b.x + span.gx0 * cs : b.y + span.gy0 * cs;
   const x1 = south ? b.x + (span.gx1 + 1) * cs : b.y + (span.gy1 + 1) * cs;
-  let best = 0, cover: Point[] = [];
+  let best = 0, count = 0;
   for (const t of receiver.towers) {
     const near = Math.max(0, ((south ? t.y : t.x) - plane) / -ray);
     const far = ((south ? t.y + t.d : t.x + t.w) - plane) / -ray;
@@ -121,14 +148,35 @@ export function shadeFacade(g: Graphics, b: Building, span: WallSpan, alpha: num
     const shift = (far - near) * drift, top = t.top - near;
     const left = lo + Math.min(0, shift), right = hi + Math.max(0, shift);
     if (left >= x1 || right <= x0) continue;
-    const poly = [{ x: lo, y: top }, { x: hi, y: top }];
-    if (shift > 0) poly.push({ x: right, y: t.top - far });
-    poly.push({ x: right, y: -far }, { x: left, y: -far });
-    if (shift < 0) poly.push({ x: left, y: t.top - far });
-    const p = clipToDeck(poly, { x0, x1, y0: z, y1: z + FLOOR_Z, z: plane });
-    const size = area(p);
-    if (size > best) { best = size; cover = p; }
+    const a=facadeA, b=facadeB;
+    a[0]=lo; a[1]=top; a[2]=hi; a[3]=top;
+    let n=4;
+    if (shift>0) { a[n++]=right; a[n++]=t.top-far; }
+    a[n++]=right; a[n++]=-far; a[n++]=left; a[n++]=-far;
+    if (shift<0) { a[n++]=left; a[n++]=t.top-far; }
+    n=clipEdge(a,n,b,0,x0,true);
+    n=clipEdge(b,n,a,0,x1,false);
+    n=clipEdge(a,n,b,1,z,true);
+    n=clipEdge(b,n,a,1,z+FLOOR_Z,false);
+    let sum=0;
+    for (let i=0; i<n; i+=2) {
+      const j=i+2<n ? i+2 : 0;
+      sum+=a[i]*a[j+1]-a[i+1]*a[j];
+    }
+    const size=Math.abs(sum)*.5;
+    if (size>best) {
+      best=size;
+      count=n/2;
+      for (let i=0; i<n; i++) facadeCover[i]=a[i];
+    }
   }
-  if (best > .001) drawWorldPoly(g, cover.map(p => south ? { x: p.x, y: plane, z: p.y } :
-    { x: plane, y: p.x, z: p.y }), sun.shade, alpha * sun.opacity * .95);
+  if (best <= .001) return;
+  const surface = surfaces[count];
+  for (let i=0; i<count; i++) {
+    const v=surface[i];
+    v.x=south ? facadeCover[i*2] : plane;
+    v.y=south ? plane : facadeCover[i*2];
+    v.z=facadeCover[i*2+1];
+  }
+  drawWorldPoly(g,surface,sun.shade,alpha*sun.opacity*.95);
 }

@@ -5,9 +5,11 @@ import { civic } from "./civicStyle";
 import { canopy, shopColor, shopCrest, shopWindow } from "./mainStreet";
 import { freightDoor } from "./industrial";
 import type { Graphics } from 'pixi.js';
-import { FLOOR_Z } from '../game/constants';
+import { FLOOR_Z, ISO_H, ISO_W, ISO_Z } from '../game/constants';
+import type { FaceGraphics } from './solidFace';
+import { currentGround } from './groundProjection';
 import { facadeDetailPose, facadeDetailSupports, onRoof, roofDetailPoint, type FacadeDetailDef } from '../structure/facadeDetails';
-import { impactWear, type Building } from '../structure/types';
+import { impactWear, type Building, type Cell } from '../structure/types';
 import { depthKey } from '../world/iso';
 import { drawWorldPoly } from './drawIso';
 import { shade } from './palette';
@@ -32,7 +34,23 @@ export const LETTERS: Record<string, string> = {
 type Pose = NonNullable<ReturnType<typeof facadeDetailPose>>;
 type Vec3 = { x: number; y: number; z: number };
 /** A point on the detail's plane: u along the wall, v up it, out away from it. */
-type PlanePoint = (u: number, v: number, out?: number) => Vec3;
+type PlanePoint = (u: number, v: number, out?: number, target?: Vec3) => Vec3;
+
+// drawWorldPoly projects synchronously, even when Pixi retains the projected
+// path. A caller of pen.point without a target still owns its vertex.
+const corners = Array.from({length:4}, () => ({x:0,y:0,z:0}));
+const panel = new Array<Vec3>(4);
+const wallQuad = new Array<number>(8);
+
+interface WallFrame {
+  front: boolean;
+  along: number;
+  across: number;
+  grid: number;
+  scale: number;
+  base: number;
+  rise: number;
+}
 
 export function facadeDetailCommand(b: Building, d: FacadeDetailDef, alpha = 1) {
   const pose = facadeDetailPose(b, d);
@@ -105,8 +123,42 @@ export function labelPixels(w:number,text:string,v:number,height:number,fill:num
 export class DetailPen {
   constructor(private readonly g: Graphics, readonly point: PlanePoint, private readonly alpha: number, readonly w: number) {}
 
+  private frame?: WallFrame;
+
+  static wall(g: Graphics, b: Building, cell: Cell, front: boolean, floor: number, alpha: number) {
+    const cs = b.cellSize;
+    return DetailPen.flat(g, {
+      front, along: front ? b.x : b.y, grid: front ? cell.gx : cell.gy, scale: cs,
+      across: front ? b.y + (cell.gy + 1) * cs : b.x + (cell.gx + 1) * cs,
+      base: floor * FLOOR_Z, rise: 1 - (cell.sag * .38) / FLOOR_Z,
+    }, alpha, 1, 0);
+  }
+
+  static facade(g: Graphics, x: number, y: number, z: number, front: boolean,
+    scale: number, alpha: number, width: number, offset = 0) {
+    return DetailPen.flat(g, {
+      front, along: front ? x : y, across: front ? y : x,
+      grid: 0, scale, base: z, rise: 1,
+    }, alpha, width, offset);
+  }
+
+  private static flat(g: Graphics, f: WallFrame, alpha: number, width: number, offset: number) {
+    const pen = new DetailPen(g, (u, v, d = offset, target = { x: 0, y: 0, z: 0 }) => {
+      const along = f.along + (f.grid + u) * f.scale;
+      const across = f.across + d;
+      target.x = f.front ? along : across;
+      target.y = f.front ? across : along;
+      target.z = f.base + v * f.rise;
+      return target;
+    }, alpha, width);
+    pen.frame = f;
+    return pen;
+  }
+
   plane(point: PlanePoint, width: number, opacity = 1): DetailPen {
-    return new DetailPen(this.g, point, this.alpha * opacity, width);
+    const pen = new DetailPen(this.g, point, this.alpha * opacity, width);
+    if (point === this.point) pen.frame = this.frame;
+    return pen;
   }
 
   world(points: Vec3[], color: number): void {
@@ -114,19 +166,65 @@ export class DetailPen {
   }
 
   poly(coords: number[][], color: number, out = .045): void {
-    this.world(coords.map(([u, v]) => this.point(u!, v!, out)), color);
+    if (coords.length === 4 && this.frame) {
+      for (let i=0; i<4; i++) panel[i] = this.point(coords[i][0], coords[i][1], out, corners[i]);
+      this.world(panel, color);
+    } else this.world(coords.map(([u, v]) => this.point(u!, v!, out)), color);
   }
 
   rect(u: number, v: number, width: number, height: number, color: number, out = .045): void {
-    this.poly([[u,v],[u+width,v],[u+width,v+height],[u,v+height]], color, out);
+    this.band(u, u+width, v, v+height, out, out, color);
+  }
+
+  /** Balcony top with different overhangs at its two ends. */
+  ledge(left: number, right: number, z: number, near: number, far: number, color: number) {
+    const p = this.point;
+    panel[0] = p(left,z,0,corners[0]);
+    panel[1] = p(right,z,0,corners[1]);
+    panel[2] = p(right,z,far,corners[2]);
+    panel[3] = p(left,z,near,corners[3]);
+    this.world(panel,color);
+  }
+
+  /** A vertical panel with independently projected ends, including curved balconies. */
+  band(left: number, right: number, low: number, high: number, near: number, far: number, color: number) {
+    // A vertical band needs two plan points and two heights. Preserve
+    // the exact operation order used by point() and drawSlopedQuad.
+    const f = this.frame, mesh = (this.g as FaceGraphics).overviewFaces;
+    if (f && mesh && !currentGround()) {
+      const a = f.along + (f.grid + left) * f.scale;
+      const b = f.along + (f.grid + right) * f.scale;
+      const c = f.across + near, d = f.across + far;
+      const h0 = (f.base + low * f.rise) * ISO_Z;
+      const h1 = (f.base + high * f.rise) * ISO_Z;
+      const y0 = (a + c) * ISO_H, y1 = (b + d) * ISO_H;
+      wallQuad[0] = wallQuad[6] = (f.front ? a - c : c - a) * ISO_W;
+      wallQuad[2] = wallQuad[4] = (f.front ? b - d : d - b) * ISO_W;
+      wallQuad[1] = y0 - h0;
+      wallQuad[3] = y1 - h0;
+      wallQuad[5] = y1 - h1;
+      wallQuad[7] = y0 - h1;
+      mesh.polygon(wallQuad, color, this.alpha);
+      return;
+    }
+    const p = this.point;
+    panel[0] = p(left,low,near,corners[0]);
+    panel[1] = p(right,low,far,corners[1]);
+    panel[2] = p(right,high,far,corners[2]);
+    panel[3] = p(left,high,near,corners[3]);
+    this.world(panel, color);
   }
 
   /** A block standing off the plane: top, front face, then the right side. */
   box(u: number, out: number, z: number, width: number, depth: number, height: number, color: number): void {
     const p = this.point;
-    this.world([p(u,z+height,out),p(u+width,z+height,out),p(u+width,z+height,out+depth),p(u,z+height,out+depth)],color);
+    panel[0] = p(u,z+height,out,corners[0]);
+    panel[1] = p(u+width,z+height,out,corners[1]);
+    panel[2] = p(u+width,z+height,out+depth,corners[2]);
+    panel[3] = p(u,z+height,out+depth,corners[3]);
+    this.world(panel,color);
     this.rect(u,z,width,height,shade(color,.67),out+depth);
-    this.world([p(u+width,z,out),p(u+width,z,out+depth),p(u+width,z+height,out+depth),p(u+width,z+height,out)],shade(color,.82));
+    this.band(u+width,u+width,z,z+height,out,out+depth,shade(color,.82));
   }
 
   label(text: string, v: number, height: number, color: number, out: number, fill = .85): void {

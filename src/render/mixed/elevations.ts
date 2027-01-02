@@ -272,24 +272,14 @@ function upper(p: Pen, b: Building, c: Cell, i: number, front: boolean, detail: 
 export function wall(g: Graphics, b: Building, s: WallSpan, alpha: number, detail: boolean) {
   if (!has(b) || s.visual === "broken-edge") return false;
   const front = s.dir === "south",
-    f = s.floor,
-    cs = b.cellSize;
+    f = s.floor;
   const start = front ? s.gx0 : s.gy0,
     end = front ? s.gx1 : s.gy1;
   const finish = style(b);
   for (let i = start; i <= end; i++) {
     const c = b.grid[f]?.[front ? i : s.gx0]?.[front ? s.gy0 : i];
     if (!c?.exterior[s.dir] || !cellPresent(c) || c.cladding?.hp === 0) continue;
-    const p = new Pen(
-      g,
-      (u, z, d = 0) => ({
-        x: b.x + (c.gx + (front ? u : 1)) * cs + (front ? 0 : d),
-        y: b.y + (c.gy + (front ? 1 : u)) * cs + (front ? d : 0),
-        z: f * H + z * (1 - (c.sag * 0.38) / H),
-      }),
-      alpha,
-      1,
-    );
+    const p = Pen.wall(g, b, c, front, f, alpha);
     const damaged = c.state === "cracked",
       seed = address(b, 31 * f + i + (front ? 0 : 487));
     if (f) {

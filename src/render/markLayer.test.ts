@@ -1,8 +1,9 @@
-import type { Graphics } from 'pixi.js';
-import { expect, it } from 'vitest';
+import { Shader, type Graphics } from 'pixi.js';
+import { expect, it, vi } from 'vitest';
 import type { GroundMark } from '../structure/types';
 import { SOILS, type SoilId } from '../world/climate';
 import { trackColor, type Footing } from '../world/groundCondition';
+import { OverviewMesh } from './overviewMesh';
 import { MarkLayer } from './markLayer';
 
 const mark = (i: number): GroundMark => ({ x: i % 30, y: Math.floor(i / 30), w: 0.3, d: 0.1, heading: 0, kind: 'chip', material: 'brick', seed: i + 1, alpha: 0.7 });
@@ -74,4 +75,43 @@ it('paints dozer tracks in the soil they were pressed into, and repaints when on
   layer.update(marks, 'winter', all);
   expect(fills(layer)).toContain(trackColor('snow', SOILS['dark-loam']));
   layer.root.destroy({ children: true });
+});
+
+it('keeps the age order and redraws only replacements after whole buckets expire', () => {
+  const layer = new MarkLayer();
+  const marks = Array.from({length:96}, (_,i)=>mark(i));
+  layer.update(marks, 'summer', all);
+  const [a,b,c,d] = layer.root.children;
+  marks.splice(0,48);
+  for (let i=96;i<144;i++) marks.push(mark(i));
+  expect(layer.update(marks,'summer',all)).toBe(96);
+  expect(layer.rebuilt).toBe(2);
+  [c,d,a,b].forEach((g,i)=>expect(layer.root.children[i]).toBe(g));
+  marks[0].alpha *= .5;
+  layer.update(marks,'summer',all);
+  expect(layer.rebuilt).toBe(1);
+  layer.root.destroy({children:true});
+});
+
+it('alternates dense stains and stroke buckets without reordering or leaking meshes', ({onTestFinished}) => {
+  const shader = vi.spyOn(Shader, 'from').mockReturnValue({destroy() {}} as Shader);
+  onTestFinished(() => { shader.mockRestore(); });
+  const layer = new MarkLayer();
+  const marks = Array.from({length:72}, (_,i) => mark(i));
+  marks[24].kind = 'scorch';
+  layer.update(marks, 'summer', all, OverviewMesh);
+  const [first, mesh, last] = layer.root.children;
+  expect('geometry' in mesh).toBe(true);
+  marks[25] = {...marks[25], kind:'tire', w:.7};
+  layer.update(marks, 'summer', all, OverviewMesh);
+  expect(mesh.destroyed).toBe(true);
+  expect(layer.root.children[0]).toBe(first);
+  expect(layer.root.children[2]).toBe(last);
+  expect('context' in layer.root.children[1]).toBe(true);
+  marks[25] = mark(25);
+  layer.update(marks,'summer',all,OverviewMesh);
+  const replacement = layer.root.children[1];
+  layer.invalidate();
+  expect(replacement.destroyed).toBe(true);
+  expect(layer.root.children.length).toBe(0);
 });

@@ -1,3 +1,4 @@
+import { preserveEffects } from '../fx/fidelity';
 import { Container, Graphics, type WebGLRenderer } from 'pixi.js';
 import type { Encore } from '../fx/encore';
 import { windHeading } from '../fx/seasonWeather';
@@ -337,7 +338,7 @@ export class Ignition {
         : storm ? .64 * clear*clear*(3-2*clear) : .55*clear;
       this.reflection.rect(left, top, w, h).fill({ color: 0x071128, alpha: shade * veil * (1-lift) });
     }
-    const reduced = town.weatherDetail !== 'on' || show?.reduced;
+    const reduced = !preserveEffects && (town.weatherDetail !== 'on' || show?.reduced);
     const heading = windHeading(town.seed),
       wind = 0.165 * (cos(heading) - sin(heading));
     const driver = worldToScreen(d.x, d.y, (d.elev ?? 0) + 0.9);
@@ -787,12 +788,12 @@ export class Ignition {
                 ? 0.57
                 : 1);
     const cap = reduced ? 36 : SOURCE_LIMIT;
-    if (sources.length > cap) {
+    if (!preserveEffects && sources.length > cap) {
       sources.sort((a, b) => priority(b) - priority(a));
       sources.length = cap;
     }
     sources.sort((a, b) => a.y - b.y || Number(burst(a.mode)) - Number(burst(b.mode)));
-    let budget = town.weatherDetail === 'off' ? 0 : reduced ? 32 : 430;
+    let budget = preserveEffects ? Infinity : town.weatherDetail === 'off' ? 0 : reduced ? 32 : 430;
     // Bound the work across crowded chain reactions. The newest impacts
     // get the full jet and dust treatment. Older ones retain the main billows.
     const blasts = sources.filter((a) => detonation(a.mode)).sort((a, b) => a.t - b.t);
@@ -801,7 +802,7 @@ export class Ignition {
       const { x, y, s, t, mode, seed, shield = driver } = a;
       if (detonation(mode)) {
         const mesh = this.mesh;
-        const low = !!reduced || blasts.indexOf(a) >= detailed;
+        const low = !preserveEffects && (reduced || blasts.indexOf(a) >= detailed);
         explode(mode, t, a.wind, seed, low, (kind, dx, dy, r, heat, alpha, k, angle) => {
           if (mesh)
             mesh.add(

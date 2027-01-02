@@ -13,9 +13,7 @@ function face(g: Graphics, b: Building, s: WallSpan, alpha: number) {
   const south = s.dir === 'south', unit = b.cellSize;
   const x = b.x + (s.gx0 + +!south) * unit, y = b.y + (s.gy0 + +south) * unit;
   const length = (south ? s.gx1 - s.gx0 : s.gy1 - s.gy0) + 1;
-  return new DetailPen(g, (u, v, out = .025) => ({
-    x: x + (south ? u : out), y: y + (south ? out : u), z: s.floor * FLOOR_Z + v,
-  }), alpha, length * unit);
+  return DetailPen.facade(g, x, y, s.floor * FLOOR_Z, south, 1, alpha, length * unit, .025);
 }
 
 export { face as wallPen };

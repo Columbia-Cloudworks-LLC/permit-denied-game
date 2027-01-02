@@ -195,6 +195,9 @@ interface Placement {
   tint?: number;
 }
 const stills = new Map<string, VehicleFace[]>();
+// drawWorldPoly projects synchronously. Neither painter retains world
+// vertices, so each polygon size needs only one temporary ring.
+const rings: {x:number; y:number; z:number}[][] = [];
 // One assembled mesh can serve every copy in a row of berths or parking bays.
 // A bounded cache keeps moving props and editor rotations from accumulating.
 export function drawModel(
@@ -215,11 +218,13 @@ export function drawModel(
     if (stills.size >= 96) stills.delete(stills.keys().next().value!);
     stills.set(id, faces);
   }
-  for (const f of faces)
-    drawWorldPoly(
-      g,
-      f.points.map((p) => ({ x: x + p.x + p.z * leanX, y: y + p.y + p.z * leanY, z: z + p.z })),
-      tint === 1 ? f.color : shade(f.color, tint),
-      alpha,
-    );
+  for (const f of faces) {
+    const n = f.points.length;
+    const ring = rings[n] ??= Array.from({length:n},()=>({x:0,y:0,z:0}));
+    for (let i=0; i<n; i++) {
+      const p=f.points[i], v=ring[i];
+      v.x=x+p.x+p.z*leanX; v.y=y+p.y+p.z*leanY; v.z=z+p.z;
+    }
+    drawWorldPoly(g,ring,tint === 1 ? f.color : shade(f.color,tint),alpha);
+  }
 }

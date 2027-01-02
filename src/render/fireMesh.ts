@@ -1,9 +1,10 @@
+import { preserveEffects } from '../fx/fidelity';
 import { Buffer, BufferUsage, Geometry, Mesh, Shader } from 'pixi.js';
 import { Plume, SOURCE_LIMIT, RICH_BLASTS, FULL_PATCHES, REDUCED_PATCHES } from './blast';
 
 // One instanced draw for flames, smoke and all the parts of a blast. Each
 // patch has its own oriented bounds, so a thin trail shades very few pixels.
-const vertex = `
+const vertex = /* glsl */ `
 in vec2 aPosition;
 in vec4 aSource;
 in vec4 aFlow;
@@ -29,7 +30,7 @@ void main(){
   vShield=aFlow.x==${Plume.Haze}.?aCover:vec4((point-aCover.xy)/vec2(37.,21.),aCover.zw);
 }`;
 
-const fragment = `
+const fragment = /* glsl */ `
 precision highp float;
 in vec2 vLocal;
 in vec4 vFlow, vShield, vTint;
@@ -324,13 +325,21 @@ export class FireMesh {
     hue?: number,
     angle = 0,
   ) {
-    if (this.count === LIMIT || alpha <= 0 || scale < 1) return;
+    if (alpha <= 0 || scale <= 0 || (!preserveEffects && (this.count === LIMIT || scale < 1))) return;
+    if (this.count * STRIDE === this.words.length) {
+      const next = new Float32Array(this.words.length * 2);
+      next.set(this.words);
+      this.buffer.data = this.words = next;
+    }
     if (hue !== undefined) {
       dx = (hue >>> 16) / 255;
       dy = ((hue >>> 8) & 255) / 255;
       cover = (hue & 255) / 255;
     }
-    this.words.set([x, y, scale, t, mode, lean, alpha, phase, dx, dy, cover, angle], STRIDE * this.count++);
+    const w = this.words, i = STRIDE * this.count++;
+    w[i] = x; w[i+1] = y; w[i+2] = scale; w[i+3] = t;
+    w[i+4] = mode; w[i+5] = lean; w[i+6] = alpha; w[i+7] = phase;
+    w[i+8] = dx; w[i+9] = dy; w[i+10] = cover; w[i+11] = angle;
   }
   submit() {
     this.mesh.visible = !!this.count;

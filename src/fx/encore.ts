@@ -209,6 +209,7 @@ export class Encore {
     this.wide = camera.zoom;
     this.failure = show === 'Engine Cooked';
     this.duration = reduced ? 3 : this.failure ? 4.5 : 11.5;
+    this.particles.reserve(fx.items.length);
     fx.items.forEach((p, i) => {
       if (p.alive) Object.assign(this.particles.items[i], p);
     });

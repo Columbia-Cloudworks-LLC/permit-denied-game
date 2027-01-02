@@ -5,21 +5,31 @@ import { shade } from './palette';
 
 export interface PileArea { x: number; y: number; w: number; d: number }
 
-export function corePileAreas(town: Town): PileArea[] {
-  return town.buildings.filter(b => b.coreCollapse && ['falling', 'settled'].includes(b.coreCollapse.phase)).map(b => {
+export function corePileAreas(town: Town, previous?: PileArea[]): PileArea[] {
+  let count = 0, changed: PileArea[] | undefined;
+  for (const b of town.buildings) {
+    const phase = b.coreCollapse?.phase;
+    if (phase !== 'falling' && phase !== 'settled') continue;
     const r = Math.max(b.w, b.d) * b.cellSize * .85 + 1;
-    return { x: b.x + b.w * b.cellSize / 2 - r, y: b.y + b.d * b.cellSize / 2 - r, w: 2 * r, d: 2 * r };
-  });
+    const x = b.x + b.w * b.cellSize / 2 - r, y = b.y + b.d * b.cellSize / 2 - r;
+    const last = previous?.[count];
+    if (!last || last.x !== x || last.y !== y || last.w !== 2*r || last.d !== 2*r) {
+      changed ??= previous?.slice(0, count) ?? [];
+      changed.push({ x, y, w: 2*r, d: 2*r });
+    } else changed?.push(last);
+    count++;
+  }
+  return changed ?? (previous?.length === count ? previous : previous?.slice(0, count) ?? []);
 }
 
 /**
  * Coarse contiguous pile surface; still samples the editable simulation pile.
  * `clip` limits drawing to pile cells [ix0, ix1) x [iy0, iy1) (even origin). Returns quads drawn.
  */
-export function drawCorePiles(g: Graphics, town: Town, areas: readonly PileArea[], clip?: { ix0: number; iy0: number; ix1: number; iy1: number }): number {
+export function drawCorePiles(g: Graphics, town: Town, areas: readonly PileArea[], clip?: { ix0: number; iy0: number; ix1: number; iy1: number }, drawn = new Set<number>()): number {
   const pile = town.pile;
   // Areas overlap where wrecks stand close; each quad is drawn once.
-  const drawn = new Set<number>();
+  drawn.clear();
   const bounds = clip ?? { ix0: 0, iy0: 0, ix1: pile.cols, iy1: pile.rows };
   let quads = 0;
   for (const a of areas) {
