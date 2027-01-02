@@ -56,8 +56,13 @@ it('writes the same particle vertices and packed colors as the direct painter', 
     expect(a.draw(device,handles,undefined,undefined,stream)).toBe(true);
     expect(b.draw(device,commands)).toBe(true);
     const raw=(m: OverviewMesh)=>{
-      const f=m as unknown as {at:number; words:Float32Array};
-      return new Uint32Array(f.words.buffer,0,f.at);
+      // Compare the active Pixi instances, excluding spare buffer capacity.
+      const geometry = m.mesh.geometry;
+      const data = geometry.getBuffer('aAB').data;
+      const stride = geometry.getAttribute('aAB').stride;
+      expect(stride).toBe(36);
+      expect(geometry.instanceCount).toBeGreaterThan(0);
+      return new Uint32Array(data.buffer, data.byteOffset, geometry.instanceCount * 9);
     };
     const from=raw(a), to=raw(b);
     expect(from.length).toBe(to.length);
