@@ -1,3 +1,5 @@
+import { preserveEffects } from '../fx/fidelity';
+import { SpatialHash } from './spatial';
 import { advanceFire } from './spread';
 import { wetWall } from './saturation';
 import { burstAt, charAt, fireContact, kindle, quench, stepHeat } from './ignition';
@@ -39,7 +41,7 @@ const flammable = (cell: Cell) => cell.material === 'wood';
 /** Set a cell alight for `seconds`. Masonry, steel and glass never catch. Returns whether it lit. */
 export function igniteCell(town: Town, building: Building, cell: Cell, seconds: number): boolean {
   const hazards = hazardsOf(town);
-  if (cell.burning || !cellPresent(cell) || !flammable(cell) || wetWall(town, building, cell) || seconds <= 0 || hazards.fires.length >= FIRE.maxCells) return false;
+  if (cell.burning || !cellPresent(cell) || !flammable(cell) || wetWall(town, building, cell) || seconds <= 0 || (!preserveEffects && hazards.fires.length >= FIRE.maxCells)) return false;
   cell.burning = true;
   hazards.fires.push({ building, cell, age: 0, t: seconds, spreadT: FIRE.spreadSeconds * hazards.rng.range(0.5, 1.2) });
   return true;
@@ -55,14 +57,17 @@ export function stepHazards(town: Town, dozer: Dozer, particles: ParticlePool, e
   advanceFire(town,hazards,dt,(b,c,t)=>igniteCell(town,b,c,t));
   if (!hazards.fuses.length && !hazards.fires.length && !hazards.pools.length && !hazards.burn.hot.length) return cash;
   // A fireball may light new fuses; they join the list and burn down on later steps.
-  for (const fuse of [...hazards.fuses]) {
+  nearbyReady = false;
+  for (let i = 0, left = hazards.fuses.length; left > 0; left--) {
+    const fuse = hazards.fuses[i];
     fuse.t -= dt;
     if (fuse.t > 0) {
       hiss(fuse, hazards, particles, dt);
       prepareBlast(town, fuse);
+      i++;
       continue;
     }
-    hazards.fuses.splice(hazards.fuses.indexOf(fuse), 1);
+    hazards.fuses.splice(i, 1);
     cash += fireball(town, dozer, hazards, fuse, particles, events);
   }
   cash += burnCells(town, hazards, particles, events, wet, dt);
@@ -89,10 +94,30 @@ function strengthAt(fuse: Fuse, radius: number, dx: number, dy: number): number 
   return dist >= reach ? 0 : 1 - dist / reach;
 }
 
+// Footprints stay fixed during a hazard step. Index only on the first
+// query, then visit candidates in town order to preserve damage and RNG.
+const footprints = new SpatialHash<number>(12);
+const nearbyIndices: number[] = [], nearbyLots: Building[] = [];
+const townOrder = (a: number, b: number) => a - b;
+let nearbyReady = false;
 function buildingsNear(town: Town, x: number, y: number, radius: number): Building[] {
-  return town.buildings.filter(b => !b.retired
-    && x + radius >= b.x && x - radius <= b.x + b.w * b.cellSize
-    && y + radius >= b.y && y - radius <= b.y + b.d * b.cellSize);
+  const lots = town.buildings;
+  if (!nearbyReady) {
+    footprints.clear();
+    for (let i = 0; i < lots.length; i++) {
+      const b = lots[i];
+      if (!b.retired) footprints.insert(b.x, b.y, b.w*b.cellSize, b.d*b.cellSize, i);
+    }
+    nearbyReady = true;
+  }
+  footprints.query(x-radius, y-radius, radius*2, radius*2, nearbyIndices).sort(townOrder);
+  nearbyLots.length = 0;
+  for (const i of nearbyIndices) {
+    const b = lots[i];
+    if (!b.retired && x + radius >= b.x && x - radius <= b.x + b.w*b.cellSize &&
+        y + radius >= b.y && y - radius <= b.y + b.d*b.cellSize) nearbyLots.push(b);
+  }
+  return nearbyLots;
 }
 
 // Only geometric coefficients can be prepared during the warning. Health,
@@ -117,7 +142,7 @@ function prepareBlast(town: Town, fuse: Fuse) {
   let plan = blastPlans.get(fuse);
   const spec = FIREBALL.kinds[fuse.kind];
   if (!plan) {
-    const queue = buildingsNear(town, fuse.x, fuse.y, spec.radius * (1 + FIREBALL.bias));
+    const queue = buildingsNear(town, fuse.x, fuse.y, spec.radius * (1 + FIREBALL.bias)).slice();
     blastPlans.set(fuse, plan = { origin: { ...fuse }, queue, prepared: new Map() });
   }
   const b = plan.queue.pop();
@@ -287,7 +312,7 @@ function tapTank(town: Town, hazards: HazardState, x: number, y: number): void {
 }
 
 function pushMark(town: Town, mark: Town['marks'][number]): void {
-  if (town.marks.length >= DEBRIS.cosmeticCap) town.marks.splice(0, 24);
+  if (!preserveEffects && town.marks.length >= DEBRIS.cosmeticCap) town.marks.splice(0, 24);
   town.marks.push(mark);
   town.visualRevision++;
 }
@@ -456,7 +481,7 @@ function burnPools(town: Town, hazards: HazardState, particles: ParticlePool, we
 function emitFlames(hazards: HazardState, particles: ParticlePool, wet: number): void {
   const { fires, pools, rng } = hazards, sources = fires.length + pools.length;
   if (!sources) return;
-  for (let n = 0; n < Math.min(FIRE.flameBudget, sources); n++) {
+  for (let n = 0; n < (preserveEffects ? sources : Math.min(FIRE.flameBudget, sources)); n++) {
     const index = hazards.cursor++ % sources;
     let x: number, y: number, z: number;
     if (index < fires.length) {

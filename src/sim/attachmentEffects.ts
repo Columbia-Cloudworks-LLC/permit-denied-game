@@ -1,3 +1,4 @@
+import { preserveEffects } from '../fx/fidelity';
 import { burstAt, charAt } from './ignition';
 import { hazardsOf } from './fuse';
 import { damp } from './saturation';
@@ -121,7 +122,7 @@ function blastDamage(cell: Cell, spec: (typeof EXPLOSIVE_TIERS)[1], strength: nu
 }
 
 function pushMark(town: Town, mark: Town['marks'][number]): void {
-  if (town.marks.length >= DEBRIS.cosmeticCap) town.marks.splice(0, 24);
+  if (!preserveEffects && town.marks.length >= DEBRIS.cosmeticCap) town.marks.splice(0, 24);
   town.marks.push(mark);
   town.visualRevision++;
 }

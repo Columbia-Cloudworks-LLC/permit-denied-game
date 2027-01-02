@@ -1,11 +1,12 @@
 import type { Renderer } from 'pixi.js';
+import { geometryShader } from './overviewMesh';
 import { fireShader } from './fireMesh';
 import { waterShader } from './waterSurface';
 
 const prepared = new WeakSet<WebGLRenderingContext>();
 
 // First link of the turbulence shader can take seconds on ANGLE. Begin
-// both programs together while the town loads, before the player can hit
+// the programs together while the town loads, before the player can hit
 // the first bottle or tank. Keep the actual geometry and buffers lazy.
 export function prepareEffects(device: Renderer) {
   if (!device || !('gl' in device) || !device.gl?.createProgram) return;
@@ -13,6 +14,11 @@ export function prepareEffects(device: Renderer) {
   if (prepared.has(gl)) return;
   prepared.add(gl);
   const effects = [fireShader(), waterShader()];
+  // Each input layout has its own vertex program. Compile the paged
+  // variant here too so a short burst never links it on the first draw.
+  if (device.context?.webGLVersion === 2 && 'texStorage2D' in gl) {
+    effects.push(geometryShader(), geometryShader(undefined, undefined, false));
+  }
   const jobs: WebGLProgram[] = [];
   if (gl.getExtension('KHR_parallel_shader_compile')) {
     for (const effect of effects) {

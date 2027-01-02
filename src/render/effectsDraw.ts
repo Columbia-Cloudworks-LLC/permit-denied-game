@@ -1,9 +1,10 @@
+import type { GeometryPoses } from './geometryPoses';
 import { disc, stroke } from './effectPen';
 import { flyingSheet } from './fractureDraw';
 import type { FaceGraphics } from './solidFace';
 import { illuminate } from "./lighting";
-import type { Graphics } from "pixi.js";
-import { ISO_W } from "../game/constants";
+import { earcut, type Graphics } from "pixi.js";
+import { ISO_W, ISO_H, ISO_Z } from "../game/constants";
 import { isVapor } from "../fx/particles";
 import type { WeatherFlake } from "../fx/seasonWeather";
 import type { Bird, Particle, ParticleKind, Rubble } from "../structure/types";
@@ -99,20 +100,90 @@ function drawDustSpeck(g: Graphics, p: Particle, fade: number, distant = false):
   for (let j = 0; j < layers; j++) {
     const points = fast ? dustRing : new Array<number>(18);
     const x = c.x + j*r*.27*Math.sin(p.rot+j), y = c.y-r*j*.09;
-    const stretch = .55 + .12*Math.sin(p.rot);
-    const turn = p.rot + age*.7 + j*.45, ux = Math.cos(turn), uy = Math.sin(turn);
-    const ax = Math.cos(3*turn+p.rot), ay = Math.sin(3*turn+p.rot);
-    const bx = Math.cos(7*turn+p.x), by = Math.sin(7*turn+p.x);
-    for (let k=0; k<9; k++) {
-      const a=dust[k], b=waves[k], e=ripples[k];
-      const d = r*(1-j*.15)*(1 + .22*(ax*b.x-ay*b.y) + .13*(by*e.x+bx*e.y));
-      points[k*2] = x+d*(ux*a.x-uy*a.y);
-      points[k*2+1] = y+d*(uy*a.x+ux*a.y)*stretch;
-    }
+    contourDust(points,p,x,y,r*(1-j*.15),p.rot+age*.7+j*.45);
     const tint = shade(color, .98 + j * .09);
     const alpha = p.plume ? (distant ? .22 : .07 + j * .045) * fade * fade : .135 * fade * fade;
     if (fast) fast.radial(points, x, y, tint, alpha);
     else g.poly(points).fill({color: tint, alpha});
+  }
+}
+
+// Stream overview dust and chips directly into the instanced mesh. These
+// packets have no path, local transform, per-piece tint or dependency on Pixi
+// state. Painter order, the dust fan diagonal and Float32 rounding stay intact.
+export function streamSpeck(p: Particle, offsetY: number, vertices: Float32Array, rgba: Uint32Array, at: number, poses?: GeometryPoses) {
+  const x = (p.x-p.y)*ISO_W, y = (p.x+p.y)*ISO_H-p.z*ISO_Z;
+  const fade = Math.min(1,p.life/p.maxLife);
+  if (p.kind !== 'dust') {
+    const wood = p.kind === 'wood';
+    const len = wood ? .18 + p.size*.35 : .1 + p.size*.22;
+    const wid = wood ? .05 + p.size*.08 : .07 + p.size*.12;
+    const s = (len+wid)*ISO_W*.5;
+    const color = (CHIP_COLORS[p.kind] ?? CONCRETE_CHIP).color;
+    const left = x-s/2, top = y-s/4;
+    vertices[at] = left; vertices[at+1] = top+offsetY;
+    vertices[at+2] = x+s/2-left;
+    if (poses) {
+      vertices[at+3] = y+s/4-top;
+      rgba[at+4] = packTint(color,.92*fade);
+      return at+5;
+    }
+    vertices[at+3] = vertices[at+4] = 0; vertices[at+5] = y+s/4-top;
+    vertices[at+6] = 0; vertices[at+7] = 1e30;
+    rgba[at+8] = packTint(color,.92*fade);
+    return at+9;
+  }
+  const age = 1-fade;
+  const r = p.plume ? (14+53*Math.sqrt(age))*p.size : (4+p.size*9)*(.7+age);
+  const tint = shade(illuminate(p.tint ?? PAL.dust,.5+Math.min(.5,p.z*.17)),.98);
+  const color = packTint(tint,(p.plume ? .22 : .135)*fade*fade);
+  const turn = p.rot + age*.7;
+  if (poses) {
+    // Fill the allocated texels directly while the coordinates and
+    // angles are still local. There is no per-cloud payload object.
+    const start = poses.cloud(x,y+offsetY), data = poses.data;
+    data[start]=r;
+    data[start+1]=turn;
+    data[start+2]=.55+.12*Math.sin(p.rot);
+    const a=3*turn+p.rot, b=7*turn+p.x;
+    data[start+4]=.22*Math.cos(a);
+    data[start+5]=-.22*Math.sin(a);
+    data[start+6]=.13*Math.sin(b);
+    data[start+7]=.13*Math.cos(b);
+    // An impossible width marks a pose. Its integer index fits exactly
+    // in a float for the full texture, including the last address.
+    vertices[at] = poses.count-1;
+    vertices[at+2] = -Infinity;
+    rgba[at+4] = color;
+    return at+5;
+  }
+  contourDust(dustRing,p,x,y,r,turn);
+  for (let i=0; i<18; i+=4) {
+    const b = i<16 ? i+2 : 0, d = i<16 ? i+4 : 0;
+    vertices[at] = dustRing[i]; vertices[at+1] = dustRing[i+1]+offsetY;
+    vertices[at+2] = dustRing[b]; vertices[at+3] = dustRing[b+1]+offsetY;
+    vertices[at+4] = x; vertices[at+5] = y+offsetY;
+    vertices[at+6] = dustRing[d]; vertices[at+7] = dustRing[d+1]+offsetY;
+    rgba[at+8] = color;
+    at += 9;
+  }
+  return at;
+}
+
+function packTint(rgb: number, alpha: number) {
+  return ((alpha*255)<<24) | ((rgb&255)<<16) | (rgb&65280) | (rgb>>>16);
+}
+
+function contourDust(points: number[], p: Particle, x: number, y: number, r: number, turn: number) {
+  const stretch = .55 + .12*Math.sin(p.rot);
+  const ux = Math.cos(turn), uy = Math.sin(turn);
+  const ax = Math.cos(3*turn+p.rot), ay = Math.sin(3*turn+p.rot);
+  const bx = Math.cos(7*turn+p.x), by = Math.sin(7*turn+p.x);
+  for (let k=0; k<9; k++) {
+    const a=dust[k], b=waves[k], e=ripples[k];
+    const d = r*(1 + .22*(ax*b.x-ay*b.y) + .13*(by*e.x+bx*e.y));
+    points[k*2] = x+d*(ux*a.x-uy*a.y);
+    points[k*2+1] = y+d*(uy*a.x+ux*a.y)*stretch;
   }
 }
 
@@ -184,19 +255,35 @@ function drawVapor(g: Graphics, p: Particle, fade: number, scale = 1): void {
   }
 }
 
+const tongue = [-.6,-.23,-.79,.31,-.44,.23,-.31,.72,-.54,1.37,.1,1.02,.18,.47,.54,.88,
+  .43,.36,.63,.06,.24,-.44,-.24,-.48];
+const heart = [-.34,-.08,-.08,.22,-.12,.69,.34,.05,.14,-.26];
+const outer = new Array<number>(tongue.length), inner = new Array<number>(heart.length);
+
+// Translation, shear and positive scale preserve the triangle order of
+// these two fixed silhouettes. Screen y is inverted before tessellation.
+const bodyTriangles = earcut(tongue.map((v,i)=>i%2 ? -v : v));
+const heartTriangles = earcut(heart.map((v,i)=>i%2 ? -v : v));
+
+function flameContour(g: Graphics, pattern: number[], ring: number[], x: number, y: number, r: number,
+  bend: number, color: number, alpha: number) {
+  const fast = (g as FaceGraphics).overviewFaces;
+  const path = fast ? ring : new Array<number>(pattern.length);
+  for (let i=0; i<path.length; i+=2) {
+    path[i]=x+r*(pattern[i]+bend*pattern[i+1]);
+    path[i+1]=y-r*pattern[i+1];
+  }
+  if (fast) fast.polygon(path,color,alpha,pattern === tongue ? bodyTriangles : heartTriangles);
+  else g.poly(path).fill({color,alpha});
+}
+
 /** A tongue of flame: an orange body with a yellow heart that shrinks and reddens as it burns out. */
 function drawFlame(g: Graphics, p: Particle, fade: number, scale = 1): void {
   const c = worldToScreen(p.x, p.y, p.z);
   const r = (4 + p.size * 15) * (0.45 + fade * 0.75) * scale;
   const bend = Math.sin(p.rot + 6 * fade) * .44;
-  const tongue = (u: number, v: number) => [c.x + r * (u + bend * v), c.y - r * v];
-  g.poly([...tongue(-.6,-.23), ...tongue(-.79,.31), ...tongue(-.44,.23), ...tongue(-.31,.72),
-    ...tongue(-.54,1.37), ...tongue(.1,1.02), ...tongue(.18,.47), ...tongue(.54,.88),
-    ...tongue(.43,.36), ...tongue(.63,.06), ...tongue(.24,-.44), ...tongue(-.24,-.48)]);
-  g.fill({ color: fade > 0.45 ? FLAME_BODY : FLAME_EMBER, alpha: 0.82 * Math.min(1, fade * 1.6) });
-  if (fade < 0.3) return;
-  g.poly([...tongue(-.34,-.08), ...tongue(-.08,.22), ...tongue(-.12,.69), ...tongue(.34,.05), ...tongue(.14,-.26)]);
-  g.fill({ color: FLAME_HEART, alpha: 0.9 * fade });
+  flameContour(g,tongue,outer,c.x,c.y,r,bend,fade>.45 ? FLAME_BODY : FLAME_EMBER,.82*Math.min(1,fade*1.6));
+  if (fade >= .3) flameContour(g,heart,inner,c.x,c.y,r,bend,FLAME_HEART,.9*fade);
 }
 
 export function drawParticle(g: Graphics, p: Particle): void {

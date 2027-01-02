@@ -91,6 +91,16 @@ describe("debug bridge gating", () => {
     expect(next.get("mode")).toBe("sandbox");
   });
 
+  it("keeps full preservation on reload without enabling the debug bridge", () => {
+    const next = new URLSearchParams("mode=sandbox");
+    carryDebugQuery(new URLSearchParams("preserveEffects=1"), next);
+    expect(next.get("preserveEffects")).toBe("1");
+    expect(shouldInstallDebugBridge(next.toString(), false)).toBe(false);
+    const standard = new URLSearchParams("preserveEffects=0");
+    carryDebugQuery(next, standard);
+    expect(standard.get("preserveEffects")).toBe("0");
+  });
+
   it("does not restore scenario keys that setSession and setDistrict already cleared", () => {
     const next = new URLSearchParams("mode=sandbox&district=d10&seed=1");
     carryDebugQuery(

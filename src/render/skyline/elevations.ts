@@ -203,23 +203,13 @@ export function wall(g: Graphics, b: Building, s: WallSpan, alpha: number, detai
   const front = s.dir === "south",
     f = s.floor,
     r = bounds(b, f),
-    cs = b.cellSize,
     t = style(b);
   const frame = wallLight(t.frame, s.dir),
     face = wallLight(t.face, s.dir);
   for (let j = front ? s.gx0 : s.gy0; j <= (front ? s.gx1 : s.gy1); j++) {
     const c = b.grid[f]?.[front ? j : s.gx0]?.[front ? s.gy0 : j];
     if (!c?.exterior[s.dir] || !cellPresent(c) || c.cladding?.hp === 0) continue;
-    const p = new Pen(
-      g,
-      (u, z, d = 0) => ({
-        x: b.x + (c.gx + (front ? u : 1)) * cs + (front ? 0 : d),
-        y: b.y + (c.gy + (front ? 1 : u)) * cs + (front ? d : 0),
-        z: f * H + z * (1 - (c.sag * 0.38) / H),
-      }),
-      alpha,
-      1,
-    );
+    const p = Pen.wall(g, b, c, front, f, alpha);
     const q = {
       p,
       b,

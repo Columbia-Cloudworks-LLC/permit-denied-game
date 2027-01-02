@@ -1,3 +1,4 @@
+import { staticTrim } from '../../render/staticTrim';
 import { dressSite } from './siteArt';
 import { roofScreens } from '../../render/cityRoofs';
 import type { CityPlan } from '../cityPlan';
@@ -147,7 +148,7 @@ export const NEW_YORK_CITY: CityPlan = {
     }
     town.placeGround = manhattanGround;
     roofScreens(town, 'manhattan');
-    for (const b of town.buildings) b.placeWall = manhattanWall;
+    for (const b of town.buildings) b.placeWall = staticTrim(manhattanWall);
     dressSite('gn-5128581', town);
     for (let y = 79; y <= 212; y += 6) sidewalkProp(town, 'mature-tree', 26, y);
     for (const [x, y] of [[8, 95], [8, 105], [11, 120], [11, 124], [7, 141], [7, 146], [9, 187], [9, 193]]) {

@@ -118,13 +118,32 @@ function localPart(v: VehicleState, d: VehicleDef, index: number): PartDef {
         return { ...p, x, y, height: p.height * (1 - .3 * k.amount) };
     return { ...p, x, y, z: p.z * sz, length: p.length * sx, width: p.width * sy, height: p.height * sz };
 }
-export function partPose(v: VehicleState, index: number): PartPose {
+function emptyPose(): PartPose {
+    return { x: 0, y: 0, z: 0, length: 0, width: 0, height: 0, heading: 0, pitch: 0, roll: 0, shearX: 0, shearY: 0 };
+}
+export function partPose(v: VehicleState, index: number, out = emptyPose()): PartPose {
+    return poseAt(v, index, out, 0);
+}
+
+// Collision scans consume the numeric fields before looking at the next part.
+// The public partPose result stays independent for painters and retained poses.
+const poseStack: PartPose[] = [];
+function temporaryPose(depth: number): PartPose {
+    return poseStack[depth] ??= emptyPose();
+}
+export function scanPartPose(v: VehicleState, index: number): Readonly<PartPose> {
+    return poseAt(v, index, temporaryPose(0), 0);
+}
+function poseAt(v: VehicleState, index: number, at: PartPose, depth: number): PartPose {
     const d = vehicleDefinition(v.definitionId), p = localPart(v, d, index), s = v.parts[index]!;
-    const at = {
-        length: p.length * (1 - s.damage * p.deform * .2), width: p.width, height: Math.max(.06, p.height * (1 - s.crush * p.deform)),
-        shearX: s.bendX, shearY: s.bendY, pitch: s.detached ? 0 : v.pitch + (p.pitch ?? 0), roll: s.detached ? 0 : v.roll,
-        x: s.x, y: s.y, z: s.z, heading: s.heading,
-    };
+    at.length = p.length * (1 - s.damage * p.deform * .2);
+    at.width = p.width;
+    at.height = Math.max(.06, p.height * (1 - s.crush * p.deform));
+    at.shearX = s.bendX;
+    at.shearY = s.bendY;
+    at.pitch = s.detached ? 0 : v.pitch + (p.pitch ?? 0);
+    at.roll = s.detached ? 0 : v.roll;
+    at.x = s.x; at.y = s.y; at.z = s.z; at.heading = s.heading;
     if (s.detached) return at;
     const cos = Math.cos(v.heading), sin = Math.sin(v.heading);
     at.x = v.x + cos * p.x - sin * p.y;
@@ -137,7 +156,7 @@ export function partPose(v: VehicleState, index: number): PartPose {
         // Most solid parts mount directly to the frame. With no parent
         // displacement their vehicle-space pose above is already exact.
         if (pi !== 0 || p.surface || ps.detached || ps.bendX || ps.bendY || ps.crush) {
-            const pp = localPart(v, d, pi), pose = partPose(v, pi);
+            const pp = localPart(v, d, pi), pose = poseAt(v, pi, temporaryPose(depth + 1), depth + 1);
             if (p.surface) return surfacePose(at, p, pp, pose);
             followParent(v, at, p, pp, ps, pose);
         }
@@ -153,22 +172,23 @@ export function partPose(v: VehicleState, index: number): PartPose {
     return at;
 }
 /** A panel mounted on a parent's face stretches and shears with that face. */
-function surfacePose(base: Omit<PartPose, 'x' | 'y' | 'z' | 'heading'>, p: PartDef, pp: PartDef, pose: PartPose): PartPose {
+function surfacePose(base: PartPose, p: PartDef, pp: PartDef, pose: PartPose): PartPose {
     const heightRatio = pose.height / pp.height, lengthRatio = pose.length / pp.length;
     const fraction = (p.z - pp.z) / pp.height;
     const a = (p.x - pp.x) * lengthRatio + pose.shearX * fraction;
     const b = p.y - pp.y + pose.shearY * fraction;
     const top = p.surface === 'top';
-    return { ...base,
-        x: pose.x + Math.cos(pose.heading) * a - Math.sin(pose.heading) * b,
-        y: pose.y + Math.sin(pose.heading) * a + Math.cos(pose.heading) * b,
-        z: Math.max(0, pose.z + (p.z - pp.z) * heightRatio + pose.pitch * a + pose.roll * b),
-        heading: pose.heading, pitch: pose.pitch, roll: pose.roll,
-        length: base.length * lengthRatio,
-        height: top ? base.height : base.height * heightRatio,
-        shearX: base.shearX + (top ? 0 : pose.shearX * p.height / pp.height),
-        shearY: base.shearY + (top ? 0 : pose.shearY * p.height / pp.height),
-    };
+    base.x = pose.x + Math.cos(pose.heading) * a - Math.sin(pose.heading) * b;
+    base.y = pose.y + Math.sin(pose.heading) * a + Math.cos(pose.heading) * b;
+    base.z = Math.max(0, pose.z + (p.z - pp.z) * heightRatio + pose.pitch * a + pose.roll * b);
+    base.heading = pose.heading;
+    base.pitch = pose.pitch;
+    base.roll = pose.roll;
+    base.length *= lengthRatio;
+    if (!top) base.height *= heightRatio;
+    base.shearX += top ? 0 : pose.shearX * p.height / pp.height;
+    base.shearY += top ? 0 : pose.shearY * p.height / pp.height;
+    return base;
 }
 /** A child rides its parent once the parent turns or comes loose, then carries the parent's bend and crush. */
 function followParent(v: VehicleState, at: { x: number; y: number; z: number; heading: number }, p: PartDef, pp: PartDef, ps: PartState, pose: PartPose): void {
@@ -313,6 +333,7 @@ function shedWheel(v: VehicleState, d: VehicleDef, lx: number, ly: number, slot:
 const contactStrength = (c: VehicleContact) => c.impulse + (c.load ?? 0) * (c.dt ?? 0);
 /** Finite contacts only, keeping the strongest from each source. */
 function strongestPerSource(contacts: readonly VehicleContact[]): Iterable<VehicleContact> {
+    if (!contacts.length) return contacts;
     const unique = new Map<string, VehicleContact>();
     for (const c of contacts) {
         if (![c.x, c.y, c.z, c.nx, c.ny, c.nz, c.impulse, c.load ?? 0, c.dt ?? 0].every(Number.isFinite))

@@ -6,7 +6,7 @@ Check the first visible change, the parts that stay up and the moment the job co
 
 For a quick check, open your design in the [Asset Editor](https://permitdenied.app/designer/). Choose **Test Smash** to drive or **Wreck** to set up a repeatable sequence. Use the [Wreck mode guide](../wreck-mode.md) to compare two takes.
 
-For a precise test of a built-in building, use the development inspector.
+For a precise test of a built-in building, use the development inspector. To check many sites at once, use [Maximum Chaos](../performance-lab.md#maximum-chaos). It compares 40 simultaneous tower releases, fire, reinforcements, and debris at the same simulation ticks. Check both the image and the effect counts before accepting a performance change. Use strict preservation to check every particle and piece of debris. Empty slots reserved while loading a town do not count as visible effects. Follow the debris through settlement. The GPU can reuse a face while a spark crosses in front of it, so upload counts alone cannot tell you whether a piece is missing.
 
 1. Run `npm run dev` in the project folder. Open `/destruction/` on the local address that Vite prints. The public game excludes this inspector.
 2. Search for the asset. Choose one ground-floor wall or column. Take an intact view with the camera at driving height.

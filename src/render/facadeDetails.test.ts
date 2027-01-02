@@ -5,9 +5,30 @@ import { ARCHETYPES } from '../world/archetypes';
 import { createBuildingFromDefinition } from '../structure/building';
 import { onRoof, type FacadeDetailDef } from '../structure/facadeDetails';
 import type { Building } from '../structure/types';
-import { facadeDetailCommand, labelPixels } from './facadeDetails';
+import { worldToScreen } from '../world/iso';
+import { DetailPen, facadeDetailCommand, labelPixels } from './facadeDetails';
 import { getBuildingSurfaces, type WallSpan } from './buildingSurfaces';
 import { drawWallSpan } from './facadeDraw';
+
+it('projects wall panels at the exact four world corners on either side and under sag', () => {
+  const actual: number[][] = [];
+  const g = {overviewFaces: {
+    polygon: (p: number[], rgb: number, alpha: number) => actual.push([...p, rgb, alpha]),
+  }} as unknown as Graphics;
+  const b = {x: 9.3, y: -5.71, cellSize: .86} as Building;
+  const cell = {gx: 3, gy: 7, sag: .29} as Parameters<typeof DetailPen.wall>[2];
+  for (const front of [true, false]) {
+    for (const pen of [DetailPen.wall(g,b,cell,front,3,.82), DetailPen.facade(g,2,-1.1,2.4,front,.82,.82,3,.21)]) {
+      const corners = [pen.point(.2,.3,.16), pen.point(.67,.3,.09), pen.point(.67,1.12,.09), pen.point(.2,1.12,.16)];
+      const points = corners.flatMap(p => {
+        const q = worldToScreen(p.x,p.y,p.z);
+        return [q.x,q.y];
+      });
+      pen.band(.2,.67,.3,1.12,.16,.09,0xabc123);
+      expect(actual.pop()).toEqual([...points, 0xabc123, .82]);
+    }
+  }
+});
 
 it('renders a transfer percentage and skips unsupported punctuation in a sign', () => {
   const pixels: number[] = [];

@@ -28,7 +28,7 @@ function fixture(shadow = false) {
     updates.push(count);
   } } } as unknown as WebGLRenderer;
   return {
-    mesh, updates, renderer,
+    mesh, updates, renderer, gpu,
     draw(commands: CachedDraw[], bounds?: Bounds) {
       updates.length = 0;
       expect(mesh.draw(renderer, commands, bounds)).toBe(true);
@@ -358,4 +358,38 @@ it('recovers page space as a car crosses the same blocks repeatedly', () => {
       expect(draw(city)).toEqual(clear);
     }
   } finally { mesh.destroy(); }
+});
+
+it('translates retained floor faces at full precision and repaints the buried edge', () => {
+  const retained = fixture(), fresh = fixture();
+  const shell = {
+    ...art(33, 1), version: 'shell', key: 'core:17:2:0', offsetY: .01,
+    run(g: Parameters<CachedDraw['run']>[0]) {
+      const sink = (g as typeof g & {overviewFaces: OverviewMesh}).overviewFaces;
+      sink.quad(12.39,1528.95473,14.39,1528.95473,12.39,1531.12345,33,.88);
+      sink.polygon([1.1,421.364,12.34,419.662,13.94,434.204],11,.96);
+    },
+  };
+  for (const offsetY of [.01, 10.00192, 19.243, 0, 5.111, 5.111]) {
+    retained.draw([{...shell, offsetY}]);
+    fresh.draw([{...shell, key: undefined, offsetY}]);
+    expect(retained.gpu.slice(0,18)).toEqual(fresh.gpu.slice(0,18));
+    expect(retained.mesh.rebuilt).toBe(offsetY === .01 ? 1 : 0);
+  }
+  retained.draw([{...shell, version: 2}]);
+  expect(retained.mesh.rebuilt).toBe(1);
+});
+
+it('keeps terrain elevation in the cached fragment paint until its original pose stamp changes', () => {
+  const {draw,mesh,gpu}=fixture();
+  const fragment={...art(12,1),paintY:3.125};
+  try {
+    draw([fragment]);
+    expect(new Float32Array(gpu.buffer)[1]).toBe(4.125);
+    const shifted={...fragment,paintY:3.1875};
+    draw([shifted]);
+    expect(new Float32Array(gpu.buffer)[1]).toBe(4.125);
+    draw([{...shifted,version:2}]);
+    expect(new Float32Array(gpu.buffer)[1]).toBe(4.1875);
+  } finally {mesh.destroy();}
 });

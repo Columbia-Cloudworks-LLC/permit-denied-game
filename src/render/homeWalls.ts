@@ -307,16 +307,7 @@ export function drawHomeWall(
       continue;
     const x = b.x + (gx + +!south) * cs,
       y = b.y + (gy + +south) * cs;
-    const p = new DetailPen(
-      g,
-      (u, v, out = 0) => ({
-        x: x + (south ? u * cs : out),
-        y: y + (south ? out : u * cs),
-        z: f * FLOOR_Z + v,
-      }),
-      alpha,
-      1,
-    );
+    const p = DetailPen.facade(g, x, y, f * FLOOR_Z, south, cs, alpha, 1);
     const roll = address(b, 11 + f * 317 + gx * 19 + gy);
     const unit = id === "side-by-side-duplex" && gx >= 4;
     const color = paints[(Math.floor(address(b) * 5) + +unit) % 5]!;

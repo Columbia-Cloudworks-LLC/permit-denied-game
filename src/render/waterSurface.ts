@@ -4,7 +4,7 @@ import { CELL, WATER_LIMIT, type WaterCell } from '../sim/deluge';
 
 // One instanced patch per quad between adjacent samples. The same particle
 // state on either side of an edge keeps the moving surface watertight.
-const vertex = `
+const vertex = /* glsl */ `
 in vec2 aPosition;
 in vec4 aPatch, aNW, aNE, aSW, aSE, aFire, aFlash;
 uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix;
@@ -34,7 +34,7 @@ void main(){
  vLights=vec4(dot(w,aFire),dot(w,aFlash),0.,0.);
 }`;
 
-const fragment = `
+const fragment = /* glsl */ `
 precision highp float;
 in vec4 vTint,vSurface,vLights;
 in vec3 vWorld;

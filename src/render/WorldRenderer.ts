@@ -1,3 +1,4 @@
+import { preserveEffects } from '../fx/fidelity';
 import { blockColor } from '../structure/blockPlan';
 import { shade } from './palette';
 import { cabBeacon, screensCab, suspendedPose } from './cabVisibility';
@@ -10,6 +11,7 @@ import { CanopyIndex } from './canopyIndex';
 import type { OverviewMesh } from './overviewMesh';
 import { OverviewTerrain } from './overviewTerrain';
 import type { Renderer } from 'pixi.js';
+import { ParticleStream } from './particleStream';
 import { OverviewBatches } from './overviewBatches';
 import { storeys } from "./storeys";
 import { utilities } from "./utilities/registry";
@@ -159,6 +161,116 @@ export interface Cmd {
   cull?: CullBox;
 }
 
+// Mutable only within one renderer. Recycle records after the synchronous
+// mesh draw so each flying particle keeps its own depth and original tie order.
+class ParticleDraw implements Cmd {
+  readonly mobile = true;
+  chunk: string | undefined = FX_CHUNK;
+  key?: string;
+  version?: number;
+  depth = 0;
+  offsetY = 0;
+  speck = false;
+  // Plain overview particles can use the mesh writer after landing too.
+  // The original stamp still controls the quantized fade and slot reuse.
+  settledSpeck?: Particle;
+  private stamp = 0;
+  private parked?: { x: number; y: number; z: number; rot: number; fade: number;
+    size: number; kind: string; tint?: number; speck: boolean; key: string };
+  constructor(public particle: Particle) {}
+
+  assign(p: Particle, index: number, depth: number, base: number, speck: boolean, plain: boolean) {
+    this.settledSpeck = plain && p.settled ? p : undefined;
+    this.particle = p;
+    this.depth = depth;
+    this.offsetY = -base*ISO_Z;
+    this.speck = speck;
+    if (!p.settled) {
+      this.key = this.version = undefined;
+      this.chunk = FX_CHUNK;
+      return;
+    }
+    // Preserve exactly the pose and alpha steps used by settledParticleVersion.
+    // A slot can be reused after expiry, so compare every paint input.
+    const x=Math.round(p.x*100), y=Math.round(p.y*100), z=Math.round(p.z*100);
+    const rot=Math.round(p.rot*100), fade=Math.round(Math.min(1,p.life/p.maxLife)*32);
+    const s = this.parked ??= {x,y,z,rot,fade,size:p.size,kind:p.kind,tint:p.tint,speck,key:'particle:'+index};
+    if (s.x!==x || s.y!==y || s.z!==z || s.rot!==rot || s.fade!==fade ||
+        s.size!==p.size || s.kind!==p.kind || s.tint!==p.tint || s.speck!==speck) {
+      s.x=x; s.y=y; s.z=z; s.rot=rot; s.fade=fade;
+      s.size=p.size; s.kind=p.kind; s.tint=p.tint; s.speck=speck;
+      this.stamp++;
+    }
+    this.key = s.key;
+    this.version = this.stamp;
+    this.chunk = undefined;
+  }
+
+  run(g: Graphics) {
+    if (this.speck) cityArt?.drawParticleSpeck(g, this.particle);
+    else cityArt?.drawParticle(g, this.particle);
+  }
+}
+
+// Keep one moving draw record per rigid body. The pose stamp has the same
+// precision as debrisVersion. Static and fallback renderers can still use
+// their own version strings without holding a mutable draw record.
+export class BodyDraw implements Cmd {
+  seen = 0;
+  readonly mobile = true;
+  #name?: string;
+  depth = 0;
+  paintY = 0;
+  key?: string;
+  chunk?: string;
+  alpha?: number;
+  version?: string;
+  retain = false;
+  #x = NaN; #y = NaN; #z = NaN;
+  #angle = NaN; #pitch = NaN;
+  #width = 0; #length = 0; #height = 0;
+  #damage = 0; #powder?: number; #tint?: number;
+  #skin = ''; #material = ''; #shape = ''; #seed = 0;
+  constructor(public body: Rubble, public wreckage: Town['wreckage']) {}
+  assign(r: Rubble, base: number, opacity: number, batch: boolean, continuous: boolean) {
+    this.depth = depthKey(r.x,r.y,base+r.elev+r.thickness*.5)+(r.binSheet ? 1700 : 0);
+    this.paintY = -base*ISO_Z;
+    const x=Math.round(r.x*100), y=Math.round(r.y*100), z=Math.round(r.elev*100);
+    const angle=Math.round(r.heading*100), pitch=Math.round((r.pitch ?? 0)*100);
+    const alpha = opacity < 1 ? opacity : undefined;
+    const fresh = !continuous || this.#x!==x || this.#y!==y || this.#z!==z || this.#angle!==angle ||
+      this.#pitch!==pitch || this.#width!==r.w || this.#length!==r.d || this.#height!==r.thickness ||
+      this.#damage!==r.damage || this.#powder!==r.powder || this.#tint!==r.tint || this.#material!==r.material ||
+      this.#skin!==r.skin || this.#shape!==r.shape || this.#seed!==r.seed || this.alpha!==alpha;
+    if (fresh) {
+      this.#x=x; this.#y=y; this.#z=z; this.#angle=angle; this.#pitch=pitch;
+      this.#width=r.w; this.#length=r.d; this.#height=r.thickness; this.#damage=r.damage;
+      this.#powder=r.powder; this.#tint=r.tint; this.#material=r.material;
+      this.#skin=r.skin; this.#shape=r.shape; this.#seed=r.seed;
+    }
+    this.alpha=alpha;
+    // A new body acquires its real ID at release. Moving bodies have
+    // no cache key until the first frame at the same pose.
+    this.key=fresh ? undefined : (this.#name ??= 'debris:' + r.id);
+    // At rest, match the existing version even across a brief wake-up.
+    // Moving fragments never need a string or a cache lookup.
+    if (fresh) this.version=undefined;
+    else if (this.version === undefined) {
+      const pose=cityArt?.debrisVersion(r) ?? '';
+      this.version=opacity < 1 ? pose+':'+opacity : pose;
+    }
+    this.chunk=fresh ? FX_CHUNK : undefined;
+    this.retain=!fresh && batch && r.sleeping;
+  }
+  run(g: Graphics) {
+    // Only the mesh can bake the elevation without a Graphics state push.
+    const translate = this.paintY && !('overviewFaces' in g);
+    if (translate) g.save().translateTransform(0,this.paintY);
+    try {
+      if (!this.wreckage?.body(g,this.body)) cityArt?.drawDebris(g,this.body);
+    } finally { if (translate) g.restore(); }
+  }
+}
 function lifted(base: number, run: (g: Graphics) => void) {
   // A single pooled Graphics can contain many effects on different parts of a hill.
   if (!base) return run;
@@ -203,6 +315,7 @@ export class WorldRenderer {
   divine?: import('../sim/retribution').Retribution;
   readonly root = new Container();
   response?: typeof ResponseKit;
+  strictOverview?: typeof import('./strictOverview');
   survival?: Survival;
   encore?: Encore;
   private water?:import('./deluge').WaterPass;
@@ -286,8 +399,14 @@ export class WorldRenderer {
   private chunkSplits = new ChunkSplitMemory();
   private readonly towerAlpha = new Map<string, number>();
   /** Debris pose versions submitted last frame, to tell resting fragments from moving ones. */
-  private debrisPoses = new Map<number, string>();
+  private debrisPoses = new Map<number, string | BodyDraw>();
   private readonly cmds: Cmd[] = [];
+  private readonly airborne: ParticleDraw[] = [];
+  private readonly stream = new ParticleStream();
+  private movingBodies = 0;
+  private bodyFrame = 0;
+  private shownBodies = 0;
+  private spareDebrisPoses = new Map<number, string | BodyDraw>();
   private readonly vehicleSkins = new Set<import('../vehicle/types').VehicleState>();
   private readonly airspace: import('./divineDraw').DivineCommand[] = [];
   private staticBuildingCmds = new WeakMap<Building, {
@@ -404,6 +523,9 @@ export class WorldRenderer {
     // Frame-to-frame memory goes too, so a reloaded scene paints exactly as it did fresh.
     this.chunkSplits = new ChunkSplitMemory();
     this.debrisPoses = new Map();
+    this.spareDebrisPoses.clear();
+    this.airborne.length = 0;
+    this.stream.clear();
   }
 
   layout(viewW: number, viewH: number, shakeX: number, shakeY: number): void {
@@ -446,6 +568,17 @@ export class WorldRenderer {
     return l+(x1-y0)*ISO_W*zoom > -64 && l+(x0-y1)*ISO_W*zoom < this.viewW+64 &&
       t+((x1+y1)*ISO_H-(Math.min(z0,z1)+this.base)*ISO_Z)*zoom > -64 &&
       t+((x0+y0)*ISO_H-(Math.max(z0,z1)+this.base)*ISO_Z)*zoom < this.viewH+64;
+  }
+
+  #visibleParticle(p: Particle, pad: number, base: number, z1: number): boolean {
+    // All four horizontal radii are positive. Keep the same additions
+    // as visibleBox for particles exactly on the guard band. Project in
+    // place without passing two extra coordinates for every speck.
+    const x0 = p.x-pad, x1 = x0+pad*2, y0 = p.y-pad, y1 = y0+pad*2;
+    const l = this.viewW*.5-this.camX, t = this.viewH*.5-this.camY, zoom = this.zoom;
+    return l+(x1-y0)*ISO_W*zoom > -64 && l+(x0-y1)*ISO_W*zoom < this.viewW+64 &&
+      t+((x1+y1)*ISO_H-(Math.min(base,z1)+this.base)*ISO_Z)*zoom > -64 &&
+      t+((x0+y0)*ISO_H-(Math.max(base,z1)+this.base)*ISO_Z)*zoom < this.viewH+64;
   }
 
   private cmdOnScreen(cmd: Cmd): boolean {
@@ -708,6 +841,8 @@ export class WorldRenderer {
       this.beacon = 0;
       this.weather.reset("");
       this.weatherTown = town;
+      this.stream.clear();
+      this.airborne.length = 0;
       this.releaseOverviewMesh();
       // Set up before preparing the ground. Switching Pixi render groups on
       // zoom can leave the parent's tint baked into the child a second time.
@@ -896,7 +1031,8 @@ export class WorldRenderer {
     this.marks.root.visible = view.effects;
     if (view.effects) {
       frame.total += town.marks.length;
-      frame.visible += this.marks.update(town.marks, town.look, (x, y, w, d) => this.visibleBox(x, y, w, d, 0, .02 + (currentGround()?.high ?? 0)));
+      frame.visible += this.marks.update(town.marks, town.look, (x, y, w, d) => this.visibleBox(x, y, w, d, 0, .02 + (currentGround()?.high ?? 0)),
+        this.overviewMesh ? cityArt?.OverviewMesh : undefined);
     }
     if (!this.pileHints && cityArt && view.debris) {
       this.pileHints = new cityArt.PileHintLayer();
@@ -1121,6 +1257,7 @@ export class WorldRenderer {
           run: g => { for (const c of room) c.run(g); } }]);
       }
     }
+    if (this.overviewMesh) this.strictOverview?.adoptStoreys(this.overviewMesh,b,fallingShell(b),snow);
     // A wide podium must never sort on top of its own setback. Only the storey
     // crossing the pile repaints. Each higher floor translates as a cached unit.
     for (let floor = 0; floor < b.floors; floor++) {
@@ -2004,9 +2141,25 @@ export class WorldRenderer {
   /** Debris, yard loads and traffic. */
   private passDynamics(frame: RenderFrame, cargo?: import('../vehicle/types').VehicleState): void {
     const { town, view } = frame;
-    const debrisPoses = new Map<number, string>();
-    for (const r of view.debris ? town.rubble : []) this.pushDebris(frame, r, debrisPoses);
-    this.debrisPoses = debrisPoses;
+    this.movingBodies = 0;
+    if (this.overviewMesh && frame.hideDressing) {
+      // Reuse the exact body-to-command association while it stays visible.
+      // No clearing or reinserting a full map on each pose change.
+      this.bodyFrame++;
+      this.shownBodies = 0;
+      if (view.debris) for (const r of town.rubble) this.pushDebris(frame,r,this.debrisPoses);
+      if (this.shownBodies !== this.debrisPoses.size) {
+        for (const [id,cmd] of this.debrisPoses) {
+          if (!(cmd instanceof BodyDraw) || cmd.seen !== this.bodyFrame) this.debrisPoses.delete(id);
+        }
+      }
+    } else {
+      const debrisPoses = this.spareDebrisPoses;
+      debrisPoses.clear();
+      this.spareDebrisPoses = this.debrisPoses;
+      if (view.debris) for (const r of town.rubble) this.pushDebris(frame,r,debrisPoses);
+      this.debrisPoses = debrisPoses;
+    }
 
 
     for(const load of town.yard?.loads??[]){const v=load.vehicle;this.cmds.push({key:'yard-load:'+v.id,mobile:true,version:[v.x,v.y,v.heading,load.z].join(':'),depth:depthKey(v.x,v.y,load.z)+3000,run:g=>drawOrientedIsoBox(g,v.x,v.y,v.heading,3.5,2.2,load.z,.25,0x9da5a0,0x565d5a,0x7c8580)});}
@@ -2051,7 +2204,7 @@ export class WorldRenderer {
     }
   }
 
-  private pushDebris(frame: RenderFrame, r: Rubble, debrisPoses: Map<number, string>): void {
+  private pushDebris(frame: RenderFrame, r: Rubble, debrisPoses: Map<number, string | BodyDraw>): void {
     if (r.siteMesh) return;
     frame.total++;
     const f = frame.town.network.grade, base = f ? heightAt(f, r.x, r.y) : 0;
@@ -2071,6 +2224,23 @@ export class WorldRenderer {
       }
     }
     const opacity = this.encore?.world?.fragmentOpacity(r) ?? 1;
+    if (this.overviewMesh && frame.hideDressing) {
+      const prev = this.debrisPoses.get(r.id);
+      const same = prev instanceof BodyDraw && prev.body === r && prev.wreckage === frame.town.wreckage;
+      const body = same ? prev : this.strictOverview?.takeDraw(r,frame.town.wreckage) ?? new BodyDraw(r,frame.town.wreckage);
+      body.assign(r,base,opacity,this.batching,same);
+      if (!body.key) this.movingBodies++;
+      body.seen = this.bodyFrame;
+      this.shownBodies++;
+      if (!same) debrisPoses.set(r.id,body);
+      this.cmds.push(body);
+      return;
+    }
+    this.pushDetailedDebris(frame,r,debrisPoses,base,opacity);
+  }
+
+  // Only detailed art needs a closure over this body's paint inputs.
+  private pushDetailedDebris(frame: RenderFrame, r: Rubble, debrisPoses: Map<number, string | BodyDraw>, base:number, opacity:number) {
     const pose = cityArt?.debrisVersion(r) ?? '';
     const version = opacity < 1 ? pose + ':' + opacity : pose;
     const moved = this.debrisPoses.get(r.id) !== version;
@@ -2174,11 +2344,26 @@ export class WorldRenderer {
         this.pushFx(frame, e.x - 4, e.y - 4, 8, 8, 0, 2.4, depthKey(e.x, e.y, 1), g => cityArt?.drawYardSplash(g, e));
       }
     }
-    const items = view.effects ? particles.items : [];
-    for (let i = 0; i < items.length; i++) if (items[i]!.alive) this.pushParticle(frame, items[i]!, i);
-    if (view.effects) particles.ejecta.forEach((p, i) => {
-      if (p.alive) this.pushParticle(frame, p, items.length + i);
-    });
+    const {items, ejecta, liveItems, liveEjecta} = particles;
+    const capacity = this.overviewMesh && view.effects && frame.hideDressing ? items.length + ejecta.length : 0;
+    const live = (liveItems?.count ?? items.length) + (liveEjecta?.count ?? ejecta.length);
+    if (capacity && this.strictOverview?.primeBurst(this.overviewMesh!,particles.burstReserve,this.device!)) {
+      this.stream.begin(particles.burstReserve);
+      this.overviewGroups.prime(this.cmds.length + particles.burstReserve);
+    }
+    const packets = capacity && this.device && 'gl' in this.device
+      ? this.overviewMesh?.preparePackets(capacity,live,this.movingBodies,this.device) : undefined;
+    this.stream.begin(capacity,packets);
+    if (view.effects) {
+      for (let n=0, end=liveItems?.count ?? items.length; n<end; n++) {
+        const i = liveItems ? liveItems.slots[n] : n;
+        if (items[i].alive) this.pushParticle(frame,items[i],i);
+      }
+      for (let n=0, end=liveEjecta?.count ?? ejecta.length; n<end; n++) {
+        const i = liveEjecta ? liveEjecta.slots[n] : n;
+        if (ejecta[i].alive) this.pushParticle(frame,ejecta[i],items.length+i);
+      }
+    }
     for (const bird of view.effects ? birds : []) {
       this.pushFx(frame, bird.x - 0.4, bird.y - 0.4, 0.8, 0.8, bird.z, bird.z + 0.2, depthKey(bird.x, bird.y, bird.z), (g) => cityArt?.drawBird(g, bird));
     }
@@ -2208,23 +2393,51 @@ export class WorldRenderer {
    * Settled chips only fade, and keep their own geometry between alpha steps.
    */
   private pushParticle(frame: RenderFrame, p: Particle, i: number): void {
-    if (p.kind==='flame'&&this.ignition?.active) return;
+    if (!preserveEffects && p.kind === 'flame' && this.ignition?.active) return;
     const speck = frame.hideDressing;
     frame.total++;
-    if (speck && cityArt?.particleBelowSpeck(p)) return;
+    if (!preserveEffects && speck && cityArt?.particleBelowSpeck(p)) return;
     const f = frame.town.network.grade, base = f ? heightAt(f, p.x, p.y) : 0;
     const pad = p.plume || p.shape === 'sheet' ? 2 : .3;
-    if (!this.visibleBox(p.x - pad, p.y - pad, pad * 2, pad * 2, base, base + p.z + pad)) return;
+    if (!this.#visibleParticle(p, pad, base, base + p.z + pad)) return;
     frame.visible++;
+    const depth = depthKey(p.x, p.y, base + p.z) + (frame.town.network.interchange && p.z > 1.2 &&
+      (frame.dozer.deckId || frame.dozer.fall) && Math.hypot(frame.dozer.x-p.x,frame.dozer.y-p.y)<4
+      ? (frame.dozer.layer ?? 0) * 17000 + 4600 : 0);
+    const plain = this.stream.enabled && !p.shape && !p.paper && p.kind !== 'crop' &&
+      p.kind !== 'flame' && p.kind !== 'steam' && p.kind !== 'soot';
+    if (plain && p.settled && p.kind !== 'dust' && this.stream.packets && this.strictOverview) {
+      this.strictOverview.landChip(this.stream,p,i,this.cmds.length,depth,-base*ISO_Z);
+      return;
+    }
+    if (plain && !p.settled) {
+      this.stream.append(p,this.cmds.length,depth,-base*ISO_Z);
+      return;
+    }
+    if (this.overviewMesh) {
+      const cmd = this.airborne[i] ??= new ParticleDraw(p);
+      cmd.assign(p,i,depth,base,speck,plain);
+      this.cmds.push(cmd);
+      return;
+    }
+    this.pushVectorParticle(p,i,depth,base,speck);
+  }
+
+  // Keep captured variables off the streamed path. Otherwise a JS engine
+  // can create a closure context even for particles that return above.
+  private pushVectorParticle(p:Particle, i:number, depth:number, base:number, speck:boolean) {
     this.cmds.push({
       ...(p.settled ? { key: `particle:${i}`, version: `${cityArt?.settledParticleVersion(p)}:${speck ? 1 : 0}` } : { chunk: FX_CHUNK }),
-      mobile: true,
-      depth: depthKey(p.x, p.y, base + p.z) + (frame.town.network.interchange && p.z > 1.2 &&
-        (frame.dozer.deckId || frame.dozer.fall) && Math.hypot(frame.dozer.x-p.x,frame.dozer.y-p.y)<4
-        ? (frame.dozer.layer ?? 0) * 17000 + 4600 : 0),
+      mobile: true, depth,
       offsetY: this.batching || this.overviewMesh ? -base * ISO_Z : undefined,
       run: lifted(this.batching || this.overviewMesh ? 0 : base, speck ? (g) => cityArt?.drawParticleSpeck(g, p) : (g) => cityArt?.drawParticle(g, p)),
     });
+  }
+
+  private expandEffects() {
+    this.stream.restore(this.cmds,(p,depth,offsetY) => ({
+      depth, offsetY, mobile:true, chunk: FX_CHUNK, run:g=>cityArt?.drawParticleSpeck(g,p),
+    }));
   }
 
   /** Depth-sort, submit, player visibility, debug overlay, and stats. */
@@ -2240,7 +2453,8 @@ export class WorldRenderer {
       (this.batching || this.device.context.webGLVersion === 2);
     // Large street scenes can reuse the same stable index sort as the
     // overview. Keep the original order on depth ties for both fallbacks.
-    const indexed = !!mesh && (this.batching || this.cmds.length >= 512);
+    if (this.stream.count && (!mesh || this.towerAlpha.has(FX_CHUNK))) this.expandEffects();
+    const indexed = !!mesh && (this.batching || this.cmds.length >= 512 || this.stream.count > 0);
     if (!indexed && !this.batching) this.cmds.sort((a, b) => a.depth - b.depth);
     const submitted = this.batching || mesh ? this.cmds : coalesceStaticChunks(this.cmds, this.chunkSplits);
     if (mesh && cityArt && this.device && 'gl' in this.device) {
@@ -2251,7 +2465,10 @@ export class WorldRenderer {
         this.drawing.clear();
         this.drawing.root.visible = false;
       }
-      if (!this.overviewMesh.draw(this.device, indexed ? this.overviewGroups.sort(submitted) : submitted, undefined, this.towerAlpha)) {
+      const ordered = this.stream.count ? this.overviewGroups.interleave(submitted,this.stream)
+        : indexed ? this.overviewGroups.sort(submitted) : submitted;
+      if (!this.overviewMesh.draw(this.device,ordered,undefined,this.towerAlpha,this.stream)) {
+        if (this.stream.count) this.expandEffects();
         if (indexed && !this.batching) submitted.sort((a,b) => a.depth - b.depth);
         this.releaseOverviewMesh();
         this.meshFallback = true;
@@ -2275,7 +2492,7 @@ export class WorldRenderer {
     this.stats = {
       total: frame.total,
       visible: frame.visible,
-      commands: submitted.length,
+      commands: submitted.length + this.stream.count,
       surfaceGeometry: frame.surfaceGeometry,
       cached: this.overviewMesh?.size ?? this.drawing.size,
       rebuilt: this.overviewMesh?.rebuilt ?? this.drawing.rebuilt,

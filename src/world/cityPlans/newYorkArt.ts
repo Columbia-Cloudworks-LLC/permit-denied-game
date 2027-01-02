@@ -1,3 +1,4 @@
+import { staticTrim } from '../../render/staticTrim';
 import { FLOOR_Z } from '../../game/constants';
 import type { Building } from '../../structure/types';
 import { flatRoofDecks } from '../../render/buildingSurfaces';
@@ -312,13 +313,13 @@ export function dress(town: Town) {
   for (const b of town.buildings) {
     const id = b.archetypeId;
     if (id.startsWith('nyc-')) {
-      b.placeWall = landmark;
+      b.placeWall = staticTrim(landmark);
       b.trimStoreys = true;
       if (id === 'nyc-garden') b.placeRoof = gardenRoof(b);
       if (id === 'nyc-promenade') b.placeRoof = promenade;
     } else if (['bakery-walkup','walkup-block','rowhouse-unit','laundry-lofts','corner-shop'].includes(id)) {
       b.trimStoreys = true;
-      b.placeWall = walkup;
+      b.placeWall = staticTrim(walkup);
     }
   }
 }

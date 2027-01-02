@@ -1,3 +1,4 @@
+import { wheelPanels, type Wheel } from './wheelPanels';
 import { vehicleDefinition } from '../vehicle/definitions';
 import { partPose } from '../vehicle/runtime';
 import type { VehicleState } from '../vehicle/types';
@@ -90,7 +91,7 @@ export function drawCivilianPart(m: PartSkin, v: VehicleState, road: boolean): b
     return false;
   if (m.p.shape === 'wheel') {
     if (m.s.detached) return false; // Shared loose tire tumbles independently.
-    wheels(m, v, road);
+    wheelPanels(m, v, road, wheels);
     return true;
   }
   // Draw thin insets on the parent's deformed plane, so they don't amplify
@@ -159,18 +160,23 @@ export function drawCivilianPart(m: PartSkin, v: VehicleState, road: boolean): b
   return true;
 }
 
+// PartSkin.poly consumes local vertices synchronously. It retains only
+// transformed world vertices and the original model points. Keep a separate
+// local scratch array for each face size to avoid rebuilding it per panel.
+const localPanels: Vertex[][] = [];
+
 class Body {
-  readonly patrol: boolean;
-  readonly pursuit: boolean;
-  readonly hatch: boolean;
+  readonly #patrol: boolean;
+  readonly #pursuit: boolean;
+  readonly #hatch: boolean;
   readonly truck: boolean;
-  readonly paint: number;
-  readonly alternate: boolean;
-  readonly stripe: number;
-  readonly hitSide: number;
-  readonly top: number;
-  readonly edge: number;
-  readonly shadow: number;
+  readonly #paint: number;
+  readonly #alternate: boolean;
+  readonly #stripe: number;
+  readonly #hitSide: number;
+  readonly #top: number;
+  readonly #edge: number;
+  readonly #shadow: number;
   private dx = 0;
   private dy = 0;
   private dz = 0;
@@ -185,23 +191,23 @@ class Body {
     readonly vehicle: VehicleState,
     p: PartSkin['p'],
   ) {
-    this.hatch = m.d.id === 'hatchback';
+    this.#hatch = m.d.id === 'hatchback';
     this.truck = m.d.id === 'pickup';
-    this.patrol = m.d.id === 'police-cruiser';
-    this.pursuit = m.d.id === 'state-interceptor';
-    this.paint = this.patrol
+    this.#patrol = m.d.id === 'police-cruiser';
+    this.#pursuit = m.d.id === 'state-interceptor';
+    this.#paint = this.#patrol
       ? vehicle.variant
         ? 0x223957
         : 0x283340
-      : this.pursuit && !vehicle.variant
+      : this.#pursuit && !vehicle.variant
         ? 0x243859
         : m.color;
-    this.alternate = vehicle.variant === 1;
-    this.stripe = this.alternate ? trim : 0xeaddbc;
-    this.hitSide = vehicle.compact.ly > 0 ? -1 : 1;
-    this.top = m.snow ? 0xeaf5ff : illuminate(shade(this.paint, 1.15), 0.72);
-    this.edge = m.snow ? 0xc6d9eb : illuminate(shade(this.paint, 1.32), 0.85);
-    this.shadow = shade(this.paint, 0.54);
+    this.#alternate = vehicle.variant === 1;
+    this.#stripe = this.#alternate ? trim : 0xeaddbc;
+    this.#hitSide = vehicle.compact.ly > 0 ? -1 : 1;
+    this.#top = m.snow ? 0xeaf5ff : illuminate(shade(this.#paint, 1.15), 0.72);
+    this.#edge = m.snow ? 0xc6d9eb : illuminate(shade(this.#paint, 1.32), 0.85);
+    this.#shadow = shade(this.#paint, 0.54);
     this.frame(p, m.q);
   }
 
@@ -223,15 +229,14 @@ class Body {
   face(points: Point[], color: number, flip = false) {
     if (flip) points.reverse();
     if (this.m.sculpt) points = points.map(this.m.sculpt);
-    this.m.poly(
-      points.map(([x, y, z]) => ({
-        x: x * this.sx + this.dx,
-        y: y * this.sy + this.dy,
-        z: z * this.sz + this.dz,
-      })),
-      color,
-      points,
-    );
+    const local = localPanels[points.length] ??= [];
+    for (let i = 0; i < points.length; i++) {
+      const point = points[i], vertex = local[i] ??= {x:0, y:0, z:0};
+      vertex.x = point[0] * this.sx + this.dx;
+      vertex.y = point[1] * this.sy + this.dy;
+      vertex.z = point[2] * this.sz + this.dz;
+    }
+    this.m.poly(local, color, points);
   }
 
   tile(f: Surface, u: number, v: number, r: number, t: number, tint: number) {
@@ -241,7 +246,7 @@ class Body {
   wall(x: number, y: number, k = 0.89) {
     const a = this.m.q.heading;
     return illuminate(
-      shade(this.paint, k),
+      shade(this.#paint, k),
       sideLight(Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y),
     );
   }
@@ -293,10 +298,10 @@ class Body {
       );
       const l = Math.min(-a * s, -b * s),
         r = Math.max(-a * s, -b * s);
-      this.tile(wall, l, sill, r, skirt, this.hatch ? rubber : this.shadow);
-      if (!this.road) this.tile(wall, l, crease - 0.037, r, crease - 0.02, this.hatch ? this.shadow : alloy);
+      this.tile(wall, l, sill, r, skirt, this.#hatch ? rubber : this.#shadow);
+      if (!this.road) this.tile(wall, l, crease - 0.037, r, crease - 0.02, this.#hatch ? this.#shadow : alloy);
       if (this.truck) {
-        this.tile(wall, l, skirt + 0.04, r, skirt + 0.113, this.stripe);
+        this.tile(wall, l, skirt + 0.04, r, skirt + 0.113, this.#stripe);
         if (a >= -0.03) {
           this.block(
             a + 0.02,
@@ -320,13 +325,13 @@ class Body {
               rubber,
             );
         }
-      } else if (!this.hatch) {
+      } else if (!this.#hatch) {
         this.tile(wall, l, skirt - 0.012, r, skirt + 0.009, bright);
       }
       if (this.truck && a < -0.03) continue;
-      if (this.patrol) {
-        this.tile(wall, -0.344, skirt, 0.344, crease - 0.04, this.alternate ? 0xe5d9b5 : bright);
-        this.tile(wall, -0.338, skirt, 0.338, skirt + 0.038, this.alternate ? amber : trim);
+      if (this.#patrol) {
+        this.tile(wall, -0.344, skirt, 0.344, crease - 0.04, this.#alternate ? 0xe5d9b5 : bright);
+        this.tile(wall, -0.338, skirt, 0.338, skirt + 0.038, this.#alternate ? amber : trim);
         // Shield with a tapered point, set on each front door.
         const u = -s * 0.165;
         this.face(
@@ -349,14 +354,14 @@ class Body {
           ],
           amber,
         );
-      } else if (this.pursuit) {
+      } else if (this.#pursuit) {
         this.tile(wall, l, crease - 0.105, r, crease - 0.046, amber);
         this.tile(wall, l, crease - 0.135, r, crease - 0.12, amber);
         this.tile(wall, l, skirt, r, skirt + 0.031, trim);
       }
       const door = (x: number) => {
         const u = -x * s;
-        this.tile(wall, u - 0.006, skirt, u + 0.006, crease, this.shadow);
+        this.tile(wall, u - 0.006, skirt, u + 0.006, crease, this.#shadow);
         if (!this.road) {
           this.tile(wall, u - 0.054 * s - 0.041, crease - 0.113, u - 0.054 * s + 0.041, crease - 0.081, trim);
           this.tile(
@@ -365,14 +370,14 @@ class Body {
             crease - 0.103,
             u - 0.054 * s + 0.035,
             crease - 0.083,
-            this.hatch ? alloy : bright,
+            this.#hatch ? alloy : bright,
           );
         }
       };
-      door(this.truck ? 0.013 : this.hatch ? -0.257 : -0.345);
-      if (!this.hatch && !this.truck) door(-0.015);
-      if (!this.road) this.tile(wall, -0.31 * s - 0.005, skirt, -0.31 * s + 0.005, crease, this.shadow);
-      if (this.hatch && !this.alternate) this.tile(wall, l, skirt - 0.005, r, skirt + 0.017, 0xea5832);
+      door(this.truck ? 0.013 : this.#hatch ? -0.257 : -0.345);
+      if (!this.#hatch && !this.truck) door(-0.015);
+      if (!this.road) this.tile(wall, -0.31 * s - 0.005, skirt, -0.31 * s + 0.005, crease, this.#shadow);
+      if (this.#hatch && !this.#alternate) this.tile(wall, l, skirt - 0.005, r, skirt + 0.017, 0xea5832);
     }
   }
 
@@ -382,7 +387,7 @@ class Body {
     const { belt, sill, shoulder } = this.shape;
     const crease = belt - 0.061,
       pos = end * 0.64;
-    const radius = this.truck ? 0.201 : this.hatch ? 0.235 : 0.217;
+    const radius = this.truck ? 0.201 : this.#hatch ? 0.235 : 0.217;
     const l = end > 0 ? 0.375 : -0.94,
       r = end > 0 ? 0.94 : -0.4;
     const arcs: Line[] =
@@ -438,7 +443,7 @@ class Body {
               [b, y, sill + 0.095],
               [b, y, sill + 0.168],
               [a, y, sill + 0.168],
-              this.stripe,
+              this.#stripe,
             );
         continue;
       }
@@ -461,7 +466,7 @@ class Body {
           (x === l) === (s === 1),
         );
       }
-      const lip = this.hatch ? rubber : this.truck ? trim : this.wall(0, s, 1.06);
+      const lip = this.#hatch ? rubber : this.truck ? trim : this.wall(0, s, 1.06);
       const panel = (x: number, z: number): Point => [pos + x * radius, y, z];
       const inner = (x: number, z: number): Point => [
         pos + x * (radius - 0.023),
@@ -477,7 +482,7 @@ class Body {
           inner(u, h),
           panel(u, h),
           panel(x, z),
-          j === 1 || j === arcs.length - 1 ? this.shadow : lip,
+          j === 1 || j === arcs.length - 1 ? this.#shadow : lip,
         );
       }
       for (const [a, b] of [
@@ -491,7 +496,7 @@ class Body {
             [b, y, sill + 0.095],
             [b, y, sill + 0.168],
             [a, y, sill + 0.168],
-            this.stripe,
+            this.#stripe,
           );
         if (Math.abs((a + b) / 2) > 0.81) {
           strip(
@@ -526,8 +531,8 @@ class Body {
         this.wall(0.7 * e, 0.7 * s),
         flip,
       );
-      this.face([corner, edge, cap], this.edge, flip);
-      this.face([corner, cap, tip], this.edge, flip);
+      this.face([corner, edge, cap], this.#edge, flip);
+      this.face([corner, cap, tip], this.#edge, flip);
     }
     this.block(
       x - 0.024,
@@ -536,25 +541,25 @@ class Body {
       0.88,
       sill - 0.017,
       bumper,
-      this.hatch ? trim : bright,
-      this.hatch ? rubber : alloy,
+      this.#hatch ? trim : bright,
+      this.#hatch ? rubber : alloy,
     );
     const bumperFace: Surface = (y, z) => [1.005 * e, y * e, z];
     this.tile(bumperFace, -0.845, sill - 0.017, 0.845, sill + 0.024, rubber);
     if (this.road) {
       this.tile(f, -0.8, bumper + 0.025, 0.8, c - 0.02, rubber);
-      if (front) this.tile(f, -0.33, bumper + 0.086, 0.33, bumper + 0.122, this.hatch ? brake : alloy);
+      if (front) this.tile(f, -0.33, bumper + 0.086, 0.33, bumper + 0.122, this.#hatch ? brake : alloy);
       for (const s of sides)
         this.tile(f, s * 0.604 - 0.184, bumper + 0.044, s * 0.604 + 0.184, c - 0.035, front ? lamp : brake);
       return;
     }
-    if (front && this.patrol) {
+    if (front && this.#patrol) {
       for (const s of sides)
         this.block(0.991, 1.049, s * 0.288 - 0.033, s * 0.288 + 0.033, sill + 0.01, c + 0.058, alloy, rubber);
       for (const z of [bumper, c - 0.049])
         this.block(1.018, 1.056, -0.336, 0.336, z, z + 0.041, trim, rubber);
     }
-    if (front && this.pursuit)
+    if (front && this.#pursuit)
       this.block(0.963, 1.037, -0.915, 0.915, sill - 0.038, sill + 0.007, trim, rubber);
     if (front) this.nose(f, c, bumper);
     else this.tail(f, c, bumper);
@@ -567,7 +572,7 @@ class Body {
   nose(f: Surface, top: number, base: number) {
     const high = top - 0.012,
       mid = (high + base) * 0.5;
-    if (this.hatch) {
+    if (this.#hatch) {
       this.face(
         [f(-0.6, base + 0.012), f(0.6, base + 0.012), f(0.441, mid + 0.032), f(-0.441, mid + 0.032)],
         rubber,
@@ -581,9 +586,9 @@ class Body {
         this.tile(f, -0.4, z, 0.4, z + (this.truck ? 0.033 : 0.014), this.truck ? alloy : 0x697981);
     }
     this.tile(f, -0.074, mid + 0.002, 0.074, mid + 0.066, bright);
-    this.tile(f, -0.049, mid + 0.014, 0.049, mid + 0.053, this.hatch ? brake : this.shadow);
+    this.tile(f, -0.049, mid + 0.014, 0.049, mid + 0.053, this.#hatch ? brake : this.#shadow);
     for (const s of sides) {
-      const a = this.hatch ? mid + 0.03 : mid - 0.031;
+      const a = this.#hatch ? mid + 0.03 : mid - 0.031;
       const z = this.m.s.damage > 0.38 && s < 0 ? 0x4e5a5a : lamp;
       const light = (u: number, v: number, r: number, t: number, tint: number) =>
         this.tile(f, s === 1 ? u : -r, v, s === 1 ? r : -u, t, tint);
@@ -591,7 +596,7 @@ class Body {
       light(0.45, a - 0.011, 0.785, high - 0.015, alloy);
       light(0.476, a + 0.002, 0.749, high - 0.023, z);
       light(0.735, a, 0.79, high - 0.018, amber);
-      if (this.hatch) light(0.667, base + 0.024, 0.767, mid - 0.023, 0xe4d8a0);
+      if (this.#hatch) light(0.667, base + 0.024, 0.767, mid - 0.023, 0xe4d8a0);
       else {
         light(0.45, base + 0.038, 0.705, a - 0.024, 0xe4d8a0);
         light(0.706, base + 0.038, 0.79, a - 0.024, amber);
@@ -602,17 +607,17 @@ class Body {
 
   tail(f: Surface, top: number, base: number) {
     if (this.truck) {
-      this.tile(f, -0.65, base + 0.036, 0.65, top - 0.018, this.shadow);
+      this.tile(f, -0.65, base + 0.036, 0.65, top - 0.018, this.#shadow);
       this.tile(f, -0.632, base + 0.05, 0.632, top - 0.03, this.wall(-1, 0, 1.08));
       this.tile(f, -0.174, top - 0.115, 0.174, top - 0.044, rubber);
       this.tile(f, -0.138, top - 0.082, 0.138, top - 0.05, alloy);
     } else {
-      this.tile(f, -0.808, base + 0.022, 0.808, top - 0.019, this.hatch ? this.shadow : rubber);
+      this.tile(f, -0.808, base + 0.022, 0.808, top - 0.019, this.#hatch ? this.#shadow : rubber);
       this.tile(f, -0.33, base + 0.022, 0.33, top - 0.039, this.wall(-1, 0, 0.74));
-      this.tile(f, -0.804, top - 0.03, 0.804, top - 0.009, this.hatch ? trim : alloy);
+      this.tile(f, -0.804, top - 0.03, 0.804, top - 0.009, this.#hatch ? trim : alloy);
     }
     for (const s of sides) {
-      const u = this.truck ? 0.69 : this.hatch ? 0.58 : 0.357;
+      const u = this.truck ? 0.69 : this.#hatch ? 0.58 : 0.357;
       const v = this.truck ? base + 0.027 : base + 0.053;
       const w = 0.798;
       const bar = (a: number, b: number, z: number, h: number, t: number) =>
@@ -620,7 +625,7 @@ class Body {
       bar(u - 0.018, w + 0.018, v - 0.019, top - 0.014, 0x691c2a);
       bar(u, w, v, top - 0.034, brake);
       bar(u, w, v + 0.023, v + 0.049, bright);
-      if (!this.truck && !this.hatch) {
+      if (!this.truck && !this.#hatch) {
         bar(u + 0.127, u + 0.144, v, top - 0.035, 0x8d2233);
         bar(u + 0.273, u + 0.291, v, top - 0.035, 0x8d2233);
       }
@@ -638,9 +643,9 @@ class Body {
         [front, this.shape.shoulder, belt],
         [rear, this.shape.shoulder, belt],
       ],
-      this.top,
+      this.#top,
     );
-    const mid = this.hatch ? -0.139 : -0.027;
+    const mid = this.#hatch ? -0.139 : -0.027;
     for (const s of sides) {
       const f: Surface = (x, t) => [x * s, s * (foot + (crown - foot) * t), belt + (eave - belt) * t];
       const pane = (l: number, r: number, a: number, b: number, low: number, high: number, color: number) => {
@@ -648,7 +653,7 @@ class Body {
       };
       pane(rear, front, pillar, brow, 0, 1, this.wall(0, s, 1.04));
       pane(rear + 0.048, front - 0.037, pillar + 0.039, brow - 0.027, 0.051, 0.96, rubber);
-      const glass = this.m.s.damage > 0.48 ? 0x132129 : this.hatch ? 0x203845 : 0x2d5163;
+      const glass = this.m.s.damage > 0.48 ? 0x132129 : this.#hatch ? 0x203845 : 0x2d5163;
       const sidePane = (l: number, r: number, a: number, b: number) => {
         pane(l, r, a, b, 0.123, 0.892, glass);
         if (!this.road && this.m.s.damage < 0.35) {
@@ -663,8 +668,8 @@ class Body {
         this.truck ? pillar + 0.035 : mid + 0.007,
         brow - 0.037,
       );
-      pane(rear + 0.044, front - 0.04, rear + 0.059, front - 0.054, 0.029, 0.07, this.hatch ? trim : alloy);
-      if (s === this.hitSide && this.m.s.damage > 0.23) {
+      pane(rear + 0.044, front - 0.04, rear + 0.059, front - 0.054, 0.029, 0.07, this.#hatch ? trim : alloy);
+      if (s === this.#hitSide && this.m.s.damage > 0.23) {
         const center = this.truck ? 0.162 : 0.045;
         this.face(
           [
@@ -697,7 +702,7 @@ class Body {
         rubber,
       );
       const high = belt + (this.truck ? 0.188 : 0.138);
-      const shell = this.truck ? alloy : this.top;
+      const shell = this.truck ? alloy : this.#top;
       this.block(x - 0.04, x + 0.038, y - 0.092, y + 0.092, belt + 0.051, high, shell, trim);
       if (!this.road) {
         this.tile((u, z) => [x - 0.04, y - u, z], -0.074, belt + 0.063, 0.074, high - 0.012, 0x7fabbf);
@@ -707,7 +712,7 @@ class Body {
           belt + 0.079,
           0.092,
           high,
-          this.truck ? alloy : this.paint,
+          this.truck ? alloy : this.#paint,
         );
       }
     }
@@ -750,7 +755,7 @@ class Body {
     const tile = (u: number, v: number, r: number, t: number, color: number) =>
       this.tile(f, u, v, r, t, color);
     const back = e < 0,
-      gate = back && this.hatch,
+      gate = back && this.#hatch,
       edge = gate ? 0.735 : 0.892;
     const low = gate ? 0.171 : 0.104;
     tile(-0.96, 0.022, 0.96, 0.989, rubber);
@@ -793,12 +798,12 @@ class Body {
   emergencyLights() {
     const s = Math.sign(this.m.p.y),
       z = this.shape.eave + 0.079;
-    const x = this.pursuit ? -0.015 : 0.091,
-      w = this.pursuit ? 0.032 : 0.068;
-    const y = s * (this.pursuit ? 0.322 : 0.37),
-      u = this.pursuit ? 0.309 : 0.362;
+    const x = this.#pursuit ? -0.015 : 0.091,
+      w = this.#pursuit ? 0.032 : 0.068;
+    const y = s * (this.#pursuit ? 0.322 : 0.37),
+      u = this.#pursuit ? 0.309 : 0.362;
     const lens = s < 0 ? 0xf03b30 : 0x2468e3;
-    const h = z + (this.pursuit ? 0.063 : 0.127);
+    const h = z + (this.#pursuit ? 0.063 : 0.127);
     this.block(x - w, x + w, y - u, y + u, z, h - 0.056, alloy, rubber);
     this.block(x - w, x + w, y - u, y + u, h - 0.056, h, lens, shade(lens, 0.72));
     if (!this.road)
@@ -821,20 +826,20 @@ class Body {
       b = brow + 0.026,
       w = crown + 0.024,
       h = eave + 0.079;
-    const dark = this.hatch && !this.alternate && !this.m.snow;
+    const dark = this.#hatch && !this.#alternate && !this.m.snow;
     const vinyl =
-      this.alternate && !this.hatch && !this.truck && !this.m.snow && !this.vehicle.residential?.project;
-    const cap = this.patrol
-      ? this.alternate
+      this.#alternate && !this.#hatch && !this.truck && !this.m.snow && !this.vehicle.residential?.project;
+    const cap = this.#patrol
+      ? this.#alternate
         ? 0xffefce
         : bright
-      : this.pursuit
+      : this.#pursuit
         ? trim
         : vinyl
           ? 0xf0e6ca
           : dark
             ? 0x293742
-            : this.top;
+            : this.#top;
     const ring = (z: number, i: number): Point[] => [
       [a + i, -w + 0.098 + i, z],
       [a + 0.044 + i, -w + i, z],
@@ -851,14 +856,14 @@ class Body {
       const j = (i + 1) % 8;
       this.face(
         [lo[i], lo[j], hi[j], hi[i]],
-        vinyl ? 0xc7bca3 : dark ? (i === 5 ? 0x53626c : trim) : i === 5 ? this.edge : this.wall(0, 0, 0.984),
+        vinyl ? 0xc7bca3 : dark ? (i === 5 ? 0x53626c : trim) : i === 5 ? this.#edge : this.wall(0, 0, 0.984),
       );
     }
     this.face(hi, cap);
     const f: Surface = (x, y) => [x, y, h];
     if (this.m.s.damage > 0.17) {
       this.fold(f, a + 0.058, b - 0.061, cap);
-    } else if (this.patrol) {
+    } else if (this.#patrol) {
       // A saved unit number replaces the original stencil.
       if (
         this.vehicle.custom &&
@@ -875,16 +880,16 @@ class Body {
       for (const x of [-0.369, -0.245, -0.121]) n(x, x + 0.052, 0.014, 0.389);
       n(-0.317, -0.245, 0.014, 0.095);
       n(-0.193, -0.121, 0.308, 0.389);
-    } else if (this.pursuit) {
+    } else if (this.#pursuit) {
       for (const y of [-0.516, 0.516]) this.tile(f, a + 0.066, y - 0.014, b - 0.08, y + 0.014, alloy);
-    } else if (!this.m.snow && !this.hatch && !this.truck && !this.alternate) {
+    } else if (!this.m.snow && !this.#hatch && !this.truck && !this.#alternate) {
       this.tile(f, -0.166, -0.538, 0.074, 0.538, rubber);
       this.tile(f, -0.149, -0.501, 0.062, 0.501, 0x294657);
       this.face([f(-0.148, -0.445), f(0.062, -0.19), f(0.062, 0.093), f(-0.148, -0.174)], 0x416779);
       this.tile(f, 0.054, -0.5, 0.064, 0.5, alloy);
     } else if (this.truck) {
       for (const s of sides) {
-        this.tile(f, a + 0.052, s * 0.656 - 0.023, b - 0.054, s * 0.656 + 0.023, this.edge);
+        this.tile(f, a + 0.052, s * 0.656 - 0.023, b - 0.054, s * 0.656 + 0.023, this.#edge);
         if (!this.road)
           this.block(
             a - 0.008,
@@ -898,14 +903,14 @@ class Body {
           );
       }
     }
-    if (this.hatch && this.alternate) {
+    if (this.#hatch && this.#alternate) {
       for (const s of sides) {
         const y = s * 0.609;
         for (const x of [a + 0.15, b - 0.15])
           this.block(x - 0.053, x + 0.053, y - 0.05, y + 0.05, h, h + 0.071, trim, rubber);
         this.block(a + 0.062, b - 0.055, y - 0.034, y + 0.034, h + 0.053, h + 0.096, alloy, trim);
       }
-    } else if (this.hatch) {
+    } else if (this.#hatch) {
       if (!this.m.snow && this.m.s.damage <= 0.17) {
         this.tile(f, a + 0.039, -0.394, b - 0.039, -0.217, 0x425462);
         this.tile(f, a + 0.039, -0.179, b - 0.039, -0.124, 0x425462);
@@ -914,7 +919,7 @@ class Body {
         this.face([fin(0.077, 0.032, 0), fin(0.077, 0, 0.069), fin(0.147, 0.032, 0)], 0x536773);
         this.face([fin(0.077, -0.032, 0), fin(0.077, 0, 0.069), fin(0.077, 0.032, 0)], rubber);
       }
-      this.block(a - 0.107, a + 0.018, -0.807, 0.807, eave - 0.018, eave + 0.061, this.top, trim);
+      this.block(a - 0.107, a + 0.018, -0.807, 0.807, eave - 0.018, eave + 0.061, this.#top, trim);
       this.block(a - 0.108, a - 0.101, -0.35, 0.35, eave - 0.004, eave + 0.034, brake, brake);
     }
   }
@@ -940,32 +945,32 @@ class Body {
       );
       this.face(
         [[end, shoulder * s, belt], [tip, 0.78 * s, belt], f(end - 0.031 * e, inner * s)],
-        this.edge,
+        this.#edge,
         flip,
       );
       if (s === 1)
         this.face(
           [[start, shoulder, belt], f(start, inner), f(start, -inner), [start, -shoulder, belt]],
-          this.shadow,
+          this.#shadow,
           e < 0,
         );
     }
     const x = end - 0.031 * e;
-    this.face([[tip, -0.78 * e, belt], [tip, 0.78 * e, belt], f(x, inner * e), f(x, -inner * e)], this.edge);
+    this.face([[tip, -0.78 * e, belt], [tip, 0.78 * e, belt], f(x, inner * e), f(x, -inner * e)], this.#edge);
     const a = Math.min(start, x),
       b = Math.max(start, x);
-    this.tile(f, a, -inner, b, inner, this.top);
+    this.tile(f, a, -inner, b, inner, this.#top);
     if (
       this.m.s.damage > 0.17 &&
       (this.vehicle.compact.lx * e < -0.25 || this.m.s.damage > 0.63) &&
       b - a > 0.11
     ) {
-      this.fold(f, a, b, this.top);
+      this.fold(f, a, b, this.#top);
       return;
     }
     for (const s of sides) {
       const line = (y: number, w: number, k: number) => this.tile(f, a, s * y - w, b, s * y + w, k);
-      if (!this.road) line(0.693, 0.008, shade(this.top, 0.73));
+      if (!this.road) line(0.693, 0.008, shade(this.#top, 0.73));
       if (e > 0 && !this.road) {
         this.face(
           [
@@ -974,12 +979,12 @@ class Body {
             f(b - 0.021, s * 0.435),
             f(a + 0.018, s * 0.619),
           ],
-          this.edge,
+          this.#edge,
           s < 0,
         );
       }
     }
-    if (this.pursuit) {
+    if (this.#pursuit) {
       if (e < 0) {
         for (const s of sides)
           this.block(-0.911, -0.872, s * 0.51 - 0.039, s * 0.51 + 0.039, belt, belt + 0.082, rubber, trim);
@@ -1005,11 +1010,11 @@ class Body {
         for (let i = -5; i <= 5; i++)
           this.tile(f, a + 0.023, i * 0.08 - 0.009, a + 0.062, i * 0.08 + 0.009, alloy);
     }
-    if (this.hatch && !this.m.snow && !this.alternate) {
+    if (this.#hatch && !this.m.snow && !this.#alternate) {
       this.tile(f, a, -0.394, b, -0.217, trim);
       this.tile(f, a, -0.179, b, -0.124, trim);
     }
-    if (this.hatch)
+    if (this.#hatch)
       for (const s of sides) {
         this.face([f(b - 0.211, 0.718 * s), f(b, 0.393 * s), f(b, 0.724 * s)], trim, s < 0);
         this.face([f(b - 0.164, 0.695 * s), f(b, 0.447 * s), f(b, 0.693 * s)], lamp, s < 0);
@@ -1019,7 +1024,7 @@ class Body {
   // A diagonal crease running out of the struck edge, with bare metal
   // along its ridge. Leave the opposite half of the sheet intact.
   fold(f: Surface, a: number, b: number, base: number) {
-    const sign = this.hitSide;
+    const sign = this.#hitSide;
     const foldAt = (t: number, y: number, z = 0) => {
       const p = f(a + (b - a) * t, sign * y);
       p[2] += z * Math.min(1, this.m.s.damage * 2);
@@ -1055,7 +1060,7 @@ class Body {
           [cab, y, belt],
           [-0.94, y, belt],
         ],
-        this.top,
+        this.#top,
         s > 0,
       );
       this.face(
@@ -1083,28 +1088,28 @@ class Body {
     }
     if (this.road) {
       this.block(cab - 0.008, rear + 0.012, -0.95, 0.95, 0.184, belt - 0.012, rubber, trim);
-      this.block(-0.98, gate, -0.79, 0.79, floor, belt, this.top, 0x343e48);
+      this.block(-0.98, gate, -0.79, 0.79, floor, belt, this.#top, 0x343e48);
       this.block(
-        this.alternate ? -0.31 : cab - 0.04,
+        this.#alternate ? -0.31 : cab - 0.04,
         cab,
         -shoulder,
         shoulder,
         floor,
         belt,
-        this.alternate ? alloy : this.top,
-        this.shadow,
+        this.#alternate ? alloy : this.#top,
+        this.#shadow,
       );
       return;
     }
-    if (this.alternate) {
+    if (this.#alternate) {
       // Bolt a cross-bed toolbox to the rail, clear of the floor and wells.
       this.block(-0.303, -0.086, -0.77, 0.77, 0.409, belt + 0.016, alloy, 0x596873);
       this.block(-0.315, -0.074, -0.822, 0.822, belt + 0.016, belt + 0.065, bright, trim);
       for (const y of [-0.535, 0.535])
         this.block(-0.302, -0.26, y - 0.091, y + 0.091, belt + 0.065, belt + 0.08, trim, rubber);
     }
-    this.block(-0.979, gate, -0.8, 0.8, floor, belt, this.top, 0x343e48);
-    this.block(cab - 0.039, cab, -shoulder, shoulder, 0.192, belt, this.top, this.shadow);
+    this.block(-0.979, gate, -0.8, 0.8, floor, belt, this.#top, 0x343e48);
+    this.block(cab - 0.039, cab, -shoulder, shoulder, 0.192, belt, this.#top, this.#shadow);
     this.block(cab - 0.008, rear + 0.012, -0.95, 0.95, 0.184, belt - 0.012, rubber, trim);
     this.block(cab - 0.038, cab - 0.017, -0.729, 0.729, floor, belt - 0.026, trim, rubber);
     // Bridge the tapered shoulder above the tailgate.
@@ -1115,7 +1120,7 @@ class Body {
           [-0.94, shoulder * s, belt],
           [-0.94, 0.74 * s, belt],
         ],
-        this.top,
+        this.#top,
         s > 0,
       );
       this.block(-0.784, -0.494, s * 0.626 - 0.101, s * 0.626 + 0.101, 0.46, 0.472, 0x67727a, trim);
@@ -1140,14 +1145,14 @@ class Body {
     this.tile(f, -0.929, -0.744, rear - 0.04, 0.744, this.m.snow ? 0xd3e1ec : 0x1d242b);
     for (let i = -5; i <= 5; i += this.road ? 2 : 1) {
       const y = i * 0.121;
-      this.tile(f, -0.914, y - 0.019, rear - 0.079, y + 0.019, this.m.snow ? this.top : 0x43505a);
+      this.tile(f, -0.914, y - 0.019, rear - 0.079, y + 0.019, this.m.snow ? this.#top : 0x43505a);
     }
   }
 }
 
 // The game's vertical projection is compressed. A slightly taller sidewall
 // keeps a round-looking tire and puts the tread under the metal lip.
-function wheels(m: PartSkin, vehicle: VehicleState, road: boolean) {
+function wheels(m: Wheel, vehicle: VehicleState, road: boolean) {
   const { q, d } = m;
   const truck = d.id === 'pickup',
     hatch = d.id === 'hatchback';
@@ -1164,14 +1169,13 @@ function wheels(m: PartSkin, vehicle: VehicleState, road: boolean) {
     Array.from({ length: count }, (_, j) =>
       at((-s * 2 * Math.PI * j) / count, s * (w + offset * q.width), r),
     );
-  const l = rim(-1, 1, 0).map((p) => m.transform(p)),
-    r = rim(1, 1, 0).map((p) => m.transform(p));
+  const l = rim(-1, 1, 0), r = rim(1, 1, 0);
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    m.worldPoly([l[i], r[(n - i) % n], r[n - 1 - i], l[j]], i % 2 ? 0x1e2529 : 0x242a2e);
+    m.poly([l[i], r[(n - i) % n], r[n - 1 - i], l[j]], i % 2 ? 0x1e2529 : 0x242a2e);
   }
-  m.worldPoly(l, rubber);
-  m.worldPoly(r, rubber);
+  m.poly(l, rubber);
+  m.poly(r, rubber);
   const s = Math.sign(m.p.y);
   if (d.id === 'police-cruiser') {
     m.poly(rim(s, 0.68, 0.007), alloy);

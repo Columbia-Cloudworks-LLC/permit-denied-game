@@ -364,8 +364,20 @@ function kitchenCells(building: Building): Set<string> {
 
 /** Roof sections of the fixture's floor covering any of its cells. */
 export function rooftopSupports(building: Building, fixture: RooftopFixture): RoofSection[] {
-  const cells = rooftopCells(fixture);
-  return building.roofs.filter(r => r.floor === fixture.floor && roofCoverage(r).some(c => cells.some(s => s.gx === c.gx && s.gy === c.gy)));
+  const result: RoofSection[] = [];
+  for (const roof of building.roofs) if (supportsFixture(roof,fixture)) result.push(roof);
+  return result;
+}
+
+function supportsFixture(roof: RoofSection, f: RooftopFixture) {
+  if (roof.floor !== f.floor) return false;
+  const cells = roofCoverage(roof);
+  for (let i=0; i<cells.length; i++) {
+    const c = cells[i];
+    if (c.gx === f.gx && c.gy === f.gy) return true;
+    if (f.span === 2 && c.gx === f.gx + +(f.axis === 'x') && c.gy === f.gy + +(f.axis === 'y')) return true;
+  }
+  return false;
 }
 
 /** World footprint of a fixture on its cells. */
@@ -397,12 +409,17 @@ export function rooftopPose(building: Building, fixture: RooftopFixture): Roofto
     const t = fixture.fallT * fixture.fallT;
     return { box, z: (fixture.fallFloor + 1 - t) * FLOOR_Z, slopeX: 0, slopeY: 0 };
   }
-  const supports = rooftopSupports(building, fixture);
-  const roof = supports.find(r => r.state !== "gone");
+  // The first present and first moving supports can be different panels.
+  let roof: RoofSection | undefined, moving: RoofSection | undefined;
+  for (const r of building.roofs) {
+    if (!supportsFixture(r, fixture)) continue;
+    if (!roof && r.state !== "gone") roof = r;
+    if (!moving && (r.state !== "intact" || r.sag > 0)) moving = r;
+    if (roof && moving) break;
+  }
   if (!roof) return null;
   const cx = box.x + box.w / 2, cy = box.y + box.d / 2;
   const z = heightOnPoly(roof.verts, cx, cy) ?? roof.verts[0]!.z;
-  const moving = supports.find(r => r.state !== "intact" || r.sag > 0);
   if (roof.style === "flat") return { box, z, riding: moving, slopeX: 0, slopeY: 0 };
   const zx = heightOnPoly(roof.verts, cx + 0.1, cy), zy = heightOnPoly(roof.verts, cx, cy + 0.1);
   return { box, z, riding: moving, slopeX: zx == null ? 0 : (zx - z) / 0.1, slopeY: zy == null ? 0 : (zy - z) / 0.1 };

@@ -707,13 +707,17 @@ const SPAN_DIRS = [
   [0, -1],
 ] as const;
 
+// No calls out to gameplay during the breadth-first walk.
+const beamDistance: number[] = [], beamQueue: number[] = [];
 export function markSupported(building: Building, supported: boolean[]): void {
   const { w, d, floors } = building;
   supported.fill(false);
   checkCapacity(building);
   for (let floor = 0; floor < floors; floor++) {
-    const dist = new Array<number>(w * d).fill(99);
-    const queue: number[] = [];
+    const dist = beamDistance, queue = beamQueue;
+    dist.length = w * d;
+    dist.fill(99);
+    queue.length = 0;
     seedBearingCells(building, floor, dist, queue, supported);
     spreadAlongBeams(building, floor, dist, queue);
     for (let i = 0; i < w * d; i++) {

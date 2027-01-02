@@ -1,3 +1,4 @@
+import { BodyGrid } from '../sim/bodyGrid';
 import { axleResistance, carry, lever, pry, sweepAxle } from './bladeDynamics';
 import { keepInside } from '../world/survey';
 import { AUTHORITY_UNITS, BREACH_KEEP, RUN_SECONDS, chargeForce } from '../game/authority';
@@ -15,7 +16,7 @@ import { hitObject } from '../sim/objectBehavior';
 import { getAsset } from '../world/catalog';
 import { contactPlane, heightAt, seatOnTerrain } from '../world/elevation';
 import { bladePoints, type Dozer } from './dozer';
-import { createVehicle, hitVehicle, wreckFromAbove, onDriveway, partPose, detachedRoot, pushMass, stepVehicle, stepDetached, FERRY, RAIL } from './runtime';
+import { createVehicle, hitVehicle, wreckFromAbove, onDriveway, scanPartPose, detachedRoot, pushMass, stepVehicle, stepDetached, FERRY, RAIL } from './runtime';
 import { ferryShore, noteFerryHit, stepFerries } from './ferry';
 import { noteRailHit, stepRailCars } from './rail';
 import { vehicleDefinition, stockVehicleSource } from './definitions';
@@ -73,7 +74,7 @@ export function vehicleBoxes(v: VehicleState): VehicleBox[] {
     for (let i = 0; i < d.parts.length; i++) {
         const p = d.parts[i]!;
         if (p.role === 'glass' || p.role === 'panel') continue;
-        const q = partPose(v, i), tilt = Math.abs(q.pitch) * q.length / 2 + Math.abs(q.roll) * q.width / 2;
+        const q = scanPartPose(v, i), tilt = Math.abs(q.pitch) * q.length / 2 + Math.abs(q.roll) * q.width / 2;
         boxes.push({ x: q.x, y: q.y, w: q.length, d: q.width, z: Math.max(0, q.z - tilt), h: q.height + tilt * 2, heading: q.heading, vehicle: v, part: i });
     }
     if (rigid) posedBoxes.set(v, {
@@ -137,12 +138,16 @@ function outsideLoad(v: VehicleState, x0: number, y0: number, x1: number, y1: nu
     return v.x < Math.min(x0, x1) - reach || v.x > Math.max(x0, x1) + reach ||
            v.y < Math.min(y0, y1) - reach || v.y > Math.max(y0, y1) + reach;
 }
+// Loads copy scalar coordinates from each pose. Empty contact lists still
+// update vehicle status through hitVehicle, without producing a Map per miss.
+const loadContacts: VehicleContact[] = [];
 export function vehicleLoad(town: Town, x: number, y: number, z: number, radius: number, impulse: number, source: string): void {
     for (const v of town.vehicles) {
         if (outsideLoad(v, x, y, x, y, radius)) continue;
-        const c: VehicleContact[] = [];
+        const c = loadContacts;
+        c.length = 0;
         for (let i = 0; i < v.parts.length; i++) {
-            const p = partPose(v, i);
+            const p = scanPartPose(v, i);
             if (Math.hypot(p.x - x, p.y - y) <= radius)
                 c.push({ x: p.x, y: p.y, z: Math.min(z, p.z + p.height), nx: 0, ny: 0, nz: -1, impulse, source: `${source}:${i}` });
         }
@@ -153,9 +158,10 @@ export function vehicleLoad(town: Town, x: number, y: number, z: number, radius:
 export function vehicleLoadAlong(town: Town, x0: number, y0: number, x1: number, y1: number, z: number, radius: number, impulse: number, source: string): void {
     for (const v of town.vehicles) {
         if (outsideLoad(v, x0, y0, x1, y1, radius)) continue;
-        const c: VehicleContact[] = [];
+        const c = loadContacts;
+        c.length = 0;
         for (let i = 0; i < v.parts.length; i++) {
-            const p = partPose(v, i);
+            const p = scanPartPose(v, i);
             if (distToSegment(p.x, p.y, x0, y0, x1, y1) <= radius)
                 c.push({ x: p.x, y: p.y, z: Math.min(z, p.z + p.height), nx: 0, ny: 0, nz: -1, impulse, source: `${source}:${i}` });
         }
@@ -166,9 +172,10 @@ export function vehicleLoadAlong(town: Town, x0: number, y0: number, x1: number,
 export function vehicleLoadBox(town: Town, box: { x: number; y: number; w: number; d: number }, z: number, impulse: number, source: string): void {
     for (const v of town.vehicles) {
         if (outsideLoad(v, box.x, box.y, box.x + box.w, box.y + box.d, 0)) continue;
-        const c: VehicleContact[] = [];
+        const c = loadContacts;
+        c.length = 0;
         for (let i = 0; i < v.parts.length; i++) {
-            const p = partPose(v, i);
+            const p = scanPartPose(v, i);
             if (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.d)
                 c.push({ x: p.x, y: p.y, z: Math.min(z, p.z + p.height), nx: 0, ny: 0, nz: -1, impulse, source: `${source}:${i}` });
         }
@@ -246,12 +253,15 @@ export function stepVehicleWorld(town: Town, dozer: Dozer, particles: ParticlePo
     }
     stepRailCars(town, dt, particles, events);
     stepFerries(town, dt, particles, events);
-    const moving = town.rubble.filter(r => !r.sleeping);
+    const moving = movingRubble;
+    moving.length = 0;
+    for (const r of town.rubble) if (!r.sleeping) moving.push(r);
     if (moving.length && town.vehicles.length) sweepRubble(town, moving, dynamic);
     for (const v of town.vehicles) {
         cash += collectWreckCash(v, events);
     }
     const budget = { remaining: Math.max(0, DEBRIS.activeCap - moving.length) };
+    moving.length = 0;
     const support = (x: number, y: number) => terrainHeightAt(town.terrain, x, y) + town.pile.heightAt(x, y);
     vehicleStats.active = vehicleStats.detached = 0;
     for (const v of town.vehicles) {
@@ -942,12 +952,30 @@ function bladeContacts(ctx: SubstepContext, v: VehicleState, a: VehicleBox): voi
 /** Moving debris strikes the first part it touches and bounces off it. */
 // A strike changes velocities and vehicle parts, never the rubble's
 // footprint. Bound each piece once, preserving vehicle and impact order.
-const rubbleReach: number[] = [];
+const movingRubble: Town['rubble'] = [];
+let rubbleReach = new Float64Array(0);
+let rubbleSize = new Float64Array(0);
+const airborneIndex = new BodyGrid<number>(4);
+const hitsByIndex: number[] = [];
+const originalOrder = (a: number, b: number) => a - b;
 function sweepRubble(town: Town, moving: Town['rubble'], fleet: FleetIndex): void {
+    const indexed = moving.length >= 128 && town.vehicles.length >= 4;
+    if (indexed) airborneIndex.clear();
+    if (rubbleReach.length < moving.length) {
+        const capacity = Math.max(moving.length,rubbleReach.length * 2,128);
+        rubbleReach = new Float64Array(capacity);
+        rubbleSize = new Float64Array(capacity*2).fill(NaN);
+    }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (let i = 0; i < moving.length; i++) {
         const r = moving[i]!;
-        const reach = rubbleReach[i] = Math.hypot(r.w, r.d) * .5 + .01;
+        if (rubbleSize[2*i] !== r.w || rubbleSize[2*i+1] !== r.d) {
+            rubbleSize[2*i] = r.w;
+            rubbleSize[2*i+1] = r.d;
+            rubbleReach[i] = Math.hypot(r.w, r.d) * .5 + .01;
+        }
+        const reach = rubbleReach[i];
+        if (indexed) airborneIndex.insertSquare(i,r,rubbleReach,i);
         minX = Math.min(minX, r.x - reach);
         minY = Math.min(minY, r.y - reach);
         maxX = Math.max(maxX, r.x + reach);
@@ -960,12 +988,21 @@ function sweepRubble(town: Town, moving: Town['rubble'], fleet: FleetIndex): voi
         if (old && (maxX < old.minX || minX > old.maxX || maxY < old.minY || minY > old.maxY)) continue;
         boundBoxes(boxes, bounds);
         if (maxX < bounds.minX || minX > bounds.maxX || maxY < bounds.minY || minY > bounds.maxY) continue;
-        for (let i = 0; i < moving.length; i++) {
+        if (indexed) airborneIndex.query(bounds.minX, bounds.minY, bounds.maxX - bounds.minX,
+            bounds.maxY - bounds.minY, hitsByIndex).sort(originalOrder);
+        let local = indexed;
+        for (let cursor = 0; cursor < (local ? hitsByIndex.length : moving.length); cursor++) {
+            const i = local ? hitsByIndex[cursor] : cursor;
             const r = moving[i]!, reach = rubbleReach[i]!;
             if (r.x + reach < bounds.minX || r.x - reach > bounds.maxX || r.y + reach < bounds.minY || r.y - reach > bounds.maxY)
                 continue;
-            if (strikeVehicle(v, boxes, r, town.network.grade ? heightAt(town.network.grade, r.x, r.y) : 0) && i + 1 < moving.length)
+            if (strikeVehicle(v, boxes, r, town.network.grade ? heightAt(town.network.grade, r.x, r.y) : 0) && i + 1 < moving.length) {
                 boxes = boundBoxes(vehicleBoxes(v), bounds);
+                // A strike can move a panel beyond the queried box. Continue
+                // from the next original index with the new full footprint.
+                local = false;
+                cursor = i;
+            }
         }
     }
 }

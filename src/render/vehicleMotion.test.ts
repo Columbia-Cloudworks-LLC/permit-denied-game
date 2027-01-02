@@ -1,4 +1,5 @@
 import './installCityArt';
+import { vehicleShade } from './objectShade';
 import { Graphics } from 'pixi.js';
 import { expect, it } from 'vitest';
 import { ParticlePool } from '../fx/particles';
@@ -18,6 +19,34 @@ function moving(id: string) {
     v.traffic = { role: 'civilian', paint: 0x315e3c } as TrafficAgent;
     return v;
 }
+
+it('rebuilds previous road models without overwriting retained projections', () => {
+    const v = moving('pickup');
+    const paint = (model: typeof v) => {
+        const data: number[][] = [];
+        const g = { overviewFaces: {
+            quad: (...p: number[]) => data.push(p),
+            polygon: (p: number[], color: number) => data.push([...p,color]),
+        } } as unknown as Graphics;
+        drawVehicleAssembly(g, model, [undefined], true);
+        return data;
+    };
+    const first = vehiclePaint(v, 1).model, start = paint(first);
+    v.heading += .9;
+    const second = vehiclePaint(v, 1).model;
+    const turn = paint(second);
+    expect(turn).not.toEqual(start);
+    expect(paint(first)).toEqual(start);
+    expect(paint(second)).toEqual(turn);
+    const retained = new Graphics();
+    drawVehicleAssembly(retained,second,[undefined],true);
+    const paths = () => JSON.stringify(retained.context.instructions.map(i => 'path' in i.data ? i.data.path.instructions : undefined));
+    const before = paths();
+    v.heading -= .6;
+    paint(vehiclePaint(v,1).model);
+    expect(paths()).toBe(before);
+    retained.destroy({context:true});
+});
 
 it('moves body, cast and contact shadows together without repainting the shape on straight roads', () => {
     const renderer = new WorldRenderer();
@@ -220,4 +249,27 @@ it.each(['car', 'hatchback', 'pickup'])('retains the trim of a repainted %s acro
     expect(finish(road)).not.toEqual(finish(vehicleFaces(second.model, undefined, true)));
     expect(finish(full)).not.toEqual(finish(vehicleFaces(v)));
     expect(road.length).toBeLessThan(full.length);
+});
+
+it('refreshes pooled vehicle contact poses even when the silhouette was cached', () => {
+    const v = moving('pickup'), poses: ReturnType<typeof partPose>[] = [];
+    const sample = (ao: boolean, reuse = false) => {
+        const paths: number[][] = [];
+        const g = { shadowFaces: { polygon: (p: number[]) => paths.push(p.slice()) } } as unknown as Graphics;
+        vehicleShade(g, v, ao, poses, reuse);
+        return paths;
+    };
+    sample(false);
+    const part = poses[0], retained = partPose(v, 0);
+    const initial = sample(true, true);
+    expect(initial.length).toBeGreaterThan(0);
+    v.x += 2;
+    v.heading += .3;
+    const updated = sample(true);
+    expect(updated).not.toEqual(initial);
+    expect(poses[0]).toBe(part);
+    expect(part).toEqual(partPose(v, 0));
+    expect(part).not.toEqual(retained);
+    sample(false);
+    expect(sample(true, true)).toEqual(updated);
 });

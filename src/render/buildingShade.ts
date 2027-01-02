@@ -15,13 +15,13 @@ import { landingOpacity } from "./buildingLod";
 import { flatRoofDecks } from "./buildingSurfaces";
 import { rooftopHeight, rooftopVisibleAt } from "./rooftopDraw";
 import { daylight } from "./lighting";
-import { cast, contact, penumbra, project, spreadSweep, sweep, type Rect } from "./shadowGeometry";
+import { cast, contact, outline, penumbra, project, spreadSweep, sweep, type Rect } from "./shadowGeometry";
 
 interface Column extends Rect { lo: number; hi: number; exposure?: number }
 
 /** Merge vertically contiguous floors, retaining gaps, setbacks and missing bays.
  * No physics flags are consumed. Core floors are already rectangular shells. */
-export function shadowColumns(b: Building, maxFloor: number): Column[] {
+export function shadowColumns(b: Building, maxFloor: number, drop = b.coreCollapse?.drop ?? 0): Column[] {
   const columns: Column[] = [];
   const below = new Map<number, Column>();
   const cs = b.cellSize;
@@ -41,7 +41,7 @@ export function shadowColumns(b: Building, maxFloor: number): Column[] {
   if (core?.phase === "falling") {
     for (const f of core.floors) if (f.floor <= maxFloor) {
       add(f.y * b.w + f.x, { x: b.x + f.x * cs, y: b.y + f.y * cs, w: f.w * cs, d: f.d * cs },
-        f.floor * FLOOR_Z - core.drop, (f.floor + 1) * FLOOR_Z - core.drop);
+        f.floor * FLOOR_Z - drop, (f.floor + 1) * FLOOR_Z - drop);
     }
     // A nearly buried storey still spans its entire footprint. Fade
     // both its cast shadow and the contact patch as its height tends
@@ -93,10 +93,41 @@ export function mergeColumns(columns: Column[]): Column[] {
   return merged;
 }
 
+// A falling stack changes its footprint only at a floor boundary. Cache
+// merged runs at that boundary and derive both endpoints from their origins.
+const stacks = new WeakMap<Building, {
+  floor: number; limit: number; runs: Column[]; heights: number[]; core: Building['coreCollapse'];
+}>();
+export function fallingColumns(b: Building, maxFloor: number): Column[] {
+  const core = b.coreCollapse!, drop = core.drop, floor = Math.floor(drop / FLOOR_Z);
+  let stack = stacks.get(b);
+  if (!stack || stack.core !== core || stack.floor !== floor || stack.limit !== maxFloor) {
+    const base = floor * FLOOR_Z;
+    const runs = mergeColumns(shadowColumns(b, maxFloor, base)), heights: number[] = [];
+    for (const c of runs) heights.push(c.lo + base, c.hi + base);
+    stacks.set(b, stack = { floor, limit: maxFloor, runs, heights, core });
+  }
+  let i = 0;
+  for (const c of stack.runs) {
+    c.lo = Math.max(0, stack.heights[i++] - drop);
+    c.hi = stack.heights[i++] - drop;
+    const u = Math.min(1, c.hi / FLOOR_Z);
+    c.exposure = u * u * (3 - 2 * u);
+  }
+  return stack.runs;
+}
+
+// Each cast finishes projecting the plan before the next band starts.
+// Keep its input separate from the base sweep and from retained screen art.
+const columnSweep = outline(6), band = outline(6);
+
+export const openingCasts = new WeakMap<Building, (g: Graphics, detail: boolean, live: Column[]) => boolean>();
+
 export function drawStructureShade(g: Graphics, b: Building, view: DebugView, detail: boolean, columns: Column[]): void {
+  if (b.coreCollapse?.phase === 'falling' && openingCasts.get(b)?.(g,detail,columns)) return;
   const sun = daylight();
   for (const c of columns) {
-    const shape = sweep(c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, c.lo, c.hi);
+    const shape = sweep(c.x + c.w / 2, c.y + c.d / 2, c.w, c.d, 0, c.lo, c.hi, 0, 0, columnSweep);
     // A distant gap between separate towers transmits only part of the
     // sun. Feather both long sides as well as the end in the same mask.
     const high = penumbra(c.hi);
@@ -107,18 +138,23 @@ export function drawStructureShade(g: Graphics, b: Building, view: DebugView, de
       const tip = Math.max(width, high * sun.slope);
       // Start at the existing short-shadow profile as a falling tower
       // crosses the threshold. Only long projections need a third band.
-      cast(g, spreadSweep(shape, low, high, tip), .22);
-      cast(g, spreadSweep(shape, low * .48, high * .48, tip * .48), .44);
+      cast(g, spreadSweep(shape, low, high, tip, band), .22);
+      cast(g, spreadSweep(shape, low * .48, high * .48, tip * .48, band), .44);
       if (high > .15) {
-        cast(g, spreadSweep(shape, low * .24, high * .24, tip * .24), Math.min(.6, high - .15));
+        cast(g, spreadSweep(shape, low * .24, high * .24, tip * .24, band), Math.min(.6, high - .15));
       }
     } else if (width) {
-      const edge = shape.slice(2, 5);
-      const tip = (scale: number) => edge.map(p => ({
-        x: p.x - sun.x * width * scale, y: p.y - sun.y * width * scale,
-      })).reverse();
-      cast(g, edge.concat(tip(1)), .22);
-      cast(g, edge.concat(tip(.48)), .44);
+      for (let j = 0; j < 2; j++) {
+        const scale = j ? .48 : 1;
+        for (let i = 0; i < 3; i++) {
+          const p = shape[2+i];
+          band[i].x = p.x;
+          band[i].y = p.y;
+          band[5-i].x = p.x - sun.x * width * scale;
+          band[5-i].y = p.y - sun.y * width * scale;
+        }
+        cast(g, band, j ? .44 : .22);
+      }
     }
     cast(g, shape, c.exposure ?? 1);
   }

@@ -1,9 +1,39 @@
+import { preserveEffects } from './fidelity';
 import { WallHits } from './wallHits';
 import { PARTICLE_CAP } from "../game/constants";
 import { Rng } from "../game/rng";
 import type { Particle, ParticleKind } from "../structure/types";
 
 const EJECTA_CAP = 160;
+
+// Only large, growable pools need a live index. New allocations visit slots
+// in ascending order up to the allocator cursor. Merge that prefix with the
+// previous survivors before stepping, without moving particles or changing
+// tie order. The step compacts the survivors in place as it visits them.
+class LiveSlots {
+  slots = new Uint32Array(0);
+  count = 0;
+  private length = 0;
+
+  begin(length: number, prefix: number) {
+    const {slots,count} = this;
+    const dense = length !== this.length || prefix + count >= length * .75;
+    this.length = length;
+    this.count = 0;
+    if (slots.length < length) this.slots = new Uint32Array(Math.max(length,slots.length*2));
+    if (dense) return length;
+    let tail = 0;
+    while (tail < count && slots[tail] < prefix) tail++;
+    if (prefix !== tail) slots.copyWithin(prefix,tail,count);
+    for (let i=0; i<prefix; i++) slots[i] = i;
+    return prefix + count - tail;
+  }
+
+  sparse(length: number, cursor: number) {
+    // Effects emitted after step() must also be seen on the very next draw.
+    return !cursor && this.length === length && this.count < length*.75 ? this : undefined;
+  }
+}
 
 export class ParticlePool {
   ownerAt?: (x: number, y: number) => string | undefined;
@@ -28,16 +58,16 @@ export class ParticlePool {
       const along = vent ? rng.range(.6,1.7) : rng.range(-1.25, 1.15);
       const speed = force * (dust ? 2.7 : 4);
       const life = dust ? (low ? rng.range(.8, 1.6) : rng.range(2.1, 4.3)) : rng.range(.65, 1.5);
-      const p: Particle = {
-        kind: dust ? "dust" : kind, plume: dust, alive: true, settled: false,
-        x: x - dy * side * .6, y: y + dx * side * .6, z: low ? .14 : z,
-        vx: (dx * along - dy * side) * speed, vy: (dy * along + dx * side) * speed,
-        vz: low ? .44 : rng.range(1.6, dust ? 4 : 7) * force,
-        life, maxLife: life, size: rng.range(.65, 1.15) * (dust ? force : .36),
-        rot: rng.range(0, 6.28), spin: rng.range(-8, 8), tint: DUST_TINT[kind],
-      };
-      this.ejecta[this.cursor] = p;
-      this.cursor = (this.cursor + 1) % EJECTA_CAP;
+      const p = this.takeEjecta();
+      p.kind = dust ? "dust" : kind;
+      p.plume = dust;
+      p.x = x - dy * side * .6; p.y = y + dx * side * .6; p.z = low ? .14 : z;
+      p.vx = (dx * along - dy * side) * speed;
+      p.vy = (dy * along + dx * side) * speed;
+      p.vz = low ? .44 : rng.range(1.6, dust ? 4 : 7) * force;
+      p.life = p.maxLife = life;
+      p.size = rng.range(.65, 1.15) * (dust ? force : .36);
+      p.rot = rng.range(0, 6.28); p.spin = rng.range(-8, 8); p.tint = DUST_TINT[kind];
     }
   }
 
@@ -48,12 +78,13 @@ export class ParticlePool {
     for(let i=0;i<count;i++){
       const angle=rng.range(0,Math.PI*2), v=speed*rng.range(.35,1);
       const life=shape==='drop'?1.1:2.2;
-      this.ejecta[this.cursor]={
-        alive:true, settled:false, kind:shape==='ticket'?'crop':'wood', shape, paper:shape==='ticket',
-        x,y,z, vx:v*Math.cos(angle), vy:v*Math.sin(angle), vz:lift*rng.range(.5,1),
-        rot:angle, spin:rng.range(-9,9), size:.32, life,maxLife:life,tint:colors[i%colors.length]!,
-      };
-      this.cursor=(this.cursor+1)%EJECTA_CAP;
+      const p = this.takeEjecta();
+      p.kind = shape === 'ticket' ? 'crop' : 'wood';
+      p.shape = shape; p.paper = shape === 'ticket';
+      p.x = x; p.y = y; p.z = z;
+      p.vx = v*Math.cos(angle); p.vy = v*Math.sin(angle); p.vz = lift*rng.range(.5,1);
+      p.rot = angle; p.spin = rng.range(-9,9); p.size = .32;
+      p.life = p.maxLife = life; p.tint = colors[i%colors.length]!;
     }
   }
 
@@ -61,39 +92,103 @@ export class ParticlePool {
     const rng = this.spray;
     for (let i=0; i<7; i++) {
       const life = rng.range(1.8,3.1);
-      this.ejecta[this.cursor] = {
-        alive:true, kind:"crop", paper:true, settled:false, x,y,z, life,maxLife:life,
-        vx:rng.range(-3,3), vy:rng.range(-3,3), vz:rng.range(1.5,4),
-        size:.4, rot:i, spin:rng.range(-5,5), tint:0xfff6d9,
-      };
-      this.cursor = (this.cursor+1)% EJECTA_CAP;
+      const p = this.takeEjecta();
+      p.kind = 'crop'; p.paper = true;
+      p.x = x; p.y = y; p.z = z; p.life = p.maxLife = life;
+      p.vx = rng.range(-3,3); p.vy = rng.range(-3,3); p.vz = rng.range(1.5,4);
+      p.size = .4; p.rot = i; p.spin = rng.range(-5,5); p.tint = 0xfff6d9;
     }
   }
 
-  constructor() {
-    for (let i = 0; i < PARTICLE_CAP; i++) {
-      this.items.push({
-        alive: false,
-        kind: "dust",
-        x: 0,
-        y: 0,
-        z: 0,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        life: 0,
-        maxLife: 1,
-        size: 1,
-        rot: 0,
-        spin: 0,
-        settled: false,
-      });
+  reserve(count: number): void {
+    while (this.items.length < count) {
+      this.items.push(this.freshSlot());
     }
+  }
+
+  // Allocate spare objects during level setup, outside the first hit.
+  // They don't enter either slot list until needed. This preserves the
+  // indices used for stable painter ties and the original scan lengths.
+  private readonly spares: Particle[] = [];
+
+  burstReserve = 0;
+
+  prepareBursts(groundCells: number): void {
+    if (!this.preserve) return;
+    // Dense towns can release several plumes per breached ground cell.
+    // Bound only the idle reserve. Larger bursts continue growing on demand.
+    this.burstReserve = Math.min(81920, groundCells * 60);
+    const target = this.burstReserve - this.items.length;
+    while (this.spares.length < target) this.spares.push(this.emptySlot());
+  }
+
+  private freshSlot() {
+    return this.spares.pop() ?? this.emptySlot();
+  }
+
+  private emptySlot(): Particle {
+    // Give pooled coordinates floating-point storage before the burst.
+    // Keep the same inactive defaults, including for on-demand growth.
+    const slot: Particle = {
+      alive: false, kind: "dust", settled: false, x: NaN, y: NaN, z: NaN,
+      shape: undefined, paper: undefined, plume: undefined,
+      yardOwner: undefined, wreckSource: undefined, tint: undefined,
+      vx: NaN, vy: NaN, vz: NaN, life: NaN, maxLife: NaN, size: NaN, rot: NaN, spin: NaN,
+    };
+    slot.x = slot.y = slot.z = slot.vx = slot.vy = slot.vz = slot.life = slot.rot = slot.spin = 0;
+    slot.maxLife = slot.size = 1;
+    return slot;
+  }
+
+  private nextSlot = 0;
+  private ordinary?: LiveSlots;
+  private spraySlots?: LiveSlots;
+
+  get liveItems() { return this.ordinary?.sparse(this.items.length,this.nextSlot); }
+  get liveEjecta() { return this.spraySlots?.sparse(this.ejecta.length,this.cursor); }
+  requested = 0;
+  launched = 0;
+  emitted = 0;
+
+  constructor(readonly preserve = preserveEffects) {
+    this.reserve(PARTICLE_CAP);
+  }
+
+  // Never recycle a live chip in strict mode, including a settled chip.
+  private take(): Particle | undefined {
+    let i = this.nextSlot;
+    while (i < this.items.length) {
+      const p = this.items[i++]!;
+      if (p.alive && (this.preserve || !p.settled)) continue;
+      this.nextSlot = i;
+      this.launched++;
+      return p;
+    }
+    if (!this.preserve) { this.nextSlot = i; return; }
+    this.reserve(i + 1);
+    this.nextSlot = i + 1;
+    this.launched++;
+    return this.items[i];
+  }
+
+  private takeEjecta(): Particle {
+    this.emitted++;
+    if (this.preserve) while (this.ejecta[this.cursor]?.alive) this.cursor++;
+    const i = this.cursor++;
+    if (!this.preserve && this.cursor === EJECTA_CAP) this.cursor = 0;
+    const p = this.ejecta[i] ??= this.freshSlot();
+    p.alive = true;
+    p.settled = false;
+    p.shape = p.paper = p.plume = p.yardOwner = p.wreckSource = undefined;
+    return p;
   }
 
   clear(): void {
+    this.burstReserve = 0;
+    this.requested = this.launched = this.emitted = this.nextSlot = 0;
     this.wallHits.recent.length = 0;
     this.ejecta.length = this.cursor = 0;
+    this.ordinary = this.spraySlots = undefined;
     this.wet = false;
     this.wind = 0;
     for (const p of this.items) p.alive = false;
@@ -119,28 +214,26 @@ export class ParticlePool {
     linger = 1,
     source?: Particle['wreckSource'],
   ): void {
-    let n = 0;
-    for (const p of this.items) {
-      if (n >= count) return;
-      if (p.alive && !p.settled) continue;
+    this.requested += count;
+    for (let n = 0; n < count; n++) {
+      const p = this.take();
+      if (!p) return;
       this.launch(p, kind, x, y, z, speed, up, owner, tint);
       p.size *= size;
       p.life = p.maxLife *= linger;
       p.wreckSource = source;
-      n++;
     }
   }
 
   /** Sparks off a scraping edge, thrown with velocity (vx, vy) plus a little scatter. */
   sparks(x: number, y: number, vx: number, vy: number, count: number, scatter: number): void {
-    let n = 0;
-    for (const p of this.items) {
-      if (n >= count) return;
-      if (p.alive && !p.settled) continue;
+    this.requested += count;
+    for (let n = 0; n < count; n++) {
+      const p = this.take();
+      if (!p) return;
       this.launch(p, "spark", x, y, 0.06, scatter, 2.2);
       p.vx += vx;
       p.vy += vy;
-      n++;
     }
   }
 
@@ -172,16 +265,18 @@ export class ParticlePool {
   }
 
   radialDust(x: number, y: number, radius: number, count: number, owner?: string): void {
-    let n = 0;
-    for (const p of this.items) {
-      if (n >= count) break;
-      if (p.alive && !p.settled) continue;
+    this.requested += count;
+    for (let n = 0; n < count; n++) {
+      const p = this.take();
+      if (!p) return;
       const a = this.rng.range(0, Math.PI * 2), speed = this.rng.range(3, 7);
-      Object.assign(p, { alive: true, settled: false, wreckSource: undefined, kind: 'dust', shape: undefined, yardOwner: owner ?? this.ownerAt?.(x, y),
-        x: x + Math.cos(a) * radius, y: y + Math.sin(a) * radius, z: this.rng.range(.3, 1.5),
-        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: 2.2,
-        life: 1.1, maxLife: 1.1, size: this.rng.range(.5, 1.1), rot: a, spin: .3, tint: undefined });
-      n++;
+      const dx = Math.cos(a), dy = Math.sin(a);
+      p.alive = true; p.settled = false; p.kind = 'dust';
+      p.wreckSource = p.shape = p.tint = undefined;
+      p.yardOwner = owner ?? this.ownerAt?.(x, y);
+      p.x = x + dx * radius; p.y = y + dy * radius; p.z = this.rng.range(.3, 1.5);
+      p.vx = dx * speed; p.vy = dy * speed; p.vz = 2.2;
+      p.life = p.maxLife = 1.1; p.size = this.rng.range(.5, 1.1); p.rot = a; p.spin = .3;
     }
   }
 
@@ -198,7 +293,8 @@ export class ParticlePool {
     this.spawn("dust", x, y, z, 16, 3.4, 2.2, undefined, kind && DUST_TINT[kind]);
     for (const p of this.items) {
       if (!p.alive || p.kind !== "dust") continue;
-      if (Math.hypot(p.x - x, p.y - y) > 0.8) continue;
+      if (Math.abs(p.x - x) > .8 || Math.abs(p.y - y) > .8 ||
+          Math.hypot(p.x - x, p.y - y) > .8) continue;
       p.vx += dx * 2.8;
       p.vy += dy * 2.8;
     }
@@ -221,15 +317,14 @@ export class ParticlePool {
 
   /** Sheet metal thrown high: big tumbling plates that sail up and clatter back down. */
   sheets(x: number, y: number, z: number, count: number, up: number): void {
-    let n = 0;
-    for (const p of this.items) {
-      if (n >= count) return;
-      if (p.alive && !p.settled) continue;
+    this.requested += count;
+    for (let n = 0; n < count; n++) {
+      const p = this.take();
+      if (!p) return;
       this.launch(p, "metal", x, y, z, 3.2, up);
       p.shape = 'sheet';
       p.size = this.rng.range(2, 3.4);
       p.maxLife = p.life = this.rng.range(2.6, 3.4);
-      n++;
     }
   }
 
@@ -245,8 +340,16 @@ export class ParticlePool {
 
   step(dt: number): void {
     this.wallHits.step(dt);
+    const spray = this.preserve && this.ejecta.length >= 2048 ? this.spraySlots ??= new LiveSlots() : undefined;
+    const ordinary = this.preserve && this.items.length >= 2048 ? this.ordinary ??= new LiveSlots() : undefined;
+    const sprays = spray?.begin(this.ejecta.length,this.cursor) ?? this.ejecta.length;
+    const total = ordinary?.begin(this.items.length,this.nextSlot) ?? this.items.length;
+    this.nextSlot = 0;
+    if (this.preserve) this.cursor = 0;
     const windX = .55 * Math.cos(this.wind), windY = .55 * Math.sin(this.wind);
-    for (const p of this.ejecta) {
+    for (let n=0; n<sprays; n++) {
+      const i = sprays === this.ejecta.length ? n : spray!.slots[n];
+      const p = this.ejecta[i];
       if (!p.alive) continue;
       p.life -= dt;
       if (p.life <= 0) p.alive = false;
@@ -266,8 +369,11 @@ export class ParticlePool {
         }
         flyParticle(p, dt);
       }
+      if (spray && p.alive) spray.slots[spray.count++] = i;
     }
-    for (const p of this.items) {
+    for (let n=0; n<total; n++) {
+      const i = total === this.items.length ? n : ordinary!.slots[n];
+      const p = this.items[i];
       if (!p.alive) continue;
       p.life -= dt;
       if (p.life <= 0) {
@@ -275,6 +381,7 @@ export class ParticlePool {
         continue;
       }
       if (!p.settled) flyParticle(p, dt);
+      if (ordinary && p.alive) ordinary.slots[ordinary.count++] = i;
     }
   }
 }

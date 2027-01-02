@@ -16,7 +16,8 @@ import { OverviewMesh } from './overviewMesh';
 // vehicle draw data crosses the boundary. Live steering, contacts, lane
 // reservations and the actual game clock always run from tick zero.
 export function prepareRoadArt(town: Town, driver: Dozer, preset: Daylight, device: Renderer) {
-  if (!town.traffic || !town.vehicles.length || !('gl' in device) || device.context?.webGLVersion !== 2) return;
+  if (!device || !('gl' in device) || device.context?.webGLVersion !== 2) return;
+  if (!town.traffic || !town.vehicles.length) return;
   try {
     buildRoadArt(town, driver, preset, device);
   } catch (error) {

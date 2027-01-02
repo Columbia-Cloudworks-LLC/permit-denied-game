@@ -18,7 +18,9 @@ export class PileHintLayer {
   readonly root = new Container();
   private pile?: PileField;
   private areas: PileArea[] = [];
-  private areasKey = '';
+  private readonly byTile = new Map<number, PileArea[]>();
+  private readonly drawn = new Set<number>();
+  private readonly empty: PileArea[] = [];
   private seen = new Uint32Array(0);
   private tiles: (Graphics | undefined)[] = [];
   /** Where the last frame's budget ran out, so later tiles are not starved. */
@@ -41,7 +43,7 @@ export class PileHintLayer {
     const count = pile.tilesX * pile.tilesY;
     if (pile !== this.pile) this.adopt(pile, count);
     const span = PILE_TILE * pile.cell;
-    const areas = this.syncAreas(town, span);
+    this.syncAreas(town, span);
     let budget = immediate ? count : REDRAW_BUDGET;
     let resume = -1;
     const start = this.cursor < count ? this.cursor : 0;
@@ -54,7 +56,7 @@ export class PileHintLayer {
       }
       budget--;
       this.seen[t] = pile.tileRevision[t]!;
-      this.redrawTile(town, areas, t, t % pile.tilesX, Math.floor(t / pile.tilesX));
+      this.redrawTile(town, this.byTile.get(t) ?? this.empty, t, t % pile.tilesX, Math.floor(t / pile.tilesX));
     }
     this.cursor = Math.max(0, resume);
   }
@@ -66,18 +68,17 @@ export class PileHintLayer {
     this.seen = new Uint32Array(count);
     this.pile = pile;
     this.areas = [];
-    this.areasKey = '';
+    this.byTile.clear();
   }
 
   /** A mound starting or settling changes how its tiles draw, not the pile under them; dirty those tiles. */
-  private syncAreas(town: Town, span: number): PileArea[] {
-    const areas = corePileAreas(town);
-    const areasKey = areas.map((a) => `${a.x}:${a.y}:${a.w}:${a.d}`).join('|');
-    if (areasKey === this.areasKey) return this.areas;
-    for (const a of [...this.areas, ...areas]) this.dirtyArea(town.pile, a, span);
+  private syncAreas(town: Town, span: number): void {
+    const areas = corePileAreas(town, this.areas);
+    if (areas === this.areas) return;
+    for (const t of this.byTile.keys()) this.seen[t] = DIRTY;
+    this.byTile.clear();
+    for (const a of areas) this.dirtyArea(town.pile, a, span);
     this.areas = areas;
-    this.areasKey = areasKey;
-    return areas;
   }
 
   /** Show or hide tile t for this view; true when it is on screen and its pile has changed. */
@@ -94,7 +95,13 @@ export class PileHintLayer {
   private dirtyArea(pile: PileField, a: PileArea, span: number): void {
     const tx0 = Math.max(0, Math.floor((a.x - pile.ox) / span)), tx1 = Math.min(pile.tilesX - 1, Math.floor((a.x + a.w - pile.ox) / span));
     const ty0 = Math.max(0, Math.floor((a.y - pile.oy) / span)), ty1 = Math.min(pile.tilesY - 1, Math.floor((a.y + a.d - pile.oy) / span));
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) this.seen[ty * pile.tilesX + tx] = DIRTY;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const tile = ty * pile.tilesX + tx;
+      this.seen[tile] = DIRTY;
+      const list = this.byTile.get(tile);
+      if (list) list.push(a);
+      else this.byTile.set(tile, [a]);
+    }
   }
 
   private redrawTile(town: Town, areas: readonly PileArea[], t: number, tx: number, ty: number): void {
@@ -104,7 +111,7 @@ export class PileHintLayer {
     const pile = town.pile;
     const ix0 = tx * PILE_TILE, iy0 = ty * PILE_TILE;
     const ix1 = Math.min(pile.cols, ix0 + PILE_TILE), iy1 = Math.min(pile.rows, iy0 + PILE_TILE);
-    let drawn = drawCorePiles(g, town, areas, { ix0, iy0, ix1, iy1 });
+    let drawn = drawCorePiles(g, town, areas, { ix0, iy0, ix1, iy1 }, this.drawn);
     for (let iy = iy0; iy < iy1; iy++) {
       for (let ix = ix0; ix < ix1; ix++) if (drawLooseCell(g, pile, areas, ix, iy, town.wreckage)) drawn++;
     }

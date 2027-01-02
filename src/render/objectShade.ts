@@ -17,7 +17,7 @@ import type { SeasonId } from "../world/season";
 import { headingOffset } from "./drawIso";
 import type { ForestGarnish } from "./forestCanopy";
 import { roundRadius } from "../sim/yardBreaks";
-import { cast, contact, sweep, project } from "./shadowGeometry";
+import { cast, castBox, contact, sweep, project } from "./shadowGeometry";
 
 /** Lobes at different heights leave pools of light between trees. The pivot
  * tracks the same tilt as the trunk, including the last frame before removal. */
@@ -182,9 +182,9 @@ export function dozerContact(g: Graphics, d: Dozer, strength = 1): void {
 }
 
 export function vehicleShade(g: Graphics, v: VehicleState, ao: boolean,
-    poses?: ReturnType<typeof partPose>[]): void {
+    poses?: ReturnType<typeof partPose>[], reuse = false): void {
   for (let i = 0; i < v.parts.length; i++) {
-    const q = poses ? (poses[i] ??= partPose(v, i)) : partPose(v, i);
+    const q = !poses ? partPose(v, i) : reuse && poses[i] ? poses[i] : (poses[i] = partPose(v, i, poses[i]));
     const z = Math.max(0, q.z - groundZ(q.x, q.y));
     if (v.parts[i]!.detached && vehicleDefinition(v.definitionId).parts[i]!.shape==="wheel") {
       const center = ao ? q : project(q.x,q.y,z+q.width*.75);
@@ -195,7 +195,7 @@ export function vehicleShade(g: Graphics, v: VehicleState, ao: boolean,
     } else if (ao) {
       if (z < .25) contact(g, q.x, q.y, q.length, q.width, q.heading, .88);
     } else if (q.width * q.length > .045) {
-      cast(g, sweep(q.x, q.y, q.length, q.width, q.heading, z, z + q.height));
+      castBox(g, q.x, q.y, q.length, q.width, q.heading, z, z + q.height);
     }
   }
 }

@@ -688,6 +688,7 @@ class Game {
     this.refreshGeography?.();
     // Build the same contact indices used by the first drive before the
     // player gains control. No inputs, time or random numbers are consumed.
+    this.renderer.strictOverview?.prepareTown(this.town, this.particles, this.renderer.preset, this.app.renderer);
     this.response?.prepareWorld(this.town, this.dozer, this.renderer.preset, this.app.renderer, this.rules.mapSeed);
     this.reports?.reset(performance.now() - setupStart);
     this.perf.reset();
@@ -1161,7 +1162,11 @@ class Game {
   }
   private async ensureResponse(farm = false) {
     if (farm && !this.response) this.urbanDeferred = true;
-    const [kit] = await Promise.all([this.response ?? import('./responseKit'), farm ? undefined : this.ensureUrbanArt()]);
+    const [kit, , strict] = await Promise.all([
+      this.response ?? import('./responseKit'), farm ? undefined : this.ensureUrbanArt(),
+      this.particles.preserve ? import('../render/strictOverview') : undefined,
+    ]);
+    this.renderer.strictOverview = strict;
     this.response = kit;
     this.reports ??= this.response.createReports(this.app, this.renderer, this.hud, this.deviceEvents.signal,
       () => this.rules, () => this.town, () => this.overworld);
